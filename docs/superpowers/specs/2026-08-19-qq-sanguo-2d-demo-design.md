@@ -240,6 +240,8 @@ HP 归零后角色进入死亡状态（禁输入、播死亡动画），**3 秒�
 
 Demo 只有一张图、三种低级怪，死亡是低频事件，惩罚机制没有存在价值。
 
+## 9. 存档
+
 SQLite 单表，全部走 `better-sqlite3` 的 prepared statement（参数化，不拼接字符串）：
 
 ```sql
@@ -272,7 +274,7 @@ CREATE TABLE IF NOT EXISTS players (
 | nickname | 长度 1~12，仅允许中文、字母、数字、下划线，服务端正则校验，不合规拒绝 `join` |
 | class | 必须是 4 个职业枚举之一 |
 | chat text | 长度 ≤ 100，服务端截断；渲染走 Phaser Text 对象，不经过任何 HTML 插入路径 |
-| input | 每秒 ≤ 40 条，超出丢弃；`seq` 必须递增，重复的丢弃 |
+| input | 每秒 ≤ 90 条，超出丢弃；`seq` 必须递增，重复的丢弃（客户端 60Hz 采样即 60 条/秒，留 50% 余量） |
 | chat 频率 | 每 2 秒 1 条 |
 | pickup / useItem | 服务端校验掉落物存在、距离 ≤ 60px、背包槽位合法 |
 

@@ -1,0 +1,1422 @@
+# QQ三国风格横版 2D 联机 Demo 实现计划
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** 做出一个浏览器里能多人联机的《QQ三国》风格横版 2D 动作 demo：同图跑动跳跃、4 个职业各带普攻与技能、打怪掉落秘籍解锁技能、经验升级、聊天冒泡、背包与存档。
+
+**Architecture:** 单个 Node 进程同时托管静态页面、WebSocket 与 20Hz 权威游戏循环。移动/碰撞/技能判定全部实现在 `shared/` 下的纯函数里，服务器与浏览器调用同一份代码；客户端对自己的角色做预测与和解，对其他实体做 100ms 延迟插值。存档落 SQLite 单表。
+
+**Tech Stack:** TypeScript (ESM) · Node 20 · `ws` · `express` · `better-sqlite3` · Phaser 3 · Vite · Vitest · `tsx`
+
+**Spec:** `docs/superpowers/specs/2026-08-19-qq-sanguo-2d-demo-design.md`
+
+## Global Constraints
+
+这一节的每条约束对**所有任务**生效。
+
+- **Node 20+，`"type": "module"`（ESM）**。所有 import 不写扩展名，由 `tsx` / Vite / Vitest 解析。
+- **`shared/` 下的任何文件不得 import Node API（`fs`/`http`/`crypto`…）或 DOM API**。它同时跑在服务器和浏览器里。违反这条会在浏览器端直接崩。
+- **`shared/sim.ts` 与 `shared/combat.ts` 必须是纯函数**：不得调用 `Math.random()`、`Date.now()`。随机（掉落）只在 `server/` 里做。客户端要重放这些函数，任何不确定性都会让预测和解产生抖动。
+- **所有定时器字段单位是秒（float）**，由 `dt` 递减。不用 tick 数——服务器按 `dt=1/60` 子步进，客户端按 `dt=1/60` 固定步进，秒是两边唯一一致的单位。
+- **单 `package.json`，不用 npm workspaces**。Spec 的文件结构注释里写了 workspaces，demo 规模下它只增加配置负担不带来收益，此处有意简化。
+- **SQLite 一律用 `better-sqlite3` 的 prepared statement**，禁止字符串拼接 SQL。
+- **所有客户端来的数据视为不可信**：`server/net.ts` 里集中校验，校验不过的消息丢弃或断连，不进入游戏逻辑。
+- **聊天文本只经 Phaser `Text` 对象渲染**，不得走 `innerHTML` / `insertAdjacentHTML` 等任何 HTML 注入路径。
+- **依赖用 `npm install <pkg>` 安装**，不要手写版本号进 `package.json`。
+- **命名固定**：职业 id `jianshi`(剑侍) / `haojie`(豪杰) / `yinyangshi`(阴阳士) / `xianshushi`(仙术士)；怪 id `zhuyeqing`(竹叶青) / `xiaomihou`(小猕猴) / `hongdiao`(红貂)。
+- **每个任务结束必须 commit**。
+
+## 文件结构
+
+| 文件 | 职责 |
+|---|---|
+| `shared/constants.ts` | 全局数值常量，唯一出处 |
+| `shared/types.ts` | 所有实体与状态的类型定义 |
+| `shared/map.ts` | 巴郡东郊地图定义与平台 AABB |
+| `shared/classes.ts` | 4 个职业的配置表与技能规格 |
+| `shared/mobs.ts` | 3 种怪的配置、掉落表、刷新点 |
+| `shared/items.ts` | 物品定义与显示名 |
+| `shared/sim.ts` | `stepPlayer` / `stepMob` / `stepProjectile` 纯函数 |
+| `shared/combat.ts` | AABB/圆形相交、命中盒生成 |
+| `shared/protocol.ts` | 收发消息类型 + 客户端消息校验 |
+| `server/index.ts` | express 静态托管 + WS 服务器启动 |
+| `server/net.ts` | 连接生命周期、消息解析、限流 |
+| `server/room.ts` | 房间状态容器与实体增删 |
+| `server/loop.ts` | 20Hz tick：输入→AI→判定→广播 |
+| `server/combatResolve.ts` | 服务端命中结算、伤害、死亡、掉落、经验 |
+| `server/spawner.ts` | 怪物刷新与掉落生成 |
+| `server/persistence.ts` | SQLite 读写 |
+| `client/main.ts` | Phaser 启动 |
+| `client/scenes/BootScene.ts` | 昵称/职业选择 |
+| `client/scenes/GameScene.ts` | 主场景与渲染循环 |
+| `client/net/Connection.ts` | WS 连接与重连 |
+| `client/net/Reconciler.ts` | 本地预测与和解 |
+| `client/net/Interpolator.ts` | 远端实体延迟插值 |
+| `client/input/Keys.ts` | 键位映射与采样 |
+| `client/ui/Hud.ts` | 血条/等级/经验/CD |
+| `client/ui/ChatBox.ts` | 聊天输入与头顶冒泡 |
+| `client/ui/Inventory.ts` | 8 格背包面板 |
+| `client/render/Sprites.ts` | 贴图与动画注册（渲染层唯一接缝） |
+
+---
+
+### Task 1: 项目骨架与共享常量
+
+**Files:**
+- Create: `package.json`, `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `.gitignore`
+- Create: `shared/constants.ts`, `shared/types.ts`
+- Test: `tests/constants.test.ts`
+
+**Interfaces:**
+- Consumes: 无
+- Produces: `shared/constants.ts` 的全部常量导出；`shared/types.ts` 的 `ClassId`、`MobType`、`ItemId`、`Facing`、`AnimName`、`Input`、`InventorySlot`、`PlayerState`、`MobState`、`DropState`、`ProjectileState`
+
+- [ ] **Step 1: 初始化项目并安装依赖**
+
+```bash
+cd /Users/ws.qiu/orca/projects/nb-sg
+npm init -y
+npm pkg set type=module private=true
+npm install ws express better-sqlite3 phaser
+npm install -D typescript tsx vite vitest @types/node @types/ws @types/express @types/better-sqlite3
+```
+
+- [ ] **Step 2: 写配置文件**
+
+`tsconfig.json`：
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["shared", "server", "client", "tests", "*.config.ts"]
+}
+```
+
+`vite.config.ts`：
+
+```ts
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  root: 'client',
+  build: { outDir: '../dist/client', emptyOutDir: true },
+  server: { port: 5173 },
+})
+```
+
+`vitest.config.ts`：
+
+```ts
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  test: {
+    globals: true,
+    environment: 'node',
+    include: ['tests/**/*.test.ts'],
+  },
+})
+```
+
+`.gitignore`：
+
+```
+node_modules/
+dist/
+*.db
+*.db-journal
+.DS_Store
+```
+
+- [ ] **Step 3: 写 npm scripts**
+
+```bash
+npm pkg set scripts.dev:server="tsx watch server/index.ts"
+npm pkg set scripts.dev:client="vite"
+npm pkg set scripts.build="vite build"
+npm pkg set scripts.start="tsx server/index.ts"
+npm pkg set scripts.test="vitest run"
+npm pkg set scripts.typecheck="tsc --noEmit"
+```
+
+- [ ] **Step 4: 写失败的测试**
+
+`tests/constants.test.ts`：
+
+```ts
+import { describe, it, expect } from 'vitest'
+import { TICK_RATE, TICK_DT, SIM_DT, GRAVITY, JUMP_VELOCITY, PLAYER_W, PLAYER_H } from '../shared/constants'
+
+describe('constants', () => {
+  it('tick 率与 tick 间隔互为倒数', () => {
+    expect(TICK_RATE).toBe(20)
+    expect(TICK_DT).toBeCloseTo(1 / TICK_RATE, 10)
+  })
+
+  it('一个 server tick 正好等于 3 个 sim 子步', () => {
+    expect(SIM_DT * 3).toBeCloseTo(TICK_DT, 10)
+  })
+
+  it('重力向下为正，跳跃初速向上为负', () => {
+    expect(GRAVITY).toBeGreaterThan(0)
+    expect(JUMP_VELOCITY).toBeLessThan(0)
+  })
+
+  it('玩家碰撞盒是 32x48', () => {
+    expect(PLAYER_W).toBe(32)
+    expect(PLAYER_H).toBe(48)
+  })
+})
+```
+
+- [ ] **Step 5: 运行测试确认失败**
+
+Run: `npm test`
+Expected: FAIL —— `Failed to resolve import "../shared/constants"`
+
+- [ ] **Step 6: 写 `shared/constants.ts`**
+
+```ts
+// 时间与步进
+export const TICK_RATE = 20            // 服务器权威循环频率 Hz
+export const TICK_DT = 1 / TICK_RATE   // 0.05s
+export const SIM_DT = 1 / 60           // 模拟子步长，服务器每 tick 跑 3 步，客户端按此固定步进
+export const SUBSTEPS_PER_TICK = 3
+export const INPUT_SEND_MS = 50        // 客户端输入打包发送间隔
+export const INTERP_DELAY_MS = 100     // 远端实体渲染延迟
+
+// 物理
+export const GRAVITY = 1600            // px/s^2，向下为正
+export const JUMP_VELOCITY = -520      // px/s，向上为负
+export const PLAYER_W = 32
+export const PLAYER_H = 48
+export const MOB_W = 36
+export const MOB_H = 36
+export const MAX_FALL_SPEED = 1400
+
+// 房间与视口
+export const ROOM_CAPACITY = 20
+export const VIEW_W = 1280
+export const VIEW_H = 720
+
+// 玩法
+export const MOB_COUNT = 8
+export const MOB_RESPAWN_S = 10
+export const DROP_TTL_S = 40           // 原作：掉宝 40 秒后消失
+export const PICKUP_RANGE = 60
+export const INVENTORY_SLOTS = 8
+export const PLAYER_RESPAWN_S = 3
+export const JINCHUANGYAO_HEAL = 100
+export const LEVELUP_HP_GAIN = 20
+export const LEVELUP_ATK_GAIN = 3
+export const SLOW_FACTOR = 0.5
+
+// 校验与限流
+export const NICKNAME_MAX = 12
+export const CHAT_MAX_LEN = 100
+export const CHAT_COOLDOWN_S = 2
+// 客户端 60Hz 采样即 60 条/秒，留 50% 余量。
+// Spec 第 10 节原写 40，那个数会把正常玩家判成超限，此处修正。
+export const MAX_INPUTS_PER_SEC = 90
+
+// 断线重连
+export const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 16000]
+
+/** 升到下一级需要的经验 */
+export function expToNext(level: number): number {
+  return 100 * level
+}
+```
+
+- [ ] **Step 7: 写 `shared/types.ts`**
+
+```ts
+export type ClassId = 'jianshi' | 'haojie' | 'yinyangshi' | 'xianshushi'
+export type MobType = 'zhuyeqing' | 'xiaomihou' | 'hongdiao'
+export type Facing = 1 | -1
+export type AnimName = 'idle' | 'run' | 'jump' | 'attack' | 'cast' | 'dead'
+export type ProjKind = 'chiyanxi' | 'hanbingci'
+
+export type ItemId =
+  | 'wuzhu'              // 五铢（货币）
+  | 'jinchuangyao'       // 金创药
+  | 'xiaoducang'         // 小毒囊
+  | 'qingshedan'         // 青蛇胆
+  | 'dongwupi'           // 动物皮
+  | 'diaopi'             // 貂皮
+  | 'huichengfu'         // 回城符
+  | 'mj_zhenyuanruti'    // 真元入体秘籍
+  | 'mj_jiandangbahuang' // 剑荡八荒秘籍
+  | 'mj_bawangfu'        // 霸王斧秘籍
+  | 'mj_kuangyanyong'    // 狂炎涌秘籍
+
+export interface Input {
+  seq: number
+  left: boolean
+  right: boolean
+  jump: boolean
+  attack: boolean
+  skill: boolean
+}
+
+export interface InventorySlot {
+  itemId: ItemId
+  count: number
+}
+
+/** stepPlayer 触发的动作，服务器据此生成命中盒；客户端只用来播动画 */
+export type SimAction = { type: 'attack' } | { type: 'skill' } | { type: 'castDone' }
+
+export interface PlayerState {
+  id: string
+  nickname: string
+  cls: ClassId
+  x: number
+  y: number
+  vx: number
+  vy: number
+  facing: Facing
+  onGround: boolean
+  hp: number
+  maxHp: number
+  atk: number
+  level: number
+  exp: number
+  wuzhu: number
+  hasSkill: boolean
+  inventory: InventorySlot[]
+  /** 以下均为秒，由 dt 递减 */
+  attackCd: number
+  skillCd: number
+  stun: number
+  slow: number
+  castRemain: number
+  respawn: number
+  dead: boolean
+  anim: AnimName
+}
+
+export interface MobState {
+  id: string
+  type: MobType
+  x: number
+  y: number
+  vx: number
+  vy: number
+  facing: Facing
+  onGround: boolean
+  hp: number
+  maxHp: number
+  attackCd: number
+  stun: number
+  slow: number
+  respawn: number
+  dead: boolean
+  anim: AnimName
+  spawnX: number
+  spawnY: number
+  patrolMin: number
+  patrolMax: number
+  lastHitBy: string | null
+}
+
+export interface DropState {
+  id: string
+  itemId: ItemId
+  count: number
+  x: number
+  y: number
+  ttl: number
+}
+
+export interface ProjectileState {
+  id: string
+  kind: ProjKind
+  ownerId: string
+  x: number
+  y: number
+  vx: number
+  vy: number
+  radius: number
+  damage: number
+  slowSec: number
+  traveled: number
+  maxRange: number
+}
+```
+
+- [ ] **Step 8: 运行测试确认通过**
+
+Run: `npm test`
+Expected: PASS，4 个测试全绿
+
+- [ ] **Step 9: 类型检查**
+
+Run: `npm run typecheck`
+Expected: 无输出（无错误）
+
+- [ ] **Step 10: 提交**
+
+```bash
+git add -A
+git commit -m "feat: 项目骨架、共享常量与类型定义"
+```
+
+---
+
+### Task 2: 地图与玩家物理
+
+**Files:**
+- Create: `shared/map.ts`, `shared/sim.ts`
+- Test: `tests/sim.player.test.ts`
+
+**Interfaces:**
+- Consumes: Task 1 的 `shared/constants.ts`、`shared/types.ts`
+- Produces:
+  - `shared/map.ts`：`interface Platform { x, y, w, h }`、`interface MapDef { id, name, width, height, spawnX, spawnY, platforms }`、`export const BAJUN_EAST: MapDef`
+  - `shared/sim.ts`：`export function stepPlayer(p: PlayerState, input: Input, dt: number, map: MapDef, moveSpeed: number, attackCdMax: number, skillCdMax: number, castTime: number): SimAction[]`、`export function clonePlayer(p: PlayerState): PlayerState`
+
+> 注：`stepPlayer` 的职业参数用裸数值传入而不是传 `ClassConfig`，是为了让 Task 2 不依赖 Task 10 的职业表。Task 10 会在调用点补上从职业表取值。
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/sim.player.test.ts`：
+
+```ts
+import { describe, it, expect, beforeEach } from 'vitest'
+import { BAJUN_EAST } from '../shared/map'
+import { stepPlayer, clonePlayer } from '../shared/sim'
+import { SIM_DT, JUMP_VELOCITY, PLAYER_H } from '../shared/constants'
+import type { PlayerState, Input } from '../shared/types'
+
+const SPEED = 220
+const NO_INPUT: Input = { seq: 0, left: false, right: false, jump: false, attack: false, skill: false }
+
+function mkPlayer(over: Partial<PlayerState> = {}): PlayerState {
+  return {
+    id: 'p1', nickname: '甲', cls: 'jianshi',
+    x: 100, y: 100, vx: 0, vy: 0, facing: 1, onGround: false,
+    hp: 120, maxHp: 120, atk: 12, level: 1, exp: 0, wuzhu: 0,
+    hasSkill: false, inventory: [],
+    attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,
+    respawn: 0, dead: false, anim: 'idle',
+    ...over,
+  }
+}
+
+function step(p: PlayerState, input: Partial<Input> = {}, times = 1) {
+  const full: Input = { ...NO_INPUT, ...input }
+  const out = []
+  for (let i = 0; i < times; i++) out.push(...stepPlayer(p, full, SIM_DT, BAJUN_EAST, SPEED, 0.35, 6, 0))
+  return out
+}
+
+describe('地图', () => {
+  it('巴郡东郊宽 3000，出生点在地面之上', () => {
+    expect(BAJUN_EAST.id).toBe('bajun_east')
+    expect(BAJUN_EAST.width).toBe(3000)
+    expect(BAJUN_EAST.platforms.length).toBeGreaterThan(0)
+  })
+})
+
+describe('stepPlayer 移动', () => {
+  let p: PlayerState
+  beforeEach(() => { p = mkPlayer() })
+
+  it('按右键向右移动并朝右', () => {
+    const x0 = p.x
+    step(p, { right: true }, 6)
+    expect(p.x).toBeGreaterThan(x0)
+    expect(p.facing).toBe(1)
+  })
+
+  it('按左键向左移动并朝左', () => {
+    const x0 = p.x
+    step(p, { left: true }, 6)
+    expect(p.x).toBeLessThan(x0)
+    expect(p.facing).toBe(-1)
+  })
+
+  it('左右同按时不移动', () => {
+    const x0 = p.x
+    step(p, { left: true, right: true }, 6)
+    expect(p.x).toBeCloseTo(x0, 5)
+  })
+
+  it('减速状态下速度减半', () => {
+    const fast = mkPlayer()
+    const slow = mkPlayer({ slow: 1 })
+    step(fast, { right: true }, 1)
+    step(slow, { right: true }, 1)
+    expect(slow.x - 100).toBeCloseTo((fast.x - 100) * 0.5, 5)
+  })
+
+  it('昏迷状态下忽略输入', () => {
+    p.stun = 1
+    const x0 = p.x
+    step(p, { right: true }, 6)
+    expect(p.x).toBeCloseTo(x0, 5)
+  })
+
+  it('定时器按 dt 递减且不会变负', () => {
+    p.stun = SIM_DT * 1.5
+    step(p, {}, 3)
+    expect(p.stun).toBe(0)
+  })
+})
+
+describe('stepPlayer 重力与平台', () => {
+  it('下落时最终停在平台上并置 onGround', () => {
+    const p = mkPlayer({ x: 200, y: 0 })
+    for (let i = 0; i < 240; i++) step(p, {})
+    expect(p.onGround).toBe(true)
+    expect(p.vy).toBe(0)
+  })
+
+  it('落地后按跳跃键获得向上初速', () => {
+    const p = mkPlayer({ x: 200, y: 0 })
+    for (let i = 0; i < 240; i++) step(p, {})
+    step(p, { jump: true })
+    expect(p.vy).toBeLessThan(0)
+    expect(p.vy).toBeCloseTo(JUMP_VELOCITY + 1600 * SIM_DT, 5)
+    expect(p.onGround).toBe(false)
+  })
+
+  it('空中再按跳跃无效（不能二段跳）', () => {
+    const p = mkPlayer({ x: 200, y: 0 })
+    for (let i = 0; i < 240; i++) step(p, {})
+    step(p, { jump: true })
+    const vyAfterJump = p.vy
+    step(p, { jump: true })
+    expect(p.vy).toBeGreaterThan(vyAfterJump)
+  })
+
+  it('跳起后会落回地面', () => {
+    const p = mkPlayer({ x: 200, y: 0 })
+    for (let i = 0; i < 240; i++) step(p, {})
+    const groundY = p.y
+    step(p, { jump: true })
+    for (let i = 0; i < 120; i++) step(p, {})
+    expect(p.onGround).toBe(true)
+    expect(p.y).toBeCloseTo(groundY, 1)
+  })
+})
+
+describe('stepPlayer 边界', () => {
+  it('不会走出地图左边界', () => {
+    const p = mkPlayer({ x: 5, y: 0 })
+    for (let i = 0; i < 240; i++) step(p, { left: true })
+    expect(p.x).toBeGreaterThanOrEqual(0)
+  })
+
+  it('不会走出地图右边界', () => {
+    const p = mkPlayer({ x: BAJUN_EAST.width - 5, y: 0 })
+    for (let i = 0; i < 240; i++) step(p, { right: true })
+    expect(p.x + 32).toBeLessThanOrEqual(BAJUN_EAST.width)
+  })
+})
+
+describe('stepPlayer 动作', () => {
+  it('攻击键在 CD 为 0 时产生 attack 动作并进入 CD', () => {
+    const p = mkPlayer()
+    const acts = step(p, { attack: true })
+    expect(acts).toEqual([{ type: 'attack' }])
+    expect(p.attackCd).toBeGreaterThan(0)
+  })
+
+  it('CD 未走完时再按攻击不产生动作', () => {
+    const p = mkPlayer()
+    step(p, { attack: true })
+    const acts = step(p, { attack: true })
+    expect(acts).toEqual([])
+  })
+
+  it('未学会技能时按技能键无效', () => {
+    const p = mkPlayer({ hasSkill: false })
+    expect(step(p, { skill: true })).toEqual([])
+  })
+
+  it('学会技能后按技能键产生 skill 动作', () => {
+    const p = mkPlayer({ hasSkill: true })
+    expect(step(p, { skill: true })).toEqual([{ type: 'skill' }])
+    expect(p.skillCd).toBeGreaterThan(0)
+  })
+
+  it('死亡时不响应任何输入', () => {
+    const p = mkPlayer({ dead: true, respawn: 3 })
+    const x0 = p.x
+    expect(step(p, { right: true, attack: true }, 6)).toEqual([])
+    expect(p.x).toBe(x0)
+    expect(p.respawn).toBeLessThan(3)
+  })
+})
+
+describe('clonePlayer', () => {
+  it('深拷贝背包，改副本不影响原件', () => {
+    const p = mkPlayer({ inventory: [{ itemId: 'wuzhu', count: 5 }] })
+    const c = clonePlayer(p)
+    c.inventory[0].count = 99
+    expect(p.inventory[0].count).toBe(5)
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/sim.player.test.ts`
+Expected: FAIL —— `Failed to resolve import "../shared/map"`
+
+- [ ] **Step 3: 写 `shared/map.ts`**
+
+```ts
+import { VIEW_H } from './constants'
+
+export interface Platform {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface MapDef {
+  id: string
+  name: string
+  width: number
+  height: number
+  spawnX: number
+  spawnY: number
+  platforms: Platform[]
+}
+
+const GROUND_Y = VIEW_H - 80
+
+/**
+ * 巴郡东郊 —— 《QQ三国》蜀国初级区，1~3 级新手练级地图。
+ * 平台是手写的实心 AABB，不引入 Tiled。
+ */
+export const BAJUN_EAST: MapDef = {
+  id: 'bajun_east',
+  name: '巴郡东郊',
+  width: 3000,
+  height: VIEW_H,
+  spawnX: 120,
+  spawnY: GROUND_Y - 120,
+  platforms: [
+    // 主地面，贯穿全图
+    { x: 0, y: GROUND_Y, w: 3000, h: 80 },
+    // 左段高台
+    { x: 420, y: GROUND_Y - 130, w: 260, h: 20 },
+    { x: 780, y: GROUND_Y - 240, w: 200, h: 20 },
+    // 中段
+    { x: 1150, y: GROUND_Y - 120, w: 300, h: 20 },
+    { x: 1560, y: GROUND_Y - 220, w: 240, h: 20 },
+    { x: 1900, y: GROUND_Y - 130, w: 220, h: 20 },
+    // 右段
+    { x: 2250, y: GROUND_Y - 200, w: 280, h: 20 },
+    { x: 2640, y: GROUND_Y - 110, w: 240, h: 20 },
+  ],
+}
+```
+
+- [ ] **Step 4: 写 `shared/sim.ts`**
+
+```ts
+import {
+  GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED,
+  PLAYER_W, PLAYER_H, SLOW_FACTOR,
+} from './constants'
+import type { MapDef, Platform } from './map'
+import type { Input, PlayerState, SimAction } from './types'
+
+/** 秒计定时器递减，不会变负 */
+function tickDown(v: number, dt: number): number {
+  return v > dt ? v - dt : 0
+}
+
+function overlaps(
+  ax: number, ay: number, aw: number, ah: number, b: Platform,
+): boolean {
+  return ax < b.x + b.w && ax + aw > b.x && ay < b.y + b.h && ay + ah > b.y
+}
+
+/**
+ * 轴分离的实心 AABB 碰撞解算。先解 X 再解 Y。
+ * 返回是否站在地面上。
+ */
+function moveAndCollide(
+  ent: { x: number; y: number; vx: number; vy: number },
+  w: number, h: number, dt: number, map: MapDef,
+): boolean {
+  ent.x += ent.vx * dt
+  for (const pl of map.platforms) {
+    if (!overlaps(ent.x, ent.y, w, h, pl)) continue
+    ent.x = ent.vx > 0 ? pl.x - w : pl.x + pl.w
+    ent.vx = 0
+  }
+
+  if (ent.x < 0) { ent.x = 0; ent.vx = 0 }
+  if (ent.x + w > map.width) { ent.x = map.width - w; ent.vx = 0 }
+
+  let onGround = false
+  ent.y += ent.vy * dt
+  for (const pl of map.platforms) {
+    if (!overlaps(ent.x, ent.y, w, h, pl)) continue
+    if (ent.vy > 0) {
+      ent.y = pl.y - h
+      onGround = true
+    } else {
+      ent.y = pl.y + pl.h
+    }
+    ent.vy = 0
+  }
+
+  if (ent.y > map.height + 400) {
+    // 掉出地图，拉回出生点
+    ent.x = map.spawnX
+    ent.y = map.spawnY
+    ent.vx = 0
+    ent.vy = 0
+  }
+
+  return onGround
+}
+
+/**
+ * 玩家一个模拟子步。服务器与客户端调用同一份实现。
+ * 纯函数：只读取参数、只改 p，不碰随机与时钟。
+ * 返回本步触发的动作，服务器据此生成命中盒。
+ */
+export function stepPlayer(
+  p: PlayerState,
+  input: Input,
+  dt: number,
+  map: MapDef,
+  moveSpeed: number,
+  attackCdMax: number,
+  skillCdMax: number,
+  castTime: number,
+): SimAction[] {
+  const actions: SimAction[] = []
+
+  p.attackCd = tickDown(p.attackCd, dt)
+  p.skillCd = tickDown(p.skillCd, dt)
+  p.stun = tickDown(p.stun, dt)
+  p.slow = tickDown(p.slow, dt)
+
+  if (p.dead) {
+    p.respawn = tickDown(p.respawn, dt)
+    p.vx = 0
+    p.vy = 0
+    p.anim = 'dead'
+    return actions
+  }
+
+  // 蓄气中：不可移动、不可再出招，走完产生 castDone
+  if (p.castRemain > 0) {
+    const before = p.castRemain
+    p.castRemain = tickDown(p.castRemain, dt)
+    p.vx = 0
+    p.vy = Math.min(p.vy + GRAVITY * dt, MAX_FALL_SPEED)
+    p.onGround = moveAndCollide(p, PLAYER_W, PLAYER_H, dt, map)
+    p.anim = 'cast'
+    if (before > 0 && p.castRemain === 0) actions.push({ type: 'castDone' })
+    return actions
+  }
+
+  const canAct = p.stun === 0
+
+  let dir = 0
+  if (canAct) {
+    if (input.left) dir -= 1
+    if (input.right) dir += 1
+  }
+
+  const speed = moveSpeed * (p.slow > 0 ? SLOW_FACTOR : 1)
+  p.vx = dir * speed
+  if (dir !== 0) p.facing = dir > 0 ? 1 : -1
+
+  if (canAct && input.jump && p.onGround) {
+    p.vy = JUMP_VELOCITY
+    p.onGround = false
+  }
+
+  p.vy = Math.min(p.vy + GRAVITY * dt, MAX_FALL_SPEED)
+  p.onGround = moveAndCollide(p, PLAYER_W, PLAYER_H, dt, map)
+
+  if (canAct && input.attack && p.attackCd === 0) {
+    p.attackCd = attackCdMax
+    p.anim = 'attack'
+    actions.push({ type: 'attack' })
+  } else if (canAct && input.skill && p.skillCd === 0 && p.hasSkill) {
+    p.skillCd = skillCdMax
+    if (castTime > 0) {
+      p.castRemain = castTime
+      p.anim = 'cast'
+    } else {
+      p.anim = 'attack'
+      actions.push({ type: 'skill' })
+    }
+  } else if (!p.onGround) {
+    p.anim = 'jump'
+  } else if (dir !== 0) {
+    p.anim = 'run'
+  } else if (p.attackCd === 0) {
+    p.anim = 'idle'
+  }
+
+  return actions
+}
+
+export function clonePlayer(p: PlayerState): PlayerState {
+  return { ...p, inventory: p.inventory.map((s) => ({ ...s })) }
+}
+```
+
+- [ ] **Step 5: 运行测试确认通过**
+
+Run: `npm test -- tests/sim.player.test.ts`
+Expected: PASS，全部用例绿
+
+- [ ] **Step 6: 类型检查并提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: 巴郡东郊地图与玩家物理模拟"
+```
+
+---
+
+### Task 3: 物品与职业配置表
+
+**Files:**
+- Create: `shared/items.ts`, `shared/classes.ts`
+- Test: `tests/classes.test.ts`
+
+**Interfaces:**
+- Consumes: Task 1 的 `types.ts`
+- Produces:
+  - `shared/items.ts`：`interface ItemDef { id, name, kind, stackable }`、`export const ITEMS: Record<ItemId, ItemDef>`、`export function itemName(id: ItemId): string`
+  - `shared/classes.ts`：`type AttackSpec`（5 种原型的联合类型）、`interface ClassConfig`、`export const CLASSES: Record<ClassId, ClassConfig>`、`export const CLASS_IDS: ClassId[]`、`export function isClassId(v: unknown): v is ClassId`、`export function manualFor(cls: ClassId): ItemId`、`export function classOfManual(item: ItemId): ClassId | null`
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/classes.test.ts`：
+
+```ts
+import { describe, it, expect } from 'vitest'
+import { CLASSES, CLASS_IDS, isClassId, manualFor, classOfManual } from '../shared/classes'
+import { ITEMS, itemName } from '../shared/items'
+import type { ClassId } from '../shared/types'
+
+describe('物品表', () => {
+  it('每个 ItemId 都有中文名', () => {
+    for (const id of Object.keys(ITEMS) as (keyof typeof ITEMS)[]) {
+      expect(ITEMS[id].name.length).toBeGreaterThan(0)
+      expect(itemName(id)).toBe(ITEMS[id].name)
+    }
+  })
+
+  it('五铢与金创药用的是原作名称', () => {
+    expect(ITEMS.wuzhu.name).toBe('五铢')
+    expect(ITEMS.jinchuangyao.name).toBe('金创药')
+  })
+
+  it('金创药是消耗品，材料不是', () => {
+    expect(ITEMS.jinchuangyao.kind).toBe('consumable')
+    expect(ITEMS.dongwupi.kind).toBe('material')
+    expect(ITEMS.mj_kuangyanyong.kind).toBe('manual')
+  })
+})
+
+describe('职业表', () => {
+  it('恰好 4 个职业', () => {
+    expect(CLASS_IDS).toEqual(['jianshi', 'haojie', 'yinyangshi', 'xianshushi'])
+  })
+
+  it('职业名是原作名称', () => {
+    expect(CLASSES.jianshi.name).toBe('剑侍')
+    expect(CLASSES.haojie.name).toBe('豪杰')
+    expect(CLASSES.yinyangshi.name).toBe('阴阳士')
+    expect(CLASSES.xianshushi.name).toBe('仙术士')
+  })
+
+  it('技能名是原作招式名', () => {
+    expect(CLASSES.jianshi.skillName).toBe('剑荡八荒')
+    expect(CLASSES.haojie.skillName).toBe('霸王斧')
+    expect(CLASSES.yinyangshi.skillName).toBe('狂炎涌')
+    expect(CLASSES.xianshushi.skillName).toBe('真元入体')
+  })
+
+  it('spec 的属性数值逐条对上', () => {
+    const table: Record<ClassId, [number, number, number, number, number]> = {
+      // maxHp, atk, speed, attackCd, skillCd
+      jianshi: [120, 12, 220, 0.35, 6],
+      haojie: [160, 15, 180, 0.6, 8],
+      yinyangshi: [90, 10, 200, 0.5, 7],
+      xianshushi: [100, 8, 200, 0.5, 10],
+    }
+    for (const id of CLASS_IDS) {
+      const c = CLASSES[id]
+      expect([c.maxHp, c.atk, c.speed, c.attackCd, c.skillCd]).toEqual(table[id])
+    }
+  })
+
+  it('4 个职业的技能覆盖 4 种不同原型', () => {
+    const kinds = CLASS_IDS.map((id) => CLASSES[id].skill.kind)
+    expect(new Set(kinds).size).toBe(4)
+    expect(kinds).toContain('self_aoe')
+    expect(kinds).toContain('melee_box')
+    expect(kinds).toContain('ground_aoe')
+    expect(kinds).toContain('ally_area')
+  })
+
+  it('霸王斧带 2 秒昏迷', () => {
+    const s = CLASSES.haojie.skill
+    expect(s.kind).toBe('melee_box')
+    if (s.kind === 'melee_box') expect(s.stun).toBe(2)
+  })
+
+  it('寒冰刺带 1.5 秒减速', () => {
+    const a = CLASSES.xianshushi.attack
+    expect(a.kind).toBe('projectile')
+    if (a.kind === 'projectile') expect(a.slow).toBe(1.5)
+  })
+
+  it('狂炎涌蓄气 0.6 秒、半径 80', () => {
+    const s = CLASSES.yinyangshi.skill
+    expect(s.kind).toBe('ground_aoe')
+    if (s.kind === 'ground_aoe') {
+      expect(s.castTime).toBe(0.6)
+      expect(s.radius).toBe(80)
+    }
+  })
+
+  it('真元入体是治疗 60 的友方范围', () => {
+    const s = CLASSES.xianshushi.skill
+    expect(s.kind).toBe('ally_area')
+    if (s.kind === 'ally_area') {
+      expect(s.heal).toBe(60)
+      expect(s.radius).toBe(120)
+    }
+  })
+
+  it('4 个职业各有一本互不重复的秘籍，且能反查回职业', () => {
+    const manuals = CLASS_IDS.map(manualFor)
+    expect(new Set(manuals).size).toBe(4)
+    for (const id of CLASS_IDS) {
+      expect(classOfManual(manualFor(id))).toBe(id)
+    }
+    expect(classOfManual('wuzhu')).toBeNull()
+  })
+
+  it('isClassId 拒绝非法值', () => {
+    expect(isClassId('jianshi')).toBe(true)
+    expect(isClassId('youxia')).toBe(false)
+    expect(isClassId(42)).toBe(false)
+    expect(isClassId(null)).toBe(false)
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/classes.test.ts`
+Expected: FAIL —— `Failed to resolve import "../shared/classes"`
+
+- [ ] **Step 3: 写 `shared/items.ts`**
+
+```ts
+import type { ItemId } from './types'
+
+export type ItemKind = 'currency' | 'consumable' | 'material' | 'manual'
+
+export interface ItemDef {
+  id: ItemId
+  name: string
+  kind: ItemKind
+  stackable: boolean
+}
+
+/** 全部取自《QQ三国》巴郡东郊三种怪的真实掉落 */
+export const ITEMS: Record<ItemId, ItemDef> = {
+  wuzhu: { id: 'wuzhu', name: '五铢', kind: 'currency', stackable: true },
+  jinchuangyao: { id: 'jinchuangyao', name: '金创药', kind: 'consumable', stackable: true },
+  xiaoducang: { id: 'xiaoducang', name: '小毒囊', kind: 'material', stackable: true },
+  qingshedan: { id: 'qingshedan', name: '青蛇胆', kind: 'material', stackable: true },
+  dongwupi: { id: 'dongwupi', name: '动物皮', kind: 'material', stackable: true },
+  diaopi: { id: 'diaopi', name: '貂皮', kind: 'material', stackable: true },
+  huichengfu: { id: 'huichengfu', name: '回城符', kind: 'material', stackable: true },
+  mj_zhenyuanruti: { id: 'mj_zhenyuanruti', name: '真元入体秘籍', kind: 'manual', stackable: false },
+  mj_jiandangbahuang: { id: 'mj_jiandangbahuang', name: '剑荡八荒秘籍', kind: 'manual', stackable: false },
+  mj_bawangfu: { id: 'mj_bawangfu', name: '霸王斧秘籍', kind: 'manual', stackable: false },
+  mj_kuangyanyong: { id: 'mj_kuangyanyong', name: '狂炎涌秘籍', kind: 'manual', stackable: false },
+}
+
+export function itemName(id: ItemId): string {
+  return ITEMS[id].name
+}
+```
+
+- [ ] **Step 4: 写 `shared/classes.ts`**
+
+```ts
+import type { ClassId, ItemId, ProjKind } from './types'
+
+/**
+ * 5 种判定原型。damage 一律是「攻击力倍率」，实际伤害 = round(atk * dmgMul)。
+ * stun / slow 单位是秒。
+ */
+export type AttackSpec =
+  | { kind: 'melee_box'; width: number; height: number; offsetX: number; dmgMul: number; stun?: number }
+  | { kind: 'self_aoe'; radius: number; dmgMul: number; knockback: number }
+  | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; maxRange: number; slow?: number }
+  | { kind: 'ground_aoe'; castTime: number; range: number; radius: number; dmgMul: number }
+  | { kind: 'ally_area'; radius: number; heal: number }
+
+export interface ClassConfig {
+  id: ClassId
+  name: string
+  maxHp: number
+  atk: number
+  speed: number
+  attackCd: number
+  skillCd: number
+  attackName: string
+  skillName: string
+  attack: AttackSpec
+  skill: AttackSpec
+  manual: ItemId
+  /** 渲染用主色，Task 19 接入素材前用色块，接入后作为 tint */
+  tint: number
+}
+
+export const CLASSES: Record<ClassId, ClassConfig> = {
+  jianshi: {
+    id: 'jianshi', name: '剑侍',
+    maxHp: 120, atk: 12, speed: 220, attackCd: 0.35, skillCd: 6,
+    attackName: '横剑击', skillName: '剑荡八荒',
+    attack: { kind: 'melee_box', width: 44, height: 44, offsetX: 26, dmgMul: 1.0 },
+    skill: { kind: 'self_aoe', radius: 90, dmgMul: 1.8, knockback: 180 },
+    manual: 'mj_jiandangbahuang',
+    tint: 0x4f9dff,
+  },
+  haojie: {
+    id: 'haojie', name: '豪杰',
+    maxHp: 160, atk: 15, speed: 180, attackCd: 0.6, skillCd: 8,
+    attackName: '斧击', skillName: '霸王斧',
+    attack: { kind: 'melee_box', width: 60, height: 52, offsetX: 34, dmgMul: 1.0 },
+    skill: { kind: 'melee_box', width: 70, height: 56, offsetX: 38, dmgMul: 1.6, stun: 2 },
+    manual: 'mj_bawangfu',
+    tint: 0xd9772f,
+  },
+  yinyangshi: {
+    id: 'yinyangshi', name: '阴阳士',
+    maxHp: 90, atk: 10, speed: 200, attackCd: 0.5, skillCd: 7,
+    attackName: '炽炎袭', skillName: '狂炎涌',
+    attack: { kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12, dmgMul: 1.0, maxRange: 280 },
+    skill: { kind: 'ground_aoe', castTime: 0.6, range: 280, radius: 80, dmgMul: 2.2 },
+    manual: 'mj_kuangyanyong',
+    tint: 0xb45cf2,
+  },
+  xianshushi: {
+    id: 'xianshushi', name: '仙术士',
+    maxHp: 100, atk: 8, speed: 200, attackCd: 0.5, skillCd: 10,
+    attackName: '寒冰刺', skillName: '真元入体',
+    attack: { kind: 'projectile', proj: 'hanbingci', speed: 380, radius: 10, dmgMul: 1.0, maxRange: 260, slow: 1.5 },
+    skill: { kind: 'ally_area', radius: 120, heal: 60 },
+    manual: 'mj_zhenyuanruti',
+    tint: 0x3fd6a8,
+  },
+  // 《QQ三国》另有「游侠」（远程物理，2017 年加入）与「唤灵」（阵法辅助）。
+  // Demo 不实现，见 spec 第 7 节。要加时在此补两行并同步 CLASS_IDS。
+}
+
+export const CLASS_IDS: ClassId[] = ['jianshi', 'haojie', 'yinyangshi', 'xianshushi']
+
+export function isClassId(v: unknown): v is ClassId {
+  return typeof v === 'string' && (CLASS_IDS as string[]).includes(v)
+}
+
+export function manualFor(cls: ClassId): ItemId {
+  return CLASSES[cls].manual
+}
+
+export function classOfManual(item: ItemId): ClassId | null {
+  for (const id of CLASS_IDS) {
+    if (CLASSES[id].manual === item) return id
+  }
+  return null
+}
+
+/** 一次出招的最终伤害 */
+export function damageOf(atk: number, dmgMul: number): number {
+  return Math.round(atk * dmgMul)
+}
+
+/** 该职业技能的蓄气时间，无蓄气返回 0 */
+export function castTimeOf(cls: ClassId): number {
+  const s = CLASSES[cls].skill
+  return s.kind === 'ground_aoe' ? s.castTime : 0
+}
+```
+
+- [ ] **Step 5: 运行测试确认通过**
+
+Run: `npm test -- tests/classes.test.ts`
+Expected: PASS
+
+- [ ] **Step 6: 提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: 物品表与 4 职业配置表"
+```
+
+---
+
+### Task 4: 网络协议与客户端消息校验
+
+**Files:**
+- Create: `shared/protocol.ts`
+- Test: `tests/protocol.test.ts`
+
+**Interfaces:**
+- Consumes: Task 1 的 `types.ts`、Task 3 的 `classes.ts`
+- Produces:
+  - 类型：`ClientMsg`、`ServerMsg`、`PlayerNet`、`SelfNet`、`MobNet`、`DropNet`、`ProjNet`、`GameEvent`
+  - 函数：`export function parseClientMsg(raw: string): ClientMsg | null`、`export function validNickname(s: unknown): s is string`、`export function sanitizeChat(s: string): string`
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/protocol.test.ts`：
+
+```ts
+import { describe, it, expect } from 'vitest'
+import { parseClientMsg, validNickname, sanitizeChat } from '../shared/protocol'
+import { CHAT_MAX_LEN } from '../shared/constants'
+
+describe('validNickname', () => {
+  it('接受中文、字母、数字、下划线，1~12 字', () => {
+    expect(validNickname('赵子龙')).toBe(true)
+    expect(validNickname('Zhao_Yun99')).toBe(true)
+    expect(validNickname('甲')).toBe(true)
+    expect(validNickname('十二个字十二个字十二')).toBe(true)
+  })
+
+  it('拒绝空、超长、含特殊字符、非字符串', () => {
+    expect(validNickname('')).toBe(false)
+    expect(validNickname('十三个字十三个字十三个')).toBe(false)
+    expect(validNickname('<script>')).toBe(false)
+    expect(validNickname('赵 云')).toBe(false)
+    expect(validNickname(123)).toBe(false)
+    expect(validNickname(null)).toBe(false)
+  })
+})
+
+describe('sanitizeChat', () => {
+  it('超长截断到上限', () => {
+    expect(sanitizeChat('啊'.repeat(200))).toHaveLength(CHAT_MAX_LEN)
+  })
+
+  it('去掉首尾空白、控制字符替换为空格并折叠连续空白', () => {
+    expect(sanitizeChat('  你好\n\t ')).toBe('你好')
+    expect(sanitizeChat('a  b')).toBe('a b')
+    expect(sanitizeChat('a b')).toBe('a b')
+  })
+})
+
+describe('parseClientMsg', () => {
+  it('解析合法的 join', () => {
+    const m = parseClientMsg(JSON.stringify({ t: 'join', nickname: '赵云', cls: 'jianshi' }))
+    expect(m).toEqual({ t: 'join', nickname: '赵云', cls: 'jianshi' })
+  })
+
+  it('join 带 token 时保留 token', () => {
+    const m = parseClientMsg(JSON.stringify({ t: 'join', nickname: '赵云', cls: 'jianshi', token: 'abc' }))
+    expect(m).toMatchObject({ t: 'join', token: 'abc' })
+  })
+
+  it('join 的职业非法则拒绝', () => {
+    expect(parseClientMsg(JSON.stringify({ t: 'join', nickname: '赵云', cls: 'youxia' }))).toBeNull()
+  })
+
+  it('join 的昵称非法则拒绝', () => {
+    expect(parseClientMsg(JSON.stringify({ t: 'join', nickname: '', cls: 'jianshi' }))).toBeNull()
+  })
+
+  it('解析合法的 input', () => {
+    const raw = JSON.stringify({
+      t: 'input',
+      inputs: [{ seq: 1, left: false, right: true, jump: false, attack: false, skill: false }],
+    })
+    const m = parseClientMsg(raw)
+    expect(m).toMatchObject({ t: 'input' })
+    if (m?.t === 'input') {
+      expect(m.inputs).toHaveLength(1)
+      expect(m.inputs[0].seq).toBe(1)
+      expect(m.inputs[0].right).toBe(true)
+    }
+  })
+
+  it('input 字段类型不对则拒绝', () => {
+    expect(parseClientMsg(JSON.stringify({ t: 'input', inputs: [{ seq: 'x', left: 1 }] }))).toBeNull()
+    expect(parseClientMsg(JSON.stringify({ t: 'input', inputs: 'nope' }))).toBeNull()
+  })
+
+  it('input 批量超过 60 条则拒绝', () => {
+    const one = { seq: 1, left: false, right: false, jump: false, attack: false, skill: false }
+    expect(parseClientMsg(JSON.stringify({ t: 'input', inputs: Array(61).fill(one) }))).toBeNull()
+  })
+
+  it('解析 chat / pickup / useItem', () => {
+    expect(parseClientMsg(JSON.stringify({ t: 'chat', text: '  你好  ' })))
+      .toEqual({ t: 'chat', text: '你好' })
+    expect(parseClientMsg(JSON.stringify({ t: 'pickup', dropId: 'd1' })))
+      .toEqual({ t: 'pickup', dropId: 'd1' })
+    expect(parseClientMsg(JSON.stringify({ t: 'useItem', slot: 3 })))
+      .toEqual({ t: 'useItem', slot: 3 })
+  })
+
+  it('useItem 槽位越界或非整数则拒绝', () => {
+    expect(parseClientMsg(JSON.stringify({ t: 'useItem', slot: -1 }))).toBeNull()
+    expect(parseClientMsg(JSON.stringify({ t: 'useItem', slot: 8 }))).toBeNull()
+    expect(parseClientMsg(JSON.stringify({ t: 'useItem', slot: 1.5 }))).toBeNull()
+  })
+
+  it('空聊天、坏 JSON、未知类型、非对象一律拒绝', () => {
+    expect(parseClientMsg(JSON.stringify({ t: 'chat', text: '   ' }))).toBeNull()
+    expect(parseClientMsg('{oops')).toBeNull()
+    expect(parseClientMsg(JSON.stringify({ t: 'hack' }))).toBeNull()
+    expect(parseClientMsg(JSON.stringify([1, 2, 3]))).toBeNull()
+    expect(parseClientMsg(JSON.stringify('str'))).toBeNull()
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/protocol.test.ts`
+Expected: FAIL —— `Failed to resolve import "../shared/protocol"`
+
+- [ ] **Step 3: 写 `shared/protocol.ts`**
+
+```ts
+import { CHAT_MAX_LEN, INVENTORY_SLOTS, NICKNAME_MAX } from './constants'
+import { isClassId } from './classes'
+import type {
+  AnimName, ClassId, Facing, Input, InventorySlot, ItemId, MobType, ProjKind,
+} from './types'
+
+// ---------- 客户端 → 服务器 ----------
+
+export type ClientMsg =
+  | { t: 'join'; token?: string; nickname: string; cls: ClassId }
+  | { t: 'input'; inputs: Input[] }
+  | { t: 'chat'; text: string }
+  | { t: 'pickup'; dropId: string }
+  | { t: 'useItem'; slot: number }
+
+// ---------- 服务器 → 客户端 ----------
+
+/** 所有玩家可见的公开字段 */
+export interface PlayerNet {
+  id: string
+  nickname: string
+  cls: ClassId
+  x: number
+  y: number
+  vx: number
+  vy: number
+  facing: Facing
+  hp: number
+  maxHp: number
+  level: number
+  anim: AnimName
+  stun: number
+  slow: number
+  dead: boolean
+}
+
+/** 只发给玩家自己的私有字段 */
+export interface SelfNet {
+  exp: number
+  expNext: number
+  wuzhu: number
+  hasSkill: boolean
+  attackCd: number
+  skillCd: number
+  castRemain: number
+  inventory: InventorySlot[]
+}
+
+export interface MobNet {
+  id: string
+  type: MobType
+  x: number
+  y: number
+  facing: Facing
+  hp: number
+  maxHp: number
+  anim: AnimName
+  dead: boolean
+}
+
+export interface DropNet {
+  id: string
+  itemId: ItemId
+  count: number
+  x: number
+  y: number
+}
+
+export interface ProjNet {
+  id: string
+  kind: ProjKind
+  x: number
+  y: number
+}
+
+export type GameEvent =
+  | { type: 'damage'; targetKind: 'mob' | 'player'; targetId: string; amount: number; x: number; y: number }
+  | { type: 'heal'; targetId: string; amount: number; x: number; y: number }
+  | { type: 'levelup'; playerId: string; level: number }
+  | { type: 'death'; kind: 'mob' | 'player'; id: string }
+  | { type: 'learn'; playerId: string; skillName: string }
+  | { type: 'notice'; playerId: string; text: string }
+
+export type ServerMsg =
+  | { t: 'welcome'; playerId: string; token: string; mapId: string; tickRate: number }
+  | {
+      t: 'snapshot'
+      tick: number
+      ackSeq: number
+      self: SelfNet
+      players: PlayerNet[]
+      mobs: MobNet[]
+      drops: DropNet[]
+      projectiles: ProjNet[]
+    }
+  | { t: 'chat'; playerId: string; nickname: string; text: string }
+  | { t: 'event'; ev: GameEvent }
+  | { t: 'error'; code: string; message: string }
+
+// ---------- 校验 ----------
+
+const NICKNAME_RE = new RegExp(`^[\\u4e00-\\u9fa5A-Za-z0-9_]{1,${NICKNAME_MAX}}$`)
+const MAX_INPUTS_PER_MSG = 60
+
+export function validNickname(s: unknown): s is string {
+  return typeof s === 'string' && NICKNAME_RE.test(s)
+}
+
+export function sanitizeChat(s: string): string {
+  return s
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, CHAT_MAX_LEN)
+}
+
+function isBool(v: unknown): v is boolean {
+  return typeof v === 'boolean'
+}
+
+function parseInput(v: unknown): Input | null {
+  if (typeof v !== 'object' || v === null) return null
+  const o = v as Record<string, unknown>
+  if (!Number.isInteger(o.seq) || (o.seq as number) < 0) return null
+  if (!isBool(o.left) || !isBool(o.right) || !isBool(o.jump) || !isBool(o.attack) || !isBool(o.skill)) return null
+  return {
+    seq: o.seq as number,
+    left: o.left,
+    right: o.right,
+    jump: o.jump,
+    attack: o.attack,
+    skill: o.skill,
+  }
+}
+
+/**
+ * 把一条原始 WS 文本解析成受信任的 ClientMsg。
+ * 任何不符合形状的输入一律返回 null —— 调用方据此丢弃或断连。
+ */
+export function parseClientMsg(raw: string): ClientMsg | null {
+  let v: unknown
+  try {
+    v = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null
+  const o = v as Record<string, unknown>
+
+  switch (o.t) {
+    case 'join': {
+      if (!validNickname(o.nickname)) return null
+      if (!isClassId(o.cls)) return null
+      const msg: ClientMsg = { t: 'join', nickname: o.nickname, cls: o.cls }
+      if (typeof o.token === 'string' && o.token.length > 0 && o.token.length <= 64) {
+        return { ...msg, token: o.token }
+      }
+      return msg
+    }
+    case 'input': {
+      if (!Array.isArray(o.inputs)) return null
+      if (o.inputs.length === 0 || o.inputs.length > MAX_INPUTS_PER_MSG) return null
+      const inputs: Input[] = []
+      for (const raw of o.inputs) {
+        const parsed = parseInput(raw)
+        if (!parsed) return null
+        inputs.push(parsed)
+      }
+      return { t: 'input', inputs }
+    }
+    case 'chat': {
+      if (typeof o.text !== 'string') return null
+      const text = sanitizeChat(o.text)
+      if (text.length === 0) return null
+      return { t: 'chat', text }
+    }
+    case 'pickup': {
+      if (typeof o.dropId !== 'string' || o.dropId.length === 0 || o.dropId.length > 64) return null
+      return { t: 'pickup', dropId: o.dropId }
+    }
+    case 'useItem': {
+      if (!Number.isInteger(o.slot)) return null
+      const slot = o.slot as number
+      if (slot < 0 || slot >= INVENTORY_SLOTS) return null
+      return { t: 'useItem', slot }
+    }
+    default:
+      return null
+  }
+}
+```
+
+- [ ] **Step 4: 运行测试确认通过**
+
+Run: `npm test -- tests/protocol.test.ts`
+Expected: PASS
+
+- [ ] **Step 5: 提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: 网络协议定义与客户端消息校验"
+```
+
+---
