@@ -18,16 +18,22 @@ function overlaps(
 }
 
 /**
- * 轴分离的实心 AABB 碰撞解算。先解 X 再解 Y。
+ * 轴分离的 AABB 碰撞解算。先解 X 再解 Y。
+ * 实心平台四面都挡；`oneWay` 平台只有从上方落下时才接住（侧面与背面完全放行）。
  * 返回是否站在地面上。
+ *
+ * 客户端预测与服务端权威共用这一份实现，任何改动两边自动一致。
  */
 function moveAndCollide(
   ent: { x: number; y: number; vx: number; vy: number },
   w: number, h: number, dt: number, map: MapDef,
 ): boolean {
   const prevX = ent.x
+  const prevBottom = ent.y + h
   ent.x += ent.vx * dt
   for (const pl of map.platforms) {
+    // 单向平台没有侧面：否则从下方穿越到一半时横移，会被平台侧边推出去。
+    if (pl.oneWay) continue
     if (!overlaps(ent.x, ent.y, w, h, pl)) continue
     // 只解算「因本次水平移动而新产生」的重叠。
     // 若移动前就已重叠（例如竖直嵌进地面），说明这不是撞墙，交给下面的 Y 轴解算处理——
@@ -43,6 +49,17 @@ function moveAndCollide(
   let onGround = false
   ent.y += ent.vy * dt
   for (const pl of map.platforms) {
+    if (pl.oneWay) {
+      // 扫掠判定：上一步脚底还在台面之上（或正好贴着），这一步落到了台面之下，才接住。
+      // 不依赖 AABB 重叠，所以即使一步的位移超过平台厚度（20px）也不会穿台。
+      if (ent.vy <= 0) continue
+      if (prevBottom > pl.y || ent.y + h < pl.y) continue
+      if (ent.x + w <= pl.x || ent.x >= pl.x + pl.w) continue
+      ent.y = pl.y - h
+      ent.vy = 0
+      onGround = true
+      continue
+    }
     if (!overlaps(ent.x, ent.y, w, h, pl)) continue
     if (ent.vy > 0) {
       ent.y = pl.y - h

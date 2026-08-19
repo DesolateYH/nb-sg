@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { BAJUN_EAST } from '../shared/map'
 import { stepPlayer, clonePlayer } from '../shared/sim'
-import { SIM_DT, JUMP_VELOCITY } from '../shared/constants'
+import { SIM_DT, JUMP_VELOCITY, GRAVITY } from '../shared/constants'
 import type { PlayerState, Input } from '../shared/types'
 
 const SPEED = 220
@@ -93,7 +93,7 @@ describe('stepPlayer 重力与平台', () => {
     for (let i = 0; i < 240; i++) step(p, {})
     step(p, { jump: true })
     expect(p.vy).toBeLessThan(0)
-    expect(p.vy).toBeCloseTo(JUMP_VELOCITY + 1600 * SIM_DT, 5)
+    expect(p.vy).toBeCloseTo(JUMP_VELOCITY + GRAVITY * SIM_DT, 5)
     expect(p.onGround).toBe(false)
   })
 

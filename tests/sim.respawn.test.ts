@@ -38,11 +38,17 @@ describe('玩家死亡与复活', () => {
 
   it('倒计时走完后在出生点满血复活', () => {
     const p = mkDead()
-    run(p, Math.ceil(PLAYER_RESPAWN_S / SIM_DT) + 2)
+    // 一步一步跑到复活那一帧为止再断言。复活帧的位置必须精确等于出生点；
+    // 再往后每个子步重力都会把他往下带 GRAVITY*SIM_DT² px，多跑几步就没法精确比了。
+    let steps = 0
+    while (p.dead && steps < 600) { run(p, 1); steps++ }
     expect(p.dead).toBe(false)
+    // 倒计时长度就是 PLAYER_RESPAWN_S，浮点累加误差不超过一个子步
+    expect(steps * SIM_DT).toBeGreaterThanOrEqual(PLAYER_RESPAWN_S)
+    expect(steps * SIM_DT).toBeLessThan(PLAYER_RESPAWN_S + 2 * SIM_DT)
     expect(p.hp).toBe(p.maxHp)
     expect(p.x).toBe(BAJUN_EAST.spawnX)
-    expect(p.y).toBeCloseTo(BAJUN_EAST.spawnY, 0)
+    expect(p.y).toBe(BAJUN_EAST.spawnY)
   })
 
   it('复活不掉经验、不掉五铢、不掉背包', () => {
