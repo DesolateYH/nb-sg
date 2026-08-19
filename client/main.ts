@@ -36,4 +36,6 @@ function start(nickname: string, cls: ClassId): void {
     scene: [],
   })
   game.scene.add('game', GameScene, true, { nickname, cls })
+  // 诊断用把手，scripts/browser-check.mjs 会读它
+  ;(window as unknown as { __game: Phaser.Game }).__game = game
 }
