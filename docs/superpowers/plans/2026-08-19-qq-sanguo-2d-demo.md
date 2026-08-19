@@ -4037,3 +4037,512 @@ git commit -m "feat: 近战判定与伤害结算，Phase 1 联机核心跑通"
 ```
 
 ---
+
+### Task 11: 其余四种判定原型与弹丸
+
+**Files:**
+- Modify: `shared/sim.ts`（新增 `stepProjectile`）、`server/room.ts`（弹丸 id 计数器）、`server/combatResolve.ts`（补全 5 种原型）、`server/loop.ts`（弹丸步进与快照）、`client/scenes/GameScene.ts`（弹丸渲染、治疗飘字）
+- Test: `tests/server.skills.test.ts`
+
+**Interfaces:**
+- Consumes: Task 10 的 `combat.ts`、`combatResolve.ts`
+- Produces:
+  - `shared/sim.ts`：`export function stepProjectile(pr: ProjectileState, dt: number, map: MapDef): boolean`（返回 `false` 表示应销毁）
+  - `server/room.ts`：`Room.nextProjId(): string`
+  - `server/combatResolve.ts`：`resolvePlayerAction` 支持全部 5 种原型；新增 `export function stepProjectiles(room: Room): void`
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/server.skills.test.ts`：
+
+```ts
+import { describe, it, expect } from 'vitest'
+import { Room, newPlayer, type ClientCtx } from '../server/room'
+import { newMob } from '../server/spawner'
+import { resolvePlayerAction, stepProjectiles } from '../server/combatResolve'
+import { MOBS, MOB_SPAWNS } from '../shared/mobs'
+import { CLASSES, damageOf } from '../shared/classes'
+import { PLAYER_W } from '../shared/constants'
+import type { ClassId } from '../shared/types'
+
+function ctx(id: string): ClientCtx {
+  return {
+    id, token: id, send: () => {},
+    inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
+    lastInputApplied: null, missedSubsteps: 0, inputBudget: 0, chatCooldown: 0,
+  }
+}
+
+function setup(cls: ClassId, mobIndex = 0) {
+  const room = new Room()
+  const p = newPlayer('p1', '甲', cls, room.map)
+  room.addPlayer(p, ctx('p1'))
+  p.hasSkill = true
+  const m = newMob(MOB_SPAWNS[mobIndex])
+  room.mobs.set(m.id, m)
+  return { room, p, m }
+}
+
+describe('剑侍 剑荡八荒（self_aoe）', () => {
+  it('半径内的怪全部受伤并被击退', () => {
+    const { room, p, m } = setup('jianshi')
+    p.x = m.x - 40
+    p.y = m.y - 6
+    resolvePlayerAction(room, p, 'skill')
+    const spec = CLASSES.jianshi.skill
+    if (spec.kind !== 'self_aoe') throw new Error('应为 self_aoe')
+    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
+    expect(Math.abs(m.vx)).toBeGreaterThan(0)
+  })
+
+  it('不看朝向，身后的怪也打得到', () => {
+    const { room, p, m } = setup('jianshi')
+    p.x = m.x + 40
+    p.y = m.y - 6
+    p.facing = 1
+    resolvePlayerAction(room, p, 'skill')
+    expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
+  })
+
+  it('半径外打不到', () => {
+    const { room, p, m } = setup('jianshi')
+    p.x = m.x - 400
+    resolvePlayerAction(room, p, 'skill')
+    expect(m.hp).toBe(MOBS[m.type].maxHp)
+  })
+})
+
+describe('阴阳士 炽炎袭（projectile）', () => {
+  it('普攻生成一颗朝向前方的弹丸', () => {
+    const { room, p } = setup('yinyangshi')
+    p.facing = 1
+    resolvePlayerAction(room, p, 'attack')
+    expect(room.projectiles.size).toBe(1)
+    const pr = [...room.projectiles.values()][0]
+    expect(pr.kind).toBe('chiyanxi')
+    expect(pr.vx).toBeGreaterThan(0)
+    expect(pr.ownerId).toBe('p1')
+  })
+
+  it('弹丸飞到怪身上造成伤害并消失', () => {
+    const { room, p, m } = setup('yinyangshi')
+    p.x = m.x - 120
+    p.y = m.y - 6
+    p.facing = 1
+    resolvePlayerAction(room, p, 'attack')
+
+    for (let i = 0; i < 40 && room.projectiles.size > 0; i++) stepProjectiles(room)
+
+    expect(room.projectiles.size).toBe(0)
+    expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
+  })
+
+  it('弹丸超过射程自行消失，不造成伤害', () => {
+    const { room, p, m } = setup('yinyangshi')
+    p.x = m.x - 2000
+    p.facing = 1
+    resolvePlayerAction(room, p, 'attack')
+    for (let i = 0; i < 200 && room.projectiles.size > 0; i++) stepProjectiles(room)
+    expect(room.projectiles.size).toBe(0)
+    expect(m.hp).toBe(MOBS[m.type].maxHp)
+  })
+})
+
+describe('仙术士 寒冰刺（projectile + 减速）', () => {
+  it('命中后给怪挂上 1.5 秒减速', () => {
+    const { room, p, m } = setup('xianshushi')
+    p.x = m.x - 120
+    p.y = m.y - 6
+    p.facing = 1
+    resolvePlayerAction(room, p, 'attack')
+    for (let i = 0; i < 40 && room.projectiles.size > 0; i++) stepProjectiles(room)
+    expect(m.slow).toBe(1.5)
+  })
+})
+
+describe('阴阳士 狂炎涌（ground_aoe）', () => {
+  it('在身前落点圆形范围内结算伤害', () => {
+    const { room, p, m } = setup('yinyangshi')
+    const spec = CLASSES.yinyangshi.skill
+    if (spec.kind !== 'ground_aoe') throw new Error('应为 ground_aoe')
+    p.x = m.x - spec.range
+    p.y = m.y - 6
+    p.facing = 1
+    resolvePlayerAction(room, p, 'skill')
+    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
+  })
+
+  it('落点在身后时打不到身前的怪', () => {
+    const { room, p, m } = setup('yinyangshi')
+    const spec = CLASSES.yinyangshi.skill
+    if (spec.kind !== 'ground_aoe') throw new Error('应为 ground_aoe')
+    p.x = m.x - spec.range
+    p.y = m.y - 6
+    p.facing = -1
+    resolvePlayerAction(room, p, 'skill')
+    expect(m.hp).toBe(MOBS[m.type].maxHp)
+  })
+})
+
+describe('仙术士 真元入体（ally_area）', () => {
+  it('治疗范围内所有玩家，包括自己', () => {
+    const room = new Room()
+    const healer = newPlayer('h', '奶', 'xianshushi', room.map)
+    healer.hasSkill = true
+    healer.hp = 40
+    const ally = newPlayer('a', 'friend', 'haojie', room.map)
+    ally.hp = 30
+    ally.x = healer.x + 60
+    room.addPlayer(healer, ctx('h'))
+    room.addPlayer(ally, ctx('a'))
+
+    resolvePlayerAction(room, healer, 'skill')
+
+    const spec = CLASSES.xianshushi.skill
+    if (spec.kind !== 'ally_area') throw new Error('应为 ally_area')
+    expect(healer.hp).toBe(40 + spec.heal)
+    expect(ally.hp).toBe(30 + spec.heal)
+    expect(room.events.filter((e) => e.type === 'heal')).toHaveLength(2)
+  })
+
+  it('治疗不会超过上限', () => {
+    const room = new Room()
+    const healer = newPlayer('h', '奶', 'xianshushi', room.map)
+    healer.hasSkill = true
+    healer.hp = healer.maxHp - 5
+    room.addPlayer(healer, ctx('h'))
+    resolvePlayerAction(room, healer, 'skill')
+    expect(healer.hp).toBe(healer.maxHp)
+  })
+
+  it('范围外的队友不受益', () => {
+    const room = new Room()
+    const healer = newPlayer('h', '奶', 'xianshushi', room.map)
+    healer.hasSkill = true
+    const far = newPlayer('f', 'far', 'haojie', room.map)
+    far.hp = 30
+    far.x = healer.x + 600
+    room.addPlayer(healer, ctx('h'))
+    room.addPlayer(far, ctx('f'))
+    resolvePlayerAction(room, healer, 'skill')
+    expect(far.hp).toBe(30)
+  })
+
+  it('死亡的玩家不被治疗', () => {
+    const room = new Room()
+    const healer = newPlayer('h', '奶', 'xianshushi', room.map)
+    healer.hasSkill = true
+    const corpse = newPlayer('c', 'dead', 'haojie', room.map)
+    corpse.hp = 0
+    corpse.dead = true
+    corpse.x = healer.x + 20
+    room.addPlayer(healer, ctx('h'))
+    room.addPlayer(corpse, ctx('c'))
+    resolvePlayerAction(room, healer, 'skill')
+    expect(corpse.hp).toBe(0)
+  })
+})
+
+describe('豪杰 霸王斧（melee_box + 昏迷）', () => {
+  it('命中的怪进入 2 秒昏迷', () => {
+    const { room, p, m } = setup('haojie')
+    p.x = m.x - 30
+    p.y = m.y - 6
+    p.facing = 1
+    resolvePlayerAction(room, p, 'skill')
+    expect(m.stun).toBe(2)
+  })
+})
+
+describe('未学会技能时', () => {
+  it('resolvePlayerAction 不结算技能', () => {
+    const { room, p, m } = setup('jianshi')
+    p.hasSkill = false
+    p.x = m.x - 40
+    p.y = m.y - 6
+    resolvePlayerAction(room, p, 'skill')
+    expect(m.hp).toBe(MOBS[m.type].maxHp)
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/server.skills.test.ts`
+Expected: FAIL —— `stepProjectiles is not exported`
+
+- [ ] **Step 3: 在 `shared/sim.ts` 末尾追加 `stepProjectile`**
+
+import 区补 `ProjectileState`：
+
+```ts
+import type { Input, MobState, PlayerState, ProjectileState, SimAction } from './types'
+```
+
+文件末尾追加：
+
+```ts
+/**
+ * 弹丸一个子步。返回 false 表示应销毁（超程或出界）。
+ * 命中判定不在这里做——那需要读房间里的怪，属于服务端职责。
+ */
+export function stepProjectile(pr: ProjectileState, dt: number, map: MapDef): boolean {
+  pr.x += pr.vx * dt
+  pr.y += pr.vy * dt
+  pr.traveled += Math.abs(pr.vx * dt) + Math.abs(pr.vy * dt)
+  if (pr.traveled >= pr.maxRange) return false
+  if (pr.x < 0 || pr.x > map.width || pr.y < -200 || pr.y > map.height + 200) return false
+  for (const pl of map.platforms) {
+    if (pr.x > pl.x && pr.x < pl.x + pl.w && pr.y > pl.y && pr.y < pl.y + pl.h) return false
+  }
+  return true
+}
+```
+
+- [ ] **Step 4: 给 `server/room.ts` 加弹丸 id 计数器**
+
+在 `class Room` 里加：
+
+```ts
+  private projSeq = 0
+
+  nextProjId(): string {
+    this.projSeq += 1
+    return `pr${this.projSeq}`
+  }
+```
+
+- [ ] **Step 5: 补全 `server/combatResolve.ts`**
+
+import 区改成：
+
+```ts
+import { CLASSES, damageOf, type AttackSpec } from '../shared/classes'
+import {
+  MOB_RESPAWN_S, PLAYER_H, PLAYER_RESPAWN_S, PLAYER_W, SIM_DT, SUBSTEPS_PER_TICK,
+} from '../shared/constants'
+import { boxesOverlap, circleHitsBox, meleeBoxOf, mobBox, playerBox } from '../shared/combat'
+import { MOBS } from '../shared/mobs'
+import { stepProjectile } from '../shared/sim'
+import type { MobState, PlayerState, ProjectileState } from '../shared/types'
+import type { Room } from './room'
+```
+
+把 `resolvePlayerAction` 整个替换成：
+
+```ts
+function centerOf(p: PlayerState): { cx: number; cy: number } {
+  return { cx: p.x + PLAYER_W / 2, cy: p.y + PLAYER_H / 2 }
+}
+
+function applyMelee(room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'melee_box' }>): void {
+  const box = meleeBoxOf(p.x, p.y, p.facing, spec)
+  const dmg = damageOf(p.atk, spec.dmgMul)
+  for (const m of room.mobs.values()) {
+    if (m.dead) continue
+    if (!boxesOverlap(box, mobBox(m))) continue
+    if (spec.stun) m.stun = spec.stun
+    hurtMob(room, m, dmg, p.id)
+  }
+}
+
+function applySelfAoe(room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'self_aoe' }>): void {
+  const { cx, cy } = centerOf(p)
+  const dmg = damageOf(p.atk, spec.dmgMul)
+  for (const m of room.mobs.values()) {
+    if (m.dead) continue
+    if (!circleHitsBox(cx, cy, spec.radius, mobBox(m))) continue
+    m.vx = (m.x < cx ? -1 : 1) * spec.knockback
+    hurtMob(room, m, dmg, p.id)
+  }
+}
+
+function spawnProjectile(room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'projectile' }>): void {
+  const { cx, cy } = centerOf(p)
+  const pr: ProjectileState = {
+    id: room.nextProjId(),
+    kind: spec.proj,
+    ownerId: p.id,
+    x: cx + p.facing * (PLAYER_W / 2 + 6),
+    y: cy,
+    vx: p.facing * spec.speed,
+    vy: 0,
+    radius: spec.radius,
+    damage: damageOf(p.atk, spec.dmgMul),
+    slowSec: spec.slow ?? 0,
+    traveled: 0,
+    maxRange: spec.maxRange,
+  }
+  room.projectiles.set(pr.id, pr)
+}
+
+function applyGroundAoe(room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ground_aoe' }>): void {
+  const { cx, cy } = centerOf(p)
+  const landX = Math.max(0, Math.min(room.map.width, cx + p.facing * spec.range))
+  const dmg = damageOf(p.atk, spec.dmgMul)
+  for (const m of room.mobs.values()) {
+    if (m.dead) continue
+    if (!circleHitsBox(landX, cy, spec.radius, mobBox(m))) continue
+    hurtMob(room, m, dmg, p.id)
+  }
+}
+
+function applyAllyArea(room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_area' }>): void {
+  const { cx, cy } = centerOf(p)
+  for (const other of room.players.values()) {
+    if (other.dead) continue
+    if (!circleHitsBox(cx, cy, spec.radius, playerBox(other))) continue
+    const before = other.hp
+    other.hp = Math.min(other.maxHp, other.hp + spec.heal)
+    room.events.push({
+      type: 'heal', targetId: other.id,
+      amount: other.hp - before, x: other.x, y: other.y,
+    })
+  }
+}
+
+/** 结算玩家的一次出招，覆盖全部 5 种判定原型 */
+export function resolvePlayerAction(room: Room, p: PlayerState, which: 'attack' | 'skill'): void {
+  if (p.dead) return
+  if (which === 'skill' && !p.hasSkill) return
+  const cfg = CLASSES[p.cls]
+  const spec: AttackSpec = which === 'attack' ? cfg.attack : cfg.skill
+
+  switch (spec.kind) {
+    case 'melee_box': applyMelee(room, p, spec); break
+    case 'self_aoe': applySelfAoe(room, p, spec); break
+    case 'projectile': spawnProjectile(room, p, spec); break
+    case 'ground_aoe': applyGroundAoe(room, p, spec); break
+    case 'ally_area': applyAllyArea(room, p, spec); break
+  }
+}
+
+/** 每 tick 推进全部弹丸并结算命中 */
+export function stepProjectiles(room: Room): void {
+  for (const pr of [...room.projectiles.values()]) {
+    let alive = true
+    for (let i = 0; i < SUBSTEPS_PER_TICK && alive; i++) {
+      alive = stepProjectile(pr, SIM_DT, room.map)
+      if (!alive) break
+      for (const m of room.mobs.values()) {
+        if (m.dead) continue
+        if (!circleHitsBox(pr.x, pr.y, pr.radius, mobBox(m))) continue
+        if (pr.slowSec > 0) m.slow = pr.slowSec
+        hurtMob(room, m, pr.damage, pr.ownerId)
+        alive = false
+        break
+      }
+    }
+    if (!alive) room.projectiles.delete(pr.id)
+  }
+}
+```
+
+- [ ] **Step 6: 在 `server/loop.ts` 里推进弹丸并加进快照**
+
+import 区补：
+
+```ts
+import { resolveMobAttack, resolvePlayerAction, stepProjectiles } from './combatResolve'
+import type { ProjNet } from '../shared/protocol'
+```
+
+新增：
+
+```ts
+function projNet(pr: import('../shared/types').ProjectileState): ProjNet {
+  return {
+    id: pr.id, kind: pr.kind,
+    x: Math.round(pr.x * 100) / 100,
+    y: Math.round(pr.y * 100) / 100,
+  }
+}
+```
+
+`buildSnapshot` 里 `projectiles: []` 改成：
+
+```ts
+    projectiles: [...room.projectiles.values()].map(projNet),
+```
+
+`runTick` 里 `stepMobs(room)` 之后插入：
+
+```ts
+  stepProjectiles(room)
+```
+
+- [ ] **Step 7: 客户端渲染弹丸与治疗飘字**
+
+`client/scenes/GameScene.ts`：
+
+字段区补：
+
+```ts
+  private projViews = new Map<string, Phaser.GameObjects.Arc>()
+  private latestProjectiles: import('../../shared/protocol').ProjNet[] = []
+```
+
+`applySnapshot` 末尾补（弹丸速度快、生命短，不做插值，直接用最新帧）：
+
+```ts
+    this.latestProjectiles = m.projectiles
+```
+
+`update` 末尾补 `this.renderProjectiles()`，新增方法：
+
+```ts
+  private renderProjectiles(): void {
+    const seen = new Set<string>()
+    for (const pr of this.latestProjectiles) {
+      seen.add(pr.id)
+      let arc = this.projViews.get(pr.id)
+      if (!arc) {
+        const color = pr.kind === 'chiyanxi' ? 0xff8a3d : 0x7fd8ff
+        arc = this.add.circle(pr.x, pr.y, 7, color).setDepth(20)
+        this.projViews.set(pr.id, arc)
+      }
+      arc.setPosition(pr.x, pr.y)
+    }
+    for (const [id, arc] of this.projViews) {
+      if (seen.has(id)) continue
+      arc.destroy()
+      this.projViews.delete(id)
+    }
+  }
+```
+
+`showEvent` 补一个分支：
+
+```ts
+    if (ev.type === 'heal' && ev.amount > 0) {
+      this.floatText(ev.x, ev.y, `+${ev.amount}`, '#7bf5a8')
+    }
+```
+
+- [ ] **Step 8: 运行测试确认通过**
+
+Run: `npm test`
+Expected: PASS
+
+- [ ] **Step 9: 临时开技能做手动验收**
+
+技能要靠秘籍解锁（Task 14 实现），此刻还捡不到秘籍。临时在 `server/room.ts` 的 `newPlayer` 里把 `hasSkill: false` 改成 `hasSkill: true`，验收完**改回 false**。
+
+起服务端与客户端，四个职业各开一个窗口，按 S 放技能：
+
+- 剑侍：身周一圈范围伤害，怪被击退
+- 豪杰：身前一击，怪定住不动 2 秒
+- 阴阳士：先定身蓄气约 0.6 秒，然后前方一段距离炸开
+- 仙术士：范围内所有玩家头顶飘绿色 `+60`，别的窗口也看得见自己被奶
+- 阴阳士/仙术士按 A：飞出一颗小球，打中怪消失并扣血；寒冰刺打中的怪明显变慢
+
+- [ ] **Step 10: 改回 `hasSkill: false` 并提交**
+
+```bash
+npm run typecheck
+npm test
+git add -A
+git commit -m "feat: 补全 self_aoe/projectile/ground_aoe/ally_area 四种判定原型"
+```
+
+---
