@@ -1818,7 +1818,7 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     self,
     players: [...room.players.values()].map(playerNet),
     mobs: [],        // Task 9 填充
-    drops: [],       // Task 15 填充
+    drops: [],       // Task 14 填充
     projectiles: [], // Task 11 填充
   }
 }
@@ -1917,11 +1917,11 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         break
       }
       case 'chat':
-        break // Task 14 实现
+        break // Task 13 实现
       case 'pickup':
-        break // Task 15 实现
+        break // Task 14 实现
       case 'useItem':
-        break // Task 16 实现
+        break // Task 15 实现
     }
   })
 
@@ -2784,6 +2784,8 @@ export class GameScene extends Phaser.Scene {
   private seq = 0
   private outbox: Input[] = []
   private lastSendAt = 0
+  /** true 表示本地状态尚未建立（首次进入或刚重连），下一个快照用来重建 */
+  private needsResync = true
 
   private offsetX = 0
   private offsetY = 0
@@ -2847,36 +2849,22 @@ export class GameScene extends Phaser.Scene {
     const mine = m.players.find((p) => p.id === this.myId)
     if (!mine) return
 
-    if (!this.recon.pendingCount && !this.myId) return
-
-    const before = { x: this.recon.pendingCount >= 0 ? this.currentLocalX() : 0 }
-    const hadState = this.hasLocalState()
-
-    if (!hadState) {
+    if (this.needsResync) {
       this.recon.init(this.netToState(mine, m.self))
+      this.needsResync = false
     } else {
+      const prevX = this.recon.local.x
+      const prevY = this.recon.local.y
       const drift = this.recon.reconcile(mine, m.self, m.ackSeq, BAJUN_EAST)
       if (drift > DRIFT_SNAP_PX) {
-        // 大幅纠偏：把视觉位置留在原处，再用 100ms 平滑追上，避免可见瞬移
-        this.offsetX = before.x - this.recon.local.x
+        // 大幅纠偏：视觉位置先留在原处，再用 100ms 平滑追上，避免可见瞬移
+        this.offsetX = prevX - this.recon.local.x
+        this.offsetY = prevY - this.recon.local.y
         this.offsetLeftMs = SMOOTH_MS
       }
     }
 
     this.interp.push(performance.now(), m.players.filter((p) => p.id !== this.myId))
-  }
-
-  private hasLocalState(): boolean {
-    try {
-      void this.recon.local
-      return true
-    } catch {
-      return false
-    }
-  }
-
-  private currentLocalX(): number {
-    return this.hasLocalState() ? this.recon.local.x : 0
   }
 
   private netToState(net: PlayerNet, self: Extract<ServerMsg, { t: 'snapshot' }>['self']): PlayerState {
@@ -2894,7 +2882,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
-    if (!this.hasLocalState()) return
+    if (this.needsResync) return
 
     // 固定步长采样：与服务器的 SIM_DT 逐位一致，是预测能收敛的前提
     this.acc += delta / 1000
@@ -3909,7 +3897,7 @@ export function killMob(room: Room, m: MobState, killerId: string | null): void 
   m.anim = 'dead'
   m.lastHitBy = killerId
   room.events.push({ type: 'death', kind: 'mob', id: m.id })
-  // Task 13 在这里结算经验，Task 15 在这里生成掉落
+  // Task 12 在这里结算经验，Task 14 在这里生成掉落
 }
 
 function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
@@ -4831,7 +4819,7 @@ import 补 `import { Hud } from '../ui/Hud'`。
         this.myId = m.playerId
         localStorage.setItem('sg_token', m.token)
       },
-      onError: (m) => this.floatText(this.recon.local.x, this.recon.local.y, m.message, '#ff6b6b'),
+      onError: (m) => this.notice(m.message),
       onClose: () => this.notice('连接断开，请刷新页面'),
 ```
 
@@ -6675,7 +6663,7 @@ export class Connection {
       onGiveUp: () => this.notice('连接断开，请刷新页面'),
 ```
 
-`onWelcome` 里加一句，让重连后本地状态从下一个快照重建：
+`onWelcome` 里加三句，让重连后本地状态与插值缓冲从头重建（`needsResync` 字段与它在 `applySnapshot`/`update` 里的分支在 Task 8 就已存在，这里只是重连时重新置位）：
 
 ```ts
       onWelcome: (m) => {
@@ -6687,27 +6675,11 @@ export class Connection {
       },
 ```
 
-字段区补 `private needsResync = true`。
-
-`applySnapshot` 里的分支条件改成用这个标志：
+重连后 `seq` 必须归零，否则服务端的去重游标对不上（新连接的 `lastSeqAccepted` 是 -1，但客户端 seq 已经很大——虽然仍能递增通过，但和解基准会错乱）。在同一处补：
 
 ```ts
-    if (this.needsResync) {
-      this.recon.init(this.netToState(mine, m.self))
-      this.needsResync = false
-    } else {
-      const drift = this.recon.reconcile(mine, m.self, m.ackSeq, BAJUN_EAST)
-      if (drift > DRIFT_SNAP_PX) {
-        this.offsetX = before.x - this.recon.local.x
-        this.offsetLeftMs = SMOOTH_MS
-      }
-    }
-```
-
-同时删掉 `hasLocalState()` 那套 try/catch 判断，`update()` 开头改成：
-
-```ts
-    if (this.needsResync) return
+        this.seq = 0
+        this.outbox = []
 ```
 
 死亡表现：`renderSelf` 里根据 `p.dead` 调透明度并显示倒计时：
@@ -6745,3 +6717,480 @@ git commit -m "feat: 玩家死亡复活与客户端断线重连"
 ```
 
 ---
+
+### Task 18: 接入 CC0 像素素材
+
+**Files:**
+- Create: `client/public/assets/hero.png`, `client/public/assets/weapons.png`, `client/public/assets/mob.png`, `client/public/assets/tiles.png`, `client/public/assets/CREDITS.md`
+- Modify: `client/render/Sprites.ts`（改为贴图与动画）、`client/scenes/GameScene.ts`（加 `preload`，方块换精灵）
+- Test: 手动
+
+**Interfaces:**
+- Consumes: 无新依赖
+- Produces: `client/render/Sprites.ts` 对外接口保持不变，新增 `preloadAssets(scene)`、`registerAnims(scene)`、`makeActor(scene, kind, tint)`；`makeBody` 保留为无素材时的降级路径
+
+> **这一步是整个计划里唯一需要人工介入的地方。** 素材要下载、要看许可证。代码侧只认下面这份「素材契约」，你换任何一套 CC0 素材，只要切成契约要求的规格，代码一行不用改。
+>
+> **顺序与 spec 不同。** Spec 第 14 节把接素材放在 Phase 1 末尾，这里挪到了最后。理由：全程用色块能让前 17 个任务的每一次手动验收都聚焦在逻辑对不对，而不是「贴图怎么歪了」；等所有玩法定稿再一次性换皮，返工最少。渲染层从 Task 8 起就是隔离的，挪动位置不增加任何工作量。
+
+- [ ] **Step 1: 挑素材并逐个确认许可证**
+
+从这几处挑（**必须打开每个素材页确认许可证文本是 CC0**，itch.io 的「free」标签不等于 CC0）：
+
+- [Kenney](https://kenney.nl) —— 全站 CC0，风格统一、已切好，最省事
+- [itch.io CC0 平台游戏素材](https://itch.io/game-assets/assets-cc0/genre-platformer)
+- [itch.io CC0 像素素材](https://itch.io/game-assets/assets-cc0/tag-pixel-art)
+- [OpenGameArt CC0 资源合集](https://opengameart.org/content/cc0-resources) —— 站内混有 CC0 / CC-BY / GPL，必须逐个核对
+
+**只要有一个素材的许可证不是 CC0 或需要署名，就换掉它，不要「先用着回头再说」。**
+
+- [ ] **Step 2: 按素材契约切图**
+
+放到 `client/public/assets/`，Vite 会原样拷进构建产物。四个文件的规格是**硬约定**：
+
+| 文件 | 帧尺寸 | 帧序（从 0 开始，横向排列） |
+|---|---|---|
+| `hero.png` | 48 × 48 | 0-3 待机，4-9 跑动，10 跳跃，11-13 攻击，14 死亡 |
+| `weapons.png` | 48 × 48 | 0 剑（剑侍），1 斧（豪杰），2 杖（阴阳士），3 扇（仙术士） |
+| `mob.png` | 36 × 36 | 0-3 待机，4-9 跑动，10 死亡 |
+| `tiles.png` | 32 × 32 | 0 实心地面块 |
+
+角色美术只需要**一套**：4 个职业靠 tint 换色 + `weapons.png` 里对应帧的武器叠加区分。找不到现成武器图时，自己拿画图软件拉 4 个不同颜色的小方块拼成 192×48 也够用——代码只认帧号。
+
+- [ ] **Step 3: 写 `client/public/assets/CREDITS.md`**
+
+逐个素材记下来源与许可证，格式如下（把方括号内容换成实际值）：
+
+```markdown
+# 素材来源
+
+本 demo 使用的全部美术素材均为 CC0（公有领域），可自由使用、修改、再分发，无需署名。
+下表仍逐项记录来源，以便日后核查。
+
+| 文件 | 来源 | 作者 | 许可证 | 核对日期 |
+|---|---|---|---|---|
+| hero.png | [素材页 URL] | [作者名] | CC0 1.0 | [YYYY-MM-DD] |
+| weapons.png | [素材页 URL] | [作者名] | CC0 1.0 | [YYYY-MM-DD] |
+| mob.png | [素材页 URL] | [作者名] | CC0 1.0 | [YYYY-MM-DD] |
+| tiles.png | [素材页 URL] | [作者名] | CC0 1.0 | [YYYY-MM-DD] |
+```
+
+- [ ] **Step 4: 重写 `client/render/Sprites.ts`**
+
+```ts
+import Phaser from 'phaser'
+import { CLASSES } from '../../shared/classes'
+import { MOB_H, MOB_W, PLAYER_H, PLAYER_W } from '../../shared/constants'
+import type { MapDef } from '../../shared/map'
+import type { AnimName, ClassId } from '../../shared/types'
+
+/**
+ * 渲染层与逻辑层的唯一接缝。
+ * 换素材只改这个文件；GameScene 与 shared/ 一行不动。
+ */
+
+const HERO_KEY = 'hero'
+const WEAPON_KEY = 'weapons'
+const MOB_KEY = 'mob'
+const TILE_KEY = 'tiles'
+
+/** 职业 → weapons.png 帧号 */
+const WEAPON_FRAME: Record<ClassId, number> = {
+  jianshi: 0,
+  haojie: 1,
+  yinyangshi: 2,
+  xianshushi: 3,
+}
+
+export function preloadAssets(scene: Phaser.Scene): void {
+  scene.load.spritesheet(HERO_KEY, 'assets/hero.png', { frameWidth: 48, frameHeight: 48 })
+  scene.load.spritesheet(WEAPON_KEY, 'assets/weapons.png', { frameWidth: 48, frameHeight: 48 })
+  scene.load.spritesheet(MOB_KEY, 'assets/mob.png', { frameWidth: 36, frameHeight: 36 })
+  scene.load.spritesheet(TILE_KEY, 'assets/tiles.png', { frameWidth: 32, frameHeight: 32 })
+}
+
+export function registerAnims(scene: Phaser.Scene): void {
+  const add = (key: string, sheet: string, frames: number[], rate: number, repeat: number): void => {
+    if (scene.anims.exists(key)) return
+    scene.anims.create({
+      key,
+      frames: frames.map((f) => ({ key: sheet, frame: f })),
+      frameRate: rate,
+      repeat,
+    })
+  }
+
+  add('hero-idle', HERO_KEY, [0, 1, 2, 3], 6, -1)
+  add('hero-run', HERO_KEY, [4, 5, 6, 7, 8, 9], 12, -1)
+  add('hero-jump', HERO_KEY, [10], 1, 0)
+  add('hero-attack', HERO_KEY, [11, 12, 13], 14, 0)
+  add('hero-cast', HERO_KEY, [11, 12], 6, -1)
+  add('hero-dead', HERO_KEY, [14], 1, 0)
+
+  add('mob-idle', MOB_KEY, [0, 1, 2, 3], 5, -1)
+  add('mob-run', MOB_KEY, [4, 5, 6, 7, 8, 9], 10, -1)
+  add('mob-attack', MOB_KEY, [4, 5], 10, 0)
+  add('mob-cast', MOB_KEY, [0], 1, 0)
+  add('mob-dead', MOB_KEY, [10], 1, 0)
+}
+
+export interface Actor {
+  body: Phaser.GameObjects.Sprite
+  weapon: Phaser.GameObjects.Sprite | null
+  setPos(x: number, y: number, facing: number): void
+  play(anim: AnimName): void
+  setAlpha(a: number): void
+  destroy(): void
+}
+
+/** 玩家：角色精灵 + 武器叠加层，tint 区分职业 */
+export function makePlayerActor(scene: Phaser.Scene, cls: ClassId): Actor {
+  const body = scene.add.sprite(0, 0, HERO_KEY, 0).setOrigin(0, 0)
+  body.setDisplaySize(PLAYER_W * 1.5, PLAYER_H * 1.2)
+  body.setTint(CLASSES[cls].tint)
+
+  const weapon = scene.add.sprite(0, 0, WEAPON_KEY, WEAPON_FRAME[cls]).setOrigin(0, 0)
+  weapon.setDisplaySize(PLAYER_W * 1.5, PLAYER_H * 1.2)
+
+  let current: AnimName | null = null
+  return {
+    body,
+    weapon,
+    setPos(x, y, facing) {
+      const flip = facing < 0
+      body.setPosition(x - PLAYER_W * 0.25, y - PLAYER_H * 0.2).setFlipX(flip)
+      weapon.setPosition(x - PLAYER_W * 0.25, y - PLAYER_H * 0.2).setFlipX(flip)
+    },
+    play(anim) {
+      if (anim === current) return
+      current = anim
+      body.play(`hero-${anim}`, true)
+    },
+    setAlpha(a) {
+      body.setAlpha(a)
+      weapon.setAlpha(a)
+    },
+    destroy() {
+      body.destroy()
+      weapon.destroy()
+    },
+  }
+}
+
+export function makeMobActor(scene: Phaser.Scene): Actor {
+  const body = scene.add.sprite(0, 0, MOB_KEY, 0).setOrigin(0, 0)
+  body.setDisplaySize(MOB_W, MOB_H)
+  let current: AnimName | null = null
+  return {
+    body,
+    weapon: null,
+    setPos(x, y, facing) {
+      body.setPosition(x, y).setFlipX(facing < 0)
+    },
+    play(anim) {
+      if (anim === current) return
+      current = anim
+      body.play(`mob-${anim}`, true)
+    },
+    setAlpha(a) {
+      body.setAlpha(a)
+    },
+    destroy() {
+      body.destroy()
+    },
+  }
+}
+
+/** 平台改用瓦片平铺；素材缺失时 Phaser 会画成空白，此时改回 fillRect 即可 */
+export function drawPlatforms(scene: Phaser.Scene, map: MapDef): void {
+  for (const pl of map.platforms) {
+    const t = scene.add.tileSprite(pl.x, pl.y, pl.w, pl.h, TILE_KEY, 0)
+    t.setOrigin(0, 0).setDepth(-10)
+  }
+}
+
+// 以下三个在 Task 8 就已存在，继续保留：血条与昵称仍用图元绘制
+export function makeLabel(scene: Phaser.Scene, text: string): Phaser.GameObjects.Text {
+  return scene.add.text(0, 0, text, { fontSize: '13px', color: '#dfe3ec' }).setOrigin(0.5, 1)
+}
+
+export function makeHpBar(scene: Phaser.Scene, w: number): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics()
+  g.setData('w', w)
+  return g
+}
+
+export function drawHpBar(
+  g: Phaser.GameObjects.Graphics, x: number, y: number, ratio: number,
+): void {
+  const w = g.getData('w') as number
+  g.clear()
+  g.fillStyle(0x000000, 0.55)
+  g.fillRect(x, y, w, 4)
+  g.fillStyle(ratio > 0.3 ? 0x5ad46a : 0xe05252, 1)
+  g.fillRect(x, y, w * Math.max(0, Math.min(1, ratio)), 4)
+}
+```
+
+- [ ] **Step 5: GameScene 换用精灵**
+
+import 里把 `makeBody` 换成 `makePlayerActor, makeMobActor, preloadAssets, registerAnims`。
+
+新增 `preload()`：
+
+```ts
+  preload(): void {
+    preloadAssets(this)
+  }
+```
+
+`create()` 开头补 `registerAnims(this)`。
+
+把三处 `makeBody(...)` 换成对应的 actor：
+
+- 自己：`this.myActor = makePlayerActor(this, this.cls)`
+- 远端玩家：`body: makePlayerActor(this, net.cls)`
+- 怪：`body: makeMobActor(this)`
+
+`RemoteView` 的 `body` 类型从 `Phaser.GameObjects.Rectangle` 改成 `Actor`。
+
+三处渲染的 `setPosition` 改成 `setPos(x, y, facing)`，并补一行播动画：
+
+```ts
+      view.body.setPos(net.x, net.y, net.facing)
+      view.body.play(net.anim)
+      view.body.setAlpha(net.dead ? 0.3 : 1)
+```
+
+自己那处用 `this.recon.local` 的 `facing` 与 `anim`：
+
+```ts
+    this.myActor.setPos(x, y, p.facing)
+    this.myActor.play(p.anim)
+    this.myActor.setAlpha(p.dead ? 0.3 : 1)
+```
+
+`destroy` 处从三行 `.destroy()` 改成 `view.body.destroy()` + `view.label.destroy()` + `view.bar.destroy()`。
+
+- [ ] **Step 6: 手动验收**
+
+Run: `npm run dev:server` + `npm run dev:client`
+
+Expected:
+- 角色是像素小人，站着有待机动画，跑起来有跑动帧，跳跃时切成跳跃帧，按 A 播攻击动画
+- 4 个职业颜色不同、手里武器不同
+- 怪是像素怪，会走会待机，死亡时切成倒地帧
+- 平台是瓦片贴图不是灰条
+- 掉血、飘字、聊天气泡、HUD 全部照常工作（这些没动）
+
+- [ ] **Step 7: 提交**
+
+```bash
+npm run typecheck
+npm test
+git add -A
+git commit -m "feat: 接入 CC0 像素素材，替换色块渲染"
+```
+
+---
+
+### Task 19: Dockerfile 与端到端验收
+
+**Files:**
+- Create: `Dockerfile`, `.dockerignore`, `README.md`
+- Modify: `package.json`（把 `tsx` 从 devDependencies 移到 dependencies）
+- Test: 容器内跑一遍完整验收清单
+
+**Interfaces:**
+- Consumes: 全部前置任务
+- Produces: 可运行的容器镜像；`README.md` 记录启动方式
+
+- [ ] **Step 1: 把 `tsx` 挪成生产依赖**
+
+生产镜像会用 `npm ci --omit=dev` 装依赖，而服务端是靠 `tsx` 直接跑 TypeScript 的，所以 `tsx` 必须留在生产依赖里。
+
+```bash
+npm uninstall -D tsx
+npm install tsx
+```
+
+- [ ] **Step 2: 写 `.dockerignore`**
+
+```
+node_modules
+dist
+.git
+*.db
+*.db-wal
+*.db-shm
+docs
+tests
+.DS_Store
+```
+
+- [ ] **Step 3: 写 `Dockerfile`**
+
+```dockerfile
+# 用 Debian slim 而不是 alpine：better-sqlite3 是原生模块，
+# glibc 上能直接下到预编译产物，musl 上多半要现场 node-gyp 编译。
+FROM node:20-bookworm-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:20-bookworm-slim
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV DB_PATH=/data/sg.db
+
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+
+COPY --from=build /app/dist ./dist
+COPY shared ./shared
+COPY server ./server
+
+RUN mkdir -p /data
+VOLUME ["/data"]
+EXPOSE 3000
+
+CMD ["npx", "tsx", "server/index.ts"]
+```
+
+- [ ] **Step 4: 构建镜像**
+
+Run: `docker build -t nb-sg .`
+Expected: 构建成功，最后一行 `naming to docker.io/library/nb-sg`
+
+若 `better-sqlite3` 报 node-gyp 编译失败，在第二个 `FROM` 之后加一行装编译链：
+
+```dockerfile
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+  && rm -rf /var/lib/apt/lists/*
+```
+
+- [ ] **Step 5: 起容器**
+
+```bash
+docker run --rm -p 3000:3000 -v nb-sg-data:/data --name nb-sg nb-sg
+```
+
+Expected: 输出 `巴郡东郊已开服：http://localhost:3000`
+
+- [ ] **Step 6: 写 `README.md`**
+
+```markdown
+# 巴郡东郊 —— QQ三国风格横版 2D 联机 Demo
+
+浏览器里多人联机的横版动作 demo，玩法与内容模仿《QQ三国》。
+一张地图（巴郡东郊）、4 个职业（剑侍 / 豪杰 / 阴阳士 / 仙术士）、
+3 种怪（竹叶青 / 小猕猴 / 红貂）、打怪掉秘籍解锁技能。
+
+设计文档见 `docs/superpowers/specs/2026-08-19-qq-sanguo-2d-demo-design.md`。
+
+## 本地开发
+
+需要 Node 20+。
+
+```bash
+npm install
+npm run dev:server   # 终端 1，权威服务器，:3000
+npm run dev:client   # 终端 2，Vite 开发服务器，:5173
+```
+
+浏览器打开 http://localhost:5173 。开两个窗口就能联机。
+
+## 容器运行
+
+```bash
+docker build -t nb-sg .
+docker run --rm -p 3000:3000 -v nb-sg-data:/data nb-sg
+```
+
+打开 http://localhost:3000 。存档落在名为 `nb-sg-data` 的 volume 里。
+
+## 操作
+
+键位照搬《QQ三国》官方设定。
+
+| 功能 | 键 |
+|---|---|
+| 移动 | ← → |
+| 跳跃 | 空格 |
+| 普攻 | A |
+| 技能 | S（需先捡到本职业秘籍） |
+| 金创药 | D |
+| 拾取 | C |
+| 背包 | F2 |
+| 聊天 | Enter 发送，Esc 取消 |
+
+## 测试
+
+```bash
+npm test        # Vitest，含模拟层单测与 WebSocket 集成测试
+npm run typecheck
+```
+
+## 这不是什么
+
+没有账号系统——身份是浏览器 localStorage 里一枚明文 token，谁拿到谁就是那个角色。
+没有反外挂。部署到公网前这两件事都必须先解决。
+
+美术素材来源与许可证见 `client/public/assets/CREDITS.md`，全部为 CC0。
+```
+
+- [ ] **Step 7: 端到端验收 —— 在容器里跑完整清单**
+
+访问 `http://localhost:3000`，开两个浏览器窗口，逐条确认：
+
+**联机核心**
+1. 两个窗口选不同职业进入，能看见对方实时移动、跳跃，远端平滑不跳变
+2. 本地操作无可感延迟
+3. 关掉一个窗口，另一个窗口里对应角色消失
+
+**战斗与职业**
+4. 剑侍按 A 是近身快斩，豪杰是慢而重的斧劈，阴阳士与仙术士飞出弹丸
+5. 豪杰移动明显比剑侍慢
+6. 怪掉血飘黄字，玩家掉血飘红字，两个窗口都看得见
+
+**技能与秘籍**
+7. 开局 HUD 上 `[S]` 是暗的，标着「未习得，需秘籍」
+8. 刷怪捡到本职业秘籍后弹出「习得招式：XXX」，`[S]` 变金色
+9. 按 S 放技能：剑侍身周一圈、豪杰把怪定住 2 秒、阴阳士蓄气后远处炸开、仙术士给范围内玩家回血（另一窗口看得见 `+60`）
+10. 技能进 CD 时 HUD 显示倒计时
+11. 捡到别职业秘籍时提示「非本职业可用」，进背包不解锁
+
+**成长与物品**
+12. 杀怪涨经验，经验条推进，攒满弹出「升级！Lv.2」且血条变长回满
+13. 掉落物 40 秒后自行消失
+14. 走近按 C 拾取，五铢数上涨
+15. 按 F2 开背包，物品按名字和数量列出，同种堆叠
+16. 掉血后按 D 用金创药回 100 血，背包数量 −1
+
+**聊天**
+17. Enter 打字时角色不乱跑，发送后两个窗口都出现头顶气泡，5 秒后消失
+18. 2 秒内连发第二条不出现
+
+**死亡与存档**
+19. 被怪打死后半透明躺地，3 秒后在出生点满血复活，等级与背包不丢
+20. 刷新页面重新进入，等级、经验、五铢、背包、已学技能全部恢复
+21. `docker stop nb-sg` 后重新 `docker run`，存档依然在
+
+- [ ] **Step 8: 提交**
+
+```bash
+git add -A
+git commit -m "feat: Dockerfile、README 与端到端验收清单"
+```
+
+---
+
+## 验收全绿之后
+
+Demo 完成。若要继续往下做，最自然的两个方向：
+
+1. **补上游侠与唤灵。** `shared/classes.ts` 里加两行配置即可，判定原型已经够用——游侠的万箭穿心是 `ground_aoe` 的持续版，唤灵的云篆玄灵阵是 `ally_area` 的持续版。
+2. **换掉 token 身份。** 这是部署公网前的硬前提，见 spec 第 9 节。
