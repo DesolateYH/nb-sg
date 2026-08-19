@@ -21,7 +21,10 @@ export interface ConnHandlers {
 export function serverUrl(): string {
   if (import.meta.env.DEV) return 'ws://localhost:3000'
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-  return `${proto}://${location.host}`
+  // 子路径部署时 WS 也必须带上同一个前缀。只写 location.host 的话，
+  // 挂在 /sg/ 下的客户端会去连宿主站点的根路径，握手直接被别人的 nginx 吃掉。
+  // BASE_URL 由 vite 的 base 注入，未配置时就是 '/'，行为与原来一致。
+  return `${proto}://${location.host}${import.meta.env.BASE_URL}`
 }
 
 export class Connection {

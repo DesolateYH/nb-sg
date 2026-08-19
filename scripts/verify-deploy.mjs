@@ -1,0 +1,97 @@
+// 部署验证：对着**已经部署好的**站点跑一遍真实客户端流程。
+// 与 scripts/smoke.mjs 的区别是那个在本机起服务器，这个只连远端，什么都不启动。
+//
+//   node scripts/verify-deploy.mjs http://example.com/sg/
+//
+// 覆盖：静态页面、JS 产物、base 前缀是否正确重写、WS 握手（反代是否透传 Upgrade）、
+// join 应答、快照推送、输入是否真的被权威服务器应用、两个客户端能否互相看见。
+import WebSocket from 'ws'
+
+const base = (process.argv[2] ?? 'http://example.com/sg/').replace(/\/?$/, '/')
+const wsUrl = base.replace(/^http/, 'ws')
+let failed = 0
+
+function check(label, ok, detail = '') {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? '  ' + detail : ''}`)
+  if (!ok) failed++
+}
+
+// ---------- 1. 静态资源 ----------
+const page = await fetch(base)
+const html = await page.text()
+check('页面可访问', page.status === 200, `HTTP ${page.status}`)
+check('是本游戏的页面', html.includes('id="join"') && html.includes('巴郡东郊'))
+
+const jsMatch = html.match(/src="([^"]*index-[^"]*\.js)"/)
+check('找到 JS 产物引用', !!jsMatch, jsMatch?.[1] ?? '')
+
+// 子路径部署时资源引用必须带前缀，否则会去请求宿主站点根目录
+const basePath = new URL(base).pathname
+if (basePath !== '/') {
+  check('JS 路径带子路径前缀', jsMatch?.[1]?.startsWith(basePath),
+    `期望以 ${basePath} 开头，实际 ${jsMatch?.[1]}`)
+}
+
+if (jsMatch) {
+  const jsRes = await fetch(new URL(jsMatch[1], base))
+  const len = Number(jsRes.headers.get('content-length') ?? 0)
+  check('JS 产物可下载', jsRes.status === 200 && len > 100_000,
+    `HTTP ${jsRes.status}, ${(len / 1024 / 1024).toFixed(2)} MB`)
+}
+
+// ---------- 2. WS 客户端 ----------
+function client(nickname, cls) {
+  const ws = new WebSocket(wsUrl)
+  const st = { ws, id: null, seq: 0, snaps: [], nickname, err: null }
+  ws.on('error', (e) => { st.err = e.message })
+  ws.on('open', () => ws.send(JSON.stringify({ t: 'join', nickname, cls })))
+  ws.on('message', (d) => {
+    const m = JSON.parse(d.toString())
+    if (m.t === 'welcome') st.id = m.playerId
+    if (m.t === 'snapshot') st.snaps.push(m)
+  })
+  return st
+}
+
+const a = client('部署验证甲', 'jianshi')
+const b = client('部署验证乙', 'haojie')
+await new Promise((r) => setTimeout(r, 1500))
+
+check('WS 握手成功（反代透传了 Upgrade）', a.err === null && b.err === null,
+  a.err ?? b.err ?? '')
+check('收到 welcome', !!a.id && !!b.id)
+check('收到快照', a.snaps.length > 0, `${a.snaps.length} 个`)
+
+if (!a.id || a.snaps.length === 0) {
+  console.log(`\n${failed} 项失败，后续检查跳过`)
+  process.exit(1)
+}
+
+// ---------- 3. 输入是否被权威服务器应用 ----------
+const startX = a.snaps.at(-1).players.find((p) => p.id === a.id).x
+for (let t = 0; t < 20; t++) {
+  const batch = []
+  for (let i = 0; i < 3; i++) {
+    batch.push({ seq: a.seq++, left: false, right: true, jump: false, attack: false, skill: false })
+  }
+  a.ws.send(JSON.stringify({ t: 'input', inputs: batch }))
+  await new Promise((r) => setTimeout(r, 50))
+}
+await new Promise((r) => setTimeout(r, 500))
+
+const lastA = a.snaps.at(-1)
+const lastB = b.snaps.at(-1)
+const meInA = lastA.players.find((p) => p.id === a.id)
+const moved = meInA.x - startX
+
+check('输入被应用（按住右键有位移）', moved > 100, `位移 ${moved.toFixed(1)}px`)
+check('ackSeq 在推进', lastA.ackSeq > 0, `ackSeq=${lastA.ackSeq} / 已发 ${a.seq - 1}`)
+check('怪物已刷出', lastA.mobs.length > 0, `${lastA.mobs.length} 只`)
+check('甲能看见乙', !!lastA.players.find((p) => p.id === b.id))
+check('乙能看见甲', !!lastB.players.find((p) => p.id === a.id))
+
+a.ws.close()
+b.ws.close()
+
+console.log(`\n${failed === 0 ? '全部通过' : failed + ' 项失败'}`)
+process.exit(failed === 0 ? 0 : 1)

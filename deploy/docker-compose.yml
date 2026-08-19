@@ -1,0 +1,44 @@
+name: nb-sg
+
+# 生产部署：挂在 market 站点（example.com:80）的 /sg/ 子路径下。
+#
+# 这里刻意不发布任何宿主机端口：
+#   - 3000 在那台机器上已被 napcat 占用；
+#   - 这个服务只需要被 market 的 nginx 访问，不需要直接暴露到公网。
+# 做法是把容器接进 market 的 docker 网络，nginx 按服务名 nb-sg:3000 反代。
+# 对应的 nginx location 见同目录的 nginx-sg.conf。
+
+services:
+  nb-sg:
+    build:
+      context: ..
+      args:
+        # 必须和 nginx 里的 location 前缀一致，两边改一个就会白屏
+        BASE_PATH: /sg/
+        # better-sqlite3 的预编译产物在 GitHub releases 上，目标机直连 github 超时，
+        # 构建时必须走代理。npm registry 直连更稳，用 NO_PROXY 排除掉。
+        # 部署机上传 BUILD_PROXY=http://172.17.0.1:7890（宿主机 mihomo）。
+        HTTP_PROXY: ${BUILD_PROXY:-}
+        HTTPS_PROXY: ${BUILD_PROXY:-}
+        NO_PROXY: registry.npmjs.org,localhost,127.0.0.1
+    image: nb-sg:latest
+    container_name: nb-sg
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DB_PATH=/data/sg.db
+    volumes:
+      - nb-sg-data:/data
+    expose:
+      - "3000"
+    networks:
+      - market_default
+
+networks:
+  # market 项目建的网络，这里只是接进去，不归本项目管理
+  market_default:
+    external: true
+
+volumes:
+  nb-sg-data:

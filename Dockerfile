@@ -1,21 +1,40 @@
-# 用 Debian slim 而不是 alpine：better-sqlite3 是原生模块，
-# glibc 上能直接下到预编译产物，musl 上多半要现场 node-gyp 编译。
-FROM node:20-bookworm-slim AS build
+# better-sqlite3 是原生模块，装的时候先试 prebuild-install 下预编译产物，
+# 下不到才回退 node-gyp 源码编译。
+#
+# 基础镜像必须是 Node 22 及以上：better-sqlite3@12 只为 ABI v127/v137/v141/v147
+# （Node 22/24/26）发布了 linux-x64 预编译包，**没有 Node 20 的 v115**。
+# 用 node:20 会 100% 回退到源码编译，而 slim 镜像里没有 python3/make/g++，
+# 构建必然失败——这不是网络问题，装编译链只是把它变成一次几分钟的编译。
+# 选 24 而不是 26：24 是当前的 active LTS。
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
+
 COPY package.json package-lock.json ./
+# 注意：prebuild-install 是从 GitHub releases 取二进制的。若目标机直连 github 不通
+# （国内机器常见），构建时要传 HTTP_PROXY/HTTPS_PROXY。npm registry 则相反，
+# 直连比走代理稳，所以用 NO_PROXY 把它排除。具体命令见 deploy/README.md。
 RUN npm ci
+
 COPY . .
+# 反代子路径前缀。挂在站点根目录时用默认值 '/'。
+ARG BASE_PATH=/
+ENV BASE_PATH=$BASE_PATH
 RUN npm run build
 
-FROM node:20-bookworm-slim
+# 裁掉 devDependencies。此刻 better-sqlite3 的 .node 产物已经在 node_modules 里了，
+# 运行镜像直接把这份拷过去，就不必在第二个 stage 再联网装一次原生模块——
+# 那正是原来构建失败的地方。
+RUN npm prune --omit=dev
+
+FROM node:24-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV DB_PATH=/data/sg.db
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
-
+# 两个 stage 基础镜像相同，Node ABI 一致，原生模块可以直接搬
+COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY shared ./shared
 COPY server ./server
