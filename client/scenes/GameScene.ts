@@ -13,6 +13,7 @@ import type {
 import type { ClassId, Input, PlayerState } from '../../shared/types'
 import { KEY, Keys } from '../input/Keys'
 import { ChatBox } from '../ui/ChatBox'
+import { InventoryPanel } from '../ui/Inventory'
 import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
@@ -69,6 +70,7 @@ export class GameScene extends Phaser.Scene {
   private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>()
   private latestDrops: DropNet[] = []
   private dropViews = new Map<string, { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>()
+  private bag!: InventoryPanel
 
   constructor() {
     super('game')
@@ -89,6 +91,7 @@ export class GameScene extends Phaser.Scene {
     this.myBar = makeHpBar(this, PLAYER_W)
 
     this.hud = new Hud(this, this.cls, this.nickname)
+    this.bag = new InventoryPanel(this)
 
     this.keys.attach()
     this.chat = new ChatBox((text) => this.conn.send({ t: 'chat', text }), this.keys)
@@ -193,6 +196,8 @@ export class GameScene extends Phaser.Scene {
 
     if (!this.chat.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
     if (this.keys.consumePress(KEY.pickup)) this.tryPickup()
+    if (this.keys.consumePress(KEY.bag)) this.bag.toggle()
+    if (this.keys.consumePress(KEY.useMedicine)) this.useMedicine()
 
     // 固定步长采样：与服务器的 SIM_DT 逐位一致，是预测能收敛的前提
     this.acc += delta / 1000
@@ -228,7 +233,19 @@ export class GameScene extends Phaser.Scene {
         wuzhu: this.lastSelf.wuzhu, hasSkill: this.lastSelf.hasSkill,
         attackCd: p.attackCd, skillCd: p.skillCd, castRemain: p.castRemain,
       })
+      this.bag.update(this.lastSelf.inventory, this.lastSelf.wuzhu)
     }
+  }
+
+  /** D 键对应《QQ三国》快捷栏热键 3，用背包里第一个金创药 */
+  private useMedicine(): void {
+    if (!this.lastSelf) return
+    const slot = this.lastSelf.inventory.findIndex((s) => s.itemId === 'jinchuangyao')
+    if (slot < 0) {
+      this.notice('没有金创药')
+      return
+    }
+    this.conn.send({ t: 'useItem', slot })
   }
 
   private renderSelf(delta: number): void {

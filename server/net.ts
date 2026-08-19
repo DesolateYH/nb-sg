@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import {
-  CHAT_COOLDOWN_S, MAX_INPUTS_PER_SEC, PICKUP_RANGE, PLAYER_H, PLAYER_W, TICK_RATE,
+  CHAT_COOLDOWN_S, JINCHUANGYAO_HEAL, MAX_INPUTS_PER_SEC,
+  PICKUP_RANGE, PLAYER_H, PLAYER_W, TICK_RATE,
 } from '../shared/constants'
 import { CLASSES, classOfManual } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
 import { parseClientMsg } from '../shared/protocol'
 import type { ServerMsg } from '../shared/protocol'
-import { addItem } from './inventory'
+import { addItem, consumeSlot } from './inventory'
 import { newPlayer, type Room } from './room'
 
 const INPUT_QUEUE_MAX = 180
@@ -41,6 +42,30 @@ export function handlePickup(room: Room, playerId: string, dropId: string): void
       text: `${itemName(d.itemId)}非本职业可用`,
     })
   }
+}
+
+export function handleUseItem(room: Room, playerId: string, slot: number): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return
+  const s = p.inventory[slot]
+  if (!s) return
+
+  if (ITEMS[s.itemId].kind !== 'consumable') {
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `${itemName(s.itemId)}不能使用`,
+    })
+    return
+  }
+
+  if (!consumeSlot(p, slot, 1)) return
+
+  const before = p.hp
+  p.hp = Math.min(p.maxHp, p.hp + JINCHUANGYAO_HEAL)
+  room.events.push({
+    type: 'heal', targetId: p.id,
+    amount: p.hp - before, x: p.x, y: p.y,
+  })
 }
 
 export function attachConnection(room: Room, ws: WebSocket): void {
@@ -124,7 +149,8 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         handlePickup(room, playerId, msg.dropId)
         break
       case 'useItem':
-        break // Task 15 实现
+        handleUseItem(room, playerId, msg.slot)
+        break
     }
   })
 

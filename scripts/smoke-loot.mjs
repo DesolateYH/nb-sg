@@ -108,6 +108,31 @@ check('背包满时拾取失败并提示，掉落物留在原地',
   room.drops.has(overflowId) && fullNotice,
   `背包 ${p.inventory.length}/8 格`)
 
+// 8. D 键用金创药（走真实 useItem 消息）
+p.inventory.length = 0
+addItem(p, 'jinchuangyao', 2)
+addItem(p, 'dongwupi', 1)
+p.hp = 20
+await tick()
+const medSlot = st.snaps.at(-1).self.inventory.findIndex((s) => s.itemId === 'jinchuangyao')
+ws.send(JSON.stringify({ t: 'useItem', slot: medSlot }))
+await tick()
+check('D 键用金创药回血 100 并消耗 1 个',
+  p.hp === 120 && p.inventory.find((s) => s.itemId === 'jinchuangyao')?.count === 1,
+  `血 20 → ${p.hp}，剩 ${p.inventory.find((s) => s.itemId === 'jinchuangyao')?.count} 个`)
+check('收到 heal 事件', st.events.some((e) => e.type === 'heal' && e.targetId === p.id))
+
+const matSlot = p.inventory.findIndex((s) => s.itemId === 'dongwupi')
+ws.send(JSON.stringify({ t: 'useItem', slot: matSlot }))
+await tick()
+check('材料类物品用不了且不被消耗',
+  p.inventory.some((s) => s.itemId === 'dongwupi') &&
+  st.events.some((e) => e.type === 'notice' && e.text.includes('不能使用')))
+
+check('快照 self.inventory 与服务端一致',
+  JSON.stringify(st.snaps.at(-1).self.inventory) === JSON.stringify(p.inventory),
+  st.snaps.at(-1).self.inventory.map((s) => `${ITEMS[s.itemId].name}×${s.count}`).join(' '))
+
 ws.close()
 await h.close()
 console.log('---')
