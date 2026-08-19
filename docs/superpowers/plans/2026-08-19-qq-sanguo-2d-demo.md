@@ -2456,3 +2456,597 @@ git commit -m "feat: 远端实体延迟插值"
 ```
 
 ---
+
+### Task 8: 客户端骨架 —— 色块渲染的可联机画面
+
+**Files:**
+- Create: `client/index.html`, `client/main.ts`, `client/input/Keys.ts`, `client/net/Connection.ts`, `client/render/Sprites.ts`, `client/scenes/GameScene.ts`
+- Modify: `tsconfig.json`（`types` 加 `vite/client`）
+- Test: 手动（两个浏览器窗口）
+
+**Interfaces:**
+- Consumes: Task 6 的 `Reconciler`、Task 7 的 `Interpolator`、Task 4 的 `protocol`
+- Produces:
+  - `client/input/Keys.ts`：`class Keys`，方法 `attach(): void`、`detach(): void`、`sample(): Omit<Input,'seq'>`、`consumePress(code: string): boolean`、字段 `chatActive: boolean`
+  - `client/net/Connection.ts`：`class Connection`，构造 `(url: string, handlers: ConnHandlers)`、方法 `open(join): void`、`send(msg: ClientMsg): void`、`close(): void`
+  - `client/render/Sprites.ts`：`drawPlatforms(scene, map)`、`makeBody(scene, w, h, tint)`、`makeLabel(scene, text)`
+  - `client/scenes/GameScene.ts`：`class GameScene extends Phaser.Scene`，scene key `'game'`
+
+> **设计取舍：加入界面与聊天输入用原生 HTML，不用 Phaser。** Phaser 的 canvas 内没有真正的文本输入，中文输入法（IME）在 canvas 上无法正常候选。昵称和聊天都必须能打中文，所以这两处用页面上的 `<input>`。别人的聊天气泡仍然走 Phaser `Text` 渲染——spec 要求的是渲染路径不碰 HTML，输入框不违反这一点。
+>
+> 因此不建 `BootScene`：加入表单是 `index.html` 里的静态标签，提交后才启动 Phaser。Spec 文件结构里的 `BootScene.ts` 相应取消。
+
+- [ ] **Step 1: 让 tsconfig 认识 Vite 的环境变量类型**
+
+把 `tsconfig.json` 的 `types` 一行改成：
+
+```json
+    "types": ["node", "vite/client"],
+```
+
+- [ ] **Step 2: 写 `client/index.html`**
+
+```html
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>巴郡东郊 · 横版联机 Demo</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #14161c; overflow: hidden;
+        font-family: "PingFang SC", "Microsoft YaHei", sans-serif; color: #e6e6ea; }
+      #game { width: 100vw; height: 100vh; }
+      #join { position: fixed; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 16px; background: #14161c; z-index: 10; }
+      #join h1 { margin: 0; font-size: 22px; font-weight: 600; }
+      #join input[type="text"] { width: 240px; padding: 8px 10px; font-size: 16px;
+        border: 1px solid #3a3f4b; border-radius: 6px; background: #1e2129; color: #e6e6ea; }
+      #classes { display: flex; gap: 10px; }
+      #classes label { padding: 10px 14px; border: 1px solid #3a3f4b; border-radius: 6px;
+        cursor: pointer; background: #1e2129; }
+      #classes input { margin-right: 6px; }
+      #join button { padding: 9px 28px; font-size: 16px; border: 0; border-radius: 6px;
+        background: #4f9dff; color: #0b0d12; cursor: pointer; }
+      #join-error { min-height: 20px; margin: 0; color: #ff6b6b; font-size: 13px; }
+      #hint { font-size: 12px; color: #8b90a0; line-height: 1.8; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <form id="join">
+      <h1>巴郡东郊</h1>
+      <input id="nickname" type="text" placeholder="输入昵称" maxlength="12" autocomplete="off" />
+      <div id="classes">
+        <label><input type="radio" name="cls" value="jianshi" checked />剑侍</label>
+        <label><input type="radio" name="cls" value="haojie" />豪杰</label>
+        <label><input type="radio" name="cls" value="yinyangshi" />阴阳士</label>
+        <label><input type="radio" name="cls" value="xianshushi" />仙术士</label>
+      </div>
+      <p id="join-error"></p>
+      <button type="submit">进入游戏</button>
+      <p id="hint">
+        ← → 移动　空格 跳跃　A 普攻　S 技能<br />
+        D 金创药　C 拾取　F2 背包　Enter 聊天
+      </p>
+    </form>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
+```
+
+- [ ] **Step 3: 写 `client/input/Keys.ts`**
+
+```ts
+import type { Input } from '../../shared/types'
+
+/** 键位照搬《QQ三国》官方设定，见 spec 第 8 节 */
+export const KEY = {
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  jump: 'Space',
+  attack: 'KeyA',
+  skill: 'KeyS',
+  useMedicine: 'KeyD',
+  pickup: 'KeyC',
+  bag: 'F2',
+  chat: 'Enter',
+  cancel: 'Escape',
+} as const
+
+/** 这些键按下时必须阻止浏览器默认行为（方向键/空格滚动页面，F2 保留位） */
+const PREVENT = new Set<string>([
+  'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'F2',
+])
+
+export class Keys {
+  private held = new Set<string>()
+  private pressed = new Set<string>()
+  /** 聊天输入激活时，除 Enter/Escape 外所有游戏按键失效 */
+  chatActive = false
+
+  private onDown = (e: KeyboardEvent): void => {
+    if (PREVENT.has(e.code)) e.preventDefault()
+    if (this.chatActive && e.code !== KEY.chat && e.code !== KEY.cancel) return
+    if (!this.held.has(e.code)) this.pressed.add(e.code)
+    this.held.add(e.code)
+  }
+
+  private onUp = (e: KeyboardEvent): void => {
+    if (PREVENT.has(e.code)) e.preventDefault()
+    this.held.delete(e.code)
+  }
+
+  private onBlur = (): void => {
+    this.held.clear()
+  }
+
+  attach(): void {
+    window.addEventListener('keydown', this.onDown)
+    window.addEventListener('keyup', this.onUp)
+    window.addEventListener('blur', this.onBlur)
+  }
+
+  detach(): void {
+    window.removeEventListener('keydown', this.onDown)
+    window.removeEventListener('keyup', this.onUp)
+    window.removeEventListener('blur', this.onBlur)
+  }
+
+  /** 采样当前持续按住的移动/攻击键 */
+  sample(): Omit<Input, 'seq'> {
+    if (this.chatActive) {
+      return { left: false, right: false, jump: false, attack: false, skill: false }
+    }
+    return {
+      left: this.held.has(KEY.left),
+      right: this.held.has(KEY.right),
+      jump: this.held.has(KEY.jump),
+      attack: this.held.has(KEY.attack),
+      skill: this.held.has(KEY.skill),
+    }
+  }
+
+  /** 取一次「本帧刚按下」的边沿，取走即清除 */
+  consumePress(code: string): boolean {
+    if (!this.pressed.has(code)) return false
+    this.pressed.delete(code)
+    return true
+  }
+
+  clearPresses(): void {
+    this.pressed.clear()
+  }
+}
+```
+
+- [ ] **Step 4: 写 `client/net/Connection.ts`**
+
+```ts
+import type { ClassId } from '../../shared/types'
+import type { ClientMsg, ServerMsg } from '../../shared/protocol'
+
+export interface JoinArgs {
+  nickname: string
+  cls: ClassId
+  token?: string
+}
+
+export interface ConnHandlers {
+  onWelcome(msg: Extract<ServerMsg, { t: 'welcome' }>): void
+  onSnapshot(msg: Extract<ServerMsg, { t: 'snapshot' }>): void
+  onChat(msg: Extract<ServerMsg, { t: 'chat' }>): void
+  onEvent(msg: Extract<ServerMsg, { t: 'event' }>): void
+  onError(msg: Extract<ServerMsg, { t: 'error' }>): void
+  onClose(): void
+}
+
+export function serverUrl(): string {
+  if (import.meta.env.DEV) return 'ws://localhost:3000'
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  return `${proto}://${location.host}`
+}
+
+export class Connection {
+  private ws: WebSocket | null = null
+
+  constructor(private url: string, private handlers: ConnHandlers) {}
+
+  open(join: JoinArgs): void {
+    const ws = new WebSocket(this.url)
+    this.ws = ws
+    ws.addEventListener('open', () => {
+      this.send({ t: 'join', nickname: join.nickname, cls: join.cls, ...(join.token ? { token: join.token } : {}) })
+    })
+    ws.addEventListener('message', (e) => {
+      let msg: ServerMsg
+      try {
+        msg = JSON.parse(String(e.data)) as ServerMsg
+      } catch {
+        return
+      }
+      switch (msg.t) {
+        case 'welcome': this.handlers.onWelcome(msg); break
+        case 'snapshot': this.handlers.onSnapshot(msg); break
+        case 'chat': this.handlers.onChat(msg); break
+        case 'event': this.handlers.onEvent(msg); break
+        case 'error': this.handlers.onError(msg); break
+      }
+    })
+    ws.addEventListener('close', () => this.handlers.onClose())
+  }
+
+  send(msg: ClientMsg): void {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(msg))
+    }
+  }
+
+  close(): void {
+    this.ws?.close()
+    this.ws = null
+  }
+}
+```
+
+- [ ] **Step 5: 写 `client/render/Sprites.ts`**
+
+```ts
+import Phaser from 'phaser'
+import type { MapDef } from '../../shared/map'
+
+/**
+ * 渲染层与逻辑层的唯一接缝。
+ * Task 19 接入 CC0 素材时只改这个文件，GameScene 与 shared 一行不动。
+ */
+
+export function drawPlatforms(scene: Phaser.Scene, map: MapDef): void {
+  const g = scene.add.graphics()
+  g.fillStyle(0x39404f, 1)
+  for (const pl of map.platforms) g.fillRect(pl.x, pl.y, pl.w, pl.h)
+  g.setDepth(-10)
+}
+
+export function makeBody(
+  scene: Phaser.Scene, w: number, h: number, tint: number,
+): Phaser.GameObjects.Rectangle {
+  const r = scene.add.rectangle(0, 0, w, h, tint)
+  r.setOrigin(0, 0)
+  return r
+}
+
+export function makeLabel(scene: Phaser.Scene, text: string): Phaser.GameObjects.Text {
+  return scene.add
+    .text(0, 0, text, { fontSize: '13px', color: '#dfe3ec' })
+    .setOrigin(0.5, 1)
+}
+
+export function makeHpBar(scene: Phaser.Scene, w: number): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics()
+  g.setData('w', w)
+  return g
+}
+
+export function drawHpBar(
+  g: Phaser.GameObjects.Graphics, x: number, y: number, ratio: number,
+): void {
+  const w = g.getData('w') as number
+  g.clear()
+  g.fillStyle(0x000000, 0.55)
+  g.fillRect(x, y, w, 4)
+  g.fillStyle(ratio > 0.3 ? 0x5ad46a : 0xe05252, 1)
+  g.fillRect(x, y, w * Math.max(0, Math.min(1, ratio)), 4)
+}
+```
+
+- [ ] **Step 6: 写 `client/scenes/GameScene.ts`**
+
+```ts
+import Phaser from 'phaser'
+import { CLASSES } from '../../shared/classes'
+import {
+  INPUT_SEND_MS, INTERP_DELAY_MS, PLAYER_H, PLAYER_W, SIM_DT, VIEW_H, VIEW_W,
+} from '../../shared/constants'
+import { BAJUN_EAST } from '../../shared/map'
+import type { PlayerNet, ServerMsg } from '../../shared/protocol'
+import type { ClassId, Input, PlayerState } from '../../shared/types'
+import { Keys } from '../input/Keys'
+import { Connection, serverUrl } from '../net/Connection'
+import { Interpolator } from '../net/Interpolator'
+import { Reconciler } from '../net/Reconciler'
+import { drawHpBar, drawPlatforms, makeBody, makeHpBar, makeLabel } from '../render/Sprites'
+
+interface SceneData {
+  nickname: string
+  cls: ClassId
+}
+
+interface RemoteView {
+  body: Phaser.GameObjects.Rectangle
+  label: Phaser.GameObjects.Text
+  bar: Phaser.GameObjects.Graphics
+}
+
+const SMOOTH_MS = 100
+const DRIFT_SNAP_PX = 2
+
+export class GameScene extends Phaser.Scene {
+  private nickname = ''
+  private cls: ClassId = 'jianshi'
+  private myId = ''
+
+  private keys = new Keys()
+  private conn!: Connection
+  private recon = new Reconciler()
+  private interp = new Interpolator<PlayerNet>()
+
+  private acc = 0
+  private seq = 0
+  private outbox: Input[] = []
+  private lastSendAt = 0
+
+  private offsetX = 0
+  private offsetY = 0
+  private offsetLeftMs = 0
+
+  private myBody!: Phaser.GameObjects.Rectangle
+  private myLabel!: Phaser.GameObjects.Text
+  private myBar!: Phaser.GameObjects.Graphics
+  private remotes = new Map<string, RemoteView>()
+  private statusText!: Phaser.GameObjects.Text
+
+  constructor() {
+    super('game')
+  }
+
+  init(data: SceneData): void {
+    this.nickname = data.nickname
+    this.cls = data.cls
+  }
+
+  create(): void {
+    const map = BAJUN_EAST
+    this.cameras.main.setBounds(0, 0, map.width, map.height)
+    this.physics?.world?.setBounds?.(0, 0, map.width, map.height)
+    drawPlatforms(this, map)
+
+    this.myBody = makeBody(this, PLAYER_W, PLAYER_H, CLASSES[this.cls].tint)
+    this.myLabel = makeLabel(this, this.nickname)
+    this.myBar = makeHpBar(this, PLAYER_W)
+
+    this.statusText = this.add
+      .text(12, 12, '连接中…', { fontSize: '13px', color: '#8b90a0' })
+      .setScrollFactor(0)
+      .setDepth(100)
+
+    this.keys.attach()
+
+    this.conn = new Connection(serverUrl(), {
+      onWelcome: (m) => {
+        this.myId = m.playerId
+        localStorage.setItem('sg_token', m.token)
+        this.statusText.setText(`${CLASSES[this.cls].name} · ${this.nickname}`)
+      },
+      onSnapshot: (m) => this.applySnapshot(m),
+      onChat: () => {},   // Task 14 实现
+      onEvent: () => {},  // Task 12/13 实现
+      onError: (m) => this.statusText.setText(`错误：${m.message}`),
+      onClose: () => this.statusText.setText('连接断开，请刷新页面'),
+    })
+
+    const token = localStorage.getItem('sg_token') ?? undefined
+    this.conn.open({ nickname: this.nickname, cls: this.cls, token })
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.keys.detach()
+      this.conn.close()
+    })
+  }
+
+  private applySnapshot(m: Extract<ServerMsg, { t: 'snapshot' }>): void {
+    const mine = m.players.find((p) => p.id === this.myId)
+    if (!mine) return
+
+    if (!this.recon.pendingCount && !this.myId) return
+
+    const before = { x: this.recon.pendingCount >= 0 ? this.currentLocalX() : 0 }
+    const hadState = this.hasLocalState()
+
+    if (!hadState) {
+      this.recon.init(this.netToState(mine, m.self))
+    } else {
+      const drift = this.recon.reconcile(mine, m.self, m.ackSeq, BAJUN_EAST)
+      if (drift > DRIFT_SNAP_PX) {
+        // 大幅纠偏：把视觉位置留在原处，再用 100ms 平滑追上，避免可见瞬移
+        this.offsetX = before.x - this.recon.local.x
+        this.offsetLeftMs = SMOOTH_MS
+      }
+    }
+
+    this.interp.push(performance.now(), m.players.filter((p) => p.id !== this.myId))
+  }
+
+  private hasLocalState(): boolean {
+    try {
+      void this.recon.local
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  private currentLocalX(): number {
+    return this.hasLocalState() ? this.recon.local.x : 0
+  }
+
+  private netToState(net: PlayerNet, self: Extract<ServerMsg, { t: 'snapshot' }>['self']): PlayerState {
+    return {
+      id: net.id, nickname: net.nickname, cls: net.cls,
+      x: net.x, y: net.y, vx: net.vx, vy: net.vy,
+      facing: net.facing, onGround: false,
+      hp: net.hp, maxHp: net.maxHp, atk: CLASSES[net.cls].atk,
+      level: net.level, exp: self.exp, wuzhu: self.wuzhu,
+      hasSkill: self.hasSkill, inventory: self.inventory,
+      attackCd: self.attackCd, skillCd: self.skillCd,
+      stun: net.stun, slow: net.slow, castRemain: self.castRemain,
+      respawn: 0, dead: net.dead, anim: net.anim,
+    }
+  }
+
+  update(time: number, delta: number): void {
+    if (!this.hasLocalState()) return
+
+    // 固定步长采样：与服务器的 SIM_DT 逐位一致，是预测能收敛的前提
+    this.acc += delta / 1000
+    let guard = 0
+    while (this.acc >= SIM_DT && guard < 8) {
+      const input: Input = { seq: this.seq++, ...this.keys.sample() }
+      this.recon.predict(input, BAJUN_EAST)
+      this.outbox.push(input)
+      this.acc -= SIM_DT
+      guard++
+    }
+    if (guard >= 8) this.acc = 0 // 页面切走后回来，丢弃积压而不是暴冲
+
+    if (time - this.lastSendAt >= INPUT_SEND_MS && this.outbox.length > 0) {
+      this.conn.send({ t: 'input', inputs: this.outbox })
+      this.outbox = []
+      this.lastSendAt = time
+    }
+
+    this.keys.clearPresses()
+    this.renderSelf(delta)
+    this.renderRemotes()
+  }
+
+  private renderSelf(delta: number): void {
+    const p = this.recon.local
+    if (this.offsetLeftMs > 0) {
+      this.offsetLeftMs = Math.max(0, this.offsetLeftMs - delta)
+      const k = this.offsetLeftMs / SMOOTH_MS
+      this.offsetX *= k
+      this.offsetY *= k
+    } else {
+      this.offsetX = 0
+      this.offsetY = 0
+    }
+
+    const x = p.x + this.offsetX
+    const y = p.y + this.offsetY
+    this.myBody.setPosition(x, y)
+    this.myLabel.setPosition(x + PLAYER_W / 2, y - 8)
+    drawHpBar(this.myBar, x, y - 6, p.hp / p.maxHp)
+    this.cameras.main.centerOn(x + PLAYER_W / 2, VIEW_H / 2)
+  }
+
+  private renderRemotes(): void {
+    const items = this.interp.sample(performance.now() - INTERP_DELAY_MS)
+    const seen = new Set<string>()
+
+    for (const net of items) {
+      seen.add(net.id)
+      let view = this.remotes.get(net.id)
+      if (!view) {
+        view = {
+          body: makeBody(this, PLAYER_W, PLAYER_H, CLASSES[net.cls].tint),
+          label: makeLabel(this, net.nickname),
+          bar: makeHpBar(this, PLAYER_W),
+        }
+        this.remotes.set(net.id, view)
+      }
+      view.body.setPosition(net.x, net.y)
+      view.body.setAlpha(net.dead ? 0.3 : 1)
+      view.label.setPosition(net.x + PLAYER_W / 2, net.y - 8)
+      drawHpBar(view.bar, net.x, net.y - 6, net.hp / net.maxHp)
+    }
+
+    for (const [id, view] of this.remotes) {
+      if (seen.has(id)) continue
+      view.body.destroy()
+      view.label.destroy()
+      view.bar.destroy()
+      this.remotes.delete(id)
+    }
+  }
+}
+```
+
+- [ ] **Step 7: 写 `client/main.ts`**
+
+```ts
+import Phaser from 'phaser'
+import { VIEW_H, VIEW_W } from '../shared/constants'
+import { validNickname } from '../shared/protocol'
+import { isClassId } from '../shared/classes'
+import type { ClassId } from '../shared/types'
+import { GameScene } from './scenes/GameScene'
+
+const form = document.getElementById('join') as HTMLFormElement
+const nickInput = document.getElementById('nickname') as HTMLInputElement
+const errorEl = document.getElementById('join-error') as HTMLParagraphElement
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault()
+  const nickname = nickInput.value.trim()
+  if (!validNickname(nickname)) {
+    errorEl.textContent = '昵称须为 1~12 位中文、字母、数字或下划线'
+    return
+  }
+  const cls = String(new FormData(form).get('cls') ?? '')
+  if (!isClassId(cls)) {
+    errorEl.textContent = '请选择职业'
+    return
+  }
+  form.hidden = true
+  start(nickname, cls)
+})
+
+function start(nickname: string, cls: ClassId): void {
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game',
+    width: VIEW_W,
+    height: VIEW_H,
+    backgroundColor: '#232838',
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    scene: [],
+  })
+  game.scene.add('game', GameScene, true, { nickname, cls })
+}
+```
+
+- [ ] **Step 8: 两个终端分别起服务端与客户端**
+
+```bash
+# 终端 1
+npm run dev:server
+# 终端 2
+npm run dev:client
+```
+
+Expected: 终端 1 打印 `巴郡东郊已开服：http://localhost:3000`，终端 2 打印 Vite 的 `http://localhost:5173/`
+
+- [ ] **Step 9: 手动验收 —— 两个窗口看见彼此**
+
+1. 浏览器打开两个窗口，都访问 `http://localhost:5173`
+2. 窗口 A 昵称填「赵子龙」选剑侍，窗口 B 填「张翼德」选豪杰，分别进入
+3. 在 A 里按住 → 跑动
+
+Expected:
+- A 里自己的蓝色方块**立刻**跟着按键动，没有可感延迟（这是预测生效的标志）
+- B 里能看到「赵子龙」的方块在移动，落后约 100ms 且移动平滑不跳变
+- 豪杰的方块是橙色且比剑侍略慢（180 vs 220 px/s）
+- 空格能跳，方块落回平台顶部
+- 方向键和空格不会让页面滚动
+- 关掉窗口 B，A 里「张翼德」的方块消失
+
+- [ ] **Step 10: 提交**
+
+```bash
+npm run typecheck
+npm test
+git add -A
+git commit -m "feat: 客户端骨架，色块渲染的可联机画面"
+```
+
+---
