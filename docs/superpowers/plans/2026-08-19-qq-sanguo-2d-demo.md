@@ -4546,3 +4546,660 @@ git commit -m "feat: 补全 self_aoe/projectile/ground_aoe/ally_area 四种判�
 ```
 
 ---
+
+### Task 12: 经验、升级与 HUD
+
+**Files:**
+- Create: `client/ui/Hud.ts`
+- Modify: `server/combatResolve.ts`（击杀给经验、升级结算）、`client/scenes/GameScene.ts`（挂 HUD、升级提示）
+- Test: `tests/server.progress.test.ts`
+
+**Interfaces:**
+- Consumes: Task 1 的 `expToNext`、Task 9 的 `MOBS`
+- Produces:
+  - `server/combatResolve.ts`：`export function grantExp(room: Room, playerId: string, amount: number): void`
+  - `client/ui/Hud.ts`：`class Hud`，构造 `(scene: Phaser.Scene, cls: ClassId, nickname: string)`、方法 `update(v: HudView): void`；`interface HudView { hp, maxHp, level, exp, expNext, wuzhu, hasSkill, attackCd, skillCd, castRemain }`
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/server.progress.test.ts`：
+
+```ts
+import { describe, it, expect } from 'vitest'
+import { Room, newPlayer, type ClientCtx } from '../server/room'
+import { newMob } from '../server/spawner'
+import { grantExp, killMob, resolvePlayerAction } from '../server/combatResolve'
+import { MOBS, MOB_SPAWNS } from '../shared/mobs'
+import { CLASSES } from '../shared/classes'
+import { LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN, expToNext } from '../shared/constants'
+
+function ctx(id: string): ClientCtx {
+  return {
+    id, token: id, send: () => {},
+    inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
+    lastInputApplied: null, missedSubsteps: 0, inputBudget: 0, chatCooldown: 0,
+  }
+}
+
+function setup() {
+  const room = new Room()
+  const p = newPlayer('p1', '甲', 'jianshi', room.map)
+  room.addPlayer(p, ctx('p1'))
+  const m = newMob(MOB_SPAWNS[0])
+  room.mobs.set(m.id, m)
+  return { room, p, m }
+}
+
+describe('经验公式', () => {
+  it('升级所需经验 = 100 × 当前等级', () => {
+    expect(expToNext(1)).toBe(100)
+    expect(expToNext(2)).toBe(200)
+    expect(expToNext(7)).toBe(700)
+  })
+})
+
+describe('击杀给经验', () => {
+  it('经验归属最后一击者', () => {
+    const { room, p, m } = setup()
+    p.x = m.x - 30
+    p.y = m.y - 6
+    for (let i = 0; i < 20 && !m.dead; i++) resolvePlayerAction(room, p, 'attack')
+    expect(m.dead).toBe(true)
+    expect(p.exp).toBe(MOBS[m.type].exp)
+  })
+
+  it('没有最后一击者时不给任何人经验', () => {
+    const { room, p, m } = setup()
+    killMob(room, m, null)
+    expect(p.exp).toBe(0)
+  })
+
+  it('已离开房间的击杀者不会导致崩溃', () => {
+    const { room, m } = setup()
+    expect(() => killMob(room, m, '不存在的人')).not.toThrow()
+  })
+})
+
+describe('升级', () => {
+  it('攒够经验升一级，属性提升且回满血', () => {
+    const { room, p } = setup()
+    const c = CLASSES.jianshi
+    p.hp = 10
+    grantExp(room, 'p1', 100)
+
+    expect(p.level).toBe(2)
+    expect(p.exp).toBe(0)
+    expect(p.maxHp).toBe(c.maxHp + LEVELUP_HP_GAIN)
+    expect(p.atk).toBe(c.atk + LEVELUP_ATK_GAIN)
+    expect(p.hp).toBe(p.maxHp)
+    expect(room.events.some((e) => e.type === 'levelup' && e.level === 2)).toBe(true)
+  })
+
+  it('一次给足经验可以连升多级', () => {
+    const { room, p } = setup()
+    grantExp(room, 'p1', 100 + 200 + 300)
+    expect(p.level).toBe(4)
+    expect(p.exp).toBe(0)
+    expect(room.events.filter((e) => e.type === 'levelup')).toHaveLength(3)
+  })
+
+  it('经验不够时只累积不升级', () => {
+    const { room, p } = setup()
+    grantExp(room, 'p1', 99)
+    expect(p.level).toBe(1)
+    expect(p.exp).toBe(99)
+  })
+
+  it('升级后余下的经验保留', () => {
+    const { room, p } = setup()
+    grantExp(room, 'p1', 130)
+    expect(p.level).toBe(2)
+    expect(p.exp).toBe(30)
+  })
+
+  it('死亡的玩家不获得经验', () => {
+    const { room, p } = setup()
+    p.dead = true
+    grantExp(room, 'p1', 100)
+    expect(p.exp).toBe(0)
+    expect(p.level).toBe(1)
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/server.progress.test.ts`
+Expected: FAIL —— `grantExp is not exported`
+
+- [ ] **Step 3: 在 `server/combatResolve.ts` 里实现经验与升级**
+
+import 区补：
+
+```ts
+import { LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN, expToNext } from '../shared/constants'
+```
+
+新增函数：
+
+```ts
+export function grantExp(room: Room, playerId: string, amount: number): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead || amount <= 0) return
+
+  p.exp += amount
+  while (p.exp >= expToNext(p.level)) {
+    p.exp -= expToNext(p.level)
+    p.level += 1
+    p.maxHp += LEVELUP_HP_GAIN
+    p.atk += LEVELUP_ATK_GAIN
+    p.hp = p.maxHp
+    room.events.push({ type: 'levelup', playerId: p.id, level: p.level })
+  }
+}
+```
+
+`killMob` 里那行注释 `// Task 13 在这里结算经验…` 替换成：
+
+```ts
+  if (killerId) grantExp(room, killerId, MOBS[m.type].exp)
+```
+
+- [ ] **Step 4: 写 `client/ui/Hud.ts`**
+
+```ts
+import Phaser from 'phaser'
+import { CLASSES, castTimeOf } from '../../shared/classes'
+import type { ClassId } from '../../shared/types'
+
+export interface HudView {
+  hp: number
+  maxHp: number
+  level: number
+  exp: number
+  expNext: number
+  wuzhu: number
+  hasSkill: boolean
+  attackCd: number
+  skillCd: number
+  castRemain: number
+}
+
+const BAR_W = 200
+const X = 14
+
+export class Hud {
+  private readonly cls: ClassId
+  private readonly nickname: string
+  private readonly castTime: number
+
+  private title: Phaser.GameObjects.Text
+  private bars: Phaser.GameObjects.Graphics
+  private hpText: Phaser.GameObjects.Text
+  private expText: Phaser.GameObjects.Text
+  private wuzhuText: Phaser.GameObjects.Text
+  private attackKey: Phaser.GameObjects.Text
+  private skillKey: Phaser.GameObjects.Text
+
+  constructor(scene: Phaser.Scene, cls: ClassId, nickname: string) {
+    this.cls = cls
+    this.nickname = nickname
+    this.castTime = castTimeOf(cls)
+
+    const text = (x: number, y: number, size: string, color: string): Phaser.GameObjects.Text =>
+      scene.add.text(x, y, '', { fontSize: size, color }).setScrollFactor(0).setDepth(100)
+
+    this.title = text(X, 12, '14px', '#e6e6ea')
+    this.bars = scene.add.graphics().setScrollFactor(0).setDepth(100)
+    this.hpText = text(X + BAR_W + 10, 32, '12px', '#cfd4e0')
+    this.expText = text(X + BAR_W + 10, 50, '12px', '#9aa2b5')
+    this.wuzhuText = text(X, 68, '12px', '#e8c86a')
+    this.attackKey = text(X, 96, '13px', '#e6e6ea')
+    this.skillKey = text(X, 118, '13px', '#e6e6ea')
+  }
+
+  update(v: HudView): void {
+    const c = CLASSES[this.cls]
+    this.title.setText(`${c.name} · ${this.nickname}  Lv.${v.level}`)
+
+    const g = this.bars
+    g.clear()
+
+    g.fillStyle(0x000000, 0.5)
+    g.fillRect(X, 32, BAR_W, 12)
+    g.fillStyle(v.hp / v.maxHp > 0.3 ? 0x5ad46a : 0xe05252, 1)
+    g.fillRect(X, 32, BAR_W * Math.max(0, Math.min(1, v.hp / v.maxHp)), 12)
+
+    g.fillStyle(0x000000, 0.5)
+    g.fillRect(X, 50, BAR_W, 6)
+    g.fillStyle(0x4f9dff, 1)
+    g.fillRect(X, 50, BAR_W * Math.min(1, v.exp / v.expNext), 6)
+
+    // 蓄气条：只有阴阳士（狂炎涌，castTime 0.6s）会用到
+    if (v.castRemain > 0 && this.castTime > 0) {
+      const progress = 1 - v.castRemain / this.castTime
+      g.fillStyle(0x000000, 0.5)
+      g.fillRect(X, 142, BAR_W, 8)
+      g.fillStyle(0xffb03a, 1)
+      g.fillRect(X, 142, BAR_W * Math.max(0, Math.min(1, progress)), 8)
+    }
+
+    this.hpText.setText(`${v.hp} / ${v.maxHp}`)
+    this.expText.setText(`经验 ${v.exp} / ${v.expNext}`)
+    this.wuzhuText.setText(`五铢 ${v.wuzhu}`)
+
+    this.attackKey.setText(
+      v.attackCd > 0 ? `[A] ${c.attackName}  ${v.attackCd.toFixed(1)}s` : `[A] ${c.attackName}`,
+    )
+    this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#e6e6ea')
+
+    if (!v.hasSkill) {
+      this.skillKey.setText(`[S] ${c.skillName}（未习得，需秘籍）`)
+      this.skillKey.setColor('#5b6070')
+    } else if (v.skillCd > 0) {
+      this.skillKey.setText(`[S] ${c.skillName}  ${v.skillCd.toFixed(1)}s`)
+      this.skillKey.setColor('#7b8095')
+    } else {
+      this.skillKey.setText(`[S] ${c.skillName}`)
+      this.skillKey.setColor('#ffd479')
+    }
+  }
+}
+```
+
+- [ ] **Step 5: 在 GameScene 里挂 HUD**
+
+import 补 `import { Hud } from '../ui/Hud'`。
+
+字段区补：
+
+```ts
+  private hud!: Hud
+  private lastSelf: Extract<ServerMsg, { t: 'snapshot' }>['self'] | null = null
+```
+
+`create()` 里把原来那句 `this.statusText = ...` 替换成：
+
+```ts
+    this.hud = new Hud(this, this.cls, this.nickname)
+```
+
+并删掉 `statusText` 字段与所有对它的赋值（`onWelcome` / `onError` / `onClose` 三处），改为：
+
+```ts
+      onWelcome: (m) => {
+        this.myId = m.playerId
+        localStorage.setItem('sg_token', m.token)
+      },
+      onError: (m) => this.floatText(this.recon.local.x, this.recon.local.y, m.message, '#ff6b6b'),
+      onClose: () => this.notice('连接断开，请刷新页面'),
+```
+
+新增一个屏幕居中的提示方法：
+
+```ts
+  private notice(text: string): void {
+    this.add
+      .text(this.scale.width / 2, 90, text, { fontSize: '18px', color: '#ffd479' })
+      .setOrigin(0.5, 0.5)
+      .setScrollFactor(0)
+      .setDepth(120)
+  }
+```
+
+`applySnapshot` 末尾补 `this.lastSelf = m.self`。
+
+`update()` 末尾补：
+
+```ts
+    if (this.lastSelf) {
+      const p = this.recon.local
+      this.hud.update({
+        hp: p.hp, maxHp: p.maxHp, level: p.level,
+        exp: this.lastSelf.exp, expNext: this.lastSelf.expNext,
+        wuzhu: this.lastSelf.wuzhu, hasSkill: this.lastSelf.hasSkill,
+        attackCd: p.attackCd, skillCd: p.skillCd, castRemain: p.castRemain,
+      })
+    }
+```
+
+`showEvent` 补升级分支：
+
+```ts
+    if (ev.type === 'levelup' && ev.playerId === this.myId) {
+      this.notice(`升级！Lv.${ev.level}`)
+    }
+```
+
+- [ ] **Step 6: 运行测试确认通过**
+
+Run: `npm test`
+Expected: PASS
+
+- [ ] **Step 7: 手动验收**
+
+杀几只竹叶青（每只 20 经验，5 只升 1 级）
+
+Expected: 左上角血条、等级、经验条实时更新；`[A] 横剑击` 在 CD 中变灰并显示倒计时；`[S] 剑荡八荒（未习得，需秘籍）` 是暗的；升级时屏幕上方弹出「升级！Lv.2」，血条回满且变长
+
+- [ ] **Step 8: 提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: 击杀给经验、升级结算与 HUD"
+```
+
+---
+
+### Task 13: 聊天与头顶冒泡
+
+**Files:**
+- Create: `client/ui/ChatBox.ts`
+- Modify: `client/index.html`（加聊天输入框）、`server/net.ts`（chat 分支）、`client/scenes/GameScene.ts`（气泡渲染）
+- Test: `tests/server.chat.test.ts`
+
+**Interfaces:**
+- Consumes: Task 4 的 `sanitizeChat`、Task 8 的 `Keys`
+- Produces: `client/ui/ChatBox.ts`：`class ChatBox`，构造 `(onSend: (text: string) => void, keys: Keys)`、方法 `open(): void`、`close(): void`、`get isOpen(): boolean`
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/server.chat.test.ts`：
+
+```ts
+import { describe, it, expect, afterEach } from 'vitest'
+import WebSocket from 'ws'
+import { startServer, type ServerHandle } from '../server/index'
+import type { ServerMsg } from '../shared/protocol'
+import { CHAT_MAX_LEN } from '../shared/constants'
+
+let handle: ServerHandle | null = null
+const sockets: WebSocket[] = []
+
+afterEach(async () => {
+  for (const s of sockets) s.close()
+  sockets.length = 0
+  if (handle) await handle.close()
+  handle = null
+})
+
+function connect(port: number): Promise<WebSocket> {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`)
+  sockets.push(ws)
+  return new Promise((res, rej) => {
+    ws.once('open', () => res(ws))
+    ws.once('error', rej)
+  })
+}
+
+function waitFor(ws: WebSocket, t: ServerMsg['t'], timeoutMs = 3000): Promise<ServerMsg> {
+  return new Promise((res, rej) => {
+    const timer = setTimeout(() => { ws.off('message', on); rej(new Error(`等待 ${t} 超时`)) }, timeoutMs)
+    function on(d: WebSocket.RawData) {
+      const m = JSON.parse(d.toString()) as ServerMsg
+      if (m.t !== t) return
+      clearTimeout(timer)
+      ws.off('message', on)
+      res(m)
+    }
+    ws.on('message', on)
+  })
+}
+
+async function joined(port: number, nickname: string): Promise<WebSocket> {
+  const ws = await connect(port)
+  ws.send(JSON.stringify({ t: 'join', nickname, cls: 'jianshi' }))
+  await waitFor(ws, 'welcome')
+  return ws
+}
+
+describe('聊天', () => {
+  it('一个人发言，所有人都收得到，且带发言者昵称', async () => {
+    handle = await startServer(0)
+    const a = await joined(handle.port, '甲')
+    const b = await joined(handle.port, '乙')
+
+    a.send(JSON.stringify({ t: 'chat', text: '大乔小乔在哪' }))
+    const got = await waitFor(b, 'chat')
+    if (got.t === 'chat') {
+      expect(got.text).toBe('大乔小乔在哪')
+      expect(got.nickname).toBe('甲')
+    }
+  })
+
+  it('超长文本被截断到上限', async () => {
+    handle = await startServer(0)
+    const a = await joined(handle.port, '甲')
+    a.send(JSON.stringify({ t: 'chat', text: '啊'.repeat(300) }))
+    const got = await waitFor(a, 'chat')
+    if (got.t === 'chat') expect(got.text).toHaveLength(CHAT_MAX_LEN)
+  })
+
+  it('2 秒内连发第二条被丢弃', async () => {
+    handle = await startServer(0)
+    const a = await joined(handle.port, '甲')
+    const seen: string[] = []
+    a.on('message', (d) => {
+      const m = JSON.parse(d.toString()) as ServerMsg
+      if (m.t === 'chat') seen.push(m.text)
+    })
+
+    a.send(JSON.stringify({ t: 'chat', text: '第一条' }))
+    a.send(JSON.stringify({ t: 'chat', text: '第二条' }))
+    await new Promise((r) => setTimeout(r, 400))
+
+    expect(seen).toEqual(['第一条'])
+  })
+
+  it('冷却过后可以再发', async () => {
+    handle = await startServer(0)
+    const a = await joined(handle.port, '甲')
+    a.send(JSON.stringify({ t: 'chat', text: '第一条' }))
+    await waitFor(a, 'chat')
+    await new Promise((r) => setTimeout(r, 2100))
+    a.send(JSON.stringify({ t: 'chat', text: '第三条' }))
+    const got = await waitFor(a, 'chat')
+    if (got.t === 'chat') expect(got.text).toBe('第三条')
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/server.chat.test.ts`
+Expected: FAIL —— 等待 chat 超时（`server/net.ts` 里 chat 分支还是空的）
+
+- [ ] **Step 3: 在 `server/net.ts` 实现 chat 分支**
+
+import 补 `import { CHAT_COOLDOWN_S } from '../shared/constants'`。
+
+把 `case 'chat': break` 替换成：
+
+```ts
+      case 'chat': {
+        if (c.chatCooldown > 0) return
+        c.chatCooldown = CHAT_COOLDOWN_S
+        const p = room.players.get(playerId)
+        if (!p) return
+        // text 已在 parseClientMsg 里做过截断与控制字符清洗
+        room.broadcast({ t: 'chat', playerId, nickname: p.nickname, text: msg.text })
+        break
+      }
+```
+
+- [ ] **Step 4: 在 `client/index.html` 里加聊天输入框**
+
+在 `<div id="game"></div>` 之后插入：
+
+```html
+    <input id="chat-input" type="text" maxlength="100" autocomplete="off" hidden />
+```
+
+并在 `<style>` 里追加：
+
+```css
+      #chat-input { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+        width: 420px; padding: 8px 10px; font-size: 15px; z-index: 20;
+        border: 1px solid #4f9dff; border-radius: 6px; background: #10131a; color: #e6e6ea; }
+      #chat-input[hidden] { display: none; }
+```
+
+- [ ] **Step 5: 写 `client/ui/ChatBox.ts`**
+
+```ts
+import { KEY, type Keys } from '../input/Keys'
+
+/**
+ * 聊天输入用原生 <input>，因为 Phaser 的 canvas 内没有真正的文本输入，
+ * 中文输入法在 canvas 上无法候选。别人的发言仍走 Phaser Text 渲染成气泡。
+ */
+export class ChatBox {
+  private el: HTMLInputElement
+
+  constructor(private onSend: (text: string) => void, private keys: Keys) {
+    this.el = document.getElementById('chat-input') as HTMLInputElement
+    this.el.addEventListener('keydown', (e) => {
+      e.stopPropagation()
+      if (e.key === 'Enter') {
+        const text = this.el.value.trim()
+        if (text) this.onSend(text)
+        this.close()
+      } else if (e.key === 'Escape') {
+        this.close()
+      }
+    })
+  }
+
+  get isOpen(): boolean {
+    return !this.el.hidden
+  }
+
+  open(): void {
+    this.el.hidden = false
+    this.el.value = ''
+    this.el.focus()
+    this.keys.chatActive = true
+  }
+
+  close(): void {
+    this.el.hidden = true
+    this.el.value = ''
+    this.el.blur()
+    this.keys.chatActive = false
+  }
+}
+```
+
+- [ ] **Step 6: 在 GameScene 里接上聊天与气泡**
+
+import 补 `import { ChatBox } from '../ui/ChatBox'` 和 `import { KEY } from '../input/Keys'`。
+
+字段区补：
+
+```ts
+  private chat!: ChatBox
+  private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>()
+```
+
+`create()` 里 `this.keys.attach()` 之后补：
+
+```ts
+    this.chat = new ChatBox((text) => this.conn.send({ t: 'chat', text }), this.keys)
+```
+
+`onChat` 处理器改成：
+
+```ts
+      onChat: (m) => this.showBubble(m.playerId, m.text),
+```
+
+`update()` 里在采样输入**之前**插入开聊天的判定：
+
+```ts
+    if (!this.chat.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
+```
+
+新增方法：
+
+```ts
+  private showBubble(playerId: string, text: string): void {
+    const old = this.bubbles.get(playerId)
+    if (old) old.text.destroy()
+    // 用 Phaser Text 渲染，文本不经过任何 HTML 插入路径
+    const t = this.add
+      .text(0, 0, text, {
+        fontSize: '13px', color: '#101218',
+        backgroundColor: '#e9edf6', padding: { x: 7, y: 4 },
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(60)
+    this.bubbles.set(playerId, { text: t, until: performance.now() + 5000 })
+  }
+
+  private renderBubbles(remotes: PlayerNet[]): void {
+    const now = performance.now()
+    const posOf = (id: string): { x: number; y: number } | null => {
+      if (id === this.myId) {
+        const p = this.recon.local
+        return { x: p.x + PLAYER_W / 2, y: p.y - 26 }
+      }
+      const r = remotes.find((e) => e.id === id)
+      return r ? { x: r.x + PLAYER_W / 2, y: r.y - 26 } : null
+    }
+
+    for (const [id, b] of this.bubbles) {
+      const pos = posOf(id)
+      if (now > b.until || !pos) {
+        b.text.destroy()
+        this.bubbles.delete(id)
+        continue
+      }
+      b.text.setPosition(pos.x, pos.y)
+    }
+  }
+```
+
+把 `renderRemotes()` 改成返回本帧采样结果，并在 `update()` 里传给 `renderBubbles`：
+
+```ts
+  private renderRemotes(): PlayerNet[] {
+    const items = this.interp.sample(performance.now() - INTERP_DELAY_MS)
+    // …原有循环体不变…
+    return items
+  }
+```
+
+`update()` 里对应改为：
+
+```ts
+    const remotes = this.renderRemotes()
+    this.renderMobs()
+    this.renderProjectiles()
+    this.renderBubbles(remotes)
+```
+
+- [ ] **Step 7: 运行测试确认通过**
+
+Run: `npm test`
+Expected: PASS
+
+- [ ] **Step 8: 手动验收**
+
+两个窗口进入游戏。窗口 A 按 **Enter**，输入「大乔小乔在哪」，再按 Enter。
+
+Expected:
+- 输入框弹出时角色不再响应方向键（打字不会让人乱跑）
+- 两个窗口里「甲」的头顶都出现气泡，5 秒后消失
+- 按 Esc 能取消输入且不发送
+- 2 秒内连发第二条不会出现
+
+- [ ] **Step 9: 提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: 聊天与头顶冒泡"
+```
+
+---
