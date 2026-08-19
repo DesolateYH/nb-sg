@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { WebSocket } from 'ws'
-import { MAX_INPUTS_PER_SEC, TICK_RATE } from '../shared/constants'
+import { CHAT_COOLDOWN_S, MAX_INPUTS_PER_SEC, TICK_RATE } from '../shared/constants'
 import { parseClientMsg } from '../shared/protocol'
 import type { ServerMsg } from '../shared/protocol'
 import { newPlayer, type Room } from './room'
@@ -75,8 +75,15 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         }
         break
       }
-      case 'chat':
-        break // Task 13 实现
+      case 'chat': {
+        if (c.chatCooldown > 0) return
+        c.chatCooldown = CHAT_COOLDOWN_S
+        const p = room.players.get(playerId)
+        if (!p) return
+        // text 已在 parseClientMsg 里做过截断与控制字符清洗
+        room.broadcast({ t: 'chat', playerId, nickname: p.nickname, text: msg.text })
+        break
+      }
       case 'pickup':
         break // Task 14 实现
       case 'useItem':

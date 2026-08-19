@@ -1,0 +1,41 @@
+import type { Keys } from '../input/Keys'
+
+/**
+ * 聊天输入用原生 <input>，因为 Phaser 的 canvas 内没有真正的文本输入，
+ * 中文输入法在 canvas 上无法候选。别人的发言仍走 Phaser Text 渲染成气泡。
+ */
+export class ChatBox {
+  private el: HTMLInputElement
+
+  constructor(private onSend: (text: string) => void, private keys: Keys) {
+    this.el = document.getElementById('chat-input') as HTMLInputElement
+    this.el.addEventListener('keydown', (e) => {
+      e.stopPropagation()
+      if (e.key === 'Enter') {
+        const text = this.el.value.trim()
+        if (text) this.onSend(text)
+        this.close()
+      } else if (e.key === 'Escape') {
+        this.close()
+      }
+    })
+  }
+
+  get isOpen(): boolean {
+    return !this.el.hidden
+  }
+
+  open(): void {
+    this.el.hidden = false
+    this.el.value = ''
+    this.el.focus()
+    this.keys.chatActive = true
+  }
+
+  close(): void {
+    this.el.hidden = true
+    this.el.value = ''
+    this.el.blur()
+    this.keys.chatActive = false
+  }
+}

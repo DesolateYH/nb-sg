@@ -7,7 +7,8 @@ import { BAJUN_EAST } from '../../shared/map'
 import { MOBS } from '../../shared/mobs'
 import type { GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg } from '../../shared/protocol'
 import type { ClassId, Input, PlayerState } from '../../shared/types'
-import { Keys } from '../input/Keys'
+import { KEY, Keys } from '../input/Keys'
+import { ChatBox } from '../ui/ChatBox'
 import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
@@ -60,6 +61,8 @@ export class GameScene extends Phaser.Scene {
   private projViews = new Map<string, Phaser.GameObjects.Arc>()
   private hud!: Hud
   private lastSelf: SelfNet | null = null
+  private chat!: ChatBox
+  private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>()
 
   constructor() {
     super('game')
@@ -82,6 +85,7 @@ export class GameScene extends Phaser.Scene {
     this.hud = new Hud(this, this.cls, this.nickname)
 
     this.keys.attach()
+    this.chat = new ChatBox((text) => this.conn.send({ t: 'chat', text }), this.keys)
 
     this.conn = new Connection(serverUrl(), {
       onWelcome: (m) => {
@@ -89,7 +93,7 @@ export class GameScene extends Phaser.Scene {
         localStorage.setItem('sg_token', m.token)
       },
       onSnapshot: (m) => this.applySnapshot(m),
-      onChat: () => {},   // Task 13 实现
+      onChat: (m) => this.showBubble(m.playerId, m.text),
       onEvent: (m) => this.showEvent(m.ev),
       onError: (m) => this.notice(m.message),
       onClose: () => this.notice('连接断开，请刷新页面'),
@@ -174,6 +178,8 @@ export class GameScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     if (this.needsResync) return
 
+    if (!this.chat.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
+
     // 固定步长采样：与服务器的 SIM_DT 逐位一致，是预测能收敛的前提
     this.acc += delta / 1000
     let guard = 0
@@ -194,9 +200,10 @@ export class GameScene extends Phaser.Scene {
 
     this.keys.clearPresses()
     this.renderSelf(delta)
-    this.renderRemotes()
+    const remotes = this.renderRemotes()
     this.renderMobs()
     this.renderProjectiles()
+    this.renderBubbles(remotes)
 
     if (this.lastSelf) {
       const p = this.recon.local
@@ -288,6 +295,42 @@ export class GameScene extends Phaser.Scene {
       view.label.destroy()
       view.bar.destroy()
       this.mobViews.delete(id)
+    }
+  }
+
+  private showBubble(playerId: string, text: string): void {
+    const old = this.bubbles.get(playerId)
+    if (old) old.text.destroy()
+    // 用 Phaser Text 渲染，文本不经过任何 HTML 插入路径
+    const t = this.add
+      .text(0, 0, text, {
+        fontSize: '13px', color: '#101218',
+        backgroundColor: '#e9edf6', padding: { x: 7, y: 4 },
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(60)
+    this.bubbles.set(playerId, { text: t, until: performance.now() + 5000 })
+  }
+
+  private renderBubbles(remotes: PlayerNet[]): void {
+    const now = performance.now()
+    const posOf = (id: string): { x: number; y: number } | null => {
+      if (id === this.myId) {
+        const p = this.recon.local
+        return { x: p.x + PLAYER_W / 2, y: p.y - 26 }
+      }
+      const r = remotes.find((e) => e.id === id)
+      return r ? { x: r.x + PLAYER_W / 2, y: r.y - 26 } : null
+    }
+
+    for (const [id, b] of this.bubbles) {
+      const pos = posOf(id)
+      if (now > b.until || !pos) {
+        b.text.destroy()
+        this.bubbles.delete(id)
+        continue
+      }
+      b.text.setPosition(pos.x, pos.y)
     }
   }
 
