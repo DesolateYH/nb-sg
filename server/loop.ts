@@ -30,6 +30,25 @@ function nextInput(c: ClientCtx): Input {
   return IDLE_INPUT
 }
 
+/**
+ * 广播一次出招，客户端据此给远端玩家播特效。
+ * 只在这一处推：resolvePlayerAction 里那些 return 掉的情况（死亡、没学会技能）
+ * 不该有表现，所以守卫条件与它保持一致。
+ */
+function pushCastEvent(room: Room, p: PlayerState, which: 'attack' | 'skill'): void {
+  if (p.dead) return
+  if (which === 'skill' && !p.hasSkill) return
+  room.events.push({
+    type: 'cast',
+    playerId: p.id,
+    cls: p.cls,
+    which,
+    x: Math.round(p.x * 100) / 100,
+    y: Math.round(p.y * 100) / 100,
+    facing: p.facing,
+  })
+}
+
 function applyInputs(room: Room): void {
   for (const [id, p] of room.players) {
     const c = room.clients.get(id)
@@ -40,8 +59,10 @@ function applyInputs(room: Room): void {
       const input = nextInput(c)
       const actions = stepPlayer(p, input, SIM_DT, room.map, cfg.speed, cfg.attackCd, cfg.skillCd, cast)
       for (const a of actions) {
-        if (a.type === 'attack') resolvePlayerAction(room, p, 'attack')
-        else resolvePlayerAction(room, p, 'skill')
+        // castDone 是蓄气结束的那一步，与无蓄气的 skill 一样按技能结算
+        const which: 'attack' | 'skill' = a.type === 'attack' ? 'attack' : 'skill'
+        resolvePlayerAction(room, p, which)
+        pushCastEvent(room, p, which)
       }
     }
   }

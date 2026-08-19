@@ -75,6 +75,23 @@ export interface ProjNet {
   y: number
 }
 
+/**
+ * 一次出招。客户端据此播特效——特效几何一律由 `CLASSES[cls]` 的 AttackSpec 现算，
+ * 所以这里只带「谁、用哪招、在哪、朝哪」，不带半径之类的数值。
+ * x / y 是玩家包围盒左上角，与 PlayerNet.x/y 同一坐标系，可直接喂给 meleeBoxOf。
+ * ground_aoe 的蓄气段不发事件（蓄气中 anim 为 'cast'，客户端自己画预警圈），
+ * 这个事件只在真正落地判定的那一刻发出。
+ */
+export interface CastEvent {
+  type: 'cast'
+  playerId: string
+  cls: ClassId
+  which: 'attack' | 'skill'
+  x: number
+  y: number
+  facing: Facing
+}
+
 export type GameEvent =
   | { type: 'damage'; targetKind: 'mob' | 'player'; targetId: string; amount: number; x: number; y: number }
   | { type: 'heal'; targetId: string; amount: number; x: number; y: number }
@@ -83,6 +100,7 @@ export type GameEvent =
   | { type: 'learn'; playerId: string; skillName: string }
   | { type: 'notice'; playerId: string; text: string }
   | { type: 'drop'; dropId: string; itemId: ItemId; x: number; y: number }
+  | CastEvent
 
 export type ServerMsg =
   | { t: 'welcome'; playerId: string; token: string; mapId: string; tickRate: number }

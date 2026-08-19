@@ -3,7 +3,7 @@ import { SIM_DT } from '../../shared/constants'
 import type { MapDef } from '../../shared/map'
 import type { PlayerNet, SelfNet } from '../../shared/protocol'
 import { clonePlayer, stepPlayer } from '../../shared/sim'
-import type { Input, PlayerState } from '../../shared/types'
+import type { Input, PlayerState, SimAction } from '../../shared/types'
 
 /**
  * 本地预测与服务器和解。
@@ -31,15 +31,21 @@ export class Reconciler {
     return this.pending.length
   }
 
-  private step(p: PlayerState, input: Input, map: MapDef): void {
+  private step(p: PlayerState, input: Input, map: MapDef): SimAction[] {
     const cfg = CLASSES[p.cls]
-    stepPlayer(p, input, SIM_DT, map, cfg.speed, cfg.attackCd, cfg.skillCd, castTimeOf(p.cls))
+    return stepPlayer(p, input, SIM_DT, map, cfg.speed, cfg.attackCd, cfg.skillCd, castTimeOf(p.cls))
   }
 
-  predict(input: Input, map: MapDef): void {
+  /**
+   * 返回本步预测出的动作。调用方据此立刻播本地特效——不等服务器回包，
+   * 否则本地出招要迟半个 RTT 才看得见。
+   * 注意只有这里的返回值该触发表现：reconcile 里的重放是同一批输入跑第二遍，
+   * 它的返回值被丢掉，不然纠偏一次就会重复播一次特效。
+   */
+  predict(input: Input, map: MapDef): SimAction[] {
     const p = this.local
     this.pending.push(input)
-    this.step(p, input, map)
+    return this.step(p, input, map)
   }
 
   /** 返回本次纠偏的距离（px），调用方据此决定是否平滑过渡 */

@@ -64,6 +64,13 @@ describe('Reconciler', () => {
     expect(r.pendingCount).toBe(1)
   })
 
+  it('predict 把本步触发的动作透出来，调用方据此立刻播本地特效', () => {
+    expect(r.predict(mkInput(0), BAJUN_EAST)).toEqual([])
+    expect(r.predict(mkInput(1, { attack: true }), BAJUN_EAST)).toEqual([{ type: 'attack' }])
+    // 冷却中再按也不该出第二次，否则特效会连闪
+    expect(r.predict(mkInput(2, { attack: true }), BAJUN_EAST)).toEqual([])
+  })
+
   it('服务器确认全部输入后，pending 清空且位置等于服务器位置', () => {
     const inputs = [0, 1, 2].map((i) => mkInput(i, { right: true }))
     for (const inp of inputs) r.predict(inp, BAJUN_EAST)

@@ -10,7 +10,7 @@ import { MOBS } from '../../shared/mobs'
 import type {
   DropNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
 } from '../../shared/protocol'
-import type { ClassId, Input, PlayerState } from '../../shared/types'
+import type { ClassId, Input, PlayerState, ProjKind, SimAction } from '../../shared/types'
 import { KEY, Keys } from '../input/Keys'
 import { ChatBox } from '../ui/ChatBox'
 import { InventoryPanel } from '../ui/Inventory'
@@ -18,6 +18,10 @@ import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
 import { drawHpBar, drawPlatforms, makeBody, makeHpBar, makeLabel } from '../render/Sprites'
+import {
+  drawCastTelegraphs, flashHit, playCastEffect, playDeathPuff, playProjectileBurst,
+  projColor, spawnProjectileTrail, type CasterPose,
+} from '../render/Effects'
 import { Hud } from '../ui/Hud'
 
 interface SceneData {
@@ -29,10 +33,19 @@ interface RemoteView {
   body: Phaser.GameObjects.Rectangle
   label: Phaser.GameObjects.Text
   bar: Phaser.GameObjects.Graphics
+  /** 受击闪白后要还原成什么色 */
+  tint: number
+}
+
+interface ProjView {
+  core: Phaser.GameObjects.Arc
+  glow: Phaser.GameObjects.Arc
+  kind: ProjKind
 }
 
 const SMOOTH_MS = 100
 const DRIFT_SNAP_PX = 2
+const MOB_TINT = 0xc4574a
 
 export class GameScene extends Phaser.Scene {
   private nickname = ''
@@ -63,7 +76,10 @@ export class GameScene extends Phaser.Scene {
   private mobViews = new Map<string, RemoteView>()
   /** 弹丸速度快、生命短，不做插值，直接用最新帧 */
   private latestProjectiles: ProjNet[] = []
-  private projViews = new Map<string, Phaser.GameObjects.Arc>()
+  private projViews = new Map<string, ProjView>()
+  /** 蓄气落点预警：一块常驻 Graphics 每帧重画，不按人建对象 */
+  private fxTelegraph!: Phaser.GameObjects.Graphics
+  private fxFrame = 0
   private hud!: Hud
   private lastSelf: SelfNet | null = null
   private chat!: ChatBox
@@ -86,6 +102,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, map.width, map.height)
     drawPlatforms(this, map)
 
+    this.fxTelegraph = this.add.graphics().setDepth(-5)
     this.myBody = makeBody(this, PLAYER_W, PLAYER_H, CLASSES[this.cls].tint)
     this.myLabel = makeLabel(this, this.nickname)
     this.myBar = makeHpBar(this, PLAYER_W)
@@ -107,6 +124,8 @@ export class GameScene extends Phaser.Scene {
         this.outbox = []
         this.interp.clear()
         this.mobInterp.clear()
+        // needsResync 期间 update 直接 return，预警圈不会被重画，得手动擦掉旧的一帧
+        this.fxTelegraph.clear()
       },
       onSnapshot: (m) => this.applySnapshot(m),
       onChat: (m) => this.showBubble(m.playerId, m.text),
@@ -160,11 +179,21 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showEvent(ev: GameEvent): void {
+    if (ev.type === 'cast') {
+      // 自己的招在 predict 时就播过了；这里再播一遍会变成双影
+      if (ev.playerId === this.myId) return
+      playCastEffect(this, ev)
+      return
+    }
     if (ev.type === 'damage') {
       this.floatText(ev.x, ev.y, `-${ev.amount}`, ev.targetKind === 'player' ? '#ff7a7a' : '#ffe27a')
+      this.flashTarget(ev.targetKind, ev.targetId)
     }
     if (ev.type === 'heal' && ev.amount > 0) {
       this.floatText(ev.x, ev.y, `+${ev.amount}`, '#7bf5a8')
+    }
+    if (ev.type === 'death') {
+      this.puffTarget(ev.kind, ev.id)
     }
     if (ev.type === 'levelup' && ev.playerId === this.myId) {
       this.notice(`升级！Lv.${ev.level}`)
@@ -175,6 +204,37 @@ export class GameScene extends Phaser.Scene {
     if (ev.type === 'notice' && ev.playerId === this.myId) {
       this.notice(ev.text)
     }
+  }
+
+  /** 受击闪白。视图还没建出来（怪在屏幕外）就什么都不做 */
+  private flashTarget(kind: 'mob' | 'player', id: string): void {
+    if (kind === 'mob') {
+      const v = this.mobViews.get(id)
+      if (v) flashHit(this, v.body, MOB_TINT)
+      return
+    }
+    if (id === this.myId) {
+      flashHit(this, this.myBody, CLASSES[this.cls].tint)
+      return
+    }
+    const v = this.remotes.get(id)
+    if (v) flashHit(this, v.body, v.tint)
+  }
+
+  /** 死亡消散 */
+  private puffTarget(kind: 'mob' | 'player', id: string): void {
+    if (kind === 'mob') {
+      const v = this.mobViews.get(id)
+      if (v) playDeathPuff(this, v.body.x, v.body.y, MOB_W, MOB_H, MOB_TINT)
+      return
+    }
+    if (id === this.myId) {
+      const p = this.recon.local
+      playDeathPuff(this, p.x, p.y, PLAYER_W, PLAYER_H, CLASSES[this.cls].tint)
+      return
+    }
+    const v = this.remotes.get(id)
+    if (v) playDeathPuff(this, v.body.x, v.body.y, PLAYER_W, PLAYER_H, v.tint)
   }
 
   private floatText(x: number, y: number, text: string, color: string): void {
@@ -212,7 +272,8 @@ export class GameScene extends Phaser.Scene {
     let guard = 0
     while (this.acc >= SIM_DT && guard < 8) {
       const input: Input = { seq: this.seq++, ...this.keys.sample() }
-      this.recon.predict(input, BAJUN_EAST)
+      // 本地出招不等服务器回包，预测出动作就立刻播特效
+      for (const a of this.recon.predict(input, BAJUN_EAST)) this.playLocalCast(a)
       this.outbox.push(input)
       this.acc -= SIM_DT
       guard++
@@ -232,6 +293,7 @@ export class GameScene extends Phaser.Scene {
     this.renderProjectiles()
     this.renderDrops()
     this.renderBubbles(remotes)
+    this.renderTelegraphs(remotes)
 
     if (this.lastSelf) {
       const p = this.recon.local
@@ -243,6 +305,39 @@ export class GameScene extends Phaser.Scene {
       })
       this.bag.update(this.lastSelf.inventory, this.lastSelf.wuzhu)
     }
+  }
+
+  /**
+   * 本地预测出的一次出招。守卫条件与服务端 pushCastEvent 保持一致，
+   * 否则会出现「服务器没结算，本地却闪了一下」。
+   */
+  private playLocalCast(a: SimAction): void {
+    const p = this.recon.local
+    if (p.dead) return
+    // castDone 是蓄气结束那一步，与无蓄气的 skill 一样算技能
+    const which: 'attack' | 'skill' = a.type === 'attack' ? 'attack' : 'skill'
+    if (which === 'skill' && !p.hasSkill) return
+    playCastEffect(this, {
+      cls: p.cls, which, facing: p.facing,
+      x: p.x + this.offsetX, y: p.y + this.offsetY,
+    })
+  }
+
+  /** 蓄气中的落点预警圈：本地看 castRemain，远端看公开的 anim */
+  private renderTelegraphs(remotes: PlayerNet[]): void {
+    const poses: CasterPose[] = []
+    const me = this.recon.local
+    if (!me.dead && me.castRemain > 0) {
+      poses.push({
+        cls: me.cls, facing: me.facing,
+        x: me.x + this.offsetX, y: me.y + this.offsetY,
+      })
+    }
+    for (const net of remotes) {
+      if (net.dead || net.anim !== 'cast') continue
+      poses.push({ cls: net.cls, x: net.x, y: net.y, facing: net.facing })
+    }
+    drawCastTelegraphs(this.fxTelegraph, poses, performance.now())
   }
 
   /** D 键对应《QQ三国》快捷栏热键 3，用背包里第一个金创药 */
@@ -294,6 +389,7 @@ export class GameScene extends Phaser.Scene {
           body: makeBody(this, PLAYER_W, PLAYER_H, CLASSES[net.cls].tint),
           label: makeLabel(this, net.nickname),
           bar: makeHpBar(this, PLAYER_W),
+          tint: CLASSES[net.cls].tint,
         }
         this.remotes.set(net.id, view)
       }
@@ -324,9 +420,10 @@ export class GameScene extends Phaser.Scene {
       let view = this.mobViews.get(net.id)
       if (!view) {
         view = {
-          body: makeBody(this, MOB_W, MOB_H, 0xc4574a),
+          body: makeBody(this, MOB_W, MOB_H, MOB_TINT),
           label: makeLabel(this, MOBS[net.type].name),
           bar: makeHpBar(this, MOB_W),
+          tint: MOB_TINT,
         }
         this.mobViews.set(net.id, view)
       }
@@ -426,19 +523,30 @@ export class GameScene extends Phaser.Scene {
 
   private renderProjectiles(): void {
     const seen = new Set<string>()
+    this.fxFrame++
     for (const pr of this.latestProjectiles) {
       seen.add(pr.id)
-      let arc = this.projViews.get(pr.id)
-      if (!arc) {
-        const color = pr.kind === 'chiyanxi' ? 0xff8a3d : 0x7fd8ff
-        arc = this.add.circle(pr.x, pr.y, 7, color).setDepth(20)
-        this.projViews.set(pr.id, arc)
+      let view = this.projViews.get(pr.id)
+      if (!view) {
+        const color = projColor(pr.kind)
+        view = {
+          glow: this.add.circle(pr.x, pr.y, 15, color, 0.22).setDepth(19),
+          core: this.add.circle(pr.x, pr.y, 7, color).setDepth(20),
+          kind: pr.kind,
+        }
+        this.projViews.set(pr.id, view)
       }
-      arc.setPosition(pr.x, pr.y)
+      view.core.setPosition(pr.x, pr.y)
+      view.glow.setPosition(pr.x, pr.y)
+      view.glow.setScale(0.9 + 0.15 * Math.sin(this.fxFrame * 0.4))
+      // 隔帧留一颗残影就够看出轨迹，每帧留会糊成一条实线
+      if (this.fxFrame % 2 === 0) spawnProjectileTrail(this, pr.x, pr.y, pr.kind)
     }
-    for (const [id, arc] of this.projViews) {
+    for (const [id, view] of this.projViews) {
       if (seen.has(id)) continue
-      arc.destroy()
+      playProjectileBurst(this, view.core.x, view.core.y, view.kind)
+      view.core.destroy()
+      view.glow.destroy()
       this.projViews.delete(id)
     }
   }
