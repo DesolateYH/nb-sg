@@ -1420,3 +1420,598 @@ git commit -m "feat: 网络协议定义与客户端消息校验"
 ```
 
 ---
+
+### Task 5: 服务器骨架 —— 静态托管、WS 握手、20Hz 权威循环
+
+**Files:**
+- Create: `server/room.ts`, `server/net.ts`, `server/loop.ts`, `server/index.ts`
+- Test: `tests/server.join.test.ts`
+
+**Interfaces:**
+- Consumes: Task 1~4 全部
+- Produces:
+  - `server/room.ts`：`interface ClientCtx`、`class Room`、`export function newPlayer(id, nickname, cls, map): PlayerState`
+  - `server/loop.ts`：`export function runTick(room: Room): void`、`export function buildSnapshot(room: Room, clientId: string): ServerMsg`
+  - `server/net.ts`：`export function attachConnection(room: Room, ws: WebSocket): void`
+  - `server/index.ts`：`interface ServerHandle { port, room, close() }`、`export async function startServer(port?: number): Promise<ServerHandle>`
+
+- [ ] **Step 1: 写失败的集成测试**
+
+`tests/server.join.test.ts`：
+
+```ts
+import { describe, it, expect, afterEach } from 'vitest'
+import WebSocket from 'ws'
+import { startServer, type ServerHandle } from '../server/index'
+import { newPlayer } from '../server/room'
+import type { ServerMsg } from '../shared/protocol'
+import { ROOM_CAPACITY } from '../shared/constants'
+
+let handle: ServerHandle | null = null
+const sockets: WebSocket[] = []
+
+afterEach(async () => {
+  for (const s of sockets) s.close()
+  sockets.length = 0
+  if (handle) await handle.close()
+  handle = null
+})
+
+function connect(port: number): Promise<WebSocket> {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`)
+  sockets.push(ws)
+  return new Promise((res, rej) => {
+    ws.once('open', () => res(ws))
+    ws.once('error', rej)
+  })
+}
+
+function nextMsg(ws: WebSocket, t: ServerMsg['t'], timeoutMs = 3000): Promise<ServerMsg> {
+  return new Promise((res, rej) => {
+    const timer = setTimeout(() => {
+      ws.off('message', onMsg)
+      rej(new Error(`等待 ${t} 超时`))
+    }, timeoutMs)
+    function onMsg(data: WebSocket.RawData) {
+      const msg = JSON.parse(data.toString()) as ServerMsg
+      if (msg.t !== t) return
+      clearTimeout(timer)
+      ws.off('message', onMsg)
+      res(msg)
+    }
+    ws.on('message', onMsg)
+  })
+}
+
+function waitFor(ws: WebSocket, pred: (m: ServerMsg) => boolean, timeoutMs = 5000): Promise<ServerMsg> {
+  return new Promise((res, rej) => {
+    const timer = setTimeout(() => {
+      ws.off('message', onMsg)
+      rej(new Error('等待条件超时'))
+    }, timeoutMs)
+    function onMsg(data: WebSocket.RawData) {
+      const msg = JSON.parse(data.toString()) as ServerMsg
+      if (!pred(msg)) return
+      clearTimeout(timer)
+      ws.off('message', onMsg)
+      res(msg)
+    }
+    ws.on('message', onMsg)
+  })
+}
+
+function joinMsg(nickname: string, cls = 'jianshi') {
+  return JSON.stringify({ t: 'join', nickname, cls })
+}
+
+function inputBatch(startSeq: number, n: number, over: Record<string, boolean> = {}) {
+  const inputs = []
+  for (let i = 0; i < n; i++) {
+    inputs.push({
+      seq: startSeq + i,
+      left: false, right: false, jump: false, attack: false, skill: false,
+      ...over,
+    })
+  }
+  return JSON.stringify({ t: 'input', inputs })
+}
+
+describe('服务器握手', () => {
+  it('合法 join 返回 welcome 并带回 token', async () => {
+    handle = await startServer(0)
+    const ws = await connect(handle.port)
+    ws.send(joinMsg('赵子龙'))
+    const msg = await nextMsg(ws, 'welcome')
+    expect(msg.t).toBe('welcome')
+    if (msg.t === 'welcome') {
+      expect(msg.mapId).toBe('bajun_east')
+      expect(msg.tickRate).toBe(20)
+      expect(msg.token.length).toBeGreaterThan(0)
+    }
+    expect(handle.room.players.size).toBe(1)
+  })
+
+  it('非法昵称被拒绝并断连', async () => {
+    handle = await startServer(0)
+    const ws = await connect(handle.port)
+    ws.send(JSON.stringify({ t: 'join', nickname: '<script>', cls: 'jianshi' }))
+    const msg = await nextMsg(ws, 'error')
+    if (msg.t === 'error') expect(msg.code).toBe('BAD_MESSAGE')
+    expect(handle.room.players.size).toBe(0)
+  })
+
+  it('房间满员时拒绝新连接', async () => {
+    handle = await startServer(0)
+    for (let i = 0; i < ROOM_CAPACITY; i++) {
+      const p = newPlayer(`bot${i}`, `机器人${i}`, 'jianshi', handle.room.map)
+      handle.room.addPlayer(p, {
+        id: p.id, token: `t${i}`, send: () => {},
+        inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
+        lastInputApplied: null, missedSubsteps: 0, inputBudget: 0, chatCooldown: 0,
+      })
+    }
+    const ws = await connect(handle.port)
+    ws.send(joinMsg('迟到者'))
+    const msg = await nextMsg(ws, 'error')
+    if (msg.t === 'error') expect(msg.code).toBe('ROOM_FULL')
+  })
+
+  it('未先 join 就发 input 会被断连', async () => {
+    handle = await startServer(0)
+    const ws = await connect(handle.port)
+    const closed = new Promise<void>((res) => ws.once('close', () => res()))
+    ws.send(inputBatch(0, 3))
+    await closed
+    expect(handle.room.players.size).toBe(0)
+  })
+})
+
+describe('权威循环', () => {
+  it('应用输入后玩家向右移动，ackSeq 推进', async () => {
+    handle = await startServer(0)
+    const ws = await connect(handle.port)
+    ws.send(joinMsg('赵子龙'))
+    const welcome = await nextMsg(ws, 'welcome')
+    const myId = welcome.t === 'welcome' ? welcome.playerId : ''
+
+    const first = await nextMsg(ws, 'snapshot')
+    const x0 = first.t === 'snapshot' ? first.players.find((p) => p.id === myId)!.x : 0
+
+    ws.send(inputBatch(0, 60, { right: true }))
+    const done = await waitFor(ws, (m) => m.t === 'snapshot' && m.ackSeq >= 59)
+    expect(done.t).toBe('snapshot')
+    if (done.t === 'snapshot') {
+      const me = done.players.find((p) => p.id === myId)!
+      expect(me.x).toBeGreaterThan(x0 + 150)
+      expect(me.nickname).toBe('赵子龙')
+      expect(me.maxHp).toBe(120)
+      expect(done.self.expNext).toBe(100)
+    }
+  })
+
+  it('重复 seq 被去重，不会二次生效', async () => {
+    handle = await startServer(0)
+    const ws = await connect(handle.port)
+    ws.send(joinMsg('甲'))
+    await nextMsg(ws, 'welcome')
+
+    ws.send(inputBatch(0, 30, { right: true }))
+    ws.send(inputBatch(0, 30, { right: true }))
+    await waitFor(ws, (m) => m.t === 'snapshot' && m.ackSeq >= 29)
+
+    const client = [...handle.room.clients.values()][0]
+    expect(client.lastSeqAccepted).toBe(29)
+  })
+
+  it('两个玩家能在彼此的快照里看到对方', async () => {
+    handle = await startServer(0)
+    const a = await connect(handle.port)
+    a.send(joinMsg('甲'))
+    await nextMsg(a, 'welcome')
+    const b = await connect(handle.port)
+    b.send(joinMsg('乙', 'haojie'))
+    await nextMsg(b, 'welcome')
+
+    const snap = await waitFor(a, (m) => m.t === 'snapshot' && m.players.length === 2)
+    if (snap.t === 'snapshot') {
+      const names = snap.players.map((p) => p.nickname).sort()
+      expect(names).toEqual(['乙', '甲'])
+      expect(snap.players.find((p) => p.nickname === '乙')!.maxHp).toBe(160)
+    }
+  })
+
+  it('断开连接后玩家从房间移除', async () => {
+    handle = await startServer(0)
+    const ws = await connect(handle.port)
+    ws.send(joinMsg('甲'))
+    await nextMsg(ws, 'welcome')
+    expect(handle.room.players.size).toBe(1)
+    ws.close()
+    await new Promise((r) => setTimeout(r, 200))
+    expect(handle.room.players.size).toBe(0)
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/server.join.test.ts`
+Expected: FAIL —— `Failed to resolve import "../server/index"`
+
+- [ ] **Step 3: 写 `server/room.ts`**
+
+```ts
+import { CLASSES } from '../shared/classes'
+import { BAJUN_EAST, type MapDef } from '../shared/map'
+import { ROOM_CAPACITY } from '../shared/constants'
+import type { GameEvent, ServerMsg } from '../shared/protocol'
+import type {
+  ClassId, DropState, Input, MobState, PlayerState, ProjectileState,
+} from '../shared/types'
+
+export interface ClientCtx {
+  id: string
+  token: string
+  send(msg: ServerMsg): void
+  /** 待应用的输入，按 seq 递增 */
+  inputQueue: Input[]
+  /** 收下过的最大 seq，用于去重 */
+  lastSeqAccepted: number
+  /** 已应用到模拟的最大 seq，回给客户端做和解 */
+  lastAckSeq: number
+  lastInputApplied: Input | null
+  /** 连续用不到新输入的子步数，超过 3 tick（9 子步）后视为静止 */
+  missedSubsteps: number
+  /** 输入配额，每 tick 按速率回充 */
+  inputBudget: number
+  /** 聊天冷却剩余秒数 */
+  chatCooldown: number
+}
+
+export function newPlayer(
+  id: string, nickname: string, cls: ClassId, map: MapDef,
+): PlayerState {
+  const c = CLASSES[cls]
+  return {
+    id,
+    nickname,
+    cls,
+    x: map.spawnX,
+    y: map.spawnY,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    onGround: false,
+    hp: c.maxHp,
+    maxHp: c.maxHp,
+    atk: c.atk,
+    level: 1,
+    exp: 0,
+    wuzhu: 0,
+    hasSkill: false,
+    inventory: [],
+    attackCd: 0,
+    skillCd: 0,
+    stun: 0,
+    slow: 0,
+    castRemain: 0,
+    respawn: 0,
+    dead: false,
+    anim: 'idle',
+  }
+}
+
+export class Room {
+  readonly map: MapDef = BAJUN_EAST
+  tick = 0
+  players = new Map<string, PlayerState>()
+  clients = new Map<string, ClientCtx>()
+  mobs = new Map<string, MobState>()
+  drops = new Map<string, DropState>()
+  projectiles = new Map<string, ProjectileState>()
+  /** 本 tick 产生的事件，广播后清空 */
+  events: GameEvent[] = []
+
+  isFull(): boolean {
+    return this.players.size >= ROOM_CAPACITY
+  }
+
+  addPlayer(p: PlayerState, ctx: ClientCtx): void {
+    this.players.set(p.id, p)
+    this.clients.set(p.id, ctx)
+  }
+
+  removePlayer(id: string): void {
+    this.players.delete(id)
+    this.clients.delete(id)
+  }
+
+  broadcast(msg: ServerMsg): void {
+    for (const c of this.clients.values()) c.send(msg)
+  }
+}
+```
+
+- [ ] **Step 4: 写 `server/loop.ts`**
+
+```ts
+import { CLASSES, castTimeOf } from '../shared/classes'
+import {
+  MAX_INPUTS_PER_SEC, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT,
+} from '../shared/constants'
+import { expToNext } from '../shared/constants'
+import { stepPlayer } from '../shared/sim'
+import type { ServerMsg, PlayerNet, SelfNet } from '../shared/protocol'
+import type { Input } from '../shared/types'
+import type { ClientCtx, Room } from './room'
+
+const IDLE_INPUT: Input = {
+  seq: -1, left: false, right: false, jump: false, attack: false, skill: false,
+}
+const MAX_MISSED_SUBSTEPS = SUBSTEPS_PER_TICK * 3
+
+/** 取本子步该用的输入：队列有就用队列，没有就沿用上一条，超时后静止 */
+function nextInput(c: ClientCtx): Input {
+  const queued = c.inputQueue.shift()
+  if (queued) {
+    c.lastAckSeq = queued.seq
+    c.lastInputApplied = queued
+    c.missedSubsteps = 0
+    return queued
+  }
+  c.missedSubsteps++
+  if (c.missedSubsteps <= MAX_MISSED_SUBSTEPS && c.lastInputApplied) {
+    return c.lastInputApplied
+  }
+  return IDLE_INPUT
+}
+
+function applyInputs(room: Room): void {
+  for (const [id, p] of room.players) {
+    const c = room.clients.get(id)
+    if (!c) continue
+    const cfg = CLASSES[p.cls]
+    const cast = castTimeOf(p.cls)
+    for (let i = 0; i < SUBSTEPS_PER_TICK; i++) {
+      const input = nextInput(c)
+      stepPlayer(p, input, SIM_DT, room.map, cfg.speed, cfg.attackCd, cfg.skillCd, cast)
+      // Task 10 起在这里消费 stepPlayer 返回的 SimAction，生成命中盒
+    }
+  }
+}
+
+function refillBudgets(room: Room): void {
+  for (const c of room.clients.values()) {
+    c.inputBudget = Math.min(MAX_INPUTS_PER_SEC, c.inputBudget + MAX_INPUTS_PER_SEC * TICK_DT)
+    c.chatCooldown = c.chatCooldown > TICK_DT ? c.chatCooldown - TICK_DT : 0
+  }
+}
+
+function playerNet(p: import('../shared/types').PlayerState): PlayerNet {
+  return {
+    id: p.id, nickname: p.nickname, cls: p.cls,
+    x: Math.round(p.x * 100) / 100,
+    y: Math.round(p.y * 100) / 100,
+    vx: Math.round(p.vx), vy: Math.round(p.vy),
+    facing: p.facing, hp: p.hp, maxHp: p.maxHp, level: p.level,
+    anim: p.anim, stun: p.stun, slow: p.slow, dead: p.dead,
+  }
+}
+
+export function buildSnapshot(room: Room, clientId: string): ServerMsg {
+  const me = room.players.get(clientId)!
+  const c = room.clients.get(clientId)!
+  const self: SelfNet = {
+    exp: me.exp,
+    expNext: expToNext(me.level),
+    wuzhu: me.wuzhu,
+    hasSkill: me.hasSkill,
+    attackCd: me.attackCd,
+    skillCd: me.skillCd,
+    castRemain: me.castRemain,
+    inventory: me.inventory,
+  }
+  return {
+    t: 'snapshot',
+    tick: room.tick,
+    ackSeq: c.lastAckSeq,
+    self,
+    players: [...room.players.values()].map(playerNet),
+    mobs: [],        // Task 9 填充
+    drops: [],       // Task 15 填充
+    projectiles: [], // Task 11 填充
+  }
+}
+
+export function runTick(room: Room): void {
+  room.tick++
+  room.events = []
+  refillBudgets(room)
+  applyInputs(room)
+
+  for (const [id, c] of room.clients) {
+    if (!room.players.has(id)) continue
+    c.send(buildSnapshot(room, id))
+  }
+  for (const ev of room.events) {
+    room.broadcast({ t: 'event', ev })
+  }
+}
+```
+
+- [ ] **Step 5: 写 `server/net.ts`**
+
+```ts
+import { randomUUID } from 'node:crypto'
+import type { WebSocket } from 'ws'
+import { TICK_RATE } from '../shared/constants'
+import { parseClientMsg } from '../shared/protocol'
+import type { ServerMsg } from '../shared/protocol'
+import { newPlayer, type Room } from './room'
+
+const INPUT_QUEUE_MAX = 180
+
+export function attachConnection(room: Room, ws: WebSocket): void {
+  let playerId: string | null = null
+
+  const send = (msg: ServerMsg): void => {
+    if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg))
+  }
+
+  const reject = (code: string, message: string): void => {
+    send({ t: 'error', code, message })
+    ws.close()
+  }
+
+  ws.on('message', (data) => {
+    const msg = parseClientMsg(data.toString())
+    if (!msg) {
+      reject('BAD_MESSAGE', '消息格式非法')
+      return
+    }
+
+    if (msg.t === 'join') {
+      if (playerId) return
+      if (room.isFull()) {
+        reject('ROOM_FULL', '房间已满，最多 20 人')
+        return
+      }
+      const id = randomUUID()
+      const token = msg.token ?? randomUUID()
+      const p = newPlayer(id, msg.nickname, msg.cls, room.map)
+      room.addPlayer(p, {
+        id, token, send,
+        inputQueue: [],
+        lastSeqAccepted: -1,
+        lastAckSeq: -1,
+        lastInputApplied: null,
+        missedSubsteps: 0,
+        inputBudget: 0,
+        chatCooldown: 0,
+      })
+      playerId = id
+      send({ t: 'welcome', playerId: id, token, mapId: room.map.id, tickRate: TICK_RATE })
+      return
+    }
+
+    if (!playerId) {
+      reject('NOT_JOINED', '尚未加入房间')
+      return
+    }
+    const c = room.clients.get(playerId)
+    if (!c) return
+
+    switch (msg.t) {
+      case 'input': {
+        if (c.inputBudget < msg.inputs.length) return // 超配额，整批丢弃
+        c.inputBudget -= msg.inputs.length
+        const ordered = [...msg.inputs].sort((a, b) => a.seq - b.seq)
+        for (const inp of ordered) {
+          if (inp.seq <= c.lastSeqAccepted) continue // 去重
+          c.lastSeqAccepted = inp.seq
+          c.inputQueue.push(inp)
+        }
+        if (c.inputQueue.length > INPUT_QUEUE_MAX) {
+          c.inputQueue.splice(0, c.inputQueue.length - INPUT_QUEUE_MAX)
+        }
+        break
+      }
+      case 'chat':
+        break // Task 14 实现
+      case 'pickup':
+        break // Task 15 实现
+      case 'useItem':
+        break // Task 16 实现
+    }
+  })
+
+  ws.on('close', () => {
+    if (playerId) room.removePlayer(playerId)
+  })
+
+  ws.on('error', () => {
+    if (playerId) room.removePlayer(playerId)
+  })
+}
+```
+
+- [ ] **Step 6: 写 `server/index.ts`**
+
+```ts
+import http from 'node:http'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import express from 'express'
+import { WebSocketServer } from 'ws'
+import { TICK_DT } from '../shared/constants'
+import { runTick } from './loop'
+import { attachConnection } from './net'
+import { Room } from './room'
+
+export interface ServerHandle {
+  port: number
+  room: Room
+  close(): Promise<void>
+}
+
+export async function startServer(port = 3000): Promise<ServerHandle> {
+  const app = express()
+  const here = path.dirname(fileURLToPath(import.meta.url))
+  // Vite 产物；未 build 时该目录不存在，express.static 会直接 404，不影响 WS
+  app.use(express.static(path.resolve(here, '../dist/client')))
+
+  const httpServer = http.createServer(app)
+  const wss = new WebSocketServer({ server: httpServer })
+  const room = new Room()
+
+  wss.on('connection', (ws) => attachConnection(room, ws))
+
+  const timer = setInterval(() => runTick(room), TICK_DT * 1000)
+
+  await new Promise<void>((res) => httpServer.listen(port, res))
+  const addr = httpServer.address()
+  const actualPort = typeof addr === 'object' && addr !== null ? addr.port : port
+
+  return {
+    port: actualPort,
+    room,
+    async close() {
+      clearInterval(timer)
+      for (const client of wss.clients) client.terminate()
+      wss.close()
+      await new Promise<void>((res) => httpServer.close(() => res()))
+    },
+  }
+}
+
+const invokedDirectly =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href
+
+if (invokedDirectly) {
+  const port = Number(process.env.PORT ?? 3000)
+  startServer(port).then((h) => {
+    console.log(`巴郡东郊已开服：http://localhost:${h.port}`)
+  })
+}
+```
+
+- [ ] **Step 7: 运行测试确认通过**
+
+Run: `npm test -- tests/server.join.test.ts`
+Expected: PASS，9 个用例全绿
+
+- [ ] **Step 8: 手动启动确认服务器能跑**
+
+Run: `npm start`
+Expected: 输出 `巴郡东郊已开服：http://localhost:3000`，Ctrl-C 退出
+
+- [ ] **Step 9: 提交**
+
+```bash
+npm run typecheck
+npm test
+git add -A
+git commit -m "feat: 服务器骨架，WS 握手与 20Hz 权威循环"
+```
+
+---
