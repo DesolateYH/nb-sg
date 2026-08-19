@@ -124,6 +124,7 @@ function playerNet(p: PlayerState): PlayerNet {
     vx: Math.round(p.vx), vy: Math.round(p.vy),
     facing: p.facing, hp: p.hp, maxHp: p.maxHp, level: p.level,
     anim: p.anim, stun: p.stun, slow: p.slow, dead: p.dead,
+    respawn: Math.round(p.respawn * 100) / 100,
   }
 }
 

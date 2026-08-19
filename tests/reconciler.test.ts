@@ -28,7 +28,7 @@ function toNet(p: PlayerState): PlayerNet {
     id: p.id, nickname: p.nickname, cls: p.cls,
     x: p.x, y: p.y, vx: p.vx, vy: p.vy, facing: p.facing,
     hp: p.hp, maxHp: p.maxHp, level: p.level,
-    anim: p.anim, stun: p.stun, slow: p.slow, dead: p.dead,
+    anim: p.anim, stun: p.stun, slow: p.slow, dead: p.dead, respawn: p.respawn,
   }
 }
 

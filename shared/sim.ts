@@ -90,7 +90,17 @@ export function stepPlayer(
     p.respawn = tickDown(p.respawn, dt)
     p.vx = 0
     p.vy = 0
-    p.anim = 'dead'
+    if (p.respawn === 0) {
+      // 复活：回出生点满血。不掉经验、不掉五铢、不掉背包（spec 第 8 节）
+      p.dead = false
+      p.hp = p.maxHp
+      p.x = map.spawnX
+      p.y = map.spawnY
+      p.onGround = false
+      p.anim = 'idle'
+    } else {
+      p.anim = 'dead'
+    }
     return actions
   }
 

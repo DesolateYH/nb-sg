@@ -1,3 +1,4 @@
+import { RECONNECT_DELAYS_MS } from '../../shared/constants'
 import type { ClassId } from '../../shared/types'
 import type { ClientMsg, ServerMsg } from '../../shared/protocol'
 
@@ -13,7 +14,8 @@ export interface ConnHandlers {
   onChat(msg: Extract<ServerMsg, { t: 'chat' }>): void
   onEvent(msg: Extract<ServerMsg, { t: 'event' }>): void
   onError(msg: Extract<ServerMsg, { t: 'error' }>): void
-  onClose(): void
+  onReconnecting(attempt: number): void
+  onGiveUp(): void
 }
 
 export function serverUrl(): string {
@@ -24,20 +26,32 @@ export function serverUrl(): string {
 
 export class Connection {
   private ws: WebSocket | null = null
+  private join: JoinArgs | null = null
+  private attempt = 0
+  private closedByUs = false
+  private retryTimer: number | null = null
 
   constructor(private url: string, private handlers: ConnHandlers) {}
 
   open(join: JoinArgs): void {
+    this.join = join
+    this.closedByUs = false
+    this.dial()
+  }
+
+  private dial(): void {
     const ws = new WebSocket(this.url)
     this.ws = ws
+
     ws.addEventListener('open', () => {
-      this.send({
-        t: 'join',
-        nickname: join.nickname,
-        cls: join.cls,
-        ...(join.token ? { token: join.token } : {}),
-      })
+      this.attempt = 0
+      const j = this.join
+      if (!j) return
+      // 重连时带上 token，服务端据此恢复同一角色
+      const token = localStorage.getItem('sg_token') ?? j.token
+      this.send({ t: 'join', nickname: j.nickname, cls: j.cls, ...(token ? { token } : {}) })
     })
+
     ws.addEventListener('message', (e) => {
       let msg: ServerMsg
       try {
@@ -53,7 +67,23 @@ export class Connection {
         case 'error': this.handlers.onError(msg); break
       }
     })
-    ws.addEventListener('close', () => this.handlers.onClose())
+
+    ws.addEventListener('close', () => {
+      this.ws = null
+      if (this.closedByUs) return
+      this.scheduleRetry()
+    })
+  }
+
+  private scheduleRetry(): void {
+    if (this.attempt >= RECONNECT_DELAYS_MS.length) {
+      this.handlers.onGiveUp()
+      return
+    }
+    const delay = RECONNECT_DELAYS_MS[this.attempt]
+    this.attempt += 1
+    this.handlers.onReconnecting(this.attempt)
+    this.retryTimer = window.setTimeout(() => this.dial(), delay)
   }
 
   send(msg: ClientMsg): void {
@@ -63,6 +93,8 @@ export class Connection {
   }
 
   close(): void {
+    this.closedByUs = true
+    if (this.retryTimer !== null) window.clearTimeout(this.retryTimer)
     this.ws?.close()
     this.ws = null
   }

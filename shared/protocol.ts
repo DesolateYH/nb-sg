@@ -32,6 +32,8 @@ export interface PlayerNet {
   stun: number
   slow: number
   dead: boolean
+  /** 死亡时的复活倒计时（秒）；活着时为 0。客户端据此显示「Ns 后复活」 */
+  respawn: number
 }
 
 /** 只发给玩家自己的私有字段 */

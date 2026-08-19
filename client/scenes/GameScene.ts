@@ -100,12 +100,20 @@ export class GameScene extends Phaser.Scene {
       onWelcome: (m) => {
         this.myId = m.playerId
         localStorage.setItem('sg_token', m.token)
+        // 重连后本地状态与插值缓冲全部作废，由下一个快照重建。
+        // seq 也要归零：新连接的服务端去重游标是 -1。
+        this.needsResync = true
+        this.seq = 0
+        this.outbox = []
+        this.interp.clear()
+        this.mobInterp.clear()
       },
       onSnapshot: (m) => this.applySnapshot(m),
       onChat: (m) => this.showBubble(m.playerId, m.text),
       onEvent: (m) => this.showEvent(m.ev),
       onError: (m) => this.notice(m.message),
-      onClose: () => this.notice('连接断开，请刷新页面'),
+      onReconnecting: (n) => this.notice(`连接中断，正在重连（第 ${n} 次）…`),
+      onGiveUp: () => this.notice('连接断开，请刷新页面'),
     })
 
     const token = localStorage.getItem('sg_token') ?? undefined
@@ -187,7 +195,7 @@ export class GameScene extends Phaser.Scene {
       hasSkill: self.hasSkill, inventory: self.inventory,
       attackCd: self.attackCd, skillCd: self.skillCd,
       stun: net.stun, slow: net.slow, castRemain: self.castRemain,
-      respawn: 0, dead: net.dead, anim: net.anim,
+      respawn: net.respawn, dead: net.dead, anim: net.anim,
     }
   }
 
@@ -263,6 +271,12 @@ export class GameScene extends Phaser.Scene {
     const x = p.x + this.offsetX
     const y = p.y + this.offsetY
     this.myBody.setPosition(x, y)
+    this.myBody.setAlpha(p.dead ? 0.3 : 1)
+    if (p.dead) {
+      this.myLabel.setText(`${this.nickname}（${p.respawn.toFixed(1)}s 后复活）`)
+    } else if (this.myLabel.text !== this.nickname) {
+      this.myLabel.setText(this.nickname)
+    }
     this.myLabel.setPosition(x + PLAYER_W / 2, y - 8)
     drawHpBar(this.myBar, x, y - 6, p.hp / p.maxHp)
     this.cameras.main.centerOn(x + PLAYER_W / 2, VIEW_H / 2)

@@ -62,6 +62,7 @@ export class Reconciler {
     base.stun = net.stun
     base.slow = net.slow
     base.dead = net.dead
+    base.respawn = net.respawn
     base.exp = self.exp
     base.wuzhu = self.wuzhu
     base.hasSkill = self.hasSkill
