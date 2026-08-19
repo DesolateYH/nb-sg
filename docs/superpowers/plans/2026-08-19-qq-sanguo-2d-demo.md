@@ -3050,3 +3050,990 @@ git commit -m "feat: 客户端骨架，色块渲染的可联机画面"
 ```
 
 ---
+
+### Task 9: 怪物配置、AI 与刷新
+
+**Files:**
+- Create: `shared/mobs.ts`, `server/spawner.ts`
+- Modify: `shared/sim.ts`（新增 `stepMob`）、`server/loop.ts`（跑怪 AI、快照带上怪）、`server/index.ts`（开服时铺怪）、`client/scenes/GameScene.ts`（渲染怪）
+- Test: `tests/sim.mob.test.ts`
+
+**Interfaces:**
+- Consumes: Task 1 的 `types.ts`、Task 2 的 `map.ts`/`sim.ts`
+- Produces:
+  - `shared/mobs.ts`：`interface DropEntry { itemId, chance, min?, max? }`、`interface MobConfig { type, name, level, maxHp, atk, speed, exp, senseRange, attackRange, attackCd, drops }`、`export const MOBS: Record<MobType, MobConfig>`、`interface SpawnPoint`、`export const MOB_SPAWNS: SpawnPoint[]`
+  - `shared/sim.ts`：`export type MobAction = { type: 'attack' }`、`export function stepMob(m: MobState, dt: number, map: MapDef, target: { x: number; y: number } | null): MobAction[]`
+  - `server/spawner.ts`：`export function spawnAllMobs(room: Room): void`、`export function newMob(sp: SpawnPoint): MobState`
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/sim.mob.test.ts`：
+
+```ts
+import { describe, it, expect } from 'vitest'
+import { MOBS, MOB_SPAWNS } from '../shared/mobs'
+import { stepMob } from '../shared/sim'
+import { BAJUN_EAST } from '../shared/map'
+import { SIM_DT, MOB_COUNT, MOB_RESPAWN_S } from '../shared/constants'
+import { newMob } from '../server/spawner'
+import type { MobState } from '../shared/types'
+
+function mk(type: MobState['type'] = 'zhuyeqing', over: Partial<MobState> = {}): MobState {
+  const sp = MOB_SPAWNS.find((s) => s.type === type)!
+  return { ...newMob(sp), ...over }
+}
+
+function run(m: MobState, target: { x: number; y: number } | null, steps: number) {
+  const acts = []
+  for (let i = 0; i < steps; i++) acts.push(...stepMob(m, SIM_DT, BAJUN_EAST, target))
+  return acts
+}
+
+describe('怪物配置', () => {
+  it('三种怪的数值与 spec 一致', () => {
+    expect([MOBS.zhuyeqing.name, MOBS.zhuyeqing.level, MOBS.zhuyeqing.maxHp, MOBS.zhuyeqing.atk, MOBS.zhuyeqing.speed, MOBS.zhuyeqing.exp])
+      .toEqual(['竹叶青', 1, 40, 5, 60, 20])
+    expect([MOBS.xiaomihou.name, MOBS.xiaomihou.level, MOBS.xiaomihou.maxHp, MOBS.xiaomihou.atk, MOBS.xiaomihou.speed, MOBS.xiaomihou.exp])
+      .toEqual(['小猕猴', 2, 60, 7, 90, 35])
+    expect([MOBS.hongdiao.name, MOBS.hongdiao.level, MOBS.hongdiao.maxHp, MOBS.hongdiao.atk, MOBS.hongdiao.speed, MOBS.hongdiao.exp])
+      .toEqual(['红貂', 3, 80, 9, 110, 50])
+  })
+
+  it('刷新点正好 8 个，且三种怪都有', () => {
+    expect(MOB_SPAWNS).toHaveLength(MOB_COUNT)
+    const types = new Set(MOB_SPAWNS.map((s) => s.type))
+    expect(types).toEqual(new Set(['zhuyeqing', 'xiaomihou', 'hongdiao']))
+  })
+
+  it('每种怪的掉落表里五铢必掉，秘籍概率 5%', () => {
+    for (const cfg of Object.values(MOBS)) {
+      const wuzhu = cfg.drops.find((d) => d.itemId === 'wuzhu')!
+      expect(wuzhu.chance).toBe(1)
+      expect(wuzhu.min).toBeGreaterThan(0)
+      for (const d of cfg.drops) {
+        if (d.itemId.startsWith('mj_')) expect(d.chance).toBe(0.05)
+      }
+    }
+  })
+
+  it('三种怪的秘籍加起来覆盖 4 个职业', () => {
+    const manuals = new Set(
+      Object.values(MOBS).flatMap((c) => c.drops.filter((d) => d.itemId.startsWith('mj_')).map((d) => d.itemId)),
+    )
+    expect(manuals).toEqual(new Set([
+      'mj_zhenyuanruti', 'mj_jiandangbahuang', 'mj_bawangfu', 'mj_kuangyanyong',
+    ]))
+  })
+})
+
+describe('stepMob 巡逻', () => {
+  it('无目标时在巡逻区间内来回走，不越界', () => {
+    const m = mk('zhuyeqing')
+    for (let i = 0; i < 3000; i++) {
+      stepMob(m, SIM_DT, BAJUN_EAST, null)
+      expect(m.x).toBeGreaterThanOrEqual(m.patrolMin - 2)
+      expect(m.x).toBeLessThanOrEqual(m.patrolMax + 2)
+    }
+  })
+
+  it('走到巡逻边界会掉头', () => {
+    const m = mk('zhuyeqing')
+    m.x = m.patrolMax
+    m.facing = 1
+    run(m, null, 5)
+    expect(m.facing).toBe(-1)
+  })
+})
+
+describe('stepMob 追击与攻击', () => {
+  it('玩家进入感知范围时朝玩家移动', () => {
+    const m = mk('zhuyeqing')
+    const target = { x: m.x + 150, y: m.y }
+    const x0 = m.x
+    run(m, target, 10)
+    expect(m.x).toBeGreaterThan(x0)
+    expect(m.facing).toBe(1)
+  })
+
+  it('玩家在感知范围外时不追', () => {
+    const m = mk('zhuyeqing')
+    const far = { x: m.x + 900, y: m.y }
+    const x0 = m.x
+    run(m, far, 3)
+    expect(Math.abs(m.x - x0)).toBeLessThan(6)
+  })
+
+  it('进入攻击距离后产生 attack 动作并进入 CD', () => {
+    const m = mk('zhuyeqing')
+    const target = { x: m.x + 20, y: m.y }
+    const acts = run(m, target, 1)
+    expect(acts).toEqual([{ type: 'attack' }])
+    expect(m.attackCd).toBeGreaterThan(0)
+  })
+
+  it('CD 未走完不会连续出手', () => {
+    const m = mk('zhuyeqing')
+    const target = { x: m.x + 20, y: m.y }
+    run(m, target, 1)
+    expect(run(m, target, 2)).toEqual([])
+  })
+
+  it('昏迷时既不移动也不攻击', () => {
+    const m = mk('zhuyeqing', { stun: 1 })
+    const target = { x: m.x + 20, y: m.y }
+    const x0 = m.x
+    expect(run(m, target, 5)).toEqual([])
+    expect(m.x).toBeCloseTo(x0, 5)
+  })
+
+  it('减速时速度减半', () => {
+    const a = mk('hongdiao')
+    const b = mk('hongdiao', { slow: 1 })
+    const t = { x: a.x + 150, y: a.y }
+    run(a, t, 1)
+    run(b, { x: b.x + 150, y: b.y }, 1)
+    const spawnX = MOB_SPAWNS.find((s) => s.type === 'hongdiao')!.x
+    expect(b.x - spawnX).toBeCloseTo((a.x - spawnX) * 0.5, 4)
+  })
+})
+
+describe('stepMob 死亡与重生', () => {
+  it('死亡后倒计时走完在原刷新点满血复活', () => {
+    const m = mk('xiaomihou')
+    m.x = m.patrolMax
+    m.dead = true
+    m.hp = 0
+    m.respawn = MOB_RESPAWN_S
+    m.lastHitBy = 'p1'
+
+    for (let i = 0; i < Math.ceil(MOB_RESPAWN_S / SIM_DT) + 2; i++) {
+      stepMob(m, SIM_DT, BAJUN_EAST, null)
+    }
+    expect(m.dead).toBe(false)
+    expect(m.hp).toBe(m.maxHp)
+    expect(m.x).toBe(m.spawnX)
+    expect(m.lastHitBy).toBeNull()
+  })
+
+  it('死亡期间不动不攻击', () => {
+    const m = mk('zhuyeqing', { dead: true, hp: 0, respawn: MOB_RESPAWN_S })
+    const x0 = m.x
+    expect(run(m, { x: m.x + 10, y: m.y }, 5)).toEqual([])
+    expect(m.x).toBe(x0)
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/sim.mob.test.ts`
+Expected: FAIL —— `Failed to resolve import "../shared/mobs"`
+
+- [ ] **Step 3: 写 `shared/mobs.ts`**
+
+```ts
+import { MOB_H, VIEW_H } from './constants'
+import type { ItemId, MobType } from './types'
+
+export interface DropEntry {
+  itemId: ItemId
+  chance: number
+  min?: number
+  max?: number
+}
+
+export interface MobConfig {
+  type: MobType
+  name: string
+  level: number
+  maxHp: number
+  atk: number
+  speed: number
+  exp: number
+  senseRange: number
+  attackRange: number
+  attackCd: number
+  drops: DropEntry[]
+}
+
+/**
+ * 三种怪与掉落全部取自《QQ三国》巴郡东郊。
+ * 秘籍的掉落归属是 demo 重排过的（见 spec 第 15 节第 2 条），
+ * 其中只有「红貂掉狂炎涌秘籍」与原作一致。
+ */
+export const MOBS: Record<MobType, MobConfig> = {
+  zhuyeqing: {
+    type: 'zhuyeqing', name: '竹叶青', level: 1,
+    maxHp: 40, atk: 5, speed: 60, exp: 20,
+    senseRange: 200, attackRange: 44, attackCd: 1.4,
+    drops: [
+      { itemId: 'wuzhu', chance: 1, min: 10, max: 20 },
+      { itemId: 'jinchuangyao', chance: 0.3 },
+      { itemId: 'xiaoducang', chance: 0.4 },
+      { itemId: 'qingshedan', chance: 0.15 },
+      { itemId: 'mj_zhenyuanruti', chance: 0.05 },
+    ],
+  },
+  xiaomihou: {
+    type: 'xiaomihou', name: '小猕猴', level: 2,
+    maxHp: 60, atk: 7, speed: 90, exp: 35,
+    senseRange: 200, attackRange: 44, attackCd: 1.2,
+    drops: [
+      { itemId: 'wuzhu', chance: 1, min: 15, max: 30 },
+      { itemId: 'dongwupi', chance: 0.4 },
+      { itemId: 'huichengfu', chance: 0.2 },
+      { itemId: 'mj_jiandangbahuang', chance: 0.05 },
+      { itemId: 'mj_bawangfu', chance: 0.05 },
+    ],
+  },
+  hongdiao: {
+    type: 'hongdiao', name: '红貂', level: 3,
+    maxHp: 80, atk: 9, speed: 110, exp: 50,
+    senseRange: 200, attackRange: 44, attackCd: 1.1,
+    drops: [
+      { itemId: 'wuzhu', chance: 1, min: 20, max: 40 },
+      { itemId: 'dongwupi', chance: 0.3 },
+      { itemId: 'diaopi', chance: 0.2 },
+      { itemId: 'jinchuangyao', chance: 0.3 },
+      { itemId: 'mj_kuangyanyong', chance: 0.05 },
+    ],
+  },
+}
+
+export interface SpawnPoint {
+  id: string
+  type: MobType
+  x: number
+  y: number
+  patrolMin: number
+  patrolMax: number
+}
+
+const GROUND_TOP = VIEW_H - 80 - MOB_H
+
+/** 8 个固定刷新点，沿主地面从左到右铺开，等级由低到高 */
+export const MOB_SPAWNS: SpawnPoint[] = [
+  { id: 'm1', type: 'zhuyeqing', x: 350, y: GROUND_TOP, patrolMin: 300, patrolMax: 480 },
+  { id: 'm2', type: 'zhuyeqing', x: 620, y: GROUND_TOP, patrolMin: 560, patrolMax: 740 },
+  { id: 'm3', type: 'xiaomihou', x: 900, y: GROUND_TOP, patrolMin: 840, patrolMax: 1020 },
+  { id: 'm4', type: 'zhuyeqing', x: 1250, y: GROUND_TOP, patrolMin: 1180, patrolMax: 1400 },
+  { id: 'm5', type: 'xiaomihou', x: 1600, y: GROUND_TOP, patrolMin: 1520, patrolMax: 1760 },
+  { id: 'm6', type: 'hongdiao', x: 1950, y: GROUND_TOP, patrolMin: 1880, patrolMax: 2100 },
+  { id: 'm7', type: 'xiaomihou', x: 2300, y: GROUND_TOP, patrolMin: 2220, patrolMax: 2450 },
+  { id: 'm8', type: 'hongdiao', x: 2700, y: GROUND_TOP, patrolMin: 2600, patrolMax: 2850 },
+]
+```
+
+- [ ] **Step 4: 在 `shared/sim.ts` 末尾追加 `stepMob`**
+
+先在文件顶部的 import 区补上：
+
+```ts
+import { GRAVITY, MAX_FALL_SPEED, MOB_H, MOB_W, PLAYER_W, PLAYER_H, SLOW_FACTOR } from './constants'
+import { MOBS } from './mobs'
+import type { Input, MobState, PlayerState, SimAction } from './types'
+```
+
+（`PLAYER_W`/`PLAYER_H` 原本已在，`MOB_W`/`MOB_H`/`MOBS`/`MobState` 是新增的。）
+
+然后在文件末尾追加：
+
+```ts
+export type MobAction = { type: 'attack' }
+
+/**
+ * 怪物一个模拟子步。极简 AI：
+ * 巡逻区间内来回走 → 玩家进 senseRange 就追 → 进 attackRange 就按 CD 出手。
+ * 与 stepPlayer 一样是纯函数，不碰随机与时钟。
+ */
+export function stepMob(
+  m: MobState,
+  dt: number,
+  map: MapDef,
+  target: { x: number; y: number } | null,
+): MobAction[] {
+  const actions: MobAction[] = []
+  const cfg = MOBS[m.type]
+
+  m.attackCd = tickDown(m.attackCd, dt)
+  m.stun = tickDown(m.stun, dt)
+  m.slow = tickDown(m.slow, dt)
+
+  if (m.dead) {
+    m.respawn = tickDown(m.respawn, dt)
+    m.vx = 0
+    m.vy = 0
+    m.anim = 'dead'
+    if (m.respawn === 0) {
+      m.dead = false
+      m.hp = m.maxHp
+      m.x = m.spawnX
+      m.y = m.spawnY
+      m.facing = 1
+      m.lastHitBy = null
+      m.anim = 'idle'
+    }
+    return actions
+  }
+
+  if (m.stun > 0) {
+    m.vx = 0
+    m.vy = Math.min(m.vy + GRAVITY * dt, MAX_FALL_SPEED)
+    m.onGround = moveAndCollide(m, MOB_W, MOB_H, dt, map)
+    return actions
+  }
+
+  const speed = cfg.speed * (m.slow > 0 ? SLOW_FACTOR : 1)
+  const dx = target ? target.x - m.x : 0
+  const chasing = target !== null && Math.abs(dx) <= cfg.senseRange
+
+  if (chasing) {
+    if (Math.abs(dx) <= cfg.attackRange) {
+      m.vx = 0
+      m.anim = 'idle'
+      if (m.attackCd === 0) {
+        m.attackCd = cfg.attackCd
+        m.anim = 'attack'
+        actions.push({ type: 'attack' })
+      }
+    } else {
+      const dir = dx > 0 ? 1 : -1
+      m.vx = dir * speed
+      m.facing = dir
+      m.anim = 'run'
+    }
+  } else {
+    if (m.x <= m.patrolMin) m.facing = 1
+    else if (m.x >= m.patrolMax) m.facing = -1
+    m.vx = m.facing * speed * 0.6
+    m.anim = 'run'
+  }
+
+  m.vy = Math.min(m.vy + GRAVITY * dt, MAX_FALL_SPEED)
+  m.onGround = moveAndCollide(m, MOB_W, MOB_H, dt, map)
+
+  if (!chasing) {
+    if (m.x < m.patrolMin) { m.x = m.patrolMin; m.facing = 1 }
+    if (m.x > m.patrolMax) { m.x = m.patrolMax; m.facing = -1 }
+  }
+
+  return actions
+}
+```
+
+- [ ] **Step 5: 写 `server/spawner.ts`**
+
+```ts
+import { MOBS, MOB_SPAWNS, type SpawnPoint } from '../shared/mobs'
+import type { MobState } from '../shared/types'
+import type { Room } from './room'
+
+export function newMob(sp: SpawnPoint): MobState {
+  const cfg = MOBS[sp.type]
+  return {
+    id: sp.id,
+    type: sp.type,
+    x: sp.x,
+    y: sp.y,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    onGround: false,
+    hp: cfg.maxHp,
+    maxHp: cfg.maxHp,
+    attackCd: 0,
+    stun: 0,
+    slow: 0,
+    respawn: 0,
+    dead: false,
+    anim: 'idle',
+    spawnX: sp.x,
+    spawnY: sp.y,
+    patrolMin: sp.patrolMin,
+    patrolMax: sp.patrolMax,
+    lastHitBy: null,
+  }
+}
+
+export function spawnAllMobs(room: Room): void {
+  for (const sp of MOB_SPAWNS) room.mobs.set(sp.id, newMob(sp))
+}
+```
+
+- [ ] **Step 6: 在 `server/loop.ts` 里跑怪 AI 并加进快照**
+
+在 import 区补：
+
+```ts
+import { PLAYER_H, PLAYER_W } from '../shared/constants'
+import { stepMob } from '../shared/sim'
+import type { MobNet } from '../shared/protocol'
+import type { MobState } from '../shared/types'
+```
+
+新增两个函数：
+
+```ts
+/** 取水平方向最近的活着的玩家 */
+function nearestPlayer(room: Room, m: MobState): { x: number; y: number } | null {
+  let best: { x: number; y: number } | null = null
+  let bestD = Infinity
+  for (const p of room.players.values()) {
+    if (p.dead) continue
+    const d = Math.abs(p.x + PLAYER_W / 2 - m.x)
+    if (d < bestD) {
+      bestD = d
+      best = { x: p.x + PLAYER_W / 2, y: p.y + PLAYER_H / 2 }
+    }
+  }
+  return best
+}
+
+function stepMobs(room: Room): void {
+  for (const m of room.mobs.values()) {
+    const target = nearestPlayer(room, m)
+    for (let i = 0; i < SUBSTEPS_PER_TICK; i++) {
+      stepMob(m, SIM_DT, room.map, target)
+      // Task 10 起在这里消费返回的 MobAction，结算怪对玩家的伤害
+    }
+  }
+}
+
+function mobNet(m: MobState): MobNet {
+  return {
+    id: m.id, type: m.type,
+    x: Math.round(m.x * 100) / 100,
+    y: Math.round(m.y * 100) / 100,
+    facing: m.facing, hp: m.hp, maxHp: m.maxHp,
+    anim: m.anim, dead: m.dead,
+  }
+}
+```
+
+在 `buildSnapshot` 里把 `mobs: []` 改成：
+
+```ts
+    mobs: [...room.mobs.values()].map(mobNet),
+```
+
+在 `runTick` 的 `applyInputs(room)` 之后插入一行：
+
+```ts
+  stepMobs(room)
+```
+
+- [ ] **Step 7: 开服时铺怪**
+
+`server/index.ts` 里 `const room = new Room()` 之后加一行，并补 import：
+
+```ts
+import { spawnAllMobs } from './spawner'
+// ...
+  const room = new Room()
+  spawnAllMobs(room)
+```
+
+- [ ] **Step 8: 客户端渲染怪物**
+
+`client/scenes/GameScene.ts`：
+
+import 区补：
+
+```ts
+import { MOB_H, MOB_W } from '../../shared/constants'
+import { MOBS } from '../../shared/mobs'
+import type { MobNet } from '../../shared/protocol'
+```
+
+字段区补：
+
+```ts
+  private mobInterp = new Interpolator<MobNet>()
+  private mobViews = new Map<string, RemoteView>()
+```
+
+`applySnapshot` 末尾补：
+
+```ts
+    this.mobInterp.push(performance.now(), m.mobs)
+```
+
+`update` 里 `this.renderRemotes()` 之后补：
+
+```ts
+    this.renderMobs()
+```
+
+新增方法：
+
+```ts
+  private renderMobs(): void {
+    const items = this.mobInterp.sample(performance.now() - INTERP_DELAY_MS)
+    const seen = new Set<string>()
+
+    for (const net of items) {
+      if (net.dead) continue
+      seen.add(net.id)
+      let view = this.mobViews.get(net.id)
+      if (!view) {
+        view = {
+          body: makeBody(this, MOB_W, MOB_H, 0xc4574a),
+          label: makeLabel(this, MOBS[net.type].name),
+          bar: makeHpBar(this, MOB_W),
+        }
+        this.mobViews.set(net.id, view)
+      }
+      view.body.setPosition(net.x, net.y)
+      view.label.setPosition(net.x + MOB_W / 2, net.y - 8)
+      drawHpBar(view.bar, net.x, net.y - 6, net.hp / net.maxHp)
+    }
+
+    for (const [id, view] of this.mobViews) {
+      if (seen.has(id)) continue
+      view.body.destroy()
+      view.label.destroy()
+      view.bar.destroy()
+      this.mobViews.delete(id)
+    }
+  }
+```
+
+- [ ] **Step 9: 运行测试确认通过**
+
+Run: `npm test`
+Expected: PASS，全部测试文件绿
+
+- [ ] **Step 10: 手动验收**
+
+Run: `npm run dev:server` 与 `npm run dev:client`，浏览器进入游戏
+
+Expected: 地图上出现 8 只红色方块，各自在小范围来回走；走近其中一只，它会转向朝你靠过来；走远它回去继续巡逻
+
+- [ ] **Step 11: 提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: 竹叶青/小猕猴/红貂三种怪的配置、AI 与刷新"
+```
+
+---
+
+### Task 10: 近战判定与伤害结算 —— Phase 1 完成
+
+**Files:**
+- Create: `shared/combat.ts`, `server/combatResolve.ts`
+- Modify: `server/loop.ts`（消费 `SimAction` 与 `MobAction`）、`client/scenes/GameScene.ts`（伤害飘字）
+- Test: `tests/combat.test.ts`, `tests/server.combat.test.ts`
+
+**Interfaces:**
+- Consumes: Task 3 的 `AttackSpec`、Task 9 的 `MOBS`
+- Produces:
+  - `shared/combat.ts`：`interface Box { x, y, w, h }`、`boxesOverlap(a, b)`、`circleHitsBox(cx, cy, r, b)`、`playerBox(p)`、`mobBox(m)`、`meleeBoxOf(x, y, facing, spec)`
+  - `server/combatResolve.ts`：`export function resolvePlayerAction(room: Room, p: PlayerState, which: 'attack' | 'skill'): void`、`export function resolveMobAttack(room: Room, m: MobState): void`、`export function killMob(room: Room, m: MobState, killerId: string | null): void`
+
+- [ ] **Step 1: 写失败的几何测试**
+
+`tests/combat.test.ts`：
+
+```ts
+import { describe, it, expect } from 'vitest'
+import { boxesOverlap, circleHitsBox, playerBox, mobBox, meleeBoxOf } from '../shared/combat'
+import { CLASSES } from '../shared/classes'
+import { PLAYER_W, PLAYER_H, MOB_W, MOB_H } from '../shared/constants'
+
+describe('boxesOverlap', () => {
+  it('相交返回 true', () => {
+    expect(boxesOverlap({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 5, w: 10, h: 10 })).toBe(true)
+  })
+  it('相离返回 false', () => {
+    expect(boxesOverlap({ x: 0, y: 0, w: 10, h: 10 }, { x: 20, y: 0, w: 10, h: 10 })).toBe(false)
+  })
+  it('恰好贴边不算相交', () => {
+    expect(boxesOverlap({ x: 0, y: 0, w: 10, h: 10 }, { x: 10, y: 0, w: 10, h: 10 })).toBe(false)
+  })
+})
+
+describe('circleHitsBox', () => {
+  it('圆心在盒内命中', () => {
+    expect(circleHitsBox(5, 5, 1, { x: 0, y: 0, w: 10, h: 10 })).toBe(true)
+  })
+  it('圆边缘擦到盒角命中', () => {
+    expect(circleHitsBox(-1, -1, 2, { x: 0, y: 0, w: 10, h: 10 })).toBe(true)
+  })
+  it('圆完全在外不命中', () => {
+    expect(circleHitsBox(-10, -10, 2, { x: 0, y: 0, w: 10, h: 10 })).toBe(false)
+  })
+})
+
+describe('meleeBoxOf', () => {
+  const spec = CLASSES.jianshi.attack
+  it('朝右时命中盒在身体右侧', () => {
+    if (spec.kind !== 'melee_box') throw new Error('剑侍普攻应为 melee_box')
+    const b = meleeBoxOf(100, 200, 1, spec)
+    expect(b.x).toBeGreaterThan(100)
+    expect(b.w).toBe(spec.width)
+    expect(b.h).toBe(spec.height)
+  })
+  it('朝左时命中盒在身体左侧', () => {
+    if (spec.kind !== 'melee_box') throw new Error('剑侍普攻应为 melee_box')
+    const b = meleeBoxOf(100, 200, -1, spec)
+    expect(b.x + b.w).toBeLessThan(100 + PLAYER_W)
+  })
+  it('豪杰的命中盒比剑侍宽', () => {
+    const j = CLASSES.jianshi.attack
+    const h = CLASSES.haojie.attack
+    if (j.kind !== 'melee_box' || h.kind !== 'melee_box') throw new Error('应为 melee_box')
+    expect(meleeBoxOf(0, 0, 1, h).w).toBeGreaterThan(meleeBoxOf(0, 0, 1, j).w)
+  })
+})
+
+describe('实体包围盒', () => {
+  it('玩家包围盒尺寸正确', () => {
+    const b = playerBox({ x: 10, y: 20 })
+    expect(b).toEqual({ x: 10, y: 20, w: PLAYER_W, h: PLAYER_H })
+  })
+  it('怪包围盒尺寸正确', () => {
+    expect(mobBox({ x: 1, y: 2 })).toEqual({ x: 1, y: 2, w: MOB_W, h: MOB_H })
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/combat.test.ts`
+Expected: FAIL —— `Failed to resolve import "../shared/combat"`
+
+- [ ] **Step 3: 写 `shared/combat.ts`**
+
+```ts
+import { MOB_H, MOB_W, PLAYER_H, PLAYER_W } from './constants'
+import type { AttackSpec } from './classes'
+import type { Facing } from './types'
+
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export function boxesOverlap(a: Box, b: Box): boolean {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+}
+
+export function circleHitsBox(cx: number, cy: number, r: number, b: Box): boolean {
+  const nx = Math.max(b.x, Math.min(cx, b.x + b.w))
+  const ny = Math.max(b.y, Math.min(cy, b.y + b.h))
+  const dx = cx - nx
+  const dy = cy - ny
+  return dx * dx + dy * dy <= r * r
+}
+
+export function playerBox(p: { x: number; y: number }): Box {
+  return { x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H }
+}
+
+export function mobBox(m: { x: number; y: number }): Box {
+  return { x: m.x, y: m.y, w: MOB_W, h: MOB_H }
+}
+
+/** 朝向前方的近战命中盒，垂直方向以身体中心对齐 */
+export function meleeBoxOf(
+  x: number, y: number, facing: Facing,
+  spec: Extract<AttackSpec, { kind: 'melee_box' }>,
+): Box {
+  const cx = x + PLAYER_W / 2
+  const cy = y + PLAYER_H / 2
+  const left = facing === 1 ? cx + spec.offsetX - spec.width / 2 : cx - spec.offsetX - spec.width / 2
+  return { x: left, y: cy - spec.height / 2, w: spec.width, h: spec.height }
+}
+```
+
+- [ ] **Step 4: 写失败的服务端战斗测试**
+
+`tests/server.combat.test.ts`：
+
+```ts
+import { describe, it, expect } from 'vitest'
+import { Room, newPlayer } from '../server/room'
+import { newMob } from '../server/spawner'
+import { resolvePlayerAction, resolveMobAttack } from '../server/combatResolve'
+import { MOBS, MOB_SPAWNS } from '../shared/mobs'
+import { CLASSES, damageOf } from '../shared/classes'
+import { MOB_RESPAWN_S } from '../shared/constants'
+import type { ClientCtx } from '../server/room'
+
+function ctx(id: string): ClientCtx {
+  return {
+    id, token: id, send: () => {},
+    inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
+    lastInputApplied: null, missedSubsteps: 0, inputBudget: 0, chatCooldown: 0,
+  }
+}
+
+function setup(cls: 'jianshi' | 'haojie' = 'jianshi') {
+  const room = new Room()
+  const p = newPlayer('p1', '甲', cls, room.map)
+  room.addPlayer(p, ctx('p1'))
+  const sp = MOB_SPAWNS[0]
+  const m = newMob(sp)
+  room.mobs.set(m.id, m)
+  return { room, p, m }
+}
+
+describe('玩家近战命中怪', () => {
+  it('怪在命中盒内时扣血，伤害等于 atk × 倍率', () => {
+    const { room, p, m } = setup()
+    p.x = m.x - 30
+    p.y = m.y - 6
+    p.facing = 1
+    resolvePlayerAction(room, p, 'attack')
+    const spec = CLASSES.jianshi.attack
+    if (spec.kind !== 'melee_box') throw new Error('应为 melee_box')
+    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
+  })
+
+  it('朝向相反时打不到', () => {
+    const { room, p, m } = setup()
+    p.x = m.x - 30
+    p.y = m.y - 6
+    p.facing = -1
+    resolvePlayerAction(room, p, 'attack')
+    expect(m.hp).toBe(MOBS[m.type].maxHp)
+  })
+
+  it('距离太远打不到', () => {
+    const { room, p, m } = setup()
+    p.x = m.x - 400
+    p.facing = 1
+    resolvePlayerAction(room, p, 'attack')
+    expect(m.hp).toBe(MOBS[m.type].maxHp)
+  })
+
+  it('命中会产生 damage 事件并记录最后一击者', () => {
+    const { room, p, m } = setup()
+    p.x = m.x - 30
+    p.y = m.y - 6
+    resolvePlayerAction(room, p, 'attack')
+    expect(m.lastHitBy).toBe('p1')
+    expect(room.events.some((e) => e.type === 'damage' && e.targetId === m.id)).toBe(true)
+  })
+
+  it('打到 0 血则怪死亡，进入重生倒计时并广播 death 事件', () => {
+    const { room, p, m } = setup('haojie')
+    p.x = m.x - 30
+    p.y = m.y - 6
+    for (let i = 0; i < 20 && !m.dead; i++) resolvePlayerAction(room, p, 'attack')
+    expect(m.dead).toBe(true)
+    expect(m.hp).toBe(0)
+    expect(m.respawn).toBe(MOB_RESPAWN_S)
+    expect(room.events.some((e) => e.type === 'death' && e.id === m.id)).toBe(true)
+  })
+
+  it('已死的怪不会被再次命中', () => {
+    const { room, p, m } = setup()
+    m.dead = true
+    m.hp = 0
+    p.x = m.x - 30
+    resolvePlayerAction(room, p, 'attack')
+    expect(room.events.filter((e) => e.type === 'damage')).toHaveLength(0)
+  })
+})
+
+describe('怪攻击玩家', () => {
+  it('玩家在攻击范围内时扣血', () => {
+    const { room, p, m } = setup()
+    p.x = m.x - 20
+    p.y = m.y - 6
+    const hp0 = p.hp
+    resolveMobAttack(room, m)
+    expect(p.hp).toBe(hp0 - MOBS[m.type].atk)
+  })
+
+  it('玩家太远时不扣血', () => {
+    const { room, p, m } = setup()
+    p.x = m.x - 500
+    const hp0 = p.hp
+    resolveMobAttack(room, m)
+    expect(p.hp).toBe(hp0)
+  })
+
+  it('玩家血量归零则死亡并进入复活倒计时', () => {
+    const { room, p, m } = setup()
+    p.x = m.x - 20
+    p.y = m.y - 6
+    p.hp = 3
+    resolveMobAttack(room, m)
+    expect(p.dead).toBe(true)
+    expect(p.hp).toBe(0)
+    expect(p.respawn).toBeGreaterThan(0)
+  })
+
+  it('已死的玩家不会被继续攻击', () => {
+    const { room, p, m } = setup()
+    p.x = m.x - 20
+    p.dead = true
+    p.hp = 0
+    resolveMobAttack(room, m)
+    expect(room.events.filter((e) => e.type === 'damage')).toHaveLength(0)
+  })
+})
+```
+
+- [ ] **Step 5: 写 `server/combatResolve.ts`**
+
+```ts
+import { CLASSES, damageOf, type AttackSpec } from '../shared/classes'
+import { MOB_RESPAWN_S, PLAYER_H, PLAYER_RESPAWN_S, PLAYER_W } from '../shared/constants'
+import { boxesOverlap, meleeBoxOf, mobBox, playerBox } from '../shared/combat'
+import { MOBS } from '../shared/mobs'
+import type { MobState, PlayerState } from '../shared/types'
+import type { Room } from './room'
+
+function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
+  if (m.dead) return
+  m.hp = Math.max(0, m.hp - amount)
+  m.lastHitBy = byId
+  room.events.push({
+    type: 'damage', targetKind: 'mob', targetId: m.id,
+    amount, x: m.x, y: m.y,
+  })
+  if (m.hp === 0) killMob(room, m, byId)
+}
+
+export function killMob(room: Room, m: MobState, killerId: string | null): void {
+  m.dead = true
+  m.hp = 0
+  m.respawn = MOB_RESPAWN_S
+  m.anim = 'dead'
+  m.lastHitBy = killerId
+  room.events.push({ type: 'death', kind: 'mob', id: m.id })
+  // Task 13 在这里结算经验，Task 15 在这里生成掉落
+}
+
+function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
+  if (p.dead) return
+  p.hp = Math.max(0, p.hp - amount)
+  room.events.push({
+    type: 'damage', targetKind: 'player', targetId: p.id,
+    amount, x: p.x, y: p.y,
+  })
+  if (p.hp === 0) {
+    p.dead = true
+    p.respawn = PLAYER_RESPAWN_S
+    p.anim = 'dead'
+    room.events.push({ type: 'death', kind: 'player', id: p.id })
+  }
+}
+
+/** 结算玩家的一次出招。本任务只实现 melee_box，其余原型见 Task 11 */
+export function resolvePlayerAction(room: Room, p: PlayerState, which: 'attack' | 'skill'): void {
+  if (p.dead) return
+  const cfg = CLASSES[p.cls]
+  const spec: AttackSpec = which === 'attack' ? cfg.attack : cfg.skill
+  if (spec.kind !== 'melee_box') return
+
+  const box = meleeBoxOf(p.x, p.y, p.facing, spec)
+  const dmg = damageOf(p.atk, spec.dmgMul)
+  for (const m of room.mobs.values()) {
+    if (m.dead) continue
+    if (!boxesOverlap(box, mobBox(m))) continue
+    if (spec.stun) m.stun = spec.stun
+    hurtMob(room, m, dmg, p.id)
+  }
+}
+
+export function resolveMobAttack(room: Room, m: MobState): void {
+  if (m.dead) return
+  const cfg = MOBS[m.type]
+  const reach = {
+    x: m.facing === 1 ? m.x : m.x - cfg.attackRange,
+    y: m.y - 8,
+    w: cfg.attackRange + 20,
+    h: 52,
+  }
+  for (const p of room.players.values()) {
+    if (p.dead) continue
+    if (!boxesOverlap(reach, playerBox(p))) continue
+    hurtPlayer(room, p, cfg.atk)
+  }
+}
+```
+
+- [ ] **Step 6: 在 `server/loop.ts` 里消费动作**
+
+import 区补：
+
+```ts
+import { resolveMobAttack, resolvePlayerAction } from './combatResolve'
+```
+
+`applyInputs` 里那句 `stepPlayer(...)` 改成：
+
+```ts
+      const actions = stepPlayer(p, input, SIM_DT, room.map, cfg.speed, cfg.attackCd, cfg.skillCd, cast)
+      for (const a of actions) {
+        if (a.type === 'attack') resolvePlayerAction(room, p, 'attack')
+        else if (a.type === 'skill' || a.type === 'castDone') resolvePlayerAction(room, p, 'skill')
+      }
+```
+
+`stepMobs` 里那句 `stepMob(...)` 改成：
+
+```ts
+      const acts = stepMob(m, SIM_DT, room.map, target)
+      for (const _ of acts) resolveMobAttack(room, m)
+```
+
+- [ ] **Step 7: 客户端显示伤害飘字**
+
+`client/scenes/GameScene.ts` 的 `onEvent` 处理器改成：
+
+```ts
+      onEvent: (m) => this.showEvent(m.ev),
+```
+
+新增方法：
+
+```ts
+  private showEvent(ev: import('../../shared/protocol').GameEvent): void {
+    if (ev.type === 'damage') {
+      this.floatText(ev.x, ev.y, `-${ev.amount}`, ev.targetKind === 'player' ? '#ff7a7a' : '#ffe27a')
+    }
+  }
+
+  private floatText(x: number, y: number, text: string, color: string): void {
+    const t = this.add.text(x, y, text, { fontSize: '15px', color }).setOrigin(0.5, 1).setDepth(50)
+    this.tweens.add({
+      targets: t, y: y - 34, alpha: 0, duration: 700,
+      onComplete: () => t.destroy(),
+    })
+  }
+```
+
+- [ ] **Step 8: 运行全部测试**
+
+Run: `npm test`
+Expected: PASS
+
+- [ ] **Step 9: Phase 1 手动验收**
+
+起服务端与客户端，两个浏览器窗口进入游戏。逐条确认：
+
+1. 两个窗口能看见对方实时走动、跳跃，远端移动平滑不跳变
+2. 本地按键无可感延迟
+3. 走到竹叶青旁边按 **A**，怪掉血、头顶飘出黄色伤害数字
+4. 连续砍到怪死亡，怪消失，10 秒后在原刷新点满血重生
+5. 站着不动被怪打，自己掉血、飘红色数字，血条变短
+6. 另一个窗口能同步看到怪掉血和怪死亡
+
+- [ ] **Step 10: 提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: 近战判定与伤害结算，Phase 1 联机核心跑通"
+```
+
+---
