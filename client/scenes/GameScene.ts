@@ -5,7 +5,7 @@ import {
 } from '../../shared/constants'
 import { BAJUN_EAST } from '../../shared/map'
 import { MOBS } from '../../shared/mobs'
-import type { MobNet, PlayerNet, SelfNet, ServerMsg } from '../../shared/protocol'
+import type { GameEvent, MobNet, PlayerNet, SelfNet, ServerMsg } from '../../shared/protocol'
 import type { ClassId, Input, PlayerState } from '../../shared/types'
 import { Keys } from '../input/Keys'
 import { Connection, serverUrl } from '../net/Connection'
@@ -89,7 +89,7 @@ export class GameScene extends Phaser.Scene {
       },
       onSnapshot: (m) => this.applySnapshot(m),
       onChat: () => {},   // Task 13 实现
-      onEvent: () => {},  // Task 10/12 实现
+      onEvent: (m) => this.showEvent(m.ev),
       onError: (m) => this.statusText.setText(`错误：${m.message}`),
       onClose: () => this.statusText.setText('连接断开，请刷新页面'),
     })
@@ -124,6 +124,20 @@ export class GameScene extends Phaser.Scene {
 
     this.interp.push(performance.now(), m.players.filter((p) => p.id !== this.myId))
     this.mobInterp.push(performance.now(), m.mobs)
+  }
+
+  private showEvent(ev: GameEvent): void {
+    if (ev.type === 'damage') {
+      this.floatText(ev.x, ev.y, `-${ev.amount}`, ev.targetKind === 'player' ? '#ff7a7a' : '#ffe27a')
+    }
+  }
+
+  private floatText(x: number, y: number, text: string, color: string): void {
+    const t = this.add.text(x, y, text, { fontSize: '15px', color }).setOrigin(0.5, 1).setDepth(50)
+    this.tweens.add({
+      targets: t, y: y - 34, alpha: 0, duration: 700,
+      onComplete: () => t.destroy(),
+    })
   }
 
   private netToState(net: PlayerNet, self: SelfNet): PlayerState {

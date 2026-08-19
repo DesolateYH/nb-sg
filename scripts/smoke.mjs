@@ -17,14 +17,31 @@ console.log('JS 产物:', jsRes ? jsRes.status : '未找到', jsMatch ? jsMatch[
 // 2. 两个客户端
 function client(nickname, cls) {
   const ws = new WebSocket(`ws://127.0.0.1:${h.port}`)
-  const st = { ws, id: null, seq: 0, snaps: [], nickname }
+  const st = { ws, id: null, seq: 0, snaps: [], events: [], nickname }
   ws.on('open', () => ws.send(JSON.stringify({ t: 'join', nickname, cls })))
   ws.on('message', (d) => {
     const m = JSON.parse(d.toString())
     if (m.t === 'welcome') st.id = m.playerId
     if (m.t === 'snapshot') st.snaps.push(m)
+    if (m.t === 'event') st.events.push(m.ev)
   })
   return st
+}
+
+/** 按住某些键跑 ticks 个 tick（每 tick 3 条输入，模拟 60Hz 采样 / 20Hz 发送） */
+async function hold(st, keys, ticks) {
+  for (let t = 0; t < ticks; t++) {
+    const batch = []
+    for (let i = 0; i < 3; i++) {
+      batch.push({
+        seq: st.seq++,
+        left: false, right: false, jump: false, attack: false, skill: false,
+        ...keys,
+      })
+    }
+    st.ws.send(JSON.stringify({ t: 'input', inputs: batch }))
+    await new Promise((r) => setTimeout(r, 50))
+  }
 }
 
 const a = client('赵子龙', 'jianshi')
@@ -68,6 +85,31 @@ console.log('在巡逻走动的怪:', moved, '/', mobsLast.length)
 const chaser = mobsLast.find((m) => m.id === 'm1')
 console.log('m1(竹叶青) 位置:', chaser.x.toFixed(1), '朝向:', chaser.facing,
   '| A 在', meInA.x.toFixed(1), '→ 相距', Math.abs(chaser.x - meInA.x).toFixed(1), 'px（感知 200px）')
+
+// 4. 战斗：A 站在 m1 旁边砍它
+console.log('---')
+const hpBefore = lastA.mobs.find((m) => m.id === 'm1').hp
+// m1 在 A 左边，先按左键转身（几何 hitbox 判定，朝向错了砍空气），再原地砍
+await hold(a, { left: true }, 2)
+await hold(a, { attack: true }, 60) // 3 秒
+await new Promise((r) => setTimeout(r, 200))
+
+const finalA = a.snaps.at(-1)
+const finalB = b.snaps.at(-1)
+const m1A = finalA.mobs.find((m) => m.id === 'm1')
+const m1B = finalB.mobs.find((m) => m.id === 'm1')
+const dmgToMob = a.events.filter((e) => e.type === 'damage' && e.targetKind === 'mob')
+const dmgToPlayer = a.events.filter((e) => e.type === 'damage' && e.targetKind === 'player')
+const deaths = a.events.filter((e) => e.type === 'death')
+
+console.log('A 砍 m1 3 秒：命中', dmgToMob.length, '次，单次伤害',
+  dmgToMob[0]?.amount, '(剑侍 atk 12 × 1.0)')
+console.log('m1 血量:', hpBefore, '→', m1A.hp, '| 已死:', m1A.dead)
+console.log('怪死亡事件:', deaths.filter((e) => e.kind === 'mob').length, '次')
+console.log('B 看到的 m1 血量:', m1B.hp, '已死:', m1B.dead, '(与 A 一致:',
+  m1A.hp === m1B.hp && m1A.dead === m1B.dead, ')')
+console.log('A 被怪反击:', dmgToPlayer.length, '次，A 血量',
+  finalA.players.find((p) => p.id === a.id).hp, '/ 120')
 
 a.ws.close()
 b.ws.close()

@@ -6,6 +6,7 @@ import { stepMob, stepPlayer } from '../shared/sim'
 import type { MobNet, PlayerNet, SelfNet, ServerMsg } from '../shared/protocol'
 import type { Input, MobState, PlayerState } from '../shared/types'
 import type { ClientCtx, Room } from './room'
+import { resolveMobAttack, resolvePlayerAction } from './combatResolve'
 
 const IDLE_INPUT: Input = {
   seq: -1, left: false, right: false, jump: false, attack: false, skill: false,
@@ -36,8 +37,11 @@ function applyInputs(room: Room): void {
     const cast = castTimeOf(p.cls)
     for (let i = 0; i < SUBSTEPS_PER_TICK; i++) {
       const input = nextInput(c)
-      stepPlayer(p, input, SIM_DT, room.map, cfg.speed, cfg.attackCd, cfg.skillCd, cast)
-      // Task 10 起在这里消费 stepPlayer 返回的 SimAction，生成命中盒
+      const actions = stepPlayer(p, input, SIM_DT, room.map, cfg.speed, cfg.attackCd, cfg.skillCd, cast)
+      for (const a of actions) {
+        if (a.type === 'attack') resolvePlayerAction(room, p, 'attack')
+        else resolvePlayerAction(room, p, 'skill')
+      }
     }
   }
 }
@@ -61,8 +65,8 @@ function stepMobs(room: Room): void {
   for (const m of room.mobs.values()) {
     const target = nearestPlayer(room, m)
     for (let i = 0; i < SUBSTEPS_PER_TICK; i++) {
-      stepMob(m, SIM_DT, room.map, target)
-      // Task 10 起在这里消费返回的 MobAction，结算怪对玩家的伤害
+      const acts = stepMob(m, SIM_DT, room.map, target)
+      for (const _ of acts) resolveMobAttack(room, m)
     }
   }
 }
