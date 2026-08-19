@@ -12,6 +12,7 @@ import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
 import { drawHpBar, drawPlatforms, makeBody, makeHpBar, makeLabel } from '../render/Sprites'
+import { Hud } from '../ui/Hud'
 
 interface SceneData {
   nickname: string
@@ -57,7 +58,8 @@ export class GameScene extends Phaser.Scene {
   /** 弹丸速度快、生命短，不做插值，直接用最新帧 */
   private latestProjectiles: ProjNet[] = []
   private projViews = new Map<string, Phaser.GameObjects.Arc>()
-  private statusText!: Phaser.GameObjects.Text
+  private hud!: Hud
+  private lastSelf: SelfNet | null = null
 
   constructor() {
     super('game')
@@ -77,10 +79,7 @@ export class GameScene extends Phaser.Scene {
     this.myLabel = makeLabel(this, this.nickname)
     this.myBar = makeHpBar(this, PLAYER_W)
 
-    this.statusText = this.add
-      .text(12, 12, '连接中…', { fontSize: '13px', color: '#8b90a0' })
-      .setScrollFactor(0)
-      .setDepth(100)
+    this.hud = new Hud(this, this.cls, this.nickname)
 
     this.keys.attach()
 
@@ -88,13 +87,12 @@ export class GameScene extends Phaser.Scene {
       onWelcome: (m) => {
         this.myId = m.playerId
         localStorage.setItem('sg_token', m.token)
-        this.statusText.setText(`${CLASSES[this.cls].name} · ${this.nickname}`)
       },
       onSnapshot: (m) => this.applySnapshot(m),
       onChat: () => {},   // Task 13 实现
       onEvent: (m) => this.showEvent(m.ev),
-      onError: (m) => this.statusText.setText(`错误：${m.message}`),
-      onClose: () => this.statusText.setText('连接断开，请刷新页面'),
+      onError: (m) => this.notice(m.message),
+      onClose: () => this.notice('连接断开，请刷新页面'),
     })
 
     const token = localStorage.getItem('sg_token') ?? undefined
@@ -128,6 +126,15 @@ export class GameScene extends Phaser.Scene {
     this.interp.push(performance.now(), m.players.filter((p) => p.id !== this.myId))
     this.mobInterp.push(performance.now(), m.mobs)
     this.latestProjectiles = m.projectiles
+    this.lastSelf = m.self
+  }
+
+  private notice(text: string): void {
+    this.add
+      .text(this.scale.width / 2, 90, text, { fontSize: '18px', color: '#ffd479' })
+      .setOrigin(0.5, 0.5)
+      .setScrollFactor(0)
+      .setDepth(120)
   }
 
   private showEvent(ev: GameEvent): void {
@@ -136,6 +143,9 @@ export class GameScene extends Phaser.Scene {
     }
     if (ev.type === 'heal' && ev.amount > 0) {
       this.floatText(ev.x, ev.y, `+${ev.amount}`, '#7bf5a8')
+    }
+    if (ev.type === 'levelup' && ev.playerId === this.myId) {
+      this.notice(`升级！Lv.${ev.level}`)
     }
   }
 
@@ -187,6 +197,16 @@ export class GameScene extends Phaser.Scene {
     this.renderRemotes()
     this.renderMobs()
     this.renderProjectiles()
+
+    if (this.lastSelf) {
+      const p = this.recon.local
+      this.hud.update({
+        hp: p.hp, maxHp: p.maxHp, level: p.level,
+        exp: this.lastSelf.exp, expNext: this.lastSelf.expNext,
+        wuzhu: this.lastSelf.wuzhu, hasSkill: this.lastSelf.hasSkill,
+        attackCd: p.attackCd, skillCd: p.skillCd, castRemain: p.castRemain,
+      })
+    }
   }
 
   private renderSelf(delta: number): void {

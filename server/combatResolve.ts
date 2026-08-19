@@ -1,7 +1,8 @@
 import { CLASSES, damageOf, type AttackSpec } from '../shared/classes'
 import {
-  KNOCKBACK_STUN_S, MOB_RESPAWN_S, PLAYER_H, PLAYER_RESPAWN_S, PLAYER_W,
-  SIM_DT, SUBSTEPS_PER_TICK,
+  KNOCKBACK_STUN_S, LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN,
+  MOB_RESPAWN_S, PLAYER_H, PLAYER_RESPAWN_S, PLAYER_W,
+  SIM_DT, SUBSTEPS_PER_TICK, expToNext,
 } from '../shared/constants'
 import { boxesOverlap, circleHitsBox, meleeBoxOf, mobBox, playerBox } from '../shared/combat'
 import { MOBS } from '../shared/mobs'
@@ -20,6 +21,21 @@ function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
   if (m.hp === 0) killMob(room, m, byId)
 }
 
+export function grantExp(room: Room, playerId: string, amount: number): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead || amount <= 0) return
+
+  p.exp += amount
+  while (p.exp >= expToNext(p.level)) {
+    p.exp -= expToNext(p.level)
+    p.level += 1
+    p.maxHp += LEVELUP_HP_GAIN
+    p.atk += LEVELUP_ATK_GAIN
+    p.hp = p.maxHp
+    room.events.push({ type: 'levelup', playerId: p.id, level: p.level })
+  }
+}
+
 export function killMob(room: Room, m: MobState, killerId: string | null): void {
   m.dead = true
   m.hp = 0
@@ -27,7 +43,9 @@ export function killMob(room: Room, m: MobState, killerId: string | null): void 
   m.anim = 'dead'
   m.lastHitBy = killerId
   room.events.push({ type: 'death', kind: 'mob', id: m.id })
-  // Task 12 在这里结算经验，Task 14 在这里生成掉落
+
+  if (killerId) grantExp(room, killerId, MOBS[m.type].exp)
+  // Task 14 在这里生成掉落
 }
 
 function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
