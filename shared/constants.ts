@@ -1,0 +1,49 @@
+// 时间与步进
+export const TICK_RATE = 20            // 服务器权威循环频率 Hz
+export const TICK_DT = 1 / TICK_RATE   // 0.05s
+export const SIM_DT = 1 / 60           // 模拟子步长，服务器每 tick 跑 3 步，客户端按此固定步进
+export const SUBSTEPS_PER_TICK = 3
+export const INPUT_SEND_MS = 50        // 客户端输入打包发送间隔
+export const INTERP_DELAY_MS = 100     // 远端实体渲染延迟
+
+// 物理
+export const GRAVITY = 1600            // px/s^2，向下为正
+export const JUMP_VELOCITY = -520      // px/s，向上为负
+export const PLAYER_W = 32
+export const PLAYER_H = 48
+export const MOB_W = 36
+export const MOB_H = 36
+export const MAX_FALL_SPEED = 1400
+
+// 房间与视口
+export const ROOM_CAPACITY = 20
+export const VIEW_W = 1280
+export const VIEW_H = 720
+
+// 玩法
+export const MOB_COUNT = 8
+export const MOB_RESPAWN_S = 10
+export const DROP_TTL_S = 40           // 原作：掉宝 40 秒后消失
+export const PICKUP_RANGE = 60
+export const INVENTORY_SLOTS = 8
+export const PLAYER_RESPAWN_S = 3
+export const JINCHUANGYAO_HEAL = 100
+export const LEVELUP_HP_GAIN = 20
+export const LEVELUP_ATK_GAIN = 3
+export const SLOW_FACTOR = 0.5
+
+// 校验与限流
+export const NICKNAME_MAX = 12
+export const CHAT_MAX_LEN = 100
+export const CHAT_COOLDOWN_S = 2
+// 客户端 60Hz 采样即 60 条/秒，留 50% 余量。
+// Spec 第 10 节原写 40，那个数会把正常玩家判成超限，此处修正。
+export const MAX_INPUTS_PER_SEC = 90
+
+// 断线重连
+export const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 16000]
+
+/** 升到下一级需要的经验 */
+export function expToNext(level: number): number {
+  return 100 * level
+}
