@@ -1,0 +1,39 @@
+import Phaser from 'phaser'
+import { VIEW_H, VIEW_W } from '../shared/constants'
+import { validNickname } from '../shared/protocol'
+import { isClassId } from '../shared/classes'
+import type { ClassId } from '../shared/types'
+import { GameScene } from './scenes/GameScene'
+
+const form = document.getElementById('join') as HTMLFormElement
+const nickInput = document.getElementById('nickname') as HTMLInputElement
+const errorEl = document.getElementById('join-error') as HTMLParagraphElement
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault()
+  const nickname = nickInput.value.trim()
+  if (!validNickname(nickname)) {
+    errorEl.textContent = '昵称须为 1~12 位中文、字母、数字或下划线'
+    return
+  }
+  const cls = String(new FormData(form).get('cls') ?? '')
+  if (!isClassId(cls)) {
+    errorEl.textContent = '请选择职业'
+    return
+  }
+  form.hidden = true
+  start(nickname, cls)
+})
+
+function start(nickname: string, cls: ClassId): void {
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game',
+    width: VIEW_W,
+    height: VIEW_H,
+    backgroundColor: '#232838',
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    scene: [],
+  })
+  game.scene.add('game', GameScene, true, { nickname, cls })
+}

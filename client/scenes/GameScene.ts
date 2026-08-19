@@ -1,0 +1,216 @@
+import Phaser from 'phaser'
+import { CLASSES } from '../../shared/classes'
+import {
+  INPUT_SEND_MS, INTERP_DELAY_MS, PLAYER_H, PLAYER_W, SIM_DT, VIEW_H,
+} from '../../shared/constants'
+import { BAJUN_EAST } from '../../shared/map'
+import type { PlayerNet, SelfNet, ServerMsg } from '../../shared/protocol'
+import type { ClassId, Input, PlayerState } from '../../shared/types'
+import { Keys } from '../input/Keys'
+import { Connection, serverUrl } from '../net/Connection'
+import { Interpolator } from '../net/Interpolator'
+import { Reconciler } from '../net/Reconciler'
+import { drawHpBar, drawPlatforms, makeBody, makeHpBar, makeLabel } from '../render/Sprites'
+
+interface SceneData {
+  nickname: string
+  cls: ClassId
+}
+
+interface RemoteView {
+  body: Phaser.GameObjects.Rectangle
+  label: Phaser.GameObjects.Text
+  bar: Phaser.GameObjects.Graphics
+}
+
+const SMOOTH_MS = 100
+const DRIFT_SNAP_PX = 2
+
+export class GameScene extends Phaser.Scene {
+  private nickname = ''
+  private cls: ClassId = 'jianshi'
+  private myId = ''
+
+  private keys = new Keys()
+  private conn!: Connection
+  private recon = new Reconciler()
+  private interp = new Interpolator<PlayerNet>()
+
+  private acc = 0
+  private seq = 0
+  private outbox: Input[] = []
+  private lastSendAt = 0
+  /** true 表示本地状态尚未建立（首次进入或刚重连），下一个快照用来重建 */
+  private needsResync = true
+
+  private offsetX = 0
+  private offsetY = 0
+  private offsetLeftMs = 0
+
+  private myBody!: Phaser.GameObjects.Rectangle
+  private myLabel!: Phaser.GameObjects.Text
+  private myBar!: Phaser.GameObjects.Graphics
+  private remotes = new Map<string, RemoteView>()
+  private statusText!: Phaser.GameObjects.Text
+
+  constructor() {
+    super('game')
+  }
+
+  init(data: SceneData): void {
+    this.nickname = data.nickname
+    this.cls = data.cls
+  }
+
+  create(): void {
+    const map = BAJUN_EAST
+    this.cameras.main.setBounds(0, 0, map.width, map.height)
+    drawPlatforms(this, map)
+
+    this.myBody = makeBody(this, PLAYER_W, PLAYER_H, CLASSES[this.cls].tint)
+    this.myLabel = makeLabel(this, this.nickname)
+    this.myBar = makeHpBar(this, PLAYER_W)
+
+    this.statusText = this.add
+      .text(12, 12, '连接中…', { fontSize: '13px', color: '#8b90a0' })
+      .setScrollFactor(0)
+      .setDepth(100)
+
+    this.keys.attach()
+
+    this.conn = new Connection(serverUrl(), {
+      onWelcome: (m) => {
+        this.myId = m.playerId
+        localStorage.setItem('sg_token', m.token)
+        this.statusText.setText(`${CLASSES[this.cls].name} · ${this.nickname}`)
+      },
+      onSnapshot: (m) => this.applySnapshot(m),
+      onChat: () => {},   // Task 13 实现
+      onEvent: () => {},  // Task 10/12 实现
+      onError: (m) => this.statusText.setText(`错误：${m.message}`),
+      onClose: () => this.statusText.setText('连接断开，请刷新页面'),
+    })
+
+    const token = localStorage.getItem('sg_token') ?? undefined
+    this.conn.open({ nickname: this.nickname, cls: this.cls, token })
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.keys.detach()
+      this.conn.close()
+    })
+  }
+
+  private applySnapshot(m: Extract<ServerMsg, { t: 'snapshot' }>): void {
+    const mine = m.players.find((p) => p.id === this.myId)
+    if (!mine) return
+
+    if (this.needsResync) {
+      this.recon.init(this.netToState(mine, m.self))
+      this.needsResync = false
+    } else {
+      const prevX = this.recon.local.x
+      const prevY = this.recon.local.y
+      const drift = this.recon.reconcile(mine, m.self, m.ackSeq, BAJUN_EAST)
+      if (drift > DRIFT_SNAP_PX) {
+        // 大幅纠偏：视觉位置先留在原处，再用 100ms 平滑追上，避免可见瞬移
+        this.offsetX = prevX - this.recon.local.x
+        this.offsetY = prevY - this.recon.local.y
+        this.offsetLeftMs = SMOOTH_MS
+      }
+    }
+
+    this.interp.push(performance.now(), m.players.filter((p) => p.id !== this.myId))
+  }
+
+  private netToState(net: PlayerNet, self: SelfNet): PlayerState {
+    return {
+      id: net.id, nickname: net.nickname, cls: net.cls,
+      x: net.x, y: net.y, vx: net.vx, vy: net.vy,
+      facing: net.facing, onGround: false,
+      hp: net.hp, maxHp: net.maxHp, atk: CLASSES[net.cls].atk,
+      level: net.level, exp: self.exp, wuzhu: self.wuzhu,
+      hasSkill: self.hasSkill, inventory: self.inventory,
+      attackCd: self.attackCd, skillCd: self.skillCd,
+      stun: net.stun, slow: net.slow, castRemain: self.castRemain,
+      respawn: 0, dead: net.dead, anim: net.anim,
+    }
+  }
+
+  update(time: number, delta: number): void {
+    if (this.needsResync) return
+
+    // 固定步长采样：与服务器的 SIM_DT 逐位一致，是预测能收敛的前提
+    this.acc += delta / 1000
+    let guard = 0
+    while (this.acc >= SIM_DT && guard < 8) {
+      const input: Input = { seq: this.seq++, ...this.keys.sample() }
+      this.recon.predict(input, BAJUN_EAST)
+      this.outbox.push(input)
+      this.acc -= SIM_DT
+      guard++
+    }
+    if (guard >= 8) this.acc = 0 // 页面切走后回来，丢弃积压而不是暴冲
+
+    if (time - this.lastSendAt >= INPUT_SEND_MS && this.outbox.length > 0) {
+      this.conn.send({ t: 'input', inputs: this.outbox })
+      this.outbox = []
+      this.lastSendAt = time
+    }
+
+    this.keys.clearPresses()
+    this.renderSelf(delta)
+    this.renderRemotes()
+  }
+
+  private renderSelf(delta: number): void {
+    const p = this.recon.local
+    if (this.offsetLeftMs > 0) {
+      this.offsetLeftMs = Math.max(0, this.offsetLeftMs - delta)
+      const k = this.offsetLeftMs / SMOOTH_MS
+      this.offsetX *= k
+      this.offsetY *= k
+    } else {
+      this.offsetX = 0
+      this.offsetY = 0
+    }
+
+    const x = p.x + this.offsetX
+    const y = p.y + this.offsetY
+    this.myBody.setPosition(x, y)
+    this.myLabel.setPosition(x + PLAYER_W / 2, y - 8)
+    drawHpBar(this.myBar, x, y - 6, p.hp / p.maxHp)
+    this.cameras.main.centerOn(x + PLAYER_W / 2, VIEW_H / 2)
+  }
+
+  private renderRemotes(): PlayerNet[] {
+    const items = this.interp.sample(performance.now() - INTERP_DELAY_MS)
+    const seen = new Set<string>()
+
+    for (const net of items) {
+      seen.add(net.id)
+      let view = this.remotes.get(net.id)
+      if (!view) {
+        view = {
+          body: makeBody(this, PLAYER_W, PLAYER_H, CLASSES[net.cls].tint),
+          label: makeLabel(this, net.nickname),
+          bar: makeHpBar(this, PLAYER_W),
+        }
+        this.remotes.set(net.id, view)
+      }
+      view.body.setPosition(net.x, net.y)
+      view.body.setAlpha(net.dead ? 0.3 : 1)
+      view.label.setPosition(net.x + PLAYER_W / 2, net.y - 8)
+      drawHpBar(view.bar, net.x, net.y - 6, net.hp / net.maxHp)
+    }
+
+    for (const [id, view] of this.remotes) {
+      if (seen.has(id)) continue
+      view.body.destroy()
+      view.label.destroy()
+      view.bar.destroy()
+      this.remotes.delete(id)
+    }
+
+    return items
+  }
+}
