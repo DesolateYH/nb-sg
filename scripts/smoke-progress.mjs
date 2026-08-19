@@ -6,7 +6,7 @@ import { CLASSES } from '../shared/classes.ts'
 import { MOBS } from '../shared/mobs.ts'
 import { LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN, expToNext } from '../shared/constants.ts'
 
-const h = await startServer(0)
+const h = await startServer(0, ':memory:')
 const room = h.room
 
 const ws = new WebSocket(`ws://127.0.0.1:${h.port}`)

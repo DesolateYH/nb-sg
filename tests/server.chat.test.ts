@@ -46,7 +46,7 @@ async function joined(port: number, nickname: string): Promise<WebSocket> {
 
 describe('聊天', () => {
   it('一个人发言，所有人都收得到，且带发言者昵称', async () => {
-    handle = await startServer(0)
+    handle = await startServer(0, ':memory:')
     const a = await joined(handle.port, '甲')
     const b = await joined(handle.port, '乙')
 
@@ -59,7 +59,7 @@ describe('聊天', () => {
   })
 
   it('超长文本被截断到上限', async () => {
-    handle = await startServer(0)
+    handle = await startServer(0, ':memory:')
     const a = await joined(handle.port, '甲')
     a.send(JSON.stringify({ t: 'chat', text: '啊'.repeat(300) }))
     const got = await waitFor(a, 'chat')
@@ -67,7 +67,7 @@ describe('聊天', () => {
   })
 
   it('2 秒内连发第二条被丢弃', async () => {
-    handle = await startServer(0)
+    handle = await startServer(0, ':memory:')
     const a = await joined(handle.port, '甲')
     const seen: string[] = []
     a.on('message', (d) => {
@@ -83,7 +83,7 @@ describe('聊天', () => {
   })
 
   it('冷却过后可以再发', async () => {
-    handle = await startServer(0)
+    handle = await startServer(0, ':memory:')
     const a = await joined(handle.port, '甲')
     a.send(JSON.stringify({ t: 'chat', text: '第一条' }))
     await waitFor(a, 'chat')

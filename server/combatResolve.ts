@@ -35,6 +35,7 @@ export function grantExp(room: Room, playerId: string, amount: number): void {
     p.hp = p.maxHp
     room.events.push({ type: 'levelup', playerId: p.id, level: p.level })
   }
+  room.markDirty(p.id)
 }
 
 export function killMob(

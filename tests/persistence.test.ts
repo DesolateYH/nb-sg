@@ -1,0 +1,73 @@
+import { describe, it, expect, afterEach } from 'vitest'
+import { Store, type SavedProfile } from '../server/persistence'
+
+let store: Store | null = null
+
+afterEach(() => {
+  store?.close()
+  store = null
+})
+
+const PROFILE: SavedProfile = {
+  nickname: '赵子龙',
+  cls: 'jianshi',
+  level: 3,
+  exp: 120,
+  hp: 88,
+  hasSkill: true,
+  wuzhu: 456,
+  inventory: [
+    { itemId: 'jinchuangyao', count: 2 },
+    { itemId: 'dongwupi', count: 7 },
+  ],
+}
+
+describe('Store', () => {
+  it('读一个不存在的 token 返回 null', () => {
+    store = new Store(':memory:')
+    expect(store.load('没见过的token')).toBeNull()
+  })
+
+  it('写入后能原样读回', () => {
+    store = new Store(':memory:')
+    store.save('tok-1', PROFILE)
+    expect(store.load('tok-1')).toEqual(PROFILE)
+  })
+
+  it('同一 token 二次写入是覆盖而非新增', () => {
+    store = new Store(':memory:')
+    store.save('tok-1', PROFILE)
+    store.save('tok-1', { ...PROFILE, level: 9, wuzhu: 1 })
+    const got = store.load('tok-1')!
+    expect(got.level).toBe(9)
+    expect(got.wuzhu).toBe(1)
+  })
+
+  it('不同 token 互不干扰', () => {
+    store = new Store(':memory:')
+    store.save('a', PROFILE)
+    store.save('b', { ...PROFILE, nickname: '张翼德', cls: 'haojie' })
+    expect(store.load('a')!.nickname).toBe('赵子龙')
+    expect(store.load('b')!.cls).toBe('haojie')
+  })
+
+  it('背包为空也能正确往返', () => {
+    store = new Store(':memory:')
+    store.save('e', { ...PROFILE, inventory: [] })
+    expect(store.load('e')!.inventory).toEqual([])
+  })
+
+  it('库里的 inventory 字段损坏时按空背包处理，不抛异常', () => {
+    store = new Store(':memory:')
+    store.save('bad', PROFILE)
+    store.rawSetInventoryForTest('bad', '{不是合法JSON')
+    expect(store.load('bad')!.inventory).toEqual([])
+  })
+
+  it('库里的职业字段非法时返回 null，而不是造出一个坏角色', () => {
+    store = new Store(':memory:')
+    store.save('bad2', PROFILE)
+    store.rawSetClassForTest('bad2', 'youxia')
+    expect(store.load('bad2')).toBeNull()
+  })
+})

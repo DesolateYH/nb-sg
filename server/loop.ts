@@ -1,6 +1,7 @@
 import { CLASSES, castTimeOf } from '../shared/classes'
 import {
-  MAX_INPUTS_PER_SEC, PLAYER_H, PLAYER_W, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
+  MAX_INPUTS_PER_SEC, PLAYER_H, PLAYER_W, SIM_DT, SUBSTEPS_PER_TICK,
+  TICK_DT, TICK_RATE, expToNext,
 } from '../shared/constants'
 import { stepMob, stepPlayer } from '../shared/sim'
 import type { DropNet, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg } from '../shared/protocol'
@@ -89,6 +90,14 @@ function projNet(pr: ProjectileState): ProjNet {
   }
 }
 
+const SAVE_EVERY_TICKS = 10 * TICK_RATE // 每 10 秒批量落盘一次
+
+function flushDirty(room: Room): void {
+  if (room.tick % SAVE_EVERY_TICKS !== 0) return
+  for (const id of room.dirty) room.flushPlayer(id)
+  room.dirty.clear()
+}
+
 function expireDrops(room: Room): void {
   for (const d of [...room.drops.values()]) {
     d.ttl -= TICK_DT
@@ -162,4 +171,6 @@ export function runTick(room: Room): void {
   // handlePickup / handleUseItem 跑在两个 tick 之间，它们 push 的
   // learn / notice 会在广播前就被抹掉。
   room.events = []
+
+  flushDirty(room)
 }

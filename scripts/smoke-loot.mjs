@@ -6,7 +6,7 @@ import { CLASSES } from '../shared/classes.ts'
 import { ITEMS } from '../shared/items.ts'
 import { DROP_TTL_S, PICKUP_RANGE } from '../shared/constants.ts'
 
-const h = await startServer(0)
+const h = await startServer(0, ':memory:')
 const room = h.room
 
 const ws = new WebSocket(`ws://127.0.0.1:${h.port}`)

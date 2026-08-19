@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import {
-  CHAT_COOLDOWN_S, JINCHUANGYAO_HEAL, MAX_INPUTS_PER_SEC,
-  PICKUP_RANGE, PLAYER_H, PLAYER_W, TICK_RATE,
+  CHAT_COOLDOWN_S, JINCHUANGYAO_HEAL, LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN,
+  MAX_INPUTS_PER_SEC, PICKUP_RANGE, PLAYER_H, PLAYER_W, TICK_RATE,
 } from '../shared/constants'
 import { CLASSES, classOfManual } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
@@ -27,6 +27,7 @@ export function handlePickup(room: Room, playerId: string, dropId: string): void
     p.hasSkill = true
     room.drops.delete(dropId)
     room.events.push({ type: 'learn', playerId: p.id, skillName: CLASSES[p.cls].skillName })
+    room.markDirty(p.id)
     return
   }
 
@@ -35,6 +36,7 @@ export function handlePickup(room: Room, playerId: string, dropId: string): void
     return
   }
   room.drops.delete(dropId)
+  room.markDirty(p.id)
 
   if (ITEMS[d.itemId].kind === 'manual' && classOfManual(d.itemId) !== p.cls) {
     room.events.push({
@@ -66,6 +68,7 @@ export function handleUseItem(room: Room, playerId: string, slot: number): void 
     type: 'heal', targetId: p.id,
     amount: p.hp - before, x: p.x, y: p.y,
   })
+  room.markDirty(p.id)
 }
 
 export function attachConnection(room: Room, ws: WebSocket): void {
@@ -93,9 +96,24 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         reject('ROOM_FULL', '房间已满，最多 20 人')
         return
       }
-      const id = randomUUID()
       const token = msg.token ?? randomUUID()
-      const p = newPlayer(id, msg.nickname, msg.cls, room.map)
+      const saved = msg.token && room.store ? room.store.load(msg.token) : null
+
+      // 快照里的 id 每次连接重新生成；token 是凭据，绝不进快照
+      const id = randomUUID()
+      const p = newPlayer(id, msg.nickname, saved?.cls ?? msg.cls, room.map)
+      if (saved) {
+        p.level = saved.level
+        p.exp = saved.exp
+        p.maxHp = CLASSES[p.cls].maxHp + (saved.level - 1) * LEVELUP_HP_GAIN
+        p.atk = CLASSES[p.cls].atk + (saved.level - 1) * LEVELUP_ATK_GAIN
+        p.hp = Math.min(saved.hp, p.maxHp)
+        p.hasSkill = saved.hasSkill
+        p.wuzhu = saved.wuzhu
+        p.inventory = saved.inventory
+        if (p.hp <= 0) p.hp = p.maxHp
+      }
+
       room.addPlayer(p, {
         id, token, send,
         inputQueue: [],
@@ -109,6 +127,13 @@ export function attachConnection(room: Room, ws: WebSocket): void {
       })
       playerId = id
       send({ t: 'welcome', playerId: id, token, mapId: room.map.id, tickRate: TICK_RATE })
+
+      if (saved && saved.cls !== msg.cls) {
+        room.events.push({
+          type: 'notice', playerId: id,
+          text: `已恢复原有角色：${CLASSES[saved.cls].name}`,
+        })
+      }
       return
     }
 

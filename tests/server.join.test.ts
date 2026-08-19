@@ -76,7 +76,7 @@ function inputBatch(startSeq: number, n: number, over: Record<string, boolean> =
 
 describe('服务器握手', () => {
   it('合法 join 返回 welcome 并带回 token', async () => {
-    handle = await startServer(0)
+    handle = await startServer(0, ':memory:')
     const ws = await connect(handle.port)
     ws.send(joinMsg('赵子龙'))
     const msg = await nextMsg(ws, 'welcome')
@@ -90,7 +90,7 @@ describe('服务器握手', () => {
   })
 
   it('非法昵称被拒绝并断连', async () => {
-    handle = await startServer(0)
+    handle = await startServer(0, ':memory:')
     const ws = await connect(handle.port)
     ws.send(JSON.stringify({ t: 'join', nickname: '<script>', cls: 'jianshi' }))
     const msg = await nextMsg(ws, 'error')
@@ -99,7 +99,7 @@ describe('服务器握手', () => {
   })
 
   it('房间满员时拒绝新连接', async () => {
-    handle = await startServer(0)
+    handle = await startServer(0, ':memory:')
     for (let i = 0; i < ROOM_CAPACITY; i++) {
       const p = newPlayer(`bot${i}`, `机器人${i}`, 'jianshi', handle.room.map)
       handle.room.addPlayer(p, {
@@ -115,7 +115,7 @@ describe('服务器握手', () => {
   })
 
   it('未先 join 就发 input 会被断连', async () => {
-    handle = await startServer(0)
+    handle = await startServer(0, ':memory:')
     const ws = await connect(handle.port)
     const closed = new Promise<void>((res) => ws.once('close', () => res()))
     ws.send(inputBatch(0, 3))
@@ -126,7 +126,7 @@ describe('服务器握手', () => {
 
 describe('权威循环', () => {
   it('应用输入后玩家向右移动，ackSeq 推进', async () => {
-    handle = await startServer(0)
+    handle = await startServer(0, ':memory:')
     const ws = await connect(handle.port)
     ws.send(joinMsg('赵子龙'))
     const welcome = await nextMsg(ws, 'welcome')
@@ -148,7 +148,7 @@ describe('权威循环', () => {
   })
 
   it('重复 seq 被去重，不会二次生效', async () => {
-    handle = await startServer(0)
+    handle = await startServer(0, ':memory:')
     const ws = await connect(handle.port)
     ws.send(joinMsg('甲'))
     await nextMsg(ws, 'welcome')
@@ -162,7 +162,7 @@ describe('权威循环', () => {
   })
 
   it('两个玩家能在彼此的快照里看到对方', async () => {
-    handle = await startServer(0)
+    handle = await startServer(0, ':memory:')
     const a = await connect(handle.port)
     a.send(joinMsg('甲'))
     await nextMsg(a, 'welcome')
@@ -179,7 +179,7 @@ describe('权威循环', () => {
   })
 
   it('断开连接后玩家从房间移除', async () => {
-    handle = await startServer(0)
+    handle = await startServer(0, ':memory:')
     const ws = await connect(handle.port)
     ws.send(joinMsg('甲'))
     await nextMsg(ws, 'welcome')

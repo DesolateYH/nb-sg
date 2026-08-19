@@ -5,7 +5,7 @@ import WebSocket from 'ws'
 import { CLASSES } from '../shared/classes.ts'
 import { MOBS } from '../shared/mobs.ts'
 
-const h = await startServer(0)
+const h = await startServer(0, ':memory:')
 const room = h.room
 
 function client(nickname, cls) {

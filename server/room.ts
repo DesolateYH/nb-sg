@@ -5,6 +5,7 @@ import type { GameEvent, ServerMsg } from '../shared/protocol'
 import type {
   ClassId, DropState, Input, MobState, PlayerState, ProjectileState,
 } from '../shared/types'
+import type { Store } from './persistence'
 
 export interface ClientCtx {
   id: string
@@ -69,6 +70,10 @@ export class Room {
   /** 本 tick 产生的事件，广播后清空 */
   events: GameEvent[] = []
 
+  store: Store | null = null
+  /** 存档内容有变化、等待落盘的玩家 */
+  dirty = new Set<string>()
+
   private projSeq = 0
   private dropSeq = 0
 
@@ -91,9 +96,30 @@ export class Room {
     this.clients.set(p.id, ctx)
   }
 
+  markDirty(playerId: string): void {
+    this.dirty.add(playerId)
+  }
+
   removePlayer(id: string): void {
+    this.flushPlayer(id)
     this.players.delete(id)
     this.clients.delete(id)
+    this.dirty.delete(id)
+  }
+
+  flushPlayer(id: string): void {
+    const p = this.players.get(id)
+    const c = this.clients.get(id)
+    if (!p || !c || !this.store) return
+    try {
+      this.store.save(c.token, {
+        nickname: p.nickname, cls: p.cls, level: p.level, exp: p.exp,
+        hp: p.hp, hasSkill: p.hasSkill, wuzhu: p.wuzhu, inventory: p.inventory,
+      })
+    } catch (err) {
+      // 写盘失败不中断游戏，内存状态保留，下个周期重试
+      console.error('存档写入失败', err)
+    }
   }
 
   broadcast(msg: ServerMsg): void {

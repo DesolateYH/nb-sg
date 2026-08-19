@@ -3,7 +3,7 @@
 import { startServer } from '../server/index.ts'
 import WebSocket from 'ws'
 
-const h = await startServer(0)
+const h = await startServer(0, ':memory:')
 const base = `http://127.0.0.1:${h.port}`
 
 // 1. HTTP 托管
