@@ -1,10 +1,10 @@
 import { CLASSES, castTimeOf } from '../shared/classes'
 import {
-  MAX_INPUTS_PER_SEC, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
+  MAX_INPUTS_PER_SEC, PLAYER_H, PLAYER_W, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
 } from '../shared/constants'
-import { stepPlayer } from '../shared/sim'
-import type { PlayerNet, SelfNet, ServerMsg } from '../shared/protocol'
-import type { Input, PlayerState } from '../shared/types'
+import { stepMob, stepPlayer } from '../shared/sim'
+import type { MobNet, PlayerNet, SelfNet, ServerMsg } from '../shared/protocol'
+import type { Input, MobState, PlayerState } from '../shared/types'
 import type { ClientCtx, Room } from './room'
 
 const IDLE_INPUT: Input = {
@@ -39,6 +39,41 @@ function applyInputs(room: Room): void {
       stepPlayer(p, input, SIM_DT, room.map, cfg.speed, cfg.attackCd, cfg.skillCd, cast)
       // Task 10 起在这里消费 stepPlayer 返回的 SimAction，生成命中盒
     }
+  }
+}
+
+/** 取水平方向最近的活着的玩家 */
+function nearestPlayer(room: Room, m: MobState): { x: number; y: number } | null {
+  let best: { x: number; y: number } | null = null
+  let bestD = Infinity
+  for (const p of room.players.values()) {
+    if (p.dead) continue
+    const d = Math.abs(p.x + PLAYER_W / 2 - m.x)
+    if (d < bestD) {
+      bestD = d
+      best = { x: p.x + PLAYER_W / 2, y: p.y + PLAYER_H / 2 }
+    }
+  }
+  return best
+}
+
+function stepMobs(room: Room): void {
+  for (const m of room.mobs.values()) {
+    const target = nearestPlayer(room, m)
+    for (let i = 0; i < SUBSTEPS_PER_TICK; i++) {
+      stepMob(m, SIM_DT, room.map, target)
+      // Task 10 起在这里消费返回的 MobAction，结算怪对玩家的伤害
+    }
+  }
+}
+
+function mobNet(m: MobState): MobNet {
+  return {
+    id: m.id, type: m.type,
+    x: Math.round(m.x * 100) / 100,
+    y: Math.round(m.y * 100) / 100,
+    facing: m.facing, hp: m.hp, maxHp: m.maxHp,
+    anim: m.anim, dead: m.dead,
   }
 }
 
@@ -79,7 +114,7 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     ackSeq: c.lastAckSeq,
     self,
     players: [...room.players.values()].map(playerNet),
-    mobs: [],        // Task 9 填充
+    mobs: [...room.mobs.values()].map(mobNet),
     drops: [],       // Task 14 填充
     projectiles: [], // Task 11 填充
   }
@@ -90,6 +125,7 @@ export function runTick(room: Room): void {
   room.events = []
   refillBudgets(room)
   applyInputs(room)
+  stepMobs(room)
 
   for (const [id, c] of room.clients) {
     if (!room.players.has(id)) continue

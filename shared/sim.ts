@@ -1,9 +1,10 @@
 import {
   GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED,
-  PLAYER_W, PLAYER_H, SLOW_FACTOR,
+  MOB_W, MOB_H, PLAYER_W, PLAYER_H, SLOW_FACTOR,
 } from './constants'
 import type { MapDef, Platform } from './map'
-import type { Input, PlayerState, SimAction } from './types'
+import { MOBS } from './mobs'
+import type { Input, MobState, PlayerState, SimAction } from './types'
 
 /** 秒计定时器递减，不会变负 */
 function tickDown(v: number, dt: number): number {
@@ -146,4 +147,85 @@ export function stepPlayer(
 
 export function clonePlayer(p: PlayerState): PlayerState {
   return { ...p, inventory: p.inventory.map((s) => ({ ...s })) }
+}
+
+export type MobAction = { type: 'attack' }
+
+/**
+ * 怪物一个模拟子步。极简 AI：
+ * 巡逻区间内来回走 → 玩家进 senseRange 就追 → 进 attackRange 就按 CD 出手。
+ * 与 stepPlayer 一样是纯函数，不碰随机与时钟。
+ */
+export function stepMob(
+  m: MobState,
+  dt: number,
+  map: MapDef,
+  target: { x: number; y: number } | null,
+): MobAction[] {
+  const actions: MobAction[] = []
+  const cfg = MOBS[m.type]
+
+  m.attackCd = tickDown(m.attackCd, dt)
+  m.stun = tickDown(m.stun, dt)
+  m.slow = tickDown(m.slow, dt)
+
+  if (m.dead) {
+    m.respawn = tickDown(m.respawn, dt)
+    m.vx = 0
+    m.vy = 0
+    m.anim = 'dead'
+    if (m.respawn === 0) {
+      m.dead = false
+      m.hp = m.maxHp
+      m.x = m.spawnX
+      m.y = m.spawnY
+      m.facing = 1
+      m.lastHitBy = null
+      m.anim = 'idle'
+    }
+    return actions
+  }
+
+  if (m.stun > 0) {
+    m.vx = 0
+    m.vy = Math.min(m.vy + GRAVITY * dt, MAX_FALL_SPEED)
+    m.onGround = moveAndCollide(m, MOB_W, MOB_H, dt, map)
+    return actions
+  }
+
+  const speed = cfg.speed * (m.slow > 0 ? SLOW_FACTOR : 1)
+  const dx = target ? target.x - m.x : 0
+  const chasing = target !== null && Math.abs(dx) <= cfg.senseRange
+
+  if (chasing) {
+    if (Math.abs(dx) <= cfg.attackRange) {
+      m.vx = 0
+      m.anim = 'idle'
+      if (m.attackCd === 0) {
+        m.attackCd = cfg.attackCd
+        m.anim = 'attack'
+        actions.push({ type: 'attack' })
+      }
+    } else {
+      const dir = dx > 0 ? 1 : -1
+      m.vx = dir * speed
+      m.facing = dir
+      m.anim = 'run'
+    }
+  } else {
+    if (m.x <= m.patrolMin) m.facing = 1
+    else if (m.x >= m.patrolMax) m.facing = -1
+    m.vx = m.facing * speed * 0.6
+    m.anim = 'run'
+  }
+
+  m.vy = Math.min(m.vy + GRAVITY * dt, MAX_FALL_SPEED)
+  m.onGround = moveAndCollide(m, MOB_W, MOB_H, dt, map)
+
+  if (!chasing) {
+    if (m.x < m.patrolMin) { m.x = m.patrolMin; m.facing = 1 }
+    if (m.x > m.patrolMax) { m.x = m.patrolMax; m.facing = -1 }
+  }
+
+  return actions
 }

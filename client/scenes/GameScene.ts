@@ -1,10 +1,11 @@
 import Phaser from 'phaser'
 import { CLASSES } from '../../shared/classes'
 import {
-  INPUT_SEND_MS, INTERP_DELAY_MS, PLAYER_H, PLAYER_W, SIM_DT, VIEW_H,
+  INPUT_SEND_MS, INTERP_DELAY_MS, MOB_H, MOB_W, PLAYER_H, PLAYER_W, SIM_DT, VIEW_H,
 } from '../../shared/constants'
 import { BAJUN_EAST } from '../../shared/map'
-import type { PlayerNet, SelfNet, ServerMsg } from '../../shared/protocol'
+import { MOBS } from '../../shared/mobs'
+import type { MobNet, PlayerNet, SelfNet, ServerMsg } from '../../shared/protocol'
 import type { ClassId, Input, PlayerState } from '../../shared/types'
 import { Keys } from '../input/Keys'
 import { Connection, serverUrl } from '../net/Connection'
@@ -51,6 +52,8 @@ export class GameScene extends Phaser.Scene {
   private myLabel!: Phaser.GameObjects.Text
   private myBar!: Phaser.GameObjects.Graphics
   private remotes = new Map<string, RemoteView>()
+  private mobInterp = new Interpolator<MobNet>()
+  private mobViews = new Map<string, RemoteView>()
   private statusText!: Phaser.GameObjects.Text
 
   constructor() {
@@ -120,6 +123,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.interp.push(performance.now(), m.players.filter((p) => p.id !== this.myId))
+    this.mobInterp.push(performance.now(), m.mobs)
   }
 
   private netToState(net: PlayerNet, self: SelfNet): PlayerState {
@@ -160,6 +164,7 @@ export class GameScene extends Phaser.Scene {
     this.keys.clearPresses()
     this.renderSelf(delta)
     this.renderRemotes()
+    this.renderMobs()
   }
 
   private renderSelf(delta: number): void {
@@ -212,5 +217,35 @@ export class GameScene extends Phaser.Scene {
     }
 
     return items
+  }
+
+  private renderMobs(): void {
+    const items = this.mobInterp.sample(performance.now() - INTERP_DELAY_MS)
+    const seen = new Set<string>()
+
+    for (const net of items) {
+      if (net.dead) continue
+      seen.add(net.id)
+      let view = this.mobViews.get(net.id)
+      if (!view) {
+        view = {
+          body: makeBody(this, MOB_W, MOB_H, 0xc4574a),
+          label: makeLabel(this, MOBS[net.type].name),
+          bar: makeHpBar(this, MOB_W),
+        }
+        this.mobViews.set(net.id, view)
+      }
+      view.body.setPosition(net.x, net.y)
+      view.label.setPosition(net.x + MOB_W / 2, net.y - 8)
+      drawHpBar(view.bar, net.x, net.y - 6, net.hp / net.maxHp)
+    }
+
+    for (const [id, view] of this.mobViews) {
+      if (seen.has(id)) continue
+      view.body.destroy()
+      view.label.destroy()
+      view.bar.destroy()
+      this.mobViews.delete(id)
+    }
   }
 }

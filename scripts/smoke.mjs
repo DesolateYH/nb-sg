@@ -58,6 +58,17 @@ console.log('A 的快照里看得到 B:', !!bSeenByA, '职业', bSeenByA?.cls, '
 console.log('A 收到快照数:', a.snaps.length, '(约 20Hz × 1.7s)')
 console.log('落地了:', meInA.y.toFixed(1), '| 动画:', meInA.anim)
 
+// 3. 怪物
+const mobsFirst = a.snaps[0].mobs
+const mobsLast = lastA.mobs
+console.log('---')
+console.log('怪物数:', mobsLast.length, '| 种类:', [...new Set(mobsLast.map((m) => m.type))].join(' '))
+const moved = mobsLast.filter((m, i) => Math.abs(m.x - mobsFirst[i].x) > 1).length
+console.log('在巡逻走动的怪:', moved, '/', mobsLast.length)
+const chaser = mobsLast.find((m) => m.id === 'm1')
+console.log('m1(竹叶青) 位置:', chaser.x.toFixed(1), '朝向:', chaser.facing,
+  '| A 在', meInA.x.toFixed(1), '→ 相距', Math.abs(chaser.x - meInA.x).toFixed(1), 'px（感知 200px）')
+
 a.ws.close()
 b.ws.close()
 await h.close()

@@ -7,6 +7,7 @@ import { TICK_DT } from '../shared/constants'
 import { runTick } from './loop'
 import { attachConnection } from './net'
 import { Room } from './room'
+import { spawnAllMobs } from './spawner'
 
 export interface ServerHandle {
   port: number
@@ -23,6 +24,7 @@ export async function startServer(port = 3000): Promise<ServerHandle> {
   const httpServer = http.createServer(app)
   const wss = new WebSocketServer({ server: httpServer })
   const room = new Room()
+  spawnAllMobs(room)
 
   wss.on('connection', (ws) => attachConnection(room, ws))
 
