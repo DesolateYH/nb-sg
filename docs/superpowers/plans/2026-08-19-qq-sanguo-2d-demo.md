@@ -6028,3 +6028,720 @@ git commit -m "feat: F2 背包面板与 D 键金创药"
 ```
 
 ---
+
+### Task 16: SQLite 存档与 token 身份
+
+**Files:**
+- Create: `server/persistence.ts`
+- Modify: `server/room.ts`（挂 store、脏标记）、`server/net.ts`（join 时读档、断开时写档）、`server/loop.ts`（每 10 秒批量写）、`server/index.ts`（开库、关库）
+- Test: `tests/persistence.test.ts`
+
+**Interfaces:**
+- Consumes: Task 14 的 `inventory.ts`
+- Produces:
+  - `server/persistence.ts`：`interface SavedProfile`、`class Store`（`load(token)`、`save(token, profile)`、`close()`）
+  - `server/room.ts`：`Room.store: Store | null`、`Room.dirty: Set<string>`、`Room.markDirty(playerId)`
+  - `server/index.ts`：`startServer(port?, dbPath?)`
+
+> **身份与安全边界。** `players.id` 存的是 token，token 是持有即身份的凭据，**绝不出现在任何广播里**。快照里的 `player.id` 是每次连接新生成的 UUID，只在本次会话内有效。两者必须分开，否则 token 会随快照发给房间里所有人。
+>
+> 这套机制不是账号系统：没有密码、没有鉴权，谁拿到 token 谁就是那个角色。Demo 范围内可接受，部署公网前必须替换。
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/persistence.test.ts`：
+
+```ts
+import { describe, it, expect, afterEach } from 'vitest'
+import { Store, type SavedProfile } from '../server/persistence'
+
+let store: Store | null = null
+
+afterEach(() => {
+  store?.close()
+  store = null
+})
+
+const PROFILE: SavedProfile = {
+  nickname: '赵子龙',
+  cls: 'jianshi',
+  level: 3,
+  exp: 120,
+  hp: 88,
+  hasSkill: true,
+  wuzhu: 456,
+  inventory: [
+    { itemId: 'jinchuangyao', count: 2 },
+    { itemId: 'dongwupi', count: 7 },
+  ],
+}
+
+describe('Store', () => {
+  it('读一个不存在的 token 返回 null', () => {
+    store = new Store(':memory:')
+    expect(store.load('没见过的token')).toBeNull()
+  })
+
+  it('写入后能原样读回', () => {
+    store = new Store(':memory:')
+    store.save('tok-1', PROFILE)
+    expect(store.load('tok-1')).toEqual(PROFILE)
+  })
+
+  it('同一 token 二次写入是覆盖而非新增', () => {
+    store = new Store(':memory:')
+    store.save('tok-1', PROFILE)
+    store.save('tok-1', { ...PROFILE, level: 9, wuzhu: 1 })
+    const got = store.load('tok-1')!
+    expect(got.level).toBe(9)
+    expect(got.wuzhu).toBe(1)
+  })
+
+  it('不同 token 互不干扰', () => {
+    store = new Store(':memory:')
+    store.save('a', PROFILE)
+    store.save('b', { ...PROFILE, nickname: '张翼德', cls: 'haojie' })
+    expect(store.load('a')!.nickname).toBe('赵子龙')
+    expect(store.load('b')!.cls).toBe('haojie')
+  })
+
+  it('背包为空也能正确往返', () => {
+    store = new Store(':memory:')
+    store.save('e', { ...PROFILE, inventory: [] })
+    expect(store.load('e')!.inventory).toEqual([])
+  })
+
+  it('库里的 inventory 字段损坏时按空背包处理，不抛异常', () => {
+    store = new Store(':memory:')
+    store.save('bad', PROFILE)
+    store.rawSetInventoryForTest('bad', '{不是合法JSON')
+    expect(store.load('bad')!.inventory).toEqual([])
+  })
+
+  it('库里的职业字段非法时返回 null，而不是造出一个坏角色', () => {
+    store = new Store(':memory:')
+    store.save('bad2', PROFILE)
+    store.rawSetClassForTest('bad2', 'youxia')
+    expect(store.load('bad2')).toBeNull()
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/persistence.test.ts`
+Expected: FAIL —— `Failed to resolve import "../server/persistence"`
+
+- [ ] **Step 3: 写 `server/persistence.ts`**
+
+```ts
+import Database from 'better-sqlite3'
+import { isClassId } from '../shared/classes'
+import { ITEMS } from '../shared/items'
+import type { ClassId, InventorySlot, ItemId } from '../shared/types'
+
+export interface SavedProfile {
+  nickname: string
+  cls: ClassId
+  level: number
+  exp: number
+  hp: number
+  hasSkill: boolean
+  wuzhu: number
+  inventory: InventorySlot[]
+}
+
+interface Row {
+  nickname: string
+  class: string
+  level: number
+  exp: number
+  hp: number
+  has_skill: number
+  wuzhu: number
+  inventory: string
+}
+
+/** 库里读出来的 JSON 也当外部输入校验：损坏就退化成空背包，不让坏数据进游戏 */
+function parseInventory(raw: string): InventorySlot[] {
+  let v: unknown
+  try {
+    v = JSON.parse(raw)
+  } catch {
+    return []
+  }
+  if (!Array.isArray(v)) return []
+  const out: InventorySlot[] = []
+  for (const item of v) {
+    if (typeof item !== 'object' || item === null) continue
+    const o = item as Record<string, unknown>
+    if (typeof o.itemId !== 'string' || !(o.itemId in ITEMS)) continue
+    if (!Number.isInteger(o.count) || (o.count as number) <= 0) continue
+    out.push({ itemId: o.itemId as ItemId, count: o.count as number })
+  }
+  return out
+}
+
+export class Store {
+  private db: Database.Database
+  private selectStmt: Database.Statement
+  private upsertStmt: Database.Statement
+
+  constructor(path: string) {
+    this.db = new Database(path)
+    this.db.pragma('journal_mode = WAL')
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS players (
+        id          TEXT PRIMARY KEY,
+        nickname    TEXT NOT NULL,
+        class       TEXT NOT NULL,
+        level       INTEGER NOT NULL DEFAULT 1,
+        exp         INTEGER NOT NULL DEFAULT 0,
+        hp          INTEGER NOT NULL,
+        has_skill   INTEGER NOT NULL DEFAULT 0,
+        wuzhu       INTEGER NOT NULL DEFAULT 0,
+        inventory   TEXT NOT NULL DEFAULT '[]',
+        updated_at  INTEGER NOT NULL
+      );
+    `)
+
+    // 全部走 prepared statement，不拼接 SQL
+    this.selectStmt = this.db.prepare(
+      'SELECT nickname, class, level, exp, hp, has_skill, wuzhu, inventory FROM players WHERE id = ?',
+    )
+    this.upsertStmt = this.db.prepare(`
+      INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, updated_at)
+      VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @updatedAt)
+      ON CONFLICT(id) DO UPDATE SET
+        nickname = excluded.nickname,
+        class = excluded.class,
+        level = excluded.level,
+        exp = excluded.exp,
+        hp = excluded.hp,
+        has_skill = excluded.has_skill,
+        wuzhu = excluded.wuzhu,
+        inventory = excluded.inventory,
+        updated_at = excluded.updated_at
+    `)
+  }
+
+  load(token: string): SavedProfile | null {
+    const row = this.selectStmt.get(token) as Row | undefined
+    if (!row) return null
+    if (!isClassId(row.class)) return null
+    return {
+      nickname: row.nickname,
+      cls: row.class,
+      level: row.level,
+      exp: row.exp,
+      hp: row.hp,
+      hasSkill: row.has_skill === 1,
+      wuzhu: row.wuzhu,
+      inventory: parseInventory(row.inventory),
+    }
+  }
+
+  save(token: string, p: SavedProfile): void {
+    this.upsertStmt.run({
+      id: token,
+      nickname: p.nickname,
+      cls: p.cls,
+      level: p.level,
+      exp: p.exp,
+      hp: p.hp,
+      hasSkill: p.hasSkill ? 1 : 0,
+      wuzhu: p.wuzhu,
+      inventory: JSON.stringify(p.inventory),
+      updatedAt: Date.now(),
+    })
+  }
+
+  close(): void {
+    this.db.close()
+  }
+
+  /** 仅供测试构造损坏数据 */
+  rawSetInventoryForTest(token: string, raw: string): void {
+    this.db.prepare('UPDATE players SET inventory = ? WHERE id = ?').run(raw, token)
+  }
+
+  /** 仅供测试构造损坏数据 */
+  rawSetClassForTest(token: string, cls: string): void {
+    this.db.prepare('UPDATE players SET class = ? WHERE id = ?').run(cls, token)
+  }
+}
+```
+
+- [ ] **Step 4: 给 Room 挂 store 与脏标记**
+
+`server/room.ts` 里 `class Room` 补：
+
+```ts
+  store: Store | null = null
+  dirty = new Set<string>()
+
+  markDirty(playerId: string): void {
+    this.dirty.add(playerId)
+  }
+```
+
+import 补 `import type { Store } from './persistence'`。
+
+`removePlayer` 改成先落盘再删：
+
+```ts
+  removePlayer(id: string): void {
+    this.flushPlayer(id)
+    this.players.delete(id)
+    this.clients.delete(id)
+    this.dirty.delete(id)
+  }
+
+  flushPlayer(id: string): void {
+    const p = this.players.get(id)
+    const c = this.clients.get(id)
+    if (!p || !c || !this.store) return
+    try {
+      this.store.save(c.token, {
+        nickname: p.nickname, cls: p.cls, level: p.level, exp: p.exp,
+        hp: p.hp, hasSkill: p.hasSkill, wuzhu: p.wuzhu, inventory: p.inventory,
+      })
+    } catch (err) {
+      // 写盘失败不中断游戏，内存状态保留，下个周期重试
+      console.error('存档写入失败', err)
+    }
+  }
+```
+
+- [ ] **Step 5: join 时读档**
+
+`server/net.ts` 的 `join` 分支改成：
+
+```ts
+    if (msg.t === 'join') {
+      if (playerId) return
+      if (room.isFull()) {
+        reject('ROOM_FULL', '房间已满，最多 20 人')
+        return
+      }
+      const token = msg.token ?? randomUUID()
+      const saved = msg.token && room.store ? room.store.load(msg.token) : null
+
+      // 快照里的 id 每次连接重新生成；token 是凭据，绝不进快照
+      const id = randomUUID()
+      const p = newPlayer(id, msg.nickname, saved?.cls ?? msg.cls, room.map)
+      if (saved) {
+        p.level = saved.level
+        p.exp = saved.exp
+        p.maxHp = CLASSES[p.cls].maxHp + (saved.level - 1) * LEVELUP_HP_GAIN
+        p.atk = CLASSES[p.cls].atk + (saved.level - 1) * LEVELUP_ATK_GAIN
+        p.hp = Math.min(saved.hp, p.maxHp)
+        p.hasSkill = saved.hasSkill
+        p.wuzhu = saved.wuzhu
+        p.inventory = saved.inventory
+        if (p.hp <= 0) p.hp = p.maxHp
+      }
+
+      room.addPlayer(p, {
+        id, token, send,
+        inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
+        lastInputApplied: null, missedSubsteps: 0, inputBudget: 0, chatCooldown: 0,
+      })
+      playerId = id
+      send({ t: 'welcome', playerId: id, token, mapId: room.map.id, tickRate: TICK_RATE })
+
+      if (saved && saved.cls !== msg.cls) {
+        room.events.push({
+          type: 'notice', playerId: id,
+          text: `已恢复原有角色：${CLASSES[saved.cls].name}`,
+        })
+      }
+      return
+    }
+```
+
+import 补：
+
+```ts
+import { LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN } from '../shared/constants'
+```
+
+- [ ] **Step 6: 每 10 秒批量落盘**
+
+`server/loop.ts` 里新增：
+
+```ts
+const SAVE_EVERY_TICKS = 10 * TICK_RATE // 每 10 秒
+
+function flushDirty(room: Room): void {
+  if (room.tick % SAVE_EVERY_TICKS !== 0) return
+  for (const id of room.dirty) room.flushPlayer(id)
+  room.dirty.clear()
+}
+```
+
+import 补 `TICK_RATE`。
+
+`runTick` 末尾追加 `flushDirty(room)`。
+
+同时在会改变存档内容的地方打脏标记 —— 在 `server/combatResolve.ts` 的 `grantExp` 末尾、`server/net.ts` 的 `handlePickup` 与 `handleUseItem` 末尾各加一行：
+
+```ts
+  room.markDirty(p.id)
+```
+
+- [ ] **Step 7: 让 `startServer` 开库关库**
+
+`server/index.ts`：
+
+```ts
+import { Store } from './persistence'
+
+export async function startServer(port = 3000, dbPath = 'sg.db'): Promise<ServerHandle> {
+  // …原有 express / wss / room 创建…
+  const room = new Room()
+  room.store = new Store(dbPath)
+  spawnAllMobs(room)
+  // …
+```
+
+`close()` 里在 `httpServer.close` 之后补：
+
+```ts
+      for (const id of [...room.players.keys()]) room.flushPlayer(id)
+      room.store?.close()
+```
+
+直接启动那段改成：
+
+```ts
+if (invokedDirectly) {
+  const port = Number(process.env.PORT ?? 3000)
+  const dbPath = process.env.DB_PATH ?? 'sg.db'
+  startServer(port, dbPath).then((h) => {
+    console.log(`巴郡东郊已开服：http://localhost:${h.port}`)
+  })
+}
+```
+
+**同时把现有集成测试里的 `startServer(0)` 全部改成 `startServer(0, ':memory:')`**，避免测试互相污染磁盘文件：`tests/server.join.test.ts`、`tests/server.chat.test.ts`。
+
+- [ ] **Step 8: 运行全部测试**
+
+Run: `npm test`
+Expected: PASS
+
+- [ ] **Step 9: 手动验收**
+
+1. 进游戏，杀怪升到 2 级，捡几个金创药和一些五铢
+2. 刷新页面，重新填昵称进入
+
+Expected: 等级、经验、五铢、背包、已学技能全部保留；`sg.db` 文件出现在项目根目录
+
+- [ ] **Step 10: 提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: SQLite 存档与 token 身份"
+```
+
+---
+
+### Task 17: 玩家死亡复活与断线重连
+
+**Files:**
+- Modify: `shared/sim.ts`（死亡倒计时走完后复活）、`client/net/Connection.ts`（指数退避重连）、`client/scenes/GameScene.ts`（重连后重建本地状态、死亡遮罩）
+- Test: `tests/sim.respawn.test.ts`
+
+**Interfaces:**
+- Consumes: Task 2 的 `stepPlayer`、Task 8 的 `Connection`
+- Produces: `Connection` 新增 `onReconnecting(attempt: number): void`、`onGiveUp(): void` 两个回调
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/sim.respawn.test.ts`：
+
+```ts
+import { describe, it, expect } from 'vitest'
+import { stepPlayer } from '../shared/sim'
+import { BAJUN_EAST } from '../shared/map'
+import { CLASSES } from '../shared/classes'
+import { PLAYER_RESPAWN_S, SIM_DT } from '../shared/constants'
+import type { Input, PlayerState } from '../shared/types'
+
+const NO_INPUT: Input = { seq: 0, left: false, right: false, jump: false, attack: false, skill: false }
+
+function mkDead(): PlayerState {
+  const c = CLASSES.jianshi
+  return {
+    id: 'p1', nickname: '甲', cls: 'jianshi',
+    x: 1500, y: 300, vx: 0, vy: 0, facing: 1, onGround: false,
+    hp: 0, maxHp: c.maxHp, atk: c.atk, level: 1, exp: 40, wuzhu: 300,
+    hasSkill: true, inventory: [{ itemId: 'jinchuangyao', count: 2 }],
+    attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,
+    respawn: PLAYER_RESPAWN_S, dead: true, anim: 'dead',
+  }
+}
+
+function run(p: PlayerState, steps: number, input: Partial<Input> = {}) {
+  const c = CLASSES.jianshi
+  const full = { ...NO_INPUT, ...input }
+  for (let i = 0; i < steps; i++) {
+    stepPlayer(p, full, SIM_DT, BAJUN_EAST, c.speed, c.attackCd, c.skillCd, 0)
+  }
+}
+
+describe('玩家死亡与复活', () => {
+  it('倒计时期间不响应输入', () => {
+    const p = mkDead()
+    const x0 = p.x
+    run(p, 10, { right: true, attack: true })
+    expect(p.x).toBe(x0)
+    expect(p.anim).toBe('dead')
+  })
+
+  it('倒计时走完后在出生点满血复活', () => {
+    const p = mkDead()
+    run(p, Math.ceil(PLAYER_RESPAWN_S / SIM_DT) + 2)
+    expect(p.dead).toBe(false)
+    expect(p.hp).toBe(p.maxHp)
+    expect(p.x).toBe(BAJUN_EAST.spawnX)
+    expect(p.y).toBe(BAJUN_EAST.spawnY)
+    expect(p.anim).toBe('idle')
+  })
+
+  it('复活不掉经验、不掉五铢、不掉背包', () => {
+    const p = mkDead()
+    run(p, Math.ceil(PLAYER_RESPAWN_S / SIM_DT) + 2)
+    expect(p.exp).toBe(40)
+    expect(p.wuzhu).toBe(300)
+    expect(p.inventory).toEqual([{ itemId: 'jinchuangyao', count: 2 }])
+    expect(p.hasSkill).toBe(true)
+  })
+
+  it('复活后立刻可以移动', () => {
+    const p = mkDead()
+    run(p, Math.ceil(PLAYER_RESPAWN_S / SIM_DT) + 2)
+    const x0 = p.x
+    run(p, 6, { right: true })
+    expect(p.x).toBeGreaterThan(x0)
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/sim.respawn.test.ts`
+Expected: FAIL —— 倒计时走完后 `p.dead` 仍为 true
+
+- [ ] **Step 3: 在 `shared/sim.ts` 的 `stepPlayer` 里加复活**
+
+把死亡分支替换成：
+
+```ts
+  if (p.dead) {
+    p.respawn = tickDown(p.respawn, dt)
+    p.vx = 0
+    p.vy = 0
+    if (p.respawn === 0) {
+      p.dead = false
+      p.hp = p.maxHp
+      p.x = map.spawnX
+      p.y = map.spawnY
+      p.onGround = false
+      p.anim = 'idle'
+    } else {
+      p.anim = 'dead'
+    }
+    return actions
+  }
+```
+
+- [ ] **Step 4: 给 `Connection` 加指数退避重连**
+
+`client/net/Connection.ts` 整体替换成：
+
+```ts
+import { RECONNECT_DELAYS_MS } from '../../shared/constants'
+import type { ClassId } from '../../shared/types'
+import type { ClientMsg, ServerMsg } from '../../shared/protocol'
+
+export interface JoinArgs {
+  nickname: string
+  cls: ClassId
+  token?: string
+}
+
+export interface ConnHandlers {
+  onWelcome(msg: Extract<ServerMsg, { t: 'welcome' }>): void
+  onSnapshot(msg: Extract<ServerMsg, { t: 'snapshot' }>): void
+  onChat(msg: Extract<ServerMsg, { t: 'chat' }>): void
+  onEvent(msg: Extract<ServerMsg, { t: 'event' }>): void
+  onError(msg: Extract<ServerMsg, { t: 'error' }>): void
+  onReconnecting(attempt: number): void
+  onGiveUp(): void
+}
+
+export function serverUrl(): string {
+  if (import.meta.env.DEV) return 'ws://localhost:3000'
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  return `${proto}://${location.host}`
+}
+
+export class Connection {
+  private ws: WebSocket | null = null
+  private join: JoinArgs | null = null
+  private attempt = 0
+  private closedByUs = false
+  private retryTimer: number | null = null
+
+  constructor(private url: string, private handlers: ConnHandlers) {}
+
+  open(join: JoinArgs): void {
+    this.join = join
+    this.closedByUs = false
+    this.dial()
+  }
+
+  private dial(): void {
+    const ws = new WebSocket(this.url)
+    this.ws = ws
+
+    ws.addEventListener('open', () => {
+      this.attempt = 0
+      const j = this.join
+      if (!j) return
+      // 重连时带上 token，服务端据此恢复同一角色
+      const token = localStorage.getItem('sg_token') ?? j.token
+      this.send({ t: 'join', nickname: j.nickname, cls: j.cls, ...(token ? { token } : {}) })
+    })
+
+    ws.addEventListener('message', (e) => {
+      let msg: ServerMsg
+      try {
+        msg = JSON.parse(String(e.data)) as ServerMsg
+      } catch {
+        return
+      }
+      switch (msg.t) {
+        case 'welcome': this.handlers.onWelcome(msg); break
+        case 'snapshot': this.handlers.onSnapshot(msg); break
+        case 'chat': this.handlers.onChat(msg); break
+        case 'event': this.handlers.onEvent(msg); break
+        case 'error': this.handlers.onError(msg); break
+      }
+    })
+
+    ws.addEventListener('close', () => {
+      this.ws = null
+      if (this.closedByUs) return
+      this.scheduleRetry()
+    })
+  }
+
+  private scheduleRetry(): void {
+    if (this.attempt >= RECONNECT_DELAYS_MS.length) {
+      this.handlers.onGiveUp()
+      return
+    }
+    const delay = RECONNECT_DELAYS_MS[this.attempt]
+    this.attempt += 1
+    this.handlers.onReconnecting(this.attempt)
+    this.retryTimer = window.setTimeout(() => this.dial(), delay)
+  }
+
+  send(msg: ClientMsg): void {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(msg))
+    }
+  }
+
+  close(): void {
+    this.closedByUs = true
+    if (this.retryTimer !== null) window.clearTimeout(this.retryTimer)
+    this.ws?.close()
+    this.ws = null
+  }
+}
+```
+
+- [ ] **Step 5: GameScene 适配重连与死亡表现**
+
+把 `onClose` 换成新的两个回调：
+
+```ts
+      onReconnecting: (n) => this.notice(`连接中断，正在重连（第 ${n} 次）…`),
+      onGiveUp: () => this.notice('连接断开，请刷新页面'),
+```
+
+`onWelcome` 里加一句，让重连后本地状态从下一个快照重建：
+
+```ts
+      onWelcome: (m) => {
+        this.myId = m.playerId
+        localStorage.setItem('sg_token', m.token)
+        this.needsResync = true
+        this.interp.clear()
+        this.mobInterp.clear()
+      },
+```
+
+字段区补 `private needsResync = true`。
+
+`applySnapshot` 里的分支条件改成用这个标志：
+
+```ts
+    if (this.needsResync) {
+      this.recon.init(this.netToState(mine, m.self))
+      this.needsResync = false
+    } else {
+      const drift = this.recon.reconcile(mine, m.self, m.ackSeq, BAJUN_EAST)
+      if (drift > DRIFT_SNAP_PX) {
+        this.offsetX = before.x - this.recon.local.x
+        this.offsetLeftMs = SMOOTH_MS
+      }
+    }
+```
+
+同时删掉 `hasLocalState()` 那套 try/catch 判断，`update()` 开头改成：
+
+```ts
+    if (this.needsResync) return
+```
+
+死亡表现：`renderSelf` 里根据 `p.dead` 调透明度并显示倒计时：
+
+```ts
+    this.myBody.setAlpha(p.dead ? 0.3 : 1)
+    if (p.dead) {
+      this.myLabel.setText(`${this.nickname}（${p.respawn.toFixed(1)}s 后复活）`)
+    } else if (this.myLabel.text !== this.nickname) {
+      this.myLabel.setText(this.nickname)
+    }
+```
+
+- [ ] **Step 6: 运行测试确认通过**
+
+Run: `npm test`
+Expected: PASS
+
+- [ ] **Step 7: 手动验收**
+
+1. 站在红貂旁边不动，被打死
+
+Expected: 角色变半透明躺地，昵称变成「甲（2.4s 后复活）」，3 秒后在地图最左侧出生点满血站起；等级、五铢、背包一样不少；另一个窗口能看到你倒地和复活
+
+2. 在服务端终端按 Ctrl-C 停掉，等两秒再 `npm run dev:server` 起回来
+
+Expected: 画面上依次出现「连接中断，正在重连（第 1 次）…」「第 2 次」…，服务器回来后自动重连成功，角色恢复原等级与背包，可以继续操作
+
+- [ ] **Step 8: 提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: 玩家死亡复活与客户端断线重连"
+```
+
+---
