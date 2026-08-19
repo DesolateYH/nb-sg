@@ -1,0 +1,89 @@
+import { CLASSES } from '../shared/classes'
+import { BAJUN_EAST, type MapDef } from '../shared/map'
+import { ROOM_CAPACITY } from '../shared/constants'
+import type { GameEvent, ServerMsg } from '../shared/protocol'
+import type {
+  ClassId, DropState, Input, MobState, PlayerState, ProjectileState,
+} from '../shared/types'
+
+export interface ClientCtx {
+  id: string
+  token: string
+  send(msg: ServerMsg): void
+  /** 待应用的输入，按 seq 递增 */
+  inputQueue: Input[]
+  /** 收下过的最大 seq，用于去重 */
+  lastSeqAccepted: number
+  /** 已应用到模拟的最大 seq，回给客户端做和解 */
+  lastAckSeq: number
+  lastInputApplied: Input | null
+  /** 连续用不到新输入的子步数，超过 3 tick（9 子步）后视为静止 */
+  missedSubsteps: number
+  /** 输入配额，每 tick 按速率回充 */
+  inputBudget: number
+  /** 聊天冷却剩余秒数 */
+  chatCooldown: number
+}
+
+export function newPlayer(
+  id: string, nickname: string, cls: ClassId, map: MapDef,
+): PlayerState {
+  const c = CLASSES[cls]
+  return {
+    id,
+    nickname,
+    cls,
+    x: map.spawnX,
+    y: map.spawnY,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    onGround: false,
+    hp: c.maxHp,
+    maxHp: c.maxHp,
+    atk: c.atk,
+    level: 1,
+    exp: 0,
+    wuzhu: 0,
+    hasSkill: false,
+    inventory: [],
+    attackCd: 0,
+    skillCd: 0,
+    stun: 0,
+    slow: 0,
+    castRemain: 0,
+    respawn: 0,
+    dead: false,
+    anim: 'idle',
+  }
+}
+
+export class Room {
+  readonly map: MapDef = BAJUN_EAST
+  tick = 0
+  players = new Map<string, PlayerState>()
+  clients = new Map<string, ClientCtx>()
+  mobs = new Map<string, MobState>()
+  drops = new Map<string, DropState>()
+  projectiles = new Map<string, ProjectileState>()
+  /** 本 tick 产生的事件，广播后清空 */
+  events: GameEvent[] = []
+
+  isFull(): boolean {
+    return this.players.size >= ROOM_CAPACITY
+  }
+
+  addPlayer(p: PlayerState, ctx: ClientCtx): void {
+    this.players.set(p.id, p)
+    this.clients.set(p.id, ctx)
+  }
+
+  removePlayer(id: string): void {
+    this.players.delete(id)
+    this.clients.delete(id)
+  }
+
+  broadcast(msg: ServerMsg): void {
+    for (const c of this.clients.values()) c.send(msg)
+  }
+}
