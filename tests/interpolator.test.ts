@@ -1,0 +1,83 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { Interpolator } from '../client/net/Interpolator'
+
+interface Ent { id: string; x: number; y: number; hp: number }
+
+function ent(id: string, x: number, y: number, hp = 10): Ent {
+  return { id, x, y, hp }
+}
+
+describe('Interpolator', () => {
+  let interp: Interpolator<Ent>
+
+  beforeEach(() => {
+    interp = new Interpolator<Ent>()
+  })
+
+  it('两帧之间取中点做线性插值', () => {
+    interp.push(1000, [ent('a', 0, 100)])
+    interp.push(1050, [ent('a', 100, 200)])
+    const [a] = interp.sample(1025)
+    expect(a.x).toBeCloseTo(50, 6)
+    expect(a.y).toBeCloseTo(150, 6)
+  })
+
+  it('非中点按比例插值', () => {
+    interp.push(1000, [ent('a', 0, 0)])
+    interp.push(1100, [ent('a', 100, 0)])
+    expect(interp.sample(1080)[0].x).toBeCloseTo(80, 6)
+  })
+
+  it('非位置字段取较新那帧的值', () => {
+    interp.push(1000, [ent('a', 0, 0, 10)])
+    interp.push(1050, [ent('a', 100, 0, 3)])
+    expect(interp.sample(1025)[0].hp).toBe(3)
+  })
+
+  it('渲染时间超过最新帧时钳到最新帧', () => {
+    interp.push(1000, [ent('a', 0, 0)])
+    interp.push(1050, [ent('a', 100, 0)])
+    expect(interp.sample(9999)[0].x).toBe(100)
+  })
+
+  it('渲染时间早于最旧帧时钳到最旧帧', () => {
+    interp.push(1000, [ent('a', 10, 0)])
+    interp.push(1050, [ent('a', 100, 0)])
+    expect(interp.sample(0)[0].x).toBe(10)
+  })
+
+  it('只有一帧时直接返回该帧', () => {
+    interp.push(1000, [ent('a', 7, 8)])
+    expect(interp.sample(1234)).toEqual([ent('a', 7, 8)])
+  })
+
+  it('没有任何帧时返回空数组', () => {
+    expect(interp.sample(1000)).toEqual([])
+  })
+
+  it('新出现的实体在旧帧里找不到时，直接用新帧位置', () => {
+    interp.push(1000, [ent('a', 0, 0)])
+    interp.push(1050, [ent('a', 100, 0), ent('b', 500, 0)])
+    const out = interp.sample(1025)
+    expect(out.find((e) => e.id === 'b')!.x).toBe(500)
+  })
+
+  it('消失的实体不再出现在采样结果里', () => {
+    interp.push(1000, [ent('a', 0, 0), ent('b', 500, 0)])
+    interp.push(1050, [ent('a', 100, 0)])
+    const ids = interp.sample(1025).map((e) => e.id)
+    expect(ids).toEqual(['a'])
+  })
+
+  it('缓冲区不会无限增长', () => {
+    for (let i = 0; i < 500; i++) interp.push(1000 + i * 50, [ent('a', i, 0)])
+    expect(interp.sample(1000 + 499 * 50)[0].x).toBe(499)
+    expect(interp.bufferSize).toBeLessThanOrEqual(40)
+  })
+
+  it('clear 后回到空状态', () => {
+    interp.push(1000, [ent('a', 0, 0)])
+    interp.clear()
+    expect(interp.sample(1000)).toEqual([])
+  })
+})

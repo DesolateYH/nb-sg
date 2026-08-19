@@ -1,0 +1,62 @@
+interface Frame<T> {
+  timeMs: number
+  items: T[]
+}
+
+const MAX_FRAMES = 40 // 40 × 50ms = 2 秒缓冲，足够覆盖 100ms 插值延迟与抖动
+
+/**
+ * 远端实体的延迟插值。
+ *
+ * 快照按到达时刻入缓冲；渲染时用 `now - INTERP_DELAY_MS` 去缓冲里取样，
+ * 在夹住该时刻的两帧之间对 x/y 线性插值，其余字段取较新那帧。
+ * 落后 100ms 换来的是远端实体不抖、不瞬移。
+ */
+export class Interpolator<T extends { id: string; x: number; y: number }> {
+  private frames: Frame<T>[] = []
+
+  get bufferSize(): number {
+    return this.frames.length
+  }
+
+  push(timeMs: number, items: T[]): void {
+    this.frames.push({ timeMs, items })
+    if (this.frames.length > MAX_FRAMES) {
+      this.frames.splice(0, this.frames.length - MAX_FRAMES)
+    }
+  }
+
+  clear(): void {
+    this.frames = []
+  }
+
+  sample(renderTimeMs: number): T[] {
+    if (this.frames.length === 0) return []
+    if (this.frames.length === 1) return this.frames[0].items
+
+    const oldest = this.frames[0]
+    const newest = this.frames[this.frames.length - 1]
+    if (renderTimeMs <= oldest.timeMs) return oldest.items
+    if (renderTimeMs >= newest.timeMs) return newest.items
+
+    let older = oldest
+    let newer = newest
+    for (let i = 0; i < this.frames.length - 1; i++) {
+      if (this.frames[i].timeMs <= renderTimeMs && renderTimeMs <= this.frames[i + 1].timeMs) {
+        older = this.frames[i]
+        newer = this.frames[i + 1]
+        break
+      }
+    }
+
+    const span = newer.timeMs - older.timeMs
+    const t = span > 0 ? (renderTimeMs - older.timeMs) / span : 1
+
+    const olderById = new Map(older.items.map((e) => [e.id, e]))
+    return newer.items.map((cur) => {
+      const prev = olderById.get(cur.id)
+      if (!prev) return cur // 新出现的实体没有历史，直接用当前帧
+      return { ...cur, x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t }
+    })
+  }
+}
