@@ -2015,3 +2015,444 @@ git commit -m "feat: 服务器骨架，WS 握手与 20Hz 权威循环"
 ```
 
 ---
+
+### Task 6: 客户端预测与和解
+
+**Files:**
+- Create: `client/net/Reconciler.ts`
+- Test: `tests/reconciler.test.ts`
+
+**Interfaces:**
+- Consumes: `shared/sim.ts`、`shared/classes.ts`、`shared/protocol.ts`
+- Produces: `class Reconciler`，方法 `init(p: PlayerState): void`、`get local(): PlayerState`、`predict(input: Input, map: MapDef): void`、`reconcile(net: PlayerNet, self: SelfNet, ackSeq: number, map: MapDef): number`（返回纠偏距离，单位 px）、`get pendingCount(): number`
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/reconciler.test.ts`：
+
+```ts
+import { describe, it, expect, beforeEach } from 'vitest'
+import { Reconciler } from '../client/net/Reconciler'
+import { BAJUN_EAST } from '../shared/map'
+import { CLASSES } from '../shared/classes'
+import { SIM_DT } from '../shared/constants'
+import { stepPlayer, clonePlayer } from '../shared/sim'
+import type { Input, PlayerState } from '../shared/types'
+import type { PlayerNet, SelfNet } from '../shared/protocol'
+
+function mkPlayer(): PlayerState {
+  const c = CLASSES.jianshi
+  return {
+    id: 'p1', nickname: '甲', cls: 'jianshi',
+    x: 200, y: 100, vx: 0, vy: 0, facing: 1, onGround: false,
+    hp: c.maxHp, maxHp: c.maxHp, atk: c.atk, level: 1, exp: 0, wuzhu: 0,
+    hasSkill: false, inventory: [],
+    attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,
+    respawn: 0, dead: false, anim: 'idle',
+  }
+}
+
+function mkInput(seq: number, over: Partial<Input> = {}): Input {
+  return { seq, left: false, right: false, jump: false, attack: false, skill: false, ...over }
+}
+
+function toNet(p: PlayerState): PlayerNet {
+  return {
+    id: p.id, nickname: p.nickname, cls: p.cls,
+    x: p.x, y: p.y, vx: p.vx, vy: p.vy, facing: p.facing,
+    hp: p.hp, maxHp: p.maxHp, level: p.level,
+    anim: p.anim, stun: p.stun, slow: p.slow, dead: p.dead,
+  }
+}
+
+const SELF: SelfNet = {
+  exp: 0, expNext: 100, wuzhu: 0, hasSkill: false,
+  attackCd: 0, skillCd: 0, castRemain: 0, inventory: [],
+}
+
+/** 独立跑一遍权威模拟，作为对照组 */
+function authoritative(from: PlayerState, inputs: Input[]): PlayerState {
+  const p = clonePlayer(from)
+  const c = CLASSES.jianshi
+  for (const inp of inputs) {
+    stepPlayer(p, inp, SIM_DT, BAJUN_EAST, c.speed, c.attackCd, c.skillCd, 0)
+  }
+  return p
+}
+
+describe('Reconciler', () => {
+  let r: Reconciler
+  let start: PlayerState
+
+  beforeEach(() => {
+    start = mkPlayer()
+    r = new Reconciler()
+    r.init(clonePlayer(start))
+  })
+
+  it('predict 会立刻改变本地状态', () => {
+    const x0 = r.local.x
+    r.predict(mkInput(0, { right: true }), BAJUN_EAST)
+    expect(r.local.x).toBeGreaterThan(x0)
+    expect(r.pendingCount).toBe(1)
+  })
+
+  it('服务器确认全部输入后，pending 清空且位置等于服务器位置', () => {
+    const inputs = [0, 1, 2].map((i) => mkInput(i, { right: true }))
+    for (const inp of inputs) r.predict(inp, BAJUN_EAST)
+    const srv = authoritative(start, inputs)
+
+    const drift = r.reconcile(toNet(srv), SELF, 2, BAJUN_EAST)
+    expect(r.pendingCount).toBe(0)
+    expect(r.local.x).toBeCloseTo(srv.x, 6)
+    expect(drift).toBeLessThan(0.001)
+  })
+
+  it('服务器只确认到一半时，未确认的输入被重放，结果与全量权威模拟一致', () => {
+    const inputs = [0, 1, 2, 3, 4, 5].map((i) => mkInput(i, { right: true }))
+    for (const inp of inputs) r.predict(inp, BAJUN_EAST)
+
+    const srvHalf = authoritative(start, inputs.slice(0, 3))
+    const srvFull = authoritative(start, inputs)
+
+    r.reconcile(toNet(srvHalf), SELF, 2, BAJUN_EAST)
+    expect(r.pendingCount).toBe(3)
+    expect(r.local.x).toBeCloseTo(srvFull.x, 6)
+    expect(r.local.y).toBeCloseTo(srvFull.y, 6)
+  })
+
+  it('连续和解不产生震荡：无丢包时每次纠偏距离都趋近于 0', () => {
+    const drifts: number[] = []
+    let srv = clonePlayer(start)
+    for (let seq = 0; seq < 30; seq++) {
+      const inp = mkInput(seq, { right: true })
+      r.predict(inp, BAJUN_EAST)
+      srv = authoritative(srv, [inp])
+      drifts.push(r.reconcile(toNet(srv), SELF, seq, BAJUN_EAST))
+    }
+    for (const d of drifts) expect(d).toBeLessThan(0.001)
+  })
+
+  it('服务器把玩家拉回时，本地立刻跟随服务器位置', () => {
+    for (let seq = 0; seq < 5; seq++) r.predict(mkInput(seq, { right: true }), BAJUN_EAST)
+    const yanked = clonePlayer(start)
+    yanked.x = 50
+    yanked.y = 300
+
+    const drift = r.reconcile(toNet(yanked), SELF, 4, BAJUN_EAST)
+    expect(drift).toBeGreaterThan(100)
+    expect(r.local.x).toBeCloseTo(50, 6)
+    expect(r.local.y).toBeCloseTo(300, 6)
+  })
+
+  it('权威字段（hp/level/hasSkill）以服务器为准，不被本地预测覆盖', () => {
+    r.predict(mkInput(0, { right: true }), BAJUN_EAST)
+    const srv = authoritative(start, [mkInput(0, { right: true })])
+    srv.hp = 33
+    srv.level = 4
+    r.reconcile(toNet(srv), { ...SELF, hasSkill: true, exp: 77, wuzhu: 12 }, 0, BAJUN_EAST)
+
+    expect(r.local.hp).toBe(33)
+    expect(r.local.level).toBe(4)
+    expect(r.local.hasSkill).toBe(true)
+    expect(r.local.exp).toBe(77)
+    expect(r.local.wuzhu).toBe(12)
+  })
+
+  it('已确认的输入被丢弃，不会被二次重放', () => {
+    for (let seq = 0; seq < 10; seq++) r.predict(mkInput(seq, { right: true }), BAJUN_EAST)
+    r.reconcile(toNet(authoritative(start, [])), SELF, 7, BAJUN_EAST)
+    expect(r.pendingCount).toBe(2)
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/reconciler.test.ts`
+Expected: FAIL —— `Failed to resolve import "../client/net/Reconciler"`
+
+- [ ] **Step 3: 写 `client/net/Reconciler.ts`**
+
+```ts
+import { CLASSES, castTimeOf } from '../../shared/classes'
+import { SIM_DT } from '../../shared/constants'
+import type { MapDef } from '../../shared/map'
+import type { PlayerNet, SelfNet } from '../../shared/protocol'
+import { clonePlayer, stepPlayer } from '../../shared/sim'
+import type { Input, PlayerState } from '../../shared/types'
+
+/**
+ * 本地预测与服务器和解。
+ *
+ * 预测：每采样一个输入就立刻在本地跑一遍 stepPlayer，并把输入压进 pending。
+ * 和解：服务器快照到达后，丢掉已确认的输入，把服务器状态作为新基准，
+ *       再把剩下的 pending 重放一遍——因为两端跑的是 shared/sim 里的同一份代码，
+ *       无丢包时重放结果与本地预测逐位相同，纠偏距离为 0，画面不会抖。
+ */
+export class Reconciler {
+  private state: PlayerState | null = null
+  private pending: Input[] = []
+
+  init(p: PlayerState): void {
+    this.state = p
+    this.pending = []
+  }
+
+  get local(): PlayerState {
+    if (!this.state) throw new Error('Reconciler 未 init')
+    return this.state
+  }
+
+  get pendingCount(): number {
+    return this.pending.length
+  }
+
+  private step(p: PlayerState, input: Input, map: MapDef): void {
+    const cfg = CLASSES[p.cls]
+    stepPlayer(p, input, SIM_DT, map, cfg.speed, cfg.attackCd, cfg.skillCd, castTimeOf(p.cls))
+  }
+
+  predict(input: Input, map: MapDef): void {
+    const p = this.local
+    this.pending.push(input)
+    this.step(p, input, map)
+  }
+
+  /** 返回本次纠偏的距离（px），调用方据此决定是否平滑过渡 */
+  reconcile(net: PlayerNet, self: SelfNet, ackSeq: number, map: MapDef): number {
+    const prev = this.local
+    const prevX = prev.x
+    const prevY = prev.y
+
+    this.pending = this.pending.filter((i) => i.seq > ackSeq)
+
+    const base = clonePlayer(prev)
+    base.x = net.x
+    base.y = net.y
+    base.vx = net.vx
+    base.vy = net.vy
+    base.facing = net.facing
+    base.hp = net.hp
+    base.maxHp = net.maxHp
+    base.level = net.level
+    base.stun = net.stun
+    base.slow = net.slow
+    base.dead = net.dead
+    base.exp = self.exp
+    base.wuzhu = self.wuzhu
+    base.hasSkill = self.hasSkill
+    base.attackCd = self.attackCd
+    base.skillCd = self.skillCd
+    base.castRemain = self.castRemain
+    base.inventory = self.inventory.map((s) => ({ ...s }))
+
+    for (const input of this.pending) this.step(base, input, map)
+
+    this.state = base
+    return Math.hypot(base.x - prevX, base.y - prevY)
+  }
+}
+```
+
+- [ ] **Step 4: 运行测试确认通过**
+
+Run: `npm test -- tests/reconciler.test.ts`
+Expected: PASS，7 个用例全绿
+
+- [ ] **Step 5: 提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: 客户端预测与服务器和解"
+```
+
+---
+
+### Task 7: 远端实体延迟插值
+
+**Files:**
+- Create: `client/net/Interpolator.ts`
+- Test: `tests/interpolator.test.ts`
+
+**Interfaces:**
+- Consumes: 无（泛型，只要求实体有 `id`/`x`/`y`）
+- Produces: `class Interpolator<T extends { id: string; x: number; y: number }>`，方法 `push(timeMs: number, items: T[]): void`、`sample(renderTimeMs: number): T[]`、`clear(): void`
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/interpolator.test.ts`：
+
+```ts
+import { describe, it, expect, beforeEach } from 'vitest'
+import { Interpolator } from '../client/net/Interpolator'
+
+interface Ent { id: string; x: number; y: number; hp: number }
+
+function ent(id: string, x: number, y: number, hp = 10): Ent {
+  return { id, x, y, hp }
+}
+
+describe('Interpolator', () => {
+  let it2: Interpolator<Ent>
+
+  beforeEach(() => {
+    it2 = new Interpolator<Ent>()
+  })
+
+  it('两帧之间取中点做线性插值', () => {
+    it2.push(1000, [ent('a', 0, 100)])
+    it2.push(1050, [ent('a', 100, 200)])
+    const [a] = it2.sample(1025)
+    expect(a.x).toBeCloseTo(50, 6)
+    expect(a.y).toBeCloseTo(150, 6)
+  })
+
+  it('非中点按比例插值', () => {
+    it2.push(1000, [ent('a', 0, 0)])
+    it2.push(1100, [ent('a', 100, 0)])
+    expect(it2.sample(1080)[0].x).toBeCloseTo(80, 6)
+  })
+
+  it('非位置字段取较新那帧的值', () => {
+    it2.push(1000, [ent('a', 0, 0, 10)])
+    it2.push(1050, [ent('a', 100, 0, 3)])
+    expect(it2.sample(1025)[0].hp).toBe(3)
+  })
+
+  it('渲染时间超过最新帧时钳到最新帧', () => {
+    it2.push(1000, [ent('a', 0, 0)])
+    it2.push(1050, [ent('a', 100, 0)])
+    expect(it2.sample(9999)[0].x).toBe(100)
+  })
+
+  it('渲染时间早于最旧帧时钳到最旧帧', () => {
+    it2.push(1000, [ent('a', 10, 0)])
+    it2.push(1050, [ent('a', 100, 0)])
+    expect(it2.sample(0)[0].x).toBe(10)
+  })
+
+  it('只有一帧时直接返回该帧', () => {
+    it2.push(1000, [ent('a', 7, 8)])
+    expect(it2.sample(1234)).toEqual([ent('a', 7, 8)])
+  })
+
+  it('没有任何帧时返回空数组', () => {
+    expect(it2.sample(1000)).toEqual([])
+  })
+
+  it('新出现的实体在旧帧里找不到时，直接用新帧位置', () => {
+    it2.push(1000, [ent('a', 0, 0)])
+    it2.push(1050, [ent('a', 100, 0), ent('b', 500, 0)])
+    const out = it2.sample(1025)
+    expect(out.find((e) => e.id === 'b')!.x).toBe(500)
+  })
+
+  it('消失的实体不再出现在采样结果里', () => {
+    it2.push(1000, [ent('a', 0, 0), ent('b', 500, 0)])
+    it2.push(1050, [ent('a', 100, 0)])
+    const ids = it2.sample(1025).map((e) => e.id)
+    expect(ids).toEqual(['a'])
+  })
+
+  it('缓冲区不会无限增长', () => {
+    for (let i = 0; i < 500; i++) it2.push(1000 + i * 50, [ent('a', i, 0)])
+    expect(it2.sample(1000 + 499 * 50)[0].x).toBe(499)
+    expect(it2.bufferSize).toBeLessThanOrEqual(40)
+  })
+
+  it('clear 后回到空状态', () => {
+    it2.push(1000, [ent('a', 0, 0)])
+    it2.clear()
+    expect(it2.sample(1000)).toEqual([])
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/interpolator.test.ts`
+Expected: FAIL —— `Failed to resolve import "../client/net/Interpolator"`
+
+- [ ] **Step 3: 写 `client/net/Interpolator.ts`**
+
+```ts
+interface Frame<T> {
+  timeMs: number
+  items: T[]
+}
+
+const MAX_FRAMES = 40 // 40 × 50ms = 2 秒缓冲，足够覆盖 100ms 插值延迟与抖动
+
+/**
+ * 远端实体的延迟插值。
+ *
+ * 快照按到达时刻入缓冲；渲染时用 `now - INTERP_DELAY_MS` 去缓冲里取样，
+ * 在夹住该时刻的两帧之间对 x/y 线性插值，其余字段取较新那帧。
+ * 落后 100ms 换来的是远端实体不抖、不瞬移。
+ */
+export class Interpolator<T extends { id: string; x: number; y: number }> {
+  private frames: Frame<T>[] = []
+
+  get bufferSize(): number {
+    return this.frames.length
+  }
+
+  push(timeMs: number, items: T[]): void {
+    this.frames.push({ timeMs, items })
+    if (this.frames.length > MAX_FRAMES) {
+      this.frames.splice(0, this.frames.length - MAX_FRAMES)
+    }
+  }
+
+  clear(): void {
+    this.frames = []
+  }
+
+  sample(renderTimeMs: number): T[] {
+    if (this.frames.length === 0) return []
+    if (this.frames.length === 1) return this.frames[0].items
+
+    const oldest = this.frames[0]
+    const newest = this.frames[this.frames.length - 1]
+    if (renderTimeMs <= oldest.timeMs) return oldest.items
+    if (renderTimeMs >= newest.timeMs) return newest.items
+
+    let older = oldest
+    let newer = newest
+    for (let i = 0; i < this.frames.length - 1; i++) {
+      if (this.frames[i].timeMs <= renderTimeMs && renderTimeMs <= this.frames[i + 1].timeMs) {
+        older = this.frames[i]
+        newer = this.frames[i + 1]
+        break
+      }
+    }
+
+    const span = newer.timeMs - older.timeMs
+    const t = span > 0 ? (renderTimeMs - older.timeMs) / span : 1
+
+    const olderById = new Map(older.items.map((e) => [e.id, e]))
+    return newer.items.map((cur) => {
+      const prev = olderById.get(cur.id)
+      if (!prev) return cur // 新出现的实体没有历史，直接用当前帧
+      return { ...cur, x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t }
+    })
+  }
+}
+```
+
+- [ ] **Step 4: 运行测试确认通过**
+
+Run: `npm test -- tests/interpolator.test.ts`
+Expected: PASS，11 个用例全绿
+
+- [ ] **Step 5: 提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: 远端实体延迟插值"
+```
+
+---
