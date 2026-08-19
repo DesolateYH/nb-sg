@@ -49,12 +49,28 @@ docker run --rm -p 3000:3000 -v nb-sg-data:/data nb-sg
 
 打开 http://localhost:3000 。存档落在名为 `nb-sg-data` 的 volume 里。
 
-若 `better-sqlite3` 在构建时报 node-gyp 失败，在 Dockerfile 第二个 `FROM`
-之后加一行装编译链：
+镜像基于 `node:24-bookworm-slim`，**不能降到 Node 20**：`better-sqlite3@12`
+只为 ABI v127/v137/v141/v147（Node 22/24/26）发布了 linux-x64 预编译包，
+没有 Node 20 的 v115，那样会无条件回退到 node-gyp 源码编译，而 slim 镜像里
+没有 python3/make/g++，构建必然失败。
 
-```dockerfile
-RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
-  && rm -rf /var/lib/apt/lists/*
+预编译产物托管在 GitHub releases 上。若构建机直连 github 不通（国内机器常见），
+构建时传代理，否则同样会掉进上面那个源码编译的坑：
+
+```bash
+docker build --build-arg HTTPS_PROXY=http://<代理> --build-arg HTTP_PROXY=http://<代理> \
+  --build-arg NO_PROXY=registry.npmjs.org -t nb-sg .
+```
+
+## 线上部署
+
+已部署在 **http://120.48.178.102/sg/** 。
+拓扑、步骤、踩过的坑见 [`deploy/README.md`](deploy/README.md)。
+
+部署后可随时验证：
+
+```bash
+node scripts/verify-deploy.mjs http://120.48.178.102/sg/
 ```
 
 ## 操作
@@ -113,7 +129,9 @@ npx tsx scripts/smoke-reconnect.mjs  # 掉线后带 token 重连恢复角色
 **没有反外挂。** 服务器权威能挡住改客户端内存改位置改伤害，
 但挡不住自动化脚本。
 
-部署到公网前这两件事都必须先解决。
+这两件事**都还没解决**，但服务已经挂在公网上了（http://120.48.178.102/sg/ ）。
+当前是按"给人试玩的 demo"接受这个风险的：没有真实账号、没有值钱数据，
+最坏情况是有人顶替别人的角色或刷怪。真要长期开放，先补账号系统。
 
 ## 美术素材
 
