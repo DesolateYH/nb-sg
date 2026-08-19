@@ -1,5 +1,5 @@
 import { MOBS, MOB_SPAWNS, type SpawnPoint } from '../shared/mobs'
-import type { MobState } from '../shared/types'
+import type { ItemId, MobState, MobType } from '../shared/types'
 import type { Room } from './room'
 
 export function newMob(sp: SpawnPoint): MobState {
@@ -31,4 +31,23 @@ export function newMob(sp: SpawnPoint): MobState {
 
 export function spawnAllMobs(room: Room): void {
   for (const sp of MOB_SPAWNS) room.mobs.set(sp.id, newMob(sp))
+}
+
+/**
+ * 按掉落表 roll 一次。rand 可注入，便于测试；生产环境用 Math.random。
+ * 这里用随机是安全的——掉落只在服务端结算，不参与客户端重放。
+ */
+export function rollDrops(
+  type: MobType,
+  rand: () => number = Math.random,
+): { itemId: ItemId; count: number }[] {
+  const out: { itemId: ItemId; count: number }[] = []
+  for (const d of MOBS[type].drops) {
+    if (rand() >= d.chance) continue
+    const min = d.min ?? 1
+    const max = d.max ?? min
+    const count = min + Math.floor(rand() * (max - min + 1))
+    out.push({ itemId: d.itemId, count })
+  }
+  return out
 }

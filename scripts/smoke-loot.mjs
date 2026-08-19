@@ -1,0 +1,115 @@
+// 掉落 → C 键拾取 → 秘籍解锁技能的端到端验收。
+// 走真实服务器 + 真实 WS：pickup 消息、距离校验、事件广播都是真的。
+import { startServer } from '../server/index.ts'
+import WebSocket from 'ws'
+import { CLASSES } from '../shared/classes.ts'
+import { ITEMS } from '../shared/items.ts'
+import { DROP_TTL_S, PICKUP_RANGE } from '../shared/constants.ts'
+
+const h = await startServer(0)
+const room = h.room
+
+const ws = new WebSocket(`ws://127.0.0.1:${h.port}`)
+const st = { seq: 0, id: null, snaps: [], events: [] }
+ws.on('open', () => ws.send(JSON.stringify({ t: 'join', nickname: '赵子龙', cls: 'jianshi' })))
+ws.on('message', (d) => {
+  const m = JSON.parse(d.toString())
+  if (m.t === 'welcome') st.id = m.playerId
+  if (m.t === 'snapshot') st.snaps.push(m)
+  if (m.t === 'event') st.events.push(m.ev)
+})
+
+const tick = () => new Promise((r) => setTimeout(r, 60))
+let failures = 0
+const check = (label, pass, detail) => {
+  if (!pass) failures++
+  console.log(`${pass ? '✅' : '❌'} ${label}${detail ? '  ' + detail : ''}`)
+}
+
+await new Promise((r) => setTimeout(r, 400))
+const p = room.players.get(st.id)
+
+// 1. 杀怪掉东西：直接调服务端的击杀路径（伤害链路已由其它脚本覆盖）
+const { killMob } = await import('../server/combatResolve.ts')
+const m1 = room.mobs.get('m1')
+p.x = m1.x - 20
+p.y = m1.y - 6
+killMob(room, m1, p.id, () => 0) // rand=0 → 掉落表全中
+await tick()
+
+const snapDrops = st.snaps.at(-1).drops
+check('怪死后掉落物进了快照', snapDrops.length === 5,
+  snapDrops.map((d) => `${ITEMS[d.itemId].name}×${d.count}`).join(' '))
+check('掉落物带 40 秒 ttl', [...room.drops.values()].every((d) => d.ttl > DROP_TTL_S - 1))
+
+// 2. 拾取五铢
+const wuzhuDrop = snapDrops.find((d) => d.itemId === 'wuzhu')
+ws.send(JSON.stringify({ t: 'pickup', dropId: wuzhuDrop.id }))
+await tick()
+check('C 拾取五铢进货币不占背包', p.wuzhu === wuzhuDrop.count && p.inventory.length === 0,
+  `五铢 ${p.wuzhu}，背包 ${p.inventory.length} 格`)
+
+// 3. 拾取材料
+const mat = snapDrops.find((d) => d.itemId === 'xiaoducang')
+ws.send(JSON.stringify({ t: 'pickup', dropId: mat.id }))
+await tick()
+check('拾取材料占一格背包', p.inventory.some((s) => s.itemId === 'xiaoducang'),
+  p.inventory.map((s) => `${ITEMS[s.itemId].name}×${s.count}`).join(' '))
+
+// 4. 距离校验：远处的掉落物捡不到
+const farId = room.nextDropId()
+room.drops.set(farId, {
+  id: farId, itemId: 'jinchuangyao', count: 1,
+  x: p.x + PICKUP_RANGE + 300, y: p.y, ttl: DROP_TTL_S,
+})
+ws.send(JSON.stringify({ t: 'pickup', dropId: farId }))
+await tick()
+check('超出 60px 拾取范围捡不到', room.drops.has(farId))
+room.drops.delete(farId)
+
+// 5. 别职业的秘籍：进背包但不解锁
+const wrongId = room.nextDropId()
+room.drops.set(wrongId, {
+  id: wrongId, itemId: 'mj_kuangyanyong', count: 1, x: p.x, y: p.y, ttl: DROP_TTL_S,
+})
+ws.send(JSON.stringify({ t: 'pickup', dropId: wrongId }))
+await tick()
+const noticed = st.events.some((e) => e.type === 'notice' && e.text.includes('非本职业'))
+check('别职业秘籍进背包但不解锁', p.hasSkill === false && noticed,
+  `hasSkill=${p.hasSkill}，收到提示=${noticed}`)
+
+// 6. 本职业秘籍：解锁技能
+check('解锁前技能是锁着的', st.snaps.at(-1).self.hasSkill === false)
+const rightId = room.nextDropId()
+room.drops.set(rightId, {
+  id: rightId, itemId: 'mj_jiandangbahuang', count: 1, x: p.x, y: p.y, ttl: DROP_TTL_S,
+})
+ws.send(JSON.stringify({ t: 'pickup', dropId: rightId }))
+await tick()
+const learn = st.events.find((e) => e.type === 'learn')
+check('拾取本职业秘籍解锁技能', p.hasSkill === true, `hasSkill=${p.hasSkill}`)
+check('收到 learn 事件且招式名正确', learn?.skillName === CLASSES.jianshi.skillName,
+  `「${learn?.skillName}」`)
+check('秘籍被消耗，不占背包格', !p.inventory.some((s) => s.itemId === 'mj_jiandangbahuang'))
+check('快照 self.hasSkill 同步为 true', st.snaps.at(-1).self.hasSkill === true)
+
+// 7. 背包满
+const fillers = ['qingshedan', 'dongwupi', 'diaopi', 'huichengfu', 'mj_bawangfu', 'jinchuangyao']
+const { addItem } = await import('../server/inventory.ts')
+for (const id of fillers) addItem(p, id, 1)
+const overflowId = room.nextDropId()
+room.drops.set(overflowId, {
+  id: overflowId, itemId: 'mj_zhenyuanruti', count: 1, x: p.x, y: p.y, ttl: DROP_TTL_S,
+})
+ws.send(JSON.stringify({ t: 'pickup', dropId: overflowId }))
+await tick()
+const fullNotice = st.events.some((e) => e.type === 'notice' && e.text.includes('背包已满'))
+check('背包满时拾取失败并提示，掉落物留在原地',
+  room.drops.has(overflowId) && fullNotice,
+  `背包 ${p.inventory.length}/8 格`)
+
+ws.close()
+await h.close()
+console.log('---')
+console.log(failures === 0 ? '全部通过' : `${failures} 项失败`)
+process.exit(failures === 0 ? 0 : 1)

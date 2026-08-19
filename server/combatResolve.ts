@@ -1,9 +1,10 @@
 import { CLASSES, damageOf, type AttackSpec } from '../shared/classes'
 import {
-  KNOCKBACK_STUN_S, LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN,
+  DROP_TTL_S, KNOCKBACK_STUN_S, LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN,
   MOB_RESPAWN_S, PLAYER_H, PLAYER_RESPAWN_S, PLAYER_W,
   SIM_DT, SUBSTEPS_PER_TICK, expToNext,
 } from '../shared/constants'
+import { rollDrops } from './spawner'
 import { boxesOverlap, circleHitsBox, meleeBoxOf, mobBox, playerBox } from '../shared/combat'
 import { MOBS } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
@@ -36,7 +37,9 @@ export function grantExp(room: Room, playerId: string, amount: number): void {
   }
 }
 
-export function killMob(room: Room, m: MobState, killerId: string | null): void {
+export function killMob(
+  room: Room, m: MobState, killerId: string | null, rand: () => number = Math.random,
+): void {
   m.dead = true
   m.hp = 0
   m.respawn = MOB_RESPAWN_S
@@ -45,7 +48,12 @@ export function killMob(room: Room, m: MobState, killerId: string | null): void 
   room.events.push({ type: 'death', kind: 'mob', id: m.id })
 
   if (killerId) grantExp(room, killerId, MOBS[m.type].exp)
-  // Task 14 在这里生成掉落
+
+  for (const d of rollDrops(m.type, rand)) {
+    const id = room.nextDropId()
+    room.drops.set(id, { id, itemId: d.itemId, count: d.count, x: m.x, y: m.y, ttl: DROP_TTL_S })
+    room.events.push({ type: 'drop', dropId: id, itemId: d.itemId, x: m.x, y: m.y })
+  }
 }
 
 function hurtPlayer(room: Room, p: PlayerState, amount: number): void {

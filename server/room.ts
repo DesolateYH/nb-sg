@@ -70,10 +70,16 @@ export class Room {
   events: GameEvent[] = []
 
   private projSeq = 0
+  private dropSeq = 0
 
   nextProjId(): string {
     this.projSeq += 1
     return `pr${this.projSeq}`
+  }
+
+  nextDropId(): string {
+    this.dropSeq += 1
+    return `d${this.dropSeq}`
   }
 
   isFull(): boolean {

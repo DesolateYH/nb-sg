@@ -1,11 +1,47 @@
 import { randomUUID } from 'node:crypto'
 import type { WebSocket } from 'ws'
-import { CHAT_COOLDOWN_S, MAX_INPUTS_PER_SEC, TICK_RATE } from '../shared/constants'
+import {
+  CHAT_COOLDOWN_S, MAX_INPUTS_PER_SEC, PICKUP_RANGE, PLAYER_H, PLAYER_W, TICK_RATE,
+} from '../shared/constants'
+import { CLASSES, classOfManual } from '../shared/classes'
+import { ITEMS, itemName } from '../shared/items'
 import { parseClientMsg } from '../shared/protocol'
 import type { ServerMsg } from '../shared/protocol'
+import { addItem } from './inventory'
 import { newPlayer, type Room } from './room'
 
 const INPUT_QUEUE_MAX = 180
+
+export function handlePickup(room: Room, playerId: string, dropId: string): void {
+  const p = room.players.get(playerId)
+  const d = room.drops.get(dropId)
+  if (!p || !d || p.dead) return
+
+  const cx = p.x + PLAYER_W / 2
+  const cy = p.y + PLAYER_H / 2
+  if (Math.hypot(d.x - cx, d.y - cy) > PICKUP_RANGE) return
+
+  // 本职业秘籍：直接习得并消耗，不占背包
+  if (ITEMS[d.itemId].kind === 'manual' && classOfManual(d.itemId) === p.cls && !p.hasSkill) {
+    p.hasSkill = true
+    room.drops.delete(dropId)
+    room.events.push({ type: 'learn', playerId: p.id, skillName: CLASSES[p.cls].skillName })
+    return
+  }
+
+  if (!addItem(p, d.itemId, d.count)) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '背包已满' })
+    return
+  }
+  room.drops.delete(dropId)
+
+  if (ITEMS[d.itemId].kind === 'manual' && classOfManual(d.itemId) !== p.cls) {
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `${itemName(d.itemId)}非本职业可用`,
+    })
+  }
+}
 
 export function attachConnection(room: Room, ws: WebSocket): void {
   let playerId: string | null = null
@@ -85,7 +121,8 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         break
       }
       case 'pickup':
-        break // Task 14 实现
+        handlePickup(room, playerId, msg.dropId)
+        break
       case 'useItem':
         break // Task 15 实现
     }

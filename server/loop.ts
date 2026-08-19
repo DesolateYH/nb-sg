@@ -3,8 +3,8 @@ import {
   MAX_INPUTS_PER_SEC, PLAYER_H, PLAYER_W, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
 } from '../shared/constants'
 import { stepMob, stepPlayer } from '../shared/sim'
-import type { MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg } from '../shared/protocol'
-import type { Input, MobState, PlayerState, ProjectileState } from '../shared/types'
+import type { DropNet, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg } from '../shared/protocol'
+import type { DropState, Input, MobState, PlayerState, ProjectileState } from '../shared/types'
 import type { ClientCtx, Room } from './room'
 import { resolveMobAttack, resolvePlayerAction, stepProjectiles } from './combatResolve'
 
@@ -89,6 +89,17 @@ function projNet(pr: ProjectileState): ProjNet {
   }
 }
 
+function expireDrops(room: Room): void {
+  for (const d of [...room.drops.values()]) {
+    d.ttl -= TICK_DT
+    if (d.ttl <= 0) room.drops.delete(d.id)
+  }
+}
+
+function dropNet(d: DropState): DropNet {
+  return { id: d.id, itemId: d.itemId, count: d.count, x: d.x, y: d.y }
+}
+
 function refillBudgets(room: Room): void {
   for (const c of room.clients.values()) {
     c.inputBudget = Math.min(MAX_INPUTS_PER_SEC, c.inputBudget + MAX_INPUTS_PER_SEC * TICK_DT)
@@ -127,18 +138,18 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     self,
     players: [...room.players.values()].map(playerNet),
     mobs: [...room.mobs.values()].map(mobNet),
-    drops: [],       // Task 14 填充
+    drops: [...room.drops.values()].map(dropNet),
     projectiles: [...room.projectiles.values()].map(projNet),
   }
 }
 
 export function runTick(room: Room): void {
   room.tick++
-  room.events = []
   refillBudgets(room)
   applyInputs(room)
   stepMobs(room)
   stepProjectiles(room)
+  expireDrops(room)
 
   for (const [id, c] of room.clients) {
     if (!room.players.has(id)) continue
@@ -147,4 +158,8 @@ export function runTick(room: Room): void {
   for (const ev of room.events) {
     room.broadcast({ t: 'event', ev })
   }
+  // 广播之后才清空。放在 tick 开头清会丢掉 WS 回调里产生的事件——
+  // handlePickup / handleUseItem 跑在两个 tick 之间，它们 push 的
+  // learn / notice 会在广播前就被抹掉。
+  room.events = []
 }

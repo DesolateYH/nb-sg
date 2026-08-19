@@ -1,11 +1,15 @@
 import Phaser from 'phaser'
 import { CLASSES } from '../../shared/classes'
 import {
-  INPUT_SEND_MS, INTERP_DELAY_MS, MOB_H, MOB_W, PLAYER_H, PLAYER_W, SIM_DT, VIEW_H,
+  INPUT_SEND_MS, INTERP_DELAY_MS, MOB_H, MOB_W, PICKUP_RANGE,
+  PLAYER_H, PLAYER_W, SIM_DT, VIEW_H,
 } from '../../shared/constants'
+import { itemName } from '../../shared/items'
 import { BAJUN_EAST } from '../../shared/map'
 import { MOBS } from '../../shared/mobs'
-import type { GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg } from '../../shared/protocol'
+import type {
+  DropNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
+} from '../../shared/protocol'
 import type { ClassId, Input, PlayerState } from '../../shared/types'
 import { KEY, Keys } from '../input/Keys'
 import { ChatBox } from '../ui/ChatBox'
@@ -63,6 +67,8 @@ export class GameScene extends Phaser.Scene {
   private lastSelf: SelfNet | null = null
   private chat!: ChatBox
   private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>()
+  private latestDrops: DropNet[] = []
+  private dropViews = new Map<string, { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>()
 
   constructor() {
     super('game')
@@ -130,6 +136,7 @@ export class GameScene extends Phaser.Scene {
     this.interp.push(performance.now(), m.players.filter((p) => p.id !== this.myId))
     this.mobInterp.push(performance.now(), m.mobs)
     this.latestProjectiles = m.projectiles
+    this.latestDrops = m.drops
     this.lastSelf = m.self
   }
 
@@ -150,6 +157,12 @@ export class GameScene extends Phaser.Scene {
     }
     if (ev.type === 'levelup' && ev.playerId === this.myId) {
       this.notice(`升级！Lv.${ev.level}`)
+    }
+    if (ev.type === 'learn' && ev.playerId === this.myId) {
+      this.notice(`习得招式：${ev.skillName}`)
+    }
+    if (ev.type === 'notice' && ev.playerId === this.myId) {
+      this.notice(ev.text)
     }
   }
 
@@ -179,6 +192,7 @@ export class GameScene extends Phaser.Scene {
     if (this.needsResync) return
 
     if (!this.chat.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
+    if (this.keys.consumePress(KEY.pickup)) this.tryPickup()
 
     // 固定步长采样：与服务器的 SIM_DT 逐位一致，是预测能收敛的前提
     this.acc += delta / 1000
@@ -203,6 +217,7 @@ export class GameScene extends Phaser.Scene {
     const remotes = this.renderRemotes()
     this.renderMobs()
     this.renderProjectiles()
+    this.renderDrops()
     this.renderBubbles(remotes)
 
     if (this.lastSelf) {
@@ -295,6 +310,50 @@ export class GameScene extends Phaser.Scene {
       view.label.destroy()
       view.bar.destroy()
       this.mobViews.delete(id)
+    }
+  }
+
+  /** C 键：捡起拾取范围内最近的一件掉落物（键位照搬原作） */
+  private tryPickup(): void {
+    const p = this.recon.local
+    const cx = p.x + PLAYER_W / 2
+    const cy = p.y + PLAYER_H / 2
+    let best: DropNet | null = null
+    let bestD = PICKUP_RANGE
+    for (const d of this.latestDrops) {
+      const dist = Math.hypot(d.x - cx, d.y - cy)
+      if (dist <= bestD) {
+        bestD = dist
+        best = d
+      }
+    }
+    if (best) this.conn.send({ t: 'pickup', dropId: best.id })
+  }
+
+  private renderDrops(): void {
+    const seen = new Set<string>()
+    for (const d of this.latestDrops) {
+      seen.add(d.id)
+      let view = this.dropViews.get(d.id)
+      if (!view) {
+        const box = this.add
+          .rectangle(0, 0, 14, 14, d.itemId === 'wuzhu' ? 0xe8c86a : 0xa9d6ff)
+          .setOrigin(0.5, 1).setDepth(15)
+        const label = this.add
+          .text(0, 0, d.itemId === 'wuzhu' ? `五铢 ×${d.count}` : itemName(d.itemId),
+            { fontSize: '11px', color: '#cbd3e6' })
+          .setOrigin(0.5, 1).setDepth(15)
+        view = { box, label }
+        this.dropViews.set(d.id, view)
+      }
+      view.box.setPosition(d.x + MOB_W / 2, d.y + MOB_H)
+      view.label.setPosition(d.x + MOB_W / 2, d.y + MOB_H - 16)
+    }
+    for (const [id, view] of this.dropViews) {
+      if (seen.has(id)) continue
+      view.box.destroy()
+      view.label.destroy()
+      this.dropViews.delete(id)
     }
   }
 
