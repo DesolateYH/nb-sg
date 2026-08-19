@@ -5,7 +5,7 @@ import {
 } from '../../shared/constants'
 import { BAJUN_EAST } from '../../shared/map'
 import { MOBS } from '../../shared/mobs'
-import type { GameEvent, MobNet, PlayerNet, SelfNet, ServerMsg } from '../../shared/protocol'
+import type { GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg } from '../../shared/protocol'
 import type { ClassId, Input, PlayerState } from '../../shared/types'
 import { Keys } from '../input/Keys'
 import { Connection, serverUrl } from '../net/Connection'
@@ -54,6 +54,9 @@ export class GameScene extends Phaser.Scene {
   private remotes = new Map<string, RemoteView>()
   private mobInterp = new Interpolator<MobNet>()
   private mobViews = new Map<string, RemoteView>()
+  /** 弹丸速度快、生命短，不做插值，直接用最新帧 */
+  private latestProjectiles: ProjNet[] = []
+  private projViews = new Map<string, Phaser.GameObjects.Arc>()
   private statusText!: Phaser.GameObjects.Text
 
   constructor() {
@@ -124,11 +127,15 @@ export class GameScene extends Phaser.Scene {
 
     this.interp.push(performance.now(), m.players.filter((p) => p.id !== this.myId))
     this.mobInterp.push(performance.now(), m.mobs)
+    this.latestProjectiles = m.projectiles
   }
 
   private showEvent(ev: GameEvent): void {
     if (ev.type === 'damage') {
       this.floatText(ev.x, ev.y, `-${ev.amount}`, ev.targetKind === 'player' ? '#ff7a7a' : '#ffe27a')
+    }
+    if (ev.type === 'heal' && ev.amount > 0) {
+      this.floatText(ev.x, ev.y, `+${ev.amount}`, '#7bf5a8')
     }
   }
 
@@ -179,6 +186,7 @@ export class GameScene extends Phaser.Scene {
     this.renderSelf(delta)
     this.renderRemotes()
     this.renderMobs()
+    this.renderProjectiles()
   }
 
   private renderSelf(delta: number): void {
@@ -260,6 +268,25 @@ export class GameScene extends Phaser.Scene {
       view.label.destroy()
       view.bar.destroy()
       this.mobViews.delete(id)
+    }
+  }
+
+  private renderProjectiles(): void {
+    const seen = new Set<string>()
+    for (const pr of this.latestProjectiles) {
+      seen.add(pr.id)
+      let arc = this.projViews.get(pr.id)
+      if (!arc) {
+        const color = pr.kind === 'chiyanxi' ? 0xff8a3d : 0x7fd8ff
+        arc = this.add.circle(pr.x, pr.y, 7, color).setDepth(20)
+        this.projViews.set(pr.id, arc)
+      }
+      arc.setPosition(pr.x, pr.y)
+    }
+    for (const [id, arc] of this.projViews) {
+      if (seen.has(id)) continue
+      arc.destroy()
+      this.projViews.delete(id)
     }
   }
 }

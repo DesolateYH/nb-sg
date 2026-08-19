@@ -3,10 +3,10 @@ import {
   MAX_INPUTS_PER_SEC, PLAYER_H, PLAYER_W, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
 } from '../shared/constants'
 import { stepMob, stepPlayer } from '../shared/sim'
-import type { MobNet, PlayerNet, SelfNet, ServerMsg } from '../shared/protocol'
-import type { Input, MobState, PlayerState } from '../shared/types'
+import type { MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg } from '../shared/protocol'
+import type { Input, MobState, PlayerState, ProjectileState } from '../shared/types'
 import type { ClientCtx, Room } from './room'
-import { resolveMobAttack, resolvePlayerAction } from './combatResolve'
+import { resolveMobAttack, resolvePlayerAction, stepProjectiles } from './combatResolve'
 
 const IDLE_INPUT: Input = {
   seq: -1, left: false, right: false, jump: false, attack: false, skill: false,
@@ -81,6 +81,14 @@ function mobNet(m: MobState): MobNet {
   }
 }
 
+function projNet(pr: ProjectileState): ProjNet {
+  return {
+    id: pr.id, kind: pr.kind,
+    x: Math.round(pr.x * 100) / 100,
+    y: Math.round(pr.y * 100) / 100,
+  }
+}
+
 function refillBudgets(room: Room): void {
   for (const c of room.clients.values()) {
     c.inputBudget = Math.min(MAX_INPUTS_PER_SEC, c.inputBudget + MAX_INPUTS_PER_SEC * TICK_DT)
@@ -120,7 +128,7 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     players: [...room.players.values()].map(playerNet),
     mobs: [...room.mobs.values()].map(mobNet),
     drops: [],       // Task 14 填充
-    projectiles: [], // Task 11 填充
+    projectiles: [...room.projectiles.values()].map(projNet),
   }
 }
 
@@ -130,6 +138,7 @@ export function runTick(room: Room): void {
   refillBudgets(room)
   applyInputs(room)
   stepMobs(room)
+  stepProjectiles(room)
 
   for (const [id, c] of room.clients) {
     if (!room.players.has(id)) continue

@@ -69,6 +69,13 @@ export class Room {
   /** 本 tick 产生的事件，广播后清空 */
   events: GameEvent[] = []
 
+  private projSeq = 0
+
+  nextProjId(): string {
+    this.projSeq += 1
+    return `pr${this.projSeq}`
+  }
+
   isFull(): boolean {
     return this.players.size >= ROOM_CAPACITY
   }

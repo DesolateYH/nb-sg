@@ -1,8 +1,12 @@
 import { CLASSES, damageOf, type AttackSpec } from '../shared/classes'
-import { MOB_RESPAWN_S, PLAYER_RESPAWN_S } from '../shared/constants'
-import { boxesOverlap, meleeBoxOf, mobBox, playerBox } from '../shared/combat'
+import {
+  KNOCKBACK_STUN_S, MOB_RESPAWN_S, PLAYER_H, PLAYER_RESPAWN_S, PLAYER_W,
+  SIM_DT, SUBSTEPS_PER_TICK,
+} from '../shared/constants'
+import { boxesOverlap, circleHitsBox, meleeBoxOf, mobBox, playerBox } from '../shared/combat'
 import { MOBS } from '../shared/mobs'
-import type { MobState, PlayerState } from '../shared/types'
+import { stepProjectile } from '../shared/sim'
+import type { MobState, PlayerState, ProjectileState } from '../shared/types'
 import type { Room } from './room'
 
 function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
@@ -41,13 +45,11 @@ function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
   }
 }
 
-/** 结算玩家的一次出招。本任务只实现 melee_box，其余原型见 Task 11 */
-export function resolvePlayerAction(room: Room, p: PlayerState, which: 'attack' | 'skill'): void {
-  if (p.dead) return
-  const cfg = CLASSES[p.cls]
-  const spec: AttackSpec = which === 'attack' ? cfg.attack : cfg.skill
-  if (spec.kind !== 'melee_box') return
+function centerOf(p: PlayerState): { cx: number; cy: number } {
+  return { cx: p.x + PLAYER_W / 2, cy: p.y + PLAYER_H / 2 }
+}
 
+function applyMelee(room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'melee_box' }>): void {
   const box = meleeBoxOf(p.x, p.y, p.facing, spec)
   const dmg = damageOf(p.atk, spec.dmgMul)
   for (const m of room.mobs.values()) {
@@ -55,6 +57,99 @@ export function resolvePlayerAction(room: Room, p: PlayerState, which: 'attack' 
     if (!boxesOverlap(box, mobBox(m))) continue
     if (spec.stun) m.stun = spec.stun
     hurtMob(room, m, dmg, p.id)
+  }
+}
+
+function applySelfAoe(room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'self_aoe' }>): void {
+  const { cx, cy } = centerOf(p)
+  const dmg = damageOf(p.atk, spec.dmgMul)
+  for (const m of room.mobs.values()) {
+    if (m.dead) continue
+    if (!circleHitsBox(cx, cy, spec.radius, mobBox(m))) continue
+    m.vx = (m.x < cx ? -1 : 1) * spec.knockback
+    // 给一小段硬直，否则下一个子步 stepMob 的 AI 就把 vx 覆盖掉，击退等于没做
+    m.stun = Math.max(m.stun, KNOCKBACK_STUN_S)
+    hurtMob(room, m, dmg, p.id)
+  }
+}
+
+function spawnProjectile(room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'projectile' }>): void {
+  const { cx, cy } = centerOf(p)
+  const pr: ProjectileState = {
+    id: room.nextProjId(),
+    kind: spec.proj,
+    ownerId: p.id,
+    x: cx + p.facing * (PLAYER_W / 2 + 6),
+    y: cy,
+    vx: p.facing * spec.speed,
+    vy: 0,
+    radius: spec.radius,
+    damage: damageOf(p.atk, spec.dmgMul),
+    slowSec: spec.slow ?? 0,
+    traveled: 0,
+    maxRange: spec.maxRange,
+  }
+  room.projectiles.set(pr.id, pr)
+}
+
+function applyGroundAoe(room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ground_aoe' }>): void {
+  const { cx, cy } = centerOf(p)
+  const landX = Math.max(0, Math.min(room.map.width, cx + p.facing * spec.range))
+  const dmg = damageOf(p.atk, spec.dmgMul)
+  for (const m of room.mobs.values()) {
+    if (m.dead) continue
+    if (!circleHitsBox(landX, cy, spec.radius, mobBox(m))) continue
+    hurtMob(room, m, dmg, p.id)
+  }
+}
+
+function applyAllyArea(room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_area' }>): void {
+  const { cx, cy } = centerOf(p)
+  for (const other of room.players.values()) {
+    if (other.dead) continue
+    if (!circleHitsBox(cx, cy, spec.radius, playerBox(other))) continue
+    const before = other.hp
+    other.hp = Math.min(other.maxHp, other.hp + spec.heal)
+    room.events.push({
+      type: 'heal', targetId: other.id,
+      amount: other.hp - before, x: other.x, y: other.y,
+    })
+  }
+}
+
+/** 结算玩家的一次出招，覆盖全部 5 种判定原型 */
+export function resolvePlayerAction(room: Room, p: PlayerState, which: 'attack' | 'skill'): void {
+  if (p.dead) return
+  if (which === 'skill' && !p.hasSkill) return
+  const cfg = CLASSES[p.cls]
+  const spec: AttackSpec = which === 'attack' ? cfg.attack : cfg.skill
+
+  switch (spec.kind) {
+    case 'melee_box': applyMelee(room, p, spec); break
+    case 'self_aoe': applySelfAoe(room, p, spec); break
+    case 'projectile': spawnProjectile(room, p, spec); break
+    case 'ground_aoe': applyGroundAoe(room, p, spec); break
+    case 'ally_area': applyAllyArea(room, p, spec); break
+  }
+}
+
+/** 每 tick 推进全部弹丸并结算命中 */
+export function stepProjectiles(room: Room): void {
+  for (const pr of [...room.projectiles.values()]) {
+    let alive = true
+    for (let i = 0; i < SUBSTEPS_PER_TICK && alive; i++) {
+      alive = stepProjectile(pr, SIM_DT, room.map)
+      if (!alive) break
+      for (const m of room.mobs.values()) {
+        if (m.dead) continue
+        if (!circleHitsBox(pr.x, pr.y, pr.radius, mobBox(m))) continue
+        if (pr.slowSec > 0) m.slow = pr.slowSec
+        hurtMob(room, m, pr.damage, pr.ownerId)
+        alive = false
+        break
+      }
+    }
+    if (!alive) room.projectiles.delete(pr.id)
   }
 }
 

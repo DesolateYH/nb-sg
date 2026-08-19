@@ -1,10 +1,10 @@
 import {
   GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED,
-  MOB_W, MOB_H, PLAYER_W, PLAYER_H, SLOW_FACTOR,
+  KNOCKBACK_FRICTION, MOB_W, MOB_H, PLAYER_W, PLAYER_H, SLOW_FACTOR,
 } from './constants'
 import type { MapDef, Platform } from './map'
 import { MOBS } from './mobs'
-import type { Input, MobState, PlayerState, SimAction } from './types'
+import type { Input, MobState, PlayerState, ProjectileState, SimAction } from './types'
 
 /** 秒计定时器递减，不会变负 */
 function tickDown(v: number, dt: number): number {
@@ -25,9 +25,14 @@ function moveAndCollide(
   ent: { x: number; y: number; vx: number; vy: number },
   w: number, h: number, dt: number, map: MapDef,
 ): boolean {
+  const prevX = ent.x
   ent.x += ent.vx * dt
   for (const pl of map.platforms) {
     if (!overlaps(ent.x, ent.y, w, h, pl)) continue
+    // 只解算「因本次水平移动而新产生」的重叠。
+    // 若移动前就已重叠（例如竖直嵌进地面），说明这不是撞墙，交给下面的 Y 轴解算处理——
+    // 否则 vx===0 会走进 else 分支，把实体弹到平台最右端（主地面宽 3000，等于瞬移出图）。
+    if (overlaps(prevX, ent.y, w, h, pl)) continue
     ent.x = ent.vx > 0 ? pl.x - w : pl.x + pl.w
     ent.vx = 0
   }
@@ -187,7 +192,10 @@ export function stepMob(
   }
 
   if (m.stun > 0) {
-    m.vx = 0
+    // 硬直期间不把 vx 清零，而是让它衰减——击退是靠 vx 推的，
+    // 清零会让 applySelfAoe 刚设上的击退速度在同一子步就消失。
+    m.vx *= KNOCKBACK_FRICTION
+    if (Math.abs(m.vx) < 5) m.vx = 0
     m.vy = Math.min(m.vy + GRAVITY * dt, MAX_FALL_SPEED)
     m.onGround = moveAndCollide(m, MOB_W, MOB_H, dt, map)
     return actions
@@ -228,4 +236,20 @@ export function stepMob(
   }
 
   return actions
+}
+
+/**
+ * 弹丸一个子步。返回 false 表示应销毁（超程或出界）。
+ * 命中判定不在这里做——那需要读房间里的怪，属于服务端职责。
+ */
+export function stepProjectile(pr: ProjectileState, dt: number, map: MapDef): boolean {
+  pr.x += pr.vx * dt
+  pr.y += pr.vy * dt
+  pr.traveled += Math.abs(pr.vx * dt) + Math.abs(pr.vy * dt)
+  if (pr.traveled >= pr.maxRange) return false
+  if (pr.x < 0 || pr.x > map.width || pr.y < -200 || pr.y > map.height + 200) return false
+  for (const pl of map.platforms) {
+    if (pr.x > pl.x && pr.x < pl.x + pl.w && pr.y > pl.y && pr.y < pl.y + pl.h) return false
+  }
+  return true
 }

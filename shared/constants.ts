@@ -31,6 +31,10 @@ export const JINCHUANGYAO_HEAL = 100
 export const LEVELUP_HP_GAIN = 20
 export const LEVELUP_ATK_GAIN = 3
 export const SLOW_FACTOR = 0.5
+/** 被击退时的硬直时长；这段时间里 AI 不接管速度，否则击退会被立刻抹掉 */
+export const KNOCKBACK_STUN_S = 0.25
+/** 硬直期间水平速度的每子步衰减系数 */
+export const KNOCKBACK_FRICTION = 0.88
 
 // 校验与限流
 export const NICKNAME_MAX = 12
