@@ -11,13 +11,34 @@
 
 需要 Node 20+。
 
+**两条命令要开两个终端分别跑**，不能写在同一行：
+
 ```bash
-npm install
-npm run dev:server   # 终端 1，权威服务器，:3000
-npm run dev:client   # 终端 2，Vite 开发服务器，:5173
+# 终端 1 —— 权威服务器，:3000
+npm run dev:server
+
+# 终端 2 —— Vite 开发服务器，:5173
+npm run dev:client
 ```
 
 浏览器打开 http://localhost:5173 。开两个窗口就能联机。
+
+### 换了 Node 版本之后
+
+`better-sqlite3` 是原生模块，编译产物绑定具体的 Node ABI。切换 Node
+大版本后启动会报：
+
+```
+Error: The module '.../better_sqlite3.node' was compiled against a
+different Node.js version using NODE_MODULE_VERSION 115. This version
+of Node.js requires NODE_MODULE_VERSION 147.
+```
+
+重编即可：
+
+```bash
+npm rebuild better-sqlite3
+```
 
 ## 容器运行
 
