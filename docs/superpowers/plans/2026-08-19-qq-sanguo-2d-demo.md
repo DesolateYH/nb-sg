@@ -5203,3 +5203,828 @@ git commit -m "feat: 聊天与头顶冒泡"
 ```
 
 ---
+
+### Task 14: 掉落生成、拾取与秘籍解锁
+
+**Files:**
+- Create: `server/inventory.ts`
+- Modify: `server/spawner.ts`（掉落 roll）、`server/room.ts`（掉落 id 计数器）、`server/combatResolve.ts`（击杀生成掉落）、`server/loop.ts`（掉落过期、快照带掉落）、`server/net.ts`（pickup 分支）、`client/scenes/GameScene.ts`（掉落渲染与 C 拾取）
+- Test: `tests/server.drops.test.ts`
+
+**Interfaces:**
+- Consumes: Task 9 的 `MOBS`、Task 3 的 `classOfManual`/`ITEMS`
+- Produces:
+  - `server/spawner.ts`：`export function rollDrops(type: MobType, rand?: () => number): { itemId: ItemId; count: number }[]`
+  - `server/room.ts`：`Room.nextDropId(): string`
+  - `server/inventory.ts`：`export function addItem(p: PlayerState, itemId: ItemId, count: number): boolean`、`export function countOf(p: PlayerState, itemId: ItemId): number`
+  - `server/net.ts`：`pickup` 分支落地
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/server.drops.test.ts`：
+
+```ts
+import { describe, it, expect } from 'vitest'
+import { Room, newPlayer, type ClientCtx } from '../server/room'
+import { newMob, rollDrops } from '../server/spawner'
+import { killMob } from '../server/combatResolve'
+import { addItem, countOf } from '../server/inventory'
+import { handlePickup } from '../server/net'
+import { MOBS, MOB_SPAWNS } from '../shared/mobs'
+import { INVENTORY_SLOTS, DROP_TTL_S, PICKUP_RANGE } from '../shared/constants'
+import type { ClassId } from '../shared/types'
+
+function ctx(id: string): ClientCtx {
+  return {
+    id, token: id, send: () => {},
+    inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
+    lastInputApplied: null, missedSubsteps: 0, inputBudget: 0, chatCooldown: 0,
+  }
+}
+
+function setup(cls: ClassId = 'jianshi') {
+  const room = new Room()
+  const p = newPlayer('p1', '甲', cls, room.map)
+  room.addPlayer(p, ctx('p1'))
+  const m = newMob(MOB_SPAWNS[0])
+  room.mobs.set(m.id, m)
+  return { room, p, m }
+}
+
+describe('rollDrops', () => {
+  it('rand 恒为 0 时，所有条目都中', () => {
+    const out = rollDrops('zhuyeqing', () => 0)
+    const ids = out.map((d) => d.itemId)
+    expect(ids).toEqual(MOBS.zhuyeqing.drops.map((d) => d.itemId))
+  })
+
+  it('rand 恒为 0.99 时，只有 100% 的五铢中', () => {
+    const out = rollDrops('zhuyeqing', () => 0.99)
+    expect(out).toHaveLength(1)
+    expect(out[0].itemId).toBe('wuzhu')
+  })
+
+  it('五铢数量落在配置区间内', () => {
+    for (const r of [0, 0.5, 0.999]) {
+      const wuzhu = rollDrops('hongdiao', () => r).find((d) => d.itemId === 'wuzhu')!
+      expect(wuzhu.count).toBeGreaterThanOrEqual(20)
+      expect(wuzhu.count).toBeLessThanOrEqual(40)
+    }
+  })
+
+  it('非货币物品数量恒为 1', () => {
+    for (const d of rollDrops('xiaomihou', () => 0)) {
+      if (d.itemId !== 'wuzhu') expect(d.count).toBe(1)
+    }
+  })
+})
+
+describe('击杀生成掉落', () => {
+  it('怪死后地上出现掉落物，带 40 秒 ttl', () => {
+    const { room, m } = setup()
+    killMob(room, m, 'p1', () => 0)
+    expect(room.drops.size).toBe(MOBS.zhuyeqing.drops.length)
+    for (const d of room.drops.values()) {
+      expect(d.ttl).toBe(DROP_TTL_S)
+      expect(d.x).toBe(m.x)
+    }
+    expect(room.events.some((e) => e.type === 'drop')).toBe(true)
+  })
+})
+
+describe('addItem', () => {
+  it('五铢不占背包格，直接进货币', () => {
+    const { p } = setup()
+    expect(addItem(p, 'wuzhu', 25)).toBe(true)
+    expect(p.wuzhu).toBe(25)
+    expect(p.inventory).toHaveLength(0)
+  })
+
+  it('可堆叠物品合并到同一格', () => {
+    const { p } = setup()
+    addItem(p, 'jinchuangyao', 1)
+    addItem(p, 'jinchuangyao', 2)
+    expect(p.inventory).toHaveLength(1)
+    expect(countOf(p, 'jinchuangyao')).toBe(3)
+  })
+
+  it('背包满时新种类加不进去', () => {
+    const { p } = setup()
+    const fillers = ['jinchuangyao', 'xiaoducang', 'qingshedan', 'dongwupi',
+      'diaopi', 'huichengfu', 'mj_bawangfu', 'mj_kuangyanyong'] as const
+    for (const id of fillers) expect(addItem(p, id, 1)).toBe(true)
+    expect(p.inventory).toHaveLength(INVENTORY_SLOTS)
+    expect(addItem(p, 'mj_zhenyuanruti', 1)).toBe(false)
+  })
+
+  it('背包满但物品可堆叠时仍能加', () => {
+    const { p } = setup()
+    const fillers = ['jinchuangyao', 'xiaoducang', 'qingshedan', 'dongwupi',
+      'diaopi', 'huichengfu', 'mj_bawangfu', 'mj_kuangyanyong'] as const
+    for (const id of fillers) addItem(p, id, 1)
+    expect(addItem(p, 'jinchuangyao', 1)).toBe(true)
+    expect(countOf(p, 'jinchuangyao')).toBe(2)
+  })
+})
+
+describe('拾取', () => {
+  function dropAt(room: Room, x: number, itemId: Parameters<typeof addItem>[1], count = 1) {
+    const id = room.nextDropId()
+    room.drops.set(id, { id, itemId, count, x, y: 100, ttl: DROP_TTL_S })
+    return id
+  }
+
+  it('范围内可拾取，掉落物消失', () => {
+    const { room, p } = setup()
+    const id = dropAt(room, p.x + 10, 'jinchuangyao')
+    handlePickup(room, p.id, id)
+    expect(room.drops.has(id)).toBe(false)
+    expect(countOf(p, 'jinchuangyao')).toBe(1)
+  })
+
+  it('超出拾取距离则失败，掉落物留在原地', () => {
+    const { room, p } = setup()
+    const id = dropAt(room, p.x + PICKUP_RANGE + 200, 'jinchuangyao')
+    handlePickup(room, p.id, id)
+    expect(room.drops.has(id)).toBe(true)
+    expect(countOf(p, 'jinchuangyao')).toBe(0)
+  })
+
+  it('不存在的掉落物 id 不会崩', () => {
+    const { room, p } = setup()
+    expect(() => handlePickup(room, p.id, '不存在')).not.toThrow()
+  })
+
+  it('背包满时拾取失败并收到提示', () => {
+    const { room, p } = setup()
+    const fillers = ['jinchuangyao', 'xiaoducang', 'qingshedan', 'dongwupi',
+      'diaopi', 'huichengfu', 'mj_bawangfu', 'mj_kuangyanyong'] as const
+    for (const id of fillers) addItem(p, id, 1)
+    const id = dropAt(room, p.x + 10, 'mj_zhenyuanruti')
+    handlePickup(room, p.id, id)
+    expect(room.drops.has(id)).toBe(true)
+    expect(room.events.some((e) => e.type === 'notice' && e.text.includes('背包已满'))).toBe(true)
+  })
+})
+
+describe('秘籍解锁技能', () => {
+  it('拾取本职业秘籍解锁技能，秘籍被消耗', () => {
+    const { room, p } = setup('jianshi')
+    const id = room.nextDropId()
+    room.drops.set(id, { id, itemId: 'mj_jiandangbahuang', count: 1, x: p.x, y: 100, ttl: DROP_TTL_S })
+
+    handlePickup(room, p.id, id)
+
+    expect(p.hasSkill).toBe(true)
+    expect(countOf(p, 'mj_jiandangbahuang')).toBe(0)
+    expect(room.events.some((e) => e.type === 'learn' && e.skillName === '剑荡八荒')).toBe(true)
+  })
+
+  it('拾取别职业的秘籍进背包但不解锁，并提示', () => {
+    const { room, p } = setup('jianshi')
+    const id = room.nextDropId()
+    room.drops.set(id, { id, itemId: 'mj_kuangyanyong', count: 1, x: p.x, y: 100, ttl: DROP_TTL_S })
+
+    handlePickup(room, p.id, id)
+
+    expect(p.hasSkill).toBe(false)
+    expect(countOf(p, 'mj_kuangyanyong')).toBe(1)
+    expect(room.events.some((e) => e.type === 'notice' && e.text.includes('非本职业'))).toBe(true)
+  })
+
+  it('已学会技能后再捡到同一本，进背包不重复触发', () => {
+    const { room, p } = setup('jianshi')
+    p.hasSkill = true
+    const id = room.nextDropId()
+    room.drops.set(id, { id, itemId: 'mj_jiandangbahuang', count: 1, x: p.x, y: 100, ttl: DROP_TTL_S })
+
+    handlePickup(room, p.id, id)
+
+    expect(countOf(p, 'mj_jiandangbahuang')).toBe(1)
+    expect(room.events.filter((e) => e.type === 'learn')).toHaveLength(0)
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/server.drops.test.ts`
+Expected: FAIL —— `Failed to resolve import "../server/inventory"`
+
+- [ ] **Step 3: 给 `shared/protocol.ts` 的 `GameEvent` 补 drop 事件**
+
+```ts
+  | { type: 'drop'; dropId: string; itemId: ItemId; x: number; y: number }
+```
+
+- [ ] **Step 4: 给 `server/room.ts` 加掉落 id 计数器**
+
+```ts
+  private dropSeq = 0
+
+  nextDropId(): string {
+    this.dropSeq += 1
+    return `d${this.dropSeq}`
+  }
+```
+
+- [ ] **Step 5: 写 `server/inventory.ts`**
+
+```ts
+import { INVENTORY_SLOTS } from '../shared/constants'
+import { ITEMS } from '../shared/items'
+import type { ItemId, PlayerState } from '../shared/types'
+
+export function countOf(p: PlayerState, itemId: ItemId): number {
+  let n = 0
+  for (const s of p.inventory) if (s.itemId === itemId) n += s.count
+  return n
+}
+
+/**
+ * 往背包塞东西。返回 false 表示背包满、没塞进去。
+ * 五铢是货币，不占格子。
+ */
+export function addItem(p: PlayerState, itemId: ItemId, count: number): boolean {
+  if (itemId === 'wuzhu') {
+    p.wuzhu += count
+    return true
+  }
+
+  if (ITEMS[itemId].stackable) {
+    const slot = p.inventory.find((s) => s.itemId === itemId)
+    if (slot) {
+      slot.count += count
+      return true
+    }
+  }
+
+  if (p.inventory.length >= INVENTORY_SLOTS) return false
+  p.inventory.push({ itemId, count })
+  return true
+}
+
+/** 从指定格子扣掉 n 个，格子空了就移除。返回是否扣成功 */
+export function consumeSlot(p: PlayerState, slot: number, n = 1): boolean {
+  const s = p.inventory[slot]
+  if (!s || s.count < n) return false
+  s.count -= n
+  if (s.count === 0) p.inventory.splice(slot, 1)
+  return true
+}
+```
+
+- [ ] **Step 6: 在 `server/spawner.ts` 里实现 `rollDrops`**
+
+import 补：
+
+```ts
+import type { ItemId, MobType } from '../shared/types'
+```
+
+追加：
+
+```ts
+/**
+ * 按掉落表 roll 一次。rand 可注入，便于测试；生产环境用 Math.random。
+ * 这里用随机是安全的——掉落只在服务端结算，不参与客户端重放。
+ */
+export function rollDrops(
+  type: MobType,
+  rand: () => number = Math.random,
+): { itemId: ItemId; count: number }[] {
+  const out: { itemId: ItemId; count: number }[] = []
+  for (const d of MOBS[type].drops) {
+    if (rand() >= d.chance) continue
+    const min = d.min ?? 1
+    const max = d.max ?? min
+    const count = min + Math.floor(rand() * (max - min + 1))
+    out.push({ itemId: d.itemId, count })
+  }
+  return out
+}
+```
+
+- [ ] **Step 7: 击杀时生成掉落**
+
+`server/combatResolve.ts`：import 补
+
+```ts
+import { DROP_TTL_S } from '../shared/constants'
+import { rollDrops } from './spawner'
+```
+
+`killMob` 改成（多一个可注入的 `rand` 参数，默认 `Math.random`）：
+
+```ts
+export function killMob(
+  room: Room, m: MobState, killerId: string | null, rand: () => number = Math.random,
+): void {
+  m.dead = true
+  m.hp = 0
+  m.respawn = MOB_RESPAWN_S
+  m.anim = 'dead'
+  m.lastHitBy = killerId
+  room.events.push({ type: 'death', kind: 'mob', id: m.id })
+
+  if (killerId) grantExp(room, killerId, MOBS[m.type].exp)
+
+  for (const d of rollDrops(m.type, rand)) {
+    const id = room.nextDropId()
+    room.drops.set(id, { id, itemId: d.itemId, count: d.count, x: m.x, y: m.y, ttl: DROP_TTL_S })
+    room.events.push({ type: 'drop', dropId: id, itemId: d.itemId, x: m.x, y: m.y })
+  }
+}
+```
+
+- [ ] **Step 8: 在 `server/net.ts` 实现拾取**
+
+import 补：
+
+```ts
+import { PICKUP_RANGE, PLAYER_H, PLAYER_W } from '../shared/constants'
+import { CLASSES, classOfManual } from '../shared/classes'
+import { ITEMS, itemName } from '../shared/items'
+import { addItem } from './inventory'
+```
+
+新增导出函数（导出是为了能直接单测，不必绕 WebSocket）：
+
+```ts
+export function handlePickup(room: Room, playerId: string, dropId: string): void {
+  const p = room.players.get(playerId)
+  const d = room.drops.get(dropId)
+  if (!p || !d || p.dead) return
+
+  const cx = p.x + PLAYER_W / 2
+  const cy = p.y + PLAYER_H / 2
+  if (Math.hypot(d.x - cx, d.y - cy) > PICKUP_RANGE) return
+
+  // 本职业秘籍：直接习得并消耗，不占背包
+  if (ITEMS[d.itemId].kind === 'manual' && classOfManual(d.itemId) === p.cls && !p.hasSkill) {
+    p.hasSkill = true
+    room.drops.delete(dropId)
+    room.events.push({ type: 'learn', playerId: p.id, skillName: CLASSES[p.cls].skillName })
+    return
+  }
+
+  if (!addItem(p, d.itemId, d.count)) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '背包已满' })
+    return
+  }
+  room.drops.delete(dropId)
+
+  if (ITEMS[d.itemId].kind === 'manual' && classOfManual(d.itemId) !== p.cls) {
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `${itemName(d.itemId)}非本职业可用`,
+    })
+  }
+}
+```
+
+把 `case 'pickup': break` 替换成：
+
+```ts
+      case 'pickup':
+        handlePickup(room, playerId, msg.dropId)
+        break
+```
+
+- [ ] **Step 9: 在 `server/loop.ts` 里让掉落过期并进快照**
+
+import 补：
+
+```ts
+import { DROP_TTL_S } from '../shared/constants'
+import type { DropNet } from '../shared/protocol'
+import type { DropState } from '../shared/types'
+```
+
+新增：
+
+```ts
+function expireDrops(room: Room): void {
+  for (const d of [...room.drops.values()]) {
+    d.ttl -= TICK_DT
+    if (d.ttl <= 0) room.drops.delete(d.id)
+  }
+}
+
+function dropNet(d: DropState): DropNet {
+  return { id: d.id, itemId: d.itemId, count: d.count, x: d.x, y: d.y }
+}
+```
+
+`buildSnapshot` 里 `drops: []` 改成：
+
+```ts
+    drops: [...room.drops.values()].map(dropNet),
+```
+
+`runTick` 里 `stepProjectiles(room)` 之后插入：
+
+```ts
+  expireDrops(room)
+```
+
+- [ ] **Step 10: 客户端渲染掉落物并用 C 拾取**
+
+`client/scenes/GameScene.ts`：
+
+import 补：
+
+```ts
+import { PICKUP_RANGE } from '../../shared/constants'
+import { itemName } from '../../shared/items'
+import type { DropNet } from '../../shared/protocol'
+```
+
+字段区补：
+
+```ts
+  private latestDrops: DropNet[] = []
+  private dropViews = new Map<string, { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>()
+```
+
+`applySnapshot` 末尾补 `this.latestDrops = m.drops`。
+
+`update()` 里在采样输入之后补拾取判定：
+
+```ts
+    if (this.keys.consumePress(KEY.pickup)) this.tryPickup()
+```
+
+`update()` 渲染段补 `this.renderDrops()`。
+
+新增两个方法：
+
+```ts
+  private tryPickup(): void {
+    const p = this.recon.local
+    const cx = p.x + PLAYER_W / 2
+    const cy = p.y + PLAYER_H / 2
+    let best: DropNet | null = null
+    let bestD = PICKUP_RANGE
+    for (const d of this.latestDrops) {
+      const dist = Math.hypot(d.x - cx, d.y - cy)
+      if (dist <= bestD) {
+        bestD = dist
+        best = d
+      }
+    }
+    if (best) this.conn.send({ t: 'pickup', dropId: best.id })
+  }
+
+  private renderDrops(): void {
+    const seen = new Set<string>()
+    for (const d of this.latestDrops) {
+      seen.add(d.id)
+      let view = this.dropViews.get(d.id)
+      if (!view) {
+        const box = this.add.rectangle(0, 0, 14, 14, d.itemId === 'wuzhu' ? 0xe8c86a : 0xa9d6ff)
+          .setOrigin(0.5, 1).setDepth(15)
+        const label = this.add.text(0, 0, itemName(d.itemId), { fontSize: '11px', color: '#cbd3e6' })
+          .setOrigin(0.5, 1).setDepth(15)
+        view = { box, label }
+        this.dropViews.set(d.id, view)
+      }
+      view.box.setPosition(d.x + 18, d.y + 36)
+      view.label.setPosition(d.x + 18, d.y + 20)
+    }
+    for (const [id, view] of this.dropViews) {
+      if (seen.has(id)) continue
+      view.box.destroy()
+      view.label.destroy()
+      this.dropViews.delete(id)
+    }
+  }
+```
+
+`showEvent` 补两个分支：
+
+```ts
+    if (ev.type === 'learn' && ev.playerId === this.myId) {
+      this.notice(`习得招式：${ev.skillName}`)
+    }
+    if (ev.type === 'notice' && ev.playerId === this.myId) {
+      this.notice(ev.text)
+    }
+```
+
+- [ ] **Step 11: 运行测试确认通过**
+
+Run: `npm test`
+Expected: PASS
+
+- [ ] **Step 12: 手动验收**
+
+选剑侍，砍死几只小猕猴（剑荡八荒秘籍 5% 掉率，多刷几只）
+
+Expected:
+- 怪死后地上出现金黄小方块「五铢」和其它掉落名
+- 走近按 **C**，掉落物消失，左上角五铢数上涨
+- 捡到「剑荡八荒秘籍」时弹出「习得招式：剑荡八荒」，HUD 上 `[S]` 从暗灰变金色，按 S 能放技能
+- 捡到「狂炎涌秘籍」时提示「狂炎涌秘籍非本职业可用」，进背包但技能不亮
+- 不去捡的掉落物 40 秒后自行消失
+
+- [ ] **Step 13: 提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: 掉落生成、C 键拾取与秘籍解锁技能"
+```
+
+---
+
+### Task 15: 背包面板与金创药
+
+**Files:**
+- Create: `client/ui/Inventory.ts`
+- Modify: `server/net.ts`（useItem 分支）、`client/scenes/GameScene.ts`（F2 开关、D 用药）
+- Test: `tests/server.useitem.test.ts`
+
+**Interfaces:**
+- Consumes: Task 14 的 `server/inventory.ts`
+- Produces:
+  - `server/net.ts`：`export function handleUseItem(room: Room, playerId: string, slot: number): void`
+  - `client/ui/Inventory.ts`：`class InventoryPanel`，构造 `(scene: Phaser.Scene)`、方法 `toggle(): void`、`update(slots: InventorySlot[], wuzhu: number): void`、`get isOpen(): boolean`
+
+- [ ] **Step 1: 写失败的测试**
+
+`tests/server.useitem.test.ts`：
+
+```ts
+import { describe, it, expect } from 'vitest'
+import { Room, newPlayer, type ClientCtx } from '../server/room'
+import { handleUseItem } from '../server/net'
+import { addItem, countOf } from '../server/inventory'
+import { JINCHUANGYAO_HEAL } from '../shared/constants'
+
+function ctx(id: string): ClientCtx {
+  return {
+    id, token: id, send: () => {},
+    inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
+    lastInputApplied: null, missedSubsteps: 0, inputBudget: 0, chatCooldown: 0,
+  }
+}
+
+function setup() {
+  const room = new Room()
+  const p = newPlayer('p1', '甲', 'jianshi', room.map)
+  room.addPlayer(p, ctx('p1'))
+  return { room, p }
+}
+
+describe('使用金创药', () => {
+  it('回血 100 并消耗一个', () => {
+    const { room, p } = setup()
+    addItem(p, 'jinchuangyao', 2)
+    p.hp = 20
+    handleUseItem(room, 'p1', 0)
+    expect(p.hp).toBe(20 + JINCHUANGYAO_HEAL)
+    expect(countOf(p, 'jinchuangyao')).toBe(1)
+    expect(room.events.some((e) => e.type === 'heal' && e.targetId === 'p1')).toBe(true)
+  })
+
+  it('回血不超过上限', () => {
+    const { room, p } = setup()
+    addItem(p, 'jinchuangyao', 1)
+    p.hp = p.maxHp - 10
+    handleUseItem(room, 'p1', 0)
+    expect(p.hp).toBe(p.maxHp)
+  })
+
+  it('用完最后一个后格子消失', () => {
+    const { room, p } = setup()
+    addItem(p, 'jinchuangyao', 1)
+    p.hp = 10
+    handleUseItem(room, 'p1', 0)
+    expect(p.inventory).toHaveLength(0)
+  })
+
+  it('材料类物品用不了，不被消耗', () => {
+    const { room, p } = setup()
+    addItem(p, 'dongwupi', 1)
+    p.hp = 10
+    handleUseItem(room, 'p1', 0)
+    expect(p.hp).toBe(10)
+    expect(countOf(p, 'dongwupi')).toBe(1)
+    expect(room.events.some((e) => e.type === 'notice' && e.text.includes('不能使用'))).toBe(true)
+  })
+
+  it('秘籍用不了', () => {
+    const { room, p } = setup()
+    addItem(p, 'mj_kuangyanyong', 1)
+    handleUseItem(room, 'p1', 0)
+    expect(countOf(p, 'mj_kuangyanyong')).toBe(1)
+  })
+
+  it('空格子、越界格子不会崩', () => {
+    const { room, p } = setup()
+    expect(() => handleUseItem(room, 'p1', 0)).not.toThrow()
+    expect(() => handleUseItem(room, 'p1', 7)).not.toThrow()
+  })
+
+  it('死亡时不能用药', () => {
+    const { room, p } = setup()
+    addItem(p, 'jinchuangyao', 1)
+    p.dead = true
+    p.hp = 0
+    handleUseItem(room, 'p1', 0)
+    expect(p.hp).toBe(0)
+    expect(countOf(p, 'jinchuangyao')).toBe(1)
+  })
+})
+```
+
+- [ ] **Step 2: 运行测试确认失败**
+
+Run: `npm test -- tests/server.useitem.test.ts`
+Expected: FAIL —— `handleUseItem is not exported`
+
+- [ ] **Step 3: 在 `server/net.ts` 实现 `handleUseItem`**
+
+import 补：
+
+```ts
+import { JINCHUANGYAO_HEAL } from '../shared/constants'
+import { consumeSlot } from './inventory'
+```
+
+新增：
+
+```ts
+export function handleUseItem(room: Room, playerId: string, slot: number): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return
+  const s = p.inventory[slot]
+  if (!s) return
+
+  if (ITEMS[s.itemId].kind !== 'consumable') {
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `${itemName(s.itemId)}不能使用`,
+    })
+    return
+  }
+
+  if (!consumeSlot(p, slot, 1)) return
+
+  const before = p.hp
+  p.hp = Math.min(p.maxHp, p.hp + JINCHUANGYAO_HEAL)
+  room.events.push({
+    type: 'heal', targetId: p.id,
+    amount: p.hp - before, x: p.x, y: p.y,
+  })
+}
+```
+
+把 `case 'useItem': break` 替换成：
+
+```ts
+      case 'useItem':
+        handleUseItem(room, playerId, msg.slot)
+        break
+```
+
+- [ ] **Step 4: 写 `client/ui/Inventory.ts`**
+
+```ts
+import Phaser from 'phaser'
+import { INVENTORY_SLOTS } from '../../shared/constants'
+import { itemName } from '../../shared/items'
+import type { InventorySlot } from '../../shared/types'
+
+const SLOT_W = 132
+const SLOT_H = 26
+const PAD = 10
+
+/** F2 呼出的 8 格背包，对应《QQ三国》的物品栏 F2 */
+export class InventoryPanel {
+  private bg: Phaser.GameObjects.Rectangle
+  private title: Phaser.GameObjects.Text
+  private rows: Phaser.GameObjects.Text[] = []
+  private open = false
+
+  constructor(scene: Phaser.Scene) {
+    const w = SLOT_W + PAD * 2
+    const h = SLOT_H * INVENTORY_SLOTS + PAD * 2 + 28
+    const x = scene.scale.width - w - 16
+    const y = 16
+
+    this.bg = scene.add.rectangle(x, y, w, h, 0x11141c, 0.92)
+      .setOrigin(0, 0).setScrollFactor(0).setDepth(110)
+      .setStrokeStyle(1, 0x3a3f4b)
+
+    this.title = scene.add.text(x + PAD, y + PAD, '', { fontSize: '13px', color: '#e8c86a' })
+      .setScrollFactor(0).setDepth(111)
+
+    for (let i = 0; i < INVENTORY_SLOTS; i++) {
+      this.rows.push(
+        scene.add.text(x + PAD, y + PAD + 28 + i * SLOT_H, '', { fontSize: '12px', color: '#cbd3e6' })
+          .setScrollFactor(0).setDepth(111),
+      )
+    }
+    this.setVisible(false)
+  }
+
+  get isOpen(): boolean {
+    return this.open
+  }
+
+  toggle(): void {
+    this.open = !this.open
+    this.setVisible(this.open)
+  }
+
+  private setVisible(v: boolean): void {
+    this.bg.setVisible(v)
+    this.title.setVisible(v)
+    for (const r of this.rows) r.setVisible(v)
+  }
+
+  update(slots: InventorySlot[], wuzhu: number): void {
+    if (!this.open) return
+    this.title.setText(`背包（F2）　五铢 ${wuzhu}`)
+    for (let i = 0; i < INVENTORY_SLOTS; i++) {
+      const s = slots[i]
+      this.rows[i].setText(s ? `${i + 1}. ${itemName(s.itemId)} ×${s.count}` : `${i + 1}. —`)
+      this.rows[i].setColor(s ? '#cbd3e6' : '#4d5364')
+    }
+  }
+}
+```
+
+- [ ] **Step 5: 在 GameScene 里接上 F2 与 D**
+
+import 补：
+
+```ts
+import { InventoryPanel } from '../ui/Inventory'
+```
+
+字段区补：
+
+```ts
+  private bag!: InventoryPanel
+```
+
+`create()` 里补：
+
+```ts
+    this.bag = new InventoryPanel(this)
+```
+
+`update()` 里在采样输入之后补：
+
+```ts
+    if (this.keys.consumePress(KEY.bag)) this.bag.toggle()
+    if (this.keys.consumePress(KEY.useMedicine)) this.useMedicine()
+```
+
+`update()` 的 HUD 更新块之后补：
+
+```ts
+    if (this.lastSelf) this.bag.update(this.lastSelf.inventory, this.lastSelf.wuzhu)
+```
+
+新增方法：
+
+```ts
+  /** D 键对应《QQ三国》快捷栏热键 3，用背包里第一个金创药 */
+  private useMedicine(): void {
+    if (!this.lastSelf) return
+    const slot = this.lastSelf.inventory.findIndex((s) => s.itemId === 'jinchuangyao')
+    if (slot < 0) {
+      this.notice('没有金创药')
+      return
+    }
+    this.conn.send({ t: 'useItem', slot })
+  }
+```
+
+- [ ] **Step 6: 运行测试确认通过**
+
+Run: `npm test`
+Expected: PASS
+
+- [ ] **Step 7: 手动验收**
+
+Expected:
+- 按 **F2** 右上角弹出 8 格背包，再按一次收起
+- 捡到的动物皮、小毒囊等按名字和数量列在格子里，同种物品堆叠
+- 掉血后按 **D**，血条回升 100，背包里金创药数量 −1
+- 没有金创药时按 D 提示「没有金创药」
+- 对着动物皮那一格没有可用操作（材料不能用）
+
+- [ ] **Step 8: 提交**
+
+```bash
+npm run typecheck
+git add -A
+git commit -m "feat: F2 背包面板与 D 键金创药"
+```
+
+---
