@@ -24,7 +24,9 @@
 
 ## 前提
 
-- SSH 别名 `hermes`（见 `~/.ssh/config`），root 登录
+- 能以 root 直连 `120.48.178.102`（key 认证，不用密码）。
+  下面一律写完整的 `root@120.48.178.102`，**不要用 SSH 别名**——
+  别名只存在于配过 `~/.ssh/config` 的那台机器上，换机器就 `Could not resolve hostname`。
 - 目标机上 `market_default` 这个 docker 网络存在（market 项目在跑就有）
 - **构建要走代理**：那台机器直连 github.com 超时，而 `better-sqlite3`
   的预编译产物在 GitHub releases 上。宿主机 mihomo 监听 `:7890`，
@@ -38,16 +40,16 @@
 git archive --format=tar HEAD | gzip > /tmp/nb-sg-src.tar.gz
 
 # 2. 上传解包
-ssh hermes 'mkdir -p /root/nb-sg && rm -rf /root/nb-sg/*'
-scp /tmp/nb-sg-src.tar.gz hermes:/root/nb-sg/
-ssh hermes 'cd /root/nb-sg && tar xzf nb-sg-src.tar.gz && rm nb-sg-src.tar.gz'
+ssh root@120.48.178.102 'mkdir -p /root/nb-sg && rm -rf /root/nb-sg/*'
+scp /tmp/nb-sg-src.tar.gz root@120.48.178.102:/root/nb-sg/
+ssh root@120.48.178.102 'cd /root/nb-sg && tar xzf nb-sg-src.tar.gz && rm nb-sg-src.tar.gz'
 
 # 3. 构建（BUILD_PROXY 不能省，否则 better-sqlite3 装不上）
-ssh hermes 'cd /root/nb-sg && BUILD_PROXY=http://172.17.0.1:7890 \
+ssh root@120.48.178.102 'cd /root/nb-sg && BUILD_PROXY=http://172.17.0.1:7890 \
   docker compose -f deploy/docker-compose.yml build'
 
 # 4. 启动 / 更新
-ssh hermes 'cd /root/nb-sg && docker compose -f deploy/docker-compose.yml up -d'
+ssh root@120.48.178.102 'cd /root/nb-sg && docker compose -f deploy/docker-compose.yml up -d'
 
 # 5. 验证（从你自己的机器跑，走公网）
 node scripts/verify-deploy.mjs http://120.48.178.102/sg/
@@ -56,8 +58,8 @@ node scripts/verify-deploy.mjs http://120.48.178.102/sg/
 nginx 那侧只在**第一次**部署时需要配置，之后重新部署不用碰：
 
 ```bash
-scp deploy/market.conf hermes:/root/market/deploy/nginx/conf.d/market.conf
-ssh hermes 'docker exec market-web-1 nginx -t && docker exec market-web-1 nginx -s reload'
+scp deploy/market.conf root@120.48.178.102:/root/market/deploy/nginx/conf.d/market.conf
+ssh root@120.48.178.102 'docker exec market-web-1 nginx -t && docker exec market-web-1 nginx -s reload'
 ```
 
 `nginx -t` 先校验、通过了再 `reload`（不是 `restart`）——reload 是热加载，
@@ -92,9 +94,9 @@ market 站的根路径去，握手被它的 nginx 吃掉，客户端进无限重
 ## 运维
 
 ```bash
-ssh hermes 'docker logs -f nb-sg'                                    # 看日志
-ssh hermes 'cd /root/nb-sg && docker compose -f deploy/docker-compose.yml restart'
-ssh hermes 'docker volume inspect nb-sg_nb-sg-data'                  # 存档位置
+ssh root@120.48.178.102 'docker logs -f nb-sg'                                    # 看日志
+ssh root@120.48.178.102 'cd /root/nb-sg && docker compose -f deploy/docker-compose.yml restart'
+ssh root@120.48.178.102 'docker volume inspect nb-sg_nb-sg-data'                  # 存档位置
 ```
 
 存档（SQLite）在 named volume `nb-sg_nb-sg-data` 里，重建容器不会丢；
