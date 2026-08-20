@@ -4,12 +4,12 @@ import {
   TICK_DT, TICK_RATE, expToNext,
 } from '../shared/constants'
 import { stepMob, stepPlayer, type StepCtx } from '../shared/sim'
-import type { DropNet, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg } from '../shared/protocol'
+import type { DropNet, FieldNet, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg } from '../shared/protocol'
 import type {
-  DropState, Input, MobState, PlayerState, ProjectileState, Waypoint,
+  DropState, FieldState, Input, MobState, PlayerState, ProjectileState, Waypoint,
 } from '../shared/types'
 import type { ClientCtx, Room } from './room'
-import { resolveMobAttack, resolvePlayerAction, stepProjectiles } from './combatResolve'
+import { resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles } from './combatResolve'
 
 /**
  * 取本子步该用的输入。队列空了**不再沿用上一条**——
@@ -148,6 +148,15 @@ function mobNet(m: MobState): MobNet {
   }
 }
 
+function fieldNet(f: FieldState): FieldNet {
+  return {
+    id: f.id,
+    x: Math.round(f.x * 100) / 100,
+    y: Math.round(f.y * 100) / 100,
+    radius: f.radius,
+  }
+}
+
 function projNet(pr: ProjectileState): ProjNet {
   return {
     id: pr.id, kind: pr.kind,
@@ -220,6 +229,7 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     mobs: [...room.mobs.values()].map(mobNet),
     drops: [...room.drops.values()].map(dropNet),
     projectiles: [...room.projectiles.values()].map(projNet),
+    fields: [...room.fields.values()].map(fieldNet),
   }
 }
 
@@ -229,6 +239,7 @@ export function runTick(room: Room): void {
   applyInputs(room)
   stepMobs(room)
   stepProjectiles(room)
+  stepFields(room)
   expireDrops(room)
 
   for (const [id, c] of room.clients) {

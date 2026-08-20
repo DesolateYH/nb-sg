@@ -82,7 +82,7 @@ describe('怪物配置', () => {
     )
     expect(manuals).toEqual(new Set([
       'mj_zhenyuanruti', 'mj_jiandangbahuang', 'mj_bawangfu', 'mj_kuangyanyong',
-      'mj_lingmaijieluo',
+      'mj_lingmaijieluo', 'mj_jianzhen',
     ]))
   })
 })

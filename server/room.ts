@@ -3,7 +3,7 @@ import { BAJUN_EAST, type MapDef } from '../shared/map'
 import { ROOM_CAPACITY } from '../shared/constants'
 import type { GameEvent, ServerMsg } from '../shared/protocol'
 import type {
-  ClassId, DropState, Input, MobState, PlayerState, ProjectileState,
+  ClassId, DropState, FieldState, Input, MobState, PlayerState, ProjectileState,
 } from '../shared/types'
 import type { Store } from './persistence'
 
@@ -69,6 +69,8 @@ export class Room {
   mobs = new Map<string, MobState>()
   drops = new Map<string, DropState>()
   projectiles = new Map<string, ProjectileState>()
+  /** 阵法。官方规则「召唤其他阵法会让该阵法消失」，所以按 ownerId 至多一个 */
+  fields = new Map<string, FieldState>()
   /** 本 tick 产生的事件，广播后清空 */
   events: GameEvent[] = []
 
@@ -78,6 +80,12 @@ export class Room {
 
   private projSeq = 0
   private dropSeq = 0
+  private fieldSeq = 0
+
+  nextFieldId(): string {
+    this.fieldSeq += 1
+    return `f${this.fieldSeq}`
+  }
 
   nextProjId(): string {
     this.projSeq += 1

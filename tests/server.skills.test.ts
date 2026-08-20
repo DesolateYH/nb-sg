@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { newMob } from '../server/spawner'
-import { resolvePlayerAction, stepProjectiles } from '../server/combatResolve'
+import { resolvePlayerAction, stepFields, stepProjectiles } from '../server/combatResolve'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
-import { CLASSES, damageOf } from '../shared/classes'
+import { CLASSES, CLASS_IDS, attackRangeOf, damageOf } from '../shared/classes'
 import { stepMob } from '../shared/sim'
-import { MOB_R, PLAYER_R, SIM_DT } from '../shared/constants'
+import { MOB_R, PLAYER_R, SIM_DT, TICK_DT } from '../shared/constants'
 import type { ClassId } from '../shared/types'
 
 function ctx(id: string): ClientCtx {
@@ -352,5 +352,90 @@ describe('唤灵 灵脉结络（line_aoe）', () => {
     const pr = [...room.projectiles.values()][0]
     expect(pr.kind).toBe('lingming')
     expect(pr.targetId).toBe(m.id)
+  })
+})
+
+describe('游侠 箭阵（arrow_field）', () => {
+  it('放下阵法后 room.fields 里多一座，位置是点的那个地方', () => {
+    const { room, p } = setup('youxia')
+    p.x = 1200
+    p.y = 1200
+    resolvePlayerAction(room, p, 'skill', 1330, 1240)
+    expect(room.fields.size).toBe(1)
+    const f = [...room.fields.values()][0]
+    expect(f.ownerId).toBe('p1')
+    expect(f.x).toBeCloseTo(1330, 3)
+    expect(f.y).toBeCloseTo(1240, 3)
+  })
+
+  /**
+   * 官方明文「召唤其他阵法会让该阵法消失」——对照唤灵的阵法文本没有这条，
+   * 所以互斥是游侠特有的规则，值得单独钉住。
+   */
+  it('再放一座会让前一座消失，一人同时只有一座', () => {
+    const { room, p } = setup('youxia')
+    resolvePlayerAction(room, p, 'skill', p.x + 100, p.y)
+    const first = [...room.fields.keys()][0]
+    resolvePlayerAction(room, p, 'skill', p.x - 100, p.y)
+    expect(room.fields.size).toBe(1)
+    expect([...room.fields.keys()][0]).not.toBe(first)
+  })
+
+  it('放置点超出射程时被服务端夹回射程边缘', () => {
+    const { room, p } = setup('youxia')
+    const spec = CLASSES.youxia.skill
+    if (spec.kind !== 'arrow_field') throw new Error('应为 arrow_field')
+    resolvePlayerAction(room, p, 'skill', p.x + spec.range * 5, p.y)
+    const f = [...room.fields.values()][0]
+    expect(Math.hypot(f.x - p.x, f.y - p.y)).toBeCloseTo(spec.range, 2)
+  })
+
+  it('阵法会自动攻击范围内的怪，按 interval 出手', () => {
+    const { room, p, m } = setup('youxia')
+    const spec = CLASSES.youxia.skill
+    if (spec.kind !== 'arrow_field') throw new Error('应为 arrow_field')
+    // 阵法直接罩在怪身上
+    p.x = m.x - 100
+    p.y = m.y
+    resolvePlayerAction(room, p, 'skill', m.x, m.y)
+
+    const hp0 = m.hp
+    stepFields(room)                       // 放下就先射一箭（cd 初值 0）
+    expect(m.hp).toBe(hp0 - damageOf(p.atk, spec.dmgMul))
+
+    const hp1 = m.hp
+    stepFields(room)                       // 紧接着一 tick 在 CD 里，不该再射
+    expect(m.hp).toBe(hp1)
+
+    // 跑够一个 interval 之后再射一箭
+    for (let i = 0; i < Math.ceil(spec.interval / TICK_DT) + 1; i++) stepFields(room)
+    expect(m.hp).toBeLessThan(hp1)
+  })
+
+  it('范围外的怪不受伤', () => {
+    const { room, p, m } = setup('youxia')
+    // 阵法放在玩家脚下，怪离得远
+    p.x = m.x - 600
+    p.y = m.y
+    resolvePlayerAction(room, p, 'skill', p.x, p.y)
+    const hp0 = m.hp
+    for (let i = 0; i < 40; i++) stepFields(room)
+    expect(m.hp).toBe(hp0)
+  })
+
+  it('存活时间走完自动消失', () => {
+    const { room, p } = setup('youxia')
+    const spec = CLASSES.youxia.skill
+    if (spec.kind !== 'arrow_field') throw new Error('应为 arrow_field')
+    resolvePlayerAction(room, p, 'skill', p.x + 100, p.y)
+    expect(room.fields.size).toBe(1)
+    for (let i = 0; i < Math.ceil(spec.duration / TICK_DT) + 2; i++) stepFields(room)
+    expect(room.fields.size).toBe(0)
+  })
+
+  it('普攻白羽箭是全游戏最远的射程档', () => {
+    const ranges = CLASS_IDS.map((c) => attackRangeOf(c))
+    expect(attackRangeOf('youxia')).toBe(Math.max(...ranges))
+    expect(attackRangeOf('youxia')).toBe(264) // 官方 330 × 0.8
   })
 })

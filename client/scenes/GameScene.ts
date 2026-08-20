@@ -8,7 +8,7 @@ import { itemName } from '../../shared/items'
 import { BAJUN_EAST, pathTo } from '../../shared/map'
 import { MOBS } from '../../shared/mobs'
 import type {
-  DropNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
+  DropNet, FieldNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
 } from '../../shared/protocol'
 import type {
   ClassId, Command, Input, PlayerState, ProjKind, SimAction, Waypoint,
@@ -103,6 +103,8 @@ export class GameScene extends Phaser.Scene {
   private mobViews = new Map<string, RemoteView>()
   /** 弹丸速度快、生命短，不做插值，直接用最新帧 */
   private latestProjectiles: ProjNet[] = []
+  /** 阵法是常驻实体（活 duration 秒），每帧重画，不做插值 */
+  private latestFields: FieldNet[] = []
   private projViews = new Map<string, ProjView>()
   /** 蓄气落点预警：一块常驻 Graphics 每帧重画，不按人建对象 */
   private fxTelegraph!: Phaser.GameObjects.Graphics
@@ -167,6 +169,7 @@ export class GameScene extends Phaser.Scene {
         this.clickMark = null
         this.latestMobs = []
         this.latestRemotes = []
+        this.latestFields = []
       },
       onSnapshot: (m) => this.applySnapshot(m),
       onChat: (m) => this.showBubble(m.playerId, m.text),
@@ -208,6 +211,7 @@ export class GameScene extends Phaser.Scene {
     this.interp.push(performance.now(), m.players.filter((p) => p.id !== this.myId))
     this.mobInterp.push(performance.now(), m.mobs)
     this.latestProjectiles = m.projectiles
+    this.latestFields = m.fields
     this.latestDrops = m.drops
     this.lastSelf = m.self
   }
@@ -374,7 +378,7 @@ export class GameScene extends Phaser.Scene {
     // 需要玩家指方向或指落点的技能先进指示器：
     // ground_aoe 要落点，line_aoe 要方向
     const kind = CLASSES[p.cls].skill.kind
-    if (kind === 'ground_aoe' || kind === 'line_aoe') {
+    if (kind === 'ground_aoe' || kind === 'line_aoe' || kind === 'arrow_field') {
       this.aiming = true
       return
     }
@@ -482,10 +486,38 @@ export class GameScene extends Phaser.Scene {
     drawCastTelegraphs(this.fxTelegraph, poses, performance.now())
   }
 
+  /**
+   * 阵法的常驻表现。它不是即抛特效——活 duration 秒，所以得每帧重画。
+   * 画的就是判定用的那个圆（半径直接来自快照），加一圈插在地上的箭。
+   */
+  private renderFields(): void {
+    const g = this.fxCursor
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180)
+    for (const f of this.latestFields) {
+      const sy = screenY(f.y)
+      g.fillStyle(0xcfd8c4, 0.09 + 0.05 * pulse)
+      g.fillEllipse(f.x, sy, f.radius * 2, f.radius * 2 * Y_SCALE)
+      g.lineStyle(2, 0xe8e2d0, 0.45 + 0.3 * pulse)
+      g.strokeEllipse(f.x, sy, f.radius * 2, f.radius * 2 * Y_SCALE)
+      // 圈上插一排箭，读作「这儿驻了一队弓手」
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8
+        const ax = f.x + Math.cos(a) * f.radius * 0.82
+        const ay = sy + Math.sin(a) * f.radius * 0.82 * Y_SCALE
+        g.lineStyle(2, 0x8a6a45, 0.85)
+        g.lineBetween(ax, ay, ax, ay - 13)
+        g.fillStyle(0xffffff, 0.8)
+        g.fillTriangle(ax, ay - 17, ax - 2.5, ay - 12, ax + 2.5, ay - 12)
+      }
+    }
+  }
+
   /** 选中目标的高亮环、点击落点标记、技能指示器 */
   private renderCursor(): void {
     const g = this.fxCursor
     g.clear()
+    // 阵法先画，压在光标提示之下
+    this.renderFields()
 
     const id = this.recon.local.targetId
     if (id) {
@@ -511,6 +543,21 @@ export class GameScene extends Phaser.Scene {
       if (spec.kind === 'ground_aoe') {
         g.lineStyle(2, 0xffb35c, 0.55)
         g.strokeEllipse(p.x, screenY(p.y), spec.range * 2, spec.range * 2 * Y_SCALE)
+      } else if (spec.kind === 'arrow_field') {
+        // 阵法：画放置射程圈 + 鼠标处的落点圈，两个圈都用判定值
+        const ptr = this.input.activePointer
+        g.lineStyle(2, 0xffb35c, 0.4)
+        g.strokeEllipse(p.x, screenY(p.y), spec.range * 2, spec.range * 2 * Y_SCALE)
+        const wx = ptr.worldX
+        const wy = ptr.worldY / Y_SCALE
+        const dx = wx - p.x
+        const dy = wy - p.y
+        const d = Math.hypot(dx, dy)
+        const k = d > spec.range && d > 0.001 ? spec.range / d : 1
+        const lx = p.x + dx * k
+        const ly = p.y + dy * k
+        g.lineStyle(2, 0xe8e2d0, 0.7)
+        g.strokeEllipse(lx, screenY(ly), spec.radius * 2, spec.radius * 2 * Y_SCALE)
       } else if (spec.kind === 'line_aoe') {
         // 线形技能的指示器要跟着鼠标转，否则玩家不知道自己在往哪儿放
         const ptr = this.input.activePointer

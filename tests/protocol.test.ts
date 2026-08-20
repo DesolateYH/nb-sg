@@ -44,7 +44,9 @@ describe('parseClientMsg', () => {
   })
 
   it('join 的职业非法则拒绝', () => {
-    expect(parseClientMsg(JSON.stringify({ t: 'join', nickname: '赵云', cls: 'youxia' }))).toBeNull()
+    // 'tianweihuanling' 是官方的**转职**职业，不是可创建的基础职业。
+    // 这里以前拿 'youxia' 当反例，游侠实现之后它合法了
+    expect(parseClientMsg(JSON.stringify({ t: 'join', nickname: '赵云', cls: 'tianweihuanling' }))).toBeNull()
   })
 
   it('join 的昵称非法则拒绝', () => {

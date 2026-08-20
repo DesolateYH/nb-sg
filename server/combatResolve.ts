@@ -2,13 +2,13 @@ import { CLASSES, damageOf, type AttackSpec } from '../shared/classes'
 import {
   DROP_TTL_S, KNOCKBACK_STUN_S, LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN,
   MOB_R, MOB_RESPAWN_S, PLAYER_R, PLAYER_RESPAWN_S,
-  SIM_DT, SUBSTEPS_PER_TICK, expToNext,
+  SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
 } from '../shared/constants'
 import { rollDrops } from './spawner'
 import { circlesOverlap, inLine, inRange } from '../shared/combat'
 import { MOBS } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
-import type { MobState, PlayerState, ProjectileState } from '../shared/types'
+import type { FieldState, MobState, PlayerState, ProjectileState } from '../shared/types'
 import type { Room } from './room'
 
 function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
@@ -202,7 +202,79 @@ function applyLineAoe(
   }
 }
 
-/** 结算玩家的一次出招，覆盖全部 6 种判定原型。tx/ty 给 ground_aoe 与 line_aoe 用 */
+/**
+ * 放一座阵法（游侠 箭阵）。官方明文「召唤其他阵法会让该阵法消失」，
+ * 所以先把这个玩家已有的阵法清掉——一人同时只有一座。
+ * 落点与 ground_aoe 一样必须由服务端夹回射程内，tx/ty 是不受信任的输入。
+ */
+function placeArrowField(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'arrow_field' }>,
+  tx?: number, ty?: number,
+): void {
+  for (const [id, f] of room.fields) {
+    if (f.ownerId === p.id) room.fields.delete(id)
+  }
+
+  const wantX = tx ?? p.x + Math.cos(p.facing) * spec.range
+  const wantY = ty ?? p.y + Math.sin(p.facing) * spec.range
+  const dx = wantX - p.x
+  const dy = wantY - p.y
+  const d = Math.hypot(dx, dy)
+  let lx = wantX
+  let ly = wantY
+  if (d > spec.range && d > 0.001) {
+    lx = p.x + (dx / d) * spec.range
+    ly = p.y + (dy / d) * spec.range
+  }
+
+  const f: FieldState = {
+    id: room.nextFieldId(),
+    ownerId: p.id,
+    x: Math.max(0, Math.min(room.map.width, lx)),
+    y: Math.max(0, Math.min(room.map.height, ly)),
+    radius: spec.radius,
+    damage: damageOf(p.atk, spec.dmgMul),
+    // 放下就先射一箭，不然玩家要等一个 interval 才看到反应
+    cd: 0,
+    cdMax: spec.interval,
+    ttl: spec.duration,
+  }
+  room.fields.set(f.id, f)
+}
+
+/**
+ * 每 tick 推进全部阵法：倒计时、按 interval 自动攻击范围内的怪、到期删除。
+ * 一次只打**一只**（离阵心最近的那只）——官方写的是「可自动攻击附近敌人」，
+ * 是个自动炮台而不是持续群伤，做成群伤会强得离谱。
+ */
+export function stepFields(room: Room): void {
+  for (const [id, f] of [...room.fields]) {
+    f.ttl -= TICK_DT
+    if (f.ttl <= 0) {
+      room.fields.delete(id)
+      continue
+    }
+    f.cd = f.cd > TICK_DT ? f.cd - TICK_DT : 0
+    if (f.cd > 0) continue
+
+    let target: MobState | null = null
+    let best = Infinity
+    for (const m of room.mobs.values()) {
+      if (m.dead) continue
+      const d = Math.hypot(m.x - f.x, m.y - f.y)
+      if (d >= best) continue
+      if (!circlesOverlap(f.x, f.y, f.radius, m.x, m.y, MOB_R)) continue
+      best = d
+      target = m
+    }
+    if (!target) continue
+
+    f.cd = f.cdMax
+    hurtMob(room, target, f.damage, f.ownerId)
+  }
+}
+
+/** 结算玩家的一次出招，覆盖全部 7 种判定原型。tx/ty 给需要落点的三个原型用 */
 export function resolvePlayerAction(
   room: Room, p: PlayerState, which: 'attack' | 'skill',
   tx?: number, ty?: number,
@@ -219,6 +291,7 @@ export function resolvePlayerAction(
     case 'ground_aoe': applyGroundAoe(room, p, spec, tx, ty); break
     case 'ally_area': applyAllyArea(room, p, spec); break
     case 'line_aoe': applyLineAoe(room, p, spec, tx, ty); break
+    case 'arrow_field': placeArrowField(room, p, spec, tx, ty); break
   }
 }
 

@@ -1,7 +1,7 @@
 import type { ClassId, ItemId, ProjKind } from './types'
 
 /**
- * 6 种判定原型。damage 一律是「攻击力倍率」，实际伤害 = round(atk * dmgMul)。
+ * 7 种判定原型。damage 一律是「攻击力倍率」，实际伤害 = round(atk * dmgMul)。
  * stun / slow 单位是秒。
  */
 export type AttackSpec =
@@ -16,6 +16,13 @@ export type AttackSpec =
    * 与 ground_aoe 的区别：不落点、不蓄气，方向由点击决定，打的是一条带子。
    */
   | { kind: 'line_aoe'; range: number; width: number; dmgMul: number; slow: number }
+  /**
+   * 阵法：往地上放一块会自己攻击附近敌人的场域。游侠「箭阵」用的原型——
+   * 官方原文「阵法：可自动攻击附近敌人的阵法（召唤其他阵法会让该阵法消失）」。
+   * range 是放置距离，radius 是场域半径，interval 是自动攻击间隔，duration 是存活时长。
+   * 官方不公布阵法类技能的攻击距离，所以 range 借用同为 1 级的白羽箭那个 330×0.8。
+   */
+  | { kind: 'arrow_field'; range: number; radius: number; dmgMul: number; interval: number; duration: number }
 
 export interface ClassConfig {
   id: ClassId
@@ -49,6 +56,8 @@ export interface ClassConfig {
  *   真元入体              ally_area    210    168    radius
  *   铃鸣                  projectile   240    192    maxRange
  *   灵脉结络（前方群攻）  line_aoe     260    208    range
+ *   白羽箭                projectile   330    264    maxRange
+ *   箭阵（阵法）          arrow_field  未公布  264   range（借白羽箭的档）
  *
  * 官方只公布「攻击距离」，不公布群攻的作用半径，所以 ground_aoe.radius 保持 80。
  *
@@ -114,11 +123,23 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     // 官方技能诗里唤灵的主色是金：「流金四海焕辉光」「百阳乾照生激电」
     tint: 0xf0c94b,
   },
-  // 还缺官方 6 职业里的「游侠」（远程物理，射程几乎全 330）。
-  // 要加时在此补一行并同步 CLASS_IDS。
+  youxia: {
+    id: 'youxia', name: '游侠',
+    // 同样是 demo 自创的平衡值。有官方依据的只有「弓弩远程物理、射程几乎全 330」
+    // ——最远的射程配最脆的身板，这是远程物理该有的取舍。
+    maxHp: 95, atk: 13, speed: 210, attackCd: 0.55, skillCd: 12,
+    attackName: '白羽箭', skillName: '箭阵',
+    // 白羽箭：官方 1 级招式，距离 330 → ×0.8 = 264，全游戏最远
+    attack: { kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9, dmgMul: 1.0, maxRange: 264 },
+    // 箭阵：官方 1 级招式，「可自动攻击附近敌人的阵法」
+    skill: { kind: 'arrow_field', range: 264, radius: 110, dmgMul: 0.7, interval: 0.8, duration: 8 },
+    manual: 'mj_jianzhen',
+    // 官方背景把黄忠、赵云、太史慈列为游侠一脉，取素白羽箭的白配弓木的褐
+    tint: 0xcfd8c4,
+  },
 }
 
-export const CLASS_IDS: ClassId[] = ['jianshi', 'haojie', 'yinyangshi', 'xianshushi', 'huanling']
+export const CLASS_IDS: ClassId[] = ['jianshi', 'haojie', 'yinyangshi', 'xianshushi', 'huanling', 'youxia']
 
 export function isClassId(v: unknown): v is ClassId {
   return typeof v === 'string' && (CLASS_IDS as string[]).includes(v)

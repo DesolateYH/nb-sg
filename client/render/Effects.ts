@@ -317,6 +317,40 @@ function lineAoeFx(
     8, hw, 0xfff3c4, { dir: facing, spread: Math.PI * 0.9, size: 3, duration: 340 })
 }
 
+/**
+ * 阵法落地（游侠 箭阵）。画的是**判定用的那个圆**，半径就是 spec.radius——
+ * 阵法本体的常驻表现在 GameScene 里每帧重画（它要跟着 ttl 活着），
+ * 这里只负责「放下去那一瞬间」的张开动画。
+ */
+function arrowFieldFx(
+  scene: Phaser.Scene, fx: CastFx,
+  spec: Extract<AttackSpec, { kind: 'arrow_field' }>,
+  tint: number,
+): void {
+  const land = groundAoeLanding(fx, spec.range)
+  const disc = worldDisc(scene, land.x, land.y, spec.radius, tint, 0.2)
+  disc.setDepth(DEPTH_FX_GROUND).setScale(0.2)
+  fadeOut(scene, disc, { scale: 1, alpha: 0, duration: 420, ease: 'Cubic.easeOut' })
+
+  const ring = worldRing(scene, land.x, land.y, spec.radius, 4, 0xffffff)
+  ring.setDepth(DEPTH_FX_GROUND).setScale(0.2)
+  fadeOut(scene, ring, { scale: 1, alpha: 0, duration: 400, ease: 'Cubic.easeOut' })
+
+  // 四支箭从天上插到圈心，读作「这儿驻了一队弓手」
+  for (let i = 0; i < 4; i++) {
+    const a = (Math.PI * 2 * i) / 4 + Math.PI / 4
+    const ax = land.x + Math.cos(a) * spec.radius * 0.55
+    const ay = land.y + Math.sin(a) * spec.radius * 0.55
+    const sy = screenY(ay)
+    const g = scene.add.graphics().setDepth(depthOf(ay))
+    g.lineStyle(2, 0xdfe6f2, 1)
+    g.lineBetween(ax, sy - 26, ax, sy)
+    g.fillStyle(0xffffff, 0.9)
+    g.fillTriangle(ax, sy - 26, ax - 3, sy - 20, ax + 3, sy - 20)
+    fadeOut(scene, g, { alpha: 0, delay: 120 + i * 60, duration: 320 })
+  }
+}
+
 /** 出招总入口：按 AttackSpec 的 kind 分派 */
 export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
   const cfg = CLASSES[fx.cls]
@@ -328,6 +362,7 @@ export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
     case 'ally_area': allyAreaFx(scene, fx, spec); break
     case 'projectile': projectileFx(scene, fx, spec); break
     case 'line_aoe': lineAoeFx(scene, fx, spec, cfg.tint); break
+    case 'arrow_field': arrowFieldFx(scene, fx, spec, cfg.tint); break
   }
 }
 

@@ -25,8 +25,10 @@ describe('物品表', () => {
 })
 
 describe('职业表', () => {
-  it('已实现 5 个职业，官方共 6 个（还缺游侠）', () => {
-    expect(CLASS_IDS).toEqual(['jianshi', 'haojie', 'yinyangshi', 'xianshushi', 'huanling'])
+  it('官方 6 个基础职业全部实现', () => {
+    expect(CLASS_IDS).toEqual([
+      'jianshi', 'haojie', 'yinyangshi', 'xianshushi', 'huanling', 'youxia',
+    ])
   })
 
   it('职业名是原作名称', () => {
@@ -35,6 +37,7 @@ describe('职业表', () => {
     expect(CLASSES.yinyangshi.name).toBe('阴阳士')
     expect(CLASSES.xianshushi.name).toBe('仙术士')
     expect(CLASSES.huanling.name).toBe('唤灵')
+    expect(CLASSES.youxia.name).toBe('游侠')
   })
 
   it('技能名是原作招式名', () => {
@@ -43,6 +46,7 @@ describe('职业表', () => {
     expect(CLASSES.yinyangshi.skillName).toBe('狂炎涌')
     expect(CLASSES.xianshushi.skillName).toBe('真元入体')
     expect(CLASSES.huanling.skillName).toBe('灵脉结络')
+    expect(CLASSES.youxia.skillName).toBe('箭阵')
   })
 
   it('spec 的属性数值逐条对上', () => {
@@ -53,6 +57,7 @@ describe('职业表', () => {
       yinyangshi: [90, 10, 200, 0.5, 7],
       xianshushi: [100, 8, 200, 0.5, 10],
       huanling: [110, 9, 200, 0.4, 7],
+      youxia: [95, 13, 210, 0.55, 12],
     }
     for (const id of CLASS_IDS) {
       const c = CLASSES[id]
@@ -60,9 +65,10 @@ describe('职业表', () => {
     }
   })
 
-  it('5 个职业的技能覆盖 5 种不同原型', () => {
+  it('6 个职业的技能覆盖 6 种不同原型', () => {
     const kinds = CLASS_IDS.map((id) => CLASSES[id].skill.kind)
-    expect(new Set(kinds).size).toBe(5)
+    expect(new Set(kinds).size).toBe(6)
+    expect(kinds).toContain('arrow_field')
     expect(kinds).toContain('line_aoe')
     expect(kinds).toContain('self_aoe')
     expect(kinds).toContain('targeted')
@@ -111,7 +117,8 @@ describe('职业表', () => {
 
   it('isClassId 拒绝非法值', () => {
     expect(isClassId('jianshi')).toBe(true)
-    expect(isClassId('youxia')).toBe(false)
+    expect(isClassId('youxia')).toBe(true)
+    expect(isClassId('tianweihuanling')).toBe(false)
     expect(isClassId(42)).toBe(false)
     expect(isClassId(null)).toBe(false)
   })
@@ -129,6 +136,9 @@ describe('攻击距离照《QQ三国》官网校准', () => {
     yinyangshi: { attack: 280, skill: 280 }, // 炽炎袭 / 狂炎涌
     xianshushi: { attack: 260, skill: 210 }, // 寒冰刺 / 真元入体
     huanling: { attack: 240, skill: 260 },   // 铃鸣（1级）/ 灵脉结络（5级）
+    // 白羽箭 1 级 330 是官方数值；箭阵是阵法，官方不公布距离，
+    // demo 借同为 1 级的白羽箭那一档做放置距离
+    youxia: { attack: 330, skill: 330 },
   }
 
   /** 官方数值 → demo 像素的统一缩放系数，见 spec 第 3 节 */
@@ -146,6 +156,8 @@ describe('攻击距离照《QQ三国》官网校准', () => {
       case 'ally_area': return spec.radius
       // 前方线形群攻：range 是线长
       case 'line_aoe': return spec.range
+      // 阵法：range 是放置距离
+      case 'arrow_field': return spec.range
     }
   }
 

@@ -75,6 +75,14 @@ export interface DropNet {
   y: number
 }
 
+/** 阵法。客户端只需要位置与半径就能把圈画对，伤害与倒计时是服务端的事 */
+export interface FieldNet {
+  id: string
+  x: number
+  y: number
+  radius: number
+}
+
 export interface ProjNet {
   id: string
   kind: ProjKind
@@ -124,6 +132,7 @@ export type ServerMsg =
       mobs: MobNet[]
       drops: DropNet[]
       projectiles: ProjNet[]
+      fields: FieldNet[]
     }
   | { t: 'chat'; playerId: string; nickname: string; text: string }
   | { t: 'event'; ev: GameEvent }
