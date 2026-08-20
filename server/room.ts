@@ -11,17 +11,16 @@ export interface ClientCtx {
   id: string
   token: string
   send(msg: ServerMsg): void
-  /** 待应用的输入，按 seq 递增 */
+  /** 待应用的输入，按 seq 递增。每子步取一条，seq 与子步 1:1 */
   inputQueue: Input[]
   /** 收下过的最大 seq，用于去重 */
   lastSeqAccepted: number
   /** 已应用到模拟的最大 seq，回给客户端做和解 */
   lastAckSeq: number
-  lastInputApplied: Input | null
-  /** 连续用不到新输入的子步数，超过 3 tick（9 子步）后视为静止 */
-  missedSubsteps: number
-  /** 输入配额，每 tick 按速率回充 */
+  /** 输入配额，每 tick 按 MAX_INPUTS_PER_SEC 回充 */
   inputBudget: number
+  /** 非空命令的配额，每 tick 按 MAX_CMDS_PER_SEC 回充。超限只抹 cmd，不丢子步 */
+  cmdBudget: number
   /** 聊天冷却剩余秒数 */
   chatCooldown: number
 }
@@ -38,8 +37,7 @@ export function newPlayer(
     y: map.spawnY,
     vx: 0,
     vy: 0,
-    facing: 1,
-    onGround: false,
+    facing: 0,
     hp: c.maxHp,
     maxHp: c.maxHp,
     atk: c.atk,
@@ -48,6 +46,10 @@ export function newPlayer(
     wuzhu: 0,
     hasSkill: false,
     inventory: [],
+    moveTarget: null,
+    path: [],
+    targetId: null,
+    castTarget: null,
     attackCd: 0,
     skillCd: 0,
     stun: 0,

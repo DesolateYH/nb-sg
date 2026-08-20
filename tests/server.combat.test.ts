@@ -10,10 +10,11 @@ function ctx(id: string): ClientCtx {
   return {
     id, token: id, send: () => {},
     inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
-    lastInputApplied: null, missedSubsteps: 0, inputBudget: 0, chatCooldown: 0,
+    inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
   }
 }
 
+/** targeted 原型从 p.targetId 取目标，所以 setup 顺手锁上 */
 function setup(cls: 'jianshi' | 'haojie' = 'jianshi') {
   const room = new Room()
   const p = newPlayer('p1', '甲', cls, room.map)
@@ -21,34 +22,33 @@ function setup(cls: 'jianshi' | 'haojie' = 'jianshi') {
   const sp = MOB_SPAWNS[0]
   const m = newMob(sp)
   room.mobs.set(m.id, m)
+  p.targetId = m.id
   return { room, p, m }
 }
 
-describe('玩家近战命中怪', () => {
-  it('怪在命中盒内时扣血，伤害等于 atk × 倍率', () => {
+describe('玩家普攻命中怪', () => {
+  it('锁定目标在射程内时扣血，伤害等于 atk × 倍率', () => {
     const { room, p, m } = setup()
     p.x = m.x - 30
-    p.y = m.y - 6
-    p.facing = 1
+    p.y = m.y
     resolvePlayerAction(room, p, 'attack')
     const spec = CLASSES.jianshi.attack
-    if (spec.kind !== 'melee_box') throw new Error('应为 melee_box')
+    if (spec.kind !== 'targeted') throw new Error('应为 targeted')
     expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
   })
 
-  it('朝向相反时打不到', () => {
+  it('锁定制不看朝向：朝反方向站着也打得到', () => {
     const { room, p, m } = setup()
     p.x = m.x - 30
-    p.y = m.y - 6
-    p.facing = -1
+    p.y = m.y
+    p.facing = Math.PI // 朝正西，怪在正东
     resolvePlayerAction(room, p, 'attack')
-    expect(m.hp).toBe(MOBS[m.type].maxHp)
+    expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
   })
 
   it('距离太远打不到', () => {
     const { room, p, m } = setup()
     p.x = m.x - 400
-    p.facing = 1
     resolvePlayerAction(room, p, 'attack')
     expect(m.hp).toBe(MOBS[m.type].maxHp)
   })
@@ -56,7 +56,7 @@ describe('玩家近战命中怪', () => {
   it('命中会产生 damage 事件并记录最后一击者', () => {
     const { room, p, m } = setup()
     p.x = m.x - 30
-    p.y = m.y - 6
+    p.y = m.y
     resolvePlayerAction(room, p, 'attack')
     expect(m.lastHitBy).toBe('p1')
     expect(room.events.some((e) => e.type === 'damage' && e.targetId === m.id)).toBe(true)
@@ -65,7 +65,7 @@ describe('玩家近战命中怪', () => {
   it('打到 0 血则怪死亡，进入重生倒计时并广播 death 事件', () => {
     const { room, p, m } = setup('haojie')
     p.x = m.x - 30
-    p.y = m.y - 6
+    p.y = m.y
     for (let i = 0; i < 20 && !m.dead; i++) resolvePlayerAction(room, p, 'attack')
     expect(m.dead).toBe(true)
     expect(m.hp).toBe(0)
@@ -87,7 +87,7 @@ describe('怪攻击玩家', () => {
   it('玩家在攻击范围内时扣血', () => {
     const { room, p, m } = setup()
     p.x = m.x - 20
-    p.y = m.y - 6
+    p.y = m.y
     const hp0 = p.hp
     resolveMobAttack(room, m)
     expect(p.hp).toBe(hp0 - MOBS[m.type].atk)
@@ -104,7 +104,7 @@ describe('怪攻击玩家', () => {
   it('玩家血量归零则死亡并进入复活倒计时', () => {
     const { room, p, m } = setup()
     p.x = m.x - 20
-    p.y = m.y - 6
+    p.y = m.y
     p.hp = 3
     resolveMobAttack(room, m)
     expect(p.dead).toBe(true)

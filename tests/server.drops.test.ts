@@ -12,7 +12,7 @@ function ctx(id: string): ClientCtx {
   return {
     id, token: id, send: () => {},
     inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
-    lastInputApplied: null, missedSubsteps: 0, inputBudget: 0, chatCooldown: 0,
+    inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
   }
 }
 

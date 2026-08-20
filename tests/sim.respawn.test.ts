@@ -1,45 +1,51 @@
 import { describe, it, expect } from 'vitest'
-import { stepPlayer } from '../shared/sim'
+import { stepPlayer, type StepCtx } from '../shared/sim'
 import { BAJUN_EAST } from '../shared/map'
-import { CLASSES } from '../shared/classes'
+import { CLASSES, attackRangeOf, castTimeOf } from '../shared/classes'
 import { PLAYER_RESPAWN_S, SIM_DT } from '../shared/constants'
-import type { Input, PlayerState } from '../shared/types'
+import type { Command, PlayerState } from '../shared/types'
 
-const NO_INPUT: Input = { seq: 0, left: false, right: false, jump: false, attack: false, skill: false }
+const CTX: StepCtx = {
+  dt: SIM_DT,
+  map: BAJUN_EAST,
+  speed: CLASSES.jianshi.speed,
+  attackCd: CLASSES.jianshi.attackCd,
+  skillCd: CLASSES.jianshi.skillCd,
+  castTime: castTimeOf('jianshi'),
+  attackRange: attackRangeOf('jianshi'),
+  targetPos: null,
+}
 
 function mkDead(): PlayerState {
   const c = CLASSES.jianshi
   return {
     id: 'p1', nickname: '甲', cls: 'jianshi',
-    x: 1500, y: 300, vx: 0, vy: 0, facing: 1, onGround: false,
+    x: 1500, y: 300, vx: 0, vy: 0, facing: 0,
     hp: 0, maxHp: c.maxHp, atk: c.atk, level: 1, exp: 40, wuzhu: 300,
     hasSkill: true, inventory: [{ itemId: 'jinchuangyao', count: 2 }],
+    moveTarget: null, path: [], targetId: null, castTarget: null,
     attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,
     respawn: PLAYER_RESPAWN_S, dead: true, anim: 'dead',
   }
 }
 
-function run(p: PlayerState, steps: number, input: Partial<Input> = {}) {
-  const c = CLASSES.jianshi
-  const full = { ...NO_INPUT, ...input }
-  for (let i = 0; i < steps; i++) {
-    stepPlayer(p, full, SIM_DT, BAJUN_EAST, c.speed, c.attackCd, c.skillCd, 0)
-  }
+/** 第一个子步喂命令，其余喂 null——与真实输入流一致 */
+function run(p: PlayerState, steps: number, cmd: Command | null = null) {
+  for (let i = 0; i < steps; i++) stepPlayer(p, i === 0 ? cmd : null, CTX)
 }
 
 describe('玩家死亡与复活', () => {
   it('倒计时期间不响应输入', () => {
     const p = mkDead()
     const x0 = p.x
-    run(p, 10, { right: true, attack: true })
+    run(p, 10, { type: 'moveTo', x: 1900, y: 300 })
     expect(p.x).toBe(x0)
     expect(p.anim).toBe('dead')
   })
 
   it('倒计时走完后在出生点满血复活', () => {
     const p = mkDead()
-    // 一步一步跑到复活那一帧为止再断言。复活帧的位置必须精确等于出生点；
-    // 再往后每个子步重力都会把他往下带 GRAVITY*SIM_DT² px，多跑几步就没法精确比了。
+    // 一步一步跑到复活那一帧为止再断言：复活帧的位置必须精确等于出生点
     let steps = 0
     while (p.dead && steps < 600) { run(p, 1); steps++ }
     expect(p.dead).toBe(false)
@@ -64,7 +70,8 @@ describe('玩家死亡与复活', () => {
     const p = mkDead()
     run(p, Math.ceil(PLAYER_RESPAWN_S / SIM_DT) + 2)
     const x0 = p.x
-    run(p, 6, { right: true })
+    // 复活在中心村，往东走 300 是视线直连的
+    run(p, 20, { type: 'moveTo', x: x0 + 300, y: p.y })
     expect(p.x).toBeGreaterThan(x0)
   })
 })
