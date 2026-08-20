@@ -1,12 +1,10 @@
-import type { Input } from '../../shared/types'
-
-/** 键位照搬《QQ三国》官方设定，见 spec 第 8 节 */
+/**
+ * 键位。移动与普攻归了鼠标右键，所以原来的 ←→ / 空格 / A 全部空出来。
+ * 技能挪到 Q（LoL 习惯），停手 S，其余照搬《QQ三国》原作。
+ */
 export const KEY = {
-  left: 'ArrowLeft',
-  right: 'ArrowRight',
-  jump: 'Space',
-  attack: 'KeyA',
-  skill: 'KeyS',
+  skill: 'KeyQ',
+  stop: 'KeyS',
   useMedicine: 'KeyD',
   pickup: 'KeyC',
   bag: 'F2',
@@ -14,11 +12,13 @@ export const KEY = {
   cancel: 'Escape',
 } as const
 
-/** 这些键按下时必须阻止浏览器默认行为（方向键/空格滚动页面，F2 保留位） */
-const PREVENT = new Set<string>([
-  'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'F2',
-])
+/** 按下时要阻止浏览器默认行为（空格滚动页面，F2 保留位） */
+const PREVENT = new Set<string>(['Space', 'F2'])
 
+/**
+ * 只做「本帧刚按下」的边沿采样。没有按住型输入了——
+ * 移动是右键点地一次性下命令，不需要每帧问「方向键还按着吗」。
+ */
 export class Keys {
   private held = new Set<string>()
   private pressed = new Set<string>()
@@ -51,20 +51,6 @@ export class Keys {
     window.removeEventListener('keydown', this.onDown)
     window.removeEventListener('keyup', this.onUp)
     window.removeEventListener('blur', this.onBlur)
-  }
-
-  /** 采样当前持续按住的移动/攻击键 */
-  sample(): Omit<Input, 'seq'> {
-    if (this.chatActive) {
-      return { left: false, right: false, jump: false, attack: false, skill: false }
-    }
-    return {
-      left: this.held.has(KEY.left),
-      right: this.held.has(KEY.right),
-      jump: this.held.has(KEY.jump),
-      attack: this.held.has(KEY.attack),
-      skill: this.held.has(KEY.skill),
-    }
   }
 
   /** 取一次「本帧刚按下」的边沿，取走即清除 */
