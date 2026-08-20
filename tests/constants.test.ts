@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { TICK_RATE, TICK_DT, SIM_DT, GRAVITY, JUMP_VELOCITY, PLAYER_W, PLAYER_H } from '../shared/constants'
+import {
+  TICK_RATE, TICK_DT, SIM_DT, GRAVITY, JUMP_VELOCITY, PLAYER_W, PLAYER_H,
+  CELL, MAP_W, MAP_H, GRID_W, GRID_H, CENTER_X, CENTER_Y,
+  RING_INNER, RING_MID, PLAYER_R, MOB_R,
+  PATROL_RADIUS, PATROL_OMEGA, MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC,
+} from '../shared/constants'
 
 describe('constants', () => {
   it('tick 率与 tick 间隔互为倒数', () => {
@@ -19,5 +24,43 @@ describe('constants', () => {
   it('玩家碰撞盒是 32x48', () => {
     expect(PLAYER_W).toBe(32)
     expect(PLAYER_H).toBe(48)
+  })
+})
+
+describe('俯视角网格常量', () => {
+  it('地图整除格子，格数与网格宽高一致', () => {
+    expect(MAP_W).toBe(2400)
+    expect(MAP_H).toBe(2400)
+    expect(CELL).toBe(32)
+    expect(MAP_W % CELL).toBe(0)
+    expect(GRID_W).toBe(MAP_W / CELL)
+    expect(GRID_H).toBe(MAP_H / CELL)
+    expect(GRID_W * GRID_H).toBe(5625)
+  })
+
+  it('中心村在地图正中', () => {
+    expect(CENTER_X).toBe(MAP_W / 2)
+    expect(CENTER_Y).toBe(MAP_H / 2)
+  })
+
+  it('三环半径递增，且外环覆盖到地图角落', () => {
+    expect(RING_INNER).toBeLessThan(RING_MID)
+    expect(Math.hypot(MAP_W / 2, MAP_H / 2)).toBeGreaterThan(RING_MID)
+  })
+
+  it('碰撞半径是原包围盒的一半，膨胀量正好半格', () => {
+    expect(PLAYER_R).toBe(PLAYER_W / 2)
+    expect(PLAYER_R).toBe(CELL / 2)
+    expect(MOB_R).toBeGreaterThan(PLAYER_R)
+  })
+
+  it('巡逻切向速度低于最慢的怪，否则怪永远追不上自己的巡逻点', () => {
+    // 竹叶青 speed 60 是最慢的；切向速度 = ω × r
+    expect(PATROL_OMEGA * PATROL_RADIUS).toBeLessThan(60)
+  })
+
+  it('命令闸比输入流闸严得多：输入每子步一条，命令是稀疏的', () => {
+    expect(MAX_CMDS_PER_SEC).toBe(20)
+    expect(MAX_INPUTS_PER_SEC).toBeGreaterThan(MAX_CMDS_PER_SEC)
   })
 })
