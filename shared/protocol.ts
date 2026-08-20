@@ -1,7 +1,8 @@
 import { CHAT_MAX_LEN, INVENTORY_SLOTS, NICKNAME_MAX } from './constants'
 import { isClassId } from './classes'
 import type {
-  AnimName, ClassId, Facing, Input, InventorySlot, ItemId, MobType, ProjKind,
+  AnimName, ClassId, Command, Facing, Input, InventorySlot, ItemId, MobType,
+  ProjKind, Waypoint,
 } from './types'
 
 // ---------- 客户端 → 服务器 ----------
@@ -46,6 +47,12 @@ export interface SelfNet {
   skillCd: number
   castRemain: number
   inventory: InventorySlot[]
+  /**
+   * 锁定的普攻目标与移动落点。只发给本人——别人不需要知道我在追谁。
+   * 重连时客户端靠 moveTarget 重算 path（path 本身是派生状态，不进协议）。
+   */
+  targetId: string | null
+  moveTarget: Waypoint | null
 }
 
 export interface MobNet {
@@ -77,8 +84,10 @@ export interface ProjNet {
 
 /**
  * 一次出招。客户端据此播特效——特效几何一律由 `CLASSES[cls]` 的 AttackSpec 现算，
- * 所以这里只带「谁、用哪招、在哪、朝哪」，不带半径之类的数值。
- * x / y 是玩家包围盒左上角，与 PlayerNet.x/y 同一坐标系，可直接喂给 meleeBoxOf。
+ * 所以这里只带「谁、用哪招、在哪、朝哪、落点」，不带半径之类的数值。
+ * x / y 是玩家**圆心**（横版时代是包围盒左上角），与 PlayerNet.x/y 同一坐标系。
+ * facing 是弧度。tx / ty 只有 ground_aoe 用得上——落点由玩家点击决定，
+ * 客户端不能再从 facing 反推。
  * ground_aoe 的蓄气段不发事件（蓄气中 anim 为 'cast'，客户端自己画预警圈），
  * 这个事件只在真正落地判定的那一刻发出。
  */
@@ -90,6 +99,8 @@ export interface CastEvent {
   x: number
   y: number
   facing: Facing
+  tx?: number
+  ty?: number
 }
 
 export type GameEvent =
@@ -136,23 +147,49 @@ export function sanitizeChat(s: string): string {
     .slice(0, CHAT_MAX_LEN)
 }
 
-function isBool(v: unknown): v is boolean {
-  return typeof v === 'boolean'
+/** 有限数字才收。字符串、NaN、Infinity 一律拒——它们会把寻路和位置一起毒掉 */
+function finiteNum(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+function parseCommand(v: unknown): Command | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null
+  const o = v as Record<string, unknown>
+  switch (o.type) {
+    case 'moveTo': {
+      const x = finiteNum(o.x)
+      const y = finiteNum(o.y)
+      if (x === null || y === null) return null
+      return { type: 'moveTo', x, y }
+    }
+    case 'attackTarget': {
+      if (typeof o.id !== 'string' || o.id.length === 0 || o.id.length > 64) return null
+      return { type: 'attackTarget', id: o.id }
+    }
+    case 'cast': {
+      const x = finiteNum(o.x)
+      const y = finiteNum(o.y)
+      // 只给一半坐标当作不带落点，不算非法——无蓄气技能本来就不需要落点
+      if (x === null || y === null) return { type: 'cast' }
+      return { type: 'cast', x, y }
+    }
+    case 'stop':
+      return { type: 'stop' }
+    default:
+      return null
+  }
 }
 
 function parseInput(v: unknown): Input | null {
   if (typeof v !== 'object' || v === null) return null
   const o = v as Record<string, unknown>
   if (!Number.isInteger(o.seq) || (o.seq as number) < 0) return null
-  if (!isBool(o.left) || !isBool(o.right) || !isBool(o.jump) || !isBool(o.attack) || !isBool(o.skill)) return null
-  return {
-    seq: o.seq as number,
-    left: o.left,
-    right: o.right,
-    jump: o.jump,
-    attack: o.attack,
-    skill: o.skill,
-  }
+  const seq = o.seq as number
+  // 绝大多数子步没有命令，缺字段与显式 null 等价
+  if (o.cmd === null || o.cmd === undefined) return { seq, cmd: null }
+  const cmd = parseCommand(o.cmd)
+  if (!cmd) return null
+  return { seq, cmd }
 }
 
 /**

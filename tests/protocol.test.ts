@@ -54,14 +54,14 @@ describe('parseClientMsg', () => {
   it('解析合法的 input', () => {
     const raw = JSON.stringify({
       t: 'input',
-      inputs: [{ seq: 1, left: false, right: true, jump: false, attack: false, skill: false }],
+      inputs: [{ seq: 1, cmd: { type: 'moveTo', x: 1500, y: 1200 } }],
     })
     const m = parseClientMsg(raw)
     expect(m).toMatchObject({ t: 'input' })
     if (m?.t === 'input') {
       expect(m.inputs).toHaveLength(1)
       expect(m.inputs[0].seq).toBe(1)
-      expect(m.inputs[0].right).toBe(true)
+      expect(m.inputs[0].cmd).toEqual({ type: 'moveTo', x: 1500, y: 1200 })
     }
   })
 
@@ -96,5 +96,75 @@ describe('parseClientMsg', () => {
     expect(parseClientMsg(JSON.stringify({ t: 'hack' }))).toBeNull()
     expect(parseClientMsg(JSON.stringify([1, 2, 3]))).toBeNull()
     expect(parseClientMsg(JSON.stringify('str'))).toBeNull()
+  })
+})
+
+describe('parseClientMsg 的 input 命令校验', () => {
+  const wrap = (inputs: unknown) => JSON.stringify({ t: 'input', inputs })
+
+  it('cmd 为 null 的子步是合法的（绝大多数子步都是这样）', () => {
+    const m = parseClientMsg(wrap([{ seq: 0, cmd: null }]))
+    expect(m).toEqual({ t: 'input', inputs: [{ seq: 0, cmd: null }] })
+  })
+
+  it('缺 cmd 字段视为 null', () => {
+    const m = parseClientMsg(wrap([{ seq: 3 }]))
+    expect(m).toEqual({ t: 'input', inputs: [{ seq: 3, cmd: null }] })
+  })
+
+  it('moveTo 必须带两个有限数', () => {
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'moveTo', x: 12, y: 34 } }])))
+      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: { type: 'moveTo', x: 12, y: 34 } }] })
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'moveTo', x: 12 } }]))).toBeNull()
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'moveTo', x: 'a', y: 1 } }]))).toBeNull()
+  })
+
+  it('拒绝 NaN 与 Infinity —— 它们会把寻路和位置一起毒掉', () => {
+    for (const bad of ['NaN', 'Infinity', '-Infinity']) {
+      const raw = `{"t":"input","inputs":[{"seq":0,"cmd":{"type":"moveTo","x":${bad},"y":0}}]}`
+      // JSON.parse 本身就拒绝这三个字面量，等于双重保险
+      expect(parseClientMsg(raw)).toBeNull()
+    }
+    // 走得通 JSON 的那条路：字符串数字也必须拒
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'moveTo', x: '1e999', y: 0 } }]))).toBeNull()
+  })
+
+  it('attackTarget 的 id 必须是长度 1..64 的字符串', () => {
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'attackTarget', id: 'm1' } }])))
+      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: { type: 'attackTarget', id: 'm1' } }] })
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'attackTarget', id: '' } }]))).toBeNull()
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'attackTarget', id: 'x'.repeat(65) } }]))).toBeNull()
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'attackTarget' } }]))).toBeNull()
+  })
+
+  it('cast 可以不带落点，带了就必须是两个数', () => {
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'cast' } }])))
+      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: { type: 'cast' } }] })
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'cast', x: 5, y: 6 } }])))
+      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: { type: 'cast', x: 5, y: 6 } }] })
+    // 只给一半：当作不带落点处理，不算非法
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'cast', x: 5 } }])))
+      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: { type: 'cast' } }] })
+  })
+
+  it('stop 不带任何参数', () => {
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'stop' } }])))
+      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: { type: 'stop' } }] })
+  })
+
+  it('未知命令类型整条消息作废', () => {
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'jump' } }]))).toBeNull()
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: 'moveTo' }]))).toBeNull()
+  })
+
+  it('seq 必须是非负整数', () => {
+    expect(parseClientMsg(wrap([{ seq: -1, cmd: null }]))).toBeNull()
+    expect(parseClientMsg(wrap([{ seq: 1.5, cmd: null }]))).toBeNull()
+  })
+
+  it('单条消息里的输入条数上限仍然生效', () => {
+    const many = Array.from({ length: 61 }, (_, i) => ({ seq: i, cmd: null }))
+    expect(parseClientMsg(wrap(many))).toBeNull()
+    expect(parseClientMsg(wrap([]))).toBeNull()
   })
 })
