@@ -1,4 +1,9 @@
-export type ClassId = 'jianshi' | 'haojie' | 'yinyangshi' | 'xianshushi'
+/**
+ * 官方共 6 个基础职业：剑侍、豪杰、阴阳士、仙术士、游侠、唤灵
+ * （见 docs/superpowers/reference/qq-sanguo-official-data.md 第 1 节）。
+ * 这里已实现 5 个，还缺游侠（远程物理，射程几乎全 330）。
+ */
+export type ClassId = 'jianshi' | 'haojie' | 'yinyangshi' | 'xianshushi' | 'huanling'
 export type MobType = 'zhuyeqing' | 'xiaomihou' | 'hongdiao'
 /**
  * 朝向弧度，0 = 正右，顺时针为正（y 轴向下）。
@@ -7,7 +12,7 @@ export type MobType = 'zhuyeqing' | 'xiaomihou' | 'hongdiao'
  */
 export type Facing = number
 export type AnimName = 'idle' | 'run' | 'jump' | 'attack' | 'cast' | 'dead'
-export type ProjKind = 'chiyanxi' | 'hanbingci'
+export type ProjKind = 'chiyanxi' | 'hanbingci' | 'lingming'
 
 /** 地面平面上的一个点。路径点、移动目标、技能落点共用 */
 export interface Waypoint {
@@ -27,6 +32,7 @@ export type ItemId =
   | 'mj_jiandangbahuang' // 剑荡八荒秘籍
   | 'mj_bawangfu'        // 霸王斧秘籍
   | 'mj_kuangyanyong'    // 狂炎涌秘籍
+  | 'mj_lingmaijieluo'   // 灵脉结络秘籍
 
 /**
  * 一次操作意图。绝大多数子步没有命令，所以 Input.cmd 通常是 null。

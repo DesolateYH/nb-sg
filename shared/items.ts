@@ -22,6 +22,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   mj_jiandangbahuang: { id: 'mj_jiandangbahuang', name: '剑荡八荒秘籍', kind: 'manual', stackable: false },
   mj_bawangfu: { id: 'mj_bawangfu', name: '霸王斧秘籍', kind: 'manual', stackable: false },
   mj_kuangyanyong: { id: 'mj_kuangyanyong', name: '狂炎涌秘籍', kind: 'manual', stackable: false },
+  mj_lingmaijieluo: { id: 'mj_lingmaijieluo', name: '灵脉结络秘籍', kind: 'manual', stackable: false },
 }
 
 export function itemName(id: ItemId): string {

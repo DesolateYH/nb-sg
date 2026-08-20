@@ -291,3 +291,66 @@ describe('未学会技能时', () => {
     expect(m.hp).toBe(MOBS[m.type].maxHp)
   })
 })
+
+describe('唤灵 灵脉结络（line_aoe）', () => {
+  it('前方线上的怪受伤并被减速', () => {
+    const { room, p, m } = setup('huanling')
+    const spec = CLASSES.huanling.skill
+    if (spec.kind !== 'line_aoe') throw new Error('应为 line_aoe')
+    p.x = m.x - 100
+    p.y = m.y
+    // 方向朝怪（正东）
+    resolvePlayerAction(room, p, 'skill', m.x, m.y)
+    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
+    expect(m.slow).toBe(spec.slow)
+  })
+
+  it('方向反了就打不到 —— 线形技能要瞄', () => {
+    const { room, p, m } = setup('huanling')
+    p.x = m.x - 100
+    p.y = m.y
+    // 朝西放，怪在东边
+    resolvePlayerAction(room, p, 'skill', p.x - 200, p.y)
+    expect(m.hp).toBe(MOBS[m.type].maxHp)
+  })
+
+  it('一条线同时打到多只怪', () => {
+    const { room, p, m } = setup('huanling')
+    const second = newMob({ id: 'mline', type: 'zhuyeqing', x: 0, y: 0 })
+    second.x = m.x + 80
+    second.y = m.y
+    room.mobs.set(second.id, second)
+
+    p.x = m.x - 60
+    p.y = m.y
+    resolvePlayerAction(room, p, 'skill', m.x, m.y)
+    expect(m.hp).toBeLessThan(m.maxHp)
+    expect(second.hp).toBeLessThan(second.maxHp)
+  })
+
+  /**
+   * tx/ty 是不受信任的客户端输入。线形技能只从它取**方向**，
+   * 长度一律是 spec.range —— 否则谎报一个很远的点就能拉长射程。
+   */
+  it('谎报很远的方向点也拉不长射程', () => {
+    const { room, p, m } = setup('huanling')
+    const spec = CLASSES.huanling.skill
+    if (spec.kind !== 'line_aoe') throw new Error('应为 line_aoe')
+    // 怪放在射程之外
+    p.x = m.x - (spec.range + MOB_R + 40)
+    p.y = m.y
+    resolvePlayerAction(room, p, 'skill', m.x * 10, m.y)
+    expect(m.hp).toBe(MOBS[m.type].maxHp)
+  })
+
+  it('普攻铃鸣是追踪弹道，金色', () => {
+    const { room, p, m } = setup('huanling')
+    p.x = m.x - 120
+    p.y = m.y
+    resolvePlayerAction(room, p, 'attack')
+    expect(room.projectiles.size).toBe(1)
+    const pr = [...room.projectiles.values()][0]
+    expect(pr.kind).toBe('lingming')
+    expect(pr.targetId).toBe(m.id)
+  })
+})

@@ -5,7 +5,7 @@ import {
   SIM_DT, SUBSTEPS_PER_TICK, expToNext,
 } from '../shared/constants'
 import { rollDrops } from './spawner'
-import { circlesOverlap, inRange } from '../shared/combat'
+import { circlesOverlap, inLine, inRange } from '../shared/combat'
 import { MOBS } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
 import type { MobState, PlayerState, ProjectileState } from '../shared/types'
@@ -178,7 +178,31 @@ function applyAllyArea(
   }
 }
 
-/** 结算玩家的一次出招，覆盖全部 5 种判定原型。tx/ty 只有 ground_aoe 用得上 */
+/**
+ * 前方线形群攻（唤灵 灵脉结络）。方向来自点击的 tx/ty，没给就用当前朝向。
+ * **方向由服务端自己归一化，长度只认 spec.range**——tx/ty 是不受信任的输入，
+ * 只用来取方向，拿不到额外射程。
+ */
+function applyLineAoe(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'line_aoe' }>,
+  tx?: number, ty?: number,
+): void {
+  let facing = p.facing
+  if (tx !== undefined && ty !== undefined) {
+    const dx = tx - p.x
+    const dy = ty - p.y
+    if (Math.hypot(dx, dy) > 0.001) facing = Math.atan2(dy, dx)
+  }
+  const dmg = damageOf(p.atk, spec.dmgMul)
+  for (const m of room.mobs.values()) {
+    if (m.dead) continue
+    if (!inLine(p.x, p.y, facing, spec.range, spec.width, m.x, m.y, MOB_R)) continue
+    if (spec.slow > 0) m.slow = spec.slow
+    hurtMob(room, m, dmg, p.id)
+  }
+}
+
+/** 结算玩家的一次出招，覆盖全部 6 种判定原型。tx/ty 给 ground_aoe 与 line_aoe 用 */
 export function resolvePlayerAction(
   room: Room, p: PlayerState, which: 'attack' | 'skill',
   tx?: number, ty?: number,
@@ -194,6 +218,7 @@ export function resolvePlayerAction(
     case 'projectile': spawnProjectile(room, p, spec); break
     case 'ground_aoe': applyGroundAoe(room, p, spec, tx, ty); break
     case 'ally_area': applyAllyArea(room, p, spec); break
+    case 'line_aoe': applyLineAoe(room, p, spec, tx, ty); break
   }
 }
 

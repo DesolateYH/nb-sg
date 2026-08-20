@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { circlesOverlap, inRange } from '../shared/combat'
+import { circlesOverlap, inLine, inRange } from '../shared/combat'
 import { CLASSES, attackRangeOf } from '../shared/classes'
 import { MOB_R, PLAYER_R } from '../shared/constants'
 
@@ -78,5 +78,49 @@ describe('锁定制下的职业差异', () => {
     expect(CLASSES.haojie.atk).toBeGreaterThan(CLASSES.jianshi.atk)
     expect(CLASSES.haojie.attackCd).toBeGreaterThan(CLASSES.jianshi.attackCd)
     expect(CLASSES.haojie.speed).toBeLessThan(CLASSES.jianshi.speed)
+  })
+})
+
+describe('inLine（前方线形判定，唤灵 灵脉结络）', () => {
+  const RANGE = 208
+  const WIDTH = 76
+
+  it('正前方线上的目标命中', () => {
+    expect(inLine(0, 0, 0, RANGE, WIDTH, 100, 0, MOB_R)).toBe(true)
+  })
+
+  it('超过线长打不到', () => {
+    expect(inLine(0, 0, 0, RANGE, WIDTH, RANGE + MOB_R + 5, 0, MOB_R)).toBe(false)
+  })
+
+  it('身后的目标打不到 —— 这是它与 self_aoe 的关键区别', () => {
+    expect(inLine(0, 0, 0, RANGE, WIDTH, -100, 0, MOB_R)).toBe(false)
+  })
+
+  it('偏出线宽的目标打不到', () => {
+    // 半宽 38 + 目标半径 18 = 56 是边界
+    expect(inLine(0, 0, 0, RANGE, WIDTH, 100, 55, MOB_R)).toBe(true)
+    expect(inLine(0, 0, 0, RANGE, WIDTH, 100, 57, MOB_R)).toBe(false)
+  })
+
+  it('朝向转过去之后，原来打不到的目标就打得到了', () => {
+    // 目标在正下方
+    expect(inLine(0, 0, 0, RANGE, WIDTH, 0, 120, MOB_R)).toBe(false)
+    expect(inLine(0, 0, Math.PI / 2, RANGE, WIDTH, 0, 120, MOB_R)).toBe(true)
+  })
+
+  it('斜向 45° 也对：沿轴 100 处、垂直偏 0 命中', () => {
+    const a = Math.PI / 4
+    const d = 100
+    expect(inLine(0, 0, a, RANGE, WIDTH, Math.cos(a) * d, Math.sin(a) * d, MOB_R)).toBe(true)
+  })
+
+  it('贴身的目标也算命中（起点处不漏）', () => {
+    expect(inLine(0, 0, 0, RANGE, WIDTH, 0, 0, MOB_R)).toBe(true)
+  })
+
+  it('一条线能同时罩住多个目标 —— 官方原文「前方对多个目标造成伤害」', () => {
+    const hits = [40, 90, 150, 200].filter((d) => inLine(0, 0, 0, RANGE, WIDTH, d, 0, MOB_R))
+    expect(hits).toHaveLength(4)
   })
 })

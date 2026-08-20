@@ -32,3 +32,27 @@ export function inRange(
 ): boolean {
   return circlesOverlap(ax, ay, ar + range, bx, by, br)
 }
+
+/**
+ * 前方线形判定：以 (ax, ay) 为起点、沿 facing 方向长 range、宽 width 的一条带子，
+ * 半径 br 的圆 (bx, by) 有没有落在里面。唤灵「灵脉结络」用。
+ *
+ * 做法是把目标的相对位置投影到朝向轴上：沿轴分量要落在 [0, range] 内，
+ * 垂直分量的绝对值不超过半宽加目标半径。**不做旋转矩阵**——
+ * 两个点积就够了，也就没有浮点矩阵带来的两端不一致风险。
+ */
+export function inLine(
+  ax: number, ay: number, facing: number,
+  range: number, width: number,
+  bx: number, by: number, br: number,
+): boolean {
+  const dx = bx - ax
+  const dy = by - ay
+  const ux = Math.cos(facing)
+  const uy = Math.sin(facing)
+  const along = dx * ux + dy * uy
+  // 起点处也算命中（贴身放技能不该漏），所以下界放宽一个目标半径
+  if (along < -br || along > range + br) return false
+  const perp = Math.abs(-dx * uy + dy * ux)
+  return perp <= width / 2 + br
+}

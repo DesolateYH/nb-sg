@@ -363,7 +363,10 @@ export class GameScene extends Phaser.Scene {
       this.notice('还没学会招式')
       return
     }
-    if (CLASSES[p.cls].skill.kind === 'ground_aoe') {
+    // 需要玩家指方向或指落点的技能先进指示器：
+    // ground_aoe 要落点，line_aoe 要方向
+    const kind = CLASSES[p.cls].skill.kind
+    if (kind === 'ground_aoe' || kind === 'line_aoe') {
       this.aiming = true
       return
     }
@@ -500,6 +503,23 @@ export class GameScene extends Phaser.Scene {
       if (spec.kind === 'ground_aoe') {
         g.lineStyle(2, 0xffb35c, 0.55)
         g.strokeEllipse(p.x, screenY(p.y), spec.range * 2, spec.range * 2 * Y_SCALE)
+      } else if (spec.kind === 'line_aoe') {
+        // 线形技能的指示器要跟着鼠标转，否则玩家不知道自己在往哪儿放
+        const ptr = this.input.activePointer
+        const wx = ptr.worldX
+        const wy = ptr.worldY / Y_SCALE
+        const a = Math.atan2(wy - p.y, wx - p.x)
+        const ux = Math.cos(a)
+        const uy = Math.sin(a)
+        const hw = spec.width / 2
+        const pts = [
+          [p.x - uy * hw, p.y + ux * hw],
+          [p.x + ux * spec.range - uy * hw, p.y + uy * spec.range + ux * hw],
+          [p.x + ux * spec.range + uy * hw, p.y + uy * spec.range - ux * hw],
+          [p.x + uy * hw, p.y - ux * hw],
+        ].map(([bx, by]) => new Phaser.Geom.Point(bx, screenY(by)))
+        g.lineStyle(2, 0xffd766, 0.6)
+        g.strokePoints(pts, true)
       }
     }
   }

@@ -25,8 +25,8 @@ describe('物品表', () => {
 })
 
 describe('职业表', () => {
-  it('恰好 4 个职业', () => {
-    expect(CLASS_IDS).toEqual(['jianshi', 'haojie', 'yinyangshi', 'xianshushi'])
+  it('已实现 5 个职业，官方共 6 个（还缺游侠）', () => {
+    expect(CLASS_IDS).toEqual(['jianshi', 'haojie', 'yinyangshi', 'xianshushi', 'huanling'])
   })
 
   it('职业名是原作名称', () => {
@@ -34,6 +34,7 @@ describe('职业表', () => {
     expect(CLASSES.haojie.name).toBe('豪杰')
     expect(CLASSES.yinyangshi.name).toBe('阴阳士')
     expect(CLASSES.xianshushi.name).toBe('仙术士')
+    expect(CLASSES.huanling.name).toBe('唤灵')
   })
 
   it('技能名是原作招式名', () => {
@@ -41,6 +42,7 @@ describe('职业表', () => {
     expect(CLASSES.haojie.skillName).toBe('霸王斧')
     expect(CLASSES.yinyangshi.skillName).toBe('狂炎涌')
     expect(CLASSES.xianshushi.skillName).toBe('真元入体')
+    expect(CLASSES.huanling.skillName).toBe('灵脉结络')
   })
 
   it('spec 的属性数值逐条对上', () => {
@@ -50,6 +52,7 @@ describe('职业表', () => {
       haojie: [160, 15, 180, 0.6, 8],
       yinyangshi: [90, 10, 200, 0.5, 7],
       xianshushi: [100, 8, 200, 0.5, 10],
+      huanling: [110, 9, 200, 0.4, 7],
     }
     for (const id of CLASS_IDS) {
       const c = CLASSES[id]
@@ -57,9 +60,10 @@ describe('职业表', () => {
     }
   })
 
-  it('4 个职业的技能覆盖 4 种不同原型', () => {
+  it('5 个职业的技能覆盖 5 种不同原型', () => {
     const kinds = CLASS_IDS.map((id) => CLASSES[id].skill.kind)
-    expect(new Set(kinds).size).toBe(4)
+    expect(new Set(kinds).size).toBe(5)
+    expect(kinds).toContain('line_aoe')
     expect(kinds).toContain('self_aoe')
     expect(kinds).toContain('targeted')
     expect(kinds).toContain('ground_aoe')
@@ -96,9 +100,9 @@ describe('职业表', () => {
     }
   })
 
-  it('4 个职业各有一本互不重复的秘籍，且能反查回职业', () => {
+  it('每个职业各有一本互不重复的秘籍，且能反查回职业', () => {
     const manuals = CLASS_IDS.map(manualFor)
-    expect(new Set(manuals).size).toBe(4)
+    expect(new Set(manuals).size).toBe(CLASS_IDS.length)
     for (const id of CLASS_IDS) {
       expect(classOfManual(manualFor(id))).toBe(id)
     }
@@ -124,6 +128,7 @@ describe('攻击距离照《QQ三国》官网校准', () => {
     haojie: { attack: 75, skill: 75 },       // 斧击 / 霸王斧
     yinyangshi: { attack: 280, skill: 280 }, // 炽炎袭 / 狂炎涌
     xianshushi: { attack: 260, skill: 210 }, // 寒冰刺 / 真元入体
+    huanling: { attack: 240, skill: 260 },   // 铃鸣（1级）/ 灵脉结络（5级）
   }
 
   /** 官方数值 → demo 像素的统一缩放系数，见 spec 第 3 节 */
@@ -139,6 +144,8 @@ describe('攻击距离照《QQ三国》官网校准', () => {
       // 施法者 → 落点；radius 是作用半径，官方未公布，不在校准范围内
       case 'ground_aoe': return spec.range
       case 'ally_area': return spec.radius
+      // 前方线形群攻：range 是线长
+      case 'line_aoe': return spec.range
     }
   }
 
