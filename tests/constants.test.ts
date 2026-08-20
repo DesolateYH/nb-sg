@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  TICK_RATE, TICK_DT, SIM_DT, GRAVITY, JUMP_VELOCITY, PLAYER_W, PLAYER_H,
+  TICK_RATE, TICK_DT, SIM_DT, PLAYER_W, PLAYER_H,
   CELL, MAP_W, MAP_H, GRID_W, GRID_H, CENTER_X, CENTER_Y,
   RING_INNER, RING_MID, PLAYER_R, MOB_R,
   PATROL_RADIUS, PATROL_OMEGA, MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC,
@@ -16,12 +16,7 @@ describe('constants', () => {
     expect(SIM_DT * 3).toBeCloseTo(TICK_DT, 10)
   })
 
-  it('重力向下为正，跳跃初速向上为负', () => {
-    expect(GRAVITY).toBeGreaterThan(0)
-    expect(JUMP_VELOCITY).toBeLessThan(0)
-  })
-
-  it('玩家碰撞盒是 32x48', () => {
+  it('玩家渲染尺寸是 32x48', () => {
     expect(PLAYER_W).toBe(32)
     expect(PLAYER_H).toBe(48)
   })

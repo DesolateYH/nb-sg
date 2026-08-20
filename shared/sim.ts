@@ -1,119 +1,158 @@
 import {
-  GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED,
-  KNOCKBACK_FRICTION, MOB_W, MOB_H, PLAYER_W, PLAYER_H, SLOW_FACTOR,
+  CELL, KNOCKBACK_FRICTION, MOB_R, PATROL_OMEGA, PATROL_RADIUS,
+  PLAYER_R, SLOW_FACTOR, WAYPOINT_EPS,
 } from './constants'
-import type { MapDef, Platform } from './map'
+import { clampToWalkable, pathTo, type MapDef } from './map'
+import { inRange } from './combat'
 import { MOBS } from './mobs'
-import type { Input, MobState, PlayerState, ProjectileState, SimAction } from './types'
+import type {
+  Command, MobState, PlayerState, ProjectileState, SimAction, Waypoint,
+} from './types'
 
 /** 秒计定时器递减，不会变负 */
 function tickDown(v: number, dt: number): number {
   return v > dt ? v - dt : 0
 }
 
-function overlaps(
-  ax: number, ay: number, aw: number, ah: number, b: Platform,
-): boolean {
-  return ax < b.x + b.w && ax + aw > b.x && ay < b.y + b.h && ay + ah > b.y
+/**
+ * stepPlayer 的一次调用需要的全部外部信息。
+ * 打包成对象而不是 10 个位置参数——横版时代 8 个已经难读了。
+ */
+export interface StepCtx {
+  dt: number
+  map: MapDef
+  speed: number
+  attackCd: number
+  skillCd: number
+  castTime: number
+  attackRange: number
+  /**
+   * p.targetId 对应的怪的位置。服务端给权威值，客户端给插值后的值。
+   * 与 stepMob 收 target 是同一个套路。两端差一个 INTERP_DELAY_MS 的怪位移
+   * （最快的红貂 110 px/s × 0.1s ≈ 11 px），只在追击途中存在，
+   * 一进射程就停下、误差归零。射程边界上可能出现一帧本地闪了服务端没结算的
+   * 特效，那是表现层的事，伤害始终以服务端为准。
+   */
+  targetPos: Waypoint | null
+}
+
+/** 钳进地图内，并把落在障碍里的位置推到最近可通行处 */
+function settle(e: { x: number; y: number }, r: number, map: MapDef): void {
+  e.x = Math.max(r, Math.min(map.width - r, e.x))
+  e.y = Math.max(r, Math.min(map.height - r, e.y))
+  const c = clampToWalkable(map, e.x, e.y)
+  e.x = c.x
+  e.y = c.y
+}
+
+/** 应用一条命令。返回本步立刻触发的动作（只有无蓄气技能会有） */
+function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
+  switch (cmd.type) {
+    case 'moveTo':
+      p.targetId = null
+      p.moveTarget = { x: cmd.x, y: cmd.y }
+      p.path = pathTo(ctx.map, p.x, p.y, cmd.x, cmd.y)
+      return []
+
+    case 'attackTarget':
+      p.targetId = cmd.id
+      p.moveTarget = null
+      p.path = []
+      return []
+
+    case 'stop':
+      p.targetId = null
+      p.moveTarget = null
+      p.path = []
+      return []
+
+    case 'cast': {
+      if (!p.hasSkill || p.skillCd > 0) return []
+      p.skillCd = ctx.skillCd
+      const landing = cmd.x !== undefined && cmd.y !== undefined
+        ? { x: cmd.x, y: cmd.y }
+        : null
+      if (landing) p.facing = Math.atan2(landing.y - p.y, landing.x - p.x)
+      if (ctx.castTime > 0) {
+        p.castTarget = landing
+        p.castRemain = ctx.castTime
+        p.anim = 'cast'
+        return []
+      }
+      p.anim = 'attack'
+      return [{ type: 'skill', tx: landing?.x, ty: landing?.y }]
+    }
+  }
 }
 
 /**
- * 轴分离的 AABB 碰撞解算。先解 X 再解 Y。
- * 实心平台四面都挡；`oneWay` 平台只有从上方落下时才接住（侧面与背面完全放行）。
- * 返回是否站在地面上。
- *
- * 客户端预测与服务端权威共用这一份实现，任何改动两边自动一致。
+ * 沿 path 推进一个子步。一个子步内可能跨过多个 waypoint，
+ * 所以用 budget 循环而不是「只朝 path[0] 走一步」——
+ * 否则 string-pulling 之后相邻 waypoint 很近时会卡住不动。
  */
-function moveAndCollide(
-  ent: { x: number; y: number; vx: number; vy: number },
-  w: number, h: number, dt: number, map: MapDef,
-): boolean {
-  const prevX = ent.x
-  const prevBottom = ent.y + h
-  ent.x += ent.vx * dt
-  for (const pl of map.platforms) {
-    // 单向平台没有侧面：否则从下方穿越到一半时横移，会被平台侧边推出去。
-    if (pl.oneWay) continue
-    if (!overlaps(ent.x, ent.y, w, h, pl)) continue
-    // 只解算「因本次水平移动而新产生」的重叠。
-    // 若移动前就已重叠（例如竖直嵌进地面），说明这不是撞墙，交给下面的 Y 轴解算处理——
-    // 否则 vx===0 会走进 else 分支，把实体弹到平台最右端（主地面宽 4200，等于瞬移出图）。
-    if (overlaps(prevX, ent.y, w, h, pl)) continue
-    ent.x = ent.vx > 0 ? pl.x - w : pl.x + pl.w
-    ent.vx = 0
-  }
+function advance(p: PlayerState, ctx: StepCtx): void {
+  const x0 = p.x
+  const y0 = p.y
+  let budget = ctx.speed * (p.slow > 0 ? SLOW_FACTOR : 1) * ctx.dt
 
-  if (ent.x < 0) { ent.x = 0; ent.vx = 0 }
-  if (ent.x + w > map.width) { ent.x = map.width - w; ent.vx = 0 }
-
-  let onGround = false
-  ent.y += ent.vy * dt
-  for (const pl of map.platforms) {
-    if (pl.oneWay) {
-      // 扫掠判定：上一步脚底还在台面之上（或正好贴着），这一步落到了台面之下，才接住。
-      // 不依赖 AABB 重叠，所以即使一步的位移超过平台厚度（20px）也不会穿台。
-      if (ent.vy <= 0) continue
-      if (prevBottom > pl.y || ent.y + h < pl.y) continue
-      if (ent.x + w <= pl.x || ent.x >= pl.x + pl.w) continue
-      ent.y = pl.y - h
-      ent.vy = 0
-      onGround = true
+  while (budget > 0 && p.path.length > 0) {
+    const wp = p.path[0]
+    const dx = wp.x - p.x
+    const dy = wp.y - p.y
+    const d = Math.hypot(dx, dy)
+    if (d <= WAYPOINT_EPS || d <= budget) {
+      p.x = wp.x
+      p.y = wp.y
+      p.path.shift()
+      budget -= d
       continue
     }
-    if (!overlaps(ent.x, ent.y, w, h, pl)) continue
-    if (ent.vy > 0) {
-      ent.y = pl.y - h
-      onGround = true
-    } else {
-      ent.y = pl.y + pl.h
-    }
-    ent.vy = 0
+    p.x += (dx / d) * budget
+    p.y += (dy / d) * budget
+    budget = 0
   }
 
-  if (ent.y > map.height + 400) {
-    // 掉出地图，拉回出生点
-    ent.x = map.spawnX
-    ent.y = map.spawnY
-    ent.vx = 0
-    ent.vy = 0
-  }
-
-  return onGround
+  if (p.path.length === 0) p.moveTarget = null
+  settle(p, PLAYER_R, ctx.map)
+  if (p.x !== x0 || p.y !== y0) p.facing = Math.atan2(p.y - y0, p.x - x0)
+  // vx/vy 对玩家是**派生量**，只进快照给渲染用；玩家不受击退，
+  // 所以不需要像怪那样把它当输入。
+  p.vx = (p.x - x0) / ctx.dt
+  p.vy = (p.y - y0) / ctx.dt
 }
 
 /**
  * 玩家一个模拟子步。服务器与客户端调用同一份实现。
  * 纯函数：只读取参数、只改 p，不碰随机与时钟。
- * 返回本步触发的动作，服务器据此生成命中盒。
+ *
+ * A* 只在收到 moveTo（或追击重定向）那一步跑一次，路径存进 p.path，
+ * 之后每子步只是沿 waypoint 推进——所以和解重放时从同一位置算出同一条路，
+ * 纠偏距离仍恒为 0。
  */
 export function stepPlayer(
-  p: PlayerState,
-  input: Input,
-  dt: number,
-  map: MapDef,
-  moveSpeed: number,
-  attackCdMax: number,
-  skillCdMax: number,
-  castTime: number,
+  p: PlayerState, cmd: Command | null, ctx: StepCtx,
 ): SimAction[] {
   const actions: SimAction[] = []
 
-  p.attackCd = tickDown(p.attackCd, dt)
-  p.skillCd = tickDown(p.skillCd, dt)
-  p.stun = tickDown(p.stun, dt)
-  p.slow = tickDown(p.slow, dt)
+  p.attackCd = tickDown(p.attackCd, ctx.dt)
+  p.skillCd = tickDown(p.skillCd, ctx.dt)
+  p.stun = tickDown(p.stun, ctx.dt)
+  p.slow = tickDown(p.slow, ctx.dt)
 
   if (p.dead) {
-    p.respawn = tickDown(p.respawn, dt)
+    p.respawn = tickDown(p.respawn, ctx.dt)
     p.vx = 0
     p.vy = 0
+    p.path = []
+    p.moveTarget = null
+    p.targetId = null
+    p.castTarget = null
     if (p.respawn === 0) {
-      // 复活：回出生点满血。不掉经验、不掉五铢、不掉背包（spec 第 8 节）
+      // 复活：回中心村满血。不掉经验、不掉五铢、不掉背包（spec 第 8 节）
       p.dead = false
       p.hp = p.maxHp
-      p.x = map.spawnX
-      p.y = map.spawnY
-      p.onGround = false
+      p.x = ctx.map.spawnX
+      p.y = ctx.map.spawnY
       p.anim = 'idle'
     } else {
       p.anim = 'dead'
@@ -124,75 +163,91 @@ export function stepPlayer(
   // 蓄气中：不可移动、不可再出招，走完产生 castDone
   if (p.castRemain > 0) {
     const before = p.castRemain
-    p.castRemain = tickDown(p.castRemain, dt)
+    p.castRemain = tickDown(p.castRemain, ctx.dt)
     p.vx = 0
-    p.vy = Math.min(p.vy + GRAVITY * dt, MAX_FALL_SPEED)
-    p.onGround = moveAndCollide(p, PLAYER_W, PLAYER_H, dt, map)
+    p.vy = 0
     p.anim = 'cast'
-    if (before > 0 && p.castRemain === 0) actions.push({ type: 'castDone' })
+    if (before > 0 && p.castRemain === 0) {
+      actions.push({ type: 'castDone', tx: p.castTarget?.x, ty: p.castTarget?.y })
+      p.castTarget = null
+    }
     return actions
   }
 
   const canAct = p.stun === 0
+  if (cmd && canAct) actions.push(...applyCommand(p, cmd, ctx))
 
-  let dir = 0
+  // 追击：目标超出射程就朝它走。目标挪出一格才重算路径——
+  // 每子步重算等于每秒 60 次 A*，白烧 CPU 而且路径会抖。
+  if (canAct && p.targetId && ctx.targetPos) {
+    const reach = ctx.attackRange + PLAYER_R + MOB_R
+    const far = Math.hypot(ctx.targetPos.x - p.x, ctx.targetPos.y - p.y) > reach
+    if (far) {
+      const stale = !p.moveTarget
+        || Math.hypot(p.moveTarget.x - ctx.targetPos.x, p.moveTarget.y - ctx.targetPos.y) > CELL
+      if (stale) {
+        p.moveTarget = { x: ctx.targetPos.x, y: ctx.targetPos.y }
+        p.path = pathTo(ctx.map, p.x, p.y, ctx.targetPos.x, ctx.targetPos.y)
+      }
+    } else {
+      p.path = []
+      p.moveTarget = null
+    }
+  }
+
   if (canAct) {
-    if (input.left) dir -= 1
-    if (input.right) dir += 1
+    advance(p, ctx)
+  } else {
+    p.vx = 0
+    p.vy = 0
   }
 
-  const speed = moveSpeed * (p.slow > 0 ? SLOW_FACTOR : 1)
-  p.vx = dir * speed
-  if (dir !== 0) p.facing = dir > 0 ? 1 : -1
-
-  if (canAct && input.jump && p.onGround) {
-    p.vy = JUMP_VELOCITY
-    p.onGround = false
-  }
-
-  p.vy = Math.min(p.vy + GRAVITY * dt, MAX_FALL_SPEED)
-  p.onGround = moveAndCollide(p, PLAYER_W, PLAYER_H, dt, map)
-
-  if (canAct && input.attack && p.attackCd === 0) {
-    p.attackCd = attackCdMax
+  // 普攻：锁定目标进射程即出手，必中，没有几何判定
+  if (
+    canAct && p.targetId && ctx.targetPos && p.attackCd === 0
+    && inRange(p.x, p.y, PLAYER_R, ctx.targetPos.x, ctx.targetPos.y, MOB_R, ctx.attackRange)
+  ) {
+    p.attackCd = ctx.attackCd
+    p.facing = Math.atan2(ctx.targetPos.y - p.y, ctx.targetPos.x - p.x)
     p.anim = 'attack'
     actions.push({ type: 'attack' })
-  } else if (canAct && input.skill && p.skillCd === 0 && p.hasSkill) {
-    p.skillCd = skillCdMax
-    if (castTime > 0) {
-      p.castRemain = castTime
-      p.anim = 'cast'
-    } else {
-      p.anim = 'attack'
-      actions.push({ type: 'skill' })
-    }
-  } else if (!p.onGround) {
-    p.anim = 'jump'
-  } else if (dir !== 0) {
-    p.anim = 'run'
-  } else if (p.attackCd === 0) {
-    p.anim = 'idle'
+  }
+
+  // 本步出过招的话 anim 已经由出招分支设好，别覆盖。
+  // castRemain > 0 是「本步刚开始蓄气」——applyCommand 已经设了 'cast'，
+  // 这里不排除掉就会被下面的 idle 冲掉（后续子步走的是上面的提前返回，轮不到这里）。
+  if (actions.length === 0 && p.castRemain === 0) {
+    if (p.path.length > 0) p.anim = 'run'
+    else if (p.attackCd === 0) p.anim = 'idle'
   }
 
   return actions
 }
 
 export function clonePlayer(p: PlayerState): PlayerState {
-  return { ...p, inventory: p.inventory.map((s) => ({ ...s })) }
+  // path / moveTarget / castTarget 必须深拷贝：和解会把 clone 当新基准再重放一遍，
+  // 浅拷贝会让重放里的 path.shift() 改到原件上，纠偏距离就不再是 0。
+  return {
+    ...p,
+    inventory: p.inventory.map((s) => ({ ...s })),
+    path: p.path.map((w) => ({ ...w })),
+    moveTarget: p.moveTarget ? { ...p.moveTarget } : null,
+    castTarget: p.castTarget ? { ...p.castTarget } : null,
+  }
 }
 
 export type MobAction = { type: 'attack' }
 
 /**
  * 怪物一个模拟子步。极简 AI：
- * 巡逻区间内来回走 → 玩家进 senseRange 就追 → 进 attackRange 就按 CD 出手。
+ * 绕出生点走定半径圆 → 玩家进 senseRange 就直线追 → 进 attackRange 就按 CD 出手。
  * 与 stepPlayer 一样是纯函数，不碰随机与时钟。
+ *
+ * 追击刻意不寻路（spec 第 4.8 节）：怪直接朝玩家走，撞障碍就被 settle 卡住。
+ * 代价是玩家可以隔着断墙风筝怪，这是明知并接受的。
  */
 export function stepMob(
-  m: MobState,
-  dt: number,
-  map: MapDef,
-  target: { x: number; y: number } | null,
+  m: MobState, dt: number, map: MapDef, target: Waypoint | null,
 ): MobAction[] {
   const actions: MobAction[] = []
   const cfg = MOBS[m.type]
@@ -209,32 +264,40 @@ export function stepMob(
     if (m.respawn === 0) {
       m.dead = false
       m.hp = m.maxHp
-      m.x = m.spawnX
+      m.patrolPhase = 0
+      // 相位 0 在圆心正右方，与 newMob 的初始位置一致
+      m.x = m.spawnX + PATROL_RADIUS
       m.y = m.spawnY
-      m.facing = 1
+      m.facing = 0
       m.lastHitBy = null
       m.anim = 'idle'
     }
     return actions
   }
 
+  const slowK = m.slow > 0 ? SLOW_FACTOR : 1
+
   if (m.stun > 0) {
-    // 硬直期间不把 vx 清零，而是让它衰减——击退是靠 vx 推的，
-    // 清零会让 applySelfAoe 刚设上的击退速度在同一子步就消失。
+    // 硬直期间 AI 不接管速度：击退是靠 vx/vy 推的，衰减而不清零
+    m.x += m.vx * dt
+    m.y += m.vy * dt
     m.vx *= KNOCKBACK_FRICTION
-    if (Math.abs(m.vx) < 5) m.vx = 0
-    m.vy = Math.min(m.vy + GRAVITY * dt, MAX_FALL_SPEED)
-    m.onGround = moveAndCollide(m, MOB_W, MOB_H, dt, map)
+    m.vy *= KNOCKBACK_FRICTION
+    if (Math.hypot(m.vx, m.vy) < 5) {
+      m.vx = 0
+      m.vy = 0
+    }
+    settle(m, MOB_R, map)
     return actions
   }
 
-  const speed = cfg.speed * (m.slow > 0 ? SLOW_FACTOR : 1)
-  const dx = target ? target.x - m.x : 0
-  const chasing = target !== null && Math.abs(dx) <= cfg.senseRange
+  const dist = target ? Math.hypot(target.x - m.x, target.y - m.y) : Infinity
 
-  if (chasing) {
-    if (Math.abs(dx) <= cfg.attackRange) {
+  if (target && dist <= cfg.senseRange) {
+    if (dist <= cfg.attackRange + MOB_R + PLAYER_R) {
       m.vx = 0
+      m.vy = 0
+      m.facing = Math.atan2(target.y - m.y, target.x - m.x)
       m.anim = 'idle'
       if (m.attackCd === 0) {
         m.attackCd = cfg.attackCd
@@ -242,41 +305,67 @@ export function stepMob(
         actions.push({ type: 'attack' })
       }
     } else {
-      const dir = dx > 0 ? 1 : -1
-      m.vx = dir * speed
-      m.facing = dir
+      const ux = (target.x - m.x) / dist
+      const uy = (target.y - m.y) / dist
+      const speed = cfg.speed * slowK
+      m.vx = ux * speed
+      m.vy = uy * speed
+      m.x += ux * speed * dt
+      m.y += uy * speed * dt
+      m.facing = Math.atan2(uy, ux)
       m.anim = 'run'
     }
   } else {
-    if (m.x <= m.patrolMin) m.facing = 1
-    else if (m.x >= m.patrolMax) m.facing = -1
-    m.vx = m.facing * speed * 0.6
+    // 巡逻：相位匀速推进，位置朝相位对应的圆上点走（而不是直接赋值）——
+    // 直接赋值会让「刚丢掉目标」的那一步瞬移回圆上。
+    // 切向速度 PATROL_OMEGA × PATROL_RADIUS = 48 px/s 低于最慢的怪 60，所以追得上。
+    const x0 = m.x
+    const y0 = m.y
+    m.patrolPhase += PATROL_OMEGA * slowK * dt
+    const tx = m.spawnX + Math.cos(m.patrolPhase) * PATROL_RADIUS
+    const ty = m.spawnY + Math.sin(m.patrolPhase) * PATROL_RADIUS
+    const d = Math.hypot(tx - m.x, ty - m.y)
+    const step = cfg.speed * slowK * dt
+    if (d <= step || d === 0) {
+      m.x = tx
+      m.y = ty
+    } else {
+      m.x += ((tx - m.x) / d) * step
+      m.y += ((ty - m.y) / d) * step
+    }
+    if (m.x !== x0 || m.y !== y0) m.facing = Math.atan2(m.y - y0, m.x - x0)
+    m.vx = (m.x - x0) / dt
+    m.vy = (m.y - y0) / dt
     m.anim = 'run'
   }
 
-  m.vy = Math.min(m.vy + GRAVITY * dt, MAX_FALL_SPEED)
-  m.onGround = moveAndCollide(m, MOB_W, MOB_H, dt, map)
-
-  if (!chasing) {
-    if (m.x < m.patrolMin) { m.x = m.patrolMin; m.facing = 1 }
-    if (m.x > m.patrolMax) { m.x = m.patrolMax; m.facing = -1 }
-  }
-
+  settle(m, MOB_R, map)
   return actions
 }
 
 /**
  * 弹丸一个子步。返回 false 表示应销毁（超程或出界）。
+ * 追踪目标：每步把速度方向重新指向目标，速率不变。
  * 命中判定不在这里做——那需要读房间里的怪，属于服务端职责。
+ * 障碍不拦弹丸：普攻锁定必中，被墙挡下会与「必中」自相矛盾（spec 第 4.7 节）。
  */
-export function stepProjectile(pr: ProjectileState, dt: number, map: MapDef): boolean {
+export function stepProjectile(
+  pr: ProjectileState, dt: number, map: MapDef, targetPos: Waypoint | null,
+): boolean {
+  const speed = Math.hypot(pr.vx, pr.vy)
+  if (targetPos && speed > 0) {
+    const dx = targetPos.x - pr.x
+    const dy = targetPos.y - pr.y
+    const d = Math.hypot(dx, dy)
+    if (d > 0.001) {
+      pr.vx = (dx / d) * speed
+      pr.vy = (dy / d) * speed
+    }
+  }
   pr.x += pr.vx * dt
   pr.y += pr.vy * dt
-  pr.traveled += Math.abs(pr.vx * dt) + Math.abs(pr.vy * dt)
+  pr.traveled += Math.hypot(pr.vx * dt, pr.vy * dt)
   if (pr.traveled >= pr.maxRange) return false
-  if (pr.x < 0 || pr.x > map.width || pr.y < -200 || pr.y > map.height + 200) return false
-  for (const pl of map.platforms) {
-    if (pr.x > pl.x && pr.x < pl.x + pl.w && pr.y > pl.y && pr.y < pl.y + pl.h) return false
-  }
+  if (pr.x < 0 || pr.x > map.width || pr.y < 0 || pr.y > map.height) return false
   return true
 }

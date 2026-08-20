@@ -6,23 +6,11 @@ export const SUBSTEPS_PER_TICK = 3
 export const INPUT_SEND_MS = 50        // 客户端输入打包发送间隔
 export const INTERP_DELAY_MS = 100     // 远端实体渲染延迟
 
-// 物理
-// 跳跃手感由这两个数唯一决定：
-//   连续解最大跳跃高度 h = v²/(2g) = 800²/(2*1800) ≈ 177.8 px
-//   连续解滞空时间     T = 2v/g   = 2*800/1800     ≈ 0.889 s
-// 按 SIM_DT=1/60 的半隐式欧拉离散积分，实际峰值略低：≈ 171.2 px（第 26 子步）。
-// 地图里最高的一级台阶需要爬升 125 px，离散峰值仍留 46 px 余量。
-// 旧值 (-520 / 1600) 的跳跃高度只有 84.5 px，比最矮的台子还差 45 px，一个台子都上不去。
-export const GRAVITY = 1800            // px/s^2，向下为正
-export const JUMP_VELOCITY = -800      // px/s，向上为负
+// 渲染尺寸（碰撞用 PLAYER_R / MOB_R，见下方「圆形实体」）
 export const PLAYER_W = 32
 export const PLAYER_H = 48
 export const MOB_W = 36
 export const MOB_H = 36
-// 纯保险钳位：本图最高落差 235 px，自由落体只到 ~920 px/s，够不到这个上限。
-// 之所以还留着，是防止实体被弹飞后无限加速；1400*SIM_DT≈23px，穿不过 80 px 厚的主地面，
-// 而 20 px 厚的单向平台由 moveAndCollide 里的扫掠判定兜底，同样不会穿。
-export const MAX_FALL_SPEED = 1400
 
 // 房间与视口
 export const ROOM_CAPACITY = 20
