@@ -9,7 +9,9 @@ import type {
   DropState, FieldState, Input, MobState, PlayerState, ProjectileState, Waypoint,
 } from '../shared/types'
 import type { ClientCtx, Room } from './room'
-import { resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles } from './combatResolve'
+import {
+  resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles, stepRegens,
+} from './combatResolve'
 
 /**
  * 取本子步该用的输入。队列空了**不再沿用上一条**——
@@ -240,6 +242,7 @@ export function runTick(room: Room): void {
   stepMobs(room)
   stepProjectiles(room)
   stepFields(room)
+  stepRegens(room)
   expireDrops(room)
 
   for (const [id, c] of room.clients) {

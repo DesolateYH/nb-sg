@@ -12,7 +12,7 @@ export type MobType = 'zhuyeqing' | 'xiaomihou' | 'hongdiao'
  */
 export type Facing = number
 export type AnimName = 'idle' | 'run' | 'jump' | 'attack' | 'cast' | 'dead'
-export type ProjKind = 'chiyanxi' | 'hanbingci' | 'lingming' | 'baiyujian'
+export type ProjKind = 'chiyanxi' | 'hanbingci' | 'lingming' | 'baiyujian' | 'shuipu'
 
 /** 地面平面上的一个点。路径点、移动目标、技能落点共用 */
 export interface Waypoint {

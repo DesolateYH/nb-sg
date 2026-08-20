@@ -45,6 +45,10 @@ describe('职业表', () => {
     expect(CLASSES.haojie.skillName).toBe('霸王斧')
     expect(CLASSES.yinyangshi.skillName).toBe('狂炎涌')
     expect(CLASSES.xianshushi.skillName).toBe('真元入体')
+    // 官方名是「开山斧」，不是「斧击」
+    expect(CLASSES.haojie.attackName).toBe('开山斧')
+    // 官方 1 级基础攻击是「水瀑」，寒冰刺是 15 级且需要蓄气
+    expect(CLASSES.xianshushi.attackName).toBe('水瀑')
     expect(CLASSES.huanling.skillName).toBe('灵脉结络')
     expect(CLASSES.youxia.skillName).toBe('箭阵')
   })
@@ -53,7 +57,8 @@ describe('职业表', () => {
     const table: Record<ClassId, [number, number, number, number, number]> = {
       // maxHp, atk, speed, attackCd, skillCd
       jianshi: [120, 12, 220, 0.35, 6],
-      haojie: [160, 15, 180, 0.6, 8],
+      // skillCd 18 是官方明写的「霸王斧…招式使用时间间隔18秒」
+      haojie: [160, 15, 180, 0.6, 18],
       yinyangshi: [90, 10, 200, 0.5, 7],
       xianshushi: [100, 8, 200, 0.5, 10],
       huanling: [110, 9, 200, 0.4, 7],
@@ -73,7 +78,10 @@ describe('职业表', () => {
     expect(kinds).toContain('self_aoe')
     expect(kinds).toContain('targeted')
     expect(kinds).toContain('ground_aoe')
-    expect(kinds).toContain('ally_area')
+    expect(kinds).toContain('line_aoe')
+    // 真元入体是**单体持续回复**，不是群体瞬回。ally_area 因此没人用了
+    expect(kinds).toContain('ally_regen')
+    expect(kinds).not.toContain('ally_area')
   })
 
   it('霸王斧带 2 秒昏迷', () => {
@@ -82,10 +90,14 @@ describe('职业表', () => {
     if (s.kind === 'targeted') expect(s.stun).toBe(2)
   })
 
-  it('寒冰刺带 1.5 秒减速', () => {
+  it('寒冰刺不再当普攻用 —— 它是 15 级且官方写「需要较长的蓄气时间」', () => {
     const a = CLASSES.xianshushi.attack
     expect(a.kind).toBe('projectile')
-    if (a.kind === 'projectile') expect(a.slow).toBe(1.5)
+    // 官方没给水瀑或寒冰刺挂减速，原来那个 slow: 1.5 是 demo 自己加的
+    if (a.kind === 'projectile') {
+      expect(a.proj).toBe('shuipu')
+      expect(a.slow).toBeUndefined()
+    }
   })
 
   it('狂炎涌蓄气 0.6 秒、半径 80', () => {
@@ -97,12 +109,18 @@ describe('职业表', () => {
     }
   })
 
-  it('真元入体是治疗 60 的友方范围', () => {
+  /**
+   * 官方原文：「仙术士5级招式，令己方**单体**处于**再生**状态，
+   * **每 3 秒**生命值回复 70 点」。间隔 3 秒是官方数，必须对上；
+   * 每跳的量按 demo 的血量尺度缩过（官方那 70 是几千点血的尺度）。
+   */
+  it('真元入体是己方单体持续回复，间隔 3 秒是官方数', () => {
     const s = CLASSES.xianshushi.skill
-    expect(s.kind).toBe('ally_area')
-    if (s.kind === 'ally_area') {
-      expect(s.heal).toBe(60)
-      expect(s.radius).toBe(168)
+    expect(s.kind).toBe('ally_regen')
+    if (s.kind === 'ally_regen') {
+      expect(s.interval).toBe(3)
+      expect(s.amount).toBeGreaterThan(0)
+      expect(s.duration).toBeGreaterThan(s.interval)
     }
   })
 
@@ -134,7 +152,10 @@ describe('攻击距离照《QQ三国》官网校准', () => {
     jianshi: { attack: 75, skill: 75 },      // 横剑击 / 剑荡八荒
     haojie: { attack: 75, skill: 75 },       // 斧击 / 霸王斧
     yinyangshi: { attack: 280, skill: 280 }, // 炽炎袭 / 狂炎涌
-    xianshushi: { attack: 260, skill: 210 }, // 寒冰刺 / 真元入体
+    // 水瀑是官方明写的 1 级基础攻击（210）。
+    // 真元入体官方**没公布距离**——这里借同为低级治疗的回春术那一档
+    // （官方「回复距离260」），理由写在 shared/classes.ts 的注释里。
+    xianshushi: { attack: 210, skill: 260 },
     huanling: { attack: 240, skill: 260 },   // 铃鸣（1级）/ 灵脉结络（5级）
     // 白羽箭 1 级 330 是官方数值；箭阵是阵法，官方不公布距离，
     // demo 借同为 1 级的白羽箭那一档做放置距离
@@ -158,6 +179,8 @@ describe('攻击距离照《QQ三国》官网校准', () => {
       case 'line_aoe': return spec.range
       // 阵法：range 是放置距离
       case 'arrow_field': return spec.range
+      // 单体再生：range 是挑目标的距离
+      case 'ally_regen': return spec.range
     }
   }
 
