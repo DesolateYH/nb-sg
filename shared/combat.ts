@@ -1,41 +1,34 @@
-import { MOB_H, MOB_W, PLAYER_H, PLAYER_W } from './constants'
-import type { AttackSpec } from './classes'
-import type { Facing } from './types'
+/**
+ * 俯视角判定几何。实体都是圆，坐标是圆心，所以只需要两个函数。
+ *
+ * 横版时代的 meleeBoxOf / playerBox / mobBox / boxesOverlap / circleHitsBox
+ * 一并作废：锁定制不需要命中盒（spec 第 4.7 节），
+ * 而 self_aoe / ground_aoe / ally_area 三个原型本来就是圆。
+ */
 
-export interface Box {
-  x: number
-  y: number
-  w: number
-  h: number
+/** 两个圆是否相交。恰好外切算不相交——沿用横版时代 boxesOverlap 的贴边规则 */
+export function circlesOverlap(
+  ax: number, ay: number, ar: number,
+  bx: number, by: number, br: number,
+): boolean {
+  const dx = ax - bx
+  const dy = ay - by
+  const r = ar + br
+  return dx * dx + dy * dy < r * r
 }
 
-export function boxesOverlap(a: Box, b: Box): boolean {
-  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
-}
-
-export function circleHitsBox(cx: number, cy: number, r: number, b: Box): boolean {
-  const nx = Math.max(b.x, Math.min(cx, b.x + b.w))
-  const ny = Math.max(b.y, Math.min(cy, b.y + b.h))
-  const dx = cx - nx
-  const dy = cy - ny
-  return dx * dx + dy * dy <= r * r
-}
-
-export function playerBox(p: { x: number; y: number }): Box {
-  return { x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H }
-}
-
-export function mobBox(m: { x: number; y: number }): Box {
-  return { x: m.x, y: m.y, w: MOB_W, h: MOB_H }
-}
-
-/** 朝向前方的近战命中盒，垂直方向以身体中心对齐 */
-export function meleeBoxOf(
-  x: number, y: number, facing: Facing,
-  spec: Extract<AttackSpec, { kind: 'melee_box' }>,
-): Box {
-  const cx = x + PLAYER_W / 2
-  const cy = y + PLAYER_H / 2
-  const left = facing === 1 ? cx + spec.offsetX - spec.width / 2 : cx - spec.offsetX - spec.width / 2
-  return { x: left, y: cy - spec.height / 2, w: spec.width, h: spec.height }
+/**
+ * a 能否打到 b：圆心距小于 range 加双方半径。
+ * 语义就是「把 a 的圆放大 range 之后碰不碰到 b」，所以直接复用上面那个，
+ * 不重复写一遍平方比较。
+ *
+ * 半径算进射程是刻意的：贴身重叠时一定打得到，
+ * 这是横版时代「近战盒近边越过人物中心」那条设计在圆形世界里的等价物。
+ */
+export function inRange(
+  ax: number, ay: number, ar: number,
+  bx: number, by: number, br: number,
+  range: number,
+): boolean {
+  return circlesOverlap(ax, ay, ar + range, bx, by, br)
 }

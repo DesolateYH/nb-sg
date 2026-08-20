@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { CLASSES, CLASS_IDS, isClassId, manualFor, classOfManual } from '../shared/classes'
 import type { AttackSpec } from '../shared/classes'
-import { PLAYER_W } from '../shared/constants'
 import { ITEMS, itemName } from '../shared/items'
 import type { ClassId } from '../shared/types'
 
@@ -62,15 +61,15 @@ describe('职业表', () => {
     const kinds = CLASS_IDS.map((id) => CLASSES[id].skill.kind)
     expect(new Set(kinds).size).toBe(4)
     expect(kinds).toContain('self_aoe')
-    expect(kinds).toContain('melee_box')
+    expect(kinds).toContain('targeted')
     expect(kinds).toContain('ground_aoe')
     expect(kinds).toContain('ally_area')
   })
 
   it('霸王斧带 2 秒昏迷', () => {
     const s = CLASSES.haojie.skill
-    expect(s.kind).toBe('melee_box')
-    if (s.kind === 'melee_box') expect(s.stun).toBe(2)
+    expect(s.kind).toBe('targeted')
+    if (s.kind === 'targeted') expect(s.stun).toBe(2)
   })
 
   it('寒冰刺带 1.5 秒减速', () => {
@@ -133,8 +132,8 @@ describe('攻击距离照《QQ三国》官网校准', () => {
   /** 「攻击距离」在每种判定原型里落在哪个字段上 */
   function rangeOf(spec: AttackSpec): number {
     switch (spec.kind) {
-      // 人物中心 → 命中盒最远端，与 shared/combat.ts 的 meleeBoxOf 算式一致
-      case 'melee_box': return spec.offsetX + spec.width / 2
+      // 锁定制：射程就是圆心距上限，不再有命中盒
+      case 'targeted': return spec.range
       case 'self_aoe': return spec.radius
       case 'projectile': return spec.maxRange
       // 施法者 → 落点；radius 是作用半径，官方未公布，不在校准范围内
@@ -151,14 +150,4 @@ describe('攻击距离照《QQ三国》官网校准', () => {
     })
   }
 
-  it('近战盒的近边越过人物中心，贴身重叠时才不会漏刀', () => {
-    for (const id of CLASS_IDS) {
-      for (const spec of [CLASSES[id].attack, CLASSES[id].skill]) {
-        if (spec.kind !== 'melee_box') continue
-        const nearEdge = spec.offsetX - spec.width / 2
-        expect(nearEdge).toBeGreaterThan(0)
-        expect(nearEdge).toBeLessThan(PLAYER_W / 2)
-      }
-    }
-  })
 })
