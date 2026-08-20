@@ -88,31 +88,52 @@ function creekWater(
   }
 }
 
-/** 断墙 / 村口角块：地面阴影 + 竖立墙体 + 砖缝 + 苔痕 */
-function stoneWall(
+/**
+ * 断墙 / 村口角块：画成**真正的盒子**——顶面 + 正面 + 地面阴影。
+ *
+ * 原来只画一个「从前边缘往上立 h」的矩形，正方形足迹投影后纵深 57.6px、
+ * 墙高 60px，两者几乎相等，墙体正好盖住自己的足迹，读起来就是一块平铺在
+ * 地上的砖。盒子的关键是**顶面与正面分开、用不同亮度**：顶面朝天更亮，
+ * 正面朝人更暗，一眼就分出上下两个面。
+ */
+function stoneBox(
   g: Phaser.GameObjects.Graphics, o: Extract<Obstacle, { shape: 'rect' }>,
   h: number, rng: () => number,
 ): void {
-  const top = screenY(o.y)
-  const bottom = screenY(o.y + o.h)
-  g.fillStyle(SHADOW, 0.3)
-  g.fillRect(o.x, top, o.w, Math.max(2, bottom - top))
-  // 墙体：从底边往上立起 h
-  g.fillStyle(STONE, 1)
-  g.fillRect(o.x, bottom - h, o.w, h)
+  const backY = screenY(o.y)              // 足迹后边缘
+  const frontY = screenY(o.y + o.h)       // 足迹前边缘
+  const depth = Math.max(3, frontY - backY)
+
+  // 地面阴影：比足迹稍外扩，压在盒子之下，读作「它站在这儿」
+  g.fillStyle(SHADOW, 0.32)
+  g.fillRect(o.x - 3, backY + 2, o.w + 6, depth + 3)
+
+  // 正面（朝人的那一面）：从前边缘往上立 h，暗色
   g.fillStyle(STONE_DARK, 1)
-  g.fillRect(o.x, bottom - h, o.w, 4)
-  g.lineStyle(1, STONE_DARK, 0.9)
-  const brick = 34
-  for (let bx = o.x; bx < o.x + o.w; bx += brick) {
-    g.lineBetween(bx, bottom - h, bx, bottom)
+  g.fillRect(o.x, frontY - h, o.w, h)
+  // 砖缝只画在正面
+  g.lineStyle(1, 0x3f3a33, 0.85)
+  const brick = 32
+  for (let bx = o.x + brick; bx < o.x + o.w; bx += brick) {
+    g.lineBetween(bx, frontY - h, bx, frontY)
   }
-  for (let by = bottom - h + 16; by < bottom; by += 18) {
+  for (let by = frontY - h + 15; by < frontY; by += 16) {
     g.lineBetween(o.x, by, o.x + o.w, by)
   }
+
+  // 顶面：足迹整体抬高 h，亮色，与正面拼成一个盒子
+  g.fillStyle(STONE, 1)
+  g.fillRect(o.x, backY - h, o.w, depth)
+  // 顶面前沿加一道高光，把两个面的转折线点出来
+  g.fillStyle(0x9a937f, 1)
+  g.fillRect(o.x, frontY - h - 2, o.w, 3)
+
+  // 苔痕：顶面与正面各来几块
   for (let i = 0; i < Math.max(2, Math.floor(o.w / 60)); i++) {
-    g.fillStyle(MOSS, 0.4 + rng() * 0.3)
-    g.fillRect(o.x + rng() * Math.max(1, o.w - 20), bottom - h + rng() * h, 10 + rng() * 14, 3)
+    g.fillStyle(MOSS, 0.35 + rng() * 0.3)
+    g.fillRect(o.x + rng() * Math.max(1, o.w - 18), backY - h + rng() * depth, 9 + rng() * 13, 3)
+    g.fillStyle(MOSS, 0.3 + rng() * 0.25)
+    g.fillRect(o.x + rng() * Math.max(1, o.w - 18), frontY - h + rng() * h, 8 + rng() * 12, 3)
   }
 }
 
@@ -136,7 +157,7 @@ export function drawObstacles(scene: Phaser.Scene, map: MapDef): void {
     // 近正方的小矩形是中心村角块，石砌；其余按环走水或墙
     const village = Math.abs(o.w - o.h) < 8 && o.w < 140
     if (h === 0 && !village) creekWater(g, o, rng)
-    else stoneWall(g, o, h || 80, rng)
+    else stoneBox(g, o, h || 80, rng)
   }
   // 一整块 Graphics 只能有一个深度，所以障碍统一压在实体之下，
   // 前后关系靠各自的地面阴影表达。2400x2400 的图上障碍稀疏，够用。
