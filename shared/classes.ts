@@ -5,7 +5,7 @@ import type { ClassId, ItemId, ProjKind } from './types'
  * stun / slow 单位是秒。
  */
 export type AttackSpec =
-  | { kind: 'melee_box'; width: number; height: number; offsetX: number; dmgMul: number; stun?: number }
+  | { kind: 'targeted'; range: number; dmgMul: number; stun?: number }
   | { kind: 'self_aoe'; radius: number; dmgMul: number; knockback: number }
   | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; maxRange: number; slow?: number }
   | { kind: 'ground_aoe'; castTime: number; range: number; radius: number; dmgMul: number }
@@ -29,27 +29,27 @@ export interface ClassConfig {
 }
 
 /**
- * 攻击距离一律 = 《QQ三国》官网资料站公布的数值 × 0.8（见下表）。
- * 0.8 是为手感缩的：官方 75 直接当像素用，近战 reach 会从 48 跳到 75，
- * 约 2.3 个身位（玩家宽 32），像长枪；60 则正好压过怪的有效攻击距离 64
- * （MOBS.attackRange 44 + resolveMobAttack 的盒宽 +20），近战不再被怪白打。
+ * 攻击距离一律 = 《QQ三国》官网资料站公布的数值 × 0.8。
+ * 这张表在俯视角转向中**原样保留**，只是语义从「命中盒尺寸」变成「射程半径」：
  *
  *   招式                  原型         官方   ×0.8   落在
- *   横剑击                melee_box     75     60    offsetX + width/2
+ *   横剑击                targeted      75     60    range
  *   剑荡八荒（群攻）      self_aoe      75     60    radius
- *   斧击（开山斧）        melee_box     75     60    offsetX + width/2
- *   霸王斧                melee_box     75     60    offsetX + width/2
+ *   斧击（开山斧）        targeted      75     60    range
+ *   霸王斧                targeted      75     60    range
  *   炽炎袭                projectile   280    224    maxRange
  *   狂炎涌（群攻/蓄气）   ground_aoe   280    224    range
  *   寒冰刺                projectile   260    208    maxRange
  *   真元入体              ally_area    210    168    radius
  *
- * 官方只公布「攻击距离」，不公布群攻的作用半径，所以 ground_aoe.radius 保持 80 不参与校准。
- * 近战盒的近边（offsetX - width/2）一律保持 4 —— 略微越过人物中心，怪贴身重叠时也打得到；
- * 改成从身体边缘（16）起会在重叠状态下漏刀。height 各职业不同，保住豪杰斧头扫得更高的差异。
+ * 官方只公布「攻击距离」，不公布群攻的作用半径，所以 ground_aoe.radius 保持 80。
  *
- * 这张表是特效的唯一数据源：client/render/Effects.ts 的几何全部现算自这里，
- * 改了距离，刀光弧长、射程光带、蓄气预警圈、爆炸圈会自动跟着变。
+ * 锁定制下 targeted 没有「盒的宽高」这两个自由度了，官方 75 直接落在 range 上，
+ * 一个约束一个未知数，不用再拆近边远边。代价是横版时代靠 height 52 vs 44
+ * 表达的「豪杰斧头扫得更高」消失了——职业差异只剩数值面，
+ * 这一点由 tests/combat.test.ts 的「锁定制下的职业差异」钉住。
+ *
+ * 这张表是特效的唯一数据源：client/render/Effects.ts 的几何全部现算自这里。
  * 数值与官方表的对应关系由 tests/classes.test.ts 逐条断言，别手改单边。
  */
 export const CLASSES: Record<ClassId, ClassConfig> = {
@@ -57,7 +57,7 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     id: 'jianshi', name: '剑侍',
     maxHp: 120, atk: 12, speed: 220, attackCd: 0.35, skillCd: 6,
     attackName: '横剑击', skillName: '剑荡八荒',
-    attack: { kind: 'melee_box', width: 56, height: 44, offsetX: 32, dmgMul: 1.0 },
+    attack: { kind: 'targeted', range: 60, dmgMul: 1.0 },
     skill: { kind: 'self_aoe', radius: 60, dmgMul: 1.8, knockback: 180 },
     manual: 'mj_jiandangbahuang',
     tint: 0x4f9dff,
@@ -66,8 +66,8 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     id: 'haojie', name: '豪杰',
     maxHp: 160, atk: 15, speed: 180, attackCd: 0.6, skillCd: 8,
     attackName: '斧击', skillName: '霸王斧',
-    attack: { kind: 'melee_box', width: 56, height: 52, offsetX: 32, dmgMul: 1.0 },
-    skill: { kind: 'melee_box', width: 56, height: 56, offsetX: 32, dmgMul: 1.6, stun: 2 },
+    attack: { kind: 'targeted', range: 60, dmgMul: 1.0 },
+    skill: { kind: 'targeted', range: 60, dmgMul: 1.6, stun: 2 },
     manual: 'mj_bawangfu',
     tint: 0xd9772f,
   },
@@ -119,4 +119,17 @@ export function damageOf(atk: number, dmgMul: number): number {
 export function castTimeOf(cls: ClassId): number {
   const s = CLASSES[cls].skill
   return s.kind === 'ground_aoe' ? s.castTime : 0
+}
+
+/**
+ * 普攻射程。锁定制下 stepPlayer 靠它判断「走到位了没有」。
+ * targeted 取 range，projectile 取 maxRange——两者语义都是「圆心距上限」。
+ * 不给 AttackSpec 加统一的 range 字段：那会牵动 Effects.ts 与四处测试，
+ * 而这个函数已经够用。
+ */
+export function attackRangeOf(cls: ClassId): number {
+  const a = CLASSES[cls].attack
+  if (a.kind === 'targeted') return a.range
+  if (a.kind === 'projectile') return a.maxRange
+  return 0
 }

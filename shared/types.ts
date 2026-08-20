@@ -1,6 +1,11 @@
 export type ClassId = 'jianshi' | 'haojie' | 'yinyangshi' | 'xianshushi'
 export type MobType = 'zhuyeqing' | 'xiaomihou' | 'hongdiao'
-export type Facing = 1 | -1
+/**
+ * 朝向弧度，0 = 正右，顺时针为正（y 轴向下）。
+ * 横版时代是 1 | -1。俯视角下**只供渲染**，不参与任何判定——
+ * 判定一律是圆与圆、或圆心距与射程，见 shared/combat.ts。
+ */
+export type Facing = number
 export type AnimName = 'idle' | 'run' | 'jump' | 'attack' | 'cast' | 'dead'
 export type ProjKind = 'chiyanxi' | 'hanbingci'
 
@@ -23,13 +28,23 @@ export type ItemId =
   | 'mj_bawangfu'        // 霸王斧秘籍
   | 'mj_kuangyanyong'    // 狂炎涌秘籍
 
+/**
+ * 一次操作意图。绝大多数子步没有命令，所以 Input.cmd 通常是 null。
+ * 为什么不做成稀疏命令流：服务端得知道两条命令之间过了多少个子步，
+ * 否则沿路径走的位移两端对不上，和解必然发散。详见 plan 的
+ * 「对 spec 的三处修正」第 1 条。
+ */
+export type Command =
+  | { type: 'moveTo'; x: number; y: number }
+  | { type: 'attackTarget'; id: string }
+  /** 释放技能。需要落点的技能（狂炎涌）带 x/y，其余不带 */
+  | { type: 'cast'; x?: number; y?: number }
+  | { type: 'stop' }
+
+/** 一个子步的输入。seq 与子步严格 1:1，这是预测和解能收敛的前提 */
 export interface Input {
   seq: number
-  left: boolean
-  right: boolean
-  jump: boolean
-  attack: boolean
-  skill: boolean
+  cmd: Command | null
 }
 
 export interface InventorySlot {
@@ -37,19 +52,25 @@ export interface InventorySlot {
   count: number
 }
 
-/** stepPlayer 触发的动作，服务器据此生成命中盒；客户端只用来播动画 */
-export type SimAction = { type: 'attack' } | { type: 'skill' } | { type: 'castDone' }
+/**
+ * stepPlayer 触发的动作，服务器据此结算；客户端只用来播特效。
+ * tx / ty 是技能落点（只有 ground_aoe 用），没有落点时不填。
+ */
+export type SimAction =
+  | { type: 'attack' }
+  | { type: 'skill'; tx?: number; ty?: number }
+  | { type: 'castDone'; tx?: number; ty?: number }
 
 export interface PlayerState {
   id: string
   nickname: string
   cls: ClassId
+  /** 圆心（横版时代是 AABB 左上角） */
   x: number
   y: number
   vx: number
   vy: number
   facing: Facing
-  onGround: boolean
   hp: number
   maxHp: number
   atk: number
@@ -58,6 +79,14 @@ export interface PlayerState {
   wuzhu: number
   hasSkill: boolean
   inventory: InventorySlot[]
+  /** 右键点地的落点；路径走完置 null。重连后靠它重建 path */
+  moveTarget: Waypoint | null
+  /** 剩余路径点，[0] 是当前要走向的那个。派生状态，不进快照 */
+  path: Waypoint[]
+  /** 锁定的普攻目标 mob id */
+  targetId: string | null
+  /** 蓄气中记着的技能落点，castDone 时消费 */
+  castTarget: Waypoint | null
   /** 以下均为秒，由 dt 递减 */
   attackCd: number
   skillCd: number
@@ -72,12 +101,12 @@ export interface PlayerState {
 export interface MobState {
   id: string
   type: MobType
+  /** 圆心（横版时代是 AABB 左上角） */
   x: number
   y: number
   vx: number
   vy: number
   facing: Facing
-  onGround: boolean
   hp: number
   maxHp: number
   attackCd: number
@@ -86,10 +115,11 @@ export interface MobState {
   respawn: number
   dead: boolean
   anim: AnimName
+  /** 巡逻圆的圆心 */
   spawnX: number
   spawnY: number
-  patrolMin: number
-  patrolMax: number
+  /** 巡逻相位（弧度），绕 spawnX/spawnY 走定半径圆 */
+  patrolPhase: number
   lastHitBy: string | null
 }
 
@@ -106,6 +136,8 @@ export interface ProjectileState {
   id: string
   kind: ProjKind
   ownerId: string
+  /** 追踪目标。普攻弹道必中，飞行只是表演 */
+  targetId: string | null
   x: number
   y: number
   vx: number
