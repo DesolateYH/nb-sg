@@ -17,6 +17,7 @@ import { InventoryPanel } from '../ui/Inventory'
 import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
+import { drawBackdrop } from '../render/Backdrop'
 import { drawHpBar, drawPlatforms, makeBody, makeHpBar, makeLabel } from '../render/Sprites'
 import {
   drawCastTelegraphs, flashHit, playCastEffect, playDeathPuff, playProjectileBurst,
@@ -100,6 +101,7 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     const map = BAJUN_EAST
     this.cameras.main.setBounds(0, 0, map.width, map.height)
+    drawBackdrop(this, map)
     drawPlatforms(this, map)
 
     this.fxTelegraph = this.add.graphics().setDepth(-5)
