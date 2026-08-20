@@ -27,6 +27,7 @@ import { Y_SCALE } from './project'
  *                    这里按火系法器自创
  *   仙术士 法杖   —— 官方未见武器说明；招式「寒冰刺」「真元入体」是冰系加治疗，
  *                    这里按法杖自创
+ *   游侠   弓     —— 官方定位「弓弩，远程物理」，招式「白羽箭」，弓无疑
  */
 
 /** 把「世界朝向」投影成屏幕方向的单位向量。纵向要压 Y_SCALE，否则斜向看着不对 */
@@ -170,12 +171,49 @@ function spiritBell(g: Phaser.GameObjects.Graphics, hx: number, hy: number, d: {
   g.fillRect(bx - dx * 15 - 1, by - dy * 15 - 11, 3, 9)
 }
 
+/** 游侠：拉开的弓 + 搭在弦上的箭。弓背朝前，一眼看出是远程 */
+function bow(g: Phaser.GameObjects.Graphics, hx: number, hy: number, d: { dx: number; dy: number }): void {
+  const { dx, dy } = d
+  const px = -dy
+  const py = dx
+  const cx = hx + dx * 13
+  const cy = hy + dy * 13
+  // 弓背：三段折线近似一段弧，两端往回收
+  const t1x = cx + px * 15 - dx * 4
+  const t1y = cy + py * 15 - dy * 4
+  const t2x = cx - px * 15 - dx * 4
+  const t2y = cy - py * 15 - dy * 4
+  g.lineStyle(3, 0x8a6a45, 1)
+  g.beginPath()
+  g.moveTo(t1x, t1y)
+  g.lineTo(cx + dx * 5, cy + dy * 5)
+  g.lineTo(t2x, t2y)
+  g.strokePath()
+  // 弓弦：两端直连，被箭往后拉出一个尖
+  g.lineStyle(1, 0xe8e2d0, 0.95)
+  g.beginPath()
+  g.moveTo(t1x, t1y)
+  g.lineTo(cx - dx * 7, cy - dy * 7)
+  g.lineTo(t2x, t2y)
+  g.strokePath()
+  // 箭：白羽箭，箭杆 + 白色箭羽
+  g.lineStyle(2, 0xdfe6f2, 1)
+  g.lineBetween(cx - dx * 8, cy - dy * 8, cx + dx * 14, cy + dy * 14)
+  g.fillStyle(0xffffff, 0.95)
+  g.fillTriangle(
+    cx - dx * 8, cy - dy * 8,
+    cx - dx * 14 + px * 4, cy - dy * 14 + py * 4,
+    cx - dx * 14 - px * 4, cy - dy * 14 - py * 4,
+  )
+}
+
 const ARMS: Record<ClassId, (g: Phaser.GameObjects.Graphics, hx: number, hy: number, d: { dx: number; dy: number }) => void> = {
   jianshi: swordArm,
   haojie: axeArm,
   yinyangshi: fireTalisman,
   xianshushi: iceStaff,
   huanling: spiritBell,
+  youxia: bow,
 }
 
 /**

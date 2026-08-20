@@ -67,7 +67,8 @@ describe('Store', () => {
   it('库里的职业字段非法时返回 null，而不是造出一个坏角色', () => {
     store = new Store(':memory:')
     store.save('bad2', PROFILE)
-    store.rawSetClassForTest('bad2', 'youxia')
+    // 转职职业名不是可创建的基础职业。以前这里写 'youxia'，游侠实现之后它合法了
+    store.rawSetClassForTest('bad2', 'tianweihuanling')
     expect(store.load('bad2')).toBeNull()
   })
 })

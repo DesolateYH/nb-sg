@@ -78,6 +78,7 @@ export const MOBS: Record<MobType, MobConfig> = {
       { itemId: 'diaopi', chance: 0.2 },
       { itemId: 'jinchuangyao', chance: 0.3 },
       { itemId: 'mj_kuangyanyong', chance: 0.05 },
+      { itemId: 'mj_jianzhen', chance: 0.05 },
     ],
   },
 }
