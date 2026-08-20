@@ -209,3 +209,104 @@ export function drawPlayerDetail(
   // 武器：手的位置在身体中段偏朝向一侧
   ARMS[cls](g, sx + d.dx * 9, sy - 26 + d.dy * 5, d)
 }
+
+/**
+ * 画一只怪的细节。(sx, sy) 是脚下那个点的屏幕坐标。
+ *
+ * 三种怪的形体依据的是名字本身：
+ *   竹叶青 —— 蛇。三角头、竖瞳、分叉的舌，身体低平不立起来
+ *   小猕猴 —— 猴。圆耳、长尾巴、浅色脸盘
+ *   红貂   —— 貂。尖耳、细长身子、蓬松大尾
+ * 这三个形体是按名字自创的（官方没有可机读的怪物外观说明），
+ * 但「竹叶青是绿的」这一点是名字本身就写着的。
+ */
+export function drawMobDetail(
+  g: Phaser.GameObjects.Graphics,
+  shape: 'snake' | 'monkey' | 'marten',
+  tint: number, sx: number, sy: number, facing: number, dead: boolean,
+): void {
+  g.clear()
+  if (dead) return
+  const d = screenDir(facing)
+  facingPip(g, sx, sy, facing, 12, tint)
+
+  if (shape === 'snake') {
+    // 头：朝向那一头的三角，比身体略高一点
+    const hx = sx + d.dx * 24
+    const hy = sy - 9 + d.dy * 6
+    const px = -d.dy
+    const py = d.dx
+    g.fillStyle(tint, 1)
+    g.fillTriangle(
+      hx + d.dx * 11, hy + d.dy * 11,
+      hx + px * 8, hy + py * 8,
+      hx - px * 8, hy - py * 8,
+    )
+    // 竖瞳
+    g.fillStyle(0x1d1d1d, 1)
+    g.fillCircle(hx + d.dx * 3 + px * 3, hy + d.dy * 3 + py * 3, 1.6)
+    g.fillCircle(hx + d.dx * 3 - px * 3, hy + d.dy * 3 - py * 3, 1.6)
+    // 分叉的舌
+    g.lineStyle(1.5, 0xd94f6a, 1)
+    const tx = hx + d.dx * 17
+    const ty = hy + d.dy * 17
+    g.lineBetween(hx + d.dx * 10, hy + d.dy * 10, tx, ty)
+    g.lineBetween(tx, ty, tx + d.dx * 4 + px * 3, ty + d.dy * 4 + py * 3)
+    g.lineBetween(tx, ty, tx + d.dx * 4 - px * 3, ty + d.dy * 4 - py * 3)
+    // 背上的深色菱纹
+    g.fillStyle(0x3f6b23, 0.85)
+    for (let i = -1; i <= 1; i++) {
+      const bx = sx + d.dx * i * 11
+      const by = sy - 9 + d.dy * i * 7
+      g.fillTriangle(bx, by - 5, bx + 5, by, bx, by + 5)
+    }
+    return
+  }
+
+  if (shape === 'monkey') {
+    const headY = sy - 34
+    // 两只圆耳朵
+    g.fillStyle(tint, 1)
+    g.fillCircle(sx - 12, headY - 2, 5)
+    g.fillCircle(sx + 12, headY - 2, 5)
+    // 脸盘：浅色，一眼看出是猴
+    g.fillStyle(0xe0c39a, 1)
+    g.fillEllipse(sx, headY + 2, 18, 15)
+    g.fillStyle(0x2b2b2b, 1)
+    g.fillCircle(sx - 4, headY, 1.7)
+    g.fillCircle(sx + 4, headY, 1.7)
+    g.lineStyle(1.2, 0x7a5c3a, 1)
+    g.lineBetween(sx - 3, headY + 6, sx + 3, headY + 6)
+    // 尾巴：从背面翘起来的一条弧
+    g.lineStyle(3, tint, 1)
+    const bx = sx - d.dx * 14
+    const by = sy - 8 - d.dy * 6
+    g.beginPath()
+    g.moveTo(bx, by)
+    g.lineTo(bx - d.dx * 10, by - 12)
+    g.lineTo(bx - d.dx * 6, by - 24)
+    g.strokePath()
+    return
+  }
+
+  // marten：细长身子 + 尖耳 + 蓬松大尾
+  const headY = sy - 22
+  const hx = sx + d.dx * 16
+  g.fillStyle(tint, 1)
+  // 尖耳
+  g.fillTriangle(hx - 5, headY - 4, hx - 1, headY - 13, hx + 2, headY - 4)
+  g.fillTriangle(hx + 3, headY - 4, hx + 7, headY - 12, hx + 10, headY - 4)
+  // 头
+  g.fillEllipse(hx + 2, headY, 17, 13)
+  // 吻部
+  g.fillStyle(0xf0e0d0, 1)
+  g.fillTriangle(hx + d.dx * 8, headY + 1, hx + d.dx * 15, headY + 3, hx + d.dx * 8, headY + 6)
+  g.fillStyle(0x2b2b2b, 1)
+  g.fillCircle(hx + 1, headY - 1, 1.7)
+  // 蓬松尾：背面三段渐粗
+  const tx0 = sx - d.dx * 16
+  g.fillStyle(tint, 0.95)
+  g.fillEllipse(tx0 - d.dx * 6, sy - 12, 14, 9)
+  g.fillEllipse(tx0 - d.dx * 15, sy - 17, 17, 11)
+  g.fillEllipse(tx0 - d.dx * 24, sy - 23, 14, 13)
+}
