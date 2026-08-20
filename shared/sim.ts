@@ -37,7 +37,7 @@ function moveAndCollide(
     if (!overlaps(ent.x, ent.y, w, h, pl)) continue
     // 只解算「因本次水平移动而新产生」的重叠。
     // 若移动前就已重叠（例如竖直嵌进地面），说明这不是撞墙，交给下面的 Y 轴解算处理——
-    // 否则 vx===0 会走进 else 分支，把实体弹到平台最右端（主地面宽 3000，等于瞬移出图）。
+    // 否则 vx===0 会走进 else 分支，把实体弹到平台最右端（主地面宽 4200，等于瞬移出图）。
     if (overlaps(prevX, ent.y, w, h, pl)) continue
     ent.x = ent.vx > 0 ? pl.x - w : pl.x + pl.w
     ent.vx = 0

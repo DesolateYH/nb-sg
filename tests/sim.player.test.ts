@@ -27,9 +27,9 @@ function step(p: PlayerState, input: Partial<Input> = {}, times = 1) {
 }
 
 describe('地图', () => {
-  it('巴郡东郊宽 3000，出生点在地面之上', () => {
+  it('巴郡东郊宽 4200，出生点在地面之上', () => {
     expect(BAJUN_EAST.id).toBe('bajun_east')
-    expect(BAJUN_EAST.width).toBe(3000)
+    expect(BAJUN_EAST.width).toBe(4200)
     expect(BAJUN_EAST.platforms.length).toBeGreaterThan(0)
   })
 })
