@@ -1,0 +1,207 @@
+// 截图工具：起真实服务器 + 无头 Chromium，进游戏、按参数摆好场面、拍图。
+// 美术类改动没有图就没法验收，所以这个脚本是 10 轮还原优化的基建，不属于产品代码。
+//
+// 用法：
+//   npx tsx scripts/shot.mjs                                  # 默认：剑侍站在中心村
+//   npx tsx scripts/shot.mjs --cls yinyangshi --skill          # 阴阳士放技能
+//   npx tsx scripts/shot.mjs --at 780,1050 --out /tmp/m1.png   # 摆到 m1 刷怪点
+//   npx tsx scripts/shot.mjs --mobs-near --skill --cls jianshi # 把怪拉到身边再放群攻
+//
+// 退出码：有未捕获异常时非 0，所以它同时是一个冒烟检查。
+import { spawn } from 'node:child_process'
+import { startServer } from '../server/index.ts'
+import WebSocket from 'ws'
+import { mkdtempSync, rmSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+// ---------- 参数 ----------
+const argv = process.argv.slice(2)
+function arg(name, fallback = null) {
+  const i = argv.indexOf(`--${name}`)
+  if (i < 0) return fallback
+  const v = argv[i + 1]
+  return v && !v.startsWith('--') ? v : true
+}
+const OPT = {
+  cls: arg('cls', 'jianshi'),
+  nickname: arg('nick', '赵子龙'),
+  at: arg('at', null),            // "x,y" 世界坐标
+  out: arg('out', '/tmp/nbsg-shot.png'),
+  wait: Number(arg('wait', 3000)),
+  skill: !!arg('skill', false),   // 放一次技能
+  attack: !!arg('attack', false), // 锁定最近的怪普攻
+  mobsNear: !!arg('mobs-near', false), // 把 3 只怪拉到玩家身边
+  hud: arg('hud', 'on'),          // --hud off 隐藏 HUD，专心看场景
+}
+
+// ---------- 找 Chromium ----------
+function findChromium() {
+  const cache = join(process.env.HOME, 'Library/Caches/ms-playwright')
+  if (existsSync(cache)) {
+    const dir = readdirSync(cache).filter((d) => d.startsWith('chromium-')).sort().at(-1)
+    if (dir) {
+      const p = join(cache, dir, 'chrome-mac/Chromium.app/Contents/MacOS/Chromium')
+      if (existsSync(p)) return p
+    }
+  }
+  for (const p of [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  ]) if (existsSync(p)) return p
+  throw new Error('找不到 Chromium/Chrome，装一个或改 findChromium()')
+}
+
+const CHROME = findChromium()
+const PORT = 9334
+const profile = mkdtempSync(join(tmpdir(), 'nbsg-shot-'))
+
+const h = await startServer(0, ':memory:')
+const chrome = spawn(CHROME, [
+  '--headless=new',
+  `--remote-debugging-port=${PORT}`,
+  `--user-data-dir=${profile}`,
+  '--no-first-run', '--disable-gpu', '--hide-scrollbars',
+  '--window-size=1280,720',
+  'about:blank',
+], { stdio: 'ignore' })
+
+async function cdpPage() {
+  for (let i = 0; i < 40; i++) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()
+      const page = list.find((t) => t.type === 'page')
+      if (page) return page
+    } catch { /* 还没起来 */ }
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  throw new Error('CDP 连不上')
+}
+
+const page = await cdpPage()
+const ws = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 64 * 1024 * 1024 })
+await new Promise((res) => ws.once('open', res))
+
+let msgId = 0
+const pending = new Map()
+const errors = []
+ws.on('message', (raw) => {
+  const m = JSON.parse(raw.toString())
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return }
+  if (m.method === 'Runtime.exceptionThrown') {
+    const d = m.params.exceptionDetails
+    errors.push(`${d.text} ${d.exception?.description ?? ''}`.trim())
+  }
+})
+function send(method, params = {}) {
+  const id = ++msgId
+  return new Promise((res) => { pending.set(id, res); ws.send(JSON.stringify({ id, method, params })) })
+}
+async function evaluate(expr) {
+  const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })
+  if (r.result?.exceptionDetails) {
+    throw new Error(`求值异常：${r.result.exceptionDetails.text}`)
+  }
+  return r.result?.result?.value
+}
+
+await send('Runtime.enable')
+await send('Page.enable')
+await send('Page.navigate', { url: `http://127.0.0.1:${h.port}/` })
+await new Promise((r) => setTimeout(r, 2000))
+
+// 选职业 + 进游戏
+await evaluate(`
+  (() => {
+    document.getElementById('nickname').value = ${JSON.stringify(OPT.nickname)};
+    const sel = document.querySelector('[name="cls"][value="${OPT.cls}"]') || document.getElementById('cls');
+    if (sel) { if (sel.type === 'radio') sel.checked = true; else sel.value = '${OPT.cls}'; }
+    const f = document.getElementById('join');
+    f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event('submit', {cancelable:true}));
+    return 1;
+  })()
+`)
+await new Promise((r) => setTimeout(r, 1800))
+
+const p = [...h.room.players.values()][0]
+if (!p) throw new Error('玩家没进房间')
+console.log(`职业 ${p.cls}  出生 (${p.x}, ${p.y})`)
+
+// 摆位
+if (OPT.at) {
+  const [x, y] = String(OPT.at).split(',').map(Number)
+  p.x = x; p.y = y
+  console.log(`摆到 (${x}, ${y})`)
+}
+
+// 把怪拉过来
+if (OPT.mobsNear) {
+  const ids = ['m1', 'm2', 'm4']
+  ids.forEach((id, i) => {
+    const m = h.room.mobs.get(id)
+    if (!m) return
+    const a = (Math.PI * 2 * i) / ids.length
+    m.x = p.x + Math.cos(a) * 70
+    m.y = p.y + Math.sin(a) * 70
+    m.dead = false
+    m.hp = m.maxHp
+  })
+  console.log(`把 ${ids.join('/')} 拉到身边`)
+}
+
+if (OPT.hud === 'off') {
+  await evaluate(`
+    (() => {
+      const s = window.__game.scene.getScene('game');
+      for (const o of s.children.list) if (o.scrollFactorX === 0) o.setVisible(false);
+      return 1;
+    })()
+  `)
+}
+
+// 出招
+if (OPT.skill || OPT.attack) {
+  p.hasSkill = true
+  p.skillCd = 0
+  p.attackCd = 0
+  const c = [...h.room.clients.values()][0]
+  const cmd = OPT.attack
+    ? { type: 'attackTarget', id: [...h.room.mobs.values()].find((m) => !m.dead)?.id ?? 'm1' }
+    : (h.room.map && p.cls === 'yinyangshi'
+        ? { type: 'cast', x: p.x + 160, y: p.y + 40 }
+        : { type: 'cast' })
+  c.inputQueue.push({ seq: 100000, cmd })
+  console.log('出招:', JSON.stringify(cmd))
+  await new Promise((r) => setTimeout(r, 700))
+}
+
+await new Promise((r) => setTimeout(r, OPT.wait))
+
+const state = await evaluate(`
+  (() => {
+    const s = window.__game.scene.getScene('game');
+    return JSON.stringify({
+      objs: s.children.list.length,
+      scroll: [Math.round(s.cameras.main.scrollX), Math.round(s.cameras.main.scrollY)],
+    });
+  })()
+`)
+console.log('场景:', state)
+
+const shot = await send('Page.captureScreenshot', { format: 'png' })
+const b64 = shot.result?.data ?? shot.result?.result?.data
+if (!b64) throw new Error('截图失败')
+writeFileSync(OPT.out, Buffer.from(b64, 'base64'))
+console.log('截图已存', OPT.out)
+
+if (errors.length) {
+  console.log('--- 未捕获异常 ---')
+  for (const e of errors) console.log(e)
+}
+
+ws.close()
+chrome.kill()
+await h.close()
+await new Promise((r) => setTimeout(r, 400))
+try { rmSync(profile, { recursive: true, force: true, maxRetries: 3 }) } catch { /* 残留无所谓 */ }
+process.exit(errors.length ? 1 : 0)
