@@ -19,7 +19,14 @@
 - 中文注释、中文测试名，与仓库现有风格一致。每个 task 结束提交一次，提交信息用 `feat:` / `test:` / `refactor:` 前缀。
 - 命令：`npm test`（Vitest 全量）、`npx vitest run tests/x.test.ts`（单文件）、`npm run typecheck`。
 - **Node 用法注意**：本机 nvm 装了 shell 包装函数，直接跑 `node`/`npm` 会报错。每个新终端先执行
-  `unset -f node npm npx nvm 2>/dev/null; export PATH="$HOME/.nvm/versions/node/$(ls $HOME/.nvm/versions/node | tail -1)/bin:$PATH"`。
+  ```bash
+  unset -f node npm npx nvm 2>/dev/null; export PATH="/opt/homebrew/bin:$PATH"
+  ```
+  **必须是 Homebrew 那个 Node（v26.7.0，ABI 147）**，不能用 nvm 里最高的 v23.11.1（ABI 131）——
+  `node_modules/better-sqlite3` 的原生产物是按 147 编译的，用 v23 会让
+  `tests/persistence.test.ts` 等 3 个文件整片报
+  `NODE_MODULE_VERSION 147 ... requires 131`。换 node 之后要么切回 Homebrew 的，
+  要么按 README 跑 `npm rebuild better-sqlite3`。
 
 ### Cutover 窗口：Task 3 到 Task 10 之间 `npm run typecheck` 是红的
 
