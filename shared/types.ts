@@ -4,6 +4,12 @@ export type Facing = 1 | -1
 export type AnimName = 'idle' | 'run' | 'jump' | 'attack' | 'cast' | 'dead'
 export type ProjKind = 'chiyanxi' | 'hanbingci'
 
+/** 地面平面上的一个点。路径点、移动目标、技能落点共用 */
+export interface Waypoint {
+  x: number
+  y: number
+}
+
 export type ItemId =
   | 'wuzhu'              // 五铢（货币）
   | 'jinchuangyao'       // 金创药
