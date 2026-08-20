@@ -35,14 +35,15 @@ export function drawBackdrop(scene: Phaser.Scene, map: MapDef): void {
   const g = scene.add.graphics().setDepth(-100000)
   const rng = makeRng(20260820)
 
-  // 底色：整张图按环填色，64px 粒度够看出环的过渡又不至于太碎
-  const step = 64
-  for (let y = 0; y < map.height; y += step) {
-    for (let x = 0; x < map.width; x += step) {
-      g.fillStyle(RING_FILL[ringAt(x + step / 2, y + step / 2)], 1)
-      g.fillRect(x, screenY(y), step, step * Y_SCALE)
-    }
-  }
+  // 底色：从外到内叠三层。
+  // 原来是按 64px 方块逐格查 ringAt 填色，1406 次填充换来一圈块状锯齿——
+  // 环本来就是圆的，直接画两个椭圆叠上去，3 次填充而且边界是真的圆。
+  g.fillStyle(RING_FILL.ruins, 1)
+  g.fillRect(0, screenY(0), map.width, map.height * Y_SCALE)
+  g.fillStyle(RING_FILL.creek, 1)
+  g.fillEllipse(CENTER_X, screenY(CENTER_Y), RING_MID * 2, RING_MID * 2 * Y_SCALE)
+  g.fillStyle(RING_FILL.bamboo, 1)
+  g.fillEllipse(CENTER_X, screenY(CENTER_Y), RING_INNER * 2, RING_INNER * 2 * Y_SCALE)
 
   // 环的分界线：两道淡色圆环，让「越往外越强」看得见
   g.lineStyle(3, 0xffffff, 0.08)
