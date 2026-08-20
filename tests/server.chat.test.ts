@@ -85,11 +85,27 @@ describe('聊天', () => {
   it('冷却过后可以再发', async () => {
     handle = await startServer(0, ':memory:')
     const a = await joined(handle.port, '甲')
+    const seen: string[] = []
+    a.on('message', (d) => {
+      const m = JSON.parse(d.toString()) as ServerMsg
+      if (m.t === 'chat') seen.push(m.text)
+    })
+
     a.send(JSON.stringify({ t: 'chat', text: '第一条' }))
     await waitFor(a, 'chat')
-    await new Promise((r) => setTimeout(r, 2100))
-    a.send(JSON.stringify({ t: 'chat', text: '第三条' }))
-    const got = await waitFor(a, 'chat')
-    if (got.t === 'chat') expect(got.text).toBe('第三条')
+
+    // 冷却是按**服务器 tick** 递减的（loop.refillBudgets 每 tick 扣 TICK_DT），
+    // 不是按墙上时间。机器忙起来时 20Hz 会被拖慢，2 秒冷却要花 2 秒以上的
+    // 墙上时间才走完——死等一个固定毫秒数会随并行度变化而时灵时不灵。
+    // 所以这里轮询重发。重发不会延长冷却：net.ts 的 chat 分支在冷却中直接 return，
+    // 不重置 chatCooldown。
+    const deadline = Date.now() + 20000
+    while (!seen.includes('第三条') && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 250))
+      a.send(JSON.stringify({ t: 'chat', text: '第三条' }))
+    }
+
+    expect(seen[0]).toBe('第一条')
+    expect(seen).toContain('第三条')
   })
 })
