@@ -28,12 +28,14 @@ function connect(join) {
   })
   return st
 }
-async function hold(st, keys, ticks) {
+/** 发一条命令（占一个子步），再空跑 ticks 个 tick 让它走完 */
+async function move(st, x, y, ticks) {
+  st.ws.send(JSON.stringify({
+    t: 'input', inputs: [{ seq: st.seq++, cmd: { type: 'moveTo', x, y } }],
+  }))
   for (let t = 0; t < ticks; t++) {
     const batch = []
-    for (let i = 0; i < 3; i++) {
-      batch.push({ seq: st.seq++, left: false, right: false, jump: false, attack: false, skill: false, ...keys })
-    }
+    for (let i = 0; i < 3; i++) batch.push({ seq: st.seq++, cmd: null })
     st.ws.send(JSON.stringify({ t: 'input', inputs: batch }))
     await new Promise((r) => setTimeout(r, 50))
   }
@@ -48,7 +50,8 @@ const { grantExp } = await import('../server/combatResolve.ts')
 grantExp(h.room, c.id, 120)
 h.room.players.get(c.id).wuzhu = 333
 h.room.markDirty(c.id)
-await hold(c, { right: true }, 20)
+const pc = h.room.players.get(c.id)
+await move(c, pc.x + 300, pc.y, 20)
 const firstId = c.id
 const seqBefore = c.seq
 // 服务端每 tick 只应用 3 条输入，最后一批发出去到读快照之间天然差一两个 tick
@@ -69,7 +72,7 @@ check('重连后角色数据完整恢复', rp.level === 2 && rp.wuzhu === 333,
   `Lv.${rp.level} 五铢 ${rp.wuzhu}`)
 
 const xBefore = rp.x
-await hold(r, { right: true }, 20)
+await move(r, rp.x + 300, rp.y, 20)
 await settle()
 check('重连后 seq 从 0 重新计数也能正常推进',
   h.room.players.get(r.id).x > xBefore + 100,

@@ -19,16 +19,16 @@ ws.on('message', (d) => {
   if (m.t === 'event') st.events.push(m.ev)
 })
 
-async function hold(keys, ticks) {
+/** 发一条命令，占一个子步 */
+function send(cmd) {
+  ws.send(JSON.stringify({ t: 'input', inputs: [{ seq: st.seq++, cmd }] }))
+}
+
+/** 空跑 ticks 个 tick（每 tick 3 个空子步） */
+async function idle(ticks) {
   for (let t = 0; t < ticks; t++) {
     const batch = []
-    for (let i = 0; i < 3; i++) {
-      batch.push({
-        seq: st.seq++,
-        left: false, right: false, jump: false, attack: false, skill: false,
-        ...keys,
-      })
-    }
+    for (let i = 0; i < 3; i++) batch.push({ seq: st.seq++, cmd: null })
     ws.send(JSON.stringify({ t: 'input', inputs: batch }))
     await new Promise((r) => setTimeout(r, 50))
   }
@@ -55,13 +55,13 @@ for (let round = 0; round < 8 && p.level < 2; round++) {
   target.dead = false
   target.respawn = 0
   target.stun = 0
+  // 锁定制：摆到射程内还得右键点它一下，不然 targeted 直接 return
   p.x = target.x - 30
-  p.y = target.y - 6
-  p.facing = 1
+  p.y = target.y
   p.attackCd = 0
+  send({ type: 'attackTarget', id: 'm1' })
   // 豪杰攻速 0.6s、伤害 15，40 血的竹叶青要挨 3 下 → 至少 1.8s = 36 tick
-  await hold({ attack: true }, 40)
-  await hold({}, 3)
+  await idle(43)
   if (target.dead) kills++
 }
 
