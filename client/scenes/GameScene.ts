@@ -1,24 +1,30 @@
 import Phaser from 'phaser'
 import { CLASSES } from '../../shared/classes'
 import {
-  INPUT_SEND_MS, INTERP_DELAY_MS, MOB_H, MOB_W, PICKUP_RANGE,
-  PLAYER_H, PLAYER_W, SIM_DT, VIEW_H,
+  INPUT_SEND_MS, INTERP_DELAY_MS, MOB_H, MOB_R, MOB_W, PICKUP_RANGE,
+  PLAYER_H, PLAYER_W, SIM_DT,
 } from '../../shared/constants'
 import { itemName } from '../../shared/items'
-import { BAJUN_EAST } from '../../shared/map'
+import { BAJUN_EAST, pathTo } from '../../shared/map'
 import { MOBS } from '../../shared/mobs'
 import type {
   DropNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
 } from '../../shared/protocol'
-import type { ClassId, Input, PlayerState, ProjKind, SimAction } from '../../shared/types'
+import type {
+  ClassId, Command, Input, PlayerState, ProjKind, SimAction, Waypoint,
+} from '../../shared/types'
 import { KEY, Keys } from '../input/Keys'
+import { Mouse } from '../input/Mouse'
 import { ChatBox } from '../ui/ChatBox'
 import { InventoryPanel } from '../ui/Inventory'
 import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
 import { drawBackdrop } from '../render/Backdrop'
-import { drawHpBar, drawPlatforms, makeBody, makeHpBar, makeLabel } from '../render/Sprites'
+import {
+  drawHpBar, drawObstacles, makeBody, makeHpBar, makeLabel, makeShadow,
+} from '../render/Sprites'
+import { depthOf, screenY, Y_SCALE } from '../render/project'
 import {
   drawCastTelegraphs, flashHit, playCastEffect, playDeathPuff, playProjectileBurst,
   projColor, spawnProjectileTrail, type CasterPose,
@@ -32,6 +38,7 @@ interface SceneData {
 
 interface RemoteView {
   body: Phaser.GameObjects.Rectangle
+  shadow: Phaser.GameObjects.Ellipse
   label: Phaser.GameObjects.Text
   bar: Phaser.GameObjects.Graphics
   /** 受击闪白后要还原成什么色 */
@@ -47,6 +54,9 @@ interface ProjView {
 const SMOOTH_MS = 100
 const DRIFT_SNAP_PX = 2
 const MOB_TINT = 0xc4574a
+/** 阴影半径用渲染宽度的一半，与身体对齐；碰撞半径 PLAYER_R 是模拟层的事 */
+const PLAYER_R_VISUAL = PLAYER_W / 2
+const MOB_R_VISUAL = MOB_W / 2
 
 export class GameScene extends Phaser.Scene {
   private nickname = ''
@@ -54,6 +64,7 @@ export class GameScene extends Phaser.Scene {
   private myId = ''
 
   private keys = new Keys()
+  private mouse = new Mouse()
   private conn!: Connection
   private recon = new Reconciler()
   private interp = new Interpolator<PlayerNet>()
@@ -69,7 +80,17 @@ export class GameScene extends Phaser.Scene {
   private offsetY = 0
   private offsetLeftMs = 0
 
+  /** 本帧待发的命令。一帧最多一条，被第一个子步消费 */
+  private pendingCmd: Command | null = null
+  /** 技能落点指示器是否激活（只有狂炎涌需要） */
+  private aiming = false
+  /** 本帧采样出的远端玩家与怪，供拾取、追击与渲染共用 */
+  private latestRemotes: PlayerNet[] = []
+  private latestMobs: MobNet[] = []
+  private clickMark: { x: number; y: number; until: number } | null = null
+
   private myBody!: Phaser.GameObjects.Rectangle
+  private myShadow!: Phaser.GameObjects.Ellipse
   private myLabel!: Phaser.GameObjects.Text
   private myBar!: Phaser.GameObjects.Graphics
   private remotes = new Map<string, RemoteView>()
@@ -80,6 +101,8 @@ export class GameScene extends Phaser.Scene {
   private projViews = new Map<string, ProjView>()
   /** 蓄气落点预警：一块常驻 Graphics 每帧重画，不按人建对象 */
   private fxTelegraph!: Phaser.GameObjects.Graphics
+  /** 选中环、点击标记、技能指示圈，同样是一块常驻 Graphics */
+  private fxCursor!: Phaser.GameObjects.Graphics
   private fxFrame = 0
   private hud!: Hud
   private lastSelf: SelfNet | null = null
@@ -100,11 +123,14 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     const map = BAJUN_EAST
-    this.cameras.main.setBounds(0, 0, map.width, map.height)
+    // 摄像机活在投影空间：纵向被压过 Y_SCALE，边界要跟着压
+    this.cameras.main.setBounds(0, 0, map.width, map.height * Y_SCALE)
     drawBackdrop(this, map)
-    drawPlatforms(this, map)
+    drawObstacles(this, map)
 
     this.fxTelegraph = this.add.graphics().setDepth(-5)
+    this.fxCursor = this.add.graphics().setDepth(-4)
+    this.myShadow = makeShadow(this, PLAYER_R_VISUAL)
     this.myBody = makeBody(this, PLAYER_W, PLAYER_H, CLASSES[this.cls].tint)
     this.myLabel = makeLabel(this, this.nickname)
     this.myBar = makeHpBar(this, PLAYER_W)
@@ -113,6 +139,7 @@ export class GameScene extends Phaser.Scene {
     this.bag = new InventoryPanel(this)
 
     this.keys.attach()
+    this.mouse.attach(this)
     this.chat = new ChatBox((text) => this.conn.send({ t: 'chat', text }), this.keys)
 
     this.conn = new Connection(serverUrl(), {
@@ -126,8 +153,14 @@ export class GameScene extends Phaser.Scene {
         this.outbox = []
         this.interp.clear()
         this.mobInterp.clear()
-        // needsResync 期间 update 直接 return，预警圈不会被重画，得手动擦掉旧的一帧
+        // needsResync 期间 update 直接 return，这几块得手动擦掉旧的一帧
         this.fxTelegraph.clear()
+        this.fxCursor.clear()
+        this.pendingCmd = null
+        this.aiming = false
+        this.clickMark = null
+        this.latestMobs = []
+        this.latestRemotes = []
       },
       onSnapshot: (m) => this.applySnapshot(m),
       onChat: (m) => this.showBubble(m.playerId, m.text),
@@ -142,6 +175,7 @@ export class GameScene extends Phaser.Scene {
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.keys.detach()
+      this.mouse.detach(this)
       this.conn.close()
     })
   }
@@ -156,7 +190,7 @@ export class GameScene extends Phaser.Scene {
     } else {
       const prevX = this.recon.local.x
       const prevY = this.recon.local.y
-      const drift = this.recon.reconcile(mine, m.self, m.ackSeq, BAJUN_EAST)
+      const drift = this.recon.reconcile(mine, m.self, m.ackSeq, BAJUN_EAST, this.targetPos())
       if (drift > DRIFT_SNAP_PX) {
         // 大幅纠偏：视觉位置先留在原处，再用 100ms 平滑追上，避免可见瞬移
         this.offsetX = prevX - this.recon.local.x
@@ -177,7 +211,7 @@ export class GameScene extends Phaser.Scene {
       .text(this.scale.width / 2, 90, text, { fontSize: '18px', color: '#ffd479' })
       .setOrigin(0.5, 0.5)
       .setScrollFactor(0)
-      .setDepth(120)
+      .setDepth(1000000)
   }
 
   private showEvent(ev: GameEvent): void {
@@ -226,8 +260,8 @@ export class GameScene extends Phaser.Scene {
   /** 死亡消散 */
   private puffTarget(kind: 'mob' | 'player', id: string): void {
     if (kind === 'mob') {
-      const v = this.mobViews.get(id)
-      if (v) playDeathPuff(this, v.body.x, v.body.y, MOB_W, MOB_H, MOB_TINT)
+      const net = this.latestMobs.find((e) => e.id === id)
+      if (net) playDeathPuff(this, net.x, net.y, MOB_W, MOB_H, MOB_TINT)
       return
     }
     if (id === this.myId) {
@@ -235,30 +269,105 @@ export class GameScene extends Phaser.Scene {
       playDeathPuff(this, p.x, p.y, PLAYER_W, PLAYER_H, CLASSES[this.cls].tint)
       return
     }
+    const net = this.latestRemotes.find((e) => e.id === id)
     const v = this.remotes.get(id)
-    if (v) playDeathPuff(this, v.body.x, v.body.y, PLAYER_W, PLAYER_H, v.tint)
+    if (net && v) playDeathPuff(this, net.x, net.y, PLAYER_W, PLAYER_H, v.tint)
   }
 
   private floatText(x: number, y: number, text: string, color: string): void {
-    const t = this.add.text(x, y, text, { fontSize: '15px', color }).setOrigin(0.5, 1).setDepth(50)
+    const sy = screenY(y) - PLAYER_H
+    const t = this.add
+      .text(x, sy, text, { fontSize: '15px', color })
+      .setOrigin(0.5, 1)
+      .setDepth(1000000)
     this.tweens.add({
-      targets: t, y: y - 34, alpha: 0, duration: 700,
+      targets: t, y: sy - 34, alpha: 0, duration: 700,
       onComplete: () => t.destroy(),
     })
   }
 
   private netToState(net: PlayerNet, self: SelfNet): PlayerState {
+    const moveTarget = self.moveTarget ? { ...self.moveTarget } : null
     return {
       id: net.id, nickname: net.nickname, cls: net.cls,
       x: net.x, y: net.y, vx: net.vx, vy: net.vy,
-      facing: net.facing, onGround: false,
+      facing: net.facing,
       hp: net.hp, maxHp: net.maxHp, atk: CLASSES[net.cls].atk,
       level: net.level, exp: self.exp, wuzhu: self.wuzhu,
       hasSkill: self.hasSkill, inventory: self.inventory,
+      moveTarget,
+      // path 是派生状态、不进协议：重连或首次进场时按服务端的落点重算
+      path: moveTarget ? pathTo(BAJUN_EAST, net.x, net.y, moveTarget.x, moveTarget.y) : [],
+      targetId: self.targetId,
+      castTarget: null,
       attackCd: self.attackCd, skillCd: self.skillCd,
       stun: net.stun, slow: net.slow, castRemain: self.castRemain,
       respawn: net.respawn, dead: net.dead, anim: net.anim,
     }
+  }
+
+  /** 锁定目标此刻在哪。客户端只有插值后的怪位置，误差上限见 StepCtx.targetPos 的注释 */
+  private targetPos(): Waypoint | null {
+    const id = this.recon.local.targetId
+    if (!id) return null
+    const m = this.latestMobs.find((e) => e.id === id)
+    return m && !m.dead ? { x: m.x, y: m.y } : null
+  }
+
+  /** 世界坐标下离点击最近的怪。半径给 10px 余量，不然小怪很难点中 */
+  private pickMob(wx: number, wy: number): string | null {
+    let best: string | null = null
+    let bestD = MOB_R + 10
+    for (const m of this.latestMobs) {
+      if (m.dead) continue
+      const d = Math.hypot(m.x - wx, m.y - wy)
+      if (d > bestD) continue
+      bestD = d
+      best = m.id
+    }
+    return best
+  }
+
+  /**
+   * 把本帧的鼠标按下翻成一条命令。一帧只留最后一条——
+   * 一个子步只能带一条命令，多的必然被覆盖，早丢早省事。
+   */
+  private handleMouse(): void {
+    for (const press of this.mouse.consume()) {
+      if (this.chat.isOpen) continue
+
+      if (this.aiming) {
+        // 指示器状态：左键确认落点，右键取消
+        if (press.button === 'left') {
+          this.pendingCmd = { type: 'cast', x: press.wx, y: press.wy }
+        }
+        this.aiming = false
+        continue
+      }
+
+      if (press.button !== 'right') continue
+      const id = this.pickMob(press.wx, press.wy)
+      if (id) {
+        this.pendingCmd = { type: 'attackTarget', id }
+      } else {
+        this.pendingCmd = { type: 'moveTo', x: press.wx, y: press.wy }
+        this.clickMark = { x: press.wx, y: press.wy, until: performance.now() + 400 }
+      }
+    }
+  }
+
+  /** Q 键。需要落点的技能先进指示器，其余立即释放 */
+  private pressSkill(): void {
+    const p = this.recon.local
+    if (!p.hasSkill) {
+      this.notice('还没学会招式')
+      return
+    }
+    if (CLASSES[p.cls].skill.kind === 'ground_aoe') {
+      this.aiming = true
+      return
+    }
+    this.pendingCmd = { type: 'cast' }
   }
 
   update(time: number, delta: number): void {
@@ -268,14 +377,29 @@ export class GameScene extends Phaser.Scene {
     if (this.keys.consumePress(KEY.pickup)) this.tryPickup()
     if (this.keys.consumePress(KEY.bag)) this.bag.toggle()
     if (this.keys.consumePress(KEY.useMedicine)) this.useMedicine()
+    if (this.keys.consumePress(KEY.skill)) this.pressSkill()
+    if (this.keys.consumePress(KEY.stop)) this.pendingCmd = { type: 'stop' }
+
+    // 先采样：下面的子步循环要用 latestMobs 解析追击目标的位置，
+    // 采样晚一步就会用上一帧的数据
+    const now = performance.now()
+    this.latestRemotes = this.interp.sample(now - INTERP_DELAY_MS)
+    this.latestMobs = this.mobInterp.sample(now - INTERP_DELAY_MS)
+
+    this.handleMouse()
 
     // 固定步长采样：与服务器的 SIM_DT 逐位一致，是预测能收敛的前提
     this.acc += delta / 1000
     let guard = 0
     while (this.acc >= SIM_DT && guard < 8) {
-      const input: Input = { seq: this.seq++, ...this.keys.sample() }
+      // 一帧的命令只喂给第一个子步，其余子步 cmd 为 null
+      const cmd = this.pendingCmd
+      this.pendingCmd = null
+      const input: Input = { seq: this.seq++, cmd }
       // 本地出招不等服务器回包，预测出动作就立刻播特效
-      for (const a of this.recon.predict(input, BAJUN_EAST)) this.playLocalCast(a)
+      for (const a of this.recon.predict(input, BAJUN_EAST, this.targetPos())) {
+        this.playLocalCast(a)
+      }
       this.outbox.push(input)
       this.acc -= SIM_DT
       guard++
@@ -290,12 +414,13 @@ export class GameScene extends Phaser.Scene {
 
     this.keys.clearPresses()
     this.renderSelf(delta)
-    const remotes = this.renderRemotes()
+    this.renderRemotes()
     this.renderMobs()
     this.renderProjectiles()
     this.renderDrops()
-    this.renderBubbles(remotes)
-    this.renderTelegraphs(remotes)
+    this.renderBubbles()
+    this.renderTelegraphs()
+    this.renderCursor()
 
     if (this.lastSelf) {
       const p = this.recon.local
@@ -322,24 +447,61 @@ export class GameScene extends Phaser.Scene {
     playCastEffect(this, {
       cls: p.cls, which, facing: p.facing,
       x: p.x + this.offsetX, y: p.y + this.offsetY,
+      tx: a.type === 'attack' ? undefined : a.tx,
+      ty: a.type === 'attack' ? undefined : a.ty,
     })
   }
 
   /** 蓄气中的落点预警圈：本地看 castRemain，远端看公开的 anim */
-  private renderTelegraphs(remotes: PlayerNet[]): void {
+  private renderTelegraphs(): void {
     const poses: CasterPose[] = []
     const me = this.recon.local
     if (!me.dead && me.castRemain > 0) {
       poses.push({
         cls: me.cls, facing: me.facing,
         x: me.x + this.offsetX, y: me.y + this.offsetY,
+        tx: me.castTarget?.x, ty: me.castTarget?.y,
       })
     }
-    for (const net of remotes) {
+    // 远端玩家蓄气时拿不到落点（那是私有字段），退化成沿朝向的射程端点
+    for (const net of this.latestRemotes) {
       if (net.dead || net.anim !== 'cast') continue
       poses.push({ cls: net.cls, x: net.x, y: net.y, facing: net.facing })
     }
     drawCastTelegraphs(this.fxTelegraph, poses, performance.now())
+  }
+
+  /** 选中目标的高亮环、点击落点标记、技能指示器 */
+  private renderCursor(): void {
+    const g = this.fxCursor
+    g.clear()
+
+    const id = this.recon.local.targetId
+    if (id) {
+      const m = this.latestMobs.find((e) => e.id === id)
+      if (m && !m.dead) {
+        g.lineStyle(2, 0xff6b5c, 0.9)
+        g.strokeEllipse(m.x, screenY(m.y), MOB_R * 2.4, MOB_R * 2.4 * Y_SCALE)
+      }
+    }
+
+    if (this.clickMark) {
+      if (performance.now() > this.clickMark.until) {
+        this.clickMark = null
+      } else {
+        g.lineStyle(2, 0x9ad8ff, 0.8)
+        g.strokeEllipse(this.clickMark.x, screenY(this.clickMark.y), 26, 26 * Y_SCALE)
+      }
+    }
+
+    if (this.aiming) {
+      const p = this.recon.local
+      const spec = CLASSES[p.cls].skill
+      if (spec.kind === 'ground_aoe') {
+        g.lineStyle(2, 0xffb35c, 0.55)
+        g.strokeEllipse(p.x, screenY(p.y), spec.range * 2, spec.range * 2 * Y_SCALE)
+      }
+    }
   }
 
   /** D 键对应《QQ三国》快捷栏热键 3，用背包里第一个金创药 */
@@ -367,76 +529,87 @@ export class GameScene extends Phaser.Scene {
 
     const x = p.x + this.offsetX
     const y = p.y + this.offsetY
-    this.myBody.setPosition(x, y)
-    this.myBody.setAlpha(p.dead ? 0.3 : 1)
+    const sy = screenY(y)
+    const d = depthOf(y)
+
+    this.myShadow.setPosition(x, sy).setDepth(d - 1).setAlpha(p.dead ? 0.1 : 0.32)
+    this.myBody.setPosition(x, sy).setDepth(d).setAlpha(p.dead ? 0.3 : 1)
     if (p.dead) {
       this.myLabel.setText(`${this.nickname}（${p.respawn.toFixed(1)}s 后复活）`)
     } else if (this.myLabel.text !== this.nickname) {
       this.myLabel.setText(this.nickname)
     }
-    this.myLabel.setPosition(x + PLAYER_W / 2, y - 8)
-    drawHpBar(this.myBar, x, y - 6, p.hp / p.maxHp)
-    this.cameras.main.centerOn(x + PLAYER_W / 2, VIEW_H / 2)
+    this.myLabel.setPosition(x, sy - PLAYER_H - 10).setDepth(d + 1)
+    this.myBar.setDepth(d + 1)
+    drawHpBar(this.myBar, x, sy - PLAYER_H - 6, p.hp / p.maxHp)
+    this.cameras.main.centerOn(x, sy)
   }
 
-  private renderRemotes(): PlayerNet[] {
-    const items = this.interp.sample(performance.now() - INTERP_DELAY_MS)
+  private renderRemotes(): void {
     const seen = new Set<string>()
 
-    for (const net of items) {
+    for (const net of this.latestRemotes) {
       seen.add(net.id)
       let view = this.remotes.get(net.id)
       if (!view) {
         view = {
           body: makeBody(this, PLAYER_W, PLAYER_H, CLASSES[net.cls].tint),
+          shadow: makeShadow(this, PLAYER_R_VISUAL),
           label: makeLabel(this, net.nickname),
           bar: makeHpBar(this, PLAYER_W),
           tint: CLASSES[net.cls].tint,
         }
         this.remotes.set(net.id, view)
       }
-      view.body.setPosition(net.x, net.y)
-      view.body.setAlpha(net.dead ? 0.3 : 1)
-      view.label.setPosition(net.x + PLAYER_W / 2, net.y - 8)
-      drawHpBar(view.bar, net.x, net.y - 6, net.hp / net.maxHp)
+      const sy = screenY(net.y)
+      const d = depthOf(net.y)
+      view.shadow.setPosition(net.x, sy).setDepth(d - 1).setAlpha(net.dead ? 0.1 : 0.32)
+      view.body.setPosition(net.x, sy).setDepth(d).setAlpha(net.dead ? 0.3 : 1)
+      view.label.setPosition(net.x, sy - PLAYER_H - 10).setDepth(d + 1)
+      view.bar.setDepth(d + 1)
+      drawHpBar(view.bar, net.x, sy - PLAYER_H - 6, net.hp / net.maxHp)
     }
 
     for (const [id, view] of this.remotes) {
       if (seen.has(id)) continue
       view.body.destroy()
+      view.shadow.destroy()
       view.label.destroy()
       view.bar.destroy()
       this.remotes.delete(id)
     }
-
-    return items
   }
 
   private renderMobs(): void {
-    const items = this.mobInterp.sample(performance.now() - INTERP_DELAY_MS)
     const seen = new Set<string>()
 
-    for (const net of items) {
+    for (const net of this.latestMobs) {
       if (net.dead) continue
       seen.add(net.id)
       let view = this.mobViews.get(net.id)
       if (!view) {
         view = {
           body: makeBody(this, MOB_W, MOB_H, MOB_TINT),
+          shadow: makeShadow(this, MOB_R_VISUAL),
           label: makeLabel(this, MOBS[net.type].name),
           bar: makeHpBar(this, MOB_W),
           tint: MOB_TINT,
         }
         this.mobViews.set(net.id, view)
       }
-      view.body.setPosition(net.x, net.y)
-      view.label.setPosition(net.x + MOB_W / 2, net.y - 8)
-      drawHpBar(view.bar, net.x, net.y - 6, net.hp / net.maxHp)
+      const sy = screenY(net.y)
+      const d = depthOf(net.y)
+      view.shadow.setPosition(net.x, sy).setDepth(d - 1)
+      view.body.setPosition(net.x, sy).setDepth(d)
+      view.label.setPosition(net.x, sy - MOB_H - 10).setDepth(d + 1)
+      view.bar.setDepth(d + 1)
+      drawHpBar(view.bar, net.x, sy - MOB_H - 6, net.hp / net.maxHp)
     }
 
     for (const [id, view] of this.mobViews) {
       if (seen.has(id)) continue
       view.body.destroy()
+      view.shadow.destroy()
       view.label.destroy()
       view.bar.destroy()
       this.mobViews.delete(id)
@@ -446,16 +619,13 @@ export class GameScene extends Phaser.Scene {
   /** C 键：捡起拾取范围内最近的一件掉落物（键位照搬原作） */
   private tryPickup(): void {
     const p = this.recon.local
-    const cx = p.x + PLAYER_W / 2
-    const cy = p.y + PLAYER_H / 2
     let best: DropNet | null = null
     let bestD = PICKUP_RANGE
     for (const d of this.latestDrops) {
-      const dist = Math.hypot(d.x - cx, d.y - cy)
-      if (dist <= bestD) {
-        bestD = dist
-        best = d
-      }
+      const dist = Math.hypot(d.x - p.x, d.y - p.y)
+      if (dist > bestD) continue
+      bestD = dist
+      best = d
     }
     if (best) this.conn.send({ t: 'pickup', dropId: best.id })
   }
@@ -468,16 +638,18 @@ export class GameScene extends Phaser.Scene {
       if (!view) {
         const box = this.add
           .rectangle(0, 0, 14, 14, d.itemId === 'wuzhu' ? 0xe8c86a : 0xa9d6ff)
-          .setOrigin(0.5, 1).setDepth(15)
+          .setOrigin(0.5, 1)
         const label = this.add
           .text(0, 0, d.itemId === 'wuzhu' ? `五铢 ×${d.count}` : itemName(d.itemId),
             { fontSize: '11px', color: '#cbd3e6' })
-          .setOrigin(0.5, 1).setDepth(15)
+          .setOrigin(0.5, 1)
         view = { box, label }
         this.dropViews.set(d.id, view)
       }
-      view.box.setPosition(d.x + MOB_W / 2, d.y + MOB_H)
-      view.label.setPosition(d.x + MOB_W / 2, d.y + MOB_H - 16)
+      const sy = screenY(d.y)
+      const depth = depthOf(d.y)
+      view.box.setPosition(d.x, sy).setDepth(depth)
+      view.label.setPosition(d.x, sy - 18).setDepth(depth + 1)
     }
     for (const [id, view] of this.dropViews) {
       if (seen.has(id)) continue
@@ -497,19 +669,19 @@ export class GameScene extends Phaser.Scene {
         backgroundColor: '#e9edf6', padding: { x: 7, y: 4 },
       })
       .setOrigin(0.5, 1)
-      .setDepth(60)
+      .setDepth(1000001)
     this.bubbles.set(playerId, { text: t, until: performance.now() + 5000 })
   }
 
-  private renderBubbles(remotes: PlayerNet[]): void {
+  private renderBubbles(): void {
     const now = performance.now()
     const posOf = (id: string): { x: number; y: number } | null => {
       if (id === this.myId) {
         const p = this.recon.local
-        return { x: p.x + PLAYER_W / 2, y: p.y - 26 }
+        return { x: p.x, y: screenY(p.y) - PLAYER_H - 28 }
       }
-      const r = remotes.find((e) => e.id === id)
-      return r ? { x: r.x + PLAYER_W / 2, y: r.y - 26 } : null
+      const r = this.latestRemotes.find((e) => e.id === id)
+      return r ? { x: r.x, y: screenY(r.y) - PLAYER_H - 28 } : null
     }
 
     for (const [id, b] of this.bubbles) {
@@ -528,25 +700,28 @@ export class GameScene extends Phaser.Scene {
     this.fxFrame++
     for (const pr of this.latestProjectiles) {
       seen.add(pr.id)
+      const sy = screenY(pr.y, PLAYER_H * 0.5)
       let view = this.projViews.get(pr.id)
       if (!view) {
         const color = projColor(pr.kind)
         view = {
-          glow: this.add.circle(pr.x, pr.y, 15, color, 0.22).setDepth(19),
-          core: this.add.circle(pr.x, pr.y, 7, color).setDepth(20),
+          glow: this.add.circle(pr.x, sy, 15, color, 0.22),
+          core: this.add.circle(pr.x, sy, 7, color),
           kind: pr.kind,
         }
         this.projViews.set(pr.id, view)
       }
-      view.core.setPosition(pr.x, pr.y)
-      view.glow.setPosition(pr.x, pr.y)
+      const d = depthOf(pr.y) + 2
+      view.core.setPosition(pr.x, sy).setDepth(d)
+      view.glow.setPosition(pr.x, sy).setDepth(d - 1)
       view.glow.setScale(0.9 + 0.15 * Math.sin(this.fxFrame * 0.4))
       // 隔帧留一颗残影就够看出轨迹，每帧留会糊成一条实线
       if (this.fxFrame % 2 === 0) spawnProjectileTrail(this, pr.x, pr.y, pr.kind)
     }
     for (const [id, view] of this.projViews) {
       if (seen.has(id)) continue
-      playProjectileBurst(this, view.core.x, view.core.y, view.kind)
+      // core.y 是屏幕坐标，playProjectileBurst 要世界坐标，反算回去
+      playProjectileBurst(this, view.core.x, (view.core.y + PLAYER_H * 0.5) / Y_SCALE, view.kind)
       view.core.destroy()
       view.glow.destroy()
       this.projViews.delete(id)

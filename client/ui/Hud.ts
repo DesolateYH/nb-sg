@@ -79,18 +79,18 @@ export class Hud {
     this.wuzhuText.setText(`五铢 ${v.wuzhu}`)
 
     this.attackKey.setText(
-      v.attackCd > 0 ? `[A] ${c.attackName}  ${v.attackCd.toFixed(1)}s` : `[A] ${c.attackName}`,
+      v.attackCd > 0 ? `[右键] ${c.attackName}  ${v.attackCd.toFixed(1)}s` : `[右键] ${c.attackName}`,
     )
     this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#e6e6ea')
 
     if (!v.hasSkill) {
-      this.skillKey.setText(`[S] ${c.skillName}（未习得，需秘籍）`)
+      this.skillKey.setText(`[Q] ${c.skillName}（未习得，需秘籍）`)
       this.skillKey.setColor('#5b6070')
     } else if (v.skillCd > 0) {
-      this.skillKey.setText(`[S] ${c.skillName}  ${v.skillCd.toFixed(1)}s`)
+      this.skillKey.setText(`[Q] ${c.skillName}  ${v.skillCd.toFixed(1)}s`)
       this.skillKey.setColor('#7b8095')
     } else {
-      this.skillKey.setText(`[S] ${c.skillName}`)
+      this.skillKey.setText(`[Q] ${c.skillName}`)
       this.skillKey.setColor('#ffd479')
     }
   }
