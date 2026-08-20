@@ -34,6 +34,7 @@ const OPT = {
   mobsNear: !!arg('mobs-near', false), // 把 3 只怪拉到玩家身边
   hud: arg('hud', 'on'),          // --hud off 隐藏 HUD，专心看场景
   aim: arg('aim', null),          // "x,y" 技能的方向/落点，默认玩家右前方
+  lineup: !!arg('lineup', false), // 每个职业各来一个，站成一排（顺带验远端渲染路径）
 }
 
 // ---------- 找 Chromium ----------
@@ -70,6 +71,21 @@ if (arg('build', 'on') !== 'off') {
 }
 
 const h = await startServer(0, ':memory:')
+
+/**
+ * 额外拉几个真 WS 客户端进来当模特。用真连接而不是直接往 room 里塞 PlayerState——
+ * 只有走完整的 join 流程，本地客户端才会在快照里看到它们，
+ * 才真的走到 renderRemotes 那条路径（那是和「画自己」不同的一条代码路径）。
+ */
+const bots = []
+async function addBot(nickname, cls) {
+  const ws = new WebSocket(`ws://127.0.0.1:${h.port}`)
+  await new Promise((res, rej) => { ws.once('open', res); ws.once('error', rej) })
+  ws.send(JSON.stringify({ t: 'join', nickname, cls }))
+  await new Promise((r) => setTimeout(r, 250))
+  bots.push(ws)
+}
+
 const chrome = spawn(CHROME, [
   '--headless=new',
   `--remote-debugging-port=${PORT}`,
@@ -145,6 +161,27 @@ if (OPT.at) {
   const [x, y] = String(OPT.at).split(',').map(Number)
   p.x = x; p.y = y
   console.log(`摆到 (${x}, ${y})`)
+}
+
+// 每个职业各来一个，站成一排
+if (OPT.lineup) {
+  const { CLASS_IDS, CLASSES } = await import('../shared/classes.ts')
+  const others = CLASS_IDS.filter((c) => c !== p.cls)
+  for (const c of others) await addBot(CLASSES[c].name, c)
+  // 连同本地玩家一起横向排开，全体朝正右，方便一眼比武器
+  const all = [...h.room.players.values()]
+  // 基准坐标必须先存下来：p 自己也在 all 里，循环第一步就把 p.x 改了，
+  // 后面每个人的位置都会跟着漂，还会有人正好叠到本地玩家身上
+  const baseX = p.x
+  const baseY = p.y
+  all.forEach((pl, i) => {
+    pl.x = baseX - 260 + i * 130
+    pl.y = baseY
+    pl.facing = 0
+  })
+  // 服务端每 tick 会按路径重算 facing，但没人在动，所以摆完就稳住了
+  await new Promise((r) => setTimeout(r, 400))
+  console.log(`站了一排：${all.map((pl) => CLASSES[pl.cls].name).join(' ')}`)
 }
 
 // 把怪拉过来
@@ -260,6 +297,7 @@ if (errors.length) {
 
 ws.close()
 chrome.kill()
+for (const b of bots) b.close()
 await h.close()
 await new Promise((r) => setTimeout(r, 400))
 try { rmSync(profile, { recursive: true, force: true, maxRetries: 3 }) } catch { /* 残留无所谓 */ }

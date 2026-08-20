@@ -25,6 +25,7 @@ import {
   drawHpBar, drawObstacles, makeBody, makeHpBar, makeLabel, makeShadow,
 } from '../render/Sprites'
 import { depthOf, screenY, Y_SCALE } from '../render/project'
+import { drawPlayerDetail } from '../render/Actors'
 import {
   drawCastTelegraphs, flashHit, playCastEffect, playDeathPuff, playProjectileBurst,
   projColor, spawnProjectileTrail, type CasterPose,
@@ -39,6 +40,8 @@ interface SceneData {
 interface RemoteView {
   body: Phaser.GameObjects.Rectangle
   shadow: Phaser.GameObjects.Ellipse
+  /** 武器与配件。一人一块，深度跟着身体走，见 render/Actors.ts 的说明 */
+  detail: Phaser.GameObjects.Graphics
   label: Phaser.GameObjects.Text
   bar: Phaser.GameObjects.Graphics
   /** 受击闪白后要还原成什么色 */
@@ -91,6 +94,7 @@ export class GameScene extends Phaser.Scene {
 
   private myBody!: Phaser.GameObjects.Rectangle
   private myShadow!: Phaser.GameObjects.Ellipse
+  private myDetail!: Phaser.GameObjects.Graphics
   private myLabel!: Phaser.GameObjects.Text
   private myBar!: Phaser.GameObjects.Graphics
   private remotes = new Map<string, RemoteView>()
@@ -132,6 +136,7 @@ export class GameScene extends Phaser.Scene {
     this.fxCursor = this.add.graphics().setDepth(-4)
     this.myShadow = makeShadow(this, PLAYER_R_VISUAL)
     this.myBody = makeBody(this, PLAYER_W, PLAYER_H, CLASSES[this.cls].tint)
+    this.myDetail = this.add.graphics()
     this.myLabel = makeLabel(this, this.nickname)
     this.myBar = makeHpBar(this, PLAYER_W)
 
@@ -559,6 +564,8 @@ export class GameScene extends Phaser.Scene {
     } else if (this.myLabel.text !== this.nickname) {
       this.myLabel.setText(this.nickname)
     }
+    this.myDetail.setDepth(d)
+    drawPlayerDetail(this.myDetail, p.cls, x, sy, p.facing, p.dead)
     this.myLabel.setPosition(x, sy - PLAYER_H - 10).setDepth(d + 1)
     this.myBar.setDepth(d + 1)
     drawHpBar(this.myBar, x, sy - PLAYER_H - 6, p.hp / p.maxHp)
@@ -575,6 +582,7 @@ export class GameScene extends Phaser.Scene {
         view = {
           body: makeBody(this, PLAYER_W, PLAYER_H, CLASSES[net.cls].tint),
           shadow: makeShadow(this, PLAYER_R_VISUAL),
+          detail: this.add.graphics(),
           label: makeLabel(this, net.nickname),
           bar: makeHpBar(this, PLAYER_W),
           tint: CLASSES[net.cls].tint,
@@ -585,6 +593,8 @@ export class GameScene extends Phaser.Scene {
       const d = depthOf(net.y)
       view.shadow.setPosition(net.x, sy).setDepth(d - 1).setAlpha(net.dead ? 0.1 : 0.32)
       view.body.setPosition(net.x, sy).setDepth(d).setAlpha(net.dead ? 0.3 : 1)
+      view.detail.setDepth(d)
+      drawPlayerDetail(view.detail, net.cls, net.x, sy, net.facing, net.dead)
       view.label.setPosition(net.x, sy - PLAYER_H - 10).setDepth(d + 1)
       view.bar.setDepth(d + 1)
       drawHpBar(view.bar, net.x, sy - PLAYER_H - 6, net.hp / net.maxHp)
@@ -594,6 +604,7 @@ export class GameScene extends Phaser.Scene {
       if (seen.has(id)) continue
       view.body.destroy()
       view.shadow.destroy()
+      view.detail.destroy()
       view.label.destroy()
       view.bar.destroy()
       this.remotes.delete(id)
@@ -611,6 +622,7 @@ export class GameScene extends Phaser.Scene {
         view = {
           body: makeBody(this, MOB_W, MOB_H, MOB_TINT),
           shadow: makeShadow(this, MOB_R_VISUAL),
+          detail: this.add.graphics(),
           label: makeLabel(this, MOBS[net.type].name),
           bar: makeHpBar(this, MOB_W),
           tint: MOB_TINT,
@@ -630,6 +642,7 @@ export class GameScene extends Phaser.Scene {
       if (seen.has(id)) continue
       view.body.destroy()
       view.shadow.destroy()
+      view.detail.destroy()
       view.label.destroy()
       view.bar.destroy()
       this.mobViews.delete(id)
