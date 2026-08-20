@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { CLASSES, CLASS_IDS, isClassId, manualFor, classOfManual } from '../shared/classes'
+import type { AttackSpec } from '../shared/classes'
+import { PLAYER_W } from '../shared/constants'
 import { ITEMS, itemName } from '../shared/items'
 import type { ClassId } from '../shared/types'
 
@@ -91,7 +93,7 @@ describe('职业表', () => {
     expect(s.kind).toBe('ally_area')
     if (s.kind === 'ally_area') {
       expect(s.heal).toBe(60)
-      expect(s.radius).toBe(120)
+      expect(s.radius).toBe(168)
     }
   })
 
@@ -109,5 +111,54 @@ describe('职业表', () => {
     expect(isClassId('youxia')).toBe(false)
     expect(isClassId(42)).toBe(false)
     expect(isClassId(null)).toBe(false)
+  })
+})
+
+describe('攻击距离照《QQ三国》官网校准', () => {
+  /**
+   * 官网资料站公布的攻击距离。这份表是「数值来自官网」这件事的可执行凭证——
+   * 故意与 shared/classes.ts 各写一份，谁手改了那边的距离都会在这里被抓住。
+   * 出处与三条侧证见 docs/superpowers/specs/2026-08-20-skill-attack-range-design.md 第 2 节。
+   */
+  const OFFICIAL: Record<ClassId, { attack: number; skill: number }> = {
+    jianshi: { attack: 75, skill: 75 },      // 横剑击 / 剑荡八荒
+    haojie: { attack: 75, skill: 75 },       // 斧击 / 霸王斧
+    yinyangshi: { attack: 280, skill: 280 }, // 炽炎袭 / 狂炎涌
+    xianshushi: { attack: 260, skill: 210 }, // 寒冰刺 / 真元入体
+  }
+
+  /** 官方数值 → demo 像素的统一缩放系数，见 spec 第 3 节 */
+  const RANGE_SCALE = 0.8
+
+  /** 「攻击距离」在每种判定原型里落在哪个字段上 */
+  function rangeOf(spec: AttackSpec): number {
+    switch (spec.kind) {
+      // 人物中心 → 命中盒最远端，与 shared/combat.ts 的 meleeBoxOf 算式一致
+      case 'melee_box': return spec.offsetX + spec.width / 2
+      case 'self_aoe': return spec.radius
+      case 'projectile': return spec.maxRange
+      // 施法者 → 落点；radius 是作用半径，官方未公布，不在校准范围内
+      case 'ground_aoe': return spec.range
+      case 'ally_area': return spec.radius
+    }
+  }
+
+  for (const id of CLASS_IDS) {
+    const c = CLASSES[id]
+    it(`${c.name}：${c.attackName} 与 ${c.skillName} 的距离 = 官方 × ${RANGE_SCALE}`, () => {
+      expect(rangeOf(c.attack)).toBe(Math.round(OFFICIAL[id].attack * RANGE_SCALE))
+      expect(rangeOf(c.skill)).toBe(Math.round(OFFICIAL[id].skill * RANGE_SCALE))
+    })
+  }
+
+  it('近战盒的近边越过人物中心，贴身重叠时才不会漏刀', () => {
+    for (const id of CLASS_IDS) {
+      for (const spec of [CLASSES[id].attack, CLASSES[id].skill]) {
+        if (spec.kind !== 'melee_box') continue
+        const nearEdge = spec.offsetX - spec.width / 2
+        expect(nearEdge).toBeGreaterThan(0)
+        expect(nearEdge).toBeLessThan(PLAYER_W / 2)
+      }
+    }
   })
 })

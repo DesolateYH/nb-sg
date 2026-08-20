@@ -41,11 +41,17 @@ describe('meleeBoxOf', () => {
     const b = meleeBoxOf(100, 200, -1, spec)
     expect(b.x + b.w).toBeLessThan(100 + PLAYER_W)
   })
-  it('豪杰的命中盒比剑侍宽', () => {
+  // 官方给横剑击和斧击的攻击距离都是 75，校准后两个盒的宽（reach）必然相等，
+  // 豪杰的斧头差异只剩「扫得更高」。
+  it('豪杰的命中盒和剑侍一样长，但扫得更高', () => {
     const j = CLASSES.jianshi.attack
     const h = CLASSES.haojie.attack
     if (j.kind !== 'melee_box' || h.kind !== 'melee_box') throw new Error('应为 melee_box')
-    expect(meleeBoxOf(0, 0, 1, h).w).toBeGreaterThan(meleeBoxOf(0, 0, 1, j).w)
+    const bj = meleeBoxOf(0, 0, 1, j)
+    const bh = meleeBoxOf(0, 0, 1, h)
+    expect(bh.w).toBe(bj.w)
+    expect(bh.x).toBe(bj.x)
+    expect(bh.h).toBeGreaterThan(bj.h)
   })
 })
 
