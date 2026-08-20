@@ -1,7 +1,7 @@
 import type { ClassId, ItemId, ProjKind } from './types'
 
 /**
- * 7 种判定原型。damage 一律是「攻击力倍率」，实际伤害 = round(atk * dmgMul)。
+ * 8 种判定原型。damage 一律是「攻击力倍率」，实际伤害 = round(atk * dmgMul)。
  * stun / slow 单位是秒。
  */
 export type AttackSpec =
@@ -10,6 +10,13 @@ export type AttackSpec =
   | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; maxRange: number; slow?: number }
   | { kind: 'ground_aoe'; castTime: number; range: number; radius: number; dmgMul: number }
   | { kind: 'ally_area'; radius: number; heal: number }
+  /**
+   * 己方单体持续回复。仙术士「真元入体」用的原型——官方原文
+   * 「仙术士5级招式，令己方**单体**处于**再生**状态，每 3 秒生命值回复 70 点」。
+   * 注意是**单体**且**持续**，不是群体瞬回（demo 之前做错了，见 reference 3.7 节）。
+   * range 是挑目标的距离，interval 是回复间隔，amount 是每跳回多少，duration 是持续秒数。
+   */
+  | { kind: 'ally_regen'; range: number; interval: number; amount: number; duration: number }
   /**
    * 前方线形群攻。唤灵「灵脉结络」用的原型——官方原文「可同时前方对多个
    * 目标造成伤害，并降低移动速度」。range 是线长，width 是线宽。
@@ -53,7 +60,8 @@ export interface ClassConfig {
  *   炽炎袭                projectile   280    224    maxRange
  *   狂炎涌（群攻/蓄气）   ground_aoe   280    224    range
  *   寒冰刺                projectile   260    208    maxRange
- *   真元入体              ally_area    210    168    radius
+ *   水瀑                  projectile   210    168    maxRange
+ *   真元入体              ally_regen   未公布  208   range（借回春术那一档）
  *   铃鸣                  projectile   240    192    maxRange
  *   灵脉结络（前方群攻）  line_aoe     260    208    range
  *   白羽箭                projectile   330    264    maxRange
@@ -81,8 +89,11 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
   },
   haojie: {
     id: 'haojie', name: '豪杰',
-    maxHp: 160, atk: 15, speed: 180, attackCd: 0.6, skillCd: 8,
-    attackName: '斧击', skillName: '霸王斧',
+    // skillCd 18 是官方明写的数：「霸王斧，豪杰1级招式，攻击距离75，
+    // **招式使用时间间隔18秒**」。demo 原来写 8，属于还原错误（reference 3.7 节第 1 条）。
+    maxHp: 160, atk: 15, speed: 180, attackCd: 0.6, skillCd: 18,
+    // 官方名是「开山斧」，demo 原来写的「斧击」不是官方叫法
+    attackName: '开山斧', skillName: '霸王斧',
     attack: { kind: 'targeted', range: 60, dmgMul: 1.0 },
     skill: { kind: 'targeted', range: 60, dmgMul: 1.6, stun: 2 },
     manual: 'mj_bawangfu',
@@ -100,9 +111,23 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
   xianshushi: {
     id: 'xianshushi', name: '仙术士',
     maxHp: 100, atk: 8, speed: 200, attackCd: 0.5, skillCd: 10,
-    attackName: '寒冰刺', skillName: '真元入体',
-    attack: { kind: 'projectile', proj: 'hanbingci', speed: 380, radius: 10, dmgMul: 1.0, maxRange: 208, slow: 1.5 },
-    skill: { kind: 'ally_area', radius: 168, heal: 60 },
+    // 普攻改成官方真正的 1 级基础攻击「水瀑，攻击距离210」。
+    // 原来用的寒冰刺是 **15 级**招式，而且官方写「需要较长的蓄气时间」，
+    // 当无蓄气普攻用是双重错误（reference 3.7 节第 2 条）。
+    // 官方也没给水瀑或寒冰刺挂减速，所以原来那个 slow: 1.5 是 demo 自己加的，去掉。
+    attackName: '水瀑', skillName: '真元入体',
+    attack: { kind: 'projectile', proj: 'shuipu', speed: 380, radius: 10, dmgMul: 1.0, maxRange: 168 },
+    // 真元入体：官方「令己方**单体**处于**再生**状态，每 3 秒回复 70 点」。
+    // 原来做成半径 168 的群体瞬回 60，方向就错了（reference 3.7 节第 3 条）。
+    // 官方真正的群疗是 40 级的天降甘霖（范围 420、回复力 280），本 demo 不实现。
+    //
+    // 两个数是 demo 自己定的，原因写在这儿：
+    //   range 208 —— 官方**没公布**真元入体的距离，借同为低级治疗的
+    //                回春术那一档（回复距离 260 × 0.8）
+    //   amount 18 —— 官方的 70 是按原作几千点血量的尺度定的，
+    //                demo 的角色只有 90~160 血，直接搬会一跳回满。
+    //                18 × 4 跳 = 72，与原来那个瞬回 60 大致等价
+    skill: { kind: 'ally_regen', range: 208, interval: 3, amount: 18, duration: 12 },
     manual: 'mj_zhenyuanruti',
     tint: 0x3fd6a8,
   },

@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { newMob } from '../server/spawner'
-import { resolvePlayerAction, stepFields, stepProjectiles } from '../server/combatResolve'
+import {
+  resolvePlayerAction, stepFields, stepProjectiles, stepRegens,
+} from '../server/combatResolve'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import { CLASSES, CLASS_IDS, attackRangeOf, damageOf } from '../shared/classes'
 import { stepMob } from '../shared/sim'
@@ -163,14 +165,18 @@ describe('阴阳士 炽炎袭（projectile）', () => {
   })
 })
 
-describe('仙术士 寒冰刺（projectile + 减速）', () => {
-  it('命中后给怪挂上 1.5 秒减速', () => {
+describe('仙术士 水瀑（projectile）', () => {
+  it('普攻是官方 1 级的水瀑，水蓝弹道，不带减速', () => {
     const { room, p, m } = setup('xianshushi')
     p.x = m.x - 120
     p.y = m.y
     resolvePlayerAction(room, p, 'attack')
+    const pr = [...room.projectiles.values()][0]
+    expect(pr.kind).toBe('shuipu')
     for (let i = 0; i < 40 && room.projectiles.size > 0; i++) stepProjectiles(room)
-    expect(m.slow).toBe(1.5)
+    expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
+    // 官方没给水瀑挂减速
+    expect(m.slow).toBe(0)
   })
 })
 
@@ -212,62 +218,82 @@ describe('阴阳士 狂炎涌（ground_aoe）', () => {
   })
 })
 
-describe('仙术士 真元入体（ally_area）', () => {
-  it('治疗范围内所有玩家，包括自己', () => {
+describe('仙术士 真元入体（ally_regen）', () => {
+  const spec = CLASSES.xianshushi.skill
+  if (spec.kind !== 'ally_regen') throw new Error('应为 ally_regen')
+
+  /** 建一个只有治疗者与一个队友的房间，避免怪来打断计数 */
+  function healRoom(healerHp: number, allyHp: number, allyOffset: number) {
     const room = new Room()
     const healer = newPlayer('h', '奶', 'xianshushi', room.map)
     healer.hasSkill = true
-    healer.hp = 40
+    healer.hp = healerHp
     const ally = newPlayer('a', 'friend', 'haojie', room.map)
-    ally.hp = 30
-    ally.x = healer.x + 60
+    ally.hp = allyHp
+    ally.x = healer.x + allyOffset
+    ally.y = healer.y
     room.addPlayer(healer, ctx('h'))
     room.addPlayer(ally, ctx('a'))
+    return { room, healer, ally }
+  }
 
+  /**
+   * 官方原文「令己方**单体**处于再生状态」——只挑一个目标，
+   * 而且挑的是射程内离自己最近的那个。治疗者自己在原地，所以是自己。
+   */
+  it('只给一个目标挂再生，不是群体', () => {
+    const { room, healer, ally } = healRoom(40, 30, 60)
     resolvePlayerAction(room, healer, 'skill')
-
-    const spec = CLASSES.xianshushi.skill
-    if (spec.kind !== 'ally_area') throw new Error('应为 ally_area')
-    expect(healer.hp).toBe(40 + spec.heal)
-    expect(ally.hp).toBe(30 + spec.heal)
-    expect(room.events.filter((e) => e.type === 'heal')).toHaveLength(2)
+    expect(room.regens.size).toBe(1)
+    expect(room.regens.has(healer.id)).toBe(true)
+    expect(room.regens.has(ally.id)).toBe(false)
   })
 
-  it('治疗不会超过上限', () => {
-    const room = new Room()
-    const healer = newPlayer('h', '奶', 'xianshushi', room.map)
-    healer.hasSkill = true
-    healer.hp = healer.maxHp - 5
-    room.addPlayer(healer, ctx('h'))
+  it('不是瞬间回血：放完的那一刻血量没变', () => {
+    const { room, healer } = healRoom(40, 30, 60)
     resolvePlayerAction(room, healer, 'skill')
+    expect(healer.hp).toBe(40)
+  })
+
+  it('每 interval 秒回一跳，并发一条 heal 事件', () => {
+    const { room, healer } = healRoom(40, 30, 60)
+    resolvePlayerAction(room, healer, 'skill')
+    // 刚好跑满一个间隔
+    for (let i = 0; i < Math.ceil(spec.interval / TICK_DT); i++) stepRegens(room)
+    expect(healer.hp).toBe(40 + spec.amount)
+    expect(room.events.filter((e) => e.type === 'heal')).toHaveLength(1)
+  })
+
+  it('持续时间内跳完该跳的次数就停', () => {
+    const { room, healer } = healRoom(20, 30, 60)
+    resolvePlayerAction(room, healer, 'skill')
+    for (let i = 0; i < Math.ceil(spec.duration / TICK_DT) + 4; i++) stepRegens(room)
+    expect(room.regens.size).toBe(0)
+    const pulses = Math.floor(spec.duration / spec.interval)
+    expect(healer.hp).toBe(Math.min(healer.maxHp, 20 + spec.amount * pulses))
+  })
+
+  it('回复不会超过上限', () => {
+    const { room, healer } = healRoom(healerMax('xianshushi') - 2, 30, 60)
+    resolvePlayerAction(room, healer, 'skill')
+    for (let i = 0; i < Math.ceil(spec.duration / TICK_DT) + 4; i++) stepRegens(room)
     expect(healer.hp).toBe(healer.maxHp)
   })
 
-  it('范围外的队友不受益', () => {
-    const room = new Room()
-    const healer = newPlayer('h', '奶', 'xianshushi', room.map)
-    healer.hasSkill = true
-    const far = newPlayer('f', 'far', 'haojie', room.map)
-    far.hp = 30
-    far.x = healer.x + 600
-    room.addPlayer(healer, ctx('h'))
-    room.addPlayer(far, ctx('f'))
+  it('射程外的队友挑不上', () => {
+    const { room, healer, ally } = healRoom(40, 30, spec.range + 200)
+    // 把治疗者自己挪成满血，让最近的候选只剩远处那个队友
+    healer.hp = healer.maxHp
     resolvePlayerAction(room, healer, 'skill')
-    expect(far.hp).toBe(30)
+    expect(room.regens.has(ally.id)).toBe(false)
   })
 
-  it('死亡的玩家不被治疗', () => {
-    const room = new Room()
-    const healer = newPlayer('h', '奶', 'xianshushi', room.map)
-    healer.hasSkill = true
-    const corpse = newPlayer('c', 'dead', 'haojie', room.map)
-    corpse.hp = 0
-    corpse.dead = true
-    corpse.x = healer.x + 20
-    room.addPlayer(healer, ctx('h'))
-    room.addPlayer(corpse, ctx('c'))
+  it('目标死了就清掉再生', () => {
+    const { room, healer } = healRoom(40, 30, 60)
     resolvePlayerAction(room, healer, 'skill')
-    expect(corpse.hp).toBe(0)
+    healer.dead = true
+    stepRegens(room)
+    expect(room.regens.size).toBe(0)
   })
 })
 
@@ -439,3 +465,8 @@ describe('游侠 箭阵（arrow_field）', () => {
     expect(attackRangeOf('youxia')).toBe(264) // 官方 330 × 0.8
   })
 })
+
+/** 取某职业的满血值，避免测试里写死数字 */
+function healerMax(cls: ClassId): number {
+  return CLASSES[cls].maxHp
+}

@@ -55,7 +55,10 @@ describe('attackRangeOf', () => {
 
   it('远程职业取 projectile.maxRange', () => {
     expect(attackRangeOf('yinyangshi')).toBe(224)
-    expect(attackRangeOf('xianshushi')).toBe(208)
+    // 仙术士的普攻已改成官方 1 级的「水瀑」（210 × 0.8）
+    expect(attackRangeOf('xianshushi')).toBe(168)
+    expect(attackRangeOf('huanling')).toBe(192)
+    expect(attackRangeOf('youxia')).toBe(264)
   })
 
   it('与 CLASSES 表里的字段是同一个数，没有第二份真相', () => {

@@ -45,6 +45,8 @@ export interface CastFx {
 export function projColor(kind: ProjKind): number {
   if (kind === 'chiyanxi') return 0xff8a3d   // 炽炎袭 火
   if (kind === 'lingming') return 0xf5d874   // 铃鸣 金（官方技能诗「流金四海焕辉光」）
+  if (kind === 'baiyujian') return 0xf2f0e6  // 白羽箭 素白
+  if (kind === 'shuipu') return 0x5fb4e8     // 水瀑 水蓝
   return 0x7fd8ff                            // 寒冰刺 冰
 }
 
@@ -351,6 +353,32 @@ function arrowFieldFx(
   }
 }
 
+/**
+ * 己方单体再生（真元入体）。官方是单体状态，所以画的是**挑目标的射程圈** +
+ * 一圈往上飘的绿点，而不是原来那个群疗大圆——画个大圆会骗人说这是群体技。
+ */
+function allyRegenFx(
+  scene: Phaser.Scene, fx: CastFx,
+  spec: Extract<AttackSpec, { kind: 'ally_regen' }>,
+): void {
+  const green = 0x7bf5a8
+  const ring = worldRing(scene, fx.x, fx.y, spec.range, 2, green)
+  ring.setDepth(DEPTH_FX_GROUND).setAlpha(0.35)
+  fadeOut(scene, ring, { alpha: 0, duration: 480 })
+
+  // 贴着施法者往上飘的光点，读作「持续回复」而不是「一次性范围治疗」
+  for (let i = 0; i < 7; i++) {
+    const a = (Math.PI * 2 * i) / 7
+    const px = fx.x + Math.cos(a) * 16
+    const py = fx.y + Math.sin(a) * 16
+    const sy = screenY(py)
+    const mote = scene.add.circle(px, sy, 3, green, 0.9).setDepth(DEPTH_FX)
+    fadeOut(scene, mote, {
+      y: sy - 52, alpha: 0, delay: i * 55, duration: 700, ease: 'Sine.easeOut',
+    })
+  }
+}
+
 /** 出招总入口：按 AttackSpec 的 kind 分派 */
 export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
   const cfg = CLASSES[fx.cls]
@@ -360,6 +388,7 @@ export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
     case 'self_aoe': selfAoeFx(scene, fx, spec, cfg.tint); break
     case 'ground_aoe': groundAoeFx(scene, fx, spec); break
     case 'ally_area': allyAreaFx(scene, fx, spec); break
+    case 'ally_regen': allyRegenFx(scene, fx, spec); break
     case 'projectile': projectileFx(scene, fx, spec); break
     case 'line_aoe': lineAoeFx(scene, fx, spec, cfg.tint); break
     case 'arrow_field': arrowFieldFx(scene, fx, spec, cfg.tint); break

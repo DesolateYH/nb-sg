@@ -203,6 +203,59 @@ function applyLineAoe(
 }
 
 /**
+ * 己方单体再生（仙术士 真元入体）。挑**射程内离自己最近的一个**己方目标
+ * （含自己），给它挂上再生状态。官方原文是「己方单体」，所以只挑一个。
+ */
+function applyAllyRegen(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_regen' }>,
+): void {
+  let target: PlayerState | null = null
+  let best = Infinity
+  for (const other of room.players.values()) {
+    if (other.dead) continue
+    const d = Math.hypot(other.x - p.x, other.y - p.y)
+    if (d > spec.range || d >= best) continue
+    best = d
+    target = other
+  }
+  if (!target) return
+  // 秒 → 整数 tick 数，之后全程只做整数减法，不碰浮点
+  const intervalTicks = Math.round(spec.interval / TICK_DT)
+  // 重复施放是刷新而不是叠加：官方文本是「令目标处于再生状态」，是个状态不是层数
+  room.regens.set(target.id, {
+    ticksLeft: Math.round(spec.duration / TICK_DT),
+    ticksToPulse: intervalTicks,
+    intervalTicks,
+    amount: spec.amount,
+  })
+}
+
+/** 每 tick 推进再生：到点回一次血、发一条 heal 事件、到期清掉 */
+export function stepRegens(room: Room): void {
+  for (const [id, r] of [...room.regens]) {
+    const p = room.players.get(id)
+    if (!p || p.dead) {
+      room.regens.delete(id)
+      continue
+    }
+    r.ticksLeft -= 1
+    r.ticksToPulse -= 1
+    if (r.ticksToPulse <= 0) {
+      r.ticksToPulse = r.intervalTicks
+      const before = p.hp
+      p.hp = Math.min(p.maxHp, p.hp + r.amount)
+      if (p.hp > before) {
+        room.events.push({
+          type: 'heal', targetId: p.id,
+          amount: p.hp - before, x: p.x, y: p.y,
+        })
+      }
+    }
+    if (r.ticksLeft <= 0) room.regens.delete(id)
+  }
+}
+
+/**
  * 放一座阵法（游侠 箭阵）。官方明文「召唤其他阵法会让该阵法消失」，
  * 所以先把这个玩家已有的阵法清掉——一人同时只有一座。
  * 落点与 ground_aoe 一样必须由服务端夹回射程内，tx/ty 是不受信任的输入。
@@ -274,7 +327,7 @@ export function stepFields(room: Room): void {
   }
 }
 
-/** 结算玩家的一次出招，覆盖全部 7 种判定原型。tx/ty 给需要落点的三个原型用 */
+/** 结算玩家的一次出招，覆盖全部 8 种判定原型。tx/ty 给需要落点的三个原型用 */
 export function resolvePlayerAction(
   room: Room, p: PlayerState, which: 'attack' | 'skill',
   tx?: number, ty?: number,
@@ -292,6 +345,7 @@ export function resolvePlayerAction(
     case 'ally_area': applyAllyArea(room, p, spec); break
     case 'line_aoe': applyLineAoe(room, p, spec, tx, ty); break
     case 'arrow_field': placeArrowField(room, p, spec, tx, ty); break
+    case 'ally_regen': applyAllyRegen(room, p, spec); break
   }
 }
 
