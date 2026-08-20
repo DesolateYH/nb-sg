@@ -48,12 +48,13 @@ describe('怪物配置', () => {
     }
   })
 
-  it('三种怪的秘籍加起来覆盖 4 个职业', () => {
+  it('三种怪的秘籍加起来覆盖全部已实现职业', () => {
     const manuals = new Set(
       Object.values(MOBS).flatMap((c) => c.drops.filter((d) => d.itemId.startsWith('mj_')).map((d) => d.itemId)),
     )
     expect(manuals).toEqual(new Set([
       'mj_zhenyuanruti', 'mj_jiandangbahuang', 'mj_bawangfu', 'mj_kuangyanyong',
+      'mj_lingmaijieluo',
     ]))
   })
 })

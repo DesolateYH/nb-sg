@@ -43,7 +43,9 @@ export interface CastFx {
 
 /** 弹丸配色，renderProjectiles 与枪口特效共用一处 */
 export function projColor(kind: ProjKind): number {
-  return kind === 'chiyanxi' ? 0xff8a3d : 0x7fd8ff
+  if (kind === 'chiyanxi') return 0xff8a3d   // 炽炎袭 火
+  if (kind === 'lingming') return 0xf5d874   // 铃鸣 金（官方技能诗「流金四海焕辉光」）
+  return 0x7fd8ff                            // 寒冰刺 冰
 }
 
 /** 播完自毁。所有特效都从这里退场，避免漏 destroy */
@@ -261,6 +263,60 @@ function projectileFx(
   fadeOut(scene, flash, { scale: 0.25, alpha: 0, duration: 190, ease: 'Quad.easeOut' })
 }
 
+/**
+ * 前方线形群攻（唤灵 灵脉结络）。判定是一条带子，所以画出来也必须是那条带子——
+ * 四个角点各自投影，得到的是屏幕上的平行四边形，不是矩形。
+ * 方向优先用点击的 tx/ty，与 combatResolve.applyLineAoe 取方向的规则一致。
+ */
+function lineAoeFx(
+  scene: Phaser.Scene, fx: CastFx,
+  spec: Extract<AttackSpec, { kind: 'line_aoe' }>,
+  tint: number,
+): void {
+  let facing = fx.facing
+  if (fx.tx !== undefined && fx.ty !== undefined) {
+    const dx = fx.tx - fx.x
+    const dy = fx.ty - fx.y
+    if (Math.hypot(dx, dy) > 0.001) facing = Math.atan2(dy, dx)
+  }
+  const ux = Math.cos(facing)
+  const uy = Math.sin(facing)
+  // 垂直于朝向的单位向量，用来撑出线宽
+  const px = -uy
+  const py = ux
+  const hw = spec.width / 2
+
+  // 世界坐标下的四个角，逐点投影 —— 直接画屏幕矩形会在斜向时露出来对不上
+  const corners = [
+    [fx.x + px * hw, fx.y + py * hw],
+    [fx.x + ux * spec.range + px * hw, fx.y + uy * spec.range + py * hw],
+    [fx.x + ux * spec.range - px * hw, fx.y + uy * spec.range - py * hw],
+    [fx.x - px * hw, fx.y - py * hw],
+  ].map(([wx, wy]) => new Phaser.Geom.Point(wx, screenY(wy)))
+
+  const band = scene.add.graphics().setDepth(DEPTH_FX_GROUND)
+  band.fillStyle(tint, 0.3)
+  band.fillPoints(corners, true)
+  band.lineStyle(2, 0xfff3c4, 0.9)
+  band.strokePoints(corners, true)
+  fadeOut(scene, band, { alpha: 0, duration: 380, ease: 'Quad.easeOut' })
+
+  // 法铃的音波：沿着带子推出去三道弧
+  for (let i = 0; i < 3; i++) {
+    const t = 0.25 + i * 0.3
+    const wx = fx.x + ux * spec.range * t
+    const wy = fx.y + uy * spec.range * t
+    const ring = worldRing(scene, wx, wy, hw, 3, tint)
+    ring.setDepth(DEPTH_FX).setScale(0.3)
+    fadeOut(scene, ring, {
+      scale: 1, alpha: 0, delay: i * 70, duration: 300, ease: 'Cubic.easeOut',
+    })
+  }
+
+  sparks(scene, fx.x + ux * spec.range, screenY(fx.y + uy * spec.range, FX_LIFT),
+    8, hw, 0xfff3c4, { dir: facing, spread: Math.PI * 0.9, size: 3, duration: 340 })
+}
+
 /** 出招总入口：按 AttackSpec 的 kind 分派 */
 export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
   const cfg = CLASSES[fx.cls]
@@ -271,6 +327,7 @@ export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
     case 'ground_aoe': groundAoeFx(scene, fx, spec); break
     case 'ally_area': allyAreaFx(scene, fx, spec); break
     case 'projectile': projectileFx(scene, fx, spec); break
+    case 'line_aoe': lineAoeFx(scene, fx, spec, cfg.tint); break
   }
 }
 

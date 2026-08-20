@@ -1,7 +1,7 @@
 import type { ClassId, ItemId, ProjKind } from './types'
 
 /**
- * 5 种判定原型。damage 一律是「攻击力倍率」，实际伤害 = round(atk * dmgMul)。
+ * 6 种判定原型。damage 一律是「攻击力倍率」，实际伤害 = round(atk * dmgMul)。
  * stun / slow 单位是秒。
  */
 export type AttackSpec =
@@ -10,6 +10,12 @@ export type AttackSpec =
   | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; maxRange: number; slow?: number }
   | { kind: 'ground_aoe'; castTime: number; range: number; radius: number; dmgMul: number }
   | { kind: 'ally_area'; radius: number; heal: number }
+  /**
+   * 前方线形群攻。唤灵「灵脉结络」用的原型——官方原文「可同时前方对多个
+   * 目标造成伤害，并降低移动速度」。range 是线长，width 是线宽。
+   * 与 ground_aoe 的区别：不落点、不蓄气，方向由点击决定，打的是一条带子。
+   */
+  | { kind: 'line_aoe'; range: number; width: number; dmgMul: number; slow: number }
 
 export interface ClassConfig {
   id: ClassId
@@ -41,6 +47,8 @@ export interface ClassConfig {
  *   狂炎涌（群攻/蓄气）   ground_aoe   280    224    range
  *   寒冰刺                projectile   260    208    maxRange
  *   真元入体              ally_area    210    168    radius
+ *   铃鸣                  projectile   240    192    maxRange
+ *   灵脉结络（前方群攻）  line_aoe     260    208    range
  *
  * 官方只公布「攻击距离」，不公布群攻的作用半径，所以 ground_aoe.radius 保持 80。
  *
@@ -89,11 +97,28 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     manual: 'mj_zhenyuanruti',
     tint: 0x3fd6a8,
   },
-  // 《QQ三国》另有「游侠」（远程物理，2017 年加入）与「唤灵」（阵法辅助）。
-  // Demo 不实现，见 spec 第 7 节。要加时在此补两行并同步 CLASS_IDS。
+  huanling: {
+    id: 'huanling', name: '唤灵',
+    // 官方从不公布各职业的初始属性点（资料站《人物属性》页只说「系统根据职业
+    // 特色固定分配」），所以这四个数是 demo 自创的平衡值，不是还原值。
+    // 有官方依据的只有两条定性结论，都体现在这里了：
+    //   「防御能力更高」→ maxHp 110，高于阴阳士 90 与仙术士 100
+    //   「可以快速地释放技能」→ attackCd 0.4，比另外两个法系的 0.5 快
+    maxHp: 110, atk: 9, speed: 200, attackCd: 0.4, skillCd: 7,
+    attackName: '铃鸣', skillName: '灵脉结络',
+    // 铃鸣：官方 1 级技能，距离 240，单体。法铃音波，做成追踪弹道
+    attack: { kind: 'projectile', proj: 'lingming', speed: 400, radius: 11, dmgMul: 1.0, maxRange: 192 },
+    // 灵脉结络：官方 5 级技能，距离 260，「前方多目标 + 降低移动速度」
+    skill: { kind: 'line_aoe', range: 208, width: 76, dmgMul: 1.5, slow: 2 },
+    manual: 'mj_lingmaijieluo',
+    // 官方技能诗里唤灵的主色是金：「流金四海焕辉光」「百阳乾照生激电」
+    tint: 0xf0c94b,
+  },
+  // 还缺官方 6 职业里的「游侠」（远程物理，射程几乎全 330）。
+  // 要加时在此补一行并同步 CLASS_IDS。
 }
 
-export const CLASS_IDS: ClassId[] = ['jianshi', 'haojie', 'yinyangshi', 'xianshushi']
+export const CLASS_IDS: ClassId[] = ['jianshi', 'haojie', 'yinyangshi', 'xianshushi', 'huanling']
 
 export function isClassId(v: unknown): v is ClassId {
   return typeof v === 'string' && (CLASS_IDS as string[]).includes(v)

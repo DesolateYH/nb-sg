@@ -33,6 +33,7 @@ const OPT = {
   attack: !!arg('attack', false), // 锁定最近的怪普攻
   mobsNear: !!arg('mobs-near', false), // 把 3 只怪拉到玩家身边
   hud: arg('hud', 'on'),          // --hud off 隐藏 HUD，专心看场景
+  aim: arg('aim', null),          // "x,y" 技能的方向/落点，默认玩家右前方
 }
 
 // ---------- 找 Chromium ----------
@@ -171,20 +172,66 @@ if (OPT.hud === 'off') {
   `)
 }
 
-// 出招
+/** 世界坐标 → 画布内的 CSS 像素坐标。要经投影再减摄像机滚动，最后按画布缩放 */
+async function worldToCss(wx, wy) {
+  const raw = await evaluate(`
+    (() => {
+      const g = window.__game;
+      const s = g.scene.getScene('game');
+      const cam = s.cameras.main;
+      const r = g.canvas.getBoundingClientRect();
+      return JSON.stringify({
+        sx: cam.scrollX, sy: cam.scrollY,
+        left: r.left, top: r.top, kx: r.width / g.canvas.width, ky: r.height / g.canvas.height,
+      });
+    })()
+  `)
+  const c = JSON.parse(raw)
+  return {
+    x: c.left + (wx - c.sx) * c.kx,
+    y: c.top + (wy * 0.6 - c.sy) * c.ky,
+  }
+}
+
+async function key(code, keyName, type) {
+  await send('Input.dispatchKeyEvent', {
+    type, code, key: keyName, windowsVirtualKeyCode: keyName.toUpperCase().charCodeAt(0),
+  })
+}
+
+async function click(cssX, cssY, button) {
+  const common = { x: cssX, y: cssY, button, clickCount: 1, buttons: button === 'right' ? 2 : 1 }
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...common })
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...common })
+}
+
+// 出招。**走真实客户端输入路径**（按键 + 鼠标），不是往服务端队列里塞命令——
+// 塞队列的话客户端不知道这招是自己放的，而 showEvent 会跳过自己的 cast 事件
+// （避免与本地预测重复播），结果自己的特效永远画不出来。
 if (OPT.skill || OPT.attack) {
   p.hasSkill = true
   p.skillCd = 0
   p.attackCd = 0
-  const c = [...h.room.clients.values()][0]
-  const cmd = OPT.attack
-    ? { type: 'attackTarget', id: [...h.room.mobs.values()].find((m) => !m.dead)?.id ?? 'm1' }
-    : (h.room.map && p.cls === 'yinyangshi'
-        ? { type: 'cast', x: p.x + 160, y: p.y + 40 }
-        : { type: 'cast' })
-  c.inputQueue.push({ seq: 100000, cmd })
-  console.log('出招:', JSON.stringify(cmd))
-  await new Promise((r) => setTimeout(r, 700))
+  // 客户端的 hasSkill 是从快照的 self 里来的，20Hz。
+  // 服务端刚置上就按 Q 会撞到「还没学会招式」那道守卫，等一个快照周期。
+  await new Promise((r) => setTimeout(r, 300))
+  const aim = OPT.aim ? String(OPT.aim).split(',').map(Number) : [p.x + 170, p.y + 20]
+
+  if (OPT.attack) {
+    const target = [...h.room.mobs.values()].find((m) => !m.dead)
+    const c = await worldToCss(target.x, target.y)
+    await click(c.x, c.y, 'right')
+    console.log(`右键点怪 ${target.id}`)
+  } else {
+    await key('KeyQ', 'q', 'keyDown')
+    await key('KeyQ', 'q', 'keyUp')
+    await new Promise((r) => setTimeout(r, 120))
+    // 需要瞄的技能（ground_aoe / line_aoe）进了指示器，左键确认方向/落点；
+    // 不需要瞄的按下 Q 就已经放出去了，这一下点击无害
+    const c = await worldToCss(aim[0], aim[1])
+    await click(c.x, c.y, 'left')
+    console.log(`按 Q 并左键确认于世界 (${aim[0]}, ${aim[1]})`)
+  }
 }
 
 await new Promise((r) => setTimeout(r, OPT.wait))
