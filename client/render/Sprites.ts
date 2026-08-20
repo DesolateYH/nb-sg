@@ -57,12 +57,14 @@ function bambooClump(
   g: Phaser.GameObjects.Graphics, x: number, y: number, r: number,
   h: number, rng: () => number,
 ): void {
-  g.fillStyle(SHADOW, 0.28)
-  g.fillEllipse(x, screenY(y), r * 2, r * 2 * Y_SCALE)
-  const stalks = 4 + Math.floor(rng() * 3)
+  // 竹杆只散布在 ±0.55r 的范围内，阴影却按整个碰撞半径画，
+  // 结果阴影比竹子本体还大一圈，看着像一摊黑水。阴影收到 0.7r。
+  g.fillStyle(SHADOW, 0.26)
+  g.fillEllipse(x, screenY(y), r * 1.4, r * 1.4 * Y_SCALE)
+  const stalks = 5 + Math.floor(rng() * 3)
   for (let i = 0; i < stalks; i++) {
-    const bx = x + (rng() - 0.5) * r * 1.4
-    const by = screenY(y + (rng() - 0.5) * r * 1.2)
+    const bx = x + (rng() - 0.5) * r * 1.1
+    const by = screenY(y + (rng() - 0.5) * r * 0.9)
     const sh = h * (0.7 + rng() * 0.5)
     g.fillStyle(i % 2 === 0 ? BAMBOO : BAMBOO_DARK, 1)
     g.fillRect(bx - 2, by - sh, 4, sh)

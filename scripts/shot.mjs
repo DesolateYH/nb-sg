@@ -8,7 +8,7 @@
 //   npx tsx scripts/shot.mjs --mobs-near --skill --cls jianshi # 把怪拉到身边再放群攻
 //
 // 退出码：有未捕获异常时非 0，所以它同时是一个冒烟检查。
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { startServer } from '../server/index.ts'
 import WebSocket from 'ws'
 import { mkdtempSync, rmSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
@@ -55,6 +55,18 @@ function findChromium() {
 const CHROME = findChromium()
 const PORT = 9334
 const profile = mkdtempSync(join(tmpdir(), 'nbsg-shot-'))
+
+// 先构建。服务器托管的是 dist/，改了 client/ 源码不 build 的话拍到的是上一版画面——
+// 这个坑踩过两次（一次是页面标题，一次是地面环），所以直接堵在工具里。
+if (arg('build', 'on') !== 'off') {
+  const t0 = Date.now()
+  const r = spawnSync('npm', ['run', 'build'], { encoding: 'utf8' })
+  if (r.status !== 0) {
+    console.error('构建失败：\n' + (r.stdout || '') + (r.stderr || ''))
+    process.exit(1)
+  }
+  console.log(`已重新构建（${Date.now() - t0}ms）`)
+}
 
 const h = await startServer(0, ':memory:')
 const chrome = spawn(CHROME, [
