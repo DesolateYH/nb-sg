@@ -1,7 +1,7 @@
 # 从横版 2D 转向俯视角 MOBA 操作 —— 设计
 
 日期：2026-08-20
-状态：已批准，待实现
+状态：已实现（12 个 task 全部落地，见 `docs/superpowers/plans/2026-08-20-topdown-moba-pivot.md`）
 取代：`2026-08-20-bajun-east-terrain-design.md`（横版地形还原，本设计使其作废）
 
 ## 1. 背景
