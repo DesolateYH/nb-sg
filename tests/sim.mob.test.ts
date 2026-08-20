@@ -48,6 +48,34 @@ describe('怪物配置', () => {
     }
   })
 
+  it('三种怪各有自己的颜色与形体，不共用一个红方块', () => {
+    const tints = Object.values(MOBS).map((c) => c.tint)
+    expect(new Set(tints).size).toBe(3)
+    const shapes = Object.values(MOBS).map((c) => c.shape)
+    expect(new Set(shapes)).toEqual(new Set(['snake', 'monkey', 'marten']))
+  })
+
+  /**
+   * 「竹叶青」字面就是竹叶的青色，是条绿蛇。三种怪原来共用一个红色
+   * （0xc4574a），把绿蛇画成红的属于还原错误，这条测试钉住它。
+   */
+  it('竹叶青必须是绿的 —— 名字就写着', () => {
+    const t = MOBS.zhuyeqing.tint
+    const r = (t >> 16) & 0xff
+    const g = (t >> 8) & 0xff
+    const b = t & 0xff
+    expect(g).toBeGreaterThan(r)
+    expect(g).toBeGreaterThan(b)
+    expect(MOBS.zhuyeqing.shape).toBe('snake')
+  })
+
+  it('渲染尺寸符合形体：蛇矮而长，猴立得高', () => {
+    expect(MOBS.zhuyeqing.rw).toBeGreaterThan(MOBS.zhuyeqing.rh * 2)
+    expect(MOBS.xiaomihou.rh).toBeGreaterThan(MOBS.xiaomihou.rw)
+    // 渲染尺寸与碰撞半径无关，碰撞永远是 MOB_R
+    expect(MOB_R).toBe(18)
+  })
+
   it('三种怪的秘籍加起来覆盖全部已实现职业', () => {
     const manuals = new Set(
       Object.values(MOBS).flatMap((c) => c.drops.filter((d) => d.itemId.startsWith('mj_')).map((d) => d.itemId)),

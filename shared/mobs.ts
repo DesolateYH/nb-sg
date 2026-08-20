@@ -19,6 +19,19 @@ export interface MobConfig {
   attackRange: number
   attackCd: number
   drops: DropEntry[]
+  /**
+   * 渲染用。**碰撞半径始终是 MOB_R，与这三个字段无关**——
+   * 形体只影响画面，判定还是圆。
+   *
+   * tint 按名字取色：竹叶青字面就是竹叶的青，是条绿蛇；
+   * 之前三种怪共用一个红色，属于还原错误。
+   * shape 决定画什么细节：蛇是低平的，猴貂是立着的。
+   */
+  tint: number
+  shape: 'snake' | 'monkey' | 'marten'
+  /** 渲染尺寸（宽 × 高）。蛇要矮长，兽类要立起来 */
+  rw: number
+  rh: number
 }
 
 /**
@@ -31,6 +44,7 @@ export const MOBS: Record<MobType, MobConfig> = {
     type: 'zhuyeqing', name: '竹叶青', level: 1,
     maxHp: 40, atk: 5, speed: 60, exp: 20,
     senseRange: 200, attackRange: 44, attackCd: 1.4,
+    tint: 0x6aa83c, shape: 'snake', rw: 42, rh: 18,
     drops: [
       { itemId: 'wuzhu', chance: 1, min: 10, max: 20 },
       { itemId: 'jinchuangyao', chance: 0.3 },
@@ -44,6 +58,7 @@ export const MOBS: Record<MobType, MobConfig> = {
     type: 'xiaomihou', name: '小猕猴', level: 2,
     maxHp: 60, atk: 7, speed: 90, exp: 35,
     senseRange: 200, attackRange: 44, attackCd: 1.2,
+    tint: 0x9c7b4f, shape: 'monkey', rw: 30, rh: 34,
     drops: [
       { itemId: 'wuzhu', chance: 1, min: 15, max: 30 },
       { itemId: 'dongwupi', chance: 0.4 },
@@ -56,6 +71,7 @@ export const MOBS: Record<MobType, MobConfig> = {
     type: 'hongdiao', name: '红貂', level: 3,
     maxHp: 80, atk: 9, speed: 110, exp: 50,
     senseRange: 200, attackRange: 44, attackCd: 1.1,
+    tint: 0xb85c33, shape: 'marten', rw: 40, rh: 24,
     drops: [
       { itemId: 'wuzhu', chance: 1, min: 20, max: 40 },
       { itemId: 'dongwupi', chance: 0.3 },

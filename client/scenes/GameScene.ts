@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import { CLASSES } from '../../shared/classes'
 import {
-  INPUT_SEND_MS, INTERP_DELAY_MS, MOB_H, MOB_R, MOB_W, PICKUP_RANGE,
+  INPUT_SEND_MS, INTERP_DELAY_MS, MOB_R, PICKUP_RANGE,
   PLAYER_H, PLAYER_W, SIM_DT,
 } from '../../shared/constants'
 import { itemName } from '../../shared/items'
@@ -25,7 +25,7 @@ import {
   drawHpBar, drawObstacles, makeBody, makeHpBar, makeLabel, makeShadow,
 } from '../render/Sprites'
 import { depthOf, screenY, Y_SCALE } from '../render/project'
-import { drawPlayerDetail } from '../render/Actors'
+import { drawMobDetail, drawPlayerDetail } from '../render/Actors'
 import {
   drawCastTelegraphs, flashHit, playCastEffect, playDeathPuff, playProjectileBurst,
   projColor, spawnProjectileTrail, type CasterPose,
@@ -56,10 +56,11 @@ interface ProjView {
 
 const SMOOTH_MS = 100
 const DRIFT_SNAP_PX = 2
-const MOB_TINT = 0xc4574a
-/** 阴影半径用渲染宽度的一半，与身体对齐；碰撞半径 PLAYER_R 是模拟层的事 */
+/**
+ * 阴影半径用渲染宽度的一半，与身体对齐；碰撞半径 PLAYER_R 是模拟层的事。
+ * 怪的颜色与尺寸不在这儿——每种怪各有一套，见 MOBS[type] 的 tint/rw/rh。
+ */
 const PLAYER_R_VISUAL = PLAYER_W / 2
-const MOB_R_VISUAL = MOB_W / 2
 
 export class GameScene extends Phaser.Scene {
   private nickname = ''
@@ -251,7 +252,7 @@ export class GameScene extends Phaser.Scene {
   private flashTarget(kind: 'mob' | 'player', id: string): void {
     if (kind === 'mob') {
       const v = this.mobViews.get(id)
-      if (v) flashHit(this, v.body, MOB_TINT)
+      if (v) flashHit(this, v.body, v.tint)
       return
     }
     if (id === this.myId) {
@@ -266,7 +267,9 @@ export class GameScene extends Phaser.Scene {
   private puffTarget(kind: 'mob' | 'player', id: string): void {
     if (kind === 'mob') {
       const net = this.latestMobs.find((e) => e.id === id)
-      if (net) playDeathPuff(this, net.x, net.y, MOB_W, MOB_H, MOB_TINT)
+      if (!net) return
+      const cfg = MOBS[net.type]
+      playDeathPuff(this, net.x, net.y, cfg.rw, cfg.rh, cfg.tint)
       return
     }
     if (id === this.myId) {
@@ -617,15 +620,16 @@ export class GameScene extends Phaser.Scene {
     for (const net of this.latestMobs) {
       if (net.dead) continue
       seen.add(net.id)
+      const cfg = MOBS[net.type]
       let view = this.mobViews.get(net.id)
       if (!view) {
         view = {
-          body: makeBody(this, MOB_W, MOB_H, MOB_TINT),
-          shadow: makeShadow(this, MOB_R_VISUAL),
+          body: makeBody(this, cfg.rw, cfg.rh, cfg.tint),
+          shadow: makeShadow(this, cfg.rw / 2),
           detail: this.add.graphics(),
-          label: makeLabel(this, MOBS[net.type].name),
-          bar: makeHpBar(this, MOB_W),
-          tint: MOB_TINT,
+          label: makeLabel(this, cfg.name),
+          bar: makeHpBar(this, cfg.rw),
+          tint: cfg.tint,
         }
         this.mobViews.set(net.id, view)
       }
@@ -633,9 +637,13 @@ export class GameScene extends Phaser.Scene {
       const d = depthOf(net.y)
       view.shadow.setPosition(net.x, sy).setDepth(d - 1)
       view.body.setPosition(net.x, sy).setDepth(d)
-      view.label.setPosition(net.x, sy - MOB_H - 10).setDepth(d + 1)
+      view.detail.setDepth(d)
+      drawMobDetail(view.detail, cfg.shape, cfg.tint, net.x, sy, net.facing, net.dead)
+      // 蛇矮、貂长、猴高，名字与血条得跟各自的渲染高度走，不能共用一个 MOB_H
+      const top = sy - cfg.rh - 12
+      view.label.setPosition(net.x, top - 4).setDepth(d + 1)
       view.bar.setDepth(d + 1)
-      drawHpBar(view.bar, net.x, sy - MOB_H - 6, net.hp / net.maxHp)
+      drawHpBar(view.bar, net.x, top, net.hp / net.maxHp)
     }
 
     for (const [id, view] of this.mobViews) {

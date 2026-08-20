@@ -186,7 +186,7 @@ if (OPT.lineup) {
 
 // 把怪拉过来
 if (OPT.mobsNear) {
-  const ids = ['m1', 'm2', 'm4']
+  const ids = ['m1', 'm4', 'm7'] // 竹叶青 / 小猕猴 / 红貂 各一只
   ids.forEach((id, i) => {
     const m = h.room.mobs.get(id)
     if (!m) return
