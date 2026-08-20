@@ -1,19 +1,23 @@
 import { describe, it, expect } from 'vitest'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
-import { stepMob } from '../shared/sim'
-import { BAJUN_EAST } from '../shared/map'
-import { SIM_DT, MOB_COUNT, MOB_RESPAWN_S } from '../shared/constants'
+import { stepMob, stepProjectile } from '../shared/sim'
+import { BAJUN_EAST, blocked } from '../shared/map'
+import {
+  MOB_COUNT, MOB_R, MOB_RESPAWN_S, PATROL_RADIUS, SIM_DT, SLOW_FACTOR,
+} from '../shared/constants'
 import { newMob } from '../server/spawner'
-import type { MobState } from '../shared/types'
+import type { MobState, ProjectileState, Waypoint } from '../shared/types'
+
+const MAP = BAJUN_EAST
 
 function mk(type: MobState['type'] = 'zhuyeqing', over: Partial<MobState> = {}): MobState {
   const sp = MOB_SPAWNS.find((s) => s.type === type)!
   return { ...newMob(sp), ...over }
 }
 
-function run(m: MobState, target: { x: number; y: number } | null, steps: number) {
+function run(m: MobState, target: Waypoint | null, steps: number) {
   const acts = []
-  for (let i = 0; i < steps; i++) acts.push(...stepMob(m, SIM_DT, BAJUN_EAST, target))
+  for (let i = 0; i < steps; i++) acts.push(...stepMob(m, SIM_DT, MAP, target))
   return acts
 }
 
@@ -54,41 +58,90 @@ describe('怪物配置', () => {
   })
 })
 
-describe('stepMob 巡逻', () => {
-  it('无目标时在巡逻区间内来回走，不越界', () => {
-    const m = mk('zhuyeqing')
-    for (let i = 0; i < 3000; i++) {
-      stepMob(m, SIM_DT, BAJUN_EAST, null)
-      expect(m.x).toBeGreaterThanOrEqual(m.patrolMin - 2)
-      expect(m.x).toBeLessThanOrEqual(m.patrolMax + 2)
+describe('newMob 初始状态', () => {
+  it('出生在巡逻圆上（相位 0 = 圆心正右方），spawnX/Y 是圆心', () => {
+    for (const sp of MOB_SPAWNS) {
+      const m = newMob(sp)
+      expect(m.spawnX).toBe(sp.x)
+      expect(m.spawnY).toBe(sp.y)
+      expect(m.patrolPhase).toBe(0)
+      expect(m.x).toBe(sp.x + PATROL_RADIUS)
+      expect(m.y).toBe(sp.y)
+      expect(Math.hypot(m.x - m.spawnX, m.y - m.spawnY)).toBeCloseTo(PATROL_RADIUS, 6)
     }
   })
 
-  it('走到巡逻边界会掉头', () => {
+  it('八个怪的出生点都不在障碍里', () => {
+    for (const sp of MOB_SPAWNS) {
+      const m = newMob(sp)
+      expect(blocked(MAP, m.x, m.y, MOB_R)).toBe(false)
+    }
+  })
+})
+
+describe('stepMob 巡逻', () => {
+  it('无目标时始终贴着巡逻圆走，半径不漂移', () => {
     const m = mk('zhuyeqing')
-    m.x = m.patrolMax
-    m.facing = 1
-    run(m, null, 5)
-    expect(m.facing).toBe(-1)
+    for (let i = 0; i < 3000; i++) {
+      stepMob(m, SIM_DT, MAP, null)
+      const r = Math.hypot(m.x - m.spawnX, m.y - m.spawnY)
+      expect(Math.abs(r - PATROL_RADIUS)).toBeLessThan(2)
+    }
+  })
+
+  it('第一个子步不瞬移 —— 出生位置本来就在圆上', () => {
+    const m = mk('zhuyeqing')
+    const x0 = m.x
+    const y0 = m.y
+    stepMob(m, SIM_DT, MAP, null)
+    expect(Math.hypot(m.x - x0, m.y - y0)).toBeLessThan(MOBS.zhuyeqing.speed * SIM_DT + 0.001)
+  })
+
+  it('丢掉目标后走回巡逻圆而不是瞬移过去', () => {
+    const m = mk('xiaomihou')
+    // 朝外拉：目标在感知范围内（180 < senseRange 200），追到停手距离时已出圆
+    run(m, { x: m.x + 180, y: m.y }, 200)
+    const before = Math.hypot(m.x - m.spawnX, m.y - m.spawnY)
+    expect(before).toBeGreaterThan(PATROL_RADIUS + 20)
+
+    const x0 = m.x
+    const y0 = m.y
+    stepMob(m, SIM_DT, MAP, null)
+    // 一个子步最多走自己的速度那么远
+    expect(Math.hypot(m.x - x0, m.y - y0)).toBeLessThan(MOBS.xiaomihou.speed * SIM_DT + 1)
+
+    run(m, null, 600)
+    expect(Math.abs(Math.hypot(m.x - m.spawnX, m.y - m.spawnY) - PATROL_RADIUS)).toBeLessThan(3)
+  })
+
+  it('巡逻全程不进障碍', () => {
+    for (const sp of MOB_SPAWNS) {
+      const m = newMob(sp)
+      for (let i = 0; i < 1200; i++) {
+        stepMob(m, SIM_DT, MAP, null)
+        expect(blocked(MAP, m.x, m.y, 0), `${sp.id} 第 ${i} 步撞障碍`).toBe(false)
+      }
+    }
   })
 })
 
 describe('stepMob 追击与攻击', () => {
-  it('玩家进入感知范围时朝玩家移动', () => {
+  it('玩家进感知范围时朝玩家移动（两轴都动）', () => {
     const m = mk('zhuyeqing')
-    const target = { x: m.x + 150, y: m.y }
-    const x0 = m.x
+    const target = { x: m.x + 100, y: m.y + 100 }
+    const d0 = Math.hypot(target.x - m.x, target.y - m.y)
     run(m, target, 10)
-    expect(m.x).toBeGreaterThan(x0)
-    expect(m.facing).toBe(1)
+    expect(Math.hypot(target.x - m.x, target.y - m.y)).toBeLessThan(d0)
   })
 
-  it('玩家在感知范围外时不追', () => {
+  it('感知范围按 2D 距离算，不是只看 x', () => {
     const m = mk('zhuyeqing')
-    const far = { x: m.x + 900, y: m.y }
+    // x 只差 10，但 y 差 900 → 2D 距离远超 senseRange 200，不该追
+    const far = { x: m.x + 10, y: m.y + 900 }
     const x0 = m.x
+    const y0 = m.y
     run(m, far, 3)
-    expect(Math.abs(m.x - x0)).toBeLessThan(6)
+    expect(Math.hypot(m.x - x0, m.y - y0)).toBeLessThan(6)
   })
 
   it('进入攻击距离后产生 attack 动作并进入 CD', () => {
@@ -106,41 +159,65 @@ describe('stepMob 追击与攻击', () => {
     expect(run(m, target, 2)).toEqual([])
   })
 
-  it('昏迷时既不移动也不攻击', () => {
-    const m = mk('zhuyeqing', { stun: 1 })
-    const target = { x: m.x + 20, y: m.y }
-    const x0 = m.x
-    expect(run(m, target, 5)).toEqual([])
-    expect(m.x).toBeCloseTo(x0, 5)
+  it('出手时朝向转向玩家', () => {
+    const m = mk('zhuyeqing')
+    run(m, { x: m.x, y: m.y + 20 }, 1)
+    expect(m.facing).toBeCloseTo(Math.PI / 2, 3)
   })
 
-  it('减速时速度减半', () => {
+  it('减速时追击位移减半', () => {
     const a = mk('hongdiao')
     const b = mk('hongdiao', { slow: 1 })
+    const ax0 = a.x
+    const bx0 = b.x
     run(a, { x: a.x + 150, y: a.y }, 1)
     run(b, { x: b.x + 150, y: b.y }, 1)
-    const spawnX = MOB_SPAWNS.find((s) => s.type === 'hongdiao')!.x
-    expect(b.x - spawnX).toBeCloseTo((a.x - spawnX) * 0.5, 4)
+    expect(b.x - bx0).toBeCloseTo((a.x - ax0) * SLOW_FACTOR, 4)
+  })
+})
+
+describe('stepMob 击退与硬直', () => {
+  it('昏迷时既不移动（除了击退滑行）也不攻击', () => {
+    const m = mk('zhuyeqing', { stun: 1, vx: 0, vy: 0 })
+    const x0 = m.x
+    const y0 = m.y
+    expect(run(m, { x: m.x + 20, y: m.y }, 5)).toEqual([])
+    expect(m.x).toBeCloseTo(x0, 6)
+    expect(m.y).toBeCloseTo(y0, 6)
+  })
+
+  it('击退速度按摩擦系数衰减，最终归零', () => {
+    const m = mk('zhuyeqing', { stun: 1, vx: 180, vy: 120 })
+    const x0 = m.x
+    run(m, null, 1)
+    expect(m.x).toBeGreaterThan(x0)
+    // 40 步足够让摩擦把速度磨到 0（0.88^30 已经降到 2.3%），
+    // 同时 stun 还没走完——走完了就会落进巡逻分支，vx 会被重新赋值
+    run(m, null, 40)
+    expect(m.stun).toBeGreaterThan(0)
+    expect(m.vx).toBe(0)
+    expect(m.vy).toBe(0)
+  })
+
+  it('被击退推进障碍里时下一步被推回可通行处', () => {
+    // 直接把怪放进中心村西北角块，再给一步
+    const m = mk('zhuyeqing', { x: 1088, y: 1088, stun: 1, vx: 0, vy: 0 })
+    stepMob(m, SIM_DT, MAP, null)
+    expect(blocked(MAP, m.x, m.y, 0)).toBe(false)
   })
 })
 
 describe('stepMob 死亡与重生', () => {
-  it('死亡后倒计时走完在原刷新点满血复活', () => {
-    const m = mk('xiaomihou')
-    m.x = m.patrolMax
-    m.dead = true
-    m.hp = 0
-    m.respawn = MOB_RESPAWN_S
-    m.lastHitBy = 'p1'
-
-    for (let i = 0; i < Math.ceil(MOB_RESPAWN_S / SIM_DT) + 2; i++) {
-      stepMob(m, SIM_DT, BAJUN_EAST, null)
-    }
+  it('倒计时走完在巡逻圆的相位 0 处满血复活', () => {
+    const m = mk('xiaomihou', {
+      x: 300, y: 300, dead: true, hp: 0, respawn: MOB_RESPAWN_S, lastHitBy: 'p1',
+    })
+    run(m, null, Math.ceil(MOB_RESPAWN_S / SIM_DT) + 1)
     expect(m.dead).toBe(false)
     expect(m.hp).toBe(m.maxHp)
-    // 复活瞬间落在 spawnX，但循环还会多跑几步，此时它已开始巡逻，所以留几 px 容差
-    expect(Math.abs(m.x - m.spawnX)).toBeLessThan(5)
     expect(m.lastHitBy).toBeNull()
+    // 复活那一步落在相位 0，循环可能多跑一步，留点余量
+    expect(Math.hypot(m.x - (m.spawnX + PATROL_RADIUS), m.y - m.spawnY)).toBeLessThan(6)
   })
 
   it('死亡期间不动不攻击', () => {
@@ -148,5 +225,55 @@ describe('stepMob 死亡与重生', () => {
     const x0 = m.x
     expect(run(m, { x: m.x + 10, y: m.y }, 5)).toEqual([])
     expect(m.x).toBe(x0)
+  })
+})
+
+describe('stepProjectile 追踪弹道', () => {
+  function mkProj(over: Partial<ProjectileState> = {}): ProjectileState {
+    return {
+      id: 'pr1', kind: 'chiyanxi', ownerId: 'p1', targetId: 'm1',
+      x: 1200, y: 1200, vx: 420, vy: 0,
+      radius: 12, damage: 10, slowSec: 0, traveled: 0, maxRange: 224,
+      ...over,
+    }
+  }
+
+  it('每步把速度方向重新指向目标，速率不变', () => {
+    const pr = mkProj()
+    const speed0 = Math.hypot(pr.vx, pr.vy)
+    stepProjectile(pr, SIM_DT, MAP, { x: 1200, y: 1400 })
+    expect(Math.hypot(pr.vx, pr.vy)).toBeCloseTo(speed0, 6)
+    expect(pr.vy).toBeGreaterThan(0)
+  })
+
+  it('没有目标时直飞，方向不变', () => {
+    const pr = mkProj()
+    stepProjectile(pr, SIM_DT, MAP, null)
+    expect(pr.vy).toBe(0)
+    expect(pr.x).toBeGreaterThan(1200)
+  })
+
+  it('飞够 maxRange 后销毁', () => {
+    const pr = mkProj({ maxRange: 30 })
+    let alive = true
+    for (let i = 0; i < 100 && alive; i++) alive = stepProjectile(pr, SIM_DT, MAP, null)
+    expect(alive).toBe(false)
+    expect(pr.traveled).toBeGreaterThanOrEqual(30)
+  })
+
+  it('飞出地图边界后销毁', () => {
+    const pr = mkProj({ x: 10, y: 10, vx: -400, vy: 0, maxRange: 99999 })
+    let alive = true
+    for (let i = 0; i < 100 && alive; i++) alive = stepProjectile(pr, SIM_DT, MAP, null)
+    expect(alive).toBe(false)
+  })
+
+  it('障碍不拦弹丸 —— 锁定必中，被墙挡下会自相矛盾', () => {
+    // 中心村西北角块（1040..1136）横切在路上
+    const pr = mkProj({ x: 1000, y: 1088, vx: 400, vy: 0, maxRange: 99999 })
+    for (let i = 0; i < 30; i++) {
+      expect(stepProjectile(pr, SIM_DT, MAP, null)).toBe(true)
+    }
+    expect(pr.x).toBeGreaterThan(1136)
   })
 })
