@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import {
   CHAT_COOLDOWN_S, JINCHUANGYAO_HEAL, LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN,
-  MAX_INPUTS_PER_SEC, PICKUP_RANGE, PLAYER_H, PLAYER_W, TICK_RATE,
+  MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, PICKUP_RANGE, TICK_RATE,
 } from '../shared/constants'
 import { CLASSES, classOfManual } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
@@ -18,9 +18,7 @@ export function handlePickup(room: Room, playerId: string, dropId: string): void
   const d = room.drops.get(dropId)
   if (!p || !d || p.dead) return
 
-  const cx = p.x + PLAYER_W / 2
-  const cy = p.y + PLAYER_H / 2
-  if (Math.hypot(d.x - cx, d.y - cy) > PICKUP_RANGE) return
+  if (Math.hypot(d.x - p.x, d.y - p.y) > PICKUP_RANGE) return
 
   // 本职业秘籍：直接习得并消耗，不占背包
   if (ITEMS[d.itemId].kind === 'manual' && classOfManual(d.itemId) === p.cls && !p.hasSkill) {
@@ -119,10 +117,9 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         inputQueue: [],
         lastSeqAccepted: -1,
         lastAckSeq: -1,
-        lastInputApplied: null,
-        missedSubsteps: 0,
         // 初值给满：每 tick 只回充 4.5 条，从 0 起步会把客户端的首个输入包整批饿死
         inputBudget: MAX_INPUTS_PER_SEC,
+        cmdBudget: MAX_CMDS_PER_SEC,
         chatCooldown: 0,
       })
       playerId = id
@@ -151,10 +148,27 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         if (allowed <= 0) return
         const ordered = [...msg.inputs].sort((a, b) => a.seq - b.seq).slice(0, allowed)
         c.inputBudget -= ordered.length
-        for (const inp of ordered) {
+
+        // 同一批里只留最后一条 moveTo：连点鼠标时前面几条必然被后面覆盖，
+        // 提前丢掉能省掉同样多次 A*（spec 12.3 的缓解手段 2）
+        let lastMoveIdx = -1
+        for (let i = 0; i < ordered.length; i++) {
+          if (ordered[i].cmd?.type === 'moveTo') lastMoveIdx = i
+        }
+
+        for (let i = 0; i < ordered.length; i++) {
+          const inp = ordered[i]
           if (inp.seq <= c.lastSeqAccepted) continue // 去重
           c.lastSeqAccepted = inp.seq
-          c.inputQueue.push(inp)
+
+          let cmd = inp.cmd
+          if (cmd?.type === 'moveTo' && i !== lastMoveIdx) cmd = null
+          if (cmd !== null) {
+            // 命令配额不够就只抹 cmd，保留子步 —— 丢子步会破坏 seq 与子步的 1:1
+            if (c.cmdBudget >= 1) c.cmdBudget -= 1
+            else cmd = null
+          }
+          c.inputQueue.push({ seq: inp.seq, cmd })
         }
         if (c.inputQueue.length > INPUT_QUEUE_MAX) {
           c.inputQueue.splice(0, c.inputQueue.length - INPUT_QUEUE_MAX)

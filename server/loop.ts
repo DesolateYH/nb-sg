@@ -1,33 +1,29 @@
-import { CLASSES, castTimeOf } from '../shared/classes'
+import { CLASSES, attackRangeOf, castTimeOf } from '../shared/classes'
 import {
-  MAX_INPUTS_PER_SEC, PLAYER_H, PLAYER_W, SIM_DT, SUBSTEPS_PER_TICK,
+  MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, MOB_R, SIM_DT, SUBSTEPS_PER_TICK,
   TICK_DT, TICK_RATE, expToNext,
 } from '../shared/constants'
-import { stepMob, stepPlayer } from '../shared/sim'
+import { stepMob, stepPlayer, type StepCtx } from '../shared/sim'
 import type { DropNet, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg } from '../shared/protocol'
-import type { DropState, Input, MobState, PlayerState, ProjectileState } from '../shared/types'
+import type {
+  DropState, Input, MobState, PlayerState, ProjectileState, Waypoint,
+} from '../shared/types'
 import type { ClientCtx, Room } from './room'
 import { resolveMobAttack, resolvePlayerAction, stepProjectiles } from './combatResolve'
 
-const IDLE_INPUT: Input = {
-  seq: -1, left: false, right: false, jump: false, attack: false, skill: false,
-}
-const MAX_MISSED_SUBSTEPS = SUBSTEPS_PER_TICK * 3
-
-/** 取本子步该用的输入：队列有就用队列，没有就沿用上一条，超时后静止 */
+/**
+ * 取本子步该用的输入。队列空了**不再沿用上一条**——
+ * 横版时代那么做是为了让按住的方向键在丢包时继续生效；
+ * 命令式输入下重放一条 moveTo 会重新寻路，而移动状态本来就存在
+ * PlayerState.path 里，缺输入的子步照常沿路径走就是对的。
+ */
 function nextInput(c: ClientCtx): Input {
   const queued = c.inputQueue.shift()
   if (queued) {
     c.lastAckSeq = queued.seq
-    c.lastInputApplied = queued
-    c.missedSubsteps = 0
     return queued
   }
-  c.missedSubsteps++
-  if (c.missedSubsteps <= MAX_MISSED_SUBSTEPS && c.lastInputApplied) {
-    return c.lastInputApplied
-  }
-  return IDLE_INPUT
+  return { seq: c.lastAckSeq, cmd: null }
 }
 
 /**
@@ -35,17 +31,22 @@ function nextInput(c: ClientCtx): Input {
  * 只在这一处推：resolvePlayerAction 里那些 return 掉的情况（死亡、没学会技能）
  * 不该有表现，所以守卫条件与它保持一致。
  */
-function pushCastEvent(room: Room, p: PlayerState, which: 'attack' | 'skill'): void {
+function pushCastEvent(
+  room: Room, p: PlayerState, which: 'attack' | 'skill',
+  tx?: number, ty?: number,
+): void {
   if (p.dead) return
   if (which === 'skill' && !p.hasSkill) return
+  const r2 = (v: number) => Math.round(v * 100) / 100
   room.events.push({
     type: 'cast',
     playerId: p.id,
     cls: p.cls,
     which,
-    x: Math.round(p.x * 100) / 100,
-    y: Math.round(p.y * 100) / 100,
-    facing: p.facing,
+    x: r2(p.x),
+    y: r2(p.y),
+    facing: Math.round(p.facing * 1000) / 1000,
+    ...(tx !== undefined && ty !== undefined ? { tx: r2(tx), ty: r2(ty) } : {}),
   })
 }
 
@@ -54,33 +55,74 @@ function applyInputs(room: Room): void {
     const c = room.clients.get(id)
     if (!c) continue
     const cfg = CLASSES[p.cls]
-    const cast = castTimeOf(p.cls)
+    // ctx 每 tick 建一次，targetPos 在子步循环里刷新
+    const ctx: StepCtx = {
+      dt: SIM_DT,
+      map: room.map,
+      speed: cfg.speed,
+      attackCd: cfg.attackCd,
+      skillCd: cfg.skillCd,
+      castTime: castTimeOf(p.cls),
+      attackRange: attackRangeOf(p.cls),
+      targetPos: null,
+    }
     for (let i = 0; i < SUBSTEPS_PER_TICK; i++) {
+      const t = p.targetId ? room.mobs.get(p.targetId) : undefined
+      if (p.targetId && (!t || t.dead)) p.targetId = null
+      ctx.targetPos = t && !t.dead ? { x: t.x, y: t.y } : null
+
       const input = nextInput(c)
-      const actions = stepPlayer(p, input, SIM_DT, room.map, cfg.speed, cfg.attackCd, cfg.skillCd, cast)
-      for (const a of actions) {
+      for (const a of stepPlayer(p, input.cmd, ctx)) {
         // castDone 是蓄气结束的那一步，与无蓄气的 skill 一样按技能结算
         const which: 'attack' | 'skill' = a.type === 'attack' ? 'attack' : 'skill'
-        resolvePlayerAction(room, p, which)
-        pushCastEvent(room, p, which)
+        const tx = a.type === 'attack' ? undefined : a.tx
+        const ty = a.type === 'attack' ? undefined : a.ty
+        resolvePlayerAction(room, p, which, tx, ty)
+        pushCastEvent(room, p, which, tx, ty)
       }
     }
   }
 }
 
-/** 取水平方向最近的活着的玩家 */
-function nearestPlayer(room: Room, m: MobState): { x: number; y: number } | null {
-  let best: { x: number; y: number } | null = null
+/** 取 2D 距离最近的活着的玩家。x/y 已经是圆心，不用再加半宽 */
+function nearestPlayer(room: Room, m: MobState): Waypoint | null {
+  let best: Waypoint | null = null
   let bestD = Infinity
   for (const p of room.players.values()) {
     if (p.dead) continue
-    const d = Math.abs(p.x + PLAYER_W / 2 - m.x)
-    if (d < bestD) {
-      bestD = d
-      best = { x: p.x + PLAYER_W / 2, y: p.y + PLAYER_H / 2 }
-    }
+    const d = Math.hypot(p.x - m.x, p.y - m.y)
+    if (d >= bestD) continue
+    bestD = d
+    best = { x: p.x, y: p.y }
   }
   return best
+}
+
+/**
+ * 怪与怪之间的分离推挤。**只在服务端做**：客户端对怪只做插值不做预测，
+ * 所以这纯粹是表现，防止一群怪叠成一个。
+ * 按 id 排序保证遍历顺序确定，不然同一帧的结果会随 Map 插入顺序变。
+ */
+function separateMobs(room: Room): void {
+  const list = [...room.mobs.values()]
+    .filter((m) => !m.dead)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const min = MOB_R * 2
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i]
+      const b = list[j]
+      const dx = b.x - a.x
+      const dy = b.y - a.y
+      const d = Math.hypot(dx, dy)
+      if (d >= min || d < 0.001) continue
+      const push = (min - d) / 2
+      a.x -= (dx / d) * push
+      a.y -= (dy / d) * push
+      b.x += (dx / d) * push
+      b.y += (dy / d) * push
+    }
+  }
 }
 
 function stepMobs(room: Room): void {
@@ -91,6 +133,7 @@ function stepMobs(room: Room): void {
       for (const _ of acts) resolveMobAttack(room, m)
     }
   }
+  separateMobs(room)
 }
 
 function mobNet(m: MobState): MobNet {
@@ -98,7 +141,9 @@ function mobNet(m: MobState): MobNet {
     id: m.id, type: m.type,
     x: Math.round(m.x * 100) / 100,
     y: Math.round(m.y * 100) / 100,
-    facing: m.facing, hp: m.hp, maxHp: m.maxHp,
+    // 弧度取三位小数：取整会把朝向抹成 8 个方向
+    facing: Math.round(m.facing * 1000) / 1000,
+    hp: m.hp, maxHp: m.maxHp,
     anim: m.anim, dead: m.dead,
   }
 }
@@ -133,6 +178,7 @@ function dropNet(d: DropState): DropNet {
 function refillBudgets(room: Room): void {
   for (const c of room.clients.values()) {
     c.inputBudget = Math.min(MAX_INPUTS_PER_SEC, c.inputBudget + MAX_INPUTS_PER_SEC * TICK_DT)
+    c.cmdBudget = Math.min(MAX_CMDS_PER_SEC, c.cmdBudget + MAX_CMDS_PER_SEC * TICK_DT)
     c.chatCooldown = c.chatCooldown > TICK_DT ? c.chatCooldown - TICK_DT : 0
   }
 }
@@ -143,7 +189,8 @@ function playerNet(p: PlayerState): PlayerNet {
     x: Math.round(p.x * 100) / 100,
     y: Math.round(p.y * 100) / 100,
     vx: Math.round(p.vx), vy: Math.round(p.vy),
-    facing: p.facing, hp: p.hp, maxHp: p.maxHp, level: p.level,
+    facing: Math.round(p.facing * 1000) / 1000,
+    hp: p.hp, maxHp: p.maxHp, level: p.level,
     anim: p.anim, stun: p.stun, slow: p.slow, dead: p.dead,
     respawn: Math.round(p.respawn * 100) / 100,
   }
@@ -161,6 +208,8 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     skillCd: me.skillCd,
     castRemain: me.castRemain,
     inventory: me.inventory,
+    targetId: me.targetId,
+    moveTarget: me.moveTarget ? { ...me.moveTarget } : null,
   }
   return {
     t: 'snapshot',

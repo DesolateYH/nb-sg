@@ -62,14 +62,17 @@ function joinMsg(nickname: string, cls = 'jianshi') {
   return JSON.stringify({ t: 'join', nickname, cls })
 }
 
-function inputBatch(startSeq: number, n: number, over: Record<string, boolean> = {}) {
+/**
+ * 一批输入：命令只挂在第一条上，其余是空子步——与真实客户端一致。
+ * cmdOnEvery 用来构造「一批里全是 moveTo」的滥用场景。
+ */
+function inputBatch(
+  startSeq: number, n: number,
+  cmd: unknown = null, cmdOnEvery = false,
+) {
   const inputs = []
   for (let i = 0; i < n; i++) {
-    inputs.push({
-      seq: startSeq + i,
-      left: false, right: false, jump: false, attack: false, skill: false,
-      ...over,
-    })
+    inputs.push({ seq: startSeq + i, cmd: cmdOnEvery || i === 0 ? cmd : null })
   }
   return JSON.stringify({ t: 'input', inputs })
 }
@@ -105,7 +108,7 @@ describe('服务器握手', () => {
       handle.room.addPlayer(p, {
         id: p.id, token: `t${i}`, send: () => {},
         inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
-        lastInputApplied: null, missedSubsteps: 0, inputBudget: 0, chatCooldown: 0,
+        inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
       })
     }
     const ws = await connect(handle.port)
@@ -135,7 +138,7 @@ describe('权威循环', () => {
     const first = await nextMsg(ws, 'snapshot')
     const x0 = first.t === 'snapshot' ? first.players.find((p) => p.id === myId)!.x : 0
 
-    ws.send(inputBatch(0, 60, { right: true }))
+    ws.send(inputBatch(0, 60, { type: 'moveTo', x: 1900, y: 1200 }))
     const done = await waitFor(ws, (m) => m.t === 'snapshot' && m.ackSeq >= 59)
     expect(done.t).toBe('snapshot')
     if (done.t === 'snapshot') {
@@ -153,12 +156,35 @@ describe('权威循环', () => {
     ws.send(joinMsg('甲'))
     await nextMsg(ws, 'welcome')
 
-    ws.send(inputBatch(0, 30, { right: true }))
-    ws.send(inputBatch(0, 30, { right: true }))
+    ws.send(inputBatch(0, 30, { type: 'moveTo', x: 1900, y: 1200 }))
+    ws.send(inputBatch(0, 30, { type: 'moveTo', x: 1900, y: 1200 }))
     await waitFor(ws, (m) => m.t === 'snapshot' && m.ackSeq >= 29)
 
     const client = [...handle.room.clients.values()][0]
     expect(client.lastSeqAccepted).toBe(29)
+  })
+
+  /**
+   * 连点鼠标时同一批里会来一串 moveTo，后面的必然覆盖前面的。
+   * 服务端提前把除最后一条以外的都抹成 null，省掉同样多次 A*
+   * （spec 12.3 的缓解手段 2）。子步本身一条都不能丢——
+   * 丢子步会破坏 seq 与子步的 1:1，和解就崩了。
+   */
+  it('一批里的多条 moveTo 只留最后一条，但子步一条不少', async () => {
+    handle = await startServer(0, ':memory:')
+    const ws = await connect(handle.port)
+    ws.send(joinMsg('甲'))
+    await nextMsg(ws, 'welcome')
+    await nextMsg(ws, 'snapshot')
+
+    const client = [...handle.room.clients.values()][0]
+    client.inputQueue.length = 0
+    ws.send(inputBatch(1000, 30, { type: 'moveTo', x: 1900, y: 1200 }, true))
+    await waitFor(ws, (m) => m.t === 'snapshot' && m.ackSeq >= 1000)
+
+    // 队列里（含已消费的）非空命令总数应当只有 1
+    const seenCmds = client.inputQueue.filter((i) => i.cmd !== null).length
+    expect(seenCmds).toBeLessThanOrEqual(1)
   })
 
   it('两个玩家能在彼此的快照里看到对方', async () => {

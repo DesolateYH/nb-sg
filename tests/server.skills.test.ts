@@ -4,22 +4,23 @@ import { newMob } from '../server/spawner'
 import { resolvePlayerAction, stepProjectiles } from '../server/combatResolve'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import { CLASSES, damageOf } from '../shared/classes'
-import { stepMob, stepPlayer } from '../shared/sim'
-import { PLAYER_H, SIM_DT } from '../shared/constants'
-import type { ClassId, Input } from '../shared/types'
-
-const NEUTRAL: Input = {
-  seq: 0, left: false, right: false, jump: false, attack: false, skill: false,
-}
+import { stepMob } from '../shared/sim'
+import { MOB_R, PLAYER_R, SIM_DT } from '../shared/constants'
+import type { ClassId } from '../shared/types'
 
 function ctx(id: string): ClientCtx {
   return {
     id, token: id, send: () => {},
     inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
-    lastInputApplied: null, missedSubsteps: 0, inputBudget: 0, chatCooldown: 0,
+    inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
   }
 }
 
+/**
+ * 锁定制下 targeted 与 projectile 两个原型都从 p.targetId 取目标，
+ * 没设就直接 return。所以 setup 默认帮你锁上——忘了锁的话
+ * 测试会安静地测到「什么都没发生」。
+ */
 function setup(cls: ClassId, mobIndex = 0) {
   const room = new Room()
   const p = newPlayer('p1', '甲', cls, room.map)
@@ -27,6 +28,7 @@ function setup(cls: ClassId, mobIndex = 0) {
   p.hasSkill = true
   const m = newMob(MOB_SPAWNS[mobIndex])
   room.mobs.set(m.id, m)
+  p.targetId = m.id
   return { room, p, m }
 }
 
@@ -34,19 +36,19 @@ describe('剑侍 剑荡八荒（self_aoe）', () => {
   it('半径内的怪全部受伤并被击退', () => {
     const { room, p, m } = setup('jianshi')
     p.x = m.x - 40
-    p.y = m.y - 6
+    p.y = m.y
     resolvePlayerAction(room, p, 'skill')
     const spec = CLASSES.jianshi.skill
     if (spec.kind !== 'self_aoe') throw new Error('应为 self_aoe')
     expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
-    expect(Math.abs(m.vx)).toBeGreaterThan(0)
+    expect(Math.hypot(m.vx, m.vy)).toBeGreaterThan(0)
   })
 
   it('不看朝向，身后的怪也打得到', () => {
     const { room, p, m } = setup('jianshi')
     p.x = m.x + 40
-    p.y = m.y - 6
-    p.facing = 1
+    p.y = m.y
+    p.facing = 0 // 朝正东，怪在正西
     resolvePlayerAction(room, p, 'skill')
     expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
   })
@@ -58,10 +60,19 @@ describe('剑侍 剑荡八荒（self_aoe）', () => {
     expect(m.hp).toBe(MOBS[m.type].maxHp)
   })
 
+  it('击退方向是「施法者 → 怪」，两轴都推', () => {
+    const { room, p, m } = setup('jianshi')
+    p.x = m.x - 30
+    p.y = m.y - 30
+    resolvePlayerAction(room, p, 'skill')
+    expect(m.vx).toBeGreaterThan(0)
+    expect(m.vy).toBeGreaterThan(0)
+  })
+
   it('击退真的把怪推走，而不是被 AI 在下一子步覆盖掉', () => {
     const { room, p, m } = setup('jianshi')
     p.x = m.x - 40
-    p.y = m.y - 6
+    p.y = m.y
     const x0 = m.x
     resolvePlayerAction(room, p, 'skill')
     expect(m.stun).toBeGreaterThan(0) // 硬直是击退能生效的前提
@@ -72,38 +83,55 @@ describe('剑侍 剑荡八荒（self_aoe）', () => {
   })
 })
 
-describe('物理回归：竖直嵌进平台时不能被 X 轴解算弹飞', () => {
-  it('嵌入地面的实体不会瞬移到地图边缘', () => {
-    const { room, p } = setup('jianshi')
-    // 把玩家摆进地面内部 6px（服务端摆位、复活、刷新点都可能出现这种瞬时状态）
-    p.x = 500
-    p.y = room.map.platforms[0].y - PLAYER_H + 6
-    p.vx = 0
+describe('剑侍 横剑击（targeted）', () => {
+  it('锁定目标在射程内即必中', () => {
+    const { room, p, m } = setup('jianshi')
+    const spec = CLASSES.jianshi.attack
+    if (spec.kind !== 'targeted') throw new Error('应为 targeted')
+    p.x = m.x - spec.range
+    p.y = m.y
+    resolvePlayerAction(room, p, 'attack')
+    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
+  })
 
-    stepPlayer(p, NEUTRAL, SIM_DT, room.map, CLASSES.jianshi.speed, 0.35, 6, 0)
+  it('超出射程不结算', () => {
+    const { room, p, m } = setup('jianshi')
+    const spec = CLASSES.jianshi.attack
+    if (spec.kind !== 'targeted') throw new Error('应为 targeted')
+    p.x = m.x - (spec.range + PLAYER_R + MOB_R + 5)
+    p.y = m.y
+    resolvePlayerAction(room, p, 'attack')
+    expect(m.hp).toBe(MOBS[m.type].maxHp)
+  })
 
-    expect(p.x).toBeCloseTo(500, 3)
-    expect(p.y).toBeLessThanOrEqual(room.map.platforms[0].y - PLAYER_H + 1)
+  it('没有锁定目标时什么都不发生', () => {
+    const { room, p, m } = setup('jianshi')
+    p.targetId = null
+    p.x = m.x - 10
+    p.y = m.y
+    resolvePlayerAction(room, p, 'attack')
+    expect(m.hp).toBe(MOBS[m.type].maxHp)
   })
 })
 
 describe('阴阳士 炽炎袭（projectile）', () => {
-  it('普攻生成一颗朝向前方的弹丸', () => {
-    const { room, p } = setup('yinyangshi')
-    p.facing = 1
+  it('普攻生成一颗朝目标飞的弹丸', () => {
+    const { room, p, m } = setup('yinyangshi')
+    p.x = m.x - 200
+    p.y = m.y
     resolvePlayerAction(room, p, 'attack')
     expect(room.projectiles.size).toBe(1)
     const pr = [...room.projectiles.values()][0]
     expect(pr.kind).toBe('chiyanxi')
     expect(pr.vx).toBeGreaterThan(0)
     expect(pr.ownerId).toBe('p1')
+    expect(pr.targetId).toBe(m.id)
   })
 
   it('弹丸飞到怪身上造成伤害并消失', () => {
     const { room, p, m } = setup('yinyangshi')
     p.x = m.x - 120
-    p.y = m.y - 6
-    p.facing = 1
+    p.y = m.y
     resolvePlayerAction(room, p, 'attack')
 
     for (let i = 0; i < 40 && room.projectiles.size > 0; i++) stepProjectiles(room)
@@ -112,10 +140,22 @@ describe('阴阳士 炽炎袭（projectile）', () => {
     expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
   })
 
+  it('追踪弹会拐弯：目标横向挪开也打得到', () => {
+    const { room, p, m } = setup('yinyangshi')
+    p.x = m.x - 150
+    p.y = m.y
+    resolvePlayerAction(room, p, 'attack')
+    // 弹丸出膛后把怪挪到侧面
+    m.y += 90
+    for (let i = 0; i < 60 && room.projectiles.size > 0; i++) stepProjectiles(room)
+    expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
+  })
+
   it('弹丸超过射程自行消失，不造成伤害', () => {
     const { room, p, m } = setup('yinyangshi')
-    p.x = m.x - 2000
-    p.facing = 1
+    // 600 > maxRange 224，弹丸飞够 224 就没了
+    p.x = m.x - 600
+    p.y = m.y
     resolvePlayerAction(room, p, 'attack')
     for (let i = 0; i < 200 && room.projectiles.size > 0; i++) stepProjectiles(room)
     expect(room.projectiles.size).toBe(0)
@@ -127,8 +167,7 @@ describe('仙术士 寒冰刺（projectile + 减速）', () => {
   it('命中后给怪挂上 1.5 秒减速', () => {
     const { room, p, m } = setup('xianshushi')
     p.x = m.x - 120
-    p.y = m.y - 6
-    p.facing = 1
+    p.y = m.y
     resolvePlayerAction(room, p, 'attack')
     for (let i = 0; i < 40 && room.projectiles.size > 0; i++) stepProjectiles(room)
     expect(m.slow).toBe(1.5)
@@ -136,25 +175,39 @@ describe('仙术士 寒冰刺（projectile + 减速）', () => {
 })
 
 describe('阴阳士 狂炎涌（ground_aoe）', () => {
-  it('在身前落点圆形范围内结算伤害', () => {
+  it('落点由点击给出，圆形范围内结算伤害', () => {
     const { room, p, m } = setup('yinyangshi')
     const spec = CLASSES.yinyangshi.skill
     if (spec.kind !== 'ground_aoe') throw new Error('应为 ground_aoe')
     p.x = m.x - spec.range
-    p.y = m.y - 6
-    p.facing = 1
-    resolvePlayerAction(room, p, 'skill')
+    p.y = m.y
+    resolvePlayerAction(room, p, 'skill', m.x, m.y)
     expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
   })
 
-  it('落点在身后时打不到身前的怪', () => {
+  it('落点在反方向时打不到', () => {
     const { room, p, m } = setup('yinyangshi')
     const spec = CLASSES.yinyangshi.skill
     if (spec.kind !== 'ground_aoe') throw new Error('应为 ground_aoe')
     p.x = m.x - spec.range
-    p.y = m.y - 6
-    p.facing = -1
-    resolvePlayerAction(room, p, 'skill')
+    p.y = m.y
+    resolvePlayerAction(room, p, 'skill', p.x - spec.range, p.y)
+    expect(m.hp).toBe(MOBS[m.type].maxHp)
+  })
+
+  /**
+   * tx/ty 来自客户端命令，是不受信任的。服务端必须把落点夹回射程内，
+   * 否则改客户端就能全图落雷。
+   */
+  it('落点超出射程时被服务端夹回射程边缘，够不到远处的怪', () => {
+    const { room, p, m } = setup('yinyangshi')
+    const spec = CLASSES.yinyangshi.skill
+    if (spec.kind !== 'ground_aoe') throw new Error('应为 ground_aoe')
+    // 玩家离怪 2 倍射程，却谎报落点就在怪身上
+    p.x = m.x - spec.range * 2
+    p.y = m.y
+    resolvePlayerAction(room, p, 'skill', m.x, m.y)
+    // 夹到 range 处，离怪还有 range 远，radius 80 够不到
     expect(m.hp).toBe(MOBS[m.type].maxHp)
   })
 })
@@ -218,12 +271,11 @@ describe('仙术士 真元入体（ally_area）', () => {
   })
 })
 
-describe('豪杰 霸王斧（melee_box + 昏迷）', () => {
+describe('豪杰 霸王斧（targeted + 昏迷）', () => {
   it('命中的怪进入 2 秒昏迷', () => {
     const { room, p, m } = setup('haojie')
     p.x = m.x - 30
-    p.y = m.y - 6
-    p.facing = 1
+    p.y = m.y
     resolvePlayerAction(room, p, 'skill')
     expect(m.stun).toBe(2)
   })
@@ -234,7 +286,7 @@ describe('未学会技能时', () => {
     const { room, p, m } = setup('jianshi')
     p.hasSkill = false
     p.x = m.x - 40
-    p.y = m.y - 6
+    p.y = m.y
     resolvePlayerAction(room, p, 'skill')
     expect(m.hp).toBe(MOBS[m.type].maxHp)
   })

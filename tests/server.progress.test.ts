@@ -10,16 +10,18 @@ function ctx(id: string): ClientCtx {
   return {
     id, token: id, send: () => {},
     inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
-    lastInputApplied: null, missedSubsteps: 0, inputBudget: 0, chatCooldown: 0,
+    inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
   }
 }
 
+/** targeted 原型从 p.targetId 取目标，没锁就直接 return */
 function setup() {
   const room = new Room()
   const p = newPlayer('p1', '甲', 'jianshi', room.map)
   room.addPlayer(p, ctx('p1'))
   const m = newMob(MOB_SPAWNS[0])
   room.mobs.set(m.id, m)
+  p.targetId = m.id
   return { room, p, m }
 }
 
@@ -35,7 +37,7 @@ describe('击杀给经验', () => {
   it('经验归属最后一击者', () => {
     const { room, p, m } = setup()
     p.x = m.x - 30
-    p.y = m.y - 6
+    p.y = m.y
     for (let i = 0; i < 20 && !m.dead; i++) resolvePlayerAction(room, p, 'attack')
     expect(m.dead).toBe(true)
     expect(p.exp).toBe(MOBS[m.type].exp)
