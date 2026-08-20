@@ -21,8 +21,9 @@ import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
 import { drawBackdrop } from '../render/Backdrop'
+import { drawGroundDetail } from '../render/ground'
 import {
-  drawHpBar, drawObstacles, makeBody, makeHpBar, makeLabel, makeShadow,
+  drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel, makeShadow,
 } from '../render/Sprites'
 import { depthOf, screenY, Y_SCALE } from '../render/project'
 import { drawMobDetail, drawPlayerDetail } from '../render/Actors'
@@ -133,7 +134,8 @@ export class GameScene extends Phaser.Scene {
     // 摄像机活在投影空间：纵向被压过 Y_SCALE，边界要跟着压
     this.cameras.main.setBounds(0, 0, map.width, map.height * Y_SCALE)
     drawBackdrop(this, map)
-    drawObstacles(this, map)
+    drawGroundDetail(this, map)
+    drawScenery(this, map)   // 障碍与道具合成一趟按 y 排序画
 
     this.fxTelegraph = this.add.graphics().setDepth(-5)
     this.fxCursor = this.add.graphics().setDepth(-4)

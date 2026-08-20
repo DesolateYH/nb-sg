@@ -25,9 +25,16 @@ export const GRID_W = MAP_W / CELL     // 75
 export const GRID_H = MAP_H / CELL     // 75
 export const CENTER_X = MAP_W / 2      // 中心村
 export const CENTER_Y = MAP_H / 2
-/** 分环半径。内环竹林、中环溪谷、外环古迹，越外的怪越强 */
+/**
+ * 分环的**标称**半径。内环竹林、中环溪谷、外环古迹，越外的怪越强。
+ * 实际边界是不规则的，见 map.ts 的 ringRadiusAt —— 这里的数只是振幅的基准。
+ *
+ * RING_MID 从 1050 降到 950 的原因：叠加的正弦最大能把半径顶高 26%，
+ * 1050 × 1.26 = 1323 已经超过半图宽 1200，正东正西这种轴向上古迹带会被
+ * 图边挤成一条几十 px 的缝，连一段残墙都摆不下。
+ */
 export const RING_INNER = 550
-export const RING_MID = 1050
+export const RING_MID = 950
 
 // 圆形实体
 // x/y 是圆心（横版时代是 AABB 左上角）。PLAYER_W/H 与 MOB_W/H 降级为渲染尺寸。

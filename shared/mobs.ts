@@ -101,15 +101,19 @@ export interface SpawnPoint {
  * 数量必须等于 MOB_COUNT。
  */
 export const MOB_SPAWNS: SpawnPoint[] = [
-  // 内环 竹林（距中心 446 / 455 / 467）
-  { id: 'm1', type: 'zhuyeqing', x: 780, y: 1050 },
-  { id: 'm2', type: 'zhuyeqing', x: 1550, y: 910 },
-  { id: 'm3', type: 'zhuyeqing', x: 1280, y: 1660 },
-  // 中环 溪谷（距中心 762 / 762 / 804）
-  { id: 'm4', type: 'xiaomihou', x: 500, y: 900 },
-  { id: 'm5', type: 'xiaomihou', x: 1900, y: 1500 },
-  { id: 'm6', type: 'xiaomihou', x: 1050, y: 1990 },
-  // 外环 古迹（距中心 1098 / 1140）
-  { id: 'm7', type: 'hongdiao', x: 280, y: 1800 },
-  { id: 'm8', type: 'hongdiao', x: 2100, y: 500 },
+  // 方位角是手挑的（刻意不均匀），到中心的距离则按**各自方位上地带有多宽**
+  // 取比例算出来——地带边界不规则之后，同一个距离在不同方位可能分属两个带，
+  // 写死一圈等距的坐标必然有几个落错带。
+  // 内环 竹林（距中心 459 / 427 / 318）
+  { id: 'm1', type: 'zhuyeqing', x: 751, y: 1296 },
+  { id: 'm2', type: 'zhuyeqing', x: 1554, y: 961 },
+  { id: 'm3', type: 'zhuyeqing', x: 1272, y: 1510 },
+  // 中环 溪谷（距中心 686 / 857 / 854）
+  { id: 'm4', type: 'xiaomihou', x: 797, y: 645 },
+  { id: 'm5', type: 'xiaomihou', x: 2010, y: 1479 },
+  { id: 'm6', type: 'xiaomihou', x: 993, y: 2029 },
+  // 外环 古迹（距中心 898 / 973）——比中环的还近，因为这两个方位的地带
+  // 边界本身就往里凹，光看距离会以为它们在中环
+  { id: 'm7', type: 'hongdiao', x: 456, y: 698 },
+  { id: 'm8', type: 'hongdiao', x: 1851, y: 477 },
 ]
