@@ -298,11 +298,11 @@ describe('stepProjectile 追踪弹道', () => {
   })
 
   it('障碍不拦弹丸 —— 锁定必中，被墙挡下会自相矛盾', () => {
-    // 中心村西北角块（1040..1136）横切在路上
+    // 中心村西北那间屋舍（x 1024..1144，y 1030..1104）横切在路上
     const pr = mkProj({ x: 1000, y: 1088, vx: 400, vy: 0, maxRange: 99999 })
     for (let i = 0; i < 30; i++) {
       expect(stepProjectile(pr, SIM_DT, MAP, null)).toBe(true)
     }
-    expect(pr.x).toBeGreaterThan(1136)
+    expect(pr.x).toBeGreaterThan(1144)
   })
 })

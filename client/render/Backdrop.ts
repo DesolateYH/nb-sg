@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { CENTER_X, CENTER_Y, RING_INNER, RING_MID } from '../../shared/constants'
-import { ringAt, type MapDef, type Terrain } from '../../shared/map'
+import { ringBoundary, type MapDef, type Terrain } from '../../shared/map'
 import { screenY, Y_SCALE } from './project'
 
 /** 与 Sprites.ts 同一套确定式伪随机 */
@@ -13,8 +13,6 @@ function makeRng(seed: number): () => number {
 }
 
 const GRASS = 0x466b34
-const GRASS_LIGHT = 0x55803d
-const SOIL = 0x6b4f34
 const SAND = 0x8a7a55
 const RUIN_FLOOR = 0x6e6a5f
 
@@ -24,55 +22,50 @@ const RING_FILL: Record<Terrain, number> = {
   ruins: RUIN_FLOOR,
 }
 
+/** 把世界坐标的闭合轮廓压成屏幕坐标。只有 project.ts 知道 Y_SCALE */
+function toScreen(pts: { x: number; y: number }[]): Phaser.Math.Vector2[] {
+  return pts.map((p) => new Phaser.Math.Vector2(p.x, screenY(p.y)))
+}
+
 /**
- * 三环地面。没有视差层——俯视角摄像机两轴都动，横版那套「远景移动慢」
- * 在这里会看起来像地面在滑。纵深靠 Sprites.ts 的竖立障碍与阴影表达。
+ * 三环地面的**底色层**。地被物、小径这些细节在 ground.ts 里另画一层。
+ * 没有视差层——俯视角摄像机两轴都动，横版那套「远景移动慢」在这里会看起来
+ * 像地面在滑。纵深靠 Sprites.ts 的竖立障碍与阴影表达。
  *
- * 一次性画进一块 Graphics，深度压在所有实体之下。
- * 2400×2400 铺 64px 格子是 1406 次填充，只在 create() 跑一次，可以接受。
+ * 轮廓一律走 shared/map.ts 的 ringBoundary，**不能自己画椭圆**：
+ * 地带边界是不规则的，自己画椭圆会和 ringAt 的判定错开，
+ * 走到「看着还是竹林、地被物却已经按溪谷撒」的地方。
  */
 export function drawBackdrop(scene: Phaser.Scene, map: MapDef): void {
   const g = scene.add.graphics().setDepth(-100000)
-  const rng = makeRng(20260820)
 
-  // 底色：从外到内叠三层。
-  // 原来是按 64px 方块逐格查 ringAt 填色，1406 次填充换来一圈块状锯齿——
-  // 环本来就是圆的，直接画两个椭圆叠上去，3 次填充而且边界是真的圆。
+  // 从外到内叠三层：外环铺满整图，中环、内环各盖一个不规则多边形上去
   g.fillStyle(RING_FILL.ruins, 1)
   g.fillRect(0, screenY(0), map.width, map.height * Y_SCALE)
-  g.fillStyle(RING_FILL.creek, 1)
-  g.fillEllipse(CENTER_X, screenY(CENTER_Y), RING_MID * 2, RING_MID * 2 * Y_SCALE)
-  g.fillStyle(RING_FILL.bamboo, 1)
-  g.fillEllipse(CENTER_X, screenY(CENTER_Y), RING_INNER * 2, RING_INNER * 2 * Y_SCALE)
+  for (const [base, color] of [[RING_MID, RING_FILL.creek], [RING_INNER, RING_FILL.bamboo]] as const) {
+    g.fillStyle(color, 1)
+    g.fillPoints(toScreen(ringBoundary(base)), true)
+  }
 
-  // 环的分界线：两道淡色圆环，让「越往外越强」看得见
+  // 地带分界：两道淡色轮廓线，让「越往外越强」看得见
   g.lineStyle(3, 0xffffff, 0.08)
-  for (const r of [RING_INNER, RING_MID]) {
-    g.strokeEllipse(CENTER_X, screenY(CENTER_Y), r * 2, r * 2 * Y_SCALE)
+  for (const base of [RING_INNER, RING_MID]) {
+    g.strokePoints(toScreen(ringBoundary(base)), true)
   }
 
-  // 散落装饰：内环草簇、中环碎砂、外环碎石。纯装饰，不参与碰撞
-  for (let i = 0; i < 2600; i++) {
-    const x = rng() * map.width
-    const y = rng() * map.height
-    const sy = screenY(y)
-    switch (ringAt(x, y)) {
-      case 'bamboo':
-        g.fillStyle(GRASS_LIGHT, 0.5)
-        g.fillRect(x, sy, 2 + rng() * 5, 2)
-        break
-      case 'creek':
-        g.fillStyle(SOIL, 0.4)
-        g.fillCircle(x, sy, 1 + rng() * 2)
-        break
-      case 'ruins':
-        g.fillStyle(0x8d887b, 0.45)
-        g.fillRect(x, sy, 3 + rng() * 6, 2 + rng() * 2)
-        break
-    }
+  // 中心村的地面：压在院墙之下的石铺。边缘也做成不规则的——
+  // 正圆的石铺配上不对称的院落会显得石铺是后贴上去的
+  const rng = makeRng(20260820)
+  const paving: { x: number; y: number }[] = []
+  for (let i = 0; i < 40; i++) {
+    const a = (Math.PI * 2 * i) / 40
+    const r = 210 + Math.sin(a * 3 + 1.4) * 26 + Math.sin(a * 7 - 0.5) * 14 + rng() * 10
+    paving.push({ x: CENTER_X + Math.cos(a) * r, y: CENTER_Y + Math.sin(a) * r })
   }
-
-  // 中心村的地面：一块压在角块之下的石铺，读作「这里是村子」
   g.fillStyle(0x7a7364, 0.55)
-  g.fillEllipse(CENTER_X, screenY(CENTER_Y), 440, 440 * Y_SCALE)
+  g.fillPoints(toScreen(paving), true)
+
+  // 交界处的过渡不在这一层做。ground.ts 已经用「采样点与偏移点分属两环」
+  // 的判据把色界咬成犬牙，比这里沿边界撒一圈碎料细得多。
+  // 同一件事留一处实现就够。
 }

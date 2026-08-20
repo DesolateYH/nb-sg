@@ -1,6 +1,11 @@
 import Phaser from 'phaser'
-import { ringAt, type MapDef, type Obstacle } from '../../shared/map'
+import { blocked, ringAt, type MapDef, type Obstacle, type Terrain } from '../../shared/map'
+import { MOB_SPAWNS } from '../../shared/mobs'
 import { depthOf, screenY, Y_SCALE } from './project'
+import {
+  RUINS_PROPS, antlerFence, armyTent, brokenStele, hitchingPost,
+  stoneLantern, strawStack, watchTower, well, type PropFn,
+} from './props'
 
 /**
  * 渲染层与逻辑层的唯一接缝。
@@ -79,17 +84,98 @@ function bambooClump(
   }
 }
 
-/** 溪水：贴地的一片水面 + 几道波光，不挡视线所以不画高度 */
+/**
+ * 卵石 / 荒石：一块矮圆石。溪谷带与古迹带里的圆形障碍走这条，
+ * 不能都当竹丛画——一块河卵石长出竹叶来就说不通了。
+ * 几何是「地面阴影 + 一个压扁的石身 + 顶上一道受光面」。
+ */
+function boulder(
+  g: Phaser.GameObjects.Graphics, x: number, y: number, r: number,
+  body: number, top: number, rng: () => number,
+): void {
+  const sy = screenY(y)
+  // 地面阴影贴着石头脚下，不能画得比石身大——大一圈就在石身外面留出一道
+  // 深色环，那道环就是「轮胎感」的来源
+  g.fillStyle(SHADOW, 0.3)
+  g.fillEllipse(x + r * 0.1, sy + r * 0.06, r * 1.8, r * 1.8 * Y_SCALE)
+
+  // 石身按「一个受光的球」来叠，不是「暗身套个亮顶」：
+  //   暗层整体往右下偏 → 只在右下露出一道暗边（背光面）
+  //   中间调居中、同样大  → 占掉绝大部分面积
+  //   亮层小、往左上偏    → 高光
+  // 三层**尺寸相近**，所以不会出现一圈同心的深色环。
+  const lift = r * 0.26                     // 露头压得矮：俯视看石头是个扁丘
+  const w = r * 1.86
+  const h = w * Y_SCALE + lift
+  g.fillStyle(body, 1)
+  g.fillEllipse(x + r * 0.13, sy - lift * 0.8, w, h)
+  const mid = ((body >> 1) & 0x7f7f7f) + ((top >> 1) & 0x7f7f7f)
+  g.fillStyle(mid, 1)
+  g.fillEllipse(x - r * 0.05, sy - lift, w * 0.94, h * 0.92)
+  g.fillStyle(top, 0.85)
+  g.fillEllipse(x - r * 0.34, sy - lift - h * 0.2, w * 0.5, h * 0.42)
+
+  // 一道裂纹。**只画一道，而且要偏离石心**——两道过圆心的线会在正中交叉成
+  // 一个 X，俯视下读起来像井盖而不是石头。
+  g.lineStyle(1, 0x000000, 0.2)
+  const a = rng() * Math.PI
+  const ox = (rng() - 0.5) * r * 0.5
+  const oy = (rng() - 0.5) * r * 0.3
+  g.lineBetween(
+    x + ox - Math.cos(a) * r * 0.45, sy - lift + oy + Math.sin(a) * r * 0.2,
+    x + ox + Math.cos(a) * r * 0.4, sy - lift + oy - Math.sin(a) * r * 0.18,
+  )
+}
+
+/**
+ * 溪水：贴地的一片水面 + 湿泥岸 + 波光。不挡视线所以不画高度。
+ *
+ * 水面画成**边缘起伏的多边形**而不是矩形：矩形填色配上直角，俯视下读起来
+ * 是一条蓝胶带，不是水。做法是沿碰撞矩形的四条边采样，每个采样点沿法线
+ * 抖动几个像素，首尾闭合成一圈。碰撞判定仍然认那个矩形，抖动只在视觉上。
+ */
 function creekWater(
   g: Phaser.GameObjects.Graphics, o: Extract<Obstacle, { shape: 'rect' }>,
   rng: () => number,
 ): void {
-  g.fillStyle(STREAM, 0.75)
-  g.fillRect(o.x, screenY(o.y), o.w, o.h * Y_SCALE)
-  g.fillStyle(STREAM_LIGHT, 0.5)
-  const ripples = Math.max(6, Math.floor(o.w / 14))
-  for (let i = 0; i < ripples; i++) {
-    g.fillRect(o.x + rng() * o.w, screenY(o.y + rng() * o.h), 6 + rng() * 16, 1)
+  const long = Math.max(o.w, o.h)
+  const step = Math.max(14, long / 12)
+  const edge: { x: number; y: number }[] = []
+  // 沿矩形周长走一圈，每一步把点往外/往内推一点
+  const walk = (
+    x0: number, y0: number, dx: number, dy: number, len: number,
+    nx: number, ny: number,
+  ) => {
+    for (let t = 0; t < len; t += step) {
+      const j = (rng() - 0.35) * 9
+      edge.push({ x: x0 + dx * t + nx * j, y: y0 + dy * t + ny * j })
+    }
+  }
+  walk(o.x, o.y, 1, 0, o.w, 0, -1)                    // 上边，法线朝上
+  walk(o.x + o.w, o.y, 0, 1, o.h, 1, 0)               // 右边
+  walk(o.x + o.w, o.y + o.h, -1, 0, o.w, 0, 1)        // 下边
+  walk(o.x, o.y + o.h, 0, -1, o.h, -1, 0)             // 左边
+  const pts = edge.map((p) => new Phaser.Math.Vector2(p.x, screenY(p.y)))
+
+  // 湿泥岸：同一圈轮廓稍微放大画一层深色，水就不是直接贴在草上
+  g.fillStyle(0x5a4a33, 0.5)
+  g.fillPoints(
+    pts.map((p) => new Phaser.Math.Vector2(
+      p.x + (p.x - (o.x + o.w / 2)) * 0.06,
+      p.y + (p.y - screenY(o.y + o.h / 2)) * 0.16,
+    )),
+    true,
+  )
+  g.fillStyle(STREAM, 0.78)
+  g.fillPoints(pts, true)
+  // 波光：顺着水道的长边方向拉，横着画会像浮着一堆碎纸
+  g.fillStyle(STREAM_LIGHT, 0.45)
+  const horiz = o.w >= o.h
+  for (let i = 0; i < Math.max(6, Math.floor(long / 16)); i++) {
+    const px = o.x + 6 + rng() * Math.max(1, o.w - 12)
+    const py = o.y + 4 + rng() * Math.max(1, o.h - 8)
+    if (horiz) g.fillRect(px, screenY(py), 7 + rng() * 15, 1)
+    else g.fillRect(px, screenY(py), 1, Math.max(1, (5 + rng() * 12) * Y_SCALE))
   }
 }
 
@@ -140,6 +226,59 @@ function stoneBox(
     g.fillStyle(MOSS, 0.3 + rng() * 0.25)
     g.fillRect(o.x + rng() * Math.max(1, o.w - 18), frontY - h + rng() * h, 8 + rng() * 12, 3)
   }
+}
+
+/**
+ * 村舍：夯土墙 + **双坡瓦顶**。中心村的院落走这条，不走 stoneBox。
+ *
+ * stoneBox 的顶面是一整块平的亮灰，屋子读起来像个盖着盖的石头箱子。
+ * 屋顶的关键是**屋脊**：把顶面分成前后两坡，前坡（朝人）亮、后坡暗，
+ * 再加一道屋脊线和两头的檐口，一眼就是「房子」而不是「箱子」。
+ * 汉末巴蜀民居是悬山顶，屋檐挑出墙体，所以顶要比墙宽一圈。
+ */
+function house(
+  g: Phaser.GameObjects.Graphics, o: Extract<Obstacle, { shape: 'rect' }>,
+  h: number, rng: () => number,
+): void {
+  const backY = screenY(o.y)
+  const frontY = screenY(o.y + o.h)
+  const depth = Math.max(4, frontY - backY)
+  const eave = 7                          // 屋檐挑出墙体的宽度
+  const wallH = h * 0.55                  // 墙占总高的一半多一点，剩下给屋顶
+  const roofH = h - wallH
+
+  g.fillStyle(SHADOW, 0.34)
+  g.fillRect(o.x - eave - 2, backY + 2, o.w + eave * 2 + 4, depth + 4)
+
+  // 夯土墙：正面。土黄偏暗，和石砌的断墙区分开
+  g.fillStyle(0x6d5b44, 1)
+  g.fillRect(o.x, frontY - wallH, o.w, wallH)
+  // 门与窗：门开在偏一侧而不是正中，正中对称一眼就假
+  const doorX = o.x + o.w * (0.28 + rng() * 0.3)
+  g.fillStyle(0x2e2620, 1)
+  g.fillRect(doorX, frontY - wallH * 0.78, 15, wallH * 0.78)
+  if (o.w > 90) {
+    g.fillStyle(0x4a3d2e, 1)
+    g.fillRect(o.x + o.w - 30, frontY - wallH * 0.72, 16, 12)
+  }
+
+  // 屋顶：前坡（亮）+ 后坡（暗），中间一道屋脊
+  const ridgeY = frontY - wallH - roofH * 0.55
+  g.fillStyle(0x584f45, 1)                                    // 后坡，背光
+  g.fillRect(o.x - eave, backY - wallH - roofH, o.w + eave * 2, ridgeY - (backY - wallH - roofH))
+  g.fillStyle(0x6e6455, 1)                                    // 前坡，受光
+  g.fillRect(o.x - eave, ridgeY, o.w + eave * 2, frontY - wallH - ridgeY)
+  // 屋脊
+  g.fillStyle(0x3f382f, 1)
+  g.fillRect(o.x - eave, ridgeY - 2, o.w + eave * 2, 3)
+  // 瓦垄：沿屋脊方向排一列短竖线，读作一片瓦
+  g.lineStyle(1, 0x4b4238, 0.6)
+  for (let tx = o.x - eave + 6; tx < o.x + o.w + eave; tx += 9) {
+    g.lineBetween(tx, ridgeY + 1, tx, frontY - wallH)
+  }
+  // 檐口：屋顶最下沿一道深色，把屋顶从墙上"抬"起来
+  g.fillStyle(0x342e27, 1)
+  g.fillRect(o.x - eave, frontY - wallH - 2, o.w + eave * 2, 3)
 }
 
 // ---------- 三国场景道具 ----------
@@ -259,47 +398,135 @@ function chevalDeFrise(g: Phaser.GameObjects.Graphics, sx: number, groundSy: num
  * 地貌是纯渲染概念，不该污染服务器也在用的碰撞数据。
  * 中心村的四个角块落在内环，但它们是石砌的，走断墙那套画法。
  */
-export function drawObstacles(scene: Phaser.Scene, map: MapDef): void {
-  const g = scene.add.graphics()
-  const rng = makeRng(4093)
-  // 按世界 y 排序，让靠后的障碍压住靠前的
-  const sorted = [...map.obstacles].sort((a, b) => a.y - b.y)
-  for (const o of sorted) {
-    const h = heightOf(o)
-    const { x: cx, y: cy } = centerOf(o)
-    if (o.shape === 'circle') {
-      bambooClump(g, o.x, o.y, o.r, h || 60, rng)
-      continue
-    }
-    // 近正方的小矩形是中心村角块，石砌；其余按环走水或墙
-    const village = Math.abs(o.w - o.h) < 8 && o.w < 140
-    if (h === 0 && !village) creekWater(g, o, rng)
-    else stoneBox(g, o, h || 80, rng)
+/** 一件待画的场景元素。y 是它**站在地面上那条线**的世界 y，用来排前后 */
+interface SceneryItem {
+  y: number
+  draw: () => void
+}
 
-    // 道具：从障碍本身推导，不另开坐标表
-    const frontSy = screenY(o.y + o.h)
-    if (village) {
-      // 中心村四个角楼各插一面蜀旗
-      banner(g, o.x + o.w / 2, frontSy, h || 80)
-    } else if (ringAt(cx, cy) === 'ruins') {
-      // 外环断墙：一头立双汉阙（巴蜀特有），另一头立块石碑
-      const long = o.w >= o.h
-      // 阙要立得离墙远一点，不然会和墙体的顶面糊成一团
-      if (long) {
-        hanQue(g, o.x + 34, frontSy + 30)
-        stele(g, o.x + o.w - 28, frontSy + 26, rng)
-      } else {
-        hanQue(g, o.x + o.w / 2, screenY(o.y) - 34)
-        stele(g, o.x + o.w / 2, frontSy + 34, rng)
+/** 障碍：按「形状 × 地带」查材质，产出一件待画元素 */
+function obstacleItems(
+  g: Phaser.GameObjects.Graphics, map: MapDef, rng: () => number,
+): SceneryItem[] {
+  return map.obstacles.map((o) => {
+    const h = heightOf(o)
+    const c = centerOf(o)
+    const ring = ringAt(c.x, c.y)
+    // 材质一律按「形状 × 地带」查，**不按尺寸猜**。
+    // 上一版靠 `|w-h| < 8 && w < 140` 认中心村角块、靠 `h === 0` 认溪水——
+    // 院墙改成长短不一之后这两个判断全错位：32×32 的补丁石被认成村舍插上蜀旗，
+    // 六段院墙里有五段被认成溪水。形状 × 地带没有这个毛病。
+    if (o.shape === 'circle') {
+      return {
+        y: o.y + o.r,
+        draw: () => (ring === 'bamboo'
+          ? bambooClump(g, o.x, o.y, o.r, h || 60, rng)
+          : boulder(
+            g, o.x, o.y, o.r,
+            // 石身要和所在地带的地面色拉开：溪谷带地面偏黄砂，石头压深；
+            // 古迹带地面是中灰，石头再压一档，顶面给足亮度才立得起来
+            ring === 'creek' ? 0x5f5949 : 0x4d4a44,
+            ring === 'creek' ? 0x8f8873 : 0x807a6d,
+            rng,
+          )),
       }
-    } else if (h === 0) {
-      // 中环溪水：两端各一副拒马，读作「这儿设过防」
-      chevalDeFrise(g, o.x + 14, screenY(o.y + o.h) + 8)
-      chevalDeFrise(g, o.x + o.w - 14, screenY(o.y + o.h) + 8)
     }
+    return {
+      y: o.y + o.h,
+      draw: () => {
+        if (ring === 'creek') creekWater(g, o, rng)
+        else if (ring === 'bamboo') house(g, o, h || 60, rng)  // 中心村的院落
+        else stoneBox(g, o, h || 80, rng)                       // 古迹的断墙
+      },
+    }
+  })
+}
+
+/**
+ * 场景道具的**摆放层**。画法在 props.ts，这里只管「摆哪个、摆在哪」。
+ *
+ * 摆放分两类，缺一不可：
+ *   1. **手指定的地标**——村里的井、屋顶的蜀旗、城门口的汉阙与箭楼。
+ *      这些位置有意义，随机撒不出来，撒出来也读不出「这是村子、那是城门」。
+ *   2. **按环随机的零散道具**——补密度。位置落在障碍里就丢掉（道具不参与
+ *      碰撞，穿模只是难看），离刷怪点太近也丢掉（怪在道具里打架很乱）。
+ *
+ * 上一版是「一个障碍推一个道具」，障碍从 20 个涨到 65 个之后直接变成道具海：
+ * 33 段溪水会长出 66 副拒马。道具数量该由**观感**定，不该由障碍数定。
+ */
+function propItems(
+  g: Phaser.GameObjects.Graphics, map: MapDef, rng: () => number,
+): SceneryItem[] {
+  const items: SceneryItem[] = []
+  const at = (x: number, y: number, fn: PropFn) =>
+    items.push({ y, draw: () => fn(g, x, screenY(y), rng) })
+
+  // ── 1. 中心村：生活气。坐标照着六段院墙的空隙挑，且离出生点 60px 以上 ──
+  at(1148, 1148, well)
+  at(1214, 1118, stoneLantern)
+  at(1118, 1258, hitchingPost)
+  at(1424, 1136, strawStack)
+  // 蜀旗只插两面：西北屋舍与东南长屋。六面都插就成了旗海
+  for (const o of [
+    { x: 1024, y: 1030, w: 120, h: 74 },
+    { x: 1240, y: 1290, w: 140, h: 58 },
+  ]) {
+    items.push({
+      y: o.y + o.h + 1,   // +1：排在屋子之后，旗杆才不会被自家屋顶盖住
+      draw: () => banner(g, o.x + o.w / 2, screenY(o.y + o.h), 60),
+    })
   }
-  // 一整块 Graphics 只能有一个深度，所以障碍统一压在实体之下，
-  // 前后关系靠各自的地面阴影表达。2400x2400 的图上障碍稀疏，够用。
+
+  // ── 2. 城门：那段城墙残段中间留的豁口 ────────────────────────
+  // 豁口两侧立双汉阙（巴蜀特有），墙后一座箭楼，读作「这儿曾是关口」
+  items.push({ y: 2140, draw: () => hanQue(g, 1452, screenY(2140)) })
+  items.push({ y: 2152, draw: () => hanQue(g, 1566, screenY(2152)) })
+  at(1508, 2054, watchTower)
+  at(1604, 2172, brokenStele)
+
+  // ── 3. 按环零散摆 ────────────────────────────────────────────
+  // 随机池**不等于** props.ts 里那三张按环分的清单：那三张表答的是
+  // 「这一环适合出现什么」，这里还要再剔掉「只该出现一次的地标」。
+  // 井是村里的公共设施，竹林里冒出四口井一眼就假；箭楼已经在城门口立了一座，
+  // 再随机撒几座就把那个地标冲淡了。
+  const BY_RING: Record<Terrain, PropFn[]> = {
+    bamboo: [strawStack, hitchingPost, stoneLantern],
+    creek: [armyTent, antlerFence, strawStack],
+    ruins: RUINS_PROPS,
+  }
+  let placed = 0
+  for (let tries = 0; tries < 900 && placed < 30; tries++) {
+    const x = 120 + rng() * (map.width - 240)
+    const y = 120 + rng() * (map.height - 240)
+    if (blocked(map, x, y, 26)) continue                              // 会穿进墙里或水里
+    if (Math.hypot(x - map.spawnX, y - map.spawnY) < 300) continue     // 村里已经摆满了
+    if (MOB_SPAWNS.some((s) => Math.hypot(x - s.x, y - s.y) < 150)) continue
+    // 同一条纵深线上挤两件道具会互相穿插，粗略避开
+    if (items.some((q) => Math.abs(q.y - y) < 50 && rng() < 0.7)) continue
+    const list = BY_RING[ringAt(x, y)]
+    at(x, y, list[Math.floor(rng() * list.length)])
+    placed++
+  }
+  return items
+}
+
+/**
+ * 障碍与场景道具，**一趟按世界 y 排序画完**。
+ *
+ * 必须合成一趟：分成两块 Graphics 的话，同一个深度上后画的那块永远压在
+ * 前一块之上——站在屋子**背后**的水井会盖住屋顶，前后关系就反了。
+ * 排序键取「站在地面上那条线」（矩形是 y+h，圆是 y+r），不是 y：
+ * 按 y 排会让一间进深大的屋子排到它前面的东西之后去。
+ */
+export function drawScenery(scene: Phaser.Scene, map: MapDef): void {
+  const g = scene.add.graphics()
+  const items = [
+    ...obstacleItems(g, map, makeRng(4093)),
+    ...propItems(g, map, makeRng(77213)),
+  ].sort((a, b) => a.y - b.y)
+  for (const it of items) it.draw()
+  // 一整块 Graphics 只能有一个深度，所以场景统一压在实体之下，
+  // 前后关系靠各自的地面阴影表达。
   g.setDepth(depthOf(0) - 1)
 }
 
