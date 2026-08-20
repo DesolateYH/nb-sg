@@ -1,3 +1,4 @@
+import { PATROL_RADIUS } from '../shared/constants'
 import { MOBS, MOB_SPAWNS, type SpawnPoint } from '../shared/mobs'
 import type { ItemId, MobState, MobType } from '../shared/types'
 import type { Room } from './room'
@@ -7,12 +8,13 @@ export function newMob(sp: SpawnPoint): MobState {
   return {
     id: sp.id,
     type: sp.type,
-    x: sp.x,
+    // sp.x / sp.y 是巡逻圆心。怪出生在相位 0 的位置（圆心正右方），
+    // 这样第一个子步不会从圆心瞬移到圆上。
+    x: sp.x + PATROL_RADIUS,
     y: sp.y,
     vx: 0,
     vy: 0,
-    facing: 1,
-    onGround: false,
+    facing: 0,
     hp: cfg.maxHp,
     maxHp: cfg.maxHp,
     attackCd: 0,
@@ -23,8 +25,7 @@ export function newMob(sp: SpawnPoint): MobState {
     anim: 'idle',
     spawnX: sp.x,
     spawnY: sp.y,
-    patrolMin: sp.patrolMin,
-    patrolMax: sp.patrolMax,
+    patrolPhase: 0,
     lastHitBy: null,
   }
 }

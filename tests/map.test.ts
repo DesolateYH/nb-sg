@@ -84,7 +84,7 @@ describe('硬约束 1：从中心村可达全部刷怪点，且没有孤岛', ()
 })
 
 describe('硬约束 2：巡逻圆全程可通行', () => {
-  it('每个刷怪点半径 120 的巡逻圆上没有一点撞到障碍或出图', () => {
+  it('每个刷怪点半径 120 的巡逻圆上没有一点撞到障碍或出图（连续判定）', () => {
     for (const s of MOB_SPAWNS) {
       for (let i = 0; i < 720; i++) {
         const a = (i / 720) * Math.PI * 2
@@ -94,6 +94,35 @@ describe('硬约束 2：巡逻圆全程可通行', () => {
           blocked(MAP, px, py, MOB_R),
           `${s.id} 的巡逻圆在 ${Math.round((a * 180) / Math.PI)}° 处被挡`,
         ).toBe(false)
+      }
+    }
+  })
+
+  /**
+   * 这一条比上面那条严得多，而且是必须的。
+   *
+   * sim.settle 把实体推出障碍时认的是 walkGrid（按 PLAYER_R=16 膨胀、量化到 32px 格），
+   * 不是连续判定——格子只要有一角碰到膨胀后的障碍就整格作废。怪的巡逻圆是纯几何的、
+   * 不认识网格，所以只要圆上有一点落在废格里，settle 每一步都会把怪拽走十几个像素，
+   * 表现为原地抽搐。第一版障碍布局就踩了这个坑：m1 的巡逻圆有 35/720 个采样点
+   * 落在废格里，只因为一丛竹子的表面离刷怪点 163px。
+   *
+   * 实际需要的余量 ≈ 120（巡逻半径）+ 16（膨胀）+ 45（格对角量化）≈ 181，
+   * 所以**任何障碍的表面到刷怪点的距离要留到 190 以上**，而不是连续判定要求的 138。
+   */
+  it('巡逻圆的每个采样点都落在 walkGrid 的可通行格里', () => {
+    const g = walkGrid(MAP)
+    for (const s of MOB_SPAWNS) {
+      for (let i = 0; i < 720; i++) {
+        const a = (i / 720) * Math.PI * 2
+        const c = cellOf(
+          s.x + Math.cos(a) * PATROL_RADIUS,
+          s.y + Math.sin(a) * PATROL_RADIUS,
+        )
+        expect(
+          walkable(g, c.cx, c.cy),
+          `${s.id} 的巡逻圆在 ${Math.round((a * 180) / Math.PI)}° 处落在不可通行格`,
+        ).toBe(true)
       }
     }
   })
