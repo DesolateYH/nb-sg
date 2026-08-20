@@ -31,6 +31,11 @@ const STONE = 0x7c7669
 const STONE_DARK = 0x554f45
 const MOSS = 0x4f6b3a
 const SHADOW = 0x000000
+// 蜀汉旗色：官方三国题材里蜀国一贯是红底，这里取偏暗的朱红配金边
+const SHU_RED = 0xa8342c
+const SHU_GOLD = 0xd9b45a
+const WOOD = 0x7a5a37
+const WOOD_DARK = 0x543c24
 
 /**
  * 障碍的几何中心。**分环必须按中心算，不能按 o.x/o.y**——
@@ -137,6 +142,117 @@ function stoneBox(
   }
 }
 
+// ---------- 三国场景道具 ----------
+// 这些道具**不参与碰撞**，纯装饰。位置一律从障碍本身推导，不另开坐标表——
+// 这样道具永远跟着地图走，改了障碍不会漂，也不用重新验证地图的三条硬约束。
+// 代价是玩家能走「穿过」它们，所以只往已有的实心障碍上或紧贴着放，
+// 读起来像是那堵墙的一部分。
+
+/** 旌旗：杆 + 飘起来的旗面 + 枪尖。插在中心村的角楼上 */
+function banner(g: Phaser.GameObjects.Graphics, sx: number, groundSy: number, h: number): void {
+  const top = groundSy - h
+  // 杆
+  g.fillStyle(WOOD_DARK, 1)
+  g.fillRect(sx - 1.5, top - 46, 3, 46)
+  // 枪尖
+  g.fillStyle(SHU_GOLD, 1)
+  g.fillTriangle(sx, top - 56, sx - 3, top - 46, sx + 3, top - 46)
+  // 旗面：朝一侧飘，末端做成两个尖角（燕尾旗）
+  g.fillStyle(SHU_RED, 1)
+  g.fillPoints([
+    new Phaser.Geom.Point(sx + 1, top - 44),
+    new Phaser.Geom.Point(sx + 26, top - 40),
+    new Phaser.Geom.Point(sx + 20, top - 32),
+    new Phaser.Geom.Point(sx + 26, top - 24),
+    new Phaser.Geom.Point(sx + 1, top - 22),
+  ], true)
+  // 金边与一道横纹，远看也知道是面旗不是块布
+  g.lineStyle(1.5, SHU_GOLD, 0.95)
+  g.lineBetween(sx + 2, top - 43, sx + 24, top - 39)
+  g.lineBetween(sx + 2, top - 23, sx + 24, top - 25)
+  g.fillStyle(SHU_GOLD, 0.9)
+  g.fillRect(sx + 8, top - 36, 8, 3)
+}
+
+/**
+ * 汉阙：巴蜀特有的石阙，成对立在墓道或城门两侧。
+ * 形制是「台基 + 阙身 + 外挑的阙楼 + 屋顶」，画成双阙最好认。
+ */
+function hanQue(g: Phaser.GameObjects.Graphics, sx: number, groundSy: number): void {
+  for (const off of [-17, 17]) {
+    const x = sx + off
+    const base = groundSy
+    // 台基
+    g.fillStyle(STONE_DARK, 1)
+    g.fillRect(x - 11, base - 6, 22, 6)
+    // 阙身：上收的梯形
+    g.fillStyle(STONE, 1)
+    g.fillPoints([
+      new Phaser.Geom.Point(x - 8, base - 6),
+      new Phaser.Geom.Point(x - 6, base - 52),
+      new Phaser.Geom.Point(x + 6, base - 52),
+      new Phaser.Geom.Point(x + 8, base - 6),
+    ], true)
+    // 阙身上的横向凿痕
+    g.lineStyle(1, STONE_DARK, 0.8)
+    for (let y = base - 16; y > base - 50; y -= 11) g.lineBetween(x - 7, y, x + 7, y)
+    // 外挑的阙楼：比阙身宽出去一圈，这是汉阙最认得出的一笔
+    g.fillStyle(0x8d8677, 1)
+    g.fillRect(x - 13, base - 60, 26, 8)
+    // 屋顶：两坡
+    g.fillStyle(STONE_DARK, 1)
+    g.fillTriangle(x, base - 72, x - 15, base - 60, x + 15, base - 60)
+    g.fillStyle(MOSS, 0.35)
+    g.fillRect(x - 6, base - 30, 7, 3)
+  }
+}
+
+/** 石碑：碑首 + 碑身 + 阴刻的横线，脚下一圈苔 */
+function stele(g: Phaser.GameObjects.Graphics, sx: number, groundSy: number, rng: () => number): void {
+  const base = groundSy
+  g.fillStyle(SHADOW, 0.3)
+  g.fillEllipse(sx, base, 34, 34 * Y_SCALE)
+  // 碑座
+  g.fillStyle(STONE_DARK, 1)
+  g.fillRect(sx - 13, base - 7, 26, 7)
+  // 碑身：略微上收
+  g.fillStyle(STONE, 1)
+  g.fillPoints([
+    new Phaser.Geom.Point(sx - 10, base - 7),
+    new Phaser.Geom.Point(sx - 9, base - 54),
+    new Phaser.Geom.Point(sx + 9, base - 54),
+    new Phaser.Geom.Point(sx + 10, base - 7),
+  ], true)
+  // 碑首：圆额
+  g.fillStyle(STONE, 1)
+  g.fillEllipse(sx, base - 54, 19, 12)
+  g.fillStyle(0x9a937f, 1)
+  g.fillRect(sx - 9, base - 56, 18, 2)
+  // 阴刻：几道横线当铭文
+  g.lineStyle(1, 0x4a453c, 0.75)
+  for (let i = 0; i < 6; i++) {
+    const y = base - 48 + i * 6.5
+    g.lineBetween(sx - 6, y, sx + 6 - rng() * 4, y)
+  }
+  g.fillStyle(MOSS, 0.4)
+  g.fillRect(sx - 10, base - 14, 8, 4)
+}
+
+/** 拒马（鹿角）：两根交叉的木桩 + 一道横梁，挡骑兵用的 */
+function chevalDeFrise(g: Phaser.GameObjects.Graphics, sx: number, groundSy: number): void {
+  g.fillStyle(SHADOW, 0.22)
+  g.fillEllipse(sx, groundSy, 40, 40 * Y_SCALE)
+  g.lineStyle(4, WOOD, 1)
+  g.lineBetween(sx - 14, groundSy - 2, sx + 14, groundSy - 30)
+  g.lineBetween(sx + 14, groundSy - 2, sx - 14, groundSy - 30)
+  g.lineStyle(3, WOOD_DARK, 1)
+  g.lineBetween(sx - 16, groundSy - 16, sx + 16, groundSy - 16)
+  // 削尖的头
+  g.fillStyle(WOOD_DARK, 1)
+  g.fillTriangle(sx + 14, groundSy - 34, sx + 11, groundSy - 28, sx + 17, groundSy - 28)
+  g.fillTriangle(sx - 14, groundSy - 34, sx - 17, groundSy - 28, sx - 11, groundSy - 28)
+}
+
 /**
  * 障碍按所在环挑材质：内环竹丛、中环溪水、外环断墙。
  * 归属由 ringAt 查表决定，**不在 MapDef 里加字段**——
@@ -150,6 +266,7 @@ export function drawObstacles(scene: Phaser.Scene, map: MapDef): void {
   const sorted = [...map.obstacles].sort((a, b) => a.y - b.y)
   for (const o of sorted) {
     const h = heightOf(o)
+    const { x: cx, y: cy } = centerOf(o)
     if (o.shape === 'circle') {
       bambooClump(g, o.x, o.y, o.r, h || 60, rng)
       continue
@@ -158,6 +275,28 @@ export function drawObstacles(scene: Phaser.Scene, map: MapDef): void {
     const village = Math.abs(o.w - o.h) < 8 && o.w < 140
     if (h === 0 && !village) creekWater(g, o, rng)
     else stoneBox(g, o, h || 80, rng)
+
+    // 道具：从障碍本身推导，不另开坐标表
+    const frontSy = screenY(o.y + o.h)
+    if (village) {
+      // 中心村四个角楼各插一面蜀旗
+      banner(g, o.x + o.w / 2, frontSy, h || 80)
+    } else if (ringAt(cx, cy) === 'ruins') {
+      // 外环断墙：一头立双汉阙（巴蜀特有），另一头立块石碑
+      const long = o.w >= o.h
+      // 阙要立得离墙远一点，不然会和墙体的顶面糊成一团
+      if (long) {
+        hanQue(g, o.x + 34, frontSy + 30)
+        stele(g, o.x + o.w - 28, frontSy + 26, rng)
+      } else {
+        hanQue(g, o.x + o.w / 2, screenY(o.y) - 34)
+        stele(g, o.x + o.w / 2, frontSy + 34, rng)
+      }
+    } else if (h === 0) {
+      // 中环溪水：两端各一副拒马，读作「这儿设过防」
+      chevalDeFrise(g, o.x + 14, screenY(o.y + o.h) + 8)
+      chevalDeFrise(g, o.x + o.w - 14, screenY(o.y + o.h) + 8)
+    }
   }
   // 一整块 Graphics 只能有一个深度，所以障碍统一压在实体之下，
   // 前后关系靠各自的地面阴影表达。2400x2400 的图上障碍稀疏，够用。
