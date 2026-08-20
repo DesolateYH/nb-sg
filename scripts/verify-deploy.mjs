@@ -68,12 +68,16 @@ if (!a.id || a.snaps.length === 0) {
 }
 
 // ---------- 3. 输入是否被权威服务器应用 ----------
-const startX = a.snaps.at(-1).players.find((p) => p.id === a.id).x
+const me0 = a.snaps.at(-1).players.find((p) => p.id === a.id)
+const startX = me0.x
+// 右键点地往东 300px：一条命令 + 之后全是空子步
+a.ws.send(JSON.stringify({
+  t: 'input',
+  inputs: [{ seq: a.seq++, cmd: { type: 'moveTo', x: me0.x + 300, y: me0.y } }],
+}))
 for (let t = 0; t < 20; t++) {
   const batch = []
-  for (let i = 0; i < 3; i++) {
-    batch.push({ seq: a.seq++, left: false, right: true, jump: false, attack: false, skill: false })
-  }
+  for (let i = 0; i < 3; i++) batch.push({ seq: a.seq++, cmd: null })
   a.ws.send(JSON.stringify({ t: 'input', inputs: batch }))
   await new Promise((r) => setTimeout(r, 50))
 }
@@ -84,7 +88,7 @@ const lastB = b.snaps.at(-1)
 const meInA = lastA.players.find((p) => p.id === a.id)
 const moved = meInA.x - startX
 
-check('输入被应用（按住右键有位移）', moved > 100, `位移 ${moved.toFixed(1)}px`)
+check('输入被应用（右键点地有位移）', moved > 100, `位移 ${moved.toFixed(1)}px`)
 check('ackSeq 在推进', lastA.ackSeq > 0, `ackSeq=${lastA.ackSeq} / 已发 ${a.seq - 1}`)
 check('怪物已刷出', lastA.mobs.length > 0, `${lastA.mobs.length} 只`)
 check('甲能看见乙', !!lastA.players.find((p) => p.id === b.id))
