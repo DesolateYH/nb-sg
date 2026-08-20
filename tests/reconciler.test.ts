@@ -1,26 +1,36 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { Reconciler } from '../client/net/Reconciler'
 import { BAJUN_EAST } from '../shared/map'
-import { CLASSES } from '../shared/classes'
-import { SIM_DT } from '../shared/constants'
-import { stepPlayer, clonePlayer } from '../shared/sim'
-import type { Input, PlayerState } from '../shared/types'
+import { CLASSES, attackRangeOf, castTimeOf } from '../shared/classes'
+import { CENTER_X, CENTER_Y, SIM_DT } from '../shared/constants'
+import { clonePlayer, stepPlayer, type StepCtx } from '../shared/sim'
+import type { Command, Input, PlayerState } from '../shared/types'
 import type { PlayerNet, SelfNet } from '../shared/protocol'
+
+const MAP = BAJUN_EAST
 
 function mkPlayer(): PlayerState {
   const c = CLASSES.jianshi
   return {
     id: 'p1', nickname: '甲', cls: 'jianshi',
-    x: 200, y: 100, vx: 0, vy: 0, facing: 1, onGround: false,
+    x: CENTER_X, y: CENTER_Y, vx: 0, vy: 0, facing: 0,
     hp: c.maxHp, maxHp: c.maxHp, atk: c.atk, level: 1, exp: 0, wuzhu: 0,
     hasSkill: false, inventory: [],
+    moveTarget: null, path: [], targetId: null, castTarget: null,
     attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',
   }
 }
 
-function mkInput(seq: number, over: Partial<Input> = {}): Input {
-  return { seq, left: false, right: false, jump: false, attack: false, skill: false, ...over }
+const CTX: StepCtx = {
+  dt: SIM_DT, map: MAP, speed: CLASSES.jianshi.speed,
+  attackCd: CLASSES.jianshi.attackCd, skillCd: CLASSES.jianshi.skillCd,
+  castTime: castTimeOf('jianshi'), attackRange: attackRangeOf('jianshi'),
+  targetPos: null,
+}
+
+function mkInput(seq: number, cmd: Command | null = null): Input {
+  return { seq, cmd }
 }
 
 function toNet(p: PlayerState): PlayerNet {
@@ -32,22 +42,28 @@ function toNet(p: PlayerState): PlayerNet {
   }
 }
 
-const SELF: SelfNet = {
-  exp: 0, expNext: 100, wuzhu: 0, hasSkill: false,
-  attackCd: 0, skillCd: 0, castRemain: 0, inventory: [],
+function toSelf(p: PlayerState, over: Partial<SelfNet> = {}): SelfNet {
+  return {
+    exp: p.exp, expNext: 100, wuzhu: p.wuzhu, hasSkill: p.hasSkill,
+    attackCd: p.attackCd, skillCd: p.skillCd, castRemain: p.castRemain,
+    inventory: p.inventory,
+    targetId: p.targetId,
+    moveTarget: p.moveTarget ? { ...p.moveTarget } : null,
+    ...over,
+  }
 }
 
 /** 独立跑一遍权威模拟，作为对照组 */
 function authoritative(from: PlayerState, inputs: Input[]): PlayerState {
   const p = clonePlayer(from)
-  const c = CLASSES.jianshi
-  for (const inp of inputs) {
-    stepPlayer(p, inp, SIM_DT, BAJUN_EAST, c.speed, c.attackCd, c.skillCd, 0)
-  }
+  for (const inp of inputs) stepPlayer(p, inp.cmd, CTX)
   return p
 }
 
-describe('Reconciler', () => {
+/** 这个落点要绕过中心村东南角块，所以路径必然是多段的 */
+const FAR: Command = { type: 'moveTo', x: CENTER_X + 500, y: CENTER_Y + 300 }
+
+describe('Reconciler 预测', () => {
   let r: Reconciler
   let start: PlayerState
 
@@ -58,84 +74,144 @@ describe('Reconciler', () => {
   })
 
   it('predict 会立刻改变本地状态', () => {
-    const x0 = r.local.x
-    r.predict(mkInput(0, { right: true }), BAJUN_EAST)
-    expect(r.local.x).toBeGreaterThan(x0)
-    expect(r.pendingCount).toBe(1)
+    r.predict(mkInput(0, FAR), MAP, null)
+    r.predict(mkInput(1), MAP, null)
+    expect(r.local.x === CENTER_X && r.local.y === CENTER_Y).toBe(false)
+    expect(r.pendingCount).toBe(2)
   })
 
-  it('predict 把本步触发的动作透出来，调用方据此立刻播本地特效', () => {
-    expect(r.predict(mkInput(0), BAJUN_EAST)).toEqual([])
-    expect(r.predict(mkInput(1, { attack: true }), BAJUN_EAST)).toEqual([{ type: 'attack' }])
-    // 冷却中再按也不该出第二次，否则特效会连闪
-    expect(r.predict(mkInput(2, { attack: true }), BAJUN_EAST)).toEqual([])
+  it('predict 把本步触发的动作透出来', () => {
+    r.local.hasSkill = true
+    expect(r.predict(mkInput(0), MAP, null)).toEqual([])
+    expect(r.predict(mkInput(1, { type: 'cast' }), MAP, null))
+      .toEqual([{ type: 'skill', tx: undefined, ty: undefined }])
+    // CD 中再按不该出第二次，否则特效会连闪
+    expect(r.predict(mkInput(2, { type: 'cast' }), MAP, null)).toEqual([])
+  })
+})
+
+describe('Reconciler 和解', () => {
+  let r: Reconciler
+  let start: PlayerState
+
+  beforeEach(() => {
+    start = mkPlayer()
+    r = new Reconciler()
+    r.init(clonePlayer(start))
   })
 
-  it('服务器确认全部输入后，pending 清空且位置等于服务器位置', () => {
-    const inputs = [0, 1, 2].map((i) => mkInput(i, { right: true }))
-    for (const inp of inputs) r.predict(inp, BAJUN_EAST)
+  it('全部确认后 pending 清空、位置等于服务器位置', () => {
+    const inputs = [mkInput(0, FAR), mkInput(1), mkInput(2)]
+    for (const inp of inputs) r.predict(inp, MAP, null)
     const srv = authoritative(start, inputs)
 
-    const drift = r.reconcile(toNet(srv), SELF, 2, BAJUN_EAST)
+    const drift = r.reconcile(toNet(srv), toSelf(srv), 2, MAP, null)
     expect(r.pendingCount).toBe(0)
     expect(r.local.x).toBeCloseTo(srv.x, 6)
+    expect(r.local.y).toBeCloseTo(srv.y, 6)
     expect(drift).toBeLessThan(0.001)
   })
 
-  it('服务器只确认到一半时，未确认的输入被重放，结果与全量权威模拟一致', () => {
-    const inputs = [0, 1, 2, 3, 4, 5].map((i) => mkInput(i, { right: true }))
-    for (const inp of inputs) r.predict(inp, BAJUN_EAST)
+  it('只确认到一半时，未确认的输入被重放，结果与全量权威模拟一致', () => {
+    const inputs = [mkInput(0, FAR), ...[1, 2, 3, 4, 5].map((i) => mkInput(i))]
+    for (const inp of inputs) r.predict(inp, MAP, null)
 
     const srvHalf = authoritative(start, inputs.slice(0, 3))
     const srvFull = authoritative(start, inputs)
 
-    r.reconcile(toNet(srvHalf), SELF, 2, BAJUN_EAST)
+    r.reconcile(toNet(srvHalf), toSelf(srvHalf), 2, MAP, null)
     expect(r.pendingCount).toBe(3)
     expect(r.local.x).toBeCloseTo(srvFull.x, 6)
     expect(r.local.y).toBeCloseTo(srvFull.y, 6)
   })
 
-  it('连续和解不产生震荡：无丢包时每次纠偏距离都趋近于 0', () => {
+  it('无丢包时连续和解 200 步，每次纠偏距离都趋近于 0', () => {
+    // 这条是 README 里「纠偏距离恒为 0」那句话的可执行凭证。
+    // 200 步足够跨过多个 waypoint —— 只用几步的话跨 waypoint 的 bug 抓不到。
     const drifts: number[] = []
     let srv = clonePlayer(start)
-    for (let seq = 0; seq < 30; seq++) {
-      const inp = mkInput(seq, { right: true })
-      r.predict(inp, BAJUN_EAST)
+    for (let seq = 0; seq < 200; seq++) {
+      const inp = mkInput(seq, seq === 0 ? FAR : null)
+      r.predict(inp, MAP, null)
       srv = authoritative(srv, [inp])
-      drifts.push(r.reconcile(toNet(srv), SELF, seq, BAJUN_EAST))
+      drifts.push(r.reconcile(toNet(srv), toSelf(srv), seq, MAP, null))
     }
     for (const d of drifts) expect(d).toBeLessThan(0.001)
   })
 
+  it('落后确认时也不发散：客户端跑在前面 20 步，路径基准取 ackSeq 那一刻的', () => {
+    // path 历史存在的全部理由：客户端当前的 path 已经比 ackSeq 时更短，
+    // 拿当前 path 当基准会跳过 waypoint。
+    const inputs = [mkInput(0, FAR), ...Array.from({ length: 60 }, (_, i) => mkInput(i + 1))]
+    for (const inp of inputs) r.predict(inp, MAP, null)
+
+    const acked = 40
+    const srv = authoritative(start, inputs.slice(0, acked + 1))
+    const srvFull = authoritative(start, inputs)
+
+    const drift = r.reconcile(toNet(srv), toSelf(srv), acked, MAP, null)
+    expect(r.local.x).toBeCloseTo(srvFull.x, 6)
+    expect(r.local.y).toBeCloseTo(srvFull.y, 6)
+    expect(drift).toBeLessThan(0.001)
+  })
+
+  it('服务端把 moveTo 抹掉时（命令超配额），按服务端的落点重算而不是硬用本地的', () => {
+    const inputs = [mkInput(0, FAR), mkInput(1), mkInput(2)]
+    for (const inp of inputs) r.predict(inp, MAP, null)
+    // 服务端没收到那条 moveTo：位置没动、moveTarget 是 null
+    const srv = clonePlayer(start)
+    r.reconcile(toNet(srv), toSelf(srv), 2, MAP, null)
+    expect(r.local.moveTarget).toBeNull()
+    expect(r.local.path).toEqual([])
+    expect(r.local.x).toBeCloseTo(CENTER_X, 6)
+  })
+
+  it('服务端下发一个本地没有的 moveTarget 时，从服务端位置重算路径', () => {
+    r.predict(mkInput(0), MAP, null)
+    const srv = clonePlayer(start)
+    srv.moveTarget = { x: CENTER_X + 400, y: CENTER_Y }
+    r.reconcile(toNet(srv), toSelf(srv), 0, MAP, null)
+    expect(r.local.moveTarget).toEqual({ x: CENTER_X + 400, y: CENTER_Y })
+    expect(r.local.path.length).toBeGreaterThan(0)
+  })
+
   it('服务器把玩家拉回时，本地立刻跟随服务器位置', () => {
-    for (let seq = 0; seq < 5; seq++) r.predict(mkInput(seq, { right: true }), BAJUN_EAST)
+    for (let seq = 0; seq < 5; seq++) {
+      r.predict(mkInput(seq, seq === 0 ? FAR : null), MAP, null)
+    }
     const yanked = clonePlayer(start)
-    yanked.x = 50
+    yanked.x = 300
     yanked.y = 300
 
-    const drift = r.reconcile(toNet(yanked), SELF, 4, BAJUN_EAST)
+    const drift = r.reconcile(toNet(yanked), toSelf(yanked), 4, MAP, null)
     expect(drift).toBeGreaterThan(100)
-    expect(r.local.x).toBeCloseTo(50, 6)
+    expect(r.local.x).toBeCloseTo(300, 6)
     expect(r.local.y).toBeCloseTo(300, 6)
   })
 
-  it('权威字段（hp/level/hasSkill）以服务器为准，不被本地预测覆盖', () => {
-    r.predict(mkInput(0, { right: true }), BAJUN_EAST)
-    const srv = authoritative(start, [mkInput(0, { right: true })])
+  it('权威字段以服务器为准，不被本地预测覆盖', () => {
+    r.predict(mkInput(0, FAR), MAP, null)
+    const srv = authoritative(start, [mkInput(0, FAR)])
     srv.hp = 33
     srv.level = 4
-    r.reconcile(toNet(srv), { ...SELF, hasSkill: true, exp: 77, wuzhu: 12 }, 0, BAJUN_EAST)
+    r.reconcile(
+      toNet(srv),
+      toSelf(srv, { hasSkill: true, exp: 77, wuzhu: 12, targetId: 'm3' }),
+      0, MAP, null,
+    )
 
     expect(r.local.hp).toBe(33)
     expect(r.local.level).toBe(4)
     expect(r.local.hasSkill).toBe(true)
     expect(r.local.exp).toBe(77)
     expect(r.local.wuzhu).toBe(12)
+    expect(r.local.targetId).toBe('m3')
   })
 
   it('已确认的输入被丢弃，不会被二次重放', () => {
-    for (let seq = 0; seq < 10; seq++) r.predict(mkInput(seq, { right: true }), BAJUN_EAST)
-    r.reconcile(toNet(authoritative(start, [])), SELF, 7, BAJUN_EAST)
+    for (let seq = 0; seq < 10; seq++) r.predict(mkInput(seq), MAP, null)
+    const srv = authoritative(start, [])
+    r.reconcile(toNet(srv), toSelf(srv), 7, MAP, null)
     expect(r.pendingCount).toBe(2)
   })
 })
