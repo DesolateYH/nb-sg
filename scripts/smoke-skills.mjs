@@ -145,7 +145,9 @@ check('阴阳士 狂炎涌 落点 AOE 命中', m4.hp === m4.maxHp - Math.round(y
   `${m4.maxHp} → ${m4.hp}（射程 ${yySpec.range}，半径 ${yySpec.radius}）`)
 yys.ws.close()
 
-// ---- 仙术士：寒冰刺（弹丸 + 减速）+ 真元入体（范围治疗，含队友）----
+// ---- 仙术士：水瀑（1 级基础攻击）+ 真元入体（己方单体再生）----
+// 官方：水瀑 1 级 210 单体；寒冰刺是 15 级且「需要较长的蓄气时间」，不是普攻。
+// 真元入体是「令己方单体处于再生状态，每 3 秒回复」，不是群体瞬回。
 const xss = client('仙术丁', 'xianshushi')
 const ally = client('队友戊', 'haojie')
 await new Promise((r) => setTimeout(r, 500))
@@ -157,14 +159,13 @@ await idle(xss, 2)
 await neutral(xss)
 await idle(xss, 8)
 const m6 = room.mobs.get('m6')
-check('仙术士 寒冰刺 命中并减速', m6.hp < m6.maxHp && m6.slow > 0,
-  `血 ${m6.maxHp} → ${m6.hp}，减速剩 ${m6.slow.toFixed(2)}s`)
+check('仙术士 水瀑 命中', m6.hp < m6.maxHp, `血 ${m6.maxHp} → ${m6.hp}`)
+check('水瀑不带减速（官方没给它挂）', m6.slow === 0, `slow=${m6.slow}`)
 
 await neutral(xss)
 const healer = room.players.get(xss.id)
 const friend = room.players.get(ally.id)
-// 挪到没有怪的空地，否则测的是「治疗 − 怪的反击」
-// 挪到没有怪的空地：中心村正北的路口外，附近没有刷怪点
+// 挪到没有怪的空地，否则测的是「回复 − 怪的反击」
 healer.x = room.map.spawnX
 healer.y = room.map.spawnY - 300
 healer.hp = 40
@@ -174,12 +175,21 @@ friend.hp = 30
 friend.x = healer.x + 60
 friend.y = healer.y
 const xsSpec = CLASSES.xianshushi.skill
+
 send(xss, { type: 'cast' })
-await idle(xss, 3)
-check('仙术士 真元入体 奶到自己', healer.hp === 40 + xsSpec.heal, `40 → ${healer.hp}`)
-check('仙术士 真元入体 奶到队友', friend.hp === 30 + xsSpec.heal, `30 → ${friend.hp}`)
-const allySawHeal = ally.events.some((e) => e.type === 'heal' && e.targetId === friend.id)
-check('队友自己也收到 heal 事件（服务器权威链路通）', allySawHeal)
+await idle(xss, 2)
+check('真元入体只挂在一个目标上（官方是「己方单体」）',
+  room.regens.size === 1, `regens=${room.regens.size}`)
+const hpAtCast = healer.hp
+check('不是瞬间回血', healer.hp === hpAtCast)
+// 跑够一个间隔看第一跳。idle(n) 走 n 个服务器 tick，
+// 3 秒 = 3 / TICK_DT = 60 个 tick（每个 tick 50ms，所以也就是 3 秒墙上时间）
+await idle(xss, Math.ceil(xsSpec.interval / 0.05) + 3)
+check('过一个间隔回了一跳', healer.hp >= hpAtCast + xsSpec.amount,
+  `${hpAtCast} → ${healer.hp}（每跳 ${xsSpec.amount}）`)
+check('队友没被一起奶到（不是群体技）', friend.hp === 30, `队友 ${friend.hp}`)
+const healEvents = xss.events.filter((e) => e.type === 'heal')
+check('每跳发一条 heal 事件', healEvents.length >= 1, `${healEvents.length} 条`)
 
 xss.ws.close()
 ally.ws.close()

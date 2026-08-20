@@ -38,8 +38,11 @@ killMob(room, m1, p.id, () => 0) // rand=0 → 掉落表全中
 await tick()
 
 const snapDrops = st.snaps.at(-1).drops
-check('怪死后掉落物进了快照', snapDrops.length === 5,
-  snapDrops.map((d) => `${ITEMS[d.itemId].name}×${d.count}`).join(' '))
+// 条数别写死：掉落表加一条秘籍这里就得改一次。按「竹叶青掉落表里有几项」算
+const { MOBS } = await import('../shared/mobs.ts')
+const expectDrops = MOBS.zhuyeqing.drops.length
+check('怪死后掉落物进了快照', snapDrops.length === expectDrops,
+  `${snapDrops.length}/${expectDrops}：` + snapDrops.map((d) => `${ITEMS[d.itemId].name}×${d.count}`).join(' '))
 check('掉落物带 40 秒 ttl', [...room.drops.values()].every((d) => d.ttl > DROP_TTL_S - 1))
 
 // 2. 拾取五铢
