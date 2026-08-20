@@ -1,9 +1,16 @@
 import Phaser from 'phaser'
-import { terrainAt, TERRAIN_BANDS, type MapDef, type Platform } from '../../shared/map'
+import { ringAt, type MapDef, type Obstacle } from '../../shared/map'
+import { depthOf, screenY, Y_SCALE } from './project'
 
 /**
  * 渲染层与逻辑层的唯一接缝。
- * 全部用 Graphics 画，不加载素材文件。
+ * 全部用 Graphics 画，不加载素材文件（理由见地形 spec 第 3.1 节）。
+ *
+ * 伪 2.5D 的三条规矩：
+ *   1. 位置一律经 screenY()，纵向压缩 Y_SCALE
+ *   2. 有体积的东西画成「底部椭圆阴影 + 竖立矩形」，origin 取 (0.5, 1)，
+ *      这样锚点就是它站在地面上的那个点
+ *   3. 深度按世界 y 排，y 大的画在上层
  */
 
 /** 与 Backdrop.ts 同一套确定式伪随机，苔痕碎石每次打开长得一样 */
@@ -15,157 +22,137 @@ function makeRng(seed: number): () => number {
   }
 }
 
-const GRASS_TOP = 0x4b7a3c
-const SOIL = 0x6b4f34
-const SOIL_DARK = 0x4a3524
-const WOOD = 0x7a5a37
-const WOOD_DARK = 0x543c24
-// 台阶石材刻意调暖，跟中景那层冷灰的断墙残塔拉开层次，
-// 否则站在古迹段分不清哪块能踩、哪块是背景。
+const BAMBOO = 0x4f7a3a
+const BAMBOO_DARK = 0x35552a
+const LEAF = 0x6fa04a
+const STREAM = 0x4f8ba3
+const STREAM_LIGHT = 0xbfe3ef
 const STONE = 0x7c7669
 const STONE_DARK = 0x554f45
 const MOSS = 0x4f6b3a
-const STREAM = 0x4f8ba3
+const SHADOW = 0x000000
 
-/** 土台：草沿 + 土壁 + 几缕垂草 */
-function dirtLedge(g: Phaser.GameObjects.Graphics, pl: Platform, rng: () => number): void {
-  g.fillStyle(SOIL, 1)
-  g.fillRect(pl.x, pl.y, pl.w, pl.h)
-  g.fillStyle(SOIL_DARK, 1)
-  g.fillRect(pl.x, pl.y + pl.h - 5, pl.w, 5)
-  // 草沿压在台面顶上，比台子略宽一点，看起来是长出来的
-  g.fillStyle(GRASS_TOP, 1)
-  g.fillRect(pl.x - 2, pl.y - 3, pl.w + 4, 6)
-  // 垂草：从台沿往下挂
-  g.fillStyle(GRASS_TOP, 0.85)
-  for (let x = pl.x + 4; x < pl.x + pl.w - 4; x += 11 + rng() * 16) {
-    const h = 5 + rng() * 11
-    g.fillTriangle(x, pl.y + 2, x + 3, pl.y + 2, x + (rng() - 0.5) * 5, pl.y + 2 + h)
+/**
+ * 障碍的几何中心。**分环必须按中心算，不能按 o.x/o.y**——
+ * 矩形的 x/y 是左上角，溪水那块 (300,620) 的左上角落在外环（距中心 1071），
+ * 中心 (450,640) 才在中环（936），按左上角查会把溪水画成断墙。
+ */
+function centerOf(o: Obstacle): { x: number; y: number } {
+  if (o.shape === 'circle') return { x: o.x, y: o.y }
+  return { x: o.x + o.w / 2, y: o.y + o.h / 2 }
+}
+
+/** 障碍的视觉高度，按所在环查表。溪水贴地，没有体积 */
+function heightOf(o: Obstacle): number {
+  const c = centerOf(o)
+  switch (ringAt(c.x, c.y)) {
+    case 'bamboo': return 60
+    case 'creek': return 0
+    case 'ruins': return 80
   }
 }
 
-/** 木栈：横向木板 + 两根支撑柱 */
-function woodDeck(g: Phaser.GameObjects.Graphics, pl: Platform, groundY: number): void {
-  // 支撑柱先画，会被板压住上端
-  g.fillStyle(WOOD_DARK, 1)
-  for (const px of [pl.x + 16, pl.x + pl.w - 26]) {
-    g.fillRect(px, pl.y + pl.h, 10, groundY - pl.y - pl.h)
+/** 竹丛：地面阴影 + 几根竹杆 + 叶簇 */
+function bambooClump(
+  g: Phaser.GameObjects.Graphics, x: number, y: number, r: number,
+  h: number, rng: () => number,
+): void {
+  g.fillStyle(SHADOW, 0.28)
+  g.fillEllipse(x, screenY(y), r * 2, r * 2 * Y_SCALE)
+  const stalks = 4 + Math.floor(rng() * 3)
+  for (let i = 0; i < stalks; i++) {
+    const bx = x + (rng() - 0.5) * r * 1.4
+    const by = screenY(y + (rng() - 0.5) * r * 1.2)
+    const sh = h * (0.7 + rng() * 0.5)
+    g.fillStyle(i % 2 === 0 ? BAMBOO : BAMBOO_DARK, 1)
+    g.fillRect(bx - 2, by - sh, 4, sh)
+    g.fillStyle(LEAF, 0.9)
+    g.fillTriangle(bx, by - sh, bx - 12, by - sh + 10, bx + 2, by - sh + 14)
+    g.fillTriangle(bx, by - sh + 4, bx + 12, by - sh + 14, bx - 2, by - sh + 18)
   }
-  // 斜撑
-  g.fillStyle(WOOD_DARK, 0.75)
-  g.fillTriangle(
-    pl.x + 20, pl.y + pl.h,
-    pl.x + 26, pl.y + pl.h,
-    pl.x + 62, groundY,
-  )
-  g.fillTriangle(
-    pl.x + pl.w - 22, pl.y + pl.h,
-    pl.x + pl.w - 16, pl.y + pl.h,
-    pl.x + pl.w - 58, groundY,
-  )
-
-  g.fillStyle(WOOD, 1)
-  g.fillRect(pl.x, pl.y, pl.w, pl.h)
-  // 板缝
-  g.fillStyle(WOOD_DARK, 1)
-  for (let x = pl.x + 22; x < pl.x + pl.w; x += 22) g.fillRect(x, pl.y, 2, pl.h)
-  g.fillRect(pl.x, pl.y + pl.h - 3, pl.w, 3)
-  // 台面高光，木板朝上的那一面
-  g.fillStyle(0x9a7448, 1)
-  g.fillRect(pl.x, pl.y, pl.w, 3)
 }
 
-/** 石阶：砖缝 + 苔痕 */
-function stoneStep(g: Phaser.GameObjects.Graphics, pl: Platform, rng: () => number): void {
+/** 溪水：贴地的一片水面 + 几道波光，不挡视线所以不画高度 */
+function creekWater(
+  g: Phaser.GameObjects.Graphics, o: Extract<Obstacle, { shape: 'rect' }>,
+  rng: () => number,
+): void {
+  g.fillStyle(STREAM, 0.75)
+  g.fillRect(o.x, screenY(o.y), o.w, o.h * Y_SCALE)
+  g.fillStyle(STREAM_LIGHT, 0.5)
+  const ripples = Math.max(6, Math.floor(o.w / 14))
+  for (let i = 0; i < ripples; i++) {
+    g.fillRect(o.x + rng() * o.w, screenY(o.y + rng() * o.h), 6 + rng() * 16, 1)
+  }
+}
+
+/** 断墙 / 村口角块：地面阴影 + 竖立墙体 + 砖缝 + 苔痕 */
+function stoneWall(
+  g: Phaser.GameObjects.Graphics, o: Extract<Obstacle, { shape: 'rect' }>,
+  h: number, rng: () => number,
+): void {
+  const top = screenY(o.y)
+  const bottom = screenY(o.y + o.h)
+  g.fillStyle(SHADOW, 0.3)
+  g.fillRect(o.x, top, o.w, Math.max(2, bottom - top))
+  // 墙体：从底边往上立起 h
   g.fillStyle(STONE, 1)
-  g.fillRect(pl.x, pl.y, pl.w, pl.h)
+  g.fillRect(o.x, bottom - h, o.w, h)
   g.fillStyle(STONE_DARK, 1)
-  g.fillRect(pl.x, pl.y + pl.h - 4, pl.w, 4)
-  // 砖缝：错缝排布
+  g.fillRect(o.x, bottom - h, o.w, 4)
   g.lineStyle(1, STONE_DARK, 0.9)
   const brick = 34
-  for (let x = pl.x; x < pl.x + pl.w; x += brick) {
-    g.lineBetween(x, pl.y, x, pl.y + pl.h * 0.55)
+  for (let bx = o.x; bx < o.x + o.w; bx += brick) {
+    g.lineBetween(bx, bottom - h, bx, bottom)
   }
-  for (let x = pl.x + brick / 2; x < pl.x + pl.w; x += brick) {
-    g.lineBetween(x, pl.y + pl.h * 0.55, x, pl.y + pl.h)
+  for (let by = bottom - h + 16; by < bottom; by += 18) {
+    g.lineBetween(o.x, by, o.x + o.w, by)
   }
-  g.lineBetween(pl.x, pl.y + pl.h * 0.55, pl.x + pl.w, pl.y + pl.h * 0.55)
-  // 苔痕
-  for (let i = 0; i < Math.max(2, Math.floor(pl.w / 60)); i++) {
-    const mx = pl.x + rng() * (pl.w - 24)
-    g.fillStyle(MOSS, 0.45 + rng() * 0.3)
-    g.fillRect(mx, pl.y, 12 + rng() * 16, 3)
-  }
-  g.fillStyle(0x9a937f, 1)
-  g.fillRect(pl.x, pl.y, pl.w, 2)
-}
-
-/** 主地面：草皮 + 土层 + 碎石，溪谷段在草皮上加一道浅溪 */
-function drawGround(g: Phaser.GameObjects.Graphics, pl: Platform, rng: () => number): void {
-  g.fillStyle(SOIL, 1)
-  g.fillRect(pl.x, pl.y, pl.w, pl.h)
-  g.fillStyle(SOIL_DARK, 1)
-  g.fillRect(pl.x, pl.y + 26, pl.w, pl.h - 26)
-  g.fillStyle(GRASS_TOP, 1)
-  g.fillRect(pl.x, pl.y, pl.w, 8)
-  g.fillStyle(0x5d8f49, 1)
-  g.fillRect(pl.x, pl.y, pl.w, 3)
-
-  // 土层里的碎石
-  for (let x = pl.x; x < pl.x + pl.w; x += 26 + rng() * 40) {
-    g.fillStyle(0x574029, 1)
-    g.fillCircle(x, pl.y + 14 + rng() * 46, 2 + rng() * 4)
-  }
-
-  // 溪谷段：贴着草皮画一道浅溪，读作「趟水走」，不影响碰撞
-  const creek = TERRAIN_BANDS.find((b) => b.terrain === 'creek')!
-  const from = Math.max(pl.x, creek.from)
-  const to = Math.min(pl.x + pl.w, creek.to)
-  if (to > from) {
-    g.fillStyle(STREAM, 0.55)
-    g.fillRect(from, pl.y, to - from, 7)
-    g.fillStyle(0xbfe3ef, 0.5)
-    for (let i = 0; i < 90; i++) {
-      const wx = from + rng() * (to - from)
-      g.fillRect(wx, pl.y + 1 + rng() * 4, 8 + rng() * 22, 1)
-    }
+  for (let i = 0; i < Math.max(2, Math.floor(o.w / 60)); i++) {
+    g.fillStyle(MOSS, 0.4 + rng() * 0.3)
+    g.fillRect(o.x + rng() * Math.max(1, o.w - 20), bottom - h + rng() * h, 10 + rng() * 14, 3)
   }
 }
 
 /**
- * 平台按所在地貌段挑材质：竹林坡是土台、溪谷是木栈、古迹是石阶。
- * 段的归属由 x 落在哪个区间决定，不在 MapDef 里加字段——
+ * 障碍按所在环挑材质：内环竹丛、中环溪水、外环断墙。
+ * 归属由 ringAt 查表决定，**不在 MapDef 里加字段**——
  * 地貌是纯渲染概念，不该污染服务器也在用的碰撞数据。
+ * 中心村的四个角块落在内环，但它们是石砌的，走断墙那套画法。
  */
-export function drawPlatforms(scene: Phaser.Scene, map: MapDef): void {
-  const g = scene.add.graphics().setDepth(-10)
+export function drawObstacles(scene: Phaser.Scene, map: MapDef): void {
+  const g = scene.add.graphics()
   const rng = makeRng(4093)
-  const ground = map.platforms[0]
-
-  drawGround(g, ground, rng)
-
-  for (const pl of map.platforms.slice(1)) {
-    switch (terrainAt(pl.x)) {
-      case 'bamboo':
-        dirtLedge(g, pl, rng)
-        break
-      case 'creek':
-        woodDeck(g, pl, ground.y)
-        break
-      case 'ruins':
-        stoneStep(g, pl, rng)
-        break
+  // 按世界 y 排序，让靠后的障碍压住靠前的
+  const sorted = [...map.obstacles].sort((a, b) => a.y - b.y)
+  for (const o of sorted) {
+    const h = heightOf(o)
+    if (o.shape === 'circle') {
+      bambooClump(g, o.x, o.y, o.r, h || 60, rng)
+      continue
     }
+    // 近正方的小矩形是中心村角块，石砌；其余按环走水或墙
+    const village = Math.abs(o.w - o.h) < 8 && o.w < 140
+    if (h === 0 && !village) creekWater(g, o, rng)
+    else stoneWall(g, o, h || 80, rng)
   }
+  // 一整块 Graphics 只能有一个深度，所以障碍统一压在实体之下，
+  // 前后关系靠各自的地面阴影表达。2400x2400 的图上障碍稀疏，够用。
+  g.setDepth(depthOf(0) - 1)
 }
 
+/** 竖立的身体。origin (0.5, 1)：锚点是它站在地面上的那个点 */
 export function makeBody(
   scene: Phaser.Scene, w: number, h: number, tint: number,
 ): Phaser.GameObjects.Rectangle {
   const r = scene.add.rectangle(0, 0, w, h, tint)
-  r.setOrigin(0, 0)
+  r.setOrigin(0.5, 1)
   return r
+}
+
+/** 脚下的椭圆阴影。有了它才看得出实体站在哪一格地面上 */
+export function makeShadow(scene: Phaser.Scene, r: number): Phaser.GameObjects.Ellipse {
+  return scene.add.ellipse(0, 0, r * 2, r * 2 * Y_SCALE, 0x000000, 0.32)
 }
 
 export function makeLabel(scene: Phaser.Scene, text: string): Phaser.GameObjects.Text {
@@ -180,13 +167,14 @@ export function makeHpBar(scene: Phaser.Scene, w: number): Phaser.GameObjects.Gr
   return g
 }
 
+/** x 是**中心**（身体 origin 是 0.5），不是左边缘 */
 export function drawHpBar(
   g: Phaser.GameObjects.Graphics, x: number, y: number, ratio: number,
 ): void {
   const w = g.getData('w') as number
   g.clear()
   g.fillStyle(0x000000, 0.55)
-  g.fillRect(x, y, w, 4)
+  g.fillRect(x - w / 2, y, w, 4)
   g.fillStyle(ratio > 0.3 ? 0x5ad46a : 0xe05252, 1)
-  g.fillRect(x, y, w * Math.max(0, Math.min(1, ratio)), 4)
+  g.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, ratio)), 4)
 }
