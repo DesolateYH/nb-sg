@@ -11,6 +11,11 @@
 [`docs/superpowers/reference/qq-sanguo-official-data.md`](docs/superpowers/reference/qq-sanguo-official-data.md)
 ——**那份文档是本仓库数值的唯一出处，改数值前先读它**。
 
+另有一份《QQ三国》玩法知识库挂在 `docs/kb-qqsg/`（git submodule，私有仓库
+`DesolateYH/kb-qqsg`）：术语、系统机制、物价、高阶技能、更新公告等，是 AI
+整理的二手资料，**只作理解玩法与设计参考用，不作数值出处**。
+克隆本仓库后跑 `git submodule update --init` 才会有内容。
+
 但**操作方式不是原作的横版**。
 横版那一版停在 `2a6c30c`，转向的设计与理由（含代价）见
 `docs/superpowers/specs/2026-08-20-topdown-moba-pivot-design.md`，
@@ -95,7 +100,8 @@ node scripts/verify-deploy.mjs http://120.48.178.102/sg/
 | 停手 | `S` |
 | 金创药 | `D` |
 | 拾取 | `C` |
-| 背包 | `F2` |
+| 菜单 | `Tab` —— 人物 / 背包 / 技能三页，Esc 或再按 Tab 收起 |
+| 背包 | `F2` —— 直接开到菜单的背包页；点消耗品即使用 |
 | 聊天 | Enter 发送，Esc 取消 |
 
 `D` / `C` / `F2` 照搬《QQ三国》原作，其余按 LoL 的习惯。
@@ -127,6 +133,42 @@ node scripts/verify-deploy.mjs http://120.48.178.102/sg/
 - **箭阵的「召唤其他阵法会让该阵法消失」是官方规则**，所以一人同时只有一座。
   对照唤灵的阵法文本没有这条，是游侠特有的。
 - 血量 / 攻击力 / 移速**全部是 demo 自创的平衡值**——官方从不公布各职业的初始属性点。
+  这批数现在以**四条属性**的形式存在，见下一节。
+
+## 四条属性与菜单
+
+按 `Tab` 出菜单，三页：人物 / 背包 / 技能。人物页上是四条属性——
+**武力 / 智力 / 体质 / 敏捷**，各自派生出一件看得见的事：
+
+```
+物理伤害基数 = 武力            法术伤害基数 = 智力
+生命上限     = 40 + 体质 × 5
+攻速间隔     = (75 − 敏捷 × 5) / 100
+移速         = 职业常数（四条属性都不驱动它）
+```
+
+三件值得一提的事：
+
+- **"照搬 QQ三国 的属性设定"这件事只能照搬形态，不能照搬数值。** 官方
+  《人物属性》页只写了一条规则（"初始属性由系统根据职业特色固定分配……
+  玩家不能进行相关操作"），**没有任何点数表**。有官方依据的属性名只有
+  `武力` 与 `智力`（从技能文本"衰弱（武力智力 −5）"反推），`体质` 与 `敏捷`
+  是 demo 自创的。所以六职业的属性向量**全部从转向前的
+  maxHp / atk / attackCd 反解**，六个职业刚好全部落在整数上，
+  由 `tests/attrs.test.ts` 拿那 18 个数当黄金值钉住——**这次改动数值零变化**。
+- **移速不吃敏捷，因为一条属性给不出两个互相冲突的序**：唤灵与阴阳士移速
+  相同（200）但攻速差一档，游侠移速比唤灵高、攻速反而慢两档。所以敏捷只
+  驱动攻速，移速留在 `CLASSES` 当职业常数。
+- **属性不进协议。** `attrsOf(cls, level)` 是纯函数，`level` 已经在
+  `PlayerNet` 里，两端各自算必然同值——和"路径不进协议"是同一个论证。
+  `SelfNet` / `PlayerNet` / `ClientMsg` 一个字段都没加。
+
+伤害吃哪条属性由 `AttackSpec.dmgType` 决定，**挂在招式上而不是职业上**：
+箭阵射的是箭所以物理，铃鸣是法铃音波所以法术。非主属性恒为 0，
+所以标错 `dmgType` 的后果是 0 伤害而不是数值偏差，一眼就能看出来。
+
+设计与推导过程见
+[`docs/superpowers/specs/2026-08-21-character-menu-attributes-design.md`](docs/superpowers/specs/2026-08-21-character-menu-attributes-design.md)。
 
 ## 美术
 
@@ -159,6 +201,10 @@ node scripts/verify-deploy.mjs http://120.48.178.102/sg/
 己方单体再生 / 群体瞬回），全部集中在 `shared/classes.ts` 的 `AttackSpec`，
 服务端 `combatResolve` 与客户端 `Effects` 从同一份 spec 现算，不写死数值。
 
+角色数值集中在 `shared/attrs.ts` 的四条属性里，生命上限 / 伤害基数 / 攻速
+全部是它的派生量，`CLASSES` 里已经**没有** maxHp / atk / attackCd 这三个字段了。
+`attrsOf(cls, level)` 是纯函数，所以**属性和路径一样不进协议**。
+
 `shared/sim.ts` 与 `shared/pathfind.ts` 是整个设计的支点，两者都不引用任何
 环境 API。寻路是**整数网格 A***——代价 10/14、启发式、邻居遍历顺序、开表打破
 平手全部整数化，没有任何浮点比较参与选路，所以服务端与客户端从同一组起终点
@@ -178,7 +224,12 @@ npm test         # Vitest：模拟层单测 + 寻路确定性 + 地图硬约束 
 npm run typecheck
 ```
 
-三条值得单独一提的测试：
+四条值得单独一提的测试：
+
+- `tests/attrs.test.ts` —— 六职业 1 级的派生结果必须逐条等于转向四属性**之前**
+  那 18 个平衡常数（120/12/0.35 那一批，硬编码在测试里当黄金值），逐级成长也
+  必须复现原来的 `+20 血 / +3 攻`。这是「引入属性系统但数值零变化」的可执行凭证。
+
 
 - `tests/sim.pathfind.test.ts` —— 200 组随机起终点，两次独立调用 A* 的输出数组
   必须严格深相等。这是「路径不用进协议」这个决定的可执行凭证。
@@ -227,6 +278,7 @@ npx tsx scripts/smoke-reconnect.mjs  # 掉线后带 token 重连恢复角色
 
 ```bash
 npx tsx scripts/shot.mjs --lineup --hud off      # 六个职业站一排比武器
+npx tsx scripts/shot.mjs --menu char             # Tab 菜单的人物页（bag / skill 同理）
 npx tsx scripts/shot.mjs --mobs-near             # 三种怪各拉一只到身边
 npx tsx scripts/shot.mjs --cls youxia --skill    # 走真实输入路径放一次技能
 ```
