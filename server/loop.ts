@@ -1,4 +1,4 @@
-import { CLASSES, attackRangeOf, castTimeOf } from '../shared/classes'
+import { CLASSES, attackCdFor, attackRangeOf, castTimeOf } from '../shared/classes'
 import {
   MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, MOB_R, SIM_DT, SUBSTEPS_PER_TICK,
   TICK_DT, TICK_RATE, expToNext,
@@ -57,12 +57,15 @@ function applyInputs(room: Room): void {
     const c = room.clients.get(id)
     if (!c) continue
     const cfg = CLASSES[p.cls]
-    // ctx 每 tick 建一次，targetPos 在子步循环里刷新
+    // ctx 每 tick 建一次，targetPos 在子步循环里刷新。
+    // attackCd 取自 level，而 level 可能在本 tick 内因升级变化——现在无所谓，
+    // 因为 ATTRS_GROWTH 的敏捷成长是 0，攻速与等级无关（tests/attrs.test.ts 钉着）。
+    // 哪天给敏捷开了成长，这一行要挪进下面的子步循环。
     const ctx: StepCtx = {
       dt: SIM_DT,
       map: room.map,
       speed: cfg.speed,
-      attackCd: cfg.attackCd,
+      attackCd: attackCdFor(p.cls, p.level),
       skillCd: cfg.skillCd,
       castTime: castTimeOf(p.cls),
       attackRange: attackRangeOf(p.cls),

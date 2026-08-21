@@ -1,6 +1,6 @@
-import { CLASSES, damageOf, type AttackSpec } from '../shared/classes'
+import { CLASSES, damageOf, maxHpFor, powerFor, type AttackSpec } from '../shared/classes'
 import {
-  DROP_TTL_S, KNOCKBACK_STUN_S, LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN,
+  DROP_TTL_S, KNOCKBACK_STUN_S,
   MOB_R, MOB_RESPAWN_S, PLAYER_R, PLAYER_RESPAWN_S,
   SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
 } from '../shared/constants'
@@ -30,8 +30,9 @@ export function grantExp(room: Room, playerId: string, amount: number): void {
   while (p.exp >= expToNext(p.level)) {
     p.exp -= expToNext(p.level)
     p.level += 1
-    p.maxHp += LEVELUP_HP_GAIN
-    p.atk += LEVELUP_ATK_GAIN
+    // 属性提升不在这里写死：新等级的四条属性由 ATTRS_GROWTH 决定，
+    // 生命上限跟着体质走，伤害基数出招时现算，所以这里只需要重算 maxHp
+    p.maxHp = maxHpFor(p.cls, p.level)
     p.hp = p.maxHp
     room.events.push({ type: 'levelup', playerId: p.id, level: p.level })
   }
@@ -81,13 +82,13 @@ function applyTargeted(
   if (!m || m.dead) return
   if (!inRange(p.x, p.y, PLAYER_R, m.x, m.y, MOB_R, spec.range)) return
   if (spec.stun) m.stun = spec.stun
-  hurtMob(room, m, damageOf(p.atk, spec.dmgMul), p.id)
+  hurtMob(room, m, damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul), p.id)
 }
 
 function applySelfAoe(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'self_aoe' }>,
 ): void {
-  const dmg = damageOf(p.atk, spec.dmgMul)
+  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul)
   for (const m of room.mobs.values()) {
     if (m.dead) continue
     if (!circlesOverlap(p.x, p.y, spec.radius, m.x, m.y, MOB_R)) continue
@@ -125,7 +126,7 @@ function spawnProjectile(
     vx: (dx / d) * spec.speed,
     vy: (dy / d) * spec.speed,
     radius: spec.radius,
-    damage: damageOf(p.atk, spec.dmgMul),
+    damage: damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul),
     slowSec: spec.slow ?? 0,
     traveled: 0,
     maxRange: spec.maxRange,
@@ -155,7 +156,7 @@ function applyGroundAoe(
   lx = Math.max(0, Math.min(room.map.width, lx))
   ly = Math.max(0, Math.min(room.map.height, ly))
 
-  const dmg = damageOf(p.atk, spec.dmgMul)
+  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul)
   for (const m of room.mobs.values()) {
     if (m.dead) continue
     if (!circlesOverlap(lx, ly, spec.radius, m.x, m.y, MOB_R)) continue
@@ -193,7 +194,7 @@ function applyLineAoe(
     const dy = ty - p.y
     if (Math.hypot(dx, dy) > 0.001) facing = Math.atan2(dy, dx)
   }
-  const dmg = damageOf(p.atk, spec.dmgMul)
+  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul)
   for (const m of room.mobs.values()) {
     if (m.dead) continue
     if (!inLine(p.x, p.y, facing, spec.range, spec.width, m.x, m.y, MOB_R)) continue
@@ -286,7 +287,7 @@ function placeArrowField(
     x: Math.max(0, Math.min(room.map.width, lx)),
     y: Math.max(0, Math.min(room.map.height, ly)),
     radius: spec.radius,
-    damage: damageOf(p.atk, spec.dmgMul),
+    damage: damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul),
     // 放下就先射一箭，不然玩家要等一个 interval 才看到反应
     cd: 0,
     cdMax: spec.interval,
