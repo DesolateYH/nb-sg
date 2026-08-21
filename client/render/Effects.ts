@@ -460,13 +460,83 @@ export function playProjectileBurst(
   sparks(scene, x, sy, 6, 22, color, { size: 2.5, duration: 240 })
 }
 
-/** 受击闪白。颜色由调用方给回，避免连续两次受击把白色当成底色存下来 */
-export function flashHit(
-  scene: Phaser.Scene, body: Phaser.GameObjects.Rectangle, baseColor: number,
+
+/**
+ * 命中火花：从命中点炸开一圈短线 + 一个扩散的白环。
+ *
+ * 为什么值得加：原来打中只有「目标闪一下白 + 飘个数字」，**命中点本身什么都
+ * 没发生**，所以打击感全靠飘字撑，读起来像在结算表格而不是在打架。
+ *
+ * 几何绕原点画好再整体缩放，这样 tween 一个 scale 就能做出扩散，
+ * 不用每帧重画。
+ */
+export function playHitSpark(
+  scene: Phaser.Scene, x: number, y: number, color: number, heavy: boolean,
 ): void {
-  body.setFillStyle(0xffffff)
-  scene.time.delayedCall(70, () => {
-    if (body.active) body.setFillStyle(baseColor)
+  const sy = screenY(y)
+  const g = scene.add.graphics().setPosition(x, sy).setDepth(depthOf(y) + 2)
+  const n = heavy ? 9 : 6
+  const len = heavy ? 15 : 10
+  g.lineStyle(heavy ? 3 : 2, color, 0.95)
+  for (let i = 0; i < n; i++) {
+    // 起始角带一点偏移，每次火花的朝向不同，连打时不会看出是同一张图
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.5
+    const r0 = heavy ? 5 : 3
+    // 纵向压 Y_SCALE：火花是贴在地面那个平面上炸开的
+    g.lineBetween(
+      Math.cos(a) * r0, Math.sin(a) * r0 * Y_SCALE,
+      Math.cos(a) * len, Math.sin(a) * len * Y_SCALE,
+    )
+  }
+  g.lineStyle(2, 0xffffff, 0.9)
+  g.strokeEllipse(0, 0, len * 1.1, len * 1.1 * Y_SCALE)
+  scene.tweens.add({
+    targets: g,
+    scale: heavy ? 2.4 : 1.8,
+    alpha: 0,
+    duration: heavy ? 260 : 190,
+    ease: 'Cubic.easeOut',
+    onComplete: () => g.destroy(),
+  })
+}
+
+/**
+ * 飘的伤害数字。
+ *
+ * 关键是**起手那一下的缩放冲击**：原来只是线性上飘再淡出，读起来软绵绵。
+ * 现在是 1.7 倍瞬间弹出、80ms 收回 1 倍，再抛物线上抛落下。
+ * 伤害越高字越大，一眼能分出「刮了一下」和「打实了」。
+ */
+export function popDamage(
+  scene: Phaser.Scene, x: number, y: number, amount: number,
+  color: string, heavy: boolean,
+): void {
+  const sy = screenY(y) - 44
+  // 往两侧随机撒开：连击时数字叠在一条竖线上会互相盖住，看不清打了几下
+  const drift = (Math.random() - 0.5) * 34
+  const size = heavy ? 21 : Math.min(19, 13 + Math.floor(amount / 12))
+  const t = scene.add
+    .text(x, sy, `${amount}`, {
+      fontSize: `${size}px`, color,
+      // 描边按字号缩放：13px 的字配 3px 描边会被描边吃掉，看着是一团黑
+      stroke: '#1a1a1a', strokeThickness: size >= 18 ? 3 : 2,
+      fontStyle: heavy ? 'bold' : 'normal',
+    })
+    .setOrigin(0.5, 1)
+    .setDepth(1000000)
+    .setScale(1.7)
+  scene.tweens.add({ targets: t, scale: 1, duration: 80, ease: 'Back.easeOut' })
+  scene.tweens.add({
+    targets: t,
+    x: x + drift,
+    y: sy - 26,
+    duration: 320, ease: 'Sine.easeOut',
+    onComplete: () => {
+      scene.tweens.add({
+        targets: t, y: sy - 8, alpha: 0, duration: 340, ease: 'Sine.easeIn',
+        onComplete: () => t.destroy(),
+      })
+    },
   })
 }
 

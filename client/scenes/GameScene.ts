@@ -28,8 +28,8 @@ import {
 import { depthOf, screenY, Y_SCALE } from '../render/project'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
-  drawCastTelegraphs, flashHit, playCastEffect, playDeathPuff, playFootDust,
-  playProjectileBurst,
+  drawCastTelegraphs, playCastEffect, playDeathPuff, playFootDust,
+  playHitSpark, playProjectileBurst, popDamage,
   projColor, spawnProjectileTrail, type CasterPose,
 } from '../render/Effects'
 import { Hud } from '../ui/Hud'
@@ -254,8 +254,15 @@ export class GameScene extends Phaser.Scene {
       return
     }
     if (ev.type === 'damage') {
-      this.floatText(ev.x, ev.y, `-${ev.amount}`, ev.targetKind === 'player' ? '#ff7a7a' : '#ffe27a')
+      const onMe = ev.targetKind === 'player' && ev.targetId === this.myId
+      // 「打实了」的门槛按等级无关的绝对值定：25 以上算重击。
+      // 低级普攻十几点，技能几十点，这条线正好把两者分开。
+      const heavy = ev.amount >= 25
+      popDamage(this, ev.x, ev.y, ev.amount, onMe ? '#ff6b6b' : '#ffe27a', heavy)
+      playHitSpark(this, ev.x, ev.y, onMe ? 0xff6b6b : 0xfff0b0, heavy)
       this.flashTarget(ev.targetKind, ev.targetId)
+      // 屏幕震动**只在自己被打时**触发。每次打中怪都震会立刻晕
+      if (onMe) this.cameras.main.shake(heavy ? 150 : 90, heavy ? 0.006 : 0.003)
     }
     if (ev.type === 'heal' && ev.amount > 0) {
       this.floatText(ev.x, ev.y, `+${ev.amount}`, '#7bf5a8')
