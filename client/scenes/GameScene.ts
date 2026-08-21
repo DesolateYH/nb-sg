@@ -5,7 +5,7 @@ import {
   PLAYER_H, PLAYER_W, SIM_DT,
 } from '../../shared/constants'
 import { itemName } from '../../shared/items'
-import { BAJUN_EAST, pathTo } from '../../shared/map'
+import { BAJUN_EAST, pathTo, type MapDef } from '../../shared/map'
 import { MOBS } from '../../shared/mobs'
 import type {
   DropNet, FieldNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
@@ -157,9 +157,7 @@ export class GameScene extends Phaser.Scene {
     const map = BAJUN_EAST
     // 摄像机活在投影空间：纵向被压过 Y_SCALE，边界要跟着压
     this.cameras.main.setBounds(0, 0, map.width, map.height * Y_SCALE)
-    drawBackdrop(this, map)
-    drawGroundDetail(this, map)
-    drawScenery(this, map)   // 障碍与道具合成一趟按 y 排序画
+    this.bakeStatic(map)
 
     this.fxTelegraph = this.add.graphics().setDepth(-5)
     this.fxCursor = this.add.graphics().setDepth(-4)
@@ -646,6 +644,37 @@ export class GameScene extends Phaser.Scene {
       return
     }
     this.conn.send({ t: 'useItem', slot })
+  }
+
+  /**
+   * 把三层静态内容（底色 / 地被物 / 障碍与道具）**烤进一张 RenderTexture**。
+   *
+   * 为什么必须烤：这三层都是 create() 里画一次、之后永不变化的 Graphics，
+   * 但 Phaser 每帧都会重走它们的绘制指令表。地被物那一层单独就有上万条指令
+   * （4xx 个簇 × 每簇 6~16 件 + 上千个路印），实测同屏只有一个玩家、八只怪时
+   * 帧率就掉到 52~56。烤成一张贴图之后每帧只剩一次贴图绘制。
+   *
+   * 能一起烤是因为**这三层的深度都在所有实体之下**（drawScenery 用的是
+   * depthOf(0) - 1）。房子不会遮住站在它后面的角色，这是既有的取舍
+   * （见 drawScenery 的注释：前后关系靠各自的地面阴影表达），烤贴图不改变它。
+   *
+   * 尺寸 2400 × 1440（世界宽 × 世界高 × Y_SCALE），约 13MB 显存，可以接受。
+   * screenY(0) === 0，所以贴图左上角就是 (0, 0)，和 Graphics 的坐标 1:1 对齐。
+   */
+  private bakeStatic(map: MapDef): void {
+    const layers = [
+      drawBackdrop(this, map),
+      drawGroundDetail(this, map),
+      drawScenery(this, map),
+    ]
+    const rt = this.add
+      .renderTexture(0, 0, map.width, map.height * Y_SCALE)
+      .setOrigin(0, 0)
+      .setDepth(-100000)
+    for (const g of layers) {
+      rt.draw(g)
+      g.destroy()
+    }
   }
 
   private renderSelf(delta: number): void {

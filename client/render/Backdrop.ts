@@ -36,7 +36,7 @@ function toScreen(pts: { x: number; y: number }[]): Phaser.Math.Vector2[] {
  * 地带边界是不规则的，自己画椭圆会和 ringAt 的判定错开，
  * 走到「看着还是竹林、地被物却已经按溪谷撒」的地方。
  */
-export function drawBackdrop(scene: Phaser.Scene, map: MapDef): void {
+export function drawBackdrop(scene: Phaser.Scene, map: MapDef): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics().setDepth(-100000)
 
   // 从外到内叠三层：外环铺满整图，中环、内环各盖一个不规则多边形上去
@@ -68,4 +68,5 @@ export function drawBackdrop(scene: Phaser.Scene, map: MapDef): void {
   // 交界处的过渡不在这一层做。ground.ts 已经用「采样点与偏移点分属两环」
   // 的判据把色界咬成犬牙，比这里沿边界撒一圈碎料细得多。
   // 同一件事留一处实现就够。
+  return g
 }

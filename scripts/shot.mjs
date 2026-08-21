@@ -318,6 +318,9 @@ const state = await evaluate(`
     return JSON.stringify({
       objs: s.children.list.length,
       scroll: [Math.round(s.cameras.main.scrollX), Math.round(s.cameras.main.scrollY)],
+      // 帧率。无头 Chromium 的绝对值不能当线上性能看，但**同一台机器改动前后
+      // 对比**是有意义的，够用来判断一次优化到底有没有用
+      fps: Math.round(window.__game.loop.actualFps),
     });
   })()
 `)

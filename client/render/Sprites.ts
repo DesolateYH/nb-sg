@@ -518,7 +518,7 @@ function propItems(
  * 排序键取「站在地面上那条线」（矩形是 y+h，圆是 y+r），不是 y：
  * 按 y 排会让一间进深大的屋子排到它前面的东西之后去。
  */
-export function drawScenery(scene: Phaser.Scene, map: MapDef): void {
+export function drawScenery(scene: Phaser.Scene, map: MapDef): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics()
   const items = [
     ...obstacleItems(g, map, makeRng(4093)),
@@ -528,6 +528,7 @@ export function drawScenery(scene: Phaser.Scene, map: MapDef): void {
   // 一整块 Graphics 只能有一个深度，所以场景统一压在实体之下，
   // 前后关系靠各自的地面阴影表达。
   g.setDepth(depthOf(0) - 1)
+  return g
 }
 
 /** 竖立的身体。origin (0.5, 1)：锚点是它站在地面上的那个点 */
