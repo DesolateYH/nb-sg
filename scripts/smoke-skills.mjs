@@ -2,7 +2,7 @@
 // 直接操作 room 里的玩家状态来摆位（相当于「走到怪旁边」），出招走完整的输入链路。
 import { startServer } from '../server/index.ts'
 import WebSocket from 'ws'
-import { CLASSES } from '../shared/classes.ts'
+import { CLASSES, powerFor } from '../shared/classes.ts'
 import { MOBS } from '../shared/mobs.ts'
 
 const h = await startServer(0, ':memory:')
@@ -85,7 +85,7 @@ send(js, { type: 'attackTarget', id: 'm1' })
 await idle(js, 8)
 let m1 = room.mobs.get('m1')
 check('剑侍 横剑击 命中', m1.hp < m1.maxHp,
-  `伤害 ${m1.maxHp - m1.hp}（atk ${CLASSES.jianshi.atk} × 1.0，多次命中）`)
+  `伤害 ${m1.maxHp - m1.hp}（atk ${powerFor('jianshi', 1, 'phys')} × 1.0，多次命中）`)
 
 await neutral(js)
 resetMob('m1')
@@ -95,7 +95,7 @@ send(js, { type: 'cast' })
 await idle(js, 4)
 m1 = room.mobs.get('m1')
 const jsSpec = CLASSES.jianshi.skill
-check('剑侍 剑荡八荒 范围伤害', m1.hp === m1.maxHp - Math.round(CLASSES.jianshi.atk * jsSpec.dmgMul),
+check('剑侍 剑荡八荒 范围伤害', m1.hp === m1.maxHp - Math.round(powerFor('jianshi', 1, 'phys') * jsSpec.dmgMul),
   `${m1.maxHp} → ${m1.hp}（倍率 ${jsSpec.dmgMul}）`)
 check('剑侍 剑荡八荒 把怪推开', m1.x > xBefore + 5,
   `x ${xBefore.toFixed(0)} → ${m1.x.toFixed(0)}（击退 ${jsSpec.knockback}）`)
@@ -141,7 +141,7 @@ const casting = room.players.get(yys.id).castRemain > 0
 await idle(yys, 20) // 等蓄气走完
 m4 = room.mobs.get('m4')
 check('阴阳士 狂炎涌 有蓄气过程', casting, `按下后 castRemain > 0（配置 ${yySpec.castTime}s）`)
-check('阴阳士 狂炎涌 落点 AOE 命中', m4.hp === m4.maxHp - Math.round(yyP.atk * yySpec.dmgMul),
+check('阴阳士 狂炎涌 落点 AOE 命中', m4.hp === m4.maxHp - Math.round(powerFor('yinyangshi', yyP.level, yySpec.dmgType) * yySpec.dmgMul),
   `${m4.maxHp} → ${m4.hp}（射程 ${yySpec.range}，半径 ${yySpec.radius}）`)
 yys.ws.close()
 
