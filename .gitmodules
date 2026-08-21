@@ -1,0 +1,3 @@
+[submodule "docs/kb-qqsg"]
+	path = docs/kb-qqsg
+	url = git@github.com:DesolateYH/kb-qqsg.git

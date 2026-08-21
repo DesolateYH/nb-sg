@@ -47,6 +47,12 @@ const OPT = {
   // 只截**进入游戏前**的那张入场页（昵称 / 选职业 / 操作说明），不进游戏。
   // 操作说明改过之后要能验它排版没炸、和 Keys.ts 对得上。
   joinScreen: !!arg('join-screen', false),
+  // 打开 Tab 菜单的某一页再截图：char | bag | skill。
+  // 菜单是 DOM 覆盖层，而 Page.captureScreenshot 拍的是整页，所以拍得到。
+  menu: arg('menu', null),
+  // 菜单从哪条路打开：key = 按 Tab（默认），click = 点任务栏。
+  // 两条路都要能验——任务栏是玩家唯一看得见的入口。
+  via: arg('via', 'key'),
   // 设备模拟，"390x844"（iPhone 14 竖屏）/ "844x390"（横屏）。
   // 开了它 (pointer: coarse) 才会命中，触屏控件与相机缩放才真的生效。
   viewport: arg('viewport', null),
@@ -224,10 +230,19 @@ await evaluate(`
     return 1;
   })()
 `)
-await new Promise((r) => setTimeout(r, 1800))
-
-const p = [...h.room.players.values()][0]
-if (!p) throw new Error('玩家没进房间')
+// 轮询等玩家进房，而不是死等一个固定的毫秒数。原来是 `sleep(1800)` 然后
+// 直接断言房间里有人——机器一忙（比如同时在跑构建或测试），Phaser 启动加
+// WS 握手轻易超过 1800ms，脚本就报「玩家没进房间」，看着像功能坏了。
+const p = await (async () => {
+  for (let i = 0; i < 60; i++) {
+    const first = [...h.room.players.values()][0]
+    if (first) return first
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  throw new Error('玩家没进房间（等了 15 秒）')
+})()
+// 进房只说明握手成功，再给一小段让首个快照与本地状态建立起来
+await new Promise((r) => setTimeout(r, 600))
 console.log(`职业 ${p.cls}  出生 (${p.x}, ${p.y})`)
 
 // 摆位
@@ -338,6 +353,18 @@ if (OPT.loot) {
   console.log(`在 (${m.x}, ${m.y}) 掉了 ${h.room.drops.size} 件东西`)
 }
 
+// 背包页空着看不出排版，塞几件东西进去。故意包含一本**非本职业**的秘籍，
+// 那一格该是灰的（不可点），这是「点消耗品才发 useItem」那条规则的验收点。
+if (OPT.menu === 'bag') {
+  const { addItem } = await import('../server/inventory.ts')
+  addItem(p, 'wuzhu', 328)
+  for (const id of ['jinchuangyao', 'xiaoducang', 'qingshedan', 'huichengfu']) {
+    addItem(p, id, id === 'jinchuangyao' ? 5 : 2)
+  }
+  addItem(p, 'mj_kuangyanyong', 1)
+  console.log(`背包塞了 ${p.inventory.length} 格，五铢 ${p.wuzhu}`)
+}
+
 if (OPT.hud === 'off') {
   await evaluate(`
     (() => {
@@ -441,6 +468,66 @@ if (OPT.skill || OPT.attack) {
 }
 
 await new Promise((r) => setTimeout(r, OPT.freeze !== null ? 200 : OPT.wait))
+
+// 菜单：走**真实输入路径**。
+// --via key   派一个 Tab 的 keydown 给 window，和玩家按键走同一条线
+//             （Keys 的 window 监听 → GameScene.update 的 consumePress），
+//             再点目标标签。不去碰 GameScene 的私有字段，那样验不到键位接错。
+// --via click 点右下角任务栏上那一颗——那是玩家唯一看得见的入口，
+//             它要是接错了，按键路径全对也没人找得到菜单。
+if (OPT.menu !== null) {
+  if (OPT.via === 'click') {
+    const hit = await evaluate(`
+      (() => {
+        const b = document.querySelector('#taskbar [data-open="${OPT.menu}"]');
+        if (!b) return '任务栏上没有这一颗: ${OPT.menu}';
+        if (document.getElementById('taskbar').hidden) return '任务栏是隐藏的';
+        b.click();
+        return 'ok';
+      })()
+    `)
+    if (hit !== 'ok') throw new Error(`任务栏点击失败：${hit}`)
+  } else {
+    await evaluate(`
+      (() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab' }));
+        window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Tab' }));
+        return true;
+      })()
+    `)
+    // 按键要等一帧才被 update 消费掉，之后菜单才在 DOM 里
+    await new Promise((r) => setTimeout(r, 200))
+    const jumped = await evaluate(`
+      (() => {
+        const m = document.getElementById('menu');
+        if (!m || m.hidden) return 'menu 没打开';
+        const b = m.querySelector('[data-tab="${OPT.menu}"]');
+        if (!b) return '没有这一页: ${OPT.menu}';
+        b.click();
+        return 'ok';
+      })()
+    `)
+    if (jumped !== 'ok') throw new Error(`菜单打开失败：${jumped}`)
+  }
+  await new Promise((r) => setTimeout(r, 200))
+  // 任务栏上亮着的那一颗必须和菜单当前页一致，否则高亮就是假的
+  const state = await evaluate(`
+    (() => {
+      const lit = [...document.querySelectorAll('#taskbar [data-open]')]
+        .filter((b) => b.getAttribute('aria-selected') === 'true')
+        .map((b) => b.dataset.open);
+      return JSON.stringify({
+        lit,
+        body: document.querySelector('#menu-body').textContent.slice(0, 50),
+      });
+    })()
+  `)
+  const s = JSON.parse(state)
+  if (s.lit.join() !== OPT.menu) {
+    throw new Error(`任务栏高亮对不上：亮着 [${s.lit.join()}]，菜单停在 ${OPT.menu}`)
+  }
+  console.log(`菜单 ${OPT.menu}（via ${OPT.via}，任务栏高亮 ✓）: ${s.body}`)
+}
 
 // 缩放：直接推摄像机，不动游戏代码。看人物模型必须放大，1× 下一个角色
 // 才 58px 高，改了什么都看不出来

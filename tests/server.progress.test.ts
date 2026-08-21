@@ -3,8 +3,8 @@ import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { newMob } from '../server/spawner'
 import { grantExp, killMob, resolvePlayerAction } from '../server/combatResolve'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
-import { CLASSES } from '../shared/classes'
-import { LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN, expToNext } from '../shared/constants'
+import { CLASSES, maxHpFor, powerFor } from '../shared/classes'
+import { expToNext } from '../shared/constants'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -58,14 +58,16 @@ describe('击杀给经验', () => {
 describe('升级', () => {
   it('攒够经验升一级，属性提升且回满血', () => {
     const { room, p } = setup()
-    const c = CLASSES.jianshi
     p.hp = 10
     grantExp(room, 'p1', 100)
 
     expect(p.level).toBe(2)
     expect(p.exp).toBe(0)
-    expect(p.maxHp).toBe(c.maxHp + LEVELUP_HP_GAIN)
-    expect(p.atk).toBe(c.atk + LEVELUP_ATK_GAIN)
+    // 升级的提升来自 ATTRS_GROWTH（体质 +4 → 血 +20、武力 +3 → 物理伤害 +3），
+    // 与转向四属性之前的 LEVELUP_HP_GAIN / LEVELUP_ATK_GAIN 逐条相同
+    expect(p.maxHp).toBe(maxHpFor('jianshi', 2))
+    expect(p.maxHp).toBe(120 + 20)
+    expect(powerFor('jianshi', 2, 'phys')).toBe(12 + 3)
     expect(p.hp).toBe(p.maxHp)
     expect(room.events.some((e) => e.type === 'levelup' && e.level === 2)).toBe(true)
   })

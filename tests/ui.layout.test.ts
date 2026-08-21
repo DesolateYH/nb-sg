@@ -104,13 +104,17 @@ describe('按钮布局', () => {
     })
   }
 
-  it('六个控件齐全：普攻、技能、药、拾取、包、话', () => {
+  it('五个控件齐全：普攻、技能、药、拾取、话', () => {
     const ids = buttonLayout(IPHONE_P, 1).map((b) => b.id).sort()
-    expect(ids).toEqual(['attack', 'bag', 'chat', 'medicine', 'pickup', 'skill'])
+    expect(ids).toEqual(['attack', 'chat', 'medicine', 'pickup', 'skill'])
   })
 
   it('不出「停手」按钮 —— 摇杆松手即停，那个按钮是多余的', () => {
     expect(buttonLayout(IPHONE_P, 1).map((b) => b.id)).not.toContain('stop')
+  })
+
+  it('不出「包」按钮 —— 人物/背包/技能三页归 DOM 任务栏，别两个入口', () => {
+    expect(buttonLayout(IPHONE_P, 1).map((b) => b.id)).not.toContain('bag')
   })
 
   it('普攻是最大的那个，且在右下角 —— 拇指自然落点', () => {

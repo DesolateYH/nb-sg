@@ -96,8 +96,12 @@ export interface PlayerState {
   vy: number
   facing: Facing
   hp: number
+  /**
+   * 生命上限。**这是一份缓存**——真正的出处是 shared/attrs.ts 的体质派生，
+   * 升级与重连时用 maxHpFor 重算。留一份在状态里是因为它进协议（别人的血条要用）。
+   * 伤害基数没有对应字段：它每次出招现算 powerFor(cls, level, spec.dmgType)。
+   */
   maxHp: number
-  atk: number
   level: number
   exp: number
   wuzhu: number

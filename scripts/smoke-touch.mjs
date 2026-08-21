@@ -205,7 +205,11 @@ console.log(`已进场：${p.cls} @ (${Math.round(p.x)}, ${Math.round(p.y)})　�
 const rects = JSON.parse(await evaluate(`
   (() => JSON.stringify(window.__game.scene.getScene('ui').buttonRectsForTest()))()
 `))
-check('UiScene 暴露出 6 个按钮矩形', rects.length === 6, rects.map((r) => r.id).join(' '))
+// 五个：普攻 / 拾取 / 技能 / 药 / 话。**没有「包」是有意的**——
+// 人物/背包/技能三页归 index.html 里那条 DOM 任务栏，
+// 再放个 Phaser 按钮就是同一件事两个入口，还要跟任务栏抢右下角
+check('UiScene 暴露出 5 个按钮矩形', rects.length === 5, rects.map((r) => r.id).join(' '))
+check('按钮里没有「包」', !rects.some((r) => r.id === 'bag'))
 const rectOf = (id) => rects.find((r) => r.id === id)
 
 // ---------- 1. 摇杆移动 ----------

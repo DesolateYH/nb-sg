@@ -1,8 +1,7 @@
 import Phaser from 'phaser'
-import type { ClassId, InventorySlot } from '../../shared/types'
+import type { ClassId } from '../../shared/types'
 import { Touch } from '../input/Touch'
 import { Hud, type HudView } from '../ui/Hud'
-import { InventoryPanel } from '../ui/Inventory'
 import { isTouchDevice, type ButtonRect } from '../ui/layout'
 import { TouchControls, type ControlsView } from '../ui/TouchControls'
 
@@ -21,8 +20,6 @@ const NOTICE_MAX = 4
 /** GameScene → UiScene 的事件名。两个 Scene 只通过这些通信，不互相持引用 */
 export const UI_EVENT = {
   hud: 'ui-hud',
-  bagData: 'ui-bag-data',
-  bagToggle: 'ui-bag-toggle',
   notice: 'ui-notice',
   controls: 'ui-controls',
 } as const
@@ -45,7 +42,6 @@ export const UI_EVENT = {
  */
 export class UiScene extends Phaser.Scene {
   private hud!: Hud
-  private bag!: InventoryPanel
   private notices: Phaser.GameObjects.Text[] = []
   /** 触屏端才有。键鼠端这两个恒为 null，一个对象都不建 */
   private touch: Touch | null = null
@@ -62,7 +58,6 @@ export class UiScene extends Phaser.Scene {
     this.cameras.main.transparent = true
 
     this.hud = new Hud(this, data.cls, data.nickname)
-    this.bag = new InventoryPanel(this)
 
     /**
      * 触屏输入挂在 **UiScene** 上而不是 GameScene：按钮是 UI Scene 的对象，
@@ -82,11 +77,6 @@ export class UiScene extends Phaser.Scene {
       this.controls.update(v)
     })
     game.events.on(UI_EVENT.hud, (v: HudView) => this.hud.update(v))
-    game.events.on(UI_EVENT.bagToggle, () => this.bag.toggle())
-    game.events.on(
-      UI_EVENT.bagData,
-      (d: { slots: InventorySlot[]; wuzhu: number }) => this.bag.update(d.slots, d.wuzhu),
-    )
     game.events.on(UI_EVENT.notice, (text: string) => this.notice(text))
 
     // 手机转屏、软键盘弹出都会触发 resize，四块 UI 都要重排。
@@ -95,7 +85,6 @@ export class UiScene extends Phaser.Scene {
       this.touch?.layout(this)
       this.controls?.layout()
       this.hud.layout()
-      this.bag.layout()
       this.layoutNotices()
     })
 

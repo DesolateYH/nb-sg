@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { circlesOverlap, inLine, inRange } from '../shared/combat'
-import { CLASSES, attackRangeOf } from '../shared/classes'
+import {
+  CLASSES, CLASS_IDS, attackCdFor, attackRangeOf, maxHpFor, powerFor, type AttackSpec,
+} from '../shared/classes'
 import { MOB_R, PLAYER_R } from '../shared/constants'
 
 describe('circlesOverlap', () => {
@@ -77,10 +79,53 @@ describe('锁定制下的职业差异', () => {
    */
   it('剑侍与豪杰射程相同，差异落在血量、攻击力与出手速度上', () => {
     expect(attackRangeOf('haojie')).toBe(attackRangeOf('jianshi'))
-    expect(CLASSES.haojie.maxHp).toBeGreaterThan(CLASSES.jianshi.maxHp)
-    expect(CLASSES.haojie.atk).toBeGreaterThan(CLASSES.jianshi.atk)
-    expect(CLASSES.haojie.attackCd).toBeGreaterThan(CLASSES.jianshi.attackCd)
+    // 前三条现在都是四属性派生出来的：体质 → 血量、武力 → 物理伤害、敏捷 → 攻速
+    expect(maxHpFor('haojie', 1)).toBeGreaterThan(maxHpFor('jianshi', 1))
+    expect(powerFor('haojie', 1, 'phys')).toBeGreaterThan(powerFor('jianshi', 1, 'phys'))
+    expect(attackCdFor('haojie', 1)).toBeGreaterThan(attackCdFor('jianshi', 1))
+    // 移速仍是职业常数，不由属性驱动
     expect(CLASSES.haojie.speed).toBeLessThan(CLASSES.jianshi.speed)
+  })
+})
+
+describe('伤害类型', () => {
+  it('六个带伤害的原型都标了 dmgType，两个治疗原型没有', () => {
+    for (const id of CLASS_IDS) {
+      for (const spec of [CLASSES[id].attack, CLASSES[id].skill]) {
+        if (spec.kind === 'ally_regen' || spec.kind === 'ally_area') {
+          expect('dmgType' in spec).toBe(false)
+        } else {
+          expect(spec.dmgType === 'phys' || spec.dmgType === 'magic').toBe(true)
+        }
+      }
+    }
+  })
+
+  /** 按招式本身分类，不按职业：箭阵射的是箭所以物理，铃鸣是法铃音波所以法术 */
+  it('物理三职业的招式是物理，法系三职业的是法术', () => {
+    const typeOf = (s: AttackSpec): string => ('dmgType' in s ? s.dmgType : '无')
+    expect(typeOf(CLASSES.jianshi.attack)).toBe('phys')
+    expect(typeOf(CLASSES.jianshi.skill)).toBe('phys')
+    expect(typeOf(CLASSES.haojie.skill)).toBe('phys')
+    expect(typeOf(CLASSES.youxia.skill)).toBe('phys')
+    expect(typeOf(CLASSES.yinyangshi.attack)).toBe('magic')
+    expect(typeOf(CLASSES.huanling.attack)).toBe('magic')
+    expect(typeOf(CLASSES.xianshushi.attack)).toBe('magic')
+    // 真元入体是治疗，不吃属性 —— 官方原文就是「每 3 秒回复 70 点」的定值
+    expect(typeOf(CLASSES.xianshushi.skill)).toBe('无')
+  })
+
+  /**
+   * 非主属性恒为 0，所以「取错了属性」的后果是 0 伤害而不是数值偏差。
+   * 这条把 dmgType 的标注与 ATTRS_BASE 的主属性绑在一起。
+   */
+  it('每个招式的 dmgType 都指向本职业那条非零属性', () => {
+    for (const id of CLASS_IDS) {
+      for (const spec of [CLASSES[id].attack, CLASSES[id].skill]) {
+        if (spec.kind === 'ally_regen' || spec.kind === 'ally_area') continue
+        expect(powerFor(id, 1, spec.dmgType)).toBeGreaterThan(0)
+      }
+    }
   })
 })
 

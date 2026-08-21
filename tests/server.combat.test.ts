@@ -3,7 +3,7 @@ import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { newMob } from '../server/spawner'
 import { resolvePlayerAction, resolveMobAttack } from '../server/combatResolve'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
-import { CLASSES, damageOf } from '../shared/classes'
+import { CLASSES, damageOf, powerFor } from '../shared/classes'
 import { MOB_RESPAWN_S } from '../shared/constants'
 
 function ctx(id: string): ClientCtx {
@@ -34,7 +34,7 @@ describe('玩家普攻命中怪', () => {
     resolvePlayerAction(room, p, 'attack')
     const spec = CLASSES.jianshi.attack
     if (spec.kind !== 'targeted') throw new Error('应为 targeted')
-    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
+    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
   })
 
   it('锁定制不看朝向：朝反方向站着也打得到', () => {

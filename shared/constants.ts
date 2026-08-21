@@ -56,8 +56,8 @@ export const PICKUP_RANGE = 60
 export const INVENTORY_SLOTS = 8
 export const PLAYER_RESPAWN_S = 3
 export const JINCHUANGYAO_HEAL = 100
-export const LEVELUP_HP_GAIN = 20
-export const LEVELUP_ATK_GAIN = 3
+// 升级的属性提升不在这里了：改成 shared/attrs.ts 的 ATTRS_GROWTH 成长模板
+// （主属性 +3、体质 +4，体质 ×5 正好是原来那个 LEVELUP_HP_GAIN = 20）
 export const SLOW_FACTOR = 0.5
 /** 被击退时的硬直时长；这段时间里 AI 不接管速度，否则击退会被立刻抹掉 */
 export const KNOCKBACK_STUN_S = 0.25

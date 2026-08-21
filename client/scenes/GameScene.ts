@@ -13,12 +13,13 @@ import type {
 import type {
   ClassId, Command, Input, PlayerState, ProjKind, SimAction, Waypoint,
 } from '../../shared/types'
-import { Keys } from '../input/Keys'
+import { KEY, Keys } from '../input/Keys'
 import { Actions } from '../input/Actions'
 import { Mouse } from '../input/Mouse'
 import type { Touch } from '../input/Touch'
 import { cameraZoomFor, isTouchDevice } from '../ui/layout'
 import { ChatBox } from '../ui/ChatBox'
+import { Menu } from '../ui/Menu'
 import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
@@ -158,6 +159,7 @@ export class GameScene extends Phaser.Scene {
   private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>()
   private latestDrops: DropNet[] = []
   private dropViews = new Map<string, { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>()
+  private menu!: Menu
 
   constructor() {
     super('game')
@@ -186,6 +188,10 @@ export class GameScene extends Phaser.Scene {
     this.myAnim = new ActorAnim(this.myId ?? 'self')
     this.myLabel = makeLabel(this, this.nickname)
     this.myBar = makeHpBar(this, PLAYER_W)
+
+    // Hud 不在这里 —— 它连同系统提示一起活在 UiScene（相机 zoom 恒 1）。
+    // Menu 留在这儿：它是原生 DOM 覆盖层，本来就不受相机缩放影响。
+    this.menu = new Menu(this.keys, (m) => this.conn.send(m))
 
     this.keys.attach()
     this.actions = new Actions(this.keys, () => this.touch)
@@ -380,7 +386,7 @@ export class GameScene extends Phaser.Scene {
       id: net.id, nickname: net.nickname, cls: net.cls,
       x: net.x, y: net.y, vx: net.vx, vy: net.vy,
       facing: net.facing,
-      hp: net.hp, maxHp: net.maxHp, atk: CLASSES[net.cls].atk,
+      hp: net.hp, maxHp: net.maxHp,
       level: net.level, exp: self.exp, wuzhu: self.wuzhu,
       hasSkill: self.hasSkill, inventory: self.inventory,
       moveTarget,
@@ -584,9 +590,15 @@ export class GameScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     if (this.needsResync) return
 
-    if (!this.chat.isOpen && this.actions.consume('chat')) this.chat.open()
+    // 菜单只有键盘入口：触屏走 index.html 里那条 DOM 任务栏，
+    // 它自己的 click 监听直接调 menu.toggle，不经过这里。
+    if (this.keys.consumePress(KEY.menu)) this.menu.toggle('char')
+    if (this.actions.consume('bag')) this.menu.toggle('bag')
+    // 菜单开着时 Esc 收起它。下面那几个游戏按键在菜单开着时根本到不了这儿——
+    // Keys 的 uiActive 闸把它们挡在 window 监听那一层了
+    if (this.menu.isOpen && this.keys.consumePress(KEY.cancel)) this.menu.close()
+    if (!this.chat.isOpen && !this.menu.isOpen && this.actions.consume('chat')) this.chat.open()
     if (this.actions.consume('pickup')) this.tryPickup()
-    if (this.actions.consume('bag')) this.events.emit(UI_EVENT.bagToggle)
     if (this.actions.consume('medicine')) this.useMedicine()
     if (this.actions.consume('skill')) this.pressSkill()
     if (this.actions.consume('stop')) this.pendingCmd = { type: 'stop' }
@@ -643,9 +655,12 @@ export class GameScene extends Phaser.Scene {
         wuzhu: this.lastSelf.wuzhu, hasSkill: this.lastSelf.hasSkill,
         attackCd: p.attackCd, skillCd: p.skillCd, castRemain: p.castRemain,
       })
-      this.events.emit(UI_EVENT.bagData, {
-        slots: this.lastSelf.inventory,
-        wuzhu: this.lastSelf.wuzhu,
+      this.menu.update({
+        cls: p.cls, nickname: this.nickname, level: p.level,
+        hp: p.hp, maxHp: p.maxHp,
+        exp: this.lastSelf.exp, expNext: this.lastSelf.expNext,
+        wuzhu: this.lastSelf.wuzhu, hasSkill: this.lastSelf.hasSkill,
+        inventory: this.lastSelf.inventory,
       })
       if (this.touch) {
         const c = CLASSES[p.cls]

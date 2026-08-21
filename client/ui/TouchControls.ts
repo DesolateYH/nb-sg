@@ -98,8 +98,6 @@ function labelOf(id: ButtonId, v: ControlsView): string {
       return `药 ${v.medicineCount}`
     case 'pickup':
       return '拾取'
-    case 'bag':
-      return '包'
     case 'chat':
       return '话'
   }

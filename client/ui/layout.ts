@@ -90,7 +90,7 @@ export function isNarrow(v: Viewport): boolean {
 // 像素尺寸，ScaleManager 从不读 devicePixelRatio，所以没有 DPR 倍增可封顶。
 // 详见 client/main.ts 里 scale 配置旁的注释。
 
-export type ButtonId = 'attack' | 'skill' | 'medicine' | 'pickup' | 'bag' | 'chat'
+export type ButtonId = 'attack' | 'skill' | 'medicine' | 'pickup' | 'chat'
 
 export interface ButtonRect {
   id: ButtonId
@@ -117,6 +117,9 @@ const GAP_BASE = 10
  * 圆心必须留在右半屏，否则摇杆区会被按钮吃掉。这条由单测钉住。
  *
  * 不出「停手」按钮：摇杆松手即停，那个按钮是多余的。
+ * 也不出「包」按钮：人物 / 背包 / 技能三页由 index.html 里那条 DOM 任务栏
+ * 负责（触屏时它被挪出拇指区，见那边的 media query）。再放一个只到背包页的
+ * Phaser 按钮，等于同一件事两个入口，还要跟任务栏抢右下角。
  *
  * 命中测试**不在这里**，在 client/input/Touch.ts；绘制在
  * client/ui/TouchControls.ts。三者共读这一份布局，所以改位置只动这里，
@@ -137,8 +140,8 @@ export function buttonLayout(v: Viewport, ui: number): ButtonRect[] {
   const skillY = ay - big - gap - mid
   const medY = skillY - mid * 2 - gap
 
-  // 右上两个小图标
-  const bagX = v.w - EDGE - small
+  // 右上角一个小图标（聊天）
+  const chatX = v.w - EDGE - small
   const iconY = EDGE + small
 
   return [
@@ -146,7 +149,6 @@ export function buttonLayout(v: Viewport, ui: number): ButtonRect[] {
     { id: 'pickup', cx: colX, cy: ay, r: mid },
     { id: 'skill', cx: colX, cy: skillY, r: mid },
     { id: 'medicine', cx: colX, cy: medY, r: mid },
-    { id: 'bag', cx: bagX, cy: iconY, r: small },
-    { id: 'chat', cx: bagX - small * 2 - gap, cy: iconY, r: small },
+    { id: 'chat', cx: chatX, cy: iconY, r: small },
   ]
 }

@@ -1,4 +1,4 @@
-import { CLASSES, attackRangeOf, castTimeOf } from '../../shared/classes'
+import { CLASSES, attackCdFor, attackRangeOf, castTimeOf } from '../../shared/classes'
 import { SIM_DT } from '../../shared/constants'
 import { pathTo, type MapDef } from '../../shared/map'
 import type { PlayerNet, SelfNet } from '../../shared/protocol'
@@ -60,7 +60,7 @@ export class Reconciler {
       dt: SIM_DT,
       map,
       speed: cfg.speed,
-      attackCd: cfg.attackCd,
+      attackCd: attackCdFor(p.cls, p.level),
       skillCd: cfg.skillCd,
       castTime: castTimeOf(p.cls),
       attackRange: attackRangeOf(p.cls),

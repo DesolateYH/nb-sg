@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { Reconciler } from '../client/net/Reconciler'
 import { BAJUN_EAST } from '../shared/map'
-import { CLASSES, attackRangeOf, castTimeOf } from '../shared/classes'
+import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, maxHpFor } from '../shared/classes'
 import { CENTER_X, CENTER_Y, SIM_DT } from '../shared/constants'
 import { clonePlayer, stepPlayer, type StepCtx } from '../shared/sim'
 import type { Command, Input, PlayerState } from '../shared/types'
@@ -14,7 +14,7 @@ function mkPlayer(): PlayerState {
   return {
     id: 'p1', nickname: '甲', cls: 'jianshi',
     x: CENTER_X, y: CENTER_Y, vx: 0, vy: 0, facing: 0,
-    hp: c.maxHp, maxHp: c.maxHp, atk: c.atk, level: 1, exp: 0, wuzhu: 0,
+    hp: maxHpFor('jianshi', 1), maxHp: maxHpFor('jianshi', 1), level: 1, exp: 0, wuzhu: 0,
     hasSkill: false, inventory: [],
     moveTarget: null, path: [], moveDir: null, targetId: null, castTarget: null,
     attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,
@@ -24,7 +24,7 @@ function mkPlayer(): PlayerState {
 
 const CTX: StepCtx = {
   dt: SIM_DT, map: MAP, speed: CLASSES.jianshi.speed,
-  attackCd: CLASSES.jianshi.attackCd, skillCd: CLASSES.jianshi.skillCd,
+  attackCd: attackCdFor('jianshi', 1), skillCd: CLASSES.jianshi.skillCd,
   castTime: castTimeOf('jianshi'), attackRange: attackRangeOf('jianshi'),
   targetPos: null,
 }

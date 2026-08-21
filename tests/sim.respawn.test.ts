@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { stepPlayer, type StepCtx } from '../shared/sim'
 import { BAJUN_EAST } from '../shared/map'
-import { CLASSES, attackRangeOf, castTimeOf } from '../shared/classes'
+import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, maxHpFor } from '../shared/classes'
 import { PLAYER_RESPAWN_S, SIM_DT } from '../shared/constants'
 import type { Command, PlayerState } from '../shared/types'
 
@@ -9,7 +9,7 @@ const CTX: StepCtx = {
   dt: SIM_DT,
   map: BAJUN_EAST,
   speed: CLASSES.jianshi.speed,
-  attackCd: CLASSES.jianshi.attackCd,
+  attackCd: attackCdFor('jianshi', 1),
   skillCd: CLASSES.jianshi.skillCd,
   castTime: castTimeOf('jianshi'),
   attackRange: attackRangeOf('jianshi'),
@@ -21,7 +21,7 @@ function mkDead(): PlayerState {
   return {
     id: 'p1', nickname: '甲', cls: 'jianshi',
     x: 1500, y: 300, vx: 0, vy: 0, facing: 0,
-    hp: 0, maxHp: c.maxHp, atk: c.atk, level: 1, exp: 40, wuzhu: 300,
+    hp: 0, maxHp: maxHpFor('jianshi', 1), level: 1, exp: 40, wuzhu: 300,
     hasSkill: true, inventory: [{ itemId: 'jinchuangyao', count: 2 }],
     moveTarget: null, path: [], moveDir: null, targetId: null, castTarget: null,
     attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,

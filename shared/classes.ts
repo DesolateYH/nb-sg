@@ -1,14 +1,19 @@
+import { attackCdOf, attrsOf, maxHpOf, powerOf, type DmgType } from './attrs'
 import type { ClassId, ItemId, ProjKind } from './types'
 
 /**
- * 8 种判定原型。damage 一律是「攻击力倍率」，实际伤害 = round(atk * dmgMul)。
- * stun / slow 单位是秒。
+ * 8 种判定原型。dmgMul 一律是「伤害倍率」，实际伤害 =
+ * round(powerOf(attrs, dmgType) * dmgMul)。stun / slow 单位是秒。
+ *
+ * **dmgType 挂在招式上而不是职业上**：吃武力还是吃智力是招式本身的性质
+ * （箭阵射的是箭所以是物理，铃鸣是法铃音波所以是法术），职业只是恰好
+ * 目前六个都不混搭。两个治疗原型没有 dmgType —— 治疗量不吃属性。
  */
 export type AttackSpec =
-  | { kind: 'targeted'; range: number; dmgMul: number; stun?: number }
-  | { kind: 'self_aoe'; radius: number; dmgMul: number; knockback: number }
-  | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; maxRange: number; slow?: number }
-  | { kind: 'ground_aoe'; castTime: number; range: number; radius: number; dmgMul: number }
+  | { kind: 'targeted'; range: number; dmgMul: number; dmgType: DmgType; stun?: number }
+  | { kind: 'self_aoe'; radius: number; dmgMul: number; dmgType: DmgType; knockback: number }
+  | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; dmgType: DmgType; maxRange: number; slow?: number }
+  | { kind: 'ground_aoe'; castTime: number; range: number; radius: number; dmgMul: number; dmgType: DmgType }
   | { kind: 'ally_area'; radius: number; heal: number }
   /**
    * 己方单体持续回复。仙术士「真元入体」用的原型——官方原文
@@ -22,22 +27,27 @@ export type AttackSpec =
    * 目标造成伤害，并降低移动速度」。range 是线长，width 是线宽。
    * 与 ground_aoe 的区别：不落点、不蓄气，方向由点击决定，打的是一条带子。
    */
-  | { kind: 'line_aoe'; range: number; width: number; dmgMul: number; slow: number }
+  | { kind: 'line_aoe'; range: number; width: number; dmgMul: number; dmgType: DmgType; slow: number }
   /**
    * 阵法：往地上放一块会自己攻击附近敌人的场域。游侠「箭阵」用的原型——
    * 官方原文「阵法：可自动攻击附近敌人的阵法（召唤其他阵法会让该阵法消失）」。
    * range 是放置距离，radius 是场域半径，interval 是自动攻击间隔，duration 是存活时长。
    * 官方不公布阵法类技能的攻击距离，所以 range 借用同为 1 级的白羽箭那个 330×0.8。
    */
-  | { kind: 'arrow_field'; range: number; radius: number; dmgMul: number; interval: number; duration: number }
+  | { kind: 'arrow_field'; range: number; radius: number; dmgMul: number; dmgType: DmgType; interval: number; duration: number }
 
+/**
+ * 职业配置。**maxHp / atk / attackCd 三个字段已经不在这里了**——
+ * 它们改由 shared/attrs.ts 的四条属性派生（`maxHpFor` / `powerFor` /
+ * `attackCdFor`），留在这里就成了第二份出处。
+ *
+ * speed 留下：一条属性给不出移速与攻速两个互相冲突的序，推导见
+ * docs/superpowers/specs/2026-08-21-character-menu-attributes-design.md 第 2.2 节。
+ */
 export interface ClassConfig {
   id: ClassId
   name: string
-  maxHp: number
-  atk: number
   speed: number
-  attackCd: number
   skillCd: number
   attackName: string
   skillName: string
@@ -80,10 +90,10 @@ export interface ClassConfig {
 export const CLASSES: Record<ClassId, ClassConfig> = {
   jianshi: {
     id: 'jianshi', name: '剑侍',
-    maxHp: 120, atk: 12, speed: 220, attackCd: 0.35, skillCd: 6,
+    speed: 220, skillCd: 6,
     attackName: '横剑击', skillName: '剑荡八荒',
-    attack: { kind: 'targeted', range: 60, dmgMul: 1.0 },
-    skill: { kind: 'self_aoe', radius: 60, dmgMul: 1.8, knockback: 180 },
+    attack: { kind: 'targeted', range: 60, dmgMul: 1.0, dmgType: 'phys' },
+    skill: { kind: 'self_aoe', radius: 60, dmgMul: 1.8, dmgType: 'phys', knockback: 180 },
     manual: 'mj_jiandangbahuang',
     tint: 0x4f9dff,
   },
@@ -91,32 +101,32 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     id: 'haojie', name: '豪杰',
     // skillCd 18 是官方明写的数：「霸王斧，豪杰1级招式，攻击距离75，
     // **招式使用时间间隔18秒**」。demo 原来写 8，属于还原错误（reference 3.7 节第 1 条）。
-    maxHp: 160, atk: 15, speed: 180, attackCd: 0.6, skillCd: 18,
+    speed: 180, skillCd: 18,
     // 官方名是「开山斧」，demo 原来写的「斧击」不是官方叫法
     attackName: '开山斧', skillName: '霸王斧',
-    attack: { kind: 'targeted', range: 60, dmgMul: 1.0 },
-    skill: { kind: 'targeted', range: 60, dmgMul: 1.6, stun: 2 },
+    attack: { kind: 'targeted', range: 60, dmgMul: 1.0, dmgType: 'phys' },
+    skill: { kind: 'targeted', range: 60, dmgMul: 1.6, dmgType: 'phys', stun: 2 },
     manual: 'mj_bawangfu',
     tint: 0xd9772f,
   },
   yinyangshi: {
     id: 'yinyangshi', name: '阴阳士',
-    maxHp: 90, atk: 10, speed: 200, attackCd: 0.5, skillCd: 7,
+    speed: 200, skillCd: 7,
     attackName: '炽炎袭', skillName: '狂炎涌',
-    attack: { kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12, dmgMul: 1.0, maxRange: 224 },
-    skill: { kind: 'ground_aoe', castTime: 0.6, range: 224, radius: 80, dmgMul: 2.2 },
+    attack: { kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12, dmgMul: 1.0, dmgType: 'magic', maxRange: 224 },
+    skill: { kind: 'ground_aoe', castTime: 0.6, range: 224, radius: 80, dmgMul: 2.2, dmgType: 'magic' },
     manual: 'mj_kuangyanyong',
     tint: 0xb45cf2,
   },
   xianshushi: {
     id: 'xianshushi', name: '仙术士',
-    maxHp: 100, atk: 8, speed: 200, attackCd: 0.5, skillCd: 10,
+    speed: 200, skillCd: 10,
     // 普攻改成官方真正的 1 级基础攻击「水瀑，攻击距离210」。
     // 原来用的寒冰刺是 **15 级**招式，而且官方写「需要较长的蓄气时间」，
     // 当无蓄气普攻用是双重错误（reference 3.7 节第 2 条）。
     // 官方也没给水瀑或寒冰刺挂减速，所以原来那个 slow: 1.5 是 demo 自己加的，去掉。
     attackName: '水瀑', skillName: '真元入体',
-    attack: { kind: 'projectile', proj: 'shuipu', speed: 380, radius: 10, dmgMul: 1.0, maxRange: 168 },
+    attack: { kind: 'projectile', proj: 'shuipu', speed: 380, radius: 10, dmgMul: 1.0, dmgType: 'magic', maxRange: 168 },
     // 真元入体：官方「令己方**单体**处于**再生**状态，每 3 秒回复 70 点」。
     // 原来做成半径 168 的群体瞬回 60，方向就错了（reference 3.7 节第 3 条）。
     // 官方真正的群疗是 40 级的天降甘霖（范围 420、回复力 280），本 demo 不实现。
@@ -134,16 +144,16 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
   huanling: {
     id: 'huanling', name: '唤灵',
     // 官方从不公布各职业的初始属性点（资料站《人物属性》页只说「系统根据职业
-    // 特色固定分配」），所以这四个数是 demo 自创的平衡值，不是还原值。
-    // 有官方依据的只有两条定性结论，都体现在这里了：
-    //   「防御能力更高」→ maxHp 110，高于阴阳士 90 与仙术士 100
-    //   「可以快速地释放技能」→ attackCd 0.4，比另外两个法系的 0.5 快
-    maxHp: 110, atk: 9, speed: 200, attackCd: 0.4, skillCd: 7,
+    // 特色固定分配」），所以属性值是 demo 自创的平衡值，不是还原值。
+    // 有官方依据的只有两条定性结论，都落在 ATTRS_BASE.huanling 里了：
+    //   「防御能力更高」→ 体质 14（派生 110 血），高于阴阳士 10 与仙术士 12
+    //   「可以快速地释放技能」→ 敏捷 7（派生 0.4s），比另外两个法系的 5 快
+    speed: 200, skillCd: 7,
     attackName: '铃鸣', skillName: '灵脉结络',
     // 铃鸣：官方 1 级技能，距离 240，单体。法铃音波，做成追踪弹道
-    attack: { kind: 'projectile', proj: 'lingming', speed: 400, radius: 11, dmgMul: 1.0, maxRange: 192 },
+    attack: { kind: 'projectile', proj: 'lingming', speed: 400, radius: 11, dmgMul: 1.0, dmgType: 'magic', maxRange: 192 },
     // 灵脉结络：官方 5 级技能，距离 260，「前方多目标 + 降低移动速度」
-    skill: { kind: 'line_aoe', range: 208, width: 76, dmgMul: 1.5, slow: 2 },
+    skill: { kind: 'line_aoe', range: 208, width: 76, dmgMul: 1.5, dmgType: 'magic', slow: 2 },
     manual: 'mj_lingmaijieluo',
     // 官方技能诗里唤灵的主色是金：「流金四海焕辉光」「百阳乾照生激电」
     tint: 0xf0c94b,
@@ -152,12 +162,12 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     id: 'youxia', name: '游侠',
     // 同样是 demo 自创的平衡值。有官方依据的只有「弓弩远程物理、射程几乎全 330」
     // ——最远的射程配最脆的身板，这是远程物理该有的取舍。
-    maxHp: 95, atk: 13, speed: 210, attackCd: 0.55, skillCd: 12,
+    speed: 210, skillCd: 12,
     attackName: '白羽箭', skillName: '箭阵',
     // 白羽箭：官方 1 级招式，距离 330 → ×0.8 = 264，全游戏最远
-    attack: { kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9, dmgMul: 1.0, maxRange: 264 },
-    // 箭阵：官方 1 级招式，「可自动攻击附近敌人的阵法」
-    skill: { kind: 'arrow_field', range: 264, radius: 110, dmgMul: 0.7, interval: 0.8, duration: 8 },
+    attack: { kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9, dmgMul: 1.0, dmgType: 'phys', maxRange: 264 },
+    // 箭阵：官方 1 级招式，「可自动攻击附近敌人的阵法」。射的是箭，所以是物理
+    skill: { kind: 'arrow_field', range: 264, radius: 110, dmgMul: 0.7, dmgType: 'phys', interval: 0.8, duration: 8 },
     manual: 'mj_jianzhen',
     // 官方背景把黄忠、赵云、太史慈列为游侠一脉，取素白羽箭的白配弓木的褐
     tint: 0xcfd8c4,
@@ -181,9 +191,30 @@ export function classOfManual(item: ItemId): ClassId | null {
   return null
 }
 
-/** 一次出招的最终伤害 */
+/** 一次出招的最终伤害。第一个参数是 powerOf 算出的伤害基数（武力或智力） */
 export function damageOf(atk: number, dmgMul: number): number {
   return Math.round(atk * dmgMul)
+}
+
+/**
+ * 以下三个是「(职业, 等级) → 派生值」的便捷入口。属性层的公式全在
+ * shared/attrs.ts，这里只是把 attrsOf 与派生函数串起来，省得每个调用点
+ * 都写两层。**属性不进协议**，两端都靠这三个函数从 level 现算。
+ */
+
+/** 该职业该等级的生命上限 */
+export function maxHpFor(cls: ClassId, level: number): number {
+  return maxHpOf(attrsOf(cls, level))
+}
+
+/** 该职业该等级的攻速间隔（秒）。stepPlayer 的 ctx.attackCd 用它 */
+export function attackCdFor(cls: ClassId, level: number): number {
+  return attackCdOf(attrsOf(cls, level))
+}
+
+/** 该职业该等级的物理或法术伤害基数 */
+export function powerFor(cls: ClassId, level: number, t: DmgType): number {
+  return powerOf(attrsOf(cls, level), t)
 }
 
 /** 该职业技能的蓄气时间，无蓄气返回 0 */

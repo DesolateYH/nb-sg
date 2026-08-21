@@ -4,6 +4,7 @@ import { buttonLayout, effectiveUiScale, type ButtonId, type ButtonRect } from '
 
 /** 与 Keys 里的键位一一对应的动作名。普攻不在里面，见下面 attackDown 的说明 */
 export type ActionName = 'skill' | 'stop' | 'medicine' | 'pickup' | 'bag' | 'chat'
+// 注：'bag' 只有键盘（F2）会产生，触屏走 DOM 任务栏，见 layout.ts 的 buttonLayout
 
 /** 摇杆死区与满偏，单位 CSS px */
 const DEAD_ZONE = 12

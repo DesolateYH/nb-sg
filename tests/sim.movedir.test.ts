@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { BAJUN_EAST, blocked } from '../shared/map'
 import { dirVector, quantizeDir, stepPlayer, type StepCtx } from '../shared/sim'
-import { CLASSES, attackRangeOf } from '../shared/classes'
+import { CLASSES, attackCdFor, attackRangeOf, maxHpFor } from '../shared/classes'
 import { CENTER_X, CENTER_Y, PLAYER_R, SIM_DT, SLOW_FACTOR } from '../shared/constants'
 import type { Command, PlayerState } from '../shared/types'
 
@@ -12,7 +12,7 @@ function mkPlayer(over: Partial<PlayerState> = {}): PlayerState {
   return {
     id: 'p1', nickname: '甲', cls: 'jianshi',
     x: CENTER_X, y: CENTER_Y, vx: 0, vy: 0, facing: 0,
-    hp: c.maxHp, maxHp: c.maxHp, atk: c.atk, level: 1, exp: 0, wuzhu: 0,
+    hp: maxHpFor('jianshi', 1), maxHp: maxHpFor('jianshi', 1), level: 1, exp: 0, wuzhu: 0,
     hasSkill: false, inventory: [],
     moveTarget: null, path: [], moveDir: null, targetId: null, castTarget: null,
     attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,
@@ -25,7 +25,7 @@ function mkCtx(over: Partial<StepCtx> = {}): StepCtx {
   const c = CLASSES.jianshi
   return {
     dt: SIM_DT, map: MAP, speed: c.speed,
-    attackCd: c.attackCd, skillCd: c.skillCd, castTime: 0,
+    attackCd: attackCdFor('jianshi', 1), skillCd: c.skillCd, castTime: 0,
     attackRange: attackRangeOf('jianshi'), targetPos: null,
     ...over,
   }

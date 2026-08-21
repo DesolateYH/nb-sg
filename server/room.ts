@@ -1,4 +1,4 @@
-import { CLASSES } from '../shared/classes'
+import { maxHpFor } from '../shared/classes'
 import { BAJUN_EAST, type MapDef } from '../shared/map'
 import { ROOM_CAPACITY } from '../shared/constants'
 import type { GameEvent, ServerMsg } from '../shared/protocol'
@@ -28,7 +28,7 @@ export interface ClientCtx {
 export function newPlayer(
   id: string, nickname: string, cls: ClassId, map: MapDef,
 ): PlayerState {
-  const c = CLASSES[cls]
+  const maxHp = maxHpFor(cls, 1)
   return {
     id,
     nickname,
@@ -38,9 +38,8 @@ export function newPlayer(
     vx: 0,
     vy: 0,
     facing: 0,
-    hp: c.maxHp,
-    maxHp: c.maxHp,
-    atk: c.atk,
+    hp: maxHp,
+    maxHp,
     level: 1,
     exp: 0,
     wuzhu: 0,

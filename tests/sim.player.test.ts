@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { BAJUN_EAST } from '../shared/map'
 import { clonePlayer, stepPlayer, type StepCtx } from '../shared/sim'
-import { CLASSES, attackRangeOf, castTimeOf } from '../shared/classes'
+import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, maxHpFor } from '../shared/classes'
 import {
   CENTER_X, CENTER_Y, MOB_R, PLAYER_R, PLAYER_RESPAWN_S, SIM_DT,
 } from '../shared/constants'
@@ -12,7 +12,7 @@ function mkPlayer(cls: ClassId = 'jianshi', over: Partial<PlayerState> = {}): Pl
   return {
     id: 'p1', nickname: '甲', cls,
     x: CENTER_X, y: CENTER_Y, vx: 0, vy: 0, facing: 0,
-    hp: c.maxHp, maxHp: c.maxHp, atk: c.atk, level: 1, exp: 0, wuzhu: 0,
+    hp: maxHpFor(cls, 1), maxHp: maxHpFor(cls, 1), level: 1, exp: 0, wuzhu: 0,
     hasSkill: false, inventory: [],
     moveTarget: null, path: [], moveDir: null, targetId: null, castTarget: null,
     attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,
@@ -25,7 +25,7 @@ function mkCtx(cls: ClassId = 'jianshi', over: Partial<StepCtx> = {}): StepCtx {
   const c = CLASSES[cls]
   return {
     dt: SIM_DT, map: BAJUN_EAST, speed: c.speed,
-    attackCd: c.attackCd, skillCd: c.skillCd,
+    attackCd: attackCdFor(cls, 1), skillCd: c.skillCd,
     castTime: castTimeOf(cls), attackRange: attackRangeOf(cls),
     targetPos: null,
     ...over,
@@ -82,7 +82,7 @@ describe('普攻：锁定目标 + 射程判定', () => {
     const targetPos = { x: CENTER_X + range, y: CENTER_Y }
     const acts = run(p, mkCtx('jianshi', { targetPos }), null)
     expect(acts).toEqual([{ type: 'attack' }])
-    expect(p.attackCd).toBeCloseTo(CLASSES.jianshi.attackCd, 6)
+    expect(p.attackCd).toBeCloseTo(attackCdFor('jianshi', 1), 6)
     expect(p.anim).toBe('attack')
   })
 
