@@ -46,8 +46,7 @@ export function projColor(kind: ProjKind): number {
   if (kind === 'chiyanxi') return 0xff8a3d   // 炽炎袭 火
   if (kind === 'lingming') return 0xf5d874   // 铃鸣 金（官方技能诗「流金四海焕辉光」）
   if (kind === 'baiyujian') return 0xf2f0e6  // 白羽箭 素白
-  if (kind === 'shuipu') return 0x5fb4e8     // 水瀑 水蓝
-  return 0x7fd8ff                            // 寒冰刺 冰
+  return 0x5fb4e8                            // 水瀑 水蓝
 }
 
 /** 播完自毁。所有特效都从这里退场，避免漏 destroy */
@@ -638,20 +637,6 @@ export function drawProjectile(
       g.fillTriangle(-13, 0, -6, 4.5, -4, 0)
       break
     }
-    case 'hanbingci': {
-      // 寒冰刺：细长的菱形冰棱，中间一道白芯
-      g.fillStyle(c, 1)
-      g.fillPoints([
-        new Phaser.Math.Vector2(16, 0), new Phaser.Math.Vector2(0, -5),
-        new Phaser.Math.Vector2(-13, 0), new Phaser.Math.Vector2(0, 5),
-      ], true)
-      g.fillStyle(0xffffff, 0.85)
-      g.fillPoints([
-        new Phaser.Math.Vector2(9, 0), new Phaser.Math.Vector2(0, -2),
-        new Phaser.Math.Vector2(-7, 0), new Phaser.Math.Vector2(0, 2),
-      ], true)
-      break
-    }
     case 'chiyanxi': {
       // 炽炎袭：核心 + 往后拖的火舌，长度随 phase 抖
       const wag = Math.sin(phase * 22) * 2.5
@@ -678,7 +663,7 @@ export function drawProjectile(
       break
     }
     default: {
-      // 灵鸣：核心 + 两道往后散的音环，读作「铃声在传」
+      // 灵鸣（lingming）：核心 + 两道往后散的音环，读作「铃声在传」
       g.fillStyle(c, 0.95)
       g.fillCircle(0, 0, 5)
       g.fillStyle(0xffffff, 0.8)
