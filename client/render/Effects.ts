@@ -380,6 +380,124 @@ function allyRegenFx(
 }
 
 /** 出招总入口：按 AttackSpec 的 kind 分派 */
+// ---------- 职业风味层 ----------
+// 判定几何（射程环、AoE 底盘、线形区）由上面那几个原型函数负责，画出来的就是
+// **真判定范围**，一个像素都不夸大。这一层只在此之上加职业特有的"手感"：
+// 同样是 targeted，剑侍该有刃光、豪杰该有扬尘、阴阳士该有余烬。
+//
+// 为什么分开两层：风味层可以随便夸张，因为它明显是装饰（火星、烟、羽毛）；
+// 判定层一夸张就成了骗人——玩家会照着画出来的范围去站位。
+// 上一版就是所有 targeted 都一道白光带，六个职业打起来一模一样。
+
+/** 弯月形的刃光。绕原点画好再整体旋转，避免逐点算三角函数 */
+function crescent(
+  scene: Phaser.Scene, sx: number, sy: number, facing: number,
+  r: number, color: number, thick: number,
+): void {
+  const g = scene.add.graphics().setPosition(sx, sy).setDepth(DEPTH_FX)
+  const pts: Phaser.Math.Vector2[] = []
+  const span = 1.5
+  for (let i = 0; i <= 12; i++) {
+    const a = -span / 2 + (span * i) / 12
+    pts.push(new Phaser.Math.Vector2(Math.cos(a) * r, Math.sin(a) * r * Y_SCALE))
+  }
+  for (let i = 12; i >= 0; i--) {
+    const a = -span / 2 + (span * i) / 12
+    const rr = r - thick
+    pts.push(new Phaser.Math.Vector2(Math.cos(a) * rr, Math.sin(a) * rr * Y_SCALE))
+  }
+  g.fillStyle(color, 0.85)
+  g.fillPoints(pts, true)
+  g.setRotation(facing)
+  fadeOut(scene, g, { alpha: 0, scale: 1.35, duration: 220, ease: 'Cubic.easeOut' })
+}
+
+/** 一缕往上飘的烟 / 余烬 / 灵气。同一套几何，换色换速就够区分元素 */
+function wisps(
+  scene: Phaser.Scene, sx: number, sy: number, n: number,
+  color: number, rise: number, size: number, duration: number,
+): void {
+  for (let i = 0; i < n; i++) {
+    const ox = (i / (n - 1 || 1) - 0.5) * 26
+    const w = scene.add.circle(sx + ox, sy, size, color, 0.7).setDepth(DEPTH_FX)
+    fadeOut(scene, w, {
+      x: sx + ox * 1.7,
+      y: sy - rise * (0.6 + 0.4 * ((i * 5) % 4) / 3),
+      alpha: 0, scale: 0.25,
+      delay: i * 26, duration, ease: 'Sine.easeOut',
+    })
+  }
+}
+
+/**
+ * 职业风味。(x, y) 是**世界**坐标的落点——普攻打的是射程端点，
+ * 技能打的是各自原型的中心，由调用方算好传进来。
+ */
+function classFlourish(
+  scene: Phaser.Scene, cls: ClassId, x: number, y: number,
+  facing: number, heavy: boolean,
+): void {
+  const sy = screenY(y, FX_LIFT)
+  switch (cls) {
+    case 'jianshi':
+      // 剑侍：一道弯月刃光。**半径故意很小（18/26）**，它是落点上的一笔装饰，
+      // 不是扇形判定区——锁定制没有扇形，画大了就是在骗人
+      crescent(scene, x, sy, facing, heavy ? 26 : 18, 0xeef6ff, heavy ? 7 : 5)
+      if (heavy) crescent(scene, x, sy, facing + 0.5, 20, 0xbcd8ff, 4)
+      break
+    case 'haojie':
+      // 豪杰：斧子落地的扬尘 + 一道地裂
+      wisps(scene, x, sy, 5, 0xbfae90, 16, 4, 420)
+      {
+        const g = scene.add.graphics().setPosition(x, sy).setDepth(DEPTH_FX_GROUND)
+        g.lineStyle(2.5, 0x4a3a28, 0.7)
+        for (const k of [-0.5, 0, 0.55]) {
+          g.lineBetween(0, 0, Math.cos(facing + k) * 26, Math.sin(facing + k) * 26 * Y_SCALE)
+        }
+        fadeOut(scene, g, { alpha: 0, duration: 620 })
+      }
+      break
+    case 'yinyangshi':
+      // 阴阳士：火系。余烬往上飘，地上留一小片焦痕
+      wisps(scene, x, sy, 7, 0xff8a2f, 30, 3.5, 520)
+      wisps(scene, x, sy, 4, 0xffe08a, 22, 2.5, 400)
+      {
+        const scorch = scene.add
+          .ellipse(x, sy, 26, 26 * Y_SCALE, 0x2b1a10, 0.45)
+          .setDepth(DEPTH_FX_GROUND)
+        fadeOut(scene, scorch, { alpha: 0, duration: 900 })
+      }
+      break
+    case 'xianshushi':
+      // 仙术士：水冰系。水花往上溅再落下，配一圈薄冰
+      sparks(scene, x, sy, 9, 22, 0xc7f0ff, { size: 2.5, riseBias: 14, duration: 420 })
+      {
+        const ice = worldRing(scene, x, y, 16, 2, 0x7fd8ff)
+        ice.setDepth(DEPTH_FX_GROUND).setScale(0.3)
+        fadeOut(scene, ice, { scale: 1, alpha: 0, duration: 360, ease: 'Cubic.easeOut' })
+      }
+      break
+    case 'huanling':
+      // 唤灵：法铃的灵气。惨白的雾往上散，飘得比火慢
+      wisps(scene, x, sy, 6, 0xd9d2ff, 26, 4.5, 700)
+      wisps(scene, x, sy, 3, 0xffffff, 18, 3, 560)
+      break
+    case 'youxia':
+      // 游侠：白羽箭。射中的地方插一支箭，箭尾抖两下再消
+      {
+        const g = scene.add.graphics().setPosition(x, sy).setDepth(DEPTH_FX)
+        g.lineStyle(2, 0xdfe6f2, 1)
+        g.lineBetween(-Math.cos(facing) * 16, -Math.sin(facing) * 16 * Y_SCALE - 10, 0, 0)
+        g.fillStyle(0xffffff, 0.95)
+        const bx = -Math.cos(facing) * 16
+        const by = -Math.sin(facing) * 16 * Y_SCALE - 10
+        g.fillTriangle(bx, by, bx - 5, by - 5, bx + 3, by - 7)
+        fadeOut(scene, g, { alpha: 0, delay: 260, duration: 340 })
+      }
+      break
+  }
+}
+
 export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
   const cfg = CLASSES[fx.cls]
   const spec: AttackSpec = fx.which === 'attack' ? cfg.attack : cfg.skill
@@ -393,6 +511,23 @@ export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
     case 'line_aoe': lineAoeFx(scene, fx, spec, cfg.tint); break
     case 'arrow_field': arrowFieldFx(scene, fx, spec, cfg.tint); break
   }
+
+  // 风味层的落点：远程原型打自己脚下没意义，各自取该原型真正的作用点
+  let fx2 = { x: fx.x, y: fx.y }
+  if (spec.kind === 'targeted') {
+    fx2 = {
+      x: fx.x + Math.cos(fx.facing) * spec.range,
+      y: fx.y + Math.sin(fx.facing) * spec.range,
+    }
+  } else if (spec.kind === 'ground_aoe' || spec.kind === 'arrow_field') {
+    fx2 = groundAoeLanding(fx, spec.range)
+  } else if (spec.kind === 'line_aoe') {
+    fx2 = {
+      x: fx.x + Math.cos(fx.facing) * spec.range * 0.5,
+      y: fx.y + Math.sin(fx.facing) * spec.range * 0.5,
+    }
+  }
+  classFlourish(scene, fx.cls, fx2.x, fx2.y, fx.facing, fx.which === 'skill')
 }
 
 // ---------- 蓄气预警（狂炎涌 0.6s） ----------
