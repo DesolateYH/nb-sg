@@ -89,3 +89,64 @@ export function isNarrow(v: Viewport): boolean {
 // 这里刻意**没有** pixelRatio()：phaser@3.90 的画布后备缓冲恒等于 CSS
 // 像素尺寸，ScaleManager 从不读 devicePixelRatio，所以没有 DPR 倍增可封顶。
 // 详见 client/main.ts 里 scale 配置旁的注释。
+
+export type ButtonId = 'attack' | 'skill' | 'medicine' | 'pickup' | 'bag' | 'chat'
+
+export interface ButtonRect {
+  id: ButtonId
+  /** 圆心与半径，单位 CSS px。圆形按钮的命中测试就是圆心距 */
+  cx: number
+  cy: number
+  r: number
+}
+
+/** 命中框最小半径。Apple HIG 的 44pt 直径下限 */
+const MIN_HIT_R = 22
+/** 距屏幕边缘的留白，避开刘海与底部横条 */
+const EDGE = 16
+/** 三档按钮的基准半径（ui = 1 时） */
+const R_BIG = 37
+const R_MID = 27
+const R_SMALL = 22
+const GAP_BASE = 10
+
+/**
+ * 触屏按钮的位置。**横竖屏同构**：右下一簇主按钮 + 右上两个小图标。
+ *
+ * 摇杆不在这里 —— 它是**左半屏浮动**的（按下即原点），所以这里所有按钮的
+ * 圆心必须留在右半屏，否则摇杆区会被按钮吃掉。这条由单测钉住。
+ *
+ * 不出「停手」按钮：摇杆松手即停，那个按钮是多余的。
+ *
+ * 命中测试**不在这里**，在 client/input/Touch.ts；绘制在
+ * client/ui/TouchControls.ts。三者共读这一份布局，所以改位置只动这里，
+ * 画的和点的不会跑偏。
+ */
+export function buttonLayout(v: Viewport, ui: number): ButtonRect[] {
+  // max 放在缩放之后：小屏上按钮宁可挨在一起，也不能小到点不着
+  const r = (base: number): number => Math.max(MIN_HIT_R, Math.round(base * ui))
+  const big = r(R_BIG)
+  const mid = r(R_MID)
+  const small = r(R_SMALL)
+  const gap = Math.max(8, Math.round(GAP_BASE * ui))
+
+  // 普攻在最右下（拇指自然落点），拾取贴它左侧，技能在拾取正上，药再往上
+  const ax = v.w - EDGE - big
+  const ay = v.h - EDGE - big
+  const colX = ax - big - gap - mid
+  const skillY = ay - big - gap - mid
+  const medY = skillY - mid * 2 - gap
+
+  // 右上两个小图标
+  const bagX = v.w - EDGE - small
+  const iconY = EDGE + small
+
+  return [
+    { id: 'attack', cx: ax, cy: ay, r: big },
+    { id: 'pickup', cx: colX, cy: ay, r: mid },
+    { id: 'skill', cx: colX, cy: skillY, r: mid },
+    { id: 'medicine', cx: colX, cy: medY, r: mid },
+    { id: 'bag', cx: bagX, cy: iconY, r: small },
+    { id: 'chat', cx: bagX - small * 2 - gap, cy: iconY, r: small },
+  ]
+}

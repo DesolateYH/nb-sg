@@ -1,7 +1,10 @@
 import Phaser from 'phaser'
 import type { ClassId, InventorySlot } from '../../shared/types'
+import { Touch } from '../input/Touch'
 import { Hud, type HudView } from '../ui/Hud'
 import { InventoryPanel } from '../ui/Inventory'
+import { isTouchDevice, type ButtonRect } from '../ui/layout'
+import { TouchControls, type ControlsView } from '../ui/TouchControls'
 
 export interface UiSceneData {
   cls: ClassId
@@ -21,6 +24,7 @@ export const UI_EVENT = {
   bagData: 'ui-bag-data',
   bagToggle: 'ui-bag-toggle',
   notice: 'ui-notice',
+  controls: 'ui-controls',
 } as const
 
 /**
@@ -43,6 +47,9 @@ export class UiScene extends Phaser.Scene {
   private hud!: Hud
   private bag!: InventoryPanel
   private notices: Phaser.GameObjects.Text[] = []
+  /** 触屏端才有。键鼠端这两个恒为 null，一个对象都不建 */
+  private touch: Touch | null = null
+  private controls: TouchControls | null = null
 
   constructor() {
     super({ key: 'ui' })
@@ -57,7 +64,23 @@ export class UiScene extends Phaser.Scene {
     this.hud = new Hud(this, data.cls, data.nickname)
     this.bag = new InventoryPanel(this)
 
+    /**
+     * 触屏输入挂在 **UiScene** 上而不是 GameScene：按钮是 UI Scene 的对象，
+     * 命中测试用的是 UI 坐标系（zoom 恒 1）。挂在主 Scene 上就要把触点
+     * 坐标反着除一遍相机缩放，白绕一圈还容易错。
+     */
+    if (isTouchDevice()) {
+      this.touch = new Touch()
+      this.touch.attach(this)
+      this.controls = new TouchControls(this, this.touch)
+    }
+
     const game = this.scene.get('game')
+    game.events.on(UI_EVENT.controls, (v: ControlsView) => {
+      if (!this.touch || !this.controls) return
+      this.touch.pickupAvailable = v.pickupAvailable
+      this.controls.update(v)
+    })
     game.events.on(UI_EVENT.hud, (v: HudView) => this.hud.update(v))
     game.events.on(UI_EVENT.bagToggle, () => this.bag.toggle())
     game.events.on(
@@ -66,12 +89,31 @@ export class UiScene extends Phaser.Scene {
     )
     game.events.on(UI_EVENT.notice, (text: string) => this.notice(text))
 
-    // 手机转屏、软键盘弹出都会触发 resize，三块 UI 都要重排
+    // 手机转屏、软键盘弹出都会触发 resize，四块 UI 都要重排。
+    // Touch 先重排：TouchControls 的位置是从 Touch.rects 读的
     this.scale.on('resize', () => {
+      this.touch?.layout(this)
+      this.controls?.layout()
       this.hud.layout()
       this.bag.layout()
       this.layoutNotices()
     })
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.touch?.detach(this))
+  }
+
+  /** GameScene 通过它拿触屏输入源，喂给 Actions。键鼠端为 null */
+  get touchInput(): Touch | null {
+    return this.touch
+  }
+
+  /**
+   * 按钮的屏幕坐标。**给 scripts/smoke-touch.mjs 用**——
+   * 端到端脚本要往按钮上派真实触摸事件，不能在脚本里复刻一份布局算术
+   * （复刻一份就一定会和 layout.ts 漂开）。
+   */
+  buttonRectsForTest(): ButtonRect[] {
+    return this.touch?.rects ?? []
   }
 
   /**

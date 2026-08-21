@@ -21,6 +21,24 @@ export function worldYOf(screenYValue: number): number {
   return screenYValue / Y_SCALE
 }
 
+/**
+ * 相机可视区域反投影回**世界坐标**。inset 向内收缩（传 MOB_R，
+ * 让边缘只露一半的怪也算「看不见」）。
+ *
+ * 放在这里而不是 GameScene：Y_SCALE 只有本文件知道，这条契约不能破。
+ */
+export function visibleWorldRect(
+  cam: Phaser.Cameras.Scene2D.Camera, inset = 0,
+): { x0: number; y0: number; x1: number; y1: number } {
+  const v = cam.worldView
+  return {
+    x0: v.x + inset,
+    x1: v.right - inset,
+    y0: worldYOf(v.y) + inset,
+    y1: worldYOf(v.bottom) - inset,
+  }
+}
+
 /** 深度按世界 y 排序：y 大的画在上层，遮挡关系天然正确 */
 export function depthOf(worldY: number): number {
   return Math.round(worldY)

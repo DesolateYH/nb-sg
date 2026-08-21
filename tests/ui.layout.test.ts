@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   UI_REF_EDGE, cameraZoomFor, effectiveUiScale, isNarrow, uiScaleFor,
   type Viewport,
+  buttonLayout,
 } from '../client/ui/layout'
 
 const IPHONE_P: Viewport = { w: 390, h: 844 }
@@ -64,5 +65,69 @@ describe('窄屏判定', () => {
   it('平板与桌面不算', () => {
     expect(isNarrow(IPAD_P)).toBe(false)
     expect(isNarrow(DESKTOP)).toBe(false)
+  })
+})
+
+describe('按钮布局', () => {
+  const cases: Array<[string, Viewport]> = [
+    ['iPhone 竖屏', IPHONE_P],
+    ['iPhone 横屏', IPHONE_L],
+    ['iPad 竖屏', IPAD_P],
+    ['极窄机型', { w: 320, h: 568 }],
+  ]
+
+  for (const [name, v] of cases) {
+    const bs = buttonLayout(v, effectiveUiScale(v, true))
+
+    it(`${name}：每个按钮的命中直径都 ≥ 44 CSS px（Apple HIG 下限）`, () => {
+      for (const b of bs) {
+        expect(b.r * 2, `${b.id} 太小`).toBeGreaterThanOrEqual(44)
+      }
+    })
+
+    it(`${name}：按钮两两不重叠`, () => {
+      for (let i = 0; i < bs.length; i++) {
+        for (let j = i + 1; j < bs.length; j++) {
+          const d = Math.hypot(bs[i].cx - bs[j].cx, bs[i].cy - bs[j].cy)
+          expect(d, `${bs[i].id} 与 ${bs[j].id} 重叠`).toBeGreaterThanOrEqual(bs[i].r + bs[j].r)
+        }
+      }
+    })
+
+    it(`${name}：按钮全部落在视口内`, () => {
+      for (const b of bs) {
+        expect(b.cx - b.r, `${b.id} 左越界`).toBeGreaterThanOrEqual(0)
+        expect(b.cy - b.r, `${b.id} 上越界`).toBeGreaterThanOrEqual(0)
+        expect(b.cx + b.r, `${b.id} 右越界`).toBeLessThanOrEqual(v.w)
+        expect(b.cy + b.r, `${b.id} 下越界`).toBeLessThanOrEqual(v.h)
+      }
+    })
+  }
+
+  it('六个控件齐全：普攻、技能、药、拾取、包、话', () => {
+    const ids = buttonLayout(IPHONE_P, 1).map((b) => b.id).sort()
+    expect(ids).toEqual(['attack', 'bag', 'chat', 'medicine', 'pickup', 'skill'])
+  })
+
+  it('不出「停手」按钮 —— 摇杆松手即停，那个按钮是多余的', () => {
+    expect(buttonLayout(IPHONE_P, 1).map((b) => b.id)).not.toContain('stop')
+  })
+
+  it('普攻是最大的那个，且在右下角 —— 拇指自然落点', () => {
+    const bs = buttonLayout(IPHONE_P, effectiveUiScale(IPHONE_P, true))
+    const attack = bs.find((b) => b.id === 'attack')!
+    for (const b of bs) expect(attack.r).toBeGreaterThanOrEqual(b.r)
+    for (const b of bs) {
+      if (b.id === 'attack') continue
+      expect(attack.cx + attack.cy).toBeGreaterThan(b.cx + b.cy)
+    }
+  })
+
+  it('摇杆归左半屏：所有按钮的圆心都在右半屏', () => {
+    for (const [, v] of cases) {
+      for (const b of buttonLayout(v, effectiveUiScale(v, true))) {
+        expect(b.cx, `${b.id} 落进了摇杆区`).toBeGreaterThan(v.w / 2)
+      }
+    }
   })
 })

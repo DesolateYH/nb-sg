@@ -13,8 +13,11 @@ import type {
 import type {
   ClassId, Command, Input, PlayerState, ProjKind, SimAction, Waypoint,
 } from '../../shared/types'
-import { KEY, Keys } from '../input/Keys'
+import { Keys } from '../input/Keys'
+import { Actions } from '../input/Actions'
 import { Mouse } from '../input/Mouse'
+import type { Touch } from '../input/Touch'
+import { cameraZoomFor, isTouchDevice } from '../ui/layout'
 import { ChatBox } from '../ui/ChatBox'
 import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
@@ -25,14 +28,14 @@ import {
   drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel, makeShadow,
 } from '../render/Sprites'
 import { stackLabels } from '../render/labels'
-import { depthOf, screenY, Y_SCALE } from '../render/project'
+import { depthOf, screenY, visibleWorldRect, Y_SCALE } from '../render/project'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
   drawCastTelegraphs, playCastEffect, playDeathPuff, playFootDust,
   playHitSpark, playProjectileBurst, popDamage,
   drawProjectile, projColor, projGlow, spawnProjectileTrail, type CasterPose,
 } from '../render/Effects'
-import { UI_EVENT } from './UiScene'
+import { UI_EVENT, type UiScene } from './UiScene'
 
 interface SceneData {
   nickname: string
@@ -94,6 +97,17 @@ export class GameScene extends Phaser.Scene {
 
   private keys = new Keys()
   private mouse = new Mouse()
+  /** 键盘边沿与触屏按钮边沿的合流源。GameScene 因此没有任何设备判断 */
+  private actions!: Actions
+  /**
+   * 触屏输入源，键鼠端为 null。
+   * **惰性解析而不是在 create 里取**：main.ts 先注册 'game'，所以 GameScene
+   * 的 create 比 UiScene 的先跑，那一刻 touchInput 还是 null。
+   * 走 getter 就与两个 Scene 的 create 顺序无关。
+   */
+  private touchCache: Touch | null = null
+  /** 上一帧发出去的摇杆方向。只在变化时发命令，见 update() */
+  private lastSentDir: number | null = null
   private conn!: Connection
   private recon = new Reconciler()
   private interp = new Interpolator<PlayerNet>()
@@ -136,6 +150,8 @@ export class GameScene extends Phaser.Scene {
   private fxTelegraph!: Phaser.GameObjects.Graphics
   /** 选中环、点击标记、技能指示圈，同样是一块常驻 Graphics */
   private fxCursor!: Phaser.GameObjects.Graphics
+  /** 出画目标箭头旁的距离数字。一块常驻 Text，不按帧建对象 */
+  private offscreenLabel!: Phaser.GameObjects.Text
   private fxFrame = 0
   private lastSelf: SelfNet | null = null
   private chat!: ChatBox
@@ -156,10 +172,15 @@ export class GameScene extends Phaser.Scene {
     const map = BAJUN_EAST
     // 摄像机活在投影空间：纵向被压过 Y_SCALE，边界要跟着压
     this.cameras.main.setBounds(0, 0, map.width, map.height * Y_SCALE)
+    this.applyCameraZoom()
+    this.scale.on('resize', () => this.applyCameraZoom())
     this.bakeStatic(map)
 
     this.fxTelegraph = this.add.graphics().setDepth(-5)
     this.fxCursor = this.add.graphics().setDepth(-4)
+    this.offscreenLabel = this.add
+      .text(0, 0, '', { fontSize: '11px', color: '#ffb3ab' })
+      .setOrigin(0.5).setDepth(-3).setVisible(false)
     this.myShadow = makeShadow(this, PLAYER_R_VISUAL)
     this.myDetail = this.add.graphics()
     this.myAnim = new ActorAnim(this.myId ?? 'self')
@@ -167,6 +188,7 @@ export class GameScene extends Phaser.Scene {
     this.myBar = makeHpBar(this, PLAYER_W)
 
     this.keys.attach()
+    this.actions = new Actions(this.keys, () => this.touch)
     this.mouse.attach(this)
     this.chat = new ChatBox((text) => this.conn.send({ t: 'chat', text }), this.keys)
 
@@ -186,6 +208,9 @@ export class GameScene extends Phaser.Scene {
         this.fxCursor.clear()
         this.pendingCmd = null
         this.aiming = false
+        // 重连后摇杆记账作废：不清的话手指还按着时 dir 与 lastSentDir 相等，
+        // 新连接上再也发不出那条 moveDir，角色就站着不动了
+        this.lastSentDir = null
         this.clickMark = null
         this.latestMobs = []
         this.latestRemotes = []
@@ -419,32 +444,150 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Q 键。需要落点的技能先进指示器，其余立即释放 */
-  private pressSkill(): void {
+  private get touch(): Touch | null {
+    if (this.touchCache) return this.touchCache
+    this.touchCache = (this.scene.get('ui') as UiScene | undefined)?.touchInput ?? null
+    return this.touchCache
+  }
+
+  /** 这个职业的技能要不要玩家指方向或落点 */
+  private get skillNeedsAim(): boolean {
+    const kind = CLASSES[this.recon.local.cls].skill.kind
+    return kind === 'ground_aoe' || kind === 'line_aoe' || kind === 'arrow_field'
+  }
+
+  /** 指示器是否该画。键鼠靠 aiming 标志，触屏靠「手指还按在技能按钮上」 */
+  private get isAiming(): boolean {
+    return this.aiming || this.touch?.aimView != null
+  }
+
+  /**
+   * 瞄准指向的世界坐标。
+   *
+   * 键鼠：鼠标所在的世界点。
+   * 触屏：手指在技能按钮上的拖动偏移。**纵向必须先除 Y_SCALE 再归一化**——
+   *   屏幕纵向被压过 0.6，先归一化再除会把方向也一起歪掉；而拖动强度
+   *   （0..1）单独乘射程，所以拖到底就是满射程。
+   */
+  private aimWorldPoint(range: number): Waypoint {
     const p = this.recon.local
-    if (!p.hasSkill) {
+    const av = this.touch?.aimView
+    if (!av) {
+      const ptr = this.input.activePointer
+      return { x: ptr.worldX, y: ptr.worldY / Y_SCALE }
+    }
+    const wdx = av.nx
+    const wdy = av.ny / Y_SCALE
+    const d = Math.hypot(wdx, wdy)
+    if (d < 1e-6) return { x: p.x, y: p.y }
+    const mag = Math.min(1, Math.hypot(av.nx, av.ny))
+    return { x: p.x + (wdx / d) * mag * range, y: p.y + (wdy / d) * mag * range }
+  }
+
+  /** Q 键 / 技能按钮。需要落点的技能先进指示器，其余立即释放 */
+  private pressSkill(): void {
+    if (!this.recon.local.hasSkill) {
       this.notice('还没学会招式')
       return
     }
     // 需要玩家指方向或指落点的技能先进指示器：
-    // ground_aoe 要落点，line_aoe 要方向
-    const kind = CLASSES[p.cls].skill.kind
-    if (kind === 'ground_aoe' || kind === 'line_aoe' || kind === 'arrow_field') {
+    // ground_aoe 要落点，line_aoe 要方向，arrow_field 要放置点
+    if (this.skillNeedsAim) {
       this.aiming = true
       return
     }
     this.pendingCmd = { type: 'cast' }
   }
 
+  /**
+   * 自动索敌：**可视矩形内**、离自己最近的活怪。
+   *
+   * 限在可视矩形内是必须的而不是优化：竖屏横向只看到约 ±210 世界单位，
+   * 而游侠射程 330、阴阳士 280。不限的话会锁到画面外的怪，
+   * 玩家看着自己在原地打空气。
+   */
+  private autoTarget(): string | null {
+    const me = this.recon.local
+    const r = visibleWorldRect(this.cameras.main, MOB_R)
+    let best: string | null = null
+    let bestD = Infinity
+    for (const m of this.latestMobs) {
+      if (m.dead) continue
+      if (m.x < r.x0 || m.x > r.x1 || m.y < r.y0 || m.y > r.y1) continue
+      const d = Math.hypot(m.x - me.x, m.y - me.y)
+      if (d < bestD) {
+        bestD = d
+        best = m.id
+      }
+    }
+    return best
+  }
+
+  /**
+   * 触屏输入翻成命令。**摇杆方向只在变化时发**：
+   * MAX_CMDS_PER_SEC 是 20，每帧都发会被服务端的命令闸抹成 null。
+   */
+  private handleTouch(): void {
+    const t = this.touch
+    if (!t) return
+
+    t.needsAim = this.recon.local.hasSkill && this.skillNeedsAim
+
+    const dir = t.moveDir
+    if (dir !== this.lastSentDir) {
+      // 松手（dir 变 null）发 stop，不为「停」再造一种命令
+      this.pendingCmd = dir === null ? { type: 'stop' } : { type: 'moveDir', dir }
+      this.lastSentDir = dir
+    }
+
+    if (t.consumeAttack()) {
+      const id = this.autoTarget()
+      if (id) this.pendingCmd = { type: 'attackTarget', id }
+      else this.notice('附近没有目标')
+    }
+
+    // 右半屏空白轻点 = 手动切目标。点空地不做移动——移动归摇杆
+    for (const tap of t.consumeTaps()) {
+      const wp = this.cameras.main.getWorldPoint(tap.x, tap.y)
+      const id = this.pickMob(wp.x, wp.y / Y_SCALE)
+      if (id) this.pendingCmd = { type: 'attackTarget', id }
+    }
+
+    const rel = t.consumeAimRelease()
+    if (rel) {
+      const spec = CLASSES[this.recon.local.cls].skill
+      const range = 'range' in spec ? spec.range : 0
+      const l = this.aimLandingFrom(rel, range)
+      this.pendingCmd = l ? { type: 'cast', x: l.x, y: l.y } : { type: 'cast' }
+    }
+  }
+
+  /** 松手那一刻的偏移 → 世界落点。偏移太小当作「原地放」，返回 null */
+  private aimLandingFrom(rel: { dx: number; dy: number }, range: number): Waypoint | null {
+    const p = this.recon.local
+    const wdx = rel.dx
+    const wdy = rel.dy / Y_SCALE
+    const d = Math.hypot(wdx, wdy)
+    if (d < 4) return null
+    const mag = Math.min(1, Math.hypot(rel.dx, rel.dy) / 72)
+    return { x: p.x + (wdx / d) * mag * range, y: p.y + (wdy / d) * mag * range }
+  }
+
+  /** 触屏端相机按短边缩放；桌面端恒为 1，现有观感一个像素都不动 */
+  private applyCameraZoom(): void {
+    const v = { w: this.scale.width, h: this.scale.height }
+    this.cameras.main.setZoom(cameraZoomFor(v, isTouchDevice()))
+  }
+
   update(time: number, delta: number): void {
     if (this.needsResync) return
 
-    if (!this.chat.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
-    if (this.keys.consumePress(KEY.pickup)) this.tryPickup()
-    if (this.keys.consumePress(KEY.bag)) this.events.emit(UI_EVENT.bagToggle)
-    if (this.keys.consumePress(KEY.useMedicine)) this.useMedicine()
-    if (this.keys.consumePress(KEY.skill)) this.pressSkill()
-    if (this.keys.consumePress(KEY.stop)) this.pendingCmd = { type: 'stop' }
+    if (!this.chat.isOpen && this.actions.consume('chat')) this.chat.open()
+    if (this.actions.consume('pickup')) this.tryPickup()
+    if (this.actions.consume('bag')) this.events.emit(UI_EVENT.bagToggle)
+    if (this.actions.consume('medicine')) this.useMedicine()
+    if (this.actions.consume('skill')) this.pressSkill()
+    if (this.actions.consume('stop')) this.pendingCmd = { type: 'stop' }
 
     // 先采样：下面的子步循环要用 latestMobs 解析追击目标的位置，
     // 采样晚一步就会用上一帧的数据
@@ -453,6 +596,7 @@ export class GameScene extends Phaser.Scene {
     this.latestMobs = this.mobInterp.sample(now - INTERP_DELAY_MS)
 
     this.handleMouse()
+    this.handleTouch()
 
     // 固定步长采样：与服务器的 SIM_DT 逐位一致，是预测能收敛的前提
     this.acc += delta / 1000
@@ -501,6 +645,18 @@ export class GameScene extends Phaser.Scene {
         slots: this.lastSelf.inventory,
         wuzhu: this.lastSelf.wuzhu,
       })
+      if (this.touch) {
+        const c = CLASSES[p.cls]
+        this.events.emit(UI_EVENT.controls, {
+          attackName: c.attackName, attackCd: p.attackCd,
+          skillName: c.skillName, skillCd: p.skillCd, hasSkill: this.lastSelf.hasSkill,
+          medicineCount: this.lastSelf.inventory
+            .filter((s) => s.itemId === 'jinchuangyao')
+            .reduce((n, s) => n + s.count, 0),
+          // 拾取按钮只在脚边真有东西时出现，省一个常驻按钮
+          pickupAvailable: this.nearestDropId() !== null,
+        })
+      }
     }
   }
 
@@ -571,9 +727,55 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 选中目标的高亮环、点击落点标记、技能指示器 */
+  /**
+   * 锁定目标跑出画面时，在画面边缘朝它的方向画一个小箭头 + 距离。
+   *
+   * 竖屏横向只看到约 ±210 世界单位，而游侠射程 330、阴阳士 280——
+   * 目标出画是常态而不是异常，不画的话玩家不知道自己在打谁。
+   * 这是 spec 第 4.3 节两条补偿里的第二条。
+   */
+  private renderOffscreenMark(
+    g: Phaser.GameObjects.Graphics, tx: number, ty: number,
+  ): void {
+    const r = visibleWorldRect(this.cameras.main, MOB_R)
+    if (tx >= r.x0 && tx <= r.x1 && ty >= r.y0 && ty <= r.y1) return
+
+    const p = this.recon.local
+    // 方向在**屏幕空间**算：世界方向经 Y_SCALE 压过才是玩家看到的角度
+    const sdx = tx - p.x
+    const sdy = (ty - p.y) * Y_SCALE
+    const d = Math.hypot(sdx, sdy)
+    if (d < 1) return
+    const ux = sdx / d
+    const uy = sdy / d
+
+    // 落在可视矩形内缩一圈的椭圆上，靠边但不贴边
+    const halfW = ((r.x1 - r.x0) / 2) * 0.82
+    const halfH = (((r.y1 - r.y0) / 2) * Y_SCALE) * 0.82
+    const k = Math.min(Math.abs(halfW / ux) || Infinity, Math.abs(halfH / uy) || Infinity)
+    const cx = p.x + ux * k
+    const cy = screenY(p.y) + uy * k
+
+    const size = 11
+    const nx = -uy
+    const ny = ux
+    g.fillStyle(0xff6b5c, 0.92)
+    g.fillTriangle(
+      cx + ux * size, cy + uy * size,
+      cx - ux * size * 0.5 + nx * size * 0.6, cy - uy * size * 0.5 + ny * size * 0.6,
+      cx - ux * size * 0.5 - nx * size * 0.6, cy - uy * size * 0.5 - ny * size * 0.6,
+    )
+    // 世界距离用世界坐标算，不能用上面压过的 sdy
+    const worldD = Math.round(Math.hypot(tx - p.x, ty - p.y))
+    this.offscreenLabel.setVisible(true)
+      .setPosition(cx - ux * size * 2.2, cy - uy * size * 2.2)
+      .setText(`${worldD}`)
+  }
+
   private renderCursor(): void {
     const g = this.fxCursor
     g.clear()
+    this.offscreenLabel.setVisible(false)
     // 阵法先画，压在光标提示之下
     this.renderFields()
 
@@ -583,6 +785,7 @@ export class GameScene extends Phaser.Scene {
       if (m && !m.dead) {
         g.lineStyle(2, 0xff6b5c, 0.9)
         g.strokeEllipse(m.x, screenY(m.y), MOB_R * 2.4, MOB_R * 2.4 * Y_SCALE)
+        this.renderOffscreenMark(g, m.x, m.y)
       }
     }
 
@@ -595,7 +798,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    if (this.aiming) {
+    if (this.isAiming) {
       const p = this.recon.local
       const spec = CLASSES[p.cls].skill
       if (spec.kind === 'ground_aoe') {
@@ -603,13 +806,11 @@ export class GameScene extends Phaser.Scene {
         g.strokeEllipse(p.x, screenY(p.y), spec.range * 2, spec.range * 2 * Y_SCALE)
       } else if (spec.kind === 'arrow_field') {
         // 阵法：画放置射程圈 + 鼠标处的落点圈，两个圈都用判定值
-        const ptr = this.input.activePointer
         g.lineStyle(2, 0xffb35c, 0.4)
         g.strokeEllipse(p.x, screenY(p.y), spec.range * 2, spec.range * 2 * Y_SCALE)
-        const wx = ptr.worldX
-        const wy = ptr.worldY / Y_SCALE
-        const dx = wx - p.x
-        const dy = wy - p.y
+        const aim = this.aimWorldPoint(spec.range)
+        const dx = aim.x - p.x
+        const dy = aim.y - p.y
         const d = Math.hypot(dx, dy)
         const k = d > spec.range && d > 0.001 ? spec.range / d : 1
         const lx = p.x + dx * k
@@ -618,10 +819,8 @@ export class GameScene extends Phaser.Scene {
         g.strokeEllipse(lx, screenY(ly), spec.radius * 2, spec.radius * 2 * Y_SCALE)
       } else if (spec.kind === 'line_aoe') {
         // 线形技能的指示器要跟着鼠标转，否则玩家不知道自己在往哪儿放
-        const ptr = this.input.activePointer
-        const wx = ptr.worldX
-        const wy = ptr.worldY / Y_SCALE
-        const a = Math.atan2(wy - p.y, wx - p.x)
+        const aim = this.aimWorldPoint(spec.range)
+        const a = Math.atan2(aim.y - p.y, aim.x - p.x)
         const ux = Math.cos(a)
         const uy = Math.sin(a)
         const hw = spec.width / 2
@@ -818,17 +1017,26 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** C 键：捡起拾取范围内最近的一件掉落物（键位照搬原作） */
-  private tryPickup(): void {
+  /**
+   * 拾取范围内最近的掉落物 id，没有就 null。
+   * 抽出来是给触屏的拾取按钮用——它只在这个值非 null 时才出现。
+   */
+  private nearestDropId(): string | null {
     const p = this.recon.local
-    let best: DropNet | null = null
+    let best: string | null = null
     let bestD = PICKUP_RANGE
     for (const d of this.latestDrops) {
       const dist = Math.hypot(d.x - p.x, d.y - p.y)
       if (dist > bestD) continue
       bestD = dist
-      best = d
+      best = d.id
     }
-    if (best) this.conn.send({ t: 'pickup', dropId: best.id })
+    return best
+  }
+
+  private tryPickup(): void {
+    const id = this.nearestDropId()
+    if (id) this.conn.send({ t: 'pickup', dropId: id })
   }
 
   private renderDrops(): void {
