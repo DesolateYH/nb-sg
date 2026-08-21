@@ -39,6 +39,9 @@ const OPT = {
   face: arg('face', null),        // 朝向，度。0=右 90=下(面朝镜头) 180=左 270=上(背对)
   bots: Number(arg('bots', 0)),   // 额外拉 N 个机器人进来压帧率
   move: !!arg('move', false),     // 让机器人一直走动（跑动状态的重绘成本最高）
+  // 出招后 N 毫秒把画面**冻住**再截图。命中火花只活 190ms、刃光 220ms，
+  // 普通截图基本抓不到，只能靠推理"应该有"，这个 flag 就是为了不靠推理。
+  freeze: arg('freeze', null),
 }
 
 // ---------- 找 Chromium ----------
@@ -326,9 +329,28 @@ if (OPT.skill || OPT.attack) {
     await click(c.x, c.y, 'left')
     console.log(`按 Q 并左键确认于世界 (${aim[0]}, ${aim[1]})`)
   }
+
+  // 冻帧：出招后等 N 毫秒，然后暂停补间与场景时钟。
+  // - tweens.pauseAll() 把所有特效停在当前的位置 / 透明度 / 缩放上
+  // - time.paused 让 scene.time.now 停住，角色的挥击相位也就跟着停
+  //   （挥击进度是 (now - swingStart) / SWING_MS 算的，见 ActorAnim）
+  // 渲染循环照常跑，所以下一帧画出来的就是冻住的那一刻。
+  if (OPT.freeze !== null) {
+    const ms = Number(OPT.freeze)
+    await new Promise((r) => setTimeout(r, ms))
+    await evaluate(`
+      (() => {
+        const s = window.__game.scene.getScene('game');
+        s.tweens.pauseAll();
+        s.time.paused = true;
+        return true;
+      })()
+    `)
+    console.log(`已冻帧于出招后 ${ms}ms`)
+  }
 }
 
-await new Promise((r) => setTimeout(r, OPT.wait))
+await new Promise((r) => setTimeout(r, OPT.freeze !== null ? 200 : OPT.wait))
 
 // 缩放：直接推摄像机，不动游戏代码。看人物模型必须放大，1× 下一个角色
 // 才 58px 高，改了什么都看不出来
