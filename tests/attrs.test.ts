@@ -1,0 +1,78 @@
+import { describe, it, expect } from 'vitest'
+import {
+  ATTRS_BASE, ATTRS_GROWTH, attrsOf, attackCdOf, mainAttrOf, maxHpOf, powerOf,
+} from '../shared/attrs'
+import { CLASS_IDS } from '../shared/classes'
+import type { ClassId } from '../shared/types'
+
+/**
+ * 转向四属性之前 shared/classes.ts 里的那 18 个数。**故意在这里再写一份**：
+ * 派生公式或属性向量被手改了，这张表会立刻抓住。这就是设计文档第 2.4 节
+ * 「零重平衡」那条硬约束的可执行凭证。
+ */
+const BEFORE: Record<ClassId, { maxHp: number; atk: number; attackCd: number }> = {
+  jianshi: { maxHp: 120, atk: 12, attackCd: 0.35 },
+  haojie: { maxHp: 160, atk: 15, attackCd: 0.6 },
+  yinyangshi: { maxHp: 90, atk: 10, attackCd: 0.5 },
+  xianshushi: { maxHp: 100, atk: 8, attackCd: 0.5 },
+  huanling: { maxHp: 110, atk: 9, attackCd: 0.4 },
+  youxia: { maxHp: 95, atk: 13, attackCd: 0.55 },
+}
+
+describe('四属性派生', () => {
+  it('六职业 1 级的派生结果与转向前的常数逐条相同', () => {
+    for (const id of CLASS_IDS) {
+      const a = attrsOf(id, 1)
+      expect(maxHpOf(a)).toBe(BEFORE[id].maxHp)
+      expect(attackCdOf(a)).toBe(BEFORE[id].attackCd)
+      expect(powerOf(a, mainAttrOf(id) === 'wuli' ? 'phys' : 'magic')).toBe(BEFORE[id].atk)
+    }
+  })
+
+  it('派生值与字面量是同一个 double —— 公式先整数后除', () => {
+    // 写成 0.75 - 8*0.05 会得到 0.35000000000000003
+    expect(attackCdOf(attrsOf('jianshi', 1))).toBe(0.35)
+    expect(attackCdOf(attrsOf('haojie', 1))).toBe(0.6)
+  })
+
+  it('逐级成长复现转向前的 +20 血 / +3 攻', () => {
+    for (const id of CLASS_IDS) {
+      const t: 'phys' | 'magic' = mainAttrOf(id) === 'wuli' ? 'phys' : 'magic'
+      for (let lv = 1; lv <= 12; lv++) {
+        const a = attrsOf(id, lv)
+        expect(maxHpOf(a)).toBe(BEFORE[id].maxHp + (lv - 1) * 20)
+        expect(powerOf(a, t)).toBe(BEFORE[id].atk + (lv - 1) * 3)
+      }
+    }
+  })
+
+  it('敏捷不随等级涨 —— 本次不做攻速膨胀', () => {
+    for (const id of CLASS_IDS) {
+      expect(ATTRS_GROWTH[id].minjie).toBe(0)
+      expect(attackCdOf(attrsOf(id, 30))).toBe(attackCdOf(attrsOf(id, 1)))
+    }
+  })
+
+  it('非主属性恒为 0 —— 不造既无出处又无效果的摆设数字', () => {
+    for (const id of CLASS_IDS) {
+      const other = mainAttrOf(id) === 'wuli' ? 'zhili' : 'wuli'
+      expect(ATTRS_BASE[id][other]).toBe(0)
+      expect(ATTRS_GROWTH[id][other]).toBe(0)
+      expect(attrsOf(id, 40)[other]).toBe(0)
+    }
+  })
+
+  it('物理三职业吃武力，法系三职业吃智力', () => {
+    expect(mainAttrOf('jianshi')).toBe('wuli')
+    expect(mainAttrOf('haojie')).toBe('wuli')
+    expect(mainAttrOf('youxia')).toBe('wuli')
+    expect(mainAttrOf('yinyangshi')).toBe('zhili')
+    expect(mainAttrOf('xianshushi')).toBe('zhili')
+    expect(mainAttrOf('huanling')).toBe('zhili')
+  })
+
+  it('1 级以下夹回 1 级，不出现负成长', () => {
+    expect(attrsOf('jianshi', 0)).toEqual(attrsOf('jianshi', 1))
+    expect(attrsOf('jianshi', -5)).toEqual(attrsOf('jianshi', 1))
+  })
+})
