@@ -575,6 +575,101 @@ export function drawCastTelegraphs(
 // ---------- 零碎表现 ----------
 
 /** 弹丸拖尾的一颗残影。x/y 是世界坐标 */
+/**
+ * 各弹丸的辉光强度。**箭不该发光**——一支物理箭套着一圈光晕，
+ * 光晕比箭本体还大，箭就被自己的光吃掉了，读起来只是一条白线。
+ */
+export function projGlow(kind: ProjKind): number {
+  return kind === 'baiyujian' ? 0 : 0.2
+}
+
+/**
+ * 画一发弹丸。**朝向由调用方按上一帧的位移算**——协议里 ProjNet 只有
+ * {id, kind, x, y}，没有速度；给弹丸加速度字段只为了渲染不值得，
+ * 客户端拿两帧位置作差就够了。
+ *
+ * 五种弹丸原来一律是一个发光圆点，白羽箭画成圆点是最说不通的一个。
+ * 几何绕原点画好再整体 setRotation，省掉逐点三角函数。
+ *
+ * 几何一律画在**局部坐标**里（弹头朝 +x），朝向由调用方 setRotation()，
+ * 所以这里不收 angle。phase 用来做闪烁 / 摆动，传 scene.time.now / 1000 即可。
+ */
+export function drawProjectile(
+  g: Phaser.GameObjects.Graphics, kind: ProjKind, phase: number,
+): void {
+  g.clear()
+  const c = projColor(kind)
+  switch (kind) {
+    case 'baiyujian': {
+      // 白羽箭：箭杆 + 箭镞 + 两片尾羽。
+      // 杆要加粗到 3.5 且提亮，否则在浅色地面上和背景糊在一起
+      g.lineStyle(3.5, 0x6b5a3c, 1)
+      g.lineBetween(-13, 0, 8, 0)
+      g.lineStyle(1.5, 0xbfa87c, 1)
+      g.lineBetween(-13, -0.6, 8, -0.6)
+      g.fillStyle(0xdfe6f2, 1)
+      g.fillTriangle(15, 0, 6, -3.5, 6, 3.5)
+      g.fillStyle(0xffffff, 0.95)
+      g.fillTriangle(-13, 0, -6, -4.5, -4, 0)
+      g.fillTriangle(-13, 0, -6, 4.5, -4, 0)
+      break
+    }
+    case 'hanbingci': {
+      // 寒冰刺：细长的菱形冰棱，中间一道白芯
+      g.fillStyle(c, 1)
+      g.fillPoints([
+        new Phaser.Math.Vector2(16, 0), new Phaser.Math.Vector2(0, -5),
+        new Phaser.Math.Vector2(-13, 0), new Phaser.Math.Vector2(0, 5),
+      ], true)
+      g.fillStyle(0xffffff, 0.85)
+      g.fillPoints([
+        new Phaser.Math.Vector2(9, 0), new Phaser.Math.Vector2(0, -2),
+        new Phaser.Math.Vector2(-7, 0), new Phaser.Math.Vector2(0, 2),
+      ], true)
+      break
+    }
+    case 'chiyanxi': {
+      // 炽炎袭：核心 + 往后拖的火舌，长度随 phase 抖
+      const wag = Math.sin(phase * 22) * 2.5
+      g.fillStyle(0xd94a1e, 0.7)
+      g.fillTriangle(-22 + wag, 0, -4, -6, -4, 6)
+      g.fillStyle(c, 0.95)
+      g.fillTriangle(-15 - wag, 0, -2, -4.5, -2, 4.5)
+      g.fillStyle(0xffe08a, 1)
+      g.fillCircle(2, 0, 5.5)
+      g.fillStyle(0xffffff, 0.9)
+      g.fillCircle(3.5, -1, 2.5)
+      break
+    }
+    case 'shuipu': {
+      // 水瀑：水滴形——头圆尾尖，加两滴溅开的小水珠
+      g.fillStyle(c, 0.95)
+      g.fillCircle(3, 0, 6.5)
+      g.fillTriangle(-16, 0, 1, -5, 1, 5)
+      g.fillStyle(0xdff4ff, 0.9)
+      g.fillCircle(4.5, -1.5, 2.6)
+      g.fillStyle(c, 0.6)
+      g.fillCircle(-9, -5 + Math.sin(phase * 15) * 2, 2)
+      g.fillCircle(-12, 5 - Math.sin(phase * 15) * 2, 1.6)
+      break
+    }
+    default: {
+      // 灵鸣：核心 + 两道往后散的音环，读作「铃声在传」
+      g.fillStyle(c, 0.95)
+      g.fillCircle(0, 0, 5)
+      g.fillStyle(0xffffff, 0.8)
+      g.fillCircle(1, -1, 2.2)
+      for (const [i, r] of [[1, 9], [2, 14]] as const) {
+        g.lineStyle(1.5, c, 0.55 - i * 0.15)
+        g.beginPath()
+        g.arc(-r * 0.5, 0, r, Math.PI * 0.55, Math.PI * 1.45)
+        g.strokePath()
+      }
+      break
+    }
+  }
+}
+
 export function spawnProjectileTrail(
   scene: Phaser.Scene, x: number, y: number, kind: ProjKind,
 ): void {
