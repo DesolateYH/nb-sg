@@ -65,6 +65,13 @@ export class UiScene extends Phaser.Scene {
       (d: { slots: InventorySlot[]; wuzhu: number }) => this.bag.update(d.slots, d.wuzhu),
     )
     game.events.on(UI_EVENT.notice, (text: string) => this.notice(text))
+
+    // 手机转屏、软键盘弹出都会触发 resize，三块 UI 都要重排
+    this.scale.on('resize', () => {
+      this.hud.layout()
+      this.bag.layout()
+      this.layoutNotices()
+    })
   }
 
   /**
