@@ -26,7 +26,7 @@ import {
   drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel, makeShadow,
 } from '../render/Sprites'
 import { depthOf, screenY, Y_SCALE } from '../render/project'
-import { ActorAnim, FIGURE_TOP, drawMobDetail, drawPlayer } from '../render/Actors'
+import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
   drawCastTelegraphs, flashHit, playCastEffect, playDeathPuff, playFootDust,
   playProjectileBurst,
@@ -278,7 +278,7 @@ export class GameScene extends Phaser.Scene {
   private flashTarget(kind: 'mob' | 'player', id: string): void {
     if (kind === 'mob') {
       const v = this.mobViews.get(id)
-      if (v?.body) flashHit(this, v.body, v.tint)
+      if (v) v.flashUntil = this.time.now + FLASH_MS
       return
     }
     if (id === this.myId) {
@@ -709,7 +709,7 @@ export class GameScene extends Phaser.Scene {
       let view = this.mobViews.get(net.id)
       if (!view) {
         view = {
-          body: makeBody(this, cfg.rw, cfg.rh, cfg.tint),
+          body: null,   // 整只怪画在 detail 里，身体不再是一个色块矩形
           shadow: makeShadow(this, cfg.rw / 2),
           detail: this.add.graphics(),
           label: makeLabel(this, cfg.name),
@@ -722,12 +722,18 @@ export class GameScene extends Phaser.Scene {
       }
       const sy = screenY(net.y)
       const d = depthOf(net.y)
-      view.shadow.setPosition(net.x, sy).setDepth(d - 1)
-      view.body?.setPosition(net.x, sy).setDepth(d)
+      // 每只怪自己带阴影（蜿蜒的蛇要沿身体铺一串），所以这个共享的椭圆关掉
+      view.shadow.setVisible(false)
       view.detail.setDepth(d)
-      drawMobDetail(view.detail, cfg.shape, cfg.tint, net.x, sy, net.facing, net.dead)
-      // 蛇矮、貂长、猴高，名字与血条得跟各自的渲染高度走，不能共用一个 MOB_H
-      const top = sy - cfg.rh - 12
+      const ma = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
+      drawMob(view.detail, cfg.shape, cfg.tint, {
+        sx: net.x, sy, facing: net.facing, anim: net.anim, dead: net.dead,
+        t: ma.t, run: ma.run, swing: ma.swing,
+        flash: flashAmount(view.flashUntil, this.time.now),
+      })
+      // 蛇矮、貂长、猴高，名字与血条得跟各自的**视觉**高度走。
+      // 不能用 cfg.rh —— 那是碰撞盒的渲染尺寸，和「头顶在哪」没有固定关系
+      const top = sy - MOB_TOP[cfg.shape] - 10
       view.label.setPosition(net.x, top - 4).setDepth(d + 1)
       view.bar.setDepth(d + 1)
       drawHpBar(view.bar, net.x, top, net.hp / net.maxHp)

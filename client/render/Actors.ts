@@ -136,6 +136,7 @@ function mix(a: number, b: number, t: number): number {
   return (r << 16) | (g << 8) | bl
 }
 
+const SHADOW = 0x000000
 const SKIN = 0xe8c9a0
 const SKIN_DARK = 0xc9a578
 const HAIR = 0x241f26
@@ -223,6 +224,8 @@ function facingPip(
 interface Motion {
   /** 迈步相位 -1..1：+1 是持武器那侧的腿在前 */
   step: number
+  /** 跑动权重 0..1。怪物的摆幅、步态、尾巴都按它缩放 */
+  run: number
   /** 上下起伏，像素 */
   bob: number
   /** 挥击进度 0..1，0 是收招完毕 */
@@ -239,6 +242,7 @@ function motionOf(p: Pose): Motion {
   const charge = p.anim === 'cast' ? 0.5 + Math.sin(t * 9) * 0.5 : 0
   return {
     step: stride * run,
+    run,
     bob: breathe * (1 - run) + Math.abs(stride) * 2.2 * run + (p.anim === 'jump' ? -4 : 0),
     swing,
     charge,
@@ -789,89 +793,297 @@ export function drawPlayer(
   ARMS[cls](g, { hx: hand.hx, hy: hand.hy, d, swing: m.swing }, pal, m.charge)
 }
 
-/**
- * 画一只怪的细节。(sx, sy) 是脚下那个点的屏幕坐标。
- *
- * 三种怪的形体依据的是名字本身：
- *   竹叶青 —— 蛇。三角头、竖瞳、分叉的舌，身体低平不立起来
- *   小猕猴 —— 猴。圆耳、长尾巴、浅色脸盘
- *   红貂   —— 貂。尖耳、细长身子、蓬松大尾
- * 这三个形体是按名字自创的（官方没有可机读的怪物外观说明），
- * 但「竹叶青是绿的」这一点是名字本身就写着的。
- */
-export function drawMobDetail(
-  g: Phaser.GameObjects.Graphics,
-  shape: 'snake' | 'monkey' | 'marten',
-  tint: number, sx: number, sy: number, facing: number, dead: boolean,
-): void {
-  g.clear()
-  if (dead) return
-  const d = dirOf(facing)
-  facingPip(g, sx, sy, d, 12, tint)
+// ---------- 怪物 ----------
 
-  if (shape === 'snake') {
-    const hx = sx + d.dx * 24
-    const hy = sy - 9 + d.dy * 6
-    g.fillStyle(tint, 1)
-    g.fillTriangle(
-      hx + d.dx * 11, hy + d.dy * 11,
-      hx + d.px * 8, hy + d.py * 8,
-      hx - d.px * 8, hy - d.py * 8,
-    )
-    g.fillStyle(0x1d1d1d, 1)
-    g.fillCircle(hx + d.dx * 3 + d.px * 3, hy + d.dy * 3 + d.py * 3, 1.6)
-    g.fillCircle(hx + d.dx * 3 - d.px * 3, hy + d.dy * 3 - d.py * 3, 1.6)
+export type MobShape = 'snake' | 'monkey' | 'marten'
+
+/**
+ * 各怪种的视觉高度（像素）。血条与名字挂在这个高度之上。
+ * **不能共用 MOBS.rh**：rh 是碰撞盒的渲染尺寸，蛇趴着、猴立着，
+ * 两者的「头顶在哪」和 rh 没有固定关系。
+ */
+export const MOB_TOP: Record<MobShape, number> = {
+  snake: 22,
+  monkey: 46,
+  marten: 34,
+}
+
+/** 沿朝向排一串椭圆当身体。返回每一节的屏幕坐标，供后续挂腿、挂花纹 */
+function spine(
+  d: Dir, sx: number, sy: number,
+  n: number, spacing: number, wave: number, phase: number,
+): { x: number; y: number; k: number }[] {
+  const out: { x: number; y: number; k: number }[] = []
+  for (let i = 0; i < n; i++) {
+    // k: 0 = 尾，1 = 头
+    const k = i / (n - 1)
+    const along = (k - 0.5) * spacing * (n - 1)
+    // 行波：相位沿身体推移，尾巴摆得比头大——这是蛇/貂游动的关键，
+    // 所有节同相位摆动只会像一根整体平移的棍子
+    const lat = Math.sin(phase - k * 3.2) * wave * (1 - k * 0.65)
+    out.push({
+      x: sx + d.dx * along + d.px * lat,
+      y: sy + d.dy * along + d.py * lat,
+      k,
+    })
+  }
+  return out
+}
+
+/** 竹叶青：贴地的一条蛇。三角头、竖瞳、分叉的舌、背上的菱纹 */
+function snakeBody(
+  g: Phaser.GameObjects.Graphics, d: Dir, sx: number, sy: number,
+  tint: number, m: Motion, t: number,
+): void {
+  const dark = shade(tint, 0.62)
+  const belly = mix(tint, 0xf0e8c0, 0.45)
+  // 游动幅度：待机时也微微动，跑起来更大
+  const wave = 3 + m.run * 5
+  const segs = spine(d, sx, sy - 6, 9, 5.2, wave, t * (2.2 + m.run * 5))
+
+  // 地面阴影：沿身体铺一串扁椭圆，比单个大椭圆更贴合蜿蜒的形状
+  g.fillStyle(SHADOW, 0.22)
+  for (const s of segs) g.fillEllipse(s.x, s.y + 5, 15 - s.k * 3, (15 - s.k * 3) * Y_SCALE)
+
+  // 身体：从尾到头逐节画，后画的压前一节，形成鳞片一样的叠压
+  for (const s of segs) {
+    const r = 4 + s.k * 4.5              // 尾细头粗
+    g.fillStyle(s.k > 0.5 ? tint : dark, 1)
+    g.fillEllipse(s.x, s.y, r * 2.4, r * 2.4 * Y_SCALE + r * 0.8)
+    // 腹侧一道浅色，蛇才有上下
+    g.fillStyle(belly, 0.5)
+    g.fillEllipse(s.x, s.y + r * 0.55, r * 1.7, r * 0.9)
+  }
+  // 背上的菱纹：竹叶青的名字来源，隔一节一个
+  g.fillStyle(0x2c4f18, 0.8)
+  for (let i = 1; i < segs.length - 1; i += 2) {
+    const s = segs[i]
+    const r = 3.5 + s.k * 3
+    g.fillTriangle(s.x, s.y - r, s.x + r, s.y, s.x, s.y + r * 0.7)
+    g.fillTriangle(s.x, s.y - r, s.x - r, s.y, s.x, s.y + r * 0.7)
+  }
+
+  // 头：三角形，比身体略抬起
+  const h = segs[segs.length - 1]
+  const hx = h.x + d.dx * 7
+  const hy = h.y + d.dy * 7 - 2
+  g.fillStyle(tint, 1)
+  g.fillTriangle(
+    hx + d.dx * 10, hy + d.dy * 10,
+    hx + d.px * 7, hy + d.py * 7,
+    hx - d.px * 7, hy - d.py * 7,
+  )
+  g.fillStyle(dark, 0.5)
+  g.fillTriangle(
+    hx + d.dx * 10, hy + d.dy * 10,
+    hx + d.px * 7, hy + d.py * 7,
+    hx + d.dx * 2, hy + d.dy * 2,
+  )
+  // 竖瞳
+  g.fillStyle(0xf2d94a, 1)
+  g.fillCircle(hx + d.dx * 2 + d.px * 3.2, hy + d.dy * 2 + d.py * 3.2, 2)
+  g.fillCircle(hx + d.dx * 2 - d.px * 3.2, hy + d.dy * 2 - d.py * 3.2, 2)
+  g.fillStyle(0x1a1a1a, 1)
+  g.fillRect(hx + d.dx * 2 + d.px * 3.2 - 0.5, hy + d.dy * 2 + d.py * 3.2 - 2, 1, 4)
+  g.fillRect(hx + d.dx * 2 - d.px * 3.2 - 0.5, hy + d.dy * 2 - d.py * 3.2 - 2, 1, 4)
+  // 分叉的舌：吐信的节奏比游动快，而且是间歇的
+  const flick = Math.sin(t * 7)
+  if (flick > 0.55) {
+    const bx = hx + d.dx * 11
+    const by = hy + d.dy * 11
+    const tx = bx + d.dx * 7
+    const ty = by + d.dy * 7
     g.lineStyle(1.5, 0xd94f6a, 1)
-    const tx = hx + d.dx * 17
-    const ty = hy + d.dy * 17
-    g.lineBetween(hx + d.dx * 10, hy + d.dy * 10, tx, ty)
+    g.lineBetween(bx, by, tx, ty)
     g.lineBetween(tx, ty, tx + d.dx * 4 + d.px * 3, ty + d.dy * 4 + d.py * 3)
     g.lineBetween(tx, ty, tx + d.dx * 4 - d.px * 3, ty + d.dy * 4 - d.py * 3)
-    g.fillStyle(0x3f6b23, 0.85)
-    for (let i = -1; i <= 1; i++) {
-      const bx = sx + d.dx * i * 11
-      const by = sy - 9 + d.dy * i * 7
-      g.fillTriangle(bx, by - 5, bx + 5, by, bx, by + 5)
-    }
-    return
+  }
+}
+
+/** 一条兽腿。四足动物的腿短，只画「大腿 + 蹄/掌」两段就够读 */
+function beastLeg(
+  g: Phaser.GameObjects.Graphics, x: number, y: number,
+  swing: number, tint: number, len: number,
+): void {
+  const kx = x + swing * 3
+  g.lineStyle(3.5, shade(tint, 0.55), 1)
+  g.lineBetween(x, y, kx, y + len)
+  g.fillStyle(shade(tint, 0.4), 1)
+  g.fillEllipse(kx, y + len, 5, 3)
+}
+
+/**
+ * 红貂：细长的身子 + 四条短腿 + 蓬松大尾 + 尖吻。
+ *
+ * 上一版的问题：身子用 6 节等大的椭圆、尾巴又接 3 节等大的，一共 9 颗一样的
+ * 珠子串成一条，读起来是毛毛虫不是貂。而且尾巴额外加了 `-i * 4` 的屏幕纵向
+ * 抬升，不管人朝哪，尾巴都往屏幕上方翘出去。
+ *
+ * 这一版：身子只 4 节且**互相重叠**，读成一整条；尾巴的尺寸从根部往梢**递减**，
+ * 且抬升量压到 i*2；头明显比躯干窄，配一个楔形的白吻。
+ */
+function martenBody(
+  g: Phaser.GameObjects.Graphics, d: Dir, sx: number, sy: number,
+  tint: number, m: Motion, t: number,
+): void {
+  const dark = shade(tint, 0.6)
+  const pale = mix(tint, 0xf5e6d2, 0.6)
+  const phase = t * (2 + m.run * 7)
+  // 4 节、间距 6：相邻椭圆宽 19 而间距只有 6，重叠得足够多才读成一整条
+  const segs = spine(d, sx, sy - 11, 4, 6, 1.2 + m.run * 2.4, phase)
+  const head = segs[segs.length - 1]
+  const rear = segs[0]
+
+  g.fillStyle(SHADOW, 0.26)
+  g.fillEllipse(sx, sy, 38, 38 * Y_SCALE)
+
+  // 蓬松大尾：根粗梢细，抬升很小。先画，让躯干压在尾根上
+  for (let i = 1; i <= 3; i++) {
+    const w = [0, 13, 11, 8][i]
+    const sway = Math.sin(phase - 0.7 - i * 0.4) * (2 + i * 1.2)
+    g.fillStyle(i === 3 ? pale : i === 2 ? tint : dark, 0.97)
+    g.fillEllipse(
+      rear.x - d.dx * i * 7 + d.px * sway,
+      rear.y - d.dy * i * 7 - i * 2,
+      w, w * 0.8,
+    )
   }
 
-  if (shape === 'monkey') {
-    const headY = sy - 34
-    g.fillStyle(tint, 1)
-    g.fillCircle(sx - 12, headY - 2, 5)
-    g.fillCircle(sx + 12, headY - 2, 5)
-    g.fillStyle(0xe0c39a, 1)
-    g.fillEllipse(sx, headY + 2, 18, 15)
-    g.fillStyle(0x2b2b2b, 1)
-    g.fillCircle(sx - 4, headY, 1.7)
-    g.fillCircle(sx + 4, headY, 1.7)
-    g.lineStyle(1.2, 0x7a5c3a, 1)
-    g.lineBetween(sx - 3, headY + 6, sx + 3, headY + 6)
-    g.lineStyle(3, tint, 1)
-    const bx = sx - d.dx * 14
-    const by = sy - 8 - d.dy * 6
-    g.beginPath()
-    g.moveTo(bx, by)
-    g.lineTo(bx - d.dx * 10, by - 12)
-    g.lineTo(bx - d.dx * 6, by - 24)
-    g.strokePath()
-    return
+  // 四条腿：对角步态（左前与右后同相），四足动物走路就是这样
+  const gait = Math.sin(phase) * m.run
+  for (const [i, side] of [[0, -1], [0, 1], [3, -1], [3, 1]] as const) {
+    const sg = segs[i]
+    const ph = (i === 3 ? 1 : -1) * side * gait
+    beastLeg(g, sg.x + d.px * side * 4.5, sg.y + d.py * side * 4.5 + 2, ph, tint, 8)
   }
 
-  const headY = sy - 22
-  const hx = sx + d.dx * 16
+  // 躯干：肩略粗于臀，中间那两节最粗，读起来才是有腰的动物
+  for (const sg of segs) {
+    const r = 8 + Math.sin(sg.k * Math.PI) * 1.6
+    g.fillStyle(sg.k > 0.55 ? tint : dark, 1)
+    g.fillEllipse(sg.x, sg.y, r * 2.3, r * 1.85)
+  }
+  // 腹侧浅色
+  g.fillStyle(pale, 0.4)
+  for (const sg of segs) g.fillEllipse(sg.x, sg.y + 4, 15, 5)
+
+  // 颈与头：头要**明显比躯干窄**，否则整条还是一样粗
+  const hx = head.x + d.dx * 9
+  const hy = head.y + d.dy * 9 - 2
   g.fillStyle(tint, 1)
-  g.fillTriangle(hx - 5, headY - 4, hx - 1, headY - 13, hx + 2, headY - 4)
-  g.fillTriangle(hx + 3, headY - 4, hx + 7, headY - 12, hx + 10, headY - 4)
-  g.fillEllipse(hx + 2, headY, 17, 13)
-  g.fillStyle(0xf0e0d0, 1)
-  g.fillTriangle(hx + d.dx * 8, headY + 1, hx + d.dx * 15, headY + 3, hx + d.dx * 8, headY + 6)
+  g.fillEllipse((head.x + hx) / 2, (head.y + hy) / 2, 13, 11)
+  // 尖耳
+  g.fillTriangle(hx - d.px * 5 - 1, hy - 3, hx - d.px * 4, hy - 11, hx - d.px * 1, hy - 2)
+  g.fillTriangle(hx + d.px * 1, hy - 2, hx + d.px * 4, hy - 11, hx + d.px * 5 + 1, hy - 3)
+  g.fillEllipse(hx, hy, 14, 12)
+  // 尖吻：貂的脸最认得出的就是这个楔形
+  g.fillStyle(pale, 1)
+  g.fillTriangle(
+    hx + d.dx * 3 + d.px * 3.5, hy + d.dy * 3,
+    hx + d.dx * 12, hy + d.dy * 12 + 2,
+    hx + d.dx * 3 - d.px * 3.5, hy + d.dy * 3 + 4,
+  )
+  g.fillStyle(0x1a1a1a, 1)
+  g.fillCircle(hx + d.dx * 12, hy + d.dy * 12 + 2, 1.4)
+  g.fillCircle(hx + d.px * 3.6, hy - 1, 1.8)
+  g.fillCircle(hx - d.px * 3.6, hy - 1, 1.8)
+}
+
+/** 小猕猴：蹲踞的身子 + 浅色脸盘 + 圆耳 + 长卷尾 */
+function monkeyBody(
+  g: Phaser.GameObjects.Graphics, d: Dir, sx: number, sy: number,
+  tint: number, m: Motion, t: number,
+): void {
+  const dark = shade(tint, 0.62)
+  const face = 0xe0c39a
+  const bob = Math.sin(t * (2.4 + m.run * 6)) * (0.8 + m.run * 2)
+  const y = sy - bob
+
+  g.fillStyle(SHADOW, 0.28)
+  g.fillEllipse(sx, sy, 30, 30 * Y_SCALE)
+
+  // 尾巴：从身后翘起再往回卷。三段折线近似一段卷曲
+  const tx = sx - d.dx * 11
+  const ty = y - 12 - d.dy * 6
+  const sway = Math.sin(t * (2.4 + m.run * 6) - 0.9) * (2 + m.run * 4)
+  g.lineStyle(5.5, dark, 1)
+  g.beginPath()
+  g.moveTo(tx, ty)
+  g.lineTo(tx - d.dx * 9 + sway, ty - 13)
+  g.lineTo(tx - d.dx * 3 + sway * 1.6, ty - 26)
+  g.lineTo(tx + d.dx * 6 + sway * 1.4, ty - 30)
+  g.strokePath()
+
+  // 后腿：蹲着，膝盖朝外
+  const step = Math.sin(t * (2.4 + m.run * 6)) * m.run
+  for (const side of [-1, 1]) {
+    const lx = sx + d.px * side * 7
+    g.lineStyle(4.5, dark, 1)
+    g.lineBetween(lx, y - 14, lx + side * 2 + step * side * 3, y - 3)
+    g.fillStyle(shade(tint, 0.45), 1)
+    g.fillEllipse(lx + side * 2 + step * side * 3, y - 2, 7, 4)
+  }
+
+  // 躯干：上窄下宽的蹲姿
+  g.fillStyle(tint, 1)
+  g.fillEllipse(sx, y - 20, 24, 22)
+  g.fillStyle(mix(tint, 0xf0e0c8, 0.35), 0.7)
+  g.fillEllipse(sx, y - 16, 15, 13)
+
+  // 前肢：垂在身前，跑动时与后腿反相
+  for (const side of [-1, 1]) {
+    const ax = sx + d.px * side * 10
+    g.lineStyle(3.5, tint, 1)
+    g.lineBetween(ax, y - 27, ax + side * 3 - step * side * 3, y - 15)
+    g.fillStyle(face, 1)
+    g.fillCircle(ax + side * 3 - step * side * 3, y - 14, 2.6)
+  }
+
+  // 头
+  const hy = y - 36
+  g.fillStyle(tint, 1)
+  g.fillCircle(sx - 11, hy + 1, 5.5)          // 圆耳
+  g.fillCircle(sx + 11, hy + 1, 5.5)
+  g.fillStyle(dark, 1)
+  g.fillCircle(sx - 11, hy + 1, 3)
+  g.fillCircle(sx + 11, hy + 1, 3)
+  g.fillStyle(tint, 1)
+  g.fillEllipse(sx, hy, 22, 20)
+  // 脸盘：浅色，一眼看出是猴
+  g.fillStyle(face, 1)
+  g.fillEllipse(sx + d.side * 1.5, hy + 2, 17, 15)
   g.fillStyle(0x2b2b2b, 1)
-  g.fillCircle(hx + 1, headY - 1, 1.7)
-  const tx0 = sx - d.dx * 16
-  g.fillStyle(tint, 0.95)
-  g.fillEllipse(tx0 - d.dx * 6, sy - 12, 14, 9)
-  g.fillEllipse(tx0 - d.dx * 15, sy - 17, 17, 11)
-  g.fillEllipse(tx0 - d.dx * 24, sy - 23, 14, 13)
+  g.fillCircle(sx - 4 + d.side * 2, hy, 1.8)
+  g.fillCircle(sx + 4 + d.side * 2, hy, 1.8)
+  g.lineStyle(1.2, 0x8a6a45, 1)
+  g.lineBetween(sx - 3 + d.side * 2, hy + 6, sx + 3 + d.side * 2, hy + 6)
+  // 眉骨：猴脸的辨识度大半在这道横棱上
+  g.fillStyle(shade(face, 0.82), 1)
+  g.fillRect(sx - 8 + d.side * 2, hy - 4, 16, 2.5)
+}
+
+/**
+ * 画一只怪。(sx, sy) 是脚下那个点的屏幕坐标。
+ *
+ * 三种怪的形体依据的是名字本身（官方没有可机读的怪物外观说明）：
+ *   竹叶青 —— 蛇。三角头、竖瞳、分叉的舌、背上的菱纹，贴地不立起来
+ *   小猕猴 —— 猴。蹲踞、浅色脸盘、圆耳、长卷尾
+ *   红貂   —— 貂。细长身子、四条短腿、尖吻、蓬松大尾
+ * 「竹叶青是绿的」这一点是名字本身就写着的，有 tests/sim.mob.test.ts 按 RGB 断言。
+ *
+ * 身子一律用「沿朝向排一串椭圆」（spine）拼，而不是一个矩形：
+ * 上一版三种怪的躯干都是同一个 Phaser.Rectangle，读起来红貂像马、小猕猴像熊。
+ */
+export function drawMob(
+  g: Phaser.GameObjects.Graphics, shape: MobShape, tint: number, p: Pose,
+): void {
+  g.clear()
+  if (p.dead) return
+  const c = p.flash > 0 ? mix(tint, 0xffffff, p.flash) : tint
+  const d = dirOf(p.facing)
+  const m = motionOf(p)
+  facingPip(g, p.sx, p.sy, d, 9, tint)
+  if (shape === 'snake') snakeBody(g, d, p.sx, p.sy, c, m, p.t)
+  else if (shape === 'marten') martenBody(g, d, p.sx, p.sy, c, m, p.t)
+  else monkeyBody(g, d, p.sx, p.sy, c, m, p.t)
 }
