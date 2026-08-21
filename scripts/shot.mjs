@@ -37,6 +37,8 @@ const OPT = {
   lineup: !!arg('lineup', false), // 每个职业各来一个，站成一排（顺带验远端渲染路径）
   zoom: Number(arg('zoom', 1)),   // 摄像机缩放。看人物模型细节至少要 3
   face: arg('face', null),        // 朝向，度。0=右 90=下(面朝镜头) 180=左 270=上(背对)
+  bots: Number(arg('bots', 0)),   // 额外拉 N 个机器人进来压帧率
+  move: !!arg('move', false),     // 让机器人一直走动（跑动状态的重绘成本最高）
 }
 
 // ---------- 找 Chromium ----------
@@ -188,6 +190,36 @@ if (OPT.face !== null) {
   console.log(`朝向 ${deg}°（${deg === 90 ? '面朝镜头' : deg === 270 ? '背对镜头' : '侧向'}）`)
 }
 
+// 压帧率用：拉一堆机器人进来。职业轮着来，位置在玩家周围随机撒开
+if (OPT.bots > 0) {
+  const { CLASS_IDS, CLASSES } = await import('../shared/classes.ts')
+  for (let i = 0; i < OPT.bots; i++) {
+    await addBot(`机${i}`, CLASS_IDS[i % CLASS_IDS.length])
+  }
+  const all = [...h.room.players.values()].filter((q) => q !== p)
+  all.forEach((q, i) => {
+    const a = (i / all.length) * Math.PI * 2
+    const r = 90 + (i % 4) * 55
+    q.x = p.x + Math.cos(a) * r
+    q.y = p.y + Math.sin(a) * r
+    q.facing = a + Math.PI
+  })
+  console.log(`拉了 ${all.length} 个机器人`)
+  if (OPT.move) {
+    // 让每个机器人绕一个远处的点走，anim 就一直是 run —— 跑动时腿、手臂、
+    // 披风都在动，是重绘成本最高的状态，压帧率要压这个
+    const { pathTo } = await import('../shared/map.ts')
+    all.forEach((q, i) => {
+      const a = (i / all.length) * Math.PI * 2
+      const tx = 1200 + Math.cos(a) * 380
+      const ty = 1200 + Math.sin(a) * 380
+      q.moveTarget = { x: tx, y: ty }
+      q.path = pathTo(h.room.map, q.x, q.y, tx, ty)
+    })
+    console.log('机器人已开始走动')
+  }
+}
+
 // 每个职业各来一个，站成一排
 if (OPT.lineup) {
   const { CLASS_IDS, CLASSES } = await import('../shared/classes.ts')
@@ -318,13 +350,34 @@ const state = await evaluate(`
     return JSON.stringify({
       objs: s.children.list.length,
       scroll: [Math.round(s.cameras.main.scrollX), Math.round(s.cameras.main.scrollY)],
-      // 帧率。无头 Chromium 的绝对值不能当线上性能看，但**同一台机器改动前后
-      // 对比**是有意义的，够用来判断一次优化到底有没有用
-      fps: Math.round(window.__game.loop.actualFps),
+      // Phaser 自己的 actualFps 是**带启动成本的滑动平均**，不要用。
+      // 烤 RenderTexture 那一帧几百毫秒，会把之后好几秒的读数一起拖低——
+      // 我就是因为读了这个数，误判「7 人同屏只有 47 fps」，白差点做一轮优化。
+      // 真实帧率走下面的 measureFps()，自己数 rAF。
+      smoothedFps: Math.round(window.__game.loop.actualFps),
     });
   })()
 `)
 console.log('场景:', state)
+
+// 帧率：**自己数 requestAnimationFrame**，而不是读 Phaser 的滑动平均。
+// 在一个明确的窗口里数帧，读数与启动成本无关、可重复。
+// 无头 Chromium 走的是 SwiftShader 软件渲染，绝对值偏保守，
+// 所以这里跑得动 60，真机只会更好。
+const fpsWindowMs = 2000
+const fps = await evaluate(`
+  new Promise((res) => {
+    let n = 0
+    const t0 = performance.now()
+    const tick = () => {
+      n++
+      if (performance.now() - t0 < ${fpsWindowMs}) requestAnimationFrame(tick)
+      else res(Math.round((n * 1000) / (performance.now() - t0)))
+    }
+    requestAnimationFrame(tick)
+  })
+`)
+console.log(`帧率: ${fps} fps（自己数 rAF，${fpsWindowMs}ms 窗口）`)
 
 // 异常**必须在截图之前**打。渲染里抛异常往往同时让 captureScreenshot 卡住，
 // 放在截图之后就永远看不到原因了——这一条是实际踩过的。
