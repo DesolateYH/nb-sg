@@ -3,7 +3,7 @@
 import { startServer } from '../server/index.ts'
 import WebSocket from 'ws'
 import { unlinkSync, existsSync } from 'node:fs'
-import { CLASSES } from '../shared/classes.ts'
+import { CLASSES, maxHpFor } from '../shared/classes.ts'
 
 const DB = '/tmp/nb-sg-smoke-save.db'
 for (const f of [DB, DB + '-wal', DB + '-shm']) if (existsSync(f)) unlinkSync(f)
@@ -52,10 +52,10 @@ p.hp = 90
 h.room.markDirty(a.id)
 
 const before = {
-  level: p.level, exp: p.exp, maxHp: p.maxHp, atk: p.atk,
+  level: p.level, exp: p.exp, maxHp: p.maxHp,
   wuzhu: p.wuzhu, hasSkill: p.hasSkill, inv: JSON.stringify(p.inventory),
 }
-console.log(`练成：Lv.${before.level} exp ${before.exp} maxHp ${before.maxHp} atk ${before.atk} 五铢 ${before.wuzhu}`)
+console.log(`练成：Lv.${before.level} exp ${before.exp} maxHp ${before.maxHp} 五铢 ${before.wuzhu}`)
 
 // 断开 → removePlayer 应立即落盘
 a.ws.close()
@@ -74,8 +74,9 @@ p = h.room.players.get(a.id)
 
 check('等级恢复', p.level === before.level, `Lv.${p.level}`)
 check('经验恢复', p.exp === before.exp, `${p.exp}`)
-check('maxHp / atk 按等级重算正确', p.maxHp === before.maxHp && p.atk === before.atk,
-  `${p.maxHp} / ${p.atk}`)
+// 存档只存 level，maxHp 由 maxHpFor 从它重算；攻击力根本不存，出招时现算
+check('maxHp 按等级重算正确', p.maxHp === before.maxHp && p.maxHp === maxHpFor(p.cls, p.level),
+  `${p.maxHp}（Lv.${p.level}）`)
 check('五铢恢复', p.wuzhu === before.wuzhu, `${p.wuzhu}`)
 check('已学技能恢复', p.hasSkill === before.hasSkill)
 check('背包恢复', JSON.stringify(p.inventory) === before.inv,

@@ -2,9 +2,9 @@
 // 反复把怪拉到玩家身边砍死，看经验、等级、属性、快照里的 self 字段是否同步推进。
 import { startServer } from '../server/index.ts'
 import WebSocket from 'ws'
-import { CLASSES } from '../shared/classes.ts'
+import { maxHpFor, powerFor } from '../shared/classes.ts'
 import { MOBS } from '../shared/mobs.ts'
-import { LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN, expToNext } from '../shared/constants.ts'
+import { expToNext } from '../shared/constants.ts'
 
 const h = await startServer(0, ':memory:')
 const room = h.room
@@ -36,7 +36,6 @@ async function idle(ticks) {
 
 await new Promise((r) => setTimeout(r, 400))
 const p = room.players.get(st.id)
-const base = CLASSES.haojie
 
 let failures = 0
 const check = (label, pass, detail) => {
@@ -44,8 +43,12 @@ const check = (label, pass, detail) => {
   console.log(`${pass ? '✅' : '❌'} ${label}${detail ? '  ' + detail : ''}`)
 }
 
-console.log(`豪杰初始：Lv.${p.level}  ${p.hp}/${p.maxHp}  atk ${p.atk}  升级需 ${expToNext(1)} 经验`)
-check('初始属性等于职业表', p.maxHp === base.maxHp && p.atk === base.atk)
+// 攻击力已经不是 PlayerState 上的字段了：出招时现算 powerFor(cls, level, dmgType)。
+// 豪杰是物理职业，所以主属性是武力。
+const atkOf = (lv) => powerFor('haojie', lv, 'phys')
+console.log(`豪杰初始：Lv.${p.level}  ${p.hp}/${p.maxHp}  武力 ${atkOf(1)}  升级需 ${expToNext(1)} 经验`)
+check('初始属性等于四属性派生值', p.maxHp === maxHpFor('haojie', 1) && atkOf(1) === 15,
+  `${p.maxHp} 血 / 武力 ${atkOf(1)}`)
 
 // 反复复活 m1（竹叶青 20 经验）并砍死它，直到升级
 const target = room.mobs.get('m1')
@@ -72,8 +75,9 @@ console.log('---')
 console.log(`击杀竹叶青 ${kills} 只 × ${MOBS.zhuyeqing.exp} 经验 = ${kills * MOBS.zhuyeqing.exp}`)
 check('升到了 2 级', p.level === 2, `Lv.${p.level}，余经验 ${p.exp}`)
 check('收到 levelup 事件', lvlEvents.length >= 1, `${lvlEvents.length} 次，最高 Lv.${lvlEvents.at(-1)?.level}`)
-check('升级后 maxHp +20', p.maxHp === base.maxHp + LEVELUP_HP_GAIN, `${base.maxHp} → ${p.maxHp}`)
-check('升级后 atk +3', p.atk === base.atk + LEVELUP_ATK_GAIN, `${base.atk} → ${p.atk}`)
+// 体质 +4 × 5 = +20 血、武力 +3，与转向四属性之前的 LEVELUP_* 逐条相同
+check('升级后 maxHp +20', p.maxHp === maxHpFor('haojie', 1) + 20, `${maxHpFor('haojie', 1)} → ${p.maxHp}`)
+check('升级后武力 +3', atkOf(2) === atkOf(1) + 3, `${atkOf(1)} → ${atkOf(2)}`)
 check('快照 self 里经验同步', last.self.exp === p.exp && last.self.expNext === expToNext(p.level),
   `self.exp ${last.self.exp} / ${last.self.expNext}`)
 check('快照 players 里等级同步', last.players.find((x) => x.id === st.id).level === p.level)
