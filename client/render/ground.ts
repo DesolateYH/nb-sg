@@ -342,7 +342,7 @@ function drawPath(g: Phaser.GameObjects.Graphics, stamps: Stamp[], rng: () => nu
 const MOTTLES = 220
 const CLUSTERS = 440
 
-export function drawGroundDetail(scene: Phaser.Scene, map: MapDef): void {
+export function drawGroundDetail(scene: Phaser.Scene, map: MapDef): Phaser.GameObjects.Graphics {
   // 深度压在实体与障碍之下，但高于 Backdrop 的 -100000，所以画在底色之上
   const g = scene.add.graphics().setDepth(-99000)
   const rng = makeRng(20260821)
@@ -405,4 +405,5 @@ export function drawGroundDetail(scene: Phaser.Scene, map: MapDef): void {
     g.fillStyle(COBBLE_DARK, 0.25)
     g.fillRect(x - w / 2, sy + w * 0.5 * Y_SCALE, w, 1)
   }
+  return g
 }
