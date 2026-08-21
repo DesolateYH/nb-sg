@@ -286,7 +286,9 @@ export class GameScene extends Phaser.Scene {
       playHitSpark(this, ev.x, ev.y, onMe ? 0xff6b6b : 0xfff0b0, heavy)
       this.flashTarget(ev.targetKind, ev.targetId)
       // 屏幕震动**只在自己被打时**触发。每次打中怪都震会立刻晕
-      if (onMe) this.cameras.main.shake(heavy ? 150 : 90, heavy ? 0.006 : 0.003)
+      // 手机是握在手里的，同样幅度体感更强，砍半
+      const shakeK = isTouchDevice() ? 0.5 : 1
+      if (onMe) this.cameras.main.shake(heavy ? 150 : 90, (heavy ? 0.006 : 0.003) * shakeK)
     }
     if (ev.type === 'heal' && ev.amount > 0) {
       this.floatText(ev.x, ev.y, `+${ev.amount}`, '#7bf5a8')

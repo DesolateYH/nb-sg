@@ -4,6 +4,23 @@ import { PLAYER_H, PLAYER_R } from '../../shared/constants'
 import { BAJUN_EAST } from '../../shared/map'
 import type { ClassId, ProjKind } from '../../shared/types'
 import { depthOf, screenY, Y_SCALE } from './project'
+import { isTouchDevice } from '../ui/layout'
+
+/**
+ * 触屏端把**装饰性粒子**的数量砍半，目标是中端安卓 ≥ 30fps。
+ * 从这一处读，别在各个函数里各写一遍 isTouchDevice()。
+ *
+ * 只砍数量，**半径与射程一律不动**——那些必须从 AttackSpec 现算，
+ * 「画的就是判定框本身」是这套特效的验收方式。
+ * 也不砍**形状分辨率与识别标记**：灵脉结络那 3 道音波弧、箭阵那 4 支箭、
+ * 弧线折线那 12 段，砍了就不是同一个招式了，它们本来也只有个位数。
+ */
+export const FX_SCALE = isTouchDevice() ? 0.5 : 1
+
+/** 粒子数按 FX_SCALE 缩，至少留 1 个——留 0 会让命中火花整个消失 */
+function fxCount(n: number): number {
+  return Math.max(1, Math.round(n * FX_SCALE))
+}
 
 /**
  * 技能特效。与 Sprites.ts 一样属于渲染层，纯 Graphics/Shape + Tween 画，不用任何素材。
@@ -89,6 +106,8 @@ function sparks(
   const duration = opts.duration ?? 320
   const spread = opts.spread ?? Math.PI * 2
   const dir = opts.dir ?? 0
+  // 角度分布是按 count 均分的，所以砍完仍然铺满整个扇面，不会挤成一堆
+  count = fxCount(count)
   for (let i = 0; i < count; i++) {
     const a = dir + spread * ((i + 0.5) / count - 0.5)
     const r = dist * (0.55 + 0.45 * ((i * 7) % 5) / 4)
@@ -235,8 +254,9 @@ function allyAreaFx(
   fadeOut(scene, ring, { scale: 1, alpha: 0, duration: 500, ease: 'Cubic.easeOut' })
 
   // 光点从判定圆边缘往上飘，一眼看出圈多大
-  for (let i = 0; i < 9; i++) {
-    const a = (Math.PI * 2 * i) / 9
+  const ringDots = fxCount(9)
+  for (let i = 0; i < ringDots; i++) {
+    const a = (Math.PI * 2 * i) / ringDots
     const px = fx.x + Math.cos(a) * spec.radius
     const py = fx.y + Math.sin(a) * spec.radius
     const sy = screenY(py)
@@ -379,8 +399,9 @@ function allyRegenFx(
   fadeOut(scene, ring, { alpha: 0, duration: 480 })
 
   // 贴着施法者往上飘的光点，读作「持续回复」而不是「一次性范围治疗」
-  for (let i = 0; i < 7; i++) {
-    const a = (Math.PI * 2 * i) / 7
+  const regenDots = fxCount(7)
+  for (let i = 0; i < regenDots; i++) {
+    const a = (Math.PI * 2 * i) / regenDots
     const px = fx.x + Math.cos(a) * 16
     const py = fx.y + Math.sin(a) * 16
     const sy = screenY(py)
@@ -429,6 +450,7 @@ function wisps(
   scene: Phaser.Scene, sx: number, sy: number, n: number,
   color: number, rise: number, size: number, duration: number,
 ): void {
+  n = fxCount(n)
   for (let i = 0; i < n; i++) {
     const ox = (i / (n - 1 || 1) - 0.5) * 26
     const w = scene.add.circle(sx + ox, sy, size, color, 0.7).setDepth(DEPTH_FX)
@@ -721,7 +743,7 @@ export function playHitSpark(
 ): void {
   const sy = screenY(y)
   const g = scene.add.graphics().setPosition(x, sy).setDepth(depthOf(y) + 2)
-  const n = heavy ? 9 : 6
+  const n = fxCount(heavy ? 9 : 6)
   const len = heavy ? 15 : 10
   g.lineStyle(heavy ? 3 : 2, color, 0.95)
   for (let i = 0; i < n; i++) {
