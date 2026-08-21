@@ -12,7 +12,14 @@ export type MobType = 'zhuyeqing' | 'xiaomihou' | 'hongdiao'
  */
 export type Facing = number
 export type AnimName = 'idle' | 'run' | 'jump' | 'attack' | 'cast' | 'dead'
-export type ProjKind = 'chiyanxi' | 'hanbingci' | 'lingming' | 'baiyujian' | 'shuipu'
+/**
+ * 弹丸种类。**每一种都必须有职业在用**——见 CLASSES 里的 projectile 规格。
+ * 早先这里还有 'hanbingci'（寒冰刺）：那是仙术士最初的普攻，按官方数值校准之后
+ * 改成了水瀑，寒冰刺就没人用了。悬空的枚举成员害我在两轮里两次去查"这个是谁在用"，
+ * 所以删掉。寒冰刺是**真实存在的官方招式**（见 reference 文档第 3.6 节），
+ * 只是当前没实现；真要实现时把它加回来、并把冰棱的画法从 git 历史里取回即可。
+ */
+export type ProjKind = 'chiyanxi' | 'lingming' | 'baiyujian' | 'shuipu'
 
 /** 地面平面上的一个点。路径点、移动目标、技能落点共用 */
 export interface Waypoint {
