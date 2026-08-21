@@ -26,9 +26,10 @@ import {
   drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel, makeShadow,
 } from '../render/Sprites'
 import { depthOf, screenY, Y_SCALE } from '../render/project'
-import { FIGURE_TOP, drawMobDetail, drawPlayer } from '../render/Actors'
+import { ActorAnim, FIGURE_TOP, drawMobDetail, drawPlayer } from '../render/Actors'
 import {
-  drawCastTelegraphs, flashHit, playCastEffect, playDeathPuff, playProjectileBurst,
+  drawCastTelegraphs, flashHit, playCastEffect, playDeathPuff, playFootDust,
+  playProjectileBurst,
   projColor, spawnProjectileTrail, type CasterPose,
 } from '../render/Effects'
 import { Hud } from '../ui/Hud'
@@ -47,16 +48,6 @@ function flashAmount(until: number, now: number): number {
   return Math.min(1, (until - now) / FLASH_MS)
 }
 
-/**
- * 从 id 推一个稳定的动画相位偏移（秒）。
- * 不加这个的话一屏人会同步迈步，看着像军训。
- */
-function phaseOf(id: string): number {
-  let h = 0
-  for (let i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) | 0
-  return ((h >>> 0) % 1000) / 1000 * 4
-}
-
 interface RemoteView {
   /**
    * 怪的身体还是一个色块矩形；**玩家的身体整个画在 detail 里**，所以是 null。
@@ -72,11 +63,8 @@ interface RemoteView {
   tint: number
   /** 受击闪白结束的时间戳，单位与 scene.time.now 一致 */
   flashUntil: number
-  /**
-   * 动画相位偏移，秒。**必须每人不同**——否则一屏人会像军训一样同步迈步。
-   * 从 id 哈希来，所以同一个人每次重连的步态一致。
-   */
-  phase: number
+  /** 步态、挥击、跑停缓动都攒在这里，一个角色一个 */
+  anim: ActorAnim
 }
 
 interface ProjView {
@@ -125,6 +113,7 @@ export class GameScene extends Phaser.Scene {
   private clickMark: { x: number; y: number; until: number } | null = null
 
   private myFlashUntil = 0
+  private myAnim!: ActorAnim
   private myShadow!: Phaser.GameObjects.Ellipse
   private myDetail!: Phaser.GameObjects.Graphics
   private myLabel!: Phaser.GameObjects.Text
@@ -171,6 +160,7 @@ export class GameScene extends Phaser.Scene {
     this.fxCursor = this.add.graphics().setDepth(-4)
     this.myShadow = makeShadow(this, PLAYER_R_VISUAL)
     this.myDetail = this.add.graphics()
+    this.myAnim = new ActorAnim(this.myId ?? 'self')
     this.myLabel = makeLabel(this, this.nickname)
     this.myBar = makeHpBar(this, PLAYER_W)
 
@@ -259,6 +249,7 @@ export class GameScene extends Phaser.Scene {
     if (ev.type === 'cast') {
       // 自己的招在 predict 时就播过了；这里再播一遍会变成双影
       if (ev.playerId === this.myId) return
+      this.remotes.get(ev.playerId)?.anim.strike(this.time.now)
       playCastEffect(this, ev)
       return
     }
@@ -490,6 +481,9 @@ export class GameScene extends Phaser.Scene {
     // castDone 是蓄气结束那一步，与无蓄气的 skill 一样算技能
     const which: 'attack' | 'skill' = a.type === 'attack' ? 'attack' : 'skill'
     if (which === 'skill' && !p.hasSkill) return
+    // 挥击动作从这一刻起算。守卫条件必须和上面几个 return 一致，
+    // 否则没打出去的招也会挥一下手
+    this.myAnim.strike(this.time.now)
     playCastEffect(this, {
       cls: p.cls, which, facing: p.facing,
       x: p.x + this.offsetX, y: p.y + this.offsetY,
@@ -645,9 +639,11 @@ export class GameScene extends Phaser.Scene {
       this.myLabel.setText(this.nickname)
     }
     this.myDetail.setDepth(d)
+    const a = this.myAnim.sample(this.time.now, delta, p.anim)
+    if (a.footfall) playFootDust(this, x, y)
     drawPlayer(this.myDetail, p.cls, {
       sx: x, sy, facing: p.facing, anim: p.anim, dead: p.dead,
-      t: this.time.now / 1000,
+      t: a.t, run: a.run, swing: a.swing,
       flash: flashAmount(this.myFlashUntil, this.time.now),
     })
     // 血条与名字都挂在人形头顶之上。写死 PLAYER_H 会糊在脸上，见 FIGURE_TOP
@@ -672,7 +668,7 @@ export class GameScene extends Phaser.Scene {
           bar: makeHpBar(this, PLAYER_W),
           tint: CLASSES[net.cls].tint,
           flashUntil: 0,
-          phase: phaseOf(net.id),
+          anim: new ActorAnim(net.id),
         }
         this.remotes.set(net.id, view)
       }
@@ -680,9 +676,11 @@ export class GameScene extends Phaser.Scene {
       const d = depthOf(net.y)
       view.shadow.setPosition(net.x, sy).setDepth(d - 1).setAlpha(net.dead ? 0.1 : 0.32)
       view.detail.setDepth(d)
+      const a = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
+      if (a.footfall) playFootDust(this, net.x, net.y)
       drawPlayer(view.detail, net.cls, {
         sx: net.x, sy, facing: net.facing, anim: net.anim, dead: net.dead,
-        t: this.time.now / 1000 + view.phase,
+        t: a.t, run: a.run, swing: a.swing,
         flash: flashAmount(view.flashUntil, this.time.now),
       })
       view.label.setPosition(net.x, sy + FIGURE_TOP - 20).setDepth(d + 1)
@@ -718,7 +716,7 @@ export class GameScene extends Phaser.Scene {
           bar: makeHpBar(this, cfg.rw),
           tint: cfg.tint,
           flashUntil: 0,
-          phase: phaseOf(net.id),
+          anim: new ActorAnim(net.id),
         }
         this.mobViews.set(net.id, view)
       }

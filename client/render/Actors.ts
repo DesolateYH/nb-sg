@@ -41,9 +41,80 @@ export interface Pose {
   anim: AnimName
   /** 动画相位，秒。连续递增即可，不要求从 0 开始 */
   t: number
+  /**
+   * 跑动权重 0..1。**由 ActorAnim 做过缓动**，不是 anim==='run' 的布尔值——
+   * 直接用布尔会让停下的那一帧腿从大跨步瞬间并拢，看着像卡帧。
+   */
+  run: number
+  /**
+   * 挥击进度 0..1，**一次性**。由「收到出招事件」起算，不是从时间取模——
+   * 取模出来的是连续锯齿，角色会一直在那儿风车一样地挥。
+   */
+  swing: number
   /** 受击闪白 0..1。1 = 全白 */
   flash: number
   dead: boolean
+}
+
+// ---------- 每个角色的动画状态 ----------
+
+/** 一次挥击从起手到收招多久。太长会和 attackCd 打架，太短看不见 */
+const SWING_MS = 300
+/** 起手占整段的比例。快起慢收才有力道 */
+const SWING_RISE = 0.28
+/** 跑动的步频，rad/s。1.75 步/秒，和 speed 220px/s 配起来不打滑 */
+const STRIDE_HZ = 11
+/** 跑↔停的缓动时间常数，毫秒 */
+const BLEND_MS = 130
+
+/**
+ * 一个角色的动画状态机。绘制函数（drawPlayer）是**无状态**的，
+ * 所有跟时间有关的量都攒在这里，一个角色一个实例。
+ *
+ * 为什么不放在 drawPlayer 里按 anim 现算：
+ *   - 出招是**事件**，不是状态。服务端只告诉你「这一帧 anim 是 attack」，
+ *     没告诉你挥到哪儿了。想要一次干脆的挥击就得自己记起手时刻。
+ *   - 跑→停需要缓动，缓动必须有上一帧的值。
+ */
+export class ActorAnim {
+  /** 相位偏移，秒。每人不同，否则一屏人会像军训一样同步迈步 */
+  readonly phase: number
+  private run = 0
+  private swingStart = -Infinity
+  /** 上一帧迈步相位的符号，用来抓落脚的那一瞬 */
+  private lastStrideSign = 0
+
+  constructor(seed: string) {
+    let h = 0
+    for (let i = 0; i < seed.length; i++) h = (Math.imul(h, 31) + seed.charCodeAt(i)) | 0
+    this.phase = (((h >>> 0) % 1000) / 1000) * 4
+  }
+
+  /** 收到一次出招（cast 事件，或本地预测里出招的那一步） */
+  strike(nowMs: number): void {
+    this.swingStart = nowMs
+  }
+
+  /** 每帧取一次。dtMs 用来做缓动，跳帧时也不会突变 */
+  sample(
+    nowMs: number, dtMs: number, anim: AnimName,
+  ): { t: number; run: number; swing: number; footfall: boolean } {
+    const target = anim === 'run' ? 1 : 0
+    // 一阶低通。夹到 1 是为了掉帧时不过冲
+    this.run += (target - this.run) * Math.min(1, dtMs / BLEND_MS)
+    const t = nowMs / 1000 + this.phase
+    const u = (nowMs - this.swingStart) / SWING_MS
+    let swing = 0
+    if (u >= 0 && u <= 1) swing = u < SWING_RISE ? u / SWING_RISE : 1 - (u - SWING_RISE) / (1 - SWING_RISE)
+
+    // 落脚：迈步相位过零的那一帧。取符号变化而不是「相位接近 0」——
+    // 后者在掉帧时会整步漏掉，或者一帧里报两次
+    const sign = Math.sign(Math.sin(t * STRIDE_HZ))
+    const footfall = this.run > 0.5 && sign !== 0 && sign !== this.lastStrideSign
+    if (sign !== 0) this.lastStrideSign = sign
+
+    return { t, run: this.run, swing, footfall }
+  }
 }
 
 // ---------- 配色工具 ----------
@@ -160,25 +231,17 @@ interface Motion {
   charge: number
 }
 
-function motionOf(anim: AnimName, t: number): Motion {
-  switch (anim) {
-    case 'run':
-      // 11 rad/s ≈ 1.75 步/秒，和 speed 220px/s 配起来不会有滑步感
-      return { step: Math.sin(t * 11), bob: Math.abs(Math.sin(t * 11)) * 2.2, swing: 0, charge: 0 }
-    case 'attack':
-      // 出招是**一次性**的，但服务端只给「这一帧是 attack」，没给进度。
-      // 用相位的小数部分近似一个快起慢收的挥击：前 30% 抬手，后 70% 收。
-      {
-        const u = (t * 4) % 1
-        return { step: 0, bob: 0, swing: u < 0.3 ? u / 0.3 : 1 - (u - 0.3) / 0.7, charge: 0 }
-      }
-    case 'cast':
-      return { step: 0, bob: Math.sin(t * 3) * 0.8, swing: 0, charge: 0.5 + Math.sin(t * 9) * 0.5 }
-    case 'jump':
-      return { step: 0, bob: -4, swing: 0, charge: 0 }
-    default:
-      // 待机：一个很慢的呼吸。没有它角色会像被钉在地上
-      return { step: 0, bob: Math.sin(t * 2.2) * 0.9, swing: 0, charge: 0 }
+function motionOf(p: Pose): Motion {
+  const { t, run, swing } = p
+  // 迈步与起伏按跑动权重线性混进待机的呼吸里，跑→停不会突然并腿
+  const stride = Math.sin(t * STRIDE_HZ)
+  const breathe = Math.sin(t * 2.2) * 0.9
+  const charge = p.anim === 'cast' ? 0.5 + Math.sin(t * 9) * 0.5 : 0
+  return {
+    step: stride * run,
+    bob: breathe * (1 - run) + Math.abs(stride) * 2.2 * run + (p.anim === 'jump' ? -4 : 0),
+    swing,
+    charge,
   }
 }
 
@@ -695,7 +758,7 @@ export function drawPlayer(
 
   const pal = paletteOf(cfg.tint, p.flash)
   const d = dirOf(p.facing)
-  const m = motionOf(p.anim, p.t)
+  const m = motionOf(p)
   const sy = p.sy - m.bob
   const sx = p.sx
 
