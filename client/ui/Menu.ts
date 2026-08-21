@@ -1,0 +1,184 @@
+import { attrsOf, attackCdOf, mainAttrOf, maxHpOf, type Attrs } from '../../shared/attrs'
+import { CLASSES, attackRangeOf, manualFor } from '../../shared/classes'
+import { INVENTORY_SLOTS } from '../../shared/constants'
+import { ITEMS, itemName } from '../../shared/items'
+import type { ClientMsg } from '../../shared/protocol'
+import type { ClassId, InventorySlot } from '../../shared/types'
+import type { Keys } from '../input/Keys'
+import { OFFICIAL_MOVE, describeSpec } from './skillInfo'
+
+export type MenuTab = 'char' | 'bag' | 'skill'
+
+/** 菜单要显示的一切。全部取自已有状态，**没有一个字段是为菜单新加进协议的** */
+export interface MenuView {
+  cls: ClassId
+  nickname: string
+  level: number
+  hp: number
+  maxHp: number
+  exp: number
+  expNext: number
+  wuzhu: number
+  hasSkill: boolean
+  inventory: InventorySlot[]
+}
+
+const TABS: MenuTab[] = ['char', 'bag', 'skill']
+
+/** 昵称是玩家可控的字符串，进 innerHTML 前必须转义。不依赖上游的 validNickname */
+function esc(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string
+  ))
+}
+
+function row(k: string, v: string | number, d: string, off = false): string {
+  return `<div class="row"><span class="k">${k}</span><span class="v">${v}</span>`
+    + `<span class="d${off ? ' off' : ''}">${d}</span></div>`
+}
+
+/**
+ * Tab 呼出的统一菜单，三个标签页：人物 / 背包 / 技能。
+ *
+ * 用原生 DOM 而不是 Phaser 对象，和 ChatBox 同一个理由——canvas 里没有真正的
+ * 文本排版。代价是不跟 canvas 一起 FIT 缩放，对固定位置的面板不是问题。
+ * 覆盖层自己会吃掉鼠标事件，所以点菜单不会漏成「右键点地移动」。
+ */
+export class Menu {
+  private root: HTMLDivElement
+  private body: HTMLDivElement
+  private tabBtns: HTMLButtonElement[]
+  private tab: MenuTab = 'char'
+  private last: MenuView | null = null
+
+  constructor(private keys: Keys, private send: (m: ClientMsg) => void) {
+    this.root = document.getElementById('menu') as HTMLDivElement
+    this.body = document.getElementById('menu-body') as HTMLDivElement
+    this.tabBtns = [...this.root.querySelectorAll<HTMLButtonElement>('[data-tab]')]
+
+    for (const b of this.tabBtns) {
+      b.addEventListener('click', () => this.open(b.dataset.tab as MenuTab))
+    }
+    const close = document.getElementById('menu-close') as HTMLButtonElement
+    close.addEventListener('click', () => this.close())
+
+    // 背包格子是事件委托：格子每次重绘都是新元素，逐个挂监听会漏
+    this.body.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-slot]')
+      if (!btn || btn.disabled) return
+      this.send({ t: 'useItem', slot: Number(btn.dataset.slot) })
+    })
+
+    // 右键落在菜单上不该弹浏览器菜单
+    this.root.addEventListener('contextmenu', (e) => e.preventDefault())
+  }
+
+  get isOpen(): boolean {
+    return !this.root.hidden
+  }
+
+  /** 不带参数是开关当前页；带参数时若已停在那一页就关掉（F2 再按一次收起背包） */
+  toggle(tab?: MenuTab): void {
+    if (this.isOpen && (tab === undefined || tab === this.tab)) this.close()
+    else this.open(tab ?? this.tab)
+  }
+
+  open(tab: MenuTab): void {
+    this.tab = TABS.includes(tab) ? tab : 'char'
+    this.root.hidden = false
+    // 菜单期间屏蔽游戏按键，否则在菜单里按 D 会喝掉一瓶金创药
+    this.keys.uiActive = true
+    for (const b of this.tabBtns) {
+      b.setAttribute('aria-selected', String(b.dataset.tab === this.tab))
+    }
+    this.render()
+  }
+
+  close(): void {
+    this.root.hidden = true
+    this.keys.uiActive = false
+  }
+
+  update(v: MenuView): void {
+    this.last = v
+    if (this.isOpen) this.render()
+  }
+
+  private render(): void {
+    const v = this.last
+    if (!v) return
+    this.body.innerHTML = this.tab === 'char' ? this.renderChar(v)
+      : this.tab === 'bag' ? this.renderBag(v)
+        : this.renderSkill(v)
+  }
+
+  private renderChar(v: MenuView): string {
+    const c = CLASSES[v.cls]
+    const a: Attrs = attrsOf(v.cls, v.level)
+    const main = mainAttrOf(v.cls)
+    // 非主属性恒为 0：本职业没有那一路的招式，显示成「不吃这条」而不是一个摆设数字
+    const wuliD = main === 'wuli' ? `物理伤害 ${a.wuli}` : '本职业无物理招式'
+    const zhiliD = main === 'zhili' ? `法术伤害 ${a.zhili}` : '本职业无法术招式'
+
+    return `<h3>${esc(c.name)} · ${esc(v.nickname)}　Lv.${v.level}</h3>`
+      + `<p class="sub">生命 ${v.hp} / ${v.maxHp}　经验 ${v.exp} / ${v.expNext}　五铢 ${v.wuzhu}</p>`
+      + row('武力', a.wuli, wuliD, main !== 'wuli')
+      + row('智力', a.zhili, zhiliD, main !== 'zhili')
+      + row('体质', a.tizhi, `生命上限 ${maxHpOf(a)}`)
+      + row('敏捷', a.minjie, `攻速间隔 ${attackCdOf(a)}s`)
+      + `<div class="note">移速 ${c.speed}　普攻射程 ${attackRangeOf(v.cls)}`
+      + `　—— 这两项来自职业，不由属性驱动<br />`
+      + `属性由系统按职业固定分配，不能加点（照官方《人物属性》页的规则）</div>`
+  }
+
+  private renderBag(v: MenuView): string {
+    const cells: string[] = []
+    for (let i = 0; i < INVENTORY_SLOTS; i++) {
+      const s = v.inventory[i]
+      if (!s) {
+        cells.push(`<button type="button" disabled>${i + 1}. —</button>`)
+        continue
+      }
+      const usable = ITEMS[s.itemId].kind === 'consumable'
+      cells.push(
+        `<button type="button" data-slot="${i}"${usable ? '' : ' disabled'}>`
+        + `${i + 1}. ${esc(itemName(s.itemId))} ×${s.count}</button>`,
+      )
+    }
+    return `<h3>背包</h3><p class="sub">五铢 ${v.wuzhu}（货币不占格子）</p>`
+      + `<div class="slots">${cells.join('')}</div>`
+      + `<div class="note">点消耗品即使用（也可以按 D 直接喝金创药）。`
+      + `材料与非本职业秘籍只能放着。</div>`
+  }
+
+  private renderSkill(v: MenuView): string {
+    const c = CLASSES[v.cls]
+    const off = OFFICIAL_MOVE[v.cls]
+    return `<h3>${esc(c.name)} 的招式</h3>`
+      + this.card(c.attackName, '右键', c.attack, off.attack, 0, true, v.cls)
+      + this.card(c.skillName, 'Q', c.skill, off.skill, c.skillCd, v.hasSkill, v.cls)
+  }
+
+  private card(
+    name: string, key: string, spec: typeof CLASSES[ClassId]['attack'],
+    official: { level: number; range: number | null }, cd: number,
+    learned: boolean, cls: ClassId,
+  ): string {
+    const d = describeSpec(spec)
+    const power = 'dmgType' in spec
+      ? (spec.dmgType === 'phys' ? '伤害吃武力' : '伤害吃智力')
+      : '治疗，不吃属性'
+    const lines = [
+      `官方 ${official.level} 级`
+      + (official.range === null ? '，官方未公布距离' : `，官方距离 ${official.range}`),
+      `${d.proto}　${d.range}`,
+      cd > 0 ? `冷却 ${cd} 秒　${power}` : power,
+      ...d.extra,
+    ]
+    if (!learned) lines.push(`未习得 —— 需要《${esc(itemName(manualFor(cls)))}》`)
+    return `<div class="card"><div class="name${learned ? '' : ' locked'}">`
+      + `[${key}] ${esc(name)}</div>`
+      + lines.map((l) => `<div class="d" style="color:#8b90a0">${l}</div>`).join('')
+      + `</div>`
+  }
+}

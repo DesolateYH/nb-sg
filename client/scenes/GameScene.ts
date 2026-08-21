@@ -16,7 +16,7 @@ import type {
 import { KEY, Keys } from '../input/Keys'
 import { Mouse } from '../input/Mouse'
 import { ChatBox } from '../ui/ChatBox'
-import { InventoryPanel } from '../ui/Inventory'
+import { Menu } from '../ui/Menu'
 import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
@@ -152,7 +152,7 @@ export class GameScene extends Phaser.Scene {
   private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>()
   private latestDrops: DropNet[] = []
   private dropViews = new Map<string, { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>()
-  private bag!: InventoryPanel
+  private menu!: Menu
 
   constructor() {
     super('game')
@@ -178,7 +178,7 @@ export class GameScene extends Phaser.Scene {
     this.myBar = makeHpBar(this, PLAYER_W)
 
     this.hud = new Hud(this, this.cls, this.nickname)
-    this.bag = new InventoryPanel(this)
+    this.menu = new Menu(this.keys, (m) => this.conn.send(m))
 
     this.keys.attach()
     this.mouse.attach(this)
@@ -481,9 +481,13 @@ export class GameScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     if (this.needsResync) return
 
-    if (!this.chat.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
+    if (this.keys.consumePress(KEY.menu)) this.menu.toggle()
+    if (this.keys.consumePress(KEY.bag)) this.menu.toggle('bag')
+    // 菜单开着时 Esc 收起它。下面那几个游戏按键在菜单开着时根本到不了这儿——
+    // Keys 的 uiActive 闸把它们挡在 window 监听那一层了
+    if (this.menu.isOpen && this.keys.consumePress(KEY.cancel)) this.menu.close()
+    if (!this.chat.isOpen && !this.menu.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
     if (this.keys.consumePress(KEY.pickup)) this.tryPickup()
-    if (this.keys.consumePress(KEY.bag)) this.bag.toggle()
     if (this.keys.consumePress(KEY.useMedicine)) this.useMedicine()
     if (this.keys.consumePress(KEY.skill)) this.pressSkill()
     if (this.keys.consumePress(KEY.stop)) this.pendingCmd = { type: 'stop' }
@@ -538,7 +542,13 @@ export class GameScene extends Phaser.Scene {
         wuzhu: this.lastSelf.wuzhu, hasSkill: this.lastSelf.hasSkill,
         attackCd: p.attackCd, skillCd: p.skillCd, castRemain: p.castRemain,
       })
-      this.bag.update(this.lastSelf.inventory, this.lastSelf.wuzhu)
+      this.menu.update({
+        cls: p.cls, nickname: this.nickname, level: p.level,
+        hp: p.hp, maxHp: p.maxHp,
+        exp: this.lastSelf.exp, expNext: this.lastSelf.expNext,
+        wuzhu: this.lastSelf.wuzhu, hasSkill: this.lastSelf.hasSkill,
+        inventory: this.lastSelf.inventory,
+      })
     }
   }
 

@@ -30,11 +30,60 @@
         width: 420px; padding: 8px 10px; font-size: 15px; z-index: 20;
         border: 1px solid #4f9dff; border-radius: 6px; background: #10131a; color: #e6e6ea; }
       #chat-input[hidden] { display: none; }
+
+      /* 菜单是 DOM 覆盖层而不是 Phaser 对象，理由和 #chat-input 一样：
+         canvas 里没有真正的文本排版。它不跟 canvas 一起 FIT 缩放，
+         对固定位置的面板不是问题，字反而更清楚。 */
+      #menu { position: fixed; left: 50%; top: 48px; transform: translateX(-50%);
+        width: 460px; max-height: calc(100vh - 96px); z-index: 30;
+        display: flex; flex-direction: column;
+        background: #11141ceb; border: 1px solid #3a3f4b; border-radius: 8px;
+        box-shadow: 0 8px 32px #0008; font-size: 13px; }
+      /* 和 #join[hidden] 同一个坑：display 被上面这条盖掉，必须显式写 */
+      #menu[hidden] { display: none; }
+      #menu-tabs { display: flex; gap: 2px; padding: 8px 8px 0 8px;
+        border-bottom: 1px solid #3a3f4b; }
+      #menu-tabs button { padding: 7px 16px; font-size: 13px; cursor: pointer;
+        border: 0; border-radius: 6px 6px 0 0; background: transparent;
+        color: #8b90a0; font-family: inherit; }
+      #menu-tabs button:hover { color: #cbd3e6; }
+      #menu-tabs button[aria-selected="true"] { background: #1e2129; color: #e8c86a; }
+      #menu-close { margin-left: auto; color: #6b7080 !important; }
+      #menu-body { padding: 14px 16px 16px 16px; overflow-y: auto; line-height: 1.9; }
+      #menu-body h3 { margin: 0 0 10px 0; font-size: 14px; color: #e8c86a;
+        font-weight: 600; }
+      #menu-body h3 + .sub { margin: -8px 0 12px 0; color: #8b90a0; font-size: 12px; }
+      #menu-body .row { display: flex; gap: 10px; }
+      #menu-body .row .k { width: 4.5em; color: #cbd3e6; }
+      #menu-body .row .v { width: 3.5em; text-align: right; color: #e6e6ea; }
+      #menu-body .row .d { color: #8b90a0; }
+      #menu-body .row .d.off { color: #5b6070; }
+      #menu-body .note { margin-top: 12px; color: #6b7080; font-size: 12px;
+        border-top: 1px solid #2a2e38; padding-top: 10px; }
+      #menu-body .card { border: 1px solid #2a2e38; border-radius: 6px;
+        padding: 10px 12px; margin-bottom: 10px; }
+      #menu-body .card .name { color: #ffd479; }
+      #menu-body .card .name.locked { color: #5b6070; }
+      #menu-body .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      #menu-body .slots button { text-align: left; padding: 7px 10px; font-size: 12px;
+        border: 1px solid #2a2e38; border-radius: 5px; background: #171b24;
+        color: #cbd3e6; font-family: inherit; cursor: pointer; }
+      #menu-body .slots button:disabled { color: #4d5364; cursor: default; }
+      #menu-body .slots button:not(:disabled):hover { border-color: #4f9dff; }
     </style>
   </head>
   <body>
     <div id="game"></div>
     <input id="chat-input" type="text" maxlength="100" autocomplete="off" hidden />
+    <div id="menu" hidden>
+      <div id="menu-tabs">
+        <button type="button" data-tab="char">人物</button>
+        <button type="button" data-tab="bag">背包</button>
+        <button type="button" data-tab="skill">技能</button>
+        <button type="button" id="menu-close">✕</button>
+      </div>
+      <div id="menu-body"></div>
+    </div>
     <form id="join">
       <h1>巴郡东郊</h1>
       <input id="nickname" type="text" placeholder="输入昵称" maxlength="12" autocomplete="off" />

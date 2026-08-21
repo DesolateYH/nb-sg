@@ -29,13 +29,13 @@ export class ChatBox {
     this.el.hidden = false
     this.el.value = ''
     this.el.focus()
-    this.keys.chatActive = true
+    this.keys.uiActive = true
   }
 
   close(): void {
     this.el.hidden = true
     this.el.value = ''
     this.el.blur()
-    this.keys.chatActive = false
+    this.keys.uiActive = false
   }
 }
