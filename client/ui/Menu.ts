@@ -48,6 +48,11 @@ export class Menu {
   private root: HTMLDivElement
   private body: HTMLDivElement
   private tabBtns: HTMLButtonElement[]
+  /**
+   * 右下角常驻的那排按钮。菜单键位只写在入场页说明里的话，一进游戏就没人知道
+   * 还有菜单这回事——这排既是键位提示也能直接点。
+   */
+  private barBtns: HTMLButtonElement[]
   private tab: MenuTab = 'char'
   private last: MenuView | null = null
 
@@ -55,6 +60,16 @@ export class Menu {
     this.root = document.getElementById('menu') as HTMLDivElement
     this.body = document.getElementById('menu-body') as HTMLDivElement
     this.tabBtns = [...this.root.querySelectorAll<HTMLButtonElement>('[data-tab]')]
+
+    const bar = document.getElementById('taskbar') as HTMLDivElement
+    // 入场页是一层 z-index 10 的全屏覆盖，任务栏比它高，所以先藏着，
+    // 进了游戏（Menu 被 GameScene.create 构造）才露出来
+    bar.hidden = false
+    this.barBtns = [...bar.querySelectorAll<HTMLButtonElement>('[data-open]')]
+    for (const b of this.barBtns) {
+      b.addEventListener('click', () => this.toggle(b.dataset.open as MenuTab))
+    }
+    bar.addEventListener('contextmenu', (e) => e.preventDefault())
 
     for (const b of this.tabBtns) {
       b.addEventListener('click', () => this.open(b.dataset.tab as MenuTab))
@@ -77,10 +92,14 @@ export class Menu {
     return !this.root.hidden
   }
 
-  /** 不带参数是开关当前页；带参数时若已停在那一页就关掉（F2 再按一次收起背包） */
-  toggle(tab?: MenuTab): void {
-    if (this.isOpen && (tab === undefined || tab === this.tab)) this.close()
-    else this.open(tab ?? this.tab)
+  /**
+   * 已经停在这一页就收起，否则切到这一页。所以 Tab 按两下是开→关，
+   * 在背包页按 Tab 是切到人物页——和任务栏上「人物 Tab」「背包 F2」
+   * 那两个标签说的完全一致。
+   */
+  toggle(tab: MenuTab): void {
+    if (this.isOpen && tab === this.tab) this.close()
+    else this.open(tab)
   }
 
   open(tab: MenuTab): void {
@@ -88,15 +107,24 @@ export class Menu {
     this.root.hidden = false
     // 菜单期间屏蔽游戏按键，否则在菜单里按 D 会喝掉一瓶金创药
     this.keys.uiActive = true
-    for (const b of this.tabBtns) {
-      b.setAttribute('aria-selected', String(b.dataset.tab === this.tab))
-    }
+    this.markActive()
     this.render()
   }
 
   close(): void {
     this.root.hidden = true
     this.keys.uiActive = false
+    this.markActive()
+  }
+
+  /** 标签页与任务栏共用一套高亮：任务栏那颗亮着，就说明菜单正停在那一页 */
+  private markActive(): void {
+    for (const b of this.tabBtns) {
+      b.setAttribute('aria-selected', String(b.dataset.tab === this.tab))
+    }
+    for (const b of this.barBtns) {
+      b.setAttribute('aria-selected', String(this.isOpen && b.dataset.open === this.tab))
+    }
   }
 
   update(v: MenuView): void {

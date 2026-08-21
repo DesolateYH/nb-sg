@@ -50,6 +50,9 @@ const OPT = {
   // 打开 Tab 菜单的某一页再截图：char | bag | skill。
   // 菜单是 DOM 覆盖层，而 Page.captureScreenshot 拍的是整页，所以拍得到。
   menu: arg('menu', null),
+  // 菜单从哪条路打开：key = 按 Tab（默认），click = 点右下角任务栏。
+  // 两条路都要能验——任务栏是玩家唯一看得见的入口。
+  via: arg('via', 'key'),
 }
 
 // ---------- 找 Chromium ----------
@@ -422,31 +425,64 @@ if (OPT.skill || OPT.attack) {
 
 await new Promise((r) => setTimeout(r, OPT.freeze !== null ? 200 : OPT.wait))
 
-// 菜单：走**真实输入路径**——派一个 Tab 的 keydown 给 window，和玩家按键
-// 走同一条线（Keys 的 window 监听 → GameScene.update 的 consumePress），
-// 再点目标标签。不去碰 GameScene 的私有字段，那样验不到键位接错这种错。
+// 菜单：走**真实输入路径**。
+// --via key   派一个 Tab 的 keydown 给 window，和玩家按键走同一条线
+//             （Keys 的 window 监听 → GameScene.update 的 consumePress），
+//             再点目标标签。不去碰 GameScene 的私有字段，那样验不到键位接错。
+// --via click 点右下角任务栏上那一颗——那是玩家唯一看得见的入口，
+//             它要是接错了，按键路径全对也没人找得到菜单。
 if (OPT.menu !== null) {
-  const opened = await evaluate(`
+  if (OPT.via === 'click') {
+    const hit = await evaluate(`
+      (() => {
+        const b = document.querySelector('#taskbar [data-open="${OPT.menu}"]');
+        if (!b) return '任务栏上没有这一颗: ${OPT.menu}';
+        if (document.getElementById('taskbar').hidden) return '任务栏是隐藏的';
+        b.click();
+        return 'ok';
+      })()
+    `)
+    if (hit !== 'ok') throw new Error(`任务栏点击失败：${hit}`)
+  } else {
+    await evaluate(`
+      (() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab' }));
+        window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Tab' }));
+        return true;
+      })()
+    `)
+    // 按键要等一帧才被 update 消费掉，之后菜单才在 DOM 里
+    await new Promise((r) => setTimeout(r, 200))
+    const jumped = await evaluate(`
+      (() => {
+        const m = document.getElementById('menu');
+        if (!m || m.hidden) return 'menu 没打开';
+        const b = m.querySelector('[data-tab="${OPT.menu}"]');
+        if (!b) return '没有这一页: ${OPT.menu}';
+        b.click();
+        return 'ok';
+      })()
+    `)
+    if (jumped !== 'ok') throw new Error(`菜单打开失败：${jumped}`)
+  }
+  await new Promise((r) => setTimeout(r, 200))
+  // 任务栏上亮着的那一颗必须和菜单当前页一致，否则高亮就是假的
+  const state = await evaluate(`
     (() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab' }));
-      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Tab' }));
-      return true;
+      const lit = [...document.querySelectorAll('#taskbar [data-open]')]
+        .filter((b) => b.getAttribute('aria-selected') === 'true')
+        .map((b) => b.dataset.open);
+      return JSON.stringify({
+        lit,
+        body: document.querySelector('#menu-body').textContent.slice(0, 50),
+      });
     })()
   `)
-  // 按键要等一帧才被 update 消费掉，之后菜单才在 DOM 里
-  await new Promise((r) => setTimeout(r, 200))
-  const shown = await evaluate(`
-    (() => {
-      const m = document.getElementById('menu');
-      if (!m || m.hidden) return 'menu 没打开';
-      const b = m.querySelector('[data-tab="${OPT.menu}"]');
-      if (!b) return '没有这一页: ${OPT.menu}';
-      b.click();
-      return m.querySelector('#menu-body').textContent.slice(0, 60);
-    })()
-  `)
-  await new Promise((r) => setTimeout(r, 200))
-  console.log(`菜单 ${OPT.menu}: ${shown}`, opened ? '' : '（按键未派出）')
+  const s = JSON.parse(state)
+  if (s.lit.join() !== OPT.menu) {
+    throw new Error(`任务栏高亮对不上：亮着 [${s.lit.join()}]，菜单停在 ${OPT.menu}`)
+  }
+  console.log(`菜单 ${OPT.menu}（via ${OPT.via}，任务栏高亮 ✓）: ${s.body}`)
 }
 
 // 缩放：直接推摄像机，不动游戏代码。看人物模型必须放大，1× 下一个角色

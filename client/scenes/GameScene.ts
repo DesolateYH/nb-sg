@@ -481,7 +481,7 @@ export class GameScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     if (this.needsResync) return
 
-    if (this.keys.consumePress(KEY.menu)) this.menu.toggle()
+    if (this.keys.consumePress(KEY.menu)) this.menu.toggle('char')
     if (this.keys.consumePress(KEY.bag)) this.menu.toggle('bag')
     // 菜单开着时 Esc 收起它。下面那几个游戏按键在菜单开着时根本到不了这儿——
     // Keys 的 uiActive 闸把它们挡在 window 监听那一层了
