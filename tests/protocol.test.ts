@@ -170,3 +170,35 @@ describe('parseClientMsg 的 input 命令校验', () => {
     expect(parseClientMsg(wrap([]))).toBeNull()
   })
 })
+
+describe('moveDir 命令校验', () => {
+  const wrap = (cmd: unknown) =>
+    parseClientMsg(JSON.stringify({ t: 'input', inputs: [{ seq: 0, cmd }] }))
+
+  it('0..255 的整数收下', () => {
+    for (const dir of [0, 1, 128, 254, 255]) {
+      expect(wrap({ type: 'moveDir', dir })).toEqual({
+        t: 'input', inputs: [{ seq: 0, cmd: { type: 'moveDir', dir } }],
+      })
+    }
+  })
+
+  it('非整数一律拒 —— 浮点方向会让两端的 cos/sin 对不上', () => {
+    for (const dir of [1.5, 0.1, 127.9999]) {
+      expect(wrap({ type: 'moveDir', dir })).toBeNull()
+    }
+  })
+
+  it('越界一律拒 —— dirVector 会算出不在单位圆上的向量', () => {
+    for (const dir of [-1, -128, 256, 1000]) {
+      expect(wrap({ type: 'moveDir', dir })).toBeNull()
+    }
+  })
+
+  it('NaN / Infinity / 字符串 / null / 对象 / 缺字段一律拒', () => {
+    for (const dir of [NaN, Infinity, -Infinity, '3', '', null, undefined, {}, []]) {
+      expect(wrap({ type: 'moveDir', dir })).toBeNull()
+    }
+    expect(wrap({ type: 'moveDir' })).toBeNull()
+  })
+})

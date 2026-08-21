@@ -53,6 +53,16 @@ export interface SelfNet {
    */
   targetId: string | null
   moveTarget: Waypoint | null
+  /**
+   * 摇杆方向的权威值（0..255 整数，松手为 null）。
+   *
+   * **必须进协议**，和 targetId / moveTarget 是同一个原因：和解的重放基准
+   * 是 clonePlayer(当前状态) 建的，里面的 moveDir 是「现在」而不是 ackSeq
+   * 那一刻。若 pending 里前几个子步 cmd 为 null、之后才按下摇杆，重放会拿着
+   * 当前方向把那几步空跑出位移，而权威侧那几步根本没动，纠偏距离就不再是 0。
+   * 回归用例在 tests/reconciler.movedir.test.ts。
+   */
+  moveDir: number | null
 }
 
 export interface MobNet {
@@ -184,6 +194,16 @@ function parseCommand(v: unknown): Command | null {
     }
     case 'stop':
       return { type: 'stop' }
+    case 'moveDir': {
+      // 只收 0..255 的整数。浮点方向会让两端的 cos/sin 对不上，
+      // 越界值会让 dirVector 算出不在单位圆上的向量。
+      // Number.isInteger 已经把 NaN / Infinity / 字符串 / null / 对象全挡了，
+      // 所以这里不用再过 finiteNum。
+      if (!Number.isInteger(o.dir)) return null
+      const dir = o.dir as number
+      if (dir < 0 || dir > 255) return null
+      return { type: 'moveDir', dir }
+    }
     default:
       return null
   }

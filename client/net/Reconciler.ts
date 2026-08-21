@@ -122,6 +122,9 @@ export class Reconciler {
     base.inventory = self.inventory.map((s) => ({ ...s }))
     base.targetId = self.targetId
     base.moveTarget = self.moveTarget ? { ...self.moveTarget } : null
+    // 摇杆方向也必须来自权威侧，否则 pending 里「命令之前的 null 子步」
+    // 会拿着当前方向空跑位移。理由见 shared/protocol.ts 的 SelfNet.moveDir
+    base.moveDir = self.moveDir
 
     // 落点一致就用记账里的 path（精确）；对不上说明服务端抹掉或换了命令，
     // 改为按服务端的落点从服务端位置重算（自愈）。

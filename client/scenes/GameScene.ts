@@ -404,6 +404,8 @@ export class GameScene extends Phaser.Scene {
       // path 是派生状态、不进协议：重连或首次进场时按服务端的落点重算
       path: moveTarget ? pathTo(BAJUN_EAST, net.x, net.y, moveTarget.x, moveTarget.y) : [],
       targetId: self.targetId,
+      // 摇杆方向的权威值随快照来（见 SelfNet.moveDir）
+      moveDir: self.moveDir,
       castTarget: null,
       attackCd: self.attackCd, skillCd: self.skillCd,
       stun: net.stun, slow: net.slow, castRemain: self.castRemain,

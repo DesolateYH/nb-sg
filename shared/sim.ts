@@ -15,6 +15,24 @@ function tickDown(v: number, dt: number): number {
 }
 
 /**
+ * 摇杆向量 → 0..255 整数（1/256 圈 ≈ 1.4°）。
+ * `& 255` 同时处理负角与 256 回绕，所以调用方不用自己规范化角度。
+ */
+export function quantizeDir(dx: number, dy: number): number {
+  return Math.round((Math.atan2(dy, dx) / (Math.PI * 2)) * 256) & 255
+}
+
+/**
+ * 整数 → 单位向量。同一个 dir 在任何一端都得到同一对 double，
+ * 这是「路径不用进协议」那条论证在方向上的复刻：
+ * 只要输入是同一个整数，两端算出的位移就逐位相同。
+ */
+export function dirVector(dir: number): { ux: number; uy: number } {
+  const a = (dir / 256) * Math.PI * 2
+  return { ux: Math.cos(a), uy: Math.sin(a) }
+}
+
+/**
  * stepPlayer 的一次调用需要的全部外部信息。
  * 打包成对象而不是 10 个位置参数——横版时代 8 个已经难读了。
  */
@@ -45,23 +63,68 @@ function settle(e: { x: number; y: number }, r: number, map: MapDef): void {
   e.y = c.y
 }
 
+/**
+ * 摇杆位移的落点判定。
+ *
+ * **必须与 settle 用同一套判定**，否则贴墙滑行会被 settle 判成
+ * 「被击退推进了障碍」而瞬移到最近可通行格心，每一步都跳一次。
+ * settle 走的是 clampToWalkable（按 PLAYER_R 膨胀的整数网格），
+ * 而 blocked() 是连续判定、明显更宽松——用 blocked 判落点正好踩这个坑。
+ * 「clampToWalkable 原样返回」恰好等价于「settle 不会动我」。
+ */
+function canStand(map: MapDef, x: number, y: number): boolean {
+  const c = clampToWalkable(map, x, y)
+  return c.x === x && c.y === y
+}
+
+/**
+ * 摇杆移动一个子步：先试整体位移，再试纯 x，再试纯 y，三者都不行就本步不动。
+ * **顺序固定是确定性的前提**——两端必须按同一顺序试。
+ *
+ * 只有摇杆需要这段：A* 路径永远绕开障碍，所以沿 path 推进从来不必处理撞墙。
+ */
+function slide(p: PlayerState, budget: number, map: MapDef): void {
+  const { ux, uy } = dirVector(p.moveDir as number)
+  const dx = ux * budget
+  const dy = uy * budget
+  if (canStand(map, p.x + dx, p.y + dy)) {
+    p.x += dx
+    p.y += dy
+  } else if (canStand(map, p.x + dx, p.y)) {
+    p.x += dx
+  } else if (canStand(map, p.x, p.y + dy)) {
+    p.y += dy
+  }
+}
+
 /** 应用一条命令。返回本步立刻触发的动作（只有无蓄气技能会有） */
 function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
   switch (cmd.type) {
     case 'moveTo':
       p.targetId = null
+      p.moveDir = null
       p.moveTarget = { x: cmd.x, y: cmd.y }
       p.path = pathTo(ctx.map, p.x, p.y, cmd.x, cmd.y)
       return []
 
     case 'attackTarget':
       p.targetId = cmd.id
+      p.moveDir = null
       p.moveTarget = null
       p.path = []
       return []
 
     case 'stop':
       p.targetId = null
+      p.moveDir = null
+      p.moveTarget = null
+      p.path = []
+      return []
+
+    case 'moveDir':
+      // targetId 故意**不清**：摇杆按住时仍要「进射程就自动出手」，
+      // 只是不由它驱动寻路追击（见 stepPlayer 的追击段）。
+      p.moveDir = cmd.dir
       p.moveTarget = null
       p.path = []
       return []
@@ -93,26 +156,32 @@ function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
 function advance(p: PlayerState, ctx: StepCtx): void {
   const x0 = p.x
   const y0 = p.y
-  let budget = ctx.speed * (p.slow > 0 ? SLOW_FACTOR : 1) * ctx.dt
+  const budget = ctx.speed * (p.slow > 0 ? SLOW_FACTOR : 1) * ctx.dt
 
-  while (budget > 0 && p.path.length > 0) {
-    const wp = p.path[0]
-    const dx = wp.x - p.x
-    const dy = wp.y - p.y
-    const d = Math.hypot(dx, dy)
-    if (d <= WAYPOINT_EPS || d <= budget) {
-      p.x = wp.x
-      p.y = wp.y
-      p.path.shift()
-      budget -= d
-      continue
+  if (p.moveDir !== null) {
+    // 摇杆：没有路径可循，自己撞墙自己滑
+    slide(p, budget, ctx.map)
+  } else {
+    let left = budget
+    while (left > 0 && p.path.length > 0) {
+      const wp = p.path[0]
+      const dx = wp.x - p.x
+      const dy = wp.y - p.y
+      const d = Math.hypot(dx, dy)
+      if (d <= WAYPOINT_EPS || d <= left) {
+        p.x = wp.x
+        p.y = wp.y
+        p.path.shift()
+        left -= d
+        continue
+      }
+      p.x += (dx / d) * left
+      p.y += (dy / d) * left
+      left = 0
     }
-    p.x += (dx / d) * budget
-    p.y += (dy / d) * budget
-    budget = 0
+    if (p.path.length === 0) p.moveTarget = null
   }
 
-  if (p.path.length === 0) p.moveTarget = null
   settle(p, PLAYER_R, ctx.map)
   if (p.x !== x0 || p.y !== y0) p.facing = Math.atan2(p.y - y0, p.x - x0)
   // vx/vy 对玩家是**派生量**，只进快照给渲染用；玩家不受击退，
@@ -145,6 +214,7 @@ export function stepPlayer(
     p.vy = 0
     p.path = []
     p.moveTarget = null
+    p.moveDir = null
     p.targetId = null
     p.castTarget = null
     if (p.respawn === 0) {
@@ -179,7 +249,11 @@ export function stepPlayer(
 
   // 追击：目标超出射程就朝它走。目标挪出一格才重算路径——
   // 每子步重算等于每秒 60 次 A*，白烧 CPU 而且路径会抖。
-  if (canAct && p.targetId && ctx.targetPos) {
+  //
+  // 摇杆按住时（moveDir !== null）整段跳过：手指正在指方向的时候角色自己
+  // 往别处跑，是手机上最劝退的一种失控感。松手后自动恢复。
+  // 锁定目标仍然生效——它只是不再驱动寻路，「进射程就自动出手」照旧。
+  if (canAct && p.moveDir === null && p.targetId && ctx.targetPos) {
     const reach = ctx.attackRange + PLAYER_R + MOB_R
     const far = Math.hypot(ctx.targetPos.x - p.x, ctx.targetPos.y - p.y) > reach
     if (far) {
@@ -217,7 +291,7 @@ export function stepPlayer(
   // castRemain > 0 是「本步刚开始蓄气」——applyCommand 已经设了 'cast'，
   // 这里不排除掉就会被下面的 idle 冲掉（后续子步走的是上面的提前返回，轮不到这里）。
   if (actions.length === 0 && p.castRemain === 0) {
-    if (p.path.length > 0) p.anim = 'run'
+    if (p.path.length > 0 || p.moveDir !== null) p.anim = 'run'
     else if (p.attackCd === 0) p.anim = 'idle'
   }
 

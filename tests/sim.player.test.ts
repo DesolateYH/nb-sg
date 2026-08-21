@@ -14,7 +14,7 @@ function mkPlayer(cls: ClassId = 'jianshi', over: Partial<PlayerState> = {}): Pl
     x: CENTER_X, y: CENTER_Y, vx: 0, vy: 0, facing: 0,
     hp: c.maxHp, maxHp: c.maxHp, atk: c.atk, level: 1, exp: 0, wuzhu: 0,
     hasSkill: false, inventory: [],
-    moveTarget: null, path: [], targetId: null, castTarget: null,
+    moveTarget: null, path: [], moveDir: null, targetId: null, castTarget: null,
     attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',
     ...over,

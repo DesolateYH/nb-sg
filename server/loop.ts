@@ -221,6 +221,7 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     inventory: me.inventory,
     targetId: me.targetId,
     moveTarget: me.moveTarget ? { ...me.moveTarget } : null,
+    moveDir: me.moveDir,
   }
   return {
     t: 'snapshot',

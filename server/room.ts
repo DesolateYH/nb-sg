@@ -48,6 +48,7 @@ export function newPlayer(
     inventory: [],
     moveTarget: null,
     path: [],
+    moveDir: null,
     targetId: null,
     castTarget: null,
     attackCd: 0,

@@ -54,6 +54,16 @@ export type Command =
   /** 释放技能。需要落点的技能（狂炎涌）带 x/y，其余不带 */
   | { type: 'cast'; x?: number; y?: number }
   | { type: 'stop' }
+  /**
+   * 摇杆方向。0..255 整数 = 1/256 圈（≈1.4°）。
+   *
+   * **量化成整数是硬要求**，不是省带宽：两端从同一个整数算 cos/sin 才能
+   * 逐位一致，传浮点弧度会让预测与和解发散。与 pathfind 的整数网格 A*
+   * 是同一条纪律。
+   *
+   * 松手不发这个命令，发 stop —— 不为「停」再造一种命令。
+   */
+  | { type: 'moveDir'; dir: number }
 
 /** 一个子步的输入。seq 与子步严格 1:1，这是预测和解能收敛的前提 */
 export interface Input {
@@ -97,6 +107,16 @@ export interface PlayerState {
   moveTarget: Waypoint | null
   /** 剩余路径点，[0] 是当前要走向的那个。派生状态，不进快照 */
   path: Waypoint[]
+  /**
+   * 摇杆按住时的方向（0..255 整数），松手为 null。
+   *
+   * **与 path / moveTarget 互斥**：这个非 null 时那两个必为空，反之亦然。
+   * 两套移动语义永不同时生效，所以 moveDir 生效期间不跑 A*。
+   *
+   * 进 SelfNet（不进 PlayerNet）—— 和解的重放基准需要 ackSeq 那一刻的值，
+   * 理由见 shared/protocol.ts 的 SelfNet.moveDir。
+   */
+  moveDir: number | null
   /** 锁定的普攻目标 mob id */
   targetId: string | null
   /** 蓄气中记着的技能落点，castDone 时消费 */
