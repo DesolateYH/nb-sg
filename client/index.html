@@ -70,6 +70,19 @@
         color: #cbd3e6; font-family: inherit; cursor: pointer; }
       #menu-body .slots button:disabled { color: #4d5364; cursor: default; }
       #menu-body .slots button:not(:disabled):hover { border-color: #4f9dff; }
+
+      /* 常驻任务栏。菜单的键位只写在入场页说明里的话，一进游戏就没人知道
+         按 Tab 能开菜单了——这排按钮既是提示也能直接点。
+         放右下角：底部居中是 #chat-input，左上角是 HUD。 */
+      #taskbar { position: fixed; right: 16px; bottom: 16px; z-index: 25;
+        display: flex; align-items: center; gap: 6px; }
+      #taskbar button { padding: 7px 14px; font-size: 13px; cursor: pointer;
+        border: 1px solid #3a3f4b; border-radius: 6px; background: #11141ce0;
+        color: #cbd3e6; font-family: inherit; }
+      #taskbar button:hover { border-color: #4f9dff; color: #e6e6ea; }
+      #taskbar button[aria-selected="true"] { border-color: #e8c86a; color: #e8c86a; }
+      #taskbar button .key { margin-left: 6px; font-size: 11px; color: #6b7080; }
+      #taskbar button[aria-selected="true"] .key { color: #a8925a; }
     </style>
   </head>
   <body>
@@ -83,6 +96,11 @@
         <button type="button" id="menu-close">✕</button>
       </div>
       <div id="menu-body"></div>
+    </div>
+    <div id="taskbar" hidden>
+      <button type="button" data-open="char">人物<span class="key">Tab</span></button>
+      <button type="button" data-open="bag">背包<span class="key">F2</span></button>
+      <button type="button" data-open="skill">技能</button>
     </div>
     <form id="join">
       <h1>巴郡东郊</h1>
