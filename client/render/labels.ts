@@ -18,8 +18,8 @@ export interface LabelBox {
   w: number
 }
 
-/** 行高。11px 字号下 13 既不咬字也不散 */
-export const LABEL_LINE_H = 13
+/** 行高。11px 字号加上底板的 padding 实际占 15px 高，留 16 刚好不叠板 */
+export const LABEL_LINE_H = 16
 
 /** 两块文字之间至少留这么宽的空隙才算不咬字 */
 const LABEL_GAP = 4

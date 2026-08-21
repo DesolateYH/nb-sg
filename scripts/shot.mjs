@@ -291,6 +291,8 @@ if (OPT.notices > 0) {
     await new Promise((r) => setTimeout(r, 150))
   }
   console.log(`发了 ${OPT.notices} 条提示`)
+  // 提示有寿命，不冻帧的话截图时早过期了
+  if (OPT.freeze !== null && !OPT.skill && !OPT.attack) await freeze()
 }
 
 // 掉落物：把整张掉落表掉在脚边。rand 恒 0 让每一项 chance 都过，
@@ -313,6 +315,30 @@ if (OPT.hud === 'off') {
       return 1;
     })()
   `)
+}
+
+/**
+ * 冻帧：等 --freeze 毫秒，然后暂停补间与场景时钟。
+ * - tweens.pauseAll() 把所有特效停在当前的位置 / 透明度 / 缩放上
+ * - time.paused 让 scene.time.now 停住，角色的挥击相位也就跟着停
+ *   （挥击进度是 (now - swingStart) / SWING_MS 算的，见 ActorAnim）
+ * 渲染循环照常跑，所以下一帧画出来的就是冻住的那一刻。
+ *
+ * 出招特效之外，**有寿命的 UI 也要靠它**：系统提示只活 2.6s，
+ * 而截图前有一段 2s 的帧率测量窗口，不冻帧就只剩最后一条。
+ */
+async function freeze() {
+  const ms = Number(OPT.freeze)
+  await new Promise((r) => setTimeout(r, ms))
+  await evaluate(`
+    (() => {
+      const s = window.__game.scene.getScene('game');
+      s.tweens.pauseAll();
+      s.time.paused = true;
+      return true;
+    })()
+  `)
+  console.log(`已冻帧于 ${ms}ms 后`)
 }
 
 /** 世界坐标 → 画布内的 CSS 像素坐标。要经投影再减摄像机滚动，最后按画布缩放 */
@@ -376,24 +402,7 @@ if (OPT.skill || OPT.attack) {
     console.log(`按 Q 并左键确认于世界 (${aim[0]}, ${aim[1]})`)
   }
 
-  // 冻帧：出招后等 N 毫秒，然后暂停补间与场景时钟。
-  // - tweens.pauseAll() 把所有特效停在当前的位置 / 透明度 / 缩放上
-  // - time.paused 让 scene.time.now 停住，角色的挥击相位也就跟着停
-  //   （挥击进度是 (now - swingStart) / SWING_MS 算的，见 ActorAnim）
-  // 渲染循环照常跑，所以下一帧画出来的就是冻住的那一刻。
-  if (OPT.freeze !== null) {
-    const ms = Number(OPT.freeze)
-    await new Promise((r) => setTimeout(r, ms))
-    await evaluate(`
-      (() => {
-        const s = window.__game.scene.getScene('game');
-        s.tweens.pauseAll();
-        s.time.paused = true;
-        return true;
-      })()
-    `)
-    console.log(`已冻帧于出招后 ${ms}ms`)
-  }
+  if (OPT.freeze !== null) await freeze()
 }
 
 await new Promise((r) => setTimeout(r, OPT.freeze !== null ? 200 : OPT.wait))

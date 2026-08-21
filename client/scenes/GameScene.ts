@@ -878,9 +878,14 @@ export class GameScene extends Phaser.Scene {
         const box = this.add
           .rectangle(0, 0, 14, 14, d.itemId === 'wuzhu' ? 0xe8c86a : 0xa9d6ff)
           .setOrigin(0.5, 1)
+        // 垫一块半透明底板。掉落物常常就在自己脚下，名字背后不是草地
+        // 就是别人的名字或血条，纯文字在这些底上都读不清
         const label = this.add
           .text(0, 0, d.itemId === 'wuzhu' ? `五铢 ×${d.count}` : itemName(d.itemId),
-            { fontSize: '11px', color: '#cbd3e6' })
+            {
+              fontSize: '11px', color: '#cbd3e6',
+              backgroundColor: 'rgba(12,15,22,0.72)', padding: { x: 3, y: 1 },
+            })
           .setOrigin(0.5, 1)
         view = { box, label }
         this.dropViews.set(d.id, view)
