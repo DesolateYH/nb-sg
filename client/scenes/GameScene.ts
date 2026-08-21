@@ -30,7 +30,7 @@ import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/A
 import {
   drawCastTelegraphs, playCastEffect, playDeathPuff, playFootDust,
   playHitSpark, playProjectileBurst, popDamage,
-  projColor, spawnProjectileTrail, type CasterPose,
+  drawProjectile, projColor, projGlow, spawnProjectileTrail, type CasterPose,
 } from '../render/Effects'
 import { Hud } from '../ui/Hud'
 
@@ -68,9 +68,14 @@ interface RemoteView {
 }
 
 interface ProjView {
-  core: Phaser.GameObjects.Arc
   glow: Phaser.GameObjects.Arc
+  /** 弹丸本体。形状按 kind 画，每帧重画一次以更新朝向 */
+  body: Phaser.GameObjects.Graphics
   kind: ProjKind
+  /** 上一帧的位置，用来推朝向。协议里没有速度字段 */
+  lastX: number
+  lastY: number
+  angle: number
 }
 
 const SMOOTH_MS = 100
@@ -844,16 +849,25 @@ export class GameScene extends Phaser.Scene {
       const sy = screenY(pr.y, PLAYER_H * 0.5)
       let view = this.projViews.get(pr.id)
       if (!view) {
-        const color = projColor(pr.kind)
         view = {
-          glow: this.add.circle(pr.x, sy, 15, color, 0.22),
-          core: this.add.circle(pr.x, sy, 7, color),
+          glow: this.add.circle(pr.x, sy, 14, projColor(pr.kind), projGlow(pr.kind)),
+          body: this.add.graphics(),
           kind: pr.kind,
+          lastX: pr.x, lastY: pr.y,
+          angle: 0,
         }
         this.projViews.set(pr.id, view)
       }
       const d = depthOf(pr.y) + 2
-      view.core.setPosition(pr.x, sy).setDepth(d)
+      // 朝向按位移推。位移太小（刚生成那一帧）就沿用上一帧的角度，
+      // 不然弹丸会在出生时抖一下
+      const dx = pr.x - view.lastX
+      const dy = (pr.y - view.lastY) * Y_SCALE
+      if (Math.hypot(dx, dy) > 0.5) view.angle = Math.atan2(dy, dx)
+      view.lastX = pr.x
+      view.lastY = pr.y
+      view.body.setPosition(pr.x, sy).setDepth(d).setRotation(view.angle)
+      drawProjectile(view.body, pr.kind, this.time.now / 1000)
       view.glow.setPosition(pr.x, sy).setDepth(d - 1)
       view.glow.setScale(0.9 + 0.15 * Math.sin(this.fxFrame * 0.4))
       // 隔帧留一颗残影就够看出轨迹，每帧留会糊成一条实线
@@ -862,8 +876,8 @@ export class GameScene extends Phaser.Scene {
     for (const [id, view] of this.projViews) {
       if (seen.has(id)) continue
       // core.y 是屏幕坐标，playProjectileBurst 要世界坐标，反算回去
-      playProjectileBurst(this, view.core.x, (view.core.y + PLAYER_H * 0.5) / Y_SCALE, view.kind)
-      view.core.destroy()
+      playProjectileBurst(this, view.lastX, view.lastY, view.kind)
+      view.body.destroy()
       view.glow.destroy()
       this.projViews.delete(id)
     }
