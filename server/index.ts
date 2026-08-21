@@ -52,6 +52,19 @@ export async function startServer(port = 3000, dbPath = 'sg.db'): Promise<Server
 
       for (const client of wss.clients) client.terminate()
       wss.close()
+      /**
+       * closeAllConnections 不能省。
+       *
+       * httpServer.close() 只是「停止接受新连接、等现有连接自己断」，
+       * 它**不会**动空闲的 keep-alive 连接。端到端脚本里那句
+       * `fetch('/assets/index-*.js')` 用的是 undici 的连接池，取完就把 socket
+       * 空闲留着复用——于是 close() 的回调永远不来，脚本跑完所有断言后挂死。
+       *
+       * 这个坑只在 dist/client 真的存在时才踩到：没有产物时那次 fetch 拿 404
+       * 直接结束，socket 也就没被池子留住。所以它潜伏了很久，
+       * 直到某次先跑 shot.mjs（会 build）再跑 smoke 才现形。
+       */
+      httpServer.closeAllConnections()
       await new Promise<void>((res) => httpServer.close(() => res()))
       store?.close()
     },

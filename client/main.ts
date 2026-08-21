@@ -4,6 +4,7 @@ import { validNickname } from '../shared/protocol'
 import { isClassId } from '../shared/classes'
 import type { ClassId } from '../shared/types'
 import { GameScene } from './scenes/GameScene'
+import { UiScene } from './scenes/UiScene'
 
 const form = document.getElementById('join') as HTMLFormElement
 const nickInput = document.getElementById('nickname') as HTMLInputElement
@@ -52,6 +53,9 @@ function start(nickname: string, cls: ClassId): void {
     scene: [],
   })
   game.scene.add('game', GameScene, true, { nickname, cls })
+  // UI 在 GameScene 之后注册，所以渲染在它上层。
+  // 独立 Scene 的唯一理由是相机 zoom，见 UiScene 的类注释。
+  game.scene.add('ui', UiScene, true, { nickname, cls })
   // 诊断用把手，scripts/browser-check.mjs 会读它
   ;(window as unknown as { __game: Phaser.Game }).__game = game
 }

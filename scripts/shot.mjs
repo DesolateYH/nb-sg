@@ -361,15 +361,19 @@ if (OPT.hud === 'off') {
 async function freeze() {
   const ms = Number(OPT.freeze)
   await new Promise((r) => setTimeout(r, ms))
+  // **要冻住所有 scene，不只是 'game'**。系统提示搬进 'ui' 之后，
+  // 只冻 'game' 会让提示的淡出 tween 照跑，截图时只剩最后一条半透明的
+  // —— 这个坑真踩过一次，别改回去。
   await evaluate(`
     (() => {
-      const s = window.__game.scene.getScene('game');
-      s.tweens.pauseAll();
-      s.time.paused = true;
+      for (const s of window.__game.scene.scenes) {
+        s.tweens.pauseAll();
+        s.time.paused = true;
+      }
       return true;
     })()
   `)
-  console.log(`已冻帧于 ${ms}ms 后`)
+  console.log(`已冻帧于 ${ms}ms 后（全部 scene）`)
 }
 
 /** 世界坐标 → 画布内的 CSS 像素坐标。要经投影再减摄像机滚动，最后按画布缩放 */

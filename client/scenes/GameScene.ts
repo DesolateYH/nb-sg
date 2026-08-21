@@ -16,7 +16,6 @@ import type {
 import { KEY, Keys } from '../input/Keys'
 import { Mouse } from '../input/Mouse'
 import { ChatBox } from '../ui/ChatBox'
-import { InventoryPanel } from '../ui/Inventory'
 import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
@@ -33,7 +32,7 @@ import {
   playHitSpark, playProjectileBurst, popDamage,
   drawProjectile, projColor, projGlow, spawnProjectileTrail, type CasterPose,
 } from '../render/Effects'
-import { Hud } from '../ui/Hud'
+import { UI_EVENT } from './UiScene'
 
 interface SceneData {
   nickname: string
@@ -82,12 +81,6 @@ interface ProjView {
 const SMOOTH_MS = 100
 const DRIFT_SNAP_PX = 2
 
-/** 系统提示：第一条的屏幕 y、每条之间的行距、活多久、末尾淡出多久、最多同时几条 */
-const NOTICE_Y = 90
-const NOTICE_STEP = 26
-const NOTICE_MS = 2600
-const NOTICE_FADE_MS = 400
-const NOTICE_MAX = 4
 /**
  * 阴影半径用渲染宽度的一半，与身体对齐；碰撞半径 PLAYER_R 是模拟层的事。
  * 怪的颜色与尺寸不在这儿——每种怪各有一套，见 MOBS[type] 的 tint/rw/rh。
@@ -144,15 +137,11 @@ export class GameScene extends Phaser.Scene {
   /** 选中环、点击标记、技能指示圈，同样是一块常驻 Graphics */
   private fxCursor!: Phaser.GameObjects.Graphics
   private fxFrame = 0
-  private hud!: Hud
-  /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
-  private notices: Phaser.GameObjects.Text[] = []
   private lastSelf: SelfNet | null = null
   private chat!: ChatBox
   private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>()
   private latestDrops: DropNet[] = []
   private dropViews = new Map<string, { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>()
-  private bag!: InventoryPanel
 
   constructor() {
     super('game')
@@ -176,9 +165,6 @@ export class GameScene extends Phaser.Scene {
     this.myAnim = new ActorAnim(this.myId ?? 'self')
     this.myLabel = makeLabel(this, this.nickname)
     this.myBar = makeHpBar(this, PLAYER_W)
-
-    this.hud = new Hud(this, this.cls, this.nickname)
-    this.bag = new InventoryPanel(this)
 
     this.keys.attach()
     this.mouse.attach(this)
@@ -251,41 +237,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * 系统提示。原来每条都往固定的 (宽/2, 90) 加一个 Text 且**从不销毁**，
-   * 于是「升级！」「习得招式：…」连着来的时候几行字重叠成一团，
-   * 而且会永远留在屏幕上。现在改成一个有寿命的竖排队列。
+   * 系统提示由 UiScene 画（它的相机 zoom 恒为 1），这里只发事件。
+   * 队列、寿命、淡出、条数上限那套逻辑整体搬去了 UiScene。
    */
   private notice(text: string): void {
-    const t = this.add
-      .text(this.scale.width / 2, NOTICE_Y, text, { fontSize: '18px', color: '#ffd479' })
-      .setOrigin(0.5, 0.5)
-      .setScrollFactor(0)
-      .setDepth(1000000)
-    this.notices.push(t)
-    // 只留最近几条。再多就算排开也会顶到 HUD 上去
-    while (this.notices.length > NOTICE_MAX) this.dropNotice(this.notices[0])
-    this.layoutNotices()
-    this.tweens.add({
-      targets: t,
-      alpha: 0,
-      delay: NOTICE_MS - NOTICE_FADE_MS,
-      duration: NOTICE_FADE_MS,
-      onComplete: () => this.dropNotice(t),
-    })
-  }
-
-  private dropNotice(t: Phaser.GameObjects.Text): void {
-    const i = this.notices.indexOf(t)
-    if (i < 0) return
-    this.notices.splice(i, 1)
-    this.tweens.killTweensOf(t)
-    t.destroy()
-    this.layoutNotices()
-  }
-
-  /** 最新一条排在最下面，读起来和聊天记录一个方向 */
-  private layoutNotices(): void {
-    this.notices.forEach((t, i) => t.setY(NOTICE_Y + i * NOTICE_STEP))
+    this.events.emit(UI_EVENT.notice, text)
   }
 
   private showEvent(ev: GameEvent): void {
@@ -485,7 +441,7 @@ export class GameScene extends Phaser.Scene {
 
     if (!this.chat.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
     if (this.keys.consumePress(KEY.pickup)) this.tryPickup()
-    if (this.keys.consumePress(KEY.bag)) this.bag.toggle()
+    if (this.keys.consumePress(KEY.bag)) this.events.emit(UI_EVENT.bagToggle)
     if (this.keys.consumePress(KEY.useMedicine)) this.useMedicine()
     if (this.keys.consumePress(KEY.skill)) this.pressSkill()
     if (this.keys.consumePress(KEY.stop)) this.pendingCmd = { type: 'stop' }
@@ -534,13 +490,17 @@ export class GameScene extends Phaser.Scene {
 
     if (this.lastSelf) {
       const p = this.recon.local
-      this.hud.update({
+      // HUD 与背包由 UiScene 画（它的相机 zoom 恒为 1），这里只发数据
+      this.events.emit(UI_EVENT.hud, {
         hp: p.hp, maxHp: p.maxHp, level: p.level,
         exp: this.lastSelf.exp, expNext: this.lastSelf.expNext,
         wuzhu: this.lastSelf.wuzhu, hasSkill: this.lastSelf.hasSkill,
         attackCd: p.attackCd, skillCd: p.skillCd, castRemain: p.castRemain,
       })
-      this.bag.update(this.lastSelf.inventory, this.lastSelf.wuzhu)
+      this.events.emit(UI_EVENT.bagData, {
+        slots: this.lastSelf.inventory,
+        wuzhu: this.lastSelf.wuzhu,
+      })
     }
   }
 
