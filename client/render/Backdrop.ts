@@ -22,6 +22,17 @@ const RING_FILL: Record<Terrain, number> = {
   ruins: RUIN_FLOOR,
 }
 
+/**
+ * 村口石铺的边界半径（世界像素）。
+ *
+ * **必须是纯函数，而且两处共用。** Backdrop 铺石色的底、ground.ts 在上面撒石缝，
+ * 原来一个用这条不规则曲线、一个用固定半径 205 的圆，边上就有一圈石块落在
+ * 铺石外面的草地上。写成一个导出的函数，两边就不会再各画一套。
+ */
+export function pavingRadiusAt(angle: number): number {
+  return 208 + Math.sin(angle * 3 + 1.4) * 26 + Math.sin(angle * 7 - 0.5) * 14
+}
+
 /** 把世界坐标的闭合轮廓压成屏幕坐标。只有 project.ts 知道 Y_SCALE */
 function toScreen(pts: { x: number; y: number }[]): Phaser.Math.Vector2[] {
   return pts.map((p) => new Phaser.Math.Vector2(p.x, screenY(p.y)))
@@ -55,11 +66,10 @@ export function drawBackdrop(scene: Phaser.Scene, map: MapDef): Phaser.GameObjec
 
   // 中心村的地面：压在院墙之下的石铺。边缘也做成不规则的——
   // 正圆的石铺配上不对称的院落会显得石铺是后贴上去的
-  const rng = makeRng(20260820)
   const paving: { x: number; y: number }[] = []
   for (let i = 0; i < 40; i++) {
     const a = (Math.PI * 2 * i) / 40
-    const r = 210 + Math.sin(a * 3 + 1.4) * 26 + Math.sin(a * 7 - 0.5) * 14 + rng() * 10
+    const r = pavingRadiusAt(a)
     paving.push({ x: CENTER_X + Math.cos(a) * r, y: CENTER_Y + Math.sin(a) * r })
   }
   g.fillStyle(0x7a7364, 0.55)

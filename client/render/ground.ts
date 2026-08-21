@@ -1,6 +1,10 @@
 import Phaser from 'phaser'
-import { pathTo, ringAt, type MapDef, type Terrain } from '../../shared/map'
+import {
+  pathTo, ringAt, ringRadiusAt, type MapDef, type Terrain,
+} from '../../shared/map'
 import { MOB_SPAWNS } from '../../shared/mobs'
+import { CENTER_X, CENTER_Y, RING_INNER, RING_MID } from '../../shared/constants'
+import { pavingRadiusAt } from './Backdrop'
 import { screenY, Y_SCALE } from './project'
 
 /**
@@ -342,6 +346,93 @@ function drawPath(g: Phaser.GameObjects.Graphics, stamps: Stamp[], rng: () => nu
 const MOTTLES = 220
 const CLUSTERS = 440
 
+/**
+ * 中环的**河床砾石带**。
+ *
+ * 上一版这一带只是「浅色地上乱撒石子」——砾石是各向同性铺开的，没有方向感，
+ * 一整条环读起来是一片平的黄砂。真的溪谷底部是有走向的：水顺着谷底流，
+ * 砾石被冲成一道道**顺流的长条**。
+ *
+ * 走向取该方位上环的**切向**（径向转 90°）——主溪本身就是沿切向铺开的一段弧，
+ * 所以顺着切向拉出来的砾石带正好和水道同向。
+ */
+function riverbed(g: Phaser.GameObjects.Graphics, rng: () => number): void {
+  for (let i = 0; i < 260; i++) {
+    const a = rng() * Math.PI * 2
+    const ri = ringRadiusAt(RING_INNER, a)
+    const rm = ringRadiusAt(RING_MID, a)
+    // 只在中环带里，且靠中间偏多（谷底），两侧的岸上少一些
+    const t = 0.12 + Math.sqrt(rng()) * 0.76
+    const rad = ri + (rm - ri) * t
+    const x = CENTER_X + Math.cos(a) * rad
+    const y = CENTER_Y + Math.sin(a) * rad
+    if (ringAt(x, y) !== 'creek') continue
+    // 切向单位向量。纵向压 Y_SCALE，砾石带是躺在地面上的
+    const tx = -Math.sin(a)
+    const ty = Math.cos(a) * Y_SCALE
+    const len = 14 + rng() * 34
+    const sy = screenY(y)
+    // 一道砾石带 = 三四颗沿切向排开的扁石子，比一条实线自然
+    const n = 3 + Math.floor(rng() * 3)
+    for (let k = 0; k < n; k++) {
+      const u = (k / (n - 1) - 0.5) * len
+      const w = 3 + rng() * 5
+      g.fillStyle(rng() < 0.45 ? PEBBLE : GRAVEL, 0.28 + rng() * 0.22)
+      g.fillEllipse(x + tx * u, sy + ty * u, w * 2.1, w * 1.1, 8)
+    }
+    // 十分之一带上一道更亮的水痕，读作「这里还是湿的」
+    if (rng() < 0.1) {
+      g.lineStyle(1.5, PEBBLE_TOP, 0.3)
+      g.lineBetween(x - tx * len * 0.5, sy - ty * len * 0.5, x + tx * len * 0.5, sy + ty * len * 0.5)
+    }
+  }
+}
+
+/**
+ * 障碍**根部**的堆积物。
+ *
+ * 「东西会在障碍脚下堆起来」是最能卖真实感的一笔，上一版完全没有：
+ * 断墙脚下干干净净、竹丛底下没有落叶，每个障碍都像是刚摆上去的。
+ *
+ * 堆在**足迹的前边缘**（朝镜头那一侧）：俯视角下只有前边缘看得见，
+ * 后边缘会被障碍本体挡住，画了也是白画。
+ */
+function debrisAtObstacles(
+  g: Phaser.GameObjects.Graphics, map: MapDef, rng: () => number,
+): void {
+  for (const o of map.obstacles) {
+    const c: { x: number; y: number } = o.shape === 'circle'
+      ? { x: o.x, y: o.y }
+      : { x: o.x + o.w / 2, y: o.y + o.h / 2 }
+    const ring = ringAt(c.x, c.y)
+    // 沿足迹前边缘撒。圆形障碍取下半圈，矩形取下边
+    const span = o.shape === 'circle' ? o.r * 1.8 : o.w
+    const front = o.shape === 'circle' ? o.y + o.r * 0.7 : o.y + o.h
+    const n = Math.max(5, Math.round(span / 9))
+    for (let i = 0; i < n; i++) {
+      const x = c.x + (rng() - 0.5) * span
+      const y = front + (rng() - 0.2) * 11
+      const sy = screenY(y)
+      if (ring === 'bamboo' && o.shape === 'circle') {
+        // 竹丛脚下：厚落叶 + 断枝
+        if (rng() < 0.7) fallenLeaf(g, x, sy, rng)
+        else bambooTwig(g, x, sy, rng)
+      } else if (ring === 'ruins') {
+        // 断墙脚下：塌下来的砖与瓦
+        if (rng() < 0.65) brickChip(g, x, sy, rng)
+        else roofTile(g, x, sy, rng)
+      } else if (ring === 'creek') {
+        // 水边：湿卵石
+        pebble(g, x, sy, rng)
+      } else {
+        // 村舍脚下：踩实的土与零星草
+        if (rng() < 0.5) gravel(g, x, sy, rng)
+        else grassTuft(g, x, sy, rng)
+      }
+    }
+  }
+}
+
 export function drawGroundDetail(scene: Phaser.Scene, map: MapDef): Phaser.GameObjects.Graphics {
   // 深度压在实体与障碍之下，但高于 Backdrop 的 -100000，所以画在底色之上
   const g = scene.add.graphics().setDepth(-99000)
@@ -366,6 +457,9 @@ export function drawGroundDetail(scene: Phaser.Scene, map: MapDef): Phaser.GameO
     stamps.push(...buildPath(map, sp.x, sp.y, i * 1.37))
   })
   drawPath(g, stamps, rng)
+
+  // 3.5 河床砾石带：只在中环，顺着环的切向拉，给那一大片平砂一个走向
+  riverbed(g, rng)
 
   // 4. 地被物：先撒簇心，每个簇心周围再撒一小把。均匀撒点看着像噪点，
   //    成簇才有密度的呼吸
@@ -392,10 +486,12 @@ export function drawGroundDetail(scene: Phaser.Scene, map: MapDef): Phaser.GameO
   }
 
   // 5. 村口石铺：Backdrop 已经铺了一块石色的地，这里补上石块的接缝，
-  //    读作「这儿是有人住的」。用 spawn 坐标而不是环——村子是一个点，不是一个环
+  //    读作「这儿是有人住的」。用 spawn 坐标而不是环——村子是一个点，不是一个环。
+  //    半径走 Backdrop 导出的 pavingRadiusAt：原来这里写死 205 的圆，
+  //    而底色是条不规则曲线，边上有一圈石块落到了铺石外面的草地上。
   for (let i = 0; i < 110; i++) {
     const a = rng() * Math.PI * 2
-    const rr = Math.sqrt(rng()) * 205
+    const rr = Math.sqrt(rng()) * pavingRadiusAt(a) * 0.94
     const x = map.spawnX + Math.cos(a) * rr
     const y = map.spawnY + Math.sin(a) * rr
     const w = 9 + rng() * 10
@@ -405,5 +501,8 @@ export function drawGroundDetail(scene: Phaser.Scene, map: MapDef): Phaser.GameO
     g.fillStyle(COBBLE_DARK, 0.25)
     g.fillRect(x - w / 2, sy + w * 0.5 * Y_SCALE, w, 1)
   }
+  // 6. 障碍根部的堆积。**放在最后**：它要盖在地被物和土路之上，
+  //    「墙脚堆了一堆砖」才成立，反过来砖被草盖住就没意义了
+  debrisAtObstacles(g, map, rng)
   return g
 }
