@@ -471,6 +471,27 @@ export function flashHit(
 }
 
 /**
+ * 落脚的尘土。一小片贴地的椭圆，往外扩一点、淡出。
+ *
+ * 为什么值得加：跑动时只有腿在摆、脚下什么都不发生，角色看着像贴在地上滑。
+ * 一脚一小团土是最便宜的「有重量」信号。
+ * 生命期只有 260ms，而且步频 1.75 步/秒，同屏残留量很小。
+ */
+export function playFootDust(scene: Phaser.Scene, x: number, y: number): void {
+  const sy = screenY(y)
+  const d = scene.add
+    .ellipse(x + (Math.random() - 0.5) * 6, sy, 10, 10 * Y_SCALE, 0xcfc3a6, 0.4)
+    .setDepth(depthOf(y) - 1)
+  scene.tweens.add({
+    targets: d,
+    scaleX: 2.1, scaleY: 2.1, alpha: 0,
+    y: sy - 5,
+    duration: 260, ease: 'Sine.easeOut',
+    onComplete: () => d.destroy(),
+  })
+}
+
+/**
  * 死亡消散：原地留一个压扁变淡的方块。
  * x/y 是世界坐标的圆心，w/h 是渲染尺寸。
  */
