@@ -47,6 +47,9 @@ const OPT = {
   // 只截**进入游戏前**的那张入场页（昵称 / 选职业 / 操作说明），不进游戏。
   // 操作说明改过之后要能验它排版没炸、和 Keys.ts 对得上。
   joinScreen: !!arg('join-screen', false),
+  // 打开 Tab 菜单的某一页再截图：char | bag | skill。
+  // 菜单是 DOM 覆盖层，而 Page.captureScreenshot 拍的是整页，所以拍得到。
+  menu: arg('menu', null),
 }
 
 // ---------- 找 Chromium ----------
@@ -307,6 +310,18 @@ if (OPT.loot) {
   console.log(`在 (${m.x}, ${m.y}) 掉了 ${h.room.drops.size} 件东西`)
 }
 
+// 背包页空着看不出排版，塞几件东西进去。故意包含一本**非本职业**的秘籍，
+// 那一格该是灰的（不可点），这是「点消耗品才发 useItem」那条规则的验收点。
+if (OPT.menu === 'bag') {
+  const { addItem } = await import('../server/inventory.ts')
+  addItem(p, 'wuzhu', 328)
+  for (const id of ['jinchuangyao', 'xiaoducang', 'qingshedan', 'huichengfu']) {
+    addItem(p, id, id === 'jinchuangyao' ? 5 : 2)
+  }
+  addItem(p, 'mj_kuangyanyong', 1)
+  console.log(`背包塞了 ${p.inventory.length} 格，五铢 ${p.wuzhu}`)
+}
+
 if (OPT.hud === 'off') {
   await evaluate(`
     (() => {
@@ -406,6 +421,33 @@ if (OPT.skill || OPT.attack) {
 }
 
 await new Promise((r) => setTimeout(r, OPT.freeze !== null ? 200 : OPT.wait))
+
+// 菜单：走**真实输入路径**——派一个 Tab 的 keydown 给 window，和玩家按键
+// 走同一条线（Keys 的 window 监听 → GameScene.update 的 consumePress），
+// 再点目标标签。不去碰 GameScene 的私有字段，那样验不到键位接错这种错。
+if (OPT.menu !== null) {
+  const opened = await evaluate(`
+    (() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab' }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Tab' }));
+      return true;
+    })()
+  `)
+  // 按键要等一帧才被 update 消费掉，之后菜单才在 DOM 里
+  await new Promise((r) => setTimeout(r, 200))
+  const shown = await evaluate(`
+    (() => {
+      const m = document.getElementById('menu');
+      if (!m || m.hidden) return 'menu 没打开';
+      const b = m.querySelector('[data-tab="${OPT.menu}"]');
+      if (!b) return '没有这一页: ${OPT.menu}';
+      b.click();
+      return m.querySelector('#menu-body').textContent.slice(0, 60);
+    })()
+  `)
+  await new Promise((r) => setTimeout(r, 200))
+  console.log(`菜单 ${OPT.menu}: ${shown}`, opened ? '' : '（按键未派出）')
+}
 
 // 缩放：直接推摄像机，不动游戏代码。看人物模型必须放大，1× 下一个角色
 // 才 58px 高，改了什么都看不出来
