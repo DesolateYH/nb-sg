@@ -25,6 +25,7 @@ import { drawGroundDetail } from '../render/ground'
 import {
   drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel, makeShadow,
 } from '../render/Sprites'
+import { stackLabels } from '../render/labels'
 import { depthOf, screenY, Y_SCALE } from '../render/project'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
@@ -80,6 +81,13 @@ interface ProjView {
 
 const SMOOTH_MS = 100
 const DRIFT_SNAP_PX = 2
+
+/** 系统提示：第一条的屏幕 y、每条之间的行距、活多久、末尾淡出多久、最多同时几条 */
+const NOTICE_Y = 90
+const NOTICE_STEP = 26
+const NOTICE_MS = 2600
+const NOTICE_FADE_MS = 400
+const NOTICE_MAX = 4
 /**
  * 阴影半径用渲染宽度的一半，与身体对齐；碰撞半径 PLAYER_R 是模拟层的事。
  * 怪的颜色与尺寸不在这儿——每种怪各有一套，见 MOBS[type] 的 tint/rw/rh。
@@ -137,6 +145,8 @@ export class GameScene extends Phaser.Scene {
   private fxCursor!: Phaser.GameObjects.Graphics
   private fxFrame = 0
   private hud!: Hud
+  /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
+  private notices: Phaser.GameObjects.Text[] = []
   private lastSelf: SelfNet | null = null
   private chat!: ChatBox
   private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>()
@@ -240,12 +250,42 @@ export class GameScene extends Phaser.Scene {
     this.lastSelf = m.self
   }
 
+  /**
+   * 系统提示。原来每条都往固定的 (宽/2, 90) 加一个 Text 且**从不销毁**，
+   * 于是「升级！」「习得招式：…」连着来的时候几行字重叠成一团，
+   * 而且会永远留在屏幕上。现在改成一个有寿命的竖排队列。
+   */
   private notice(text: string): void {
-    this.add
-      .text(this.scale.width / 2, 90, text, { fontSize: '18px', color: '#ffd479' })
+    const t = this.add
+      .text(this.scale.width / 2, NOTICE_Y, text, { fontSize: '18px', color: '#ffd479' })
       .setOrigin(0.5, 0.5)
       .setScrollFactor(0)
       .setDepth(1000000)
+    this.notices.push(t)
+    // 只留最近几条。再多就算排开也会顶到 HUD 上去
+    while (this.notices.length > NOTICE_MAX) this.dropNotice(this.notices[0])
+    this.layoutNotices()
+    this.tweens.add({
+      targets: t,
+      alpha: 0,
+      delay: NOTICE_MS - NOTICE_FADE_MS,
+      duration: NOTICE_FADE_MS,
+      onComplete: () => this.dropNotice(t),
+    })
+  }
+
+  private dropNotice(t: Phaser.GameObjects.Text): void {
+    const i = this.notices.indexOf(t)
+    if (i < 0) return
+    this.notices.splice(i, 1)
+    this.tweens.killTweensOf(t)
+    t.destroy()
+    this.layoutNotices()
+  }
+
+  /** 最新一条排在最下面，读起来和聊天记录一个方向 */
+  private layoutNotices(): void {
+    this.notices.forEach((t, i) => t.setY(NOTICE_Y + i * NOTICE_STEP))
   }
 
   private showEvent(ev: GameEvent): void {
@@ -848,8 +888,19 @@ export class GameScene extends Phaser.Scene {
       const sy = screenY(d.y)
       const depth = depthOf(d.y)
       view.box.setPosition(d.x, sy).setDepth(depth)
+      // y 交给 stackLabels 定。一只怪的整张掉落表坐标完全相同，
+      // 直接按 sy - 18 摆会把 6 行字压成一条白杠
       view.label.setPosition(d.x, sy - 18).setDepth(depth + 1)
     }
+
+    const stacked = stackLabels(
+      this.latestDrops.map((d) => {
+        const view = this.dropViews.get(d.id)!
+        return { key: d.id, x: d.x, y: screenY(d.y) - 18, w: view.label.width }
+      }),
+    )
+    for (const [id, y] of stacked) this.dropViews.get(id)!.label.setY(y)
+
     for (const [id, view] of this.dropViews) {
       if (seen.has(id)) continue
       view.box.destroy()
