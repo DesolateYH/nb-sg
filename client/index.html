@@ -2,11 +2,19 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- viewport-fit=cover 让画布铺到刘海下；控件靠 env(safe-area-inset-*) 躲开。
+         user-scalable=no 是必须的：不禁掉双指缩放，摇杆的两指操作会被浏览器抢走。 -->
+    <meta name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <title>巴郡东郊 · 俯视角联机 Demo</title>
     <style>
       html, body { margin: 0; height: 100%; background: #14161c; overflow: hidden;
-        font-family: "PingFang SC", "Microsoft YaHei", sans-serif; color: #e6e6ea; }
+        font-family: "PingFang SC", "Microsoft YaHei", sans-serif; color: #e6e6ea;
+        /* 这两条不加，拖摇杆会滚页面；Safari 上还会触发下拉刷新，一局就没了 */
+        touch-action: none; overscroll-behavior: none;
+        /* 长按不弹「拷贝/查找」菜单，也不选中文字 */
+        -webkit-user-select: none; user-select: none;
+        -webkit-touch-callout: none; }
       #game { width: 100vw; height: 100vh; }
       #join { position: fixed; inset: 0; display: flex; flex-direction: column;
         align-items: center; justify-content: center; gap: 16px; background: #14161c; z-index: 10; }
@@ -16,7 +24,8 @@
       #join h1 { margin: 0; font-size: 22px; font-weight: 600; }
       #join input[type="text"] { width: 240px; padding: 8px 10px; font-size: 16px;
         border: 1px solid #3a3f4b; border-radius: 6px; background: #1e2129; color: #e6e6ea; }
-      #classes { display: flex; gap: 10px; }
+      #classes { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+        max-width: 92vw; }
       #classes label { padding: 10px 14px; border: 1px solid #3a3f4b; border-radius: 6px;
         cursor: pointer; background: #1e2129; }
       #classes input { margin-right: 6px; }
@@ -30,6 +39,23 @@
         width: 420px; padding: 8px 10px; font-size: 15px; z-index: 20;
         border: 1px solid #4f9dff; border-radius: 6px; background: #10131a; color: #e6e6ea; }
       #chat-input[hidden] { display: none; }
+      /* 触屏那套说明默认藏起来，由下面的 media query 换出来 */
+      #hint-touch { display: none; font-size: 12px; color: #8b90a0;
+        line-height: 1.8; text-align: center; max-width: 92vw; }
+      #hint-touch .dim { color: #6b7080; }
+      /* 六个职业单行 flex 在 390 宽上会溢出，窄屏改两列 */
+      @media (max-width: 480px) {
+        #classes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 86vw; }
+        #classes label { padding: 12px 10px; text-align: center; }
+        #join h1 { font-size: 20px; }
+        #join input[type="text"] { width: 60vw; }
+        #chat-input { width: 84vw; }
+      }
+      /* 粗指针 = 触屏。判定与 client/ui/layout.ts 的 isTouchDevice() 同一条 */
+      @media (pointer: coarse) {
+        #hint { display: none; }
+        #hint-touch { display: block; }
+      }
     </style>
   </head>
   <body>
@@ -49,14 +75,22 @@
       <p id="join-error"></p>
       <button type="submit">进入游戏</button>
       <!--
-        操作说明必须和 client/input/Keys.ts 对得上。这段之前一直是**改版前横版 2D**
-        那一套（← → 移动 / 空格 跳跃 / A 普攻 / S 技能），转俯视角之后没跟着改：
-        八项里四项是错的，其中 S 最误导 —— 它现在是「停手」，说明里却写着「技能」。
+        操作说明必须和实际操作对得上。键鼠那套对应 client/input/Keys.ts，
+        触屏那套对应 client/ui/layout.ts 的 buttonLayout 与 client/input/Touch.ts。
+        这段之前一直是**改版前横版 2D** 那一套（← → 移动 / 空格 跳跃 /
+        A 普攻 / S 技能），转俯视角之后没跟着改：八项里四项是错的，
+        其中 S 最误导 —— 它现在是「停手」，说明里却写着「技能」。别再重犯。
+        两套用纯 CSS 按 (pointer: coarse) 切换，不写 JS。
       -->
       <p id="hint">
         右键点地 移动　右键点怪 普攻（锁定必中，会自动走进射程）<br />
         Q 技能　S 停手　D 金创药　C 拾取　F2 背包　Enter 聊天<br />
         <span class="dim">部分技能按 Q 后先出指示圈选落点或方向，左键确认、右键取消</span>
+      </p>
+      <p id="hint-touch">
+        左半屏按住拖动 = 摇杆移动，松手即停　右下大圆 = 普攻（自动锁最近的怪）<br />
+        Q 圈 = 技能　药 / 包 / 话 各一个按钮，拾取只在脚边有掉落时出现<br />
+        <span class="dim">要瞄的技能按住 Q 圈拖方向、松手释放，向上拖出圈外再松手取消；轻点怪可手动切目标</span>
       </p>
     </form>
     <script type="module" src="./main.ts"></script>
