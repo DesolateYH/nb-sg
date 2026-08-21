@@ -202,6 +202,20 @@ function dirOf(facing: number): Dir {
   return { dx, dy, px: -dy, py: dx, toward: Math.sin(facing), side: Math.cos(facing) }
 }
 
+/**
+ * 侧身时各部位的横向收缩系数。
+ *
+ * 俯视角下正对 / 背对镜头看到的是身体的**宽**，侧对看到的是身体的**厚**。
+ * 人的厚度大约是宽度的六成，所以侧身时横向收到 0.62。
+ *
+ * 不收的后果（实测）：躯干、下摆、头永远是正面那么宽，而肩甲、手臂、腿却
+ * 跟着朝向转 —— 侧身时就成了「正面的躯干配侧面的四肢」，整个人读起来是
+ * 一块立着的板子。这是上一轮报告里「侧面视角最弱」的真正原因。
+ */
+function widthOf(d: Dir): number {
+  return 0.62 + 0.38 * Math.abs(d.toward)
+}
+
 /** 脚下的朝向标记：一个贴地的小三角，指着角色面朝的方向 */
 function facingPip(
   g: Phaser.GameObjects.Graphics, sx: number, sy: number, d: Dir,
@@ -293,8 +307,9 @@ function swordArm(g: Phaser.GameObjects.Graphics, k: Grip, pal: Palette): void {
   g.lineStyle(2, 0xeef3fb, 1)
   g.lineBetween(gx, gy, tx, ty)
   // 护手
+  // 护手收到 ±5：侧身时它在屏幕上是竖着的，±7 那一条 14px 的金条比剑身还抢眼
   g.lineStyle(3, pal.trim, 1)
-  g.lineBetween(gx + d.px * 7, gy + d.py * 7, gx - d.px * 7, gy - d.py * 7)
+  g.lineBetween(gx + d.px * 5, gy + d.py * 5, gx - d.px * 5, gy - d.py * 5)
   // 剑柄与镡
   g.lineStyle(3, pal.leather, 1)
   g.lineBetween(hx - ax * 5, hy - ay * 5, gx, gy)
@@ -573,6 +588,7 @@ function head(
   g: Phaser.GameObjects.Graphics, sx: number, sy: number, d: Dir, pal: Palette,
 ): void {
   const cy = sy + (Y_HEAD + Y_CROWN) / 2
+  const w = widthOf(d)
   // 背对镜头时看得见发髻，正面时它藏在头后面 —— 所以先画，且大小随背对程度长
   const bunScale = (1 - d.toward) / 2
   if (bunScale > 0.15) {
@@ -581,17 +597,17 @@ function head(
   }
   // 颈
   g.fillStyle(pal.skinDark, 1)
-  g.fillRect(sx - 3, sy + Y_HEAD - 2, 6, 5)
+  g.fillRect(sx - 3 * w, sy + Y_HEAD - 2, 6 * w, 5)
   // 头颅
   g.fillStyle(pal.skin, 1)
-  g.fillEllipse(sx, cy, 15, 17)
+  g.fillEllipse(sx, cy, 15 * w, 17)
   // 背对时整个后脑勺都是头发，正面只留顶上一圈
   if (d.toward < -0.1) {
     g.fillStyle(pal.hair, 1)
-    g.fillEllipse(sx, cy - 1, 15, 15)
+    g.fillEllipse(sx, cy - 1, 15 * w, 15)
   } else {
     // 五官。眼睛随侧向偏移，侧脸时两眼挤到一边，正是俯视角该有的样子
-    const eyeShift = d.side * 3.2
+    const eyeShift = d.side * 3.2 * w
     const openness = Math.max(0.25, d.toward)
     g.fillStyle(0x2b2b2b, 1)
     g.fillEllipse(sx - 3.4 + eyeShift, cy + 1, 2.6, 2.2 * openness + 1)
@@ -602,13 +618,13 @@ function head(
     g.lineBetween(sx + 1.6 + eyeShift, cy - 3, sx + 5.4 + eyeShift, cy - 2.4)
     // 刘海
     g.fillStyle(pal.hair, 1)
-    g.fillEllipse(sx, cy - 6, 15, 7)
+    g.fillEllipse(sx, cy - 6, 15 * w, 7)
   }
   // 头巾/冠：一圈布 + 前额一块布结。全职业统一，用职业色滚边
   g.fillStyle(pal.hair, 1)
-  g.fillEllipse(sx, cy - 7, 16, 8)
+  g.fillEllipse(sx, cy - 7, 16 * w, 8)
   g.fillStyle(pal.robe, 1)
-  g.fillRect(sx - 8, cy - 8, 16, 3)
+  g.fillRect(sx - 8 * w, cy - 8, 16 * w, 3)
   if (d.toward > -0.1) {
     g.fillStyle(pal.trim, 1)
     g.fillRect(sx - 2.5 + d.side * 3, cy - 9, 5, 4)
@@ -619,59 +635,60 @@ function head(
 function torso(
   g: Phaser.GameObjects.Graphics, sx: number, sy: number, d: Dir, pal: Palette,
 ): void {
+  const w = widthOf(d)
   // 战袍下摆：下宽上窄的梯形，把大腿半遮住，人形立刻有了"袍"的感觉
   // 下摆只到膝盖上方。原来盖到 Y_KNEE+3，腿只露出 8px，整个人读起来是
   // 一个下宽上窄的钟，不是个人。
   const skirtBot = Y_KNEE - 3
   g.fillStyle(pal.robe, 1)
   g.fillPoints([
-    new Phaser.Geom.Point(sx - 8, sy + Y_SKIRT_TOP),
-    new Phaser.Geom.Point(sx + 8, sy + Y_SKIRT_TOP),
-    new Phaser.Geom.Point(sx + 10, sy + skirtBot),
-    new Phaser.Geom.Point(sx - 10, sy + skirtBot),
+    new Phaser.Geom.Point(sx - 8 * w, sy + Y_SKIRT_TOP),
+    new Phaser.Geom.Point(sx + 8 * w, sy + Y_SKIRT_TOP),
+    new Phaser.Geom.Point(sx + 10 * w, sy + skirtBot),
+    new Phaser.Geom.Point(sx - 10 * w, sy + skirtBot),
   ], true)
   g.fillStyle(pal.robeDark, 0.55)
-  g.fillRect(sx - 10, sy + skirtBot - 2, 20, 3)
+  g.fillRect(sx - 10 * w, sy + skirtBot - 2, 20 * w, 3)
 
   // 甲身：上宽下窄，肩比腰宽
   g.fillStyle(pal.robe, 1)
   g.fillPoints([
-    new Phaser.Geom.Point(sx - 11, sy + Y_CHEST),
-    new Phaser.Geom.Point(sx + 11, sy + Y_CHEST),
-    new Phaser.Geom.Point(sx + 9, sy + Y_BELT),
-    new Phaser.Geom.Point(sx - 9, sy + Y_BELT),
+    new Phaser.Geom.Point(sx - 11 * w, sy + Y_CHEST),
+    new Phaser.Geom.Point(sx + 11 * w, sy + Y_CHEST),
+    new Phaser.Geom.Point(sx + 9 * w, sy + Y_BELT),
+    new Phaser.Geom.Point(sx - 9 * w, sy + Y_BELT),
   ], true)
   // 侧面压暗，躯干才有圆度而不是一块平板
   g.fillStyle(pal.robeDark, 0.55)
-  g.fillRect(sx + 6, sy + Y_CHEST, 5, Y_BELT - Y_CHEST)
+  g.fillRect(sx + 6 * w, sy + Y_CHEST, 5 * w, Y_BELT - Y_CHEST)
 
   if (d.toward > -0.1) {
     // 正面：交领（汉服的斜襟）+ 胸甲两片
     g.fillStyle(pal.robeLight, 1)
     g.fillTriangle(
-      sx - 6, sy + Y_CHEST + 1,
-      sx + 6, sy + Y_CHEST + 1,
+      sx - 6 * w, sy + Y_CHEST + 1,
+      sx + 6 * w, sy + Y_CHEST + 1,
       sx + d.side * 2, sy + Y_CHEST + 12,
     )
     g.fillStyle(pal.armor, 1)
-    g.fillRect(sx - 8, sy + Y_CHEST + 3, 6, 8)
-    g.fillRect(sx + 2, sy + Y_CHEST + 3, 6, 8)
+    g.fillRect(sx - 8 * w, sy + Y_CHEST + 3, 6 * w, 8)
+    g.fillRect(sx + 2 * w, sy + Y_CHEST + 3, 6 * w, 8)
     g.lineStyle(1, pal.armorDark, 0.9)
-    g.strokeRect(sx - 8, sy + Y_CHEST + 3, 6, 8)
-    g.strokeRect(sx + 2, sy + Y_CHEST + 3, 6, 8)
+    g.strokeRect(sx - 8 * w, sy + Y_CHEST + 3, 6 * w, 8)
+    g.strokeRect(sx + 2 * w, sy + Y_CHEST + 3, 6 * w, 8)
   } else {
     // 背面：一整片背甲 + 中缝
     g.fillStyle(pal.armorDark, 1)
-    g.fillRect(sx - 8, sy + Y_CHEST + 2, 16, 10)
+    g.fillRect(sx - 8 * w, sy + Y_CHEST + 2, 16 * w, 10)
     g.lineStyle(1, mix(pal.armor, 0xffffff, 0.2), 0.7)
     g.lineBetween(sx, sy + Y_CHEST + 2, sx, sy + Y_CHEST + 12)
   }
 
   // 腰带 + 带扣
   g.fillStyle(pal.leather, 1)
-  g.fillRect(sx - 10, sy + Y_BELT - 3, 20, 5)
+  g.fillRect(sx - 10 * w, sy + Y_BELT - 3, 20 * w, 5)
   g.fillStyle(pal.trim, 1)
-  g.fillRect(sx - 3 + d.side * 2, sy + Y_BELT - 3, 6, 5)
+  g.fillRect(sx - 3 * w + d.side * 2, sy + Y_BELT - 3, 6 * w, 5)
 }
 
 /** 肩甲：两片压在手臂根上的弧形甲片 */
@@ -708,9 +725,12 @@ function cape(
   const sway = m.step * 3
   const top = sy + Y_SHOULDER - 2
   const bot = sy + Y_KNEE - 1
-  // 挡在身前时要盖得住躯干（躯干半宽 11），所以放宽；藏在身后时窄一点就够
-  const w0 = inFront ? 12 : 8
-  const w1 = inFront ? 15 : 11
+  // 挡在身前时要盖得住躯干（躯干半宽 11），所以放宽；藏在身后时窄一点就够。
+  // **也要跟着侧身收窄**：披风是挂在背上的一片布，侧看是看它的边，
+  // 不收的话侧身时会在躯干旁边露出一片比躯干还宽的板子（实测就是这样）。
+  const w = widthOf(d)
+  const w0 = (inFront ? 12 : 8) * w
+  const w1 = (inFront ? 15 : 11) * w
   // 压到 0.34：原来是 0.55，和裤腿的 robeDark（0.62）几乎同色，
   // 背对时披风、躯干、裤子糊成一整片蓝
   g.fillStyle(shade(pal.robe, inFront ? 0.34 : 0.3), inFront ? 0.96 : a)
@@ -734,7 +754,7 @@ function cape(
   }
   // 领口的系带
   g.fillStyle(pal.trim, inFront ? 0.95 : a)
-  g.fillRect(bx - 6, top - 1, 12, 2)
+  g.fillRect(bx - 6 * w, top - 1, 12 * w, 2)
 }
 
 // ---------- 对外 ----------
