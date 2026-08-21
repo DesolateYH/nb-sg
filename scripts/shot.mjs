@@ -39,9 +39,14 @@ const OPT = {
   face: arg('face', null),        // 朝向，度。0=右 90=下(面朝镜头) 180=左 270=上(背对)
   bots: Number(arg('bots', 0)),   // 额外拉 N 个机器人进来压帧率
   move: !!arg('move', false),     // 让机器人一直走动（跑动状态的重绘成本最高）
+  notices: Number(arg('notices', 0)), // 连发 N 条系统提示，看它们会不会叠在一起
+  loot: !!arg('loot', false),     // 在脚边杀一只怪、把整张掉落表全掉出来，看地上的名字
   // 出招后 N 毫秒把画面**冻住**再截图。命中火花只活 190ms、刃光 220ms，
   // 普通截图基本抓不到，只能靠推理"应该有"，这个 flag 就是为了不靠推理。
   freeze: arg('freeze', null),
+  // 只截**进入游戏前**的那张入场页（昵称 / 选职业 / 操作说明），不进游戏。
+  // 操作说明改过之后要能验它排版没炸、和 Keys.ts 对得上。
+  joinScreen: !!arg('join-screen', false),
 }
 
 // ---------- 找 Chromium ----------
@@ -161,6 +166,22 @@ await send('Page.enable')
 await send('Page.navigate', { url: `http://127.0.0.1:${h.port}/` })
 await new Promise((r) => setTimeout(r, 2000))
 
+// 入场页：截完就退，后面进游戏的那一串全跳过
+if (OPT.joinScreen) {
+  const shot0 = await send('Page.captureScreenshot', { format: 'png' })
+  const b0 = shot0.result?.data ?? shot0.result?.result?.data
+  if (!b0) throw new Error('入场页截图失败')
+  writeFileSync(OPT.out, Buffer.from(b0, 'base64'))
+  console.log('入场页截图已存', OPT.out)
+  ws.close()
+  chrome.kill()
+  for (const b of bots) b.close()
+  await h.close()
+  await new Promise((r) => setTimeout(r, 400))
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 3 }) } catch { /* 残留无所谓 */ }
+  process.exit(0)
+}
+
 // 选职业 + 进游戏
 await evaluate(`
   (() => {
@@ -257,6 +278,31 @@ if (OPT.mobsNear) {
     m.hp = m.maxHp
   })
   console.log(`把 ${ids.join('/')} 拉到身边`)
+}
+
+// 连发提示。走服务端的 notice 事件，和「背包已满」那条是同一条路径
+if (OPT.notices > 0) {
+  const texts = [
+    '升级！Lv.7', '习得招式：龙胆突', '背包已满', '没有金创药',
+    '这里打不到', '五铢不足', '还没学会招式',
+  ]
+  for (let i = 0; i < OPT.notices; i++) {
+    h.room.events.push({ type: 'notice', playerId: p.id, text: texts[i % texts.length] })
+    await new Promise((r) => setTimeout(r, 150))
+  }
+  console.log(`发了 ${OPT.notices} 条提示`)
+}
+
+// 掉落物：把整张掉落表掉在脚边。rand 恒 0 让每一项 chance 都过，
+// 一只竹叶青就是 6 件东西，全在同一个坐标上——这就是名字重叠的现场
+if (OPT.loot) {
+  const { killMob } = await import('../server/combatResolve.ts')
+  const m = [...h.room.mobs.values()][0]
+  m.x = p.x + 30
+  m.y = p.y + 10
+  m.dead = false
+  killMob(h.room, m, p.id, () => 0)
+  console.log(`在 (${m.x}, ${m.y}) 掉了 ${h.room.drops.size} 件东西`)
 }
 
 if (OPT.hud === 'off') {
