@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import {
-  CHAT_COOLDOWN_S, JINCHUANGYAO_HEAL, LEVELUP_ATK_GAIN, LEVELUP_HP_GAIN,
+  CHAT_COOLDOWN_S, JINCHUANGYAO_HEAL,
   MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, PICKUP_RANGE, TICK_RATE,
 } from '../shared/constants'
-import { CLASSES, classOfManual } from '../shared/classes'
+import { CLASSES, classOfManual, maxHpFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
 import { parseClientMsg } from '../shared/protocol'
 import type { ServerMsg } from '../shared/protocol'
@@ -103,8 +103,8 @@ export function attachConnection(room: Room, ws: WebSocket): void {
       if (saved) {
         p.level = saved.level
         p.exp = saved.exp
-        p.maxHp = CLASSES[p.cls].maxHp + (saved.level - 1) * LEVELUP_HP_GAIN
-        p.atk = CLASSES[p.cls].atk + (saved.level - 1) * LEVELUP_ATK_GAIN
+        // 属性不进存档也不进协议：存了 level 就够，四条属性由它现算
+        p.maxHp = maxHpFor(p.cls, saved.level)
         p.hp = Math.min(saved.hp, p.maxHp)
         p.hasSkill = saved.hasSkill
         p.wuzhu = saved.wuzhu

@@ -397,7 +397,7 @@ export class GameScene extends Phaser.Scene {
       id: net.id, nickname: net.nickname, cls: net.cls,
       x: net.x, y: net.y, vx: net.vx, vy: net.vy,
       facing: net.facing,
-      hp: net.hp, maxHp: net.maxHp, atk: CLASSES[net.cls].atk,
+      hp: net.hp, maxHp: net.maxHp,
       level: net.level, exp: self.exp, wuzhu: self.wuzhu,
       hasSkill: self.hasSkill, inventory: self.inventory,
       moveTarget,

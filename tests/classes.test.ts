@@ -53,20 +53,25 @@ describe('职业表', () => {
     expect(CLASSES.youxia.skillName).toBe('箭阵')
   })
 
-  it('spec 的属性数值逐条对上', () => {
-    const table: Record<ClassId, [number, number, number, number, number]> = {
-      // maxHp, atk, speed, attackCd, skillCd
-      jianshi: [120, 12, 220, 0.35, 6],
+  /**
+   * 只剩两个职业常数了：maxHp / atk / attackCd 已经改由 shared/attrs.ts
+   * 的四条属性派生，那 18 个数的黄金值断言在 tests/attrs.test.ts 里，
+   * **不在这儿写第三份**。
+   */
+  it('职业常数（移速与技能 CD）逐条对上', () => {
+    const table: Record<ClassId, [number, number]> = {
+      // speed, skillCd
+      jianshi: [220, 6],
       // skillCd 18 是官方明写的「霸王斧…招式使用时间间隔18秒」
-      haojie: [160, 15, 180, 0.6, 18],
-      yinyangshi: [90, 10, 200, 0.5, 7],
-      xianshushi: [100, 8, 200, 0.5, 10],
-      huanling: [110, 9, 200, 0.4, 7],
-      youxia: [95, 13, 210, 0.55, 12],
+      haojie: [180, 18],
+      yinyangshi: [200, 7],
+      xianshushi: [200, 10],
+      huanling: [200, 7],
+      youxia: [210, 12],
     }
     for (const id of CLASS_IDS) {
       const c = CLASSES[id]
-      expect([c.maxHp, c.atk, c.speed, c.attackCd, c.skillCd]).toEqual(table[id])
+      expect([c.speed, c.skillCd]).toEqual(table[id])
     }
   })
 

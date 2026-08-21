@@ -5,7 +5,7 @@ import {
   resolvePlayerAction, stepFields, stepProjectiles, stepRegens,
 } from '../server/combatResolve'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
-import { CLASSES, CLASS_IDS, attackRangeOf, damageOf } from '../shared/classes'
+import { CLASSES, CLASS_IDS, attackRangeOf, damageOf, maxHpFor, powerFor } from '../shared/classes'
 import { stepMob } from '../shared/sim'
 import { MOB_R, PLAYER_R, SIM_DT, TICK_DT } from '../shared/constants'
 import type { ClassId } from '../shared/types'
@@ -42,7 +42,7 @@ describe('剑侍 剑荡八荒（self_aoe）', () => {
     resolvePlayerAction(room, p, 'skill')
     const spec = CLASSES.jianshi.skill
     if (spec.kind !== 'self_aoe') throw new Error('应为 self_aoe')
-    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
+    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
     expect(Math.hypot(m.vx, m.vy)).toBeGreaterThan(0)
   })
 
@@ -93,7 +93,7 @@ describe('剑侍 横剑击（targeted）', () => {
     p.x = m.x - spec.range
     p.y = m.y
     resolvePlayerAction(room, p, 'attack')
-    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
+    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
   })
 
   it('超出射程不结算', () => {
@@ -188,7 +188,7 @@ describe('阴阳士 狂炎涌（ground_aoe）', () => {
     p.x = m.x - spec.range
     p.y = m.y
     resolvePlayerAction(room, p, 'skill', m.x, m.y)
-    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
+    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
   })
 
   it('落点在反方向时打不到', () => {
@@ -327,7 +327,7 @@ describe('唤灵 灵脉结络（line_aoe）', () => {
     p.y = m.y
     // 方向朝怪（正东）
     resolvePlayerAction(room, p, 'skill', m.x, m.y)
-    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(p.atk, spec.dmgMul))
+    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
     expect(m.slow).toBe(spec.slow)
   })
 
@@ -427,7 +427,7 @@ describe('游侠 箭阵（arrow_field）', () => {
 
     const hp0 = m.hp
     stepFields(room)                       // 放下就先射一箭（cd 初值 0）
-    expect(m.hp).toBe(hp0 - damageOf(p.atk, spec.dmgMul))
+    expect(m.hp).toBe(hp0 - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
 
     const hp1 = m.hp
     stepFields(room)                       // 紧接着一 tick 在 CD 里，不该再射
@@ -468,5 +468,5 @@ describe('游侠 箭阵（arrow_field）', () => {
 
 /** 取某职业的满血值，避免测试里写死数字 */
 function healerMax(cls: ClassId): number {
-  return CLASSES[cls].maxHp
+  return maxHpFor(cls, 1)
 }
