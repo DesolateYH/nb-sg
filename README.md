@@ -87,18 +87,23 @@ node scripts/verify-deploy.mjs http://example.com/sg/
 
 ## 操作
 
-| 功能 | 操作 |
-|---|---|
-| 移动 | 右键点地 |
-| 普攻 | 右键点怪 —— 自动走进射程，之后按 CD 持续攻击 |
-| 技能 | `Q`（需先捡到本职业秘籍）。**要瞄的技能**（狂炎涌选落点、灵脉结络选方向、箭阵选放置点）按 Q 后出指示圈，左键确认 / 右键取消；其余按 Q 直接放 |
-| 停手 | `S` |
-| 金创药 | `D` |
-| 拾取 | `C` |
-| 背包 | `F2` |
-| 聊天 | Enter 发送，Esc 取消 |
+| 功能 | 键鼠 | 触屏 |
+|---|---|---|
+| 移动 | 右键点地 | 左半屏按住拖动（浮动摇杆，按下即原点） |
+| 停手 | `S` | 摇杆松手即停，**不出这个按钮** |
+| 普攻 | 右键点怪 —— 自动走进射程，之后按 CD 持续攻击 | 右下大圆，自动锁**画面内**最近的怪；也可轻点怪手动切目标 |
+| 技能 | `Q`（需先捡到本职业秘籍）。**要瞄的技能**（狂炎涌选落点、灵脉结络选方向、箭阵选放置点）按 Q 后出指示圈，左键确认 / 右键取消；其余按 Q 直接放 | Q 圈。要瞄的按住拖方向、松手释放，向上拖出圈外 60px 再松手取消 |
+| 金创药 | `D` | 药按钮 |
+| 拾取 | `C` | 拾取按钮，**只在脚边有掉落时才出现** |
+| 背包 | `F2` | 包图标 |
+| 聊天 | Enter 发送，Esc 取消 | 话图标 |
 
 `D` / `C` / `F2` 照搬《QQ三国》原作，其余按 LoL 的习惯。
+触屏与键鼠**同一份构建、同一个 URL**，按 `matchMedia('(pointer: coarse)')`
+自动切；`?touch=1` 可强制走触屏分支（截图脚本与调试用）。
+
+**摇杆按住时不自动追击。** 锁定的目标仍然「进射程就自动出手」，但不再驱动
+寻路——手指正在指方向的时候角色自己往别处跑，是手机上最劝退的一种失控感。
 
 **普攻是锁定必中的。** 右键点中一只怪就锁定它，走进射程后自动按 CD 出手，
 不需要瞄准。近战两职业（剑侍 / 豪杰）是贴身判定，其余四个（阴阳士 / 仙术士 /
@@ -164,6 +169,23 @@ node scripts/verify-deploy.mjs http://example.com/sg/
 平手全部整数化，没有任何浮点比较参与选路，所以服务端与客户端从同一组起终点
 算出的路径逐格相同，**路径因此不用进协议**。
 
+横竖屏都支持，画布全出血（`Scale.RESIZE`）。触屏端相机按**短边**缩放，
+所以横竖屏切换时角色的物理大小不变。UI 活在一个独立的、zoom 恒为 1 的
+`UiScene` 里——Phaser 的相机 zoom 会连 `setScrollFactor(0)` 的对象一起缩，
+按钮缩到 44px 以下就点不着了，这是功能问题不是观感问题。
+
+**摇杆推翻了「没有按住型输入」那条设计决定**：新增 `moveDir` 命令，方向量化
+成 0..255 整数（两端从同一个整数算 cos/sin 才逐位一致），与 `path` 互斥，
+落点判定用与 `settle` 相同的那套网格。它**必须进 `SelfNet`**，否则和解会
+发散——理由见 `shared/protocol.ts` 里那段注释，回归用例在
+`tests/reconciler.movedir.test.ts`。
+
+竖屏横向只看得到约 ±210 世界单位，而游侠射程 330：世界可视区的高宽比恒为
+`(cssH / Y_SCALE) / cssW`，竖屏下就是 3.6，「横向够覆盖 330」与「纵向别看到
+整张 2400 的图」**算术上不能两全**。所以自动索敌只在可视矩形内选目标，
+出画的锁定目标在画面边缘画箭头 + 距离。好在三种怪的 `senseRange` 全是
+200 < 210，不存在「被看不见的怪打」。
+
 客户端另外为每个 seq 记一份 path 快照，和解时以 ackSeq 那一刻的路径为基准——
 用当前路径当基准会跳过 waypoint 并发散，这是这次转向里最容易踩的一个坑。
 无丢包时纠偏距离恒为 0，由 `tests/reconciler.test.ts` 连续跑 200 步断言。
@@ -199,6 +221,7 @@ npx tsx scripts/smoke-loot.mjs       # 掉落 → 拾取 → 秘籍解锁 → �
 npx tsx scripts/smoke-save.mjs       # 存档跨真实关服重启存活
 npx tsx scripts/smoke-death.mjs      # 死亡 → 3 秒倒计时 → 复活
 npx tsx scripts/smoke-reconnect.mjs  # 掉线后带 token 重连恢复角色
+npx tsx scripts/smoke-touch.mjs      # 触屏链路：真触摸事件走摇杆/普攻/技能/拾取
 ```
 
 ## 这不是什么
@@ -226,10 +249,18 @@ npx tsx scripts/smoke-reconnect.mjs  # 掉线后带 token 重连恢复角色
 无头 Chromium、按参数摆好场面再拍：
 
 ```bash
-npx tsx scripts/shot.mjs --lineup --hud off      # 六个职业站一排比武器
-npx tsx scripts/shot.mjs --mobs-near             # 三种怪各拉一只到身边
-npx tsx scripts/shot.mjs --cls youxia --skill    # 走真实输入路径放一次技能
+npx tsx scripts/shot.mjs --lineup --hud off        # 六个职业站一排比武器
+npx tsx scripts/shot.mjs --mobs-near               # 三种怪各拉一只到身边
+npx tsx scripts/shot.mjs --cls youxia --skill      # 走真实输入路径放一次技能
+npx tsx scripts/shot.mjs --viewport 390x844        # iPhone 竖屏（触屏控件会真的出来）
+npx tsx scripts/shot.mjs --viewport 844x390        # 同一台机器横屏
 ```
+
+`--viewport` 走 CDP 的 `Emulation.setDeviceMetricsOverride`（`mobile: true`
++ DPR 3 + 屏幕方向），所以 `(pointer: coarse)` 会命中、触屏那套真的启用。
+场景 dump 里的 `backing` / `css` / `dpr` / `camZoom` 就是给这条路径用的——
+`backing == css` 说明 Phaser **不**按 DPR 倍增像素量（3.90 确实不会），
+「DPR 封顶」那类优化因此无从下手，别再去实现一遍。
 
 特效的一条铁律：**几何一律从 `CLASSES[cls]` 的 `AttackSpec` 现算，不写死任何
 半径与射程**。改了 `shared/classes.ts` 的数值，射程环、爆炸圈、预警圈会自动跟着变。
