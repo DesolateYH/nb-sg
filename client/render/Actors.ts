@@ -341,25 +341,27 @@ function axeArm(g: Phaser.GameObjects.Graphics, k: Grip, pal: Palette): void {
 /** 阴阳士：手边一枚火符，蓄气时火苗涨起来 */
 function fireTalisman(g: Phaser.GameObjects.Graphics, k: Grip, pal: Palette, charge: number): void {
   const { hx, hy, d } = k
-  const cx = hx + d.dx * 14
-  const cy = hy + d.dy * 14
+  const cx = hx + d.dx * 11
+  const cy = hy + d.dy * 11
+  // 符纸收到 8×3.5。原来 16×10 在 58px 高的人身上是一张大白卡片
   g.fillStyle(0xf2e6c8, 1)
   g.fillPoints([
-    new Phaser.Geom.Point(cx + d.px * 5 - d.dx * 8, cy + d.py * 5 - d.dy * 8),
-    new Phaser.Geom.Point(cx + d.px * 5 + d.dx * 8, cy + d.py * 5 + d.dy * 8),
-    new Phaser.Geom.Point(cx - d.px * 5 + d.dx * 8, cy - d.py * 5 + d.dy * 8),
-    new Phaser.Geom.Point(cx - d.px * 5 - d.dx * 8, cy - d.py * 5 - d.dy * 8),
+    new Phaser.Geom.Point(cx + d.px * 3.5 - d.dx * 5.5, cy + d.py * 3.5 - d.dy * 5.5),
+    new Phaser.Geom.Point(cx + d.px * 3.5 + d.dx * 5.5, cy + d.py * 3.5 + d.dy * 5.5),
+    new Phaser.Geom.Point(cx - d.px * 3.5 + d.dx * 5.5, cy - d.py * 3.5 + d.dy * 5.5),
+    new Phaser.Geom.Point(cx - d.px * 3.5 - d.dx * 5.5, cy - d.py * 3.5 - d.dy * 5.5),
   ], true)
   g.lineStyle(1, 0xc0392b, 0.9)
-  g.lineBetween(cx - d.dx * 5, cy - d.dy * 5, cx + d.dx * 5, cy + d.dy * 5)
-  // 火苗：三层，蓄气时整体拔高
-  const s = 1 + charge * 1.1
+  g.lineBetween(cx - d.dx * 3.5, cy - d.dy * 3.5, cx + d.dx * 3.5, cy + d.dy * 3.5)
+  // 火苗：三层。**蓄气的放大系数压到 0.45**——原来是 1.1，蓄满时火苗 42px，
+  // 比人的躯干还高，整个人被一团橙色盖住
+  const s = 1 + charge * 0.45
   g.fillStyle(0xd94a1e, 0.9)
-  g.fillTriangle(cx - 6, cy - 3, cx, cy - 20 * s, cx + 6, cy - 3)
+  g.fillTriangle(cx - 4, cy - 2, cx, cy - 13 * s, cx + 4, cy - 2)
   g.fillStyle(0xff8a2f, 0.95)
-  g.fillTriangle(cx - 4, cy - 4, cx + 1, cy - 15 * s, cx + 4, cy - 4)
+  g.fillTriangle(cx - 2.6, cy - 3, cx + 0.6, cy - 10 * s, cx + 2.6, cy - 3)
   g.fillStyle(0xffe08a, 0.95)
-  g.fillTriangle(cx - 2, cy - 5, cx + 1, cy - 9 * s, cx + 2, cy - 5)
+  g.fillTriangle(cx - 1.4, cy - 3.5, cx + 0.6, cy - 6 * s, cx + 1.4, cy - 3.5)
   void pal
 }
 
