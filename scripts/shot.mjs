@@ -35,6 +35,8 @@ const OPT = {
   hud: arg('hud', 'on'),          // --hud off 隐藏 HUD，专心看场景
   aim: arg('aim', null),          // "x,y" 技能的方向/落点，默认玩家右前方
   lineup: !!arg('lineup', false), // 每个职业各来一个，站成一排（顺带验远端渲染路径）
+  zoom: Number(arg('zoom', 1)),   // 摄像机缩放。看人物模型细节至少要 3
+  face: arg('face', null),        // 朝向，度。0=右 90=下(面朝镜头) 180=左 270=上(背对)
 }
 
 // ---------- 找 Chromium ----------
@@ -56,6 +58,15 @@ function findChromium() {
 
 const CHROME = findChromium()
 const PORT = 9334
+/**
+ * 先清掉上次异常退出残留的 Chromium。
+ * 脚本正常结束会 chrome.kill()，但被 timeout / Ctrl-C 打断时不会——残留的
+ * 进程会一直占着 CPU，攒到二十几个之后新起的那个渲染不动，
+ * 表现为 `Page.captureScreenshot` 无声卡住、摄像机 scroll 停在 [0,0]。
+ * 这一条是实际踩过的，别删。
+ */
+spawnSync('pkill', ['-9', '-f', 'nbsg-shot-'])
+
 const profile = mkdtempSync(join(tmpdir(), 'nbsg-shot-'))
 
 // 先构建。服务器托管的是 dist/，改了 client/ 源码不 build 的话拍到的是上一版画面——
@@ -121,6 +132,12 @@ ws.on('message', (raw) => {
     const d = m.params.exceptionDetails
     errors.push(`${d.text} ${d.exception?.description ?? ''}`.trim())
   }
+  // 页面里 console.error / console.warn 也收。Phaser 会把渲染里的一些错误
+  // 降级成 console 输出而不是抛出去，只听 exceptionThrown 会一无所获。
+  if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) {
+    errors.push(`console.${m.params.type}: ` + m.params.args
+      .map((a) => a.description ?? String(a.value)).join(' '))
+  }
 })
 function send(method, params = {}) {
   const id = ++msgId
@@ -161,6 +178,14 @@ if (OPT.at) {
   const [x, y] = String(OPT.at).split(',').map(Number)
   p.x = x; p.y = y
   console.log(`摆到 (${x}, ${y})`)
+}
+
+// 直接摆朝向。看人形的正面 / 背面 / 侧面必须能指定角度，
+// 靠右键点地凑角度既慢又不准
+if (OPT.face !== null) {
+  const deg = Number(OPT.face)
+  p.facing = (deg * Math.PI) / 180
+  console.log(`朝向 ${deg}°（${deg === 90 ? '面朝镜头' : deg === 270 ? '背对镜头' : '侧向'}）`)
 }
 
 // 每个职业各来一个，站成一排
@@ -273,6 +298,20 @@ if (OPT.skill || OPT.attack) {
 
 await new Promise((r) => setTimeout(r, OPT.wait))
 
+// 缩放：直接推摄像机，不动游戏代码。看人物模型必须放大，1× 下一个角色
+// 才 58px 高，改了什么都看不出来
+if (OPT.zoom !== 1) {
+  await evaluate(`
+    (() => {
+      const s = window.__game.scene.getScene('game');
+      s.cameras.main.setZoom(${OPT.zoom});
+      return true;
+    })()
+  `)
+  await new Promise((r) => setTimeout(r, 400))
+  console.log(`摄像机缩放 ${OPT.zoom}×`)
+}
+
 const state = await evaluate(`
   (() => {
     const s = window.__game.scene.getScene('game');
@@ -284,16 +323,18 @@ const state = await evaluate(`
 `)
 console.log('场景:', state)
 
+// 异常**必须在截图之前**打。渲染里抛异常往往同时让 captureScreenshot 卡住，
+// 放在截图之后就永远看不到原因了——这一条是实际踩过的。
+if (errors.length) {
+  console.log('--- 未捕获异常 ---')
+  for (const e of errors) console.log(e)
+}
+
 const shot = await send('Page.captureScreenshot', { format: 'png' })
 const b64 = shot.result?.data ?? shot.result?.result?.data
 if (!b64) throw new Error('截图失败')
 writeFileSync(OPT.out, Buffer.from(b64, 'base64'))
 console.log('截图已存', OPT.out)
-
-if (errors.length) {
-  console.log('--- 未捕获异常 ---')
-  for (const e of errors) console.log(e)
-}
 
 ws.close()
 chrome.kill()
