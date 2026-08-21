@@ -47,6 +47,11 @@ const OPT = {
   // 只截**进入游戏前**的那张入场页（昵称 / 选职业 / 操作说明），不进游戏。
   // 操作说明改过之后要能验它排版没炸、和 Keys.ts 对得上。
   joinScreen: !!arg('join-screen', false),
+  // 设备模拟，"390x844"（iPhone 14 竖屏）/ "844x390"（横屏）。
+  // 开了它 (pointer: coarse) 才会命中，触屏控件与相机缩放才真的生效。
+  viewport: arg('viewport', null),
+  // 强制走触屏分支但不改视口。单独验触屏 UI 时用
+  touch: !!arg('touch', false),
 }
 
 // ---------- 找 Chromium ----------
@@ -163,7 +168,33 @@ async function evaluate(expr) {
 
 await send('Runtime.enable')
 await send('Page.enable')
-await send('Page.navigate', { url: `http://127.0.0.1:${h.port}/` })
+
+/**
+ * 设备模拟。--viewport 390x844 就是 iPhone 14 竖屏，844x390 是它横屏。
+ * mobile: true 会让 `(pointer: coarse)` 命中，触屏那套控件与相机缩放
+ * 才会真的启用；deviceScaleFactor 给 3 是为了让 DPR 相关的判断走真实路径。
+ */
+if (OPT.viewport) {
+  const m = /^(\d+)x(\d+)$/.exec(String(OPT.viewport))
+  if (!m) throw new Error(`--viewport 要写成 390x844 这种形状，收到 ${OPT.viewport}`)
+  const w = Number(m[1])
+  const hgt = Number(m[2])
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: w, height: hgt, deviceScaleFactor: 3, mobile: true,
+    screenOrientation: w > hgt
+      ? { type: 'landscapePrimary', angle: 90 }
+      : { type: 'portraitPrimary', angle: 0 },
+  })
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  console.log(`设备模拟 ${w}×${hgt} DPR3 ${w > hgt ? '横屏' : '竖屏'}`)
+}
+
+// ?touch=1 让 isTouchDevice() 在无头里也返回 true。
+// setDeviceMetricsOverride 的 mobile:true 通常就够了，但显式带上这个参数，
+// 「只想验触屏 UI、不想改视口」时（--touch 单用）也走同一条路径。
+const wantTouch = !!OPT.viewport || OPT.touch
+const pageUrl = `http://127.0.0.1:${h.port}/${wantTouch ? '?touch=1' : ''}`
+await send('Page.navigate', { url: pageUrl })
 await new Promise((r) => setTimeout(r, 2000))
 
 // 入场页：截完就退，后面进游戏的那一串全跳过
@@ -427,6 +458,13 @@ const state = await evaluate(`
     return JSON.stringify({
       objs: s.children.list.length,
       scroll: [Math.round(s.cameras.main.scrollX), Math.round(s.cameras.main.scrollY)],
+      // 画布后备缓冲 / CSS 尺寸 / DPR / 相机缩放。
+      // backing 与 css 相等就说明 Phaser 没按 DPR 倍增像素量（3.90 确实不会），
+      // 「DPR 封顶」这类优化因此无从下手，别再去实现它。
+      backing: [window.__game.canvas.width, window.__game.canvas.height],
+      css: [window.innerWidth, window.innerHeight],
+      dpr: window.devicePixelRatio,
+      camZoom: Number(s.cameras.main.zoom.toFixed(3)),
       // Phaser 自己的 actualFps 是**带启动成本的滑动平均**，不要用。
       // 烤 RenderTexture 那一帧几百毫秒，会把之后好几秒的读数一起拖低——
       // 我就是因为读了这个数，误判「7 人同屏只有 47 fps」，白差点做一轮优化。

@@ -29,10 +29,26 @@ function start(nickname: string, cls: ClassId): void {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
-    width: VIEW_W,
-    height: VIEW_H,
+    /**
+     * 画布尺寸 = CSS 视口尺寸，**全出血无黑边**。
+     *
+     * 原先是固定 VIEW_W×VIEW_H + Scale.FIT：竖屏手机上 1280×720 会被
+     * 等比缩进 390 宽的视口里，变成中间一条 390×219 的窄带，上下全是黑的。
+     * VIEW_W/VIEW_H 保留作没有 window 时的兜底（和 tests/constants.test.ts）。
+     */
+    width: window.innerWidth || VIEW_W,
+    height: window.innerHeight || VIEW_H,
     backgroundColor: '#232838',
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    // RESIZE 下 Phaser 自己跟着视口变，转屏与软键盘弹出都会触发 scale resize
+    scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.NO_CENTER },
+    /**
+     * **这里没有 DPR 相关的配置，是查证之后的结论而不是漏了。**
+     * phaser@3.90 的 GameConfig 没有 `resolution` 字段（3.x 中途移除了），
+     * ScaleManager 也从不读 devicePixelRatio —— 画布后备缓冲恒等于 CSS
+     * 像素尺寸。所以 DPR 3 的手机上本来就只渲染 390×844 而不是 1170×2532，
+     * 没有「2.25 倍像素量」可封顶。代价是高 DPR 屏上画面偏软，
+     * 而这套纯几何画法本来也没有像素级细节要保。
+     */
     scene: [],
   })
   game.scene.add('game', GameScene, true, { nickname, cls })
