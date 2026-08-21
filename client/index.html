@@ -24,6 +24,8 @@
         background: #4f9dff; color: #0b0d12; cursor: pointer; }
       #join-error { min-height: 20px; margin: 0; color: #ff6b6b; font-size: 13px; }
       #hint { font-size: 12px; color: #8b90a0; line-height: 1.8; text-align: center; }
+      /* 第三行是补充说明而不是按键表，压暗一档，扫一眼时不和上面两行抢 */
+      #hint .dim { color: #6b7080; }
       #chat-input { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
         width: 420px; padding: 8px 10px; font-size: 15px; z-index: 20;
         border: 1px solid #4f9dff; border-radius: 6px; background: #10131a; color: #e6e6ea; }
@@ -46,9 +48,15 @@
       </div>
       <p id="join-error"></p>
       <button type="submit">进入游戏</button>
+      <!--
+        操作说明必须和 client/input/Keys.ts 对得上。这段之前一直是**改版前横版 2D**
+        那一套（← → 移动 / 空格 跳跃 / A 普攻 / S 技能），转俯视角之后没跟着改：
+        八项里四项是错的，其中 S 最误导 —— 它现在是「停手」，说明里却写着「技能」。
+      -->
       <p id="hint">
-        ← → 移动　空格 跳跃　A 普攻　S 技能<br />
-        D 金创药　C 拾取　F2 背包　Enter 聊天
+        右键点地 移动　右键点怪 普攻（锁定必中，会自动走进射程）<br />
+        Q 技能　S 停手　D 金创药　C 拾取　F2 背包　Enter 聊天<br />
+        <span class="dim">部分技能按 Q 后先出指示圈选落点或方向，左键确认、右键取消</span>
       </p>
     </form>
     <script type="module" src="./main.ts"></script>
