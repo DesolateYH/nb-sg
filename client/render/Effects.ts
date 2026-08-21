@@ -261,8 +261,21 @@ function projectileFx(
   ring.setDepth(DEPTH_FX_GROUND).setAlpha(0.13)
   fadeOut(scene, ring, { alpha: 0, duration: 280 })
 
-  const flash = scene.add.circle(mx, msy, spec.radius + 6, color, 0.9).setDepth(DEPTH_FX)
-  fadeOut(scene, flash, { scale: 0.25, alpha: 0, duration: 190, ease: 'Quad.easeOut' })
+  if (projPhysical(spec.proj)) {
+    // 弓弦回弹：两道短线，比闪光更说得通
+    const g = scene.add.graphics().setPosition(mx, msy).setDepth(DEPTH_FX)
+    const px = -Math.sin(fx.facing)
+    const py = Math.cos(fx.facing) * Y_SCALE
+    g.lineStyle(2, 0xe8e2d0, 0.9)
+    g.lineBetween(px * 4, py * 4, px * 13, py * 13)
+    g.lineBetween(-px * 4, -py * 4, -px * 13, -py * 13)
+    fadeOut(scene, g, { alpha: 0, duration: 140 })
+    return
+  }
+  // 法术出膛：**半透明**且收得快。原来 alpha 0.9、半径 radius+6，
+  // 是个不透明的大圆盘，会把施法者的手臂整条盖住
+  const flash = scene.add.circle(mx, msy, spec.radius + 3, color, 0.55).setDepth(DEPTH_FX)
+  fadeOut(scene, flash, { scale: 0.2, alpha: 0, duration: 170, ease: 'Quad.easeOut' })
 }
 
 /**
@@ -576,11 +589,22 @@ export function drawCastTelegraphs(
 
 /** 弹丸拖尾的一颗残影。x/y 是世界坐标 */
 /**
- * 各弹丸的辉光强度。**箭不该发光**——一支物理箭套着一圈光晕，
- * 光晕比箭本体还大，箭就被自己的光吃掉了，读起来只是一条白线。
+ * 这一发是**物理**弹丸还是法术弹丸。目前只有白羽箭是物理的。
+ *
+ * 物理弹丸有两个不一样：不带辉光（一支箭套着比它本体还大的光晕，
+ * 箭会被自己的光吃掉，读起来只剩一条白线），也**没有出膛闪光**
+ * ——弓不会闪。原来 projectileFx 一律画一个 radius+6、alpha 0.9 的实心圆盘，
+ * 白羽箭的 9+6=15 半径按不透明白盘画出来，直接盖住持弓的那条手臂。
+ * 这个是用 shot.mjs 的 --freeze 冻帧才看出来的：它只活 190ms，
+ * 正常播放时像一次白闪，看不出是个大白盘。
  */
+export function projPhysical(kind: ProjKind): boolean {
+  return kind === 'baiyujian'
+}
+
+/** 弹丸辉光的透明度。物理弹丸不发光 */
 export function projGlow(kind: ProjKind): number {
-  return kind === 'baiyujian' ? 0 : 0.2
+  return projPhysical(kind) ? 0 : 0.2
 }
 
 /**
@@ -685,7 +709,14 @@ export function playProjectileBurst(
 ): void {
   const color = projColor(kind)
   const sy = screenY(y, FX_LIFT)
-  const ring = scene.add.circle(x, sy, 5).setStrokeStyle(3, color, 1).setDepth(DEPTH_FX)
+  // **必须先 setFillStyle() 清掉填充。** Phaser 的 add.circle 不给填充色时
+  // 默认是不透明白色，setStrokeStyle 只加描边、不会去掉填充——所以这个
+  // 「圆环」其实一直是一整块白饼。播放只有 240ms，看着像一次白闪，
+  // 所以一直没人发现；用 shot.mjs 的 --freeze 冻帧才看出来是个实心白盘。
+  // worldRing() 里就是这么处理的，这里漏了。
+  const ring = scene.add.circle(x, sy, 5).setDepth(DEPTH_FX)
+  ring.setFillStyle()
+  ring.setStrokeStyle(3, color, 1)
   fadeOut(scene, ring, { radius: 22, alpha: 0, duration: 240, ease: 'Cubic.easeOut' })
   sparks(scene, x, sy, 6, 22, color, { size: 2.5, duration: 240 })
 }
