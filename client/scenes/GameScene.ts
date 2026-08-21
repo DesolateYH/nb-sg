@@ -26,7 +26,7 @@ import {
   drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel, makeShadow,
 } from '../render/Sprites'
 import { depthOf, screenY, Y_SCALE } from '../render/project'
-import { drawMobDetail, drawPlayerDetail } from '../render/Actors'
+import { FIGURE_TOP, drawMobDetail, drawPlayer } from '../render/Actors'
 import {
   drawCastTelegraphs, flashHit, playCastEffect, playDeathPuff, playProjectileBurst,
   projColor, spawnProjectileTrail, type CasterPose,
@@ -38,15 +38,45 @@ interface SceneData {
   cls: ClassId
 }
 
+/** 受击闪白持续多久。70ms 太短，人形整体闪白时看不清，拉到 110 */
+const FLASH_MS = 110
+
+/** 闪白强度：结束前线性衰减，比"一开一关"更像被打了一下 */
+function flashAmount(until: number, now: number): number {
+  if (now >= until) return 0
+  return Math.min(1, (until - now) / FLASH_MS)
+}
+
+/**
+ * 从 id 推一个稳定的动画相位偏移（秒）。
+ * 不加这个的话一屏人会同步迈步，看着像军训。
+ */
+function phaseOf(id: string): number {
+  let h = 0
+  for (let i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) | 0
+  return ((h >>> 0) % 1000) / 1000 * 4
+}
+
 interface RemoteView {
-  body: Phaser.GameObjects.Rectangle
+  /**
+   * 怪的身体还是一个色块矩形；**玩家的身体整个画在 detail 里**，所以是 null。
+   * 玩家换成人形之后矩形反而会从袍子里露出来，见 render/Actors.ts 的说明。
+   */
+  body: Phaser.GameObjects.Rectangle | null
   shadow: Phaser.GameObjects.Ellipse
-  /** 武器与配件。一人一块，深度跟着身体走，见 render/Actors.ts 的说明 */
+  /** 人形 / 武器 / 配件。一人一块，深度跟着身体走，见 render/Actors.ts 的说明 */
   detail: Phaser.GameObjects.Graphics
   label: Phaser.GameObjects.Text
   bar: Phaser.GameObjects.Graphics
-  /** 受击闪白后要还原成什么色 */
+  /** 受击闪白后要还原成什么色（怪用）；玩家的闪白走 flashUntil */
   tint: number
+  /** 受击闪白结束的时间戳，单位与 scene.time.now 一致 */
+  flashUntil: number
+  /**
+   * 动画相位偏移，秒。**必须每人不同**——否则一屏人会像军训一样同步迈步。
+   * 从 id 哈希来，所以同一个人每次重连的步态一致。
+   */
+  phase: number
 }
 
 interface ProjView {
@@ -94,7 +124,7 @@ export class GameScene extends Phaser.Scene {
   private latestMobs: MobNet[] = []
   private clickMark: { x: number; y: number; until: number } | null = null
 
-  private myBody!: Phaser.GameObjects.Rectangle
+  private myFlashUntil = 0
   private myShadow!: Phaser.GameObjects.Ellipse
   private myDetail!: Phaser.GameObjects.Graphics
   private myLabel!: Phaser.GameObjects.Text
@@ -140,7 +170,6 @@ export class GameScene extends Phaser.Scene {
     this.fxTelegraph = this.add.graphics().setDepth(-5)
     this.fxCursor = this.add.graphics().setDepth(-4)
     this.myShadow = makeShadow(this, PLAYER_R_VISUAL)
-    this.myBody = makeBody(this, PLAYER_W, PLAYER_H, CLASSES[this.cls].tint)
     this.myDetail = this.add.graphics()
     this.myLabel = makeLabel(this, this.nickname)
     this.myBar = makeHpBar(this, PLAYER_W)
@@ -258,15 +287,15 @@ export class GameScene extends Phaser.Scene {
   private flashTarget(kind: 'mob' | 'player', id: string): void {
     if (kind === 'mob') {
       const v = this.mobViews.get(id)
-      if (v) flashHit(this, v.body, v.tint)
+      if (v?.body) flashHit(this, v.body, v.tint)
       return
     }
     if (id === this.myId) {
-      flashHit(this, this.myBody, CLASSES[this.cls].tint)
+      this.myFlashUntil = this.time.now + FLASH_MS
       return
     }
     const v = this.remotes.get(id)
-    if (v) flashHit(this, v.body, v.tint)
+    if (v) v.flashUntil = this.time.now + FLASH_MS
   }
 
   /** 死亡消散 */
@@ -610,17 +639,21 @@ export class GameScene extends Phaser.Scene {
     const d = depthOf(y)
 
     this.myShadow.setPosition(x, sy).setDepth(d - 1).setAlpha(p.dead ? 0.1 : 0.32)
-    this.myBody.setPosition(x, sy).setDepth(d).setAlpha(p.dead ? 0.3 : 1)
     if (p.dead) {
       this.myLabel.setText(`${this.nickname}（${p.respawn.toFixed(1)}s 后复活）`)
     } else if (this.myLabel.text !== this.nickname) {
       this.myLabel.setText(this.nickname)
     }
     this.myDetail.setDepth(d)
-    drawPlayerDetail(this.myDetail, p.cls, x, sy, p.facing, p.dead)
-    this.myLabel.setPosition(x, sy - PLAYER_H - 10).setDepth(d + 1)
+    drawPlayer(this.myDetail, p.cls, {
+      sx: x, sy, facing: p.facing, anim: p.anim, dead: p.dead,
+      t: this.time.now / 1000,
+      flash: flashAmount(this.myFlashUntil, this.time.now),
+    })
+    // 血条与名字都挂在人形头顶之上。写死 PLAYER_H 会糊在脸上，见 FIGURE_TOP
+    this.myLabel.setPosition(x, sy + FIGURE_TOP - 20).setDepth(d + 1)
     this.myBar.setDepth(d + 1)
-    drawHpBar(this.myBar, x, sy - PLAYER_H - 6, p.hp / p.maxHp)
+    drawHpBar(this.myBar, x, sy + FIGURE_TOP - 8, p.hp / p.maxHp)
     this.cameras.main.centerOn(x, sy)
   }
 
@@ -632,29 +665,34 @@ export class GameScene extends Phaser.Scene {
       let view = this.remotes.get(net.id)
       if (!view) {
         view = {
-          body: makeBody(this, PLAYER_W, PLAYER_H, CLASSES[net.cls].tint),
+          body: null,   // 玩家整个人形画在 detail 里
           shadow: makeShadow(this, PLAYER_R_VISUAL),
           detail: this.add.graphics(),
           label: makeLabel(this, net.nickname),
           bar: makeHpBar(this, PLAYER_W),
           tint: CLASSES[net.cls].tint,
+          flashUntil: 0,
+          phase: phaseOf(net.id),
         }
         this.remotes.set(net.id, view)
       }
       const sy = screenY(net.y)
       const d = depthOf(net.y)
       view.shadow.setPosition(net.x, sy).setDepth(d - 1).setAlpha(net.dead ? 0.1 : 0.32)
-      view.body.setPosition(net.x, sy).setDepth(d).setAlpha(net.dead ? 0.3 : 1)
       view.detail.setDepth(d)
-      drawPlayerDetail(view.detail, net.cls, net.x, sy, net.facing, net.dead)
-      view.label.setPosition(net.x, sy - PLAYER_H - 10).setDepth(d + 1)
+      drawPlayer(view.detail, net.cls, {
+        sx: net.x, sy, facing: net.facing, anim: net.anim, dead: net.dead,
+        t: this.time.now / 1000 + view.phase,
+        flash: flashAmount(view.flashUntil, this.time.now),
+      })
+      view.label.setPosition(net.x, sy + FIGURE_TOP - 20).setDepth(d + 1)
       view.bar.setDepth(d + 1)
-      drawHpBar(view.bar, net.x, sy - PLAYER_H - 6, net.hp / net.maxHp)
+      drawHpBar(view.bar, net.x, sy + FIGURE_TOP - 8, net.hp / net.maxHp)
     }
 
     for (const [id, view] of this.remotes) {
       if (seen.has(id)) continue
-      view.body.destroy()
+      view.body?.destroy()
       view.shadow.destroy()
       view.detail.destroy()
       view.label.destroy()
@@ -679,13 +717,15 @@ export class GameScene extends Phaser.Scene {
           label: makeLabel(this, cfg.name),
           bar: makeHpBar(this, cfg.rw),
           tint: cfg.tint,
+          flashUntil: 0,
+          phase: phaseOf(net.id),
         }
         this.mobViews.set(net.id, view)
       }
       const sy = screenY(net.y)
       const d = depthOf(net.y)
       view.shadow.setPosition(net.x, sy).setDepth(d - 1)
-      view.body.setPosition(net.x, sy).setDepth(d)
+      view.body?.setPosition(net.x, sy).setDepth(d)
       view.detail.setDepth(d)
       drawMobDetail(view.detail, cfg.shape, cfg.tint, net.x, sy, net.facing, net.dead)
       // 蛇矮、貂长、猴高，名字与血条得跟各自的渲染高度走，不能共用一个 MOB_H
@@ -697,7 +737,7 @@ export class GameScene extends Phaser.Scene {
 
     for (const [id, view] of this.mobViews) {
       if (seen.has(id)) continue
-      view.body.destroy()
+      view.body?.destroy()
       view.shadow.destroy()
       view.detail.destroy()
       view.label.destroy()
