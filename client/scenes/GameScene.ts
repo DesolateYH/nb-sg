@@ -307,7 +307,28 @@ export class GameScene extends Phaser.Scene {
       const net = this.latestMobs.find((e) => e.id === id)
       if (!net) return
       const cfg = MOBS[net.type]
-      playDeathPuff(this, net.x, net.y, cfg.rw, cfg.rh, cfg.tint)
+      // 用**这只怪自己的那块 Graphics**演死亡，而不是另画一个通用的灰方块。
+      // 原来怪一死视图立刻 destroy、只留一个矩形残影，读起来是「凭空消失」。
+      // 现在把视图从 mobViews 里摘走（renderMobs 就不再管它），
+      // 原地压扁淡出：纵向塌到 0.3、横向撑到 1.15，就是「瘫下去」。
+      // 能这么做的前提是几何画在局部坐标、缩放绕自身原点——见 renderMobs 的注释。
+      const v = this.mobViews.get(id)
+      if (v) {
+        this.mobViews.delete(id)
+        v.label.destroy()
+        v.bar.destroy()
+        v.shadow.destroy()
+        this.tweens.add({
+          targets: v.detail,
+          scaleY: 0.3, scaleX: 1.15, alpha: 0,
+          duration: 380, ease: 'Cubic.easeIn',
+          onComplete: () => v.detail.destroy(),
+        })
+        // 脚下扬两团土。playDeathPuff 那个通用灰方块不再需要——
+        // 上面的压扁淡出就是它想表达的东西，而且是这只怪自己的形体
+        playFootDust(this, net.x - cfg.rw * 0.25, net.y)
+        playFootDust(this, net.x + cfg.rw * 0.25, net.y)
+      }
       return
     }
     if (id === this.myId) {
@@ -650,11 +671,14 @@ export class GameScene extends Phaser.Scene {
     } else if (this.myLabel.text !== this.nickname) {
       this.myLabel.setText(this.nickname)
     }
-    this.myDetail.setDepth(d)
+    // 几何画在**局部坐标**、Graphics 自己定位。这样才能整体 setScale ——
+    // 死亡塌陷、受击挤压这类动作都要缩放，而缩放是绕 Graphics 自己的原点做的，
+    // 几何用绝对坐标的话会绕世界原点缩放，整个人会飞到地图角上去。
+    this.myDetail.setPosition(x, sy).setDepth(d)
     const a = this.myAnim.sample(this.time.now, delta, p.anim)
     if (a.footfall) playFootDust(this, x, y)
     drawPlayer(this.myDetail, p.cls, {
-      sx: x, sy, facing: p.facing, anim: p.anim, dead: p.dead,
+      sx: 0, sy: 0, facing: p.facing, anim: p.anim, dead: p.dead,
       t: a.t, run: a.run, swing: a.swing,
       flash: flashAmount(this.myFlashUntil, this.time.now),
     })
@@ -687,11 +711,11 @@ export class GameScene extends Phaser.Scene {
       const sy = screenY(net.y)
       const d = depthOf(net.y)
       view.shadow.setPosition(net.x, sy).setDepth(d - 1).setAlpha(net.dead ? 0.1 : 0.32)
-      view.detail.setDepth(d)
+      view.detail.setPosition(net.x, sy).setDepth(d)
       const a = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
       if (a.footfall) playFootDust(this, net.x, net.y)
       drawPlayer(view.detail, net.cls, {
-        sx: net.x, sy, facing: net.facing, anim: net.anim, dead: net.dead,
+        sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
         t: a.t, run: a.run, swing: a.swing,
         flash: flashAmount(view.flashUntil, this.time.now),
       })
@@ -736,10 +760,10 @@ export class GameScene extends Phaser.Scene {
       const d = depthOf(net.y)
       // 每只怪自己带阴影（蜿蜒的蛇要沿身体铺一串），所以这个共享的椭圆关掉
       view.shadow.setVisible(false)
-      view.detail.setDepth(d)
+      view.detail.setPosition(net.x, sy).setDepth(d)
       const ma = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
       drawMob(view.detail, cfg.shape, cfg.tint, {
-        sx: net.x, sy, facing: net.facing, anim: net.anim, dead: net.dead,
+        sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
         t: ma.t, run: ma.run, swing: ma.swing,
         flash: flashAmount(view.flashUntil, this.time.now),
       })
