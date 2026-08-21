@@ -76,6 +76,10 @@
          放右下角：底部居中是 #chat-input，左上角是 HUD。 */
       #taskbar { position: fixed; right: 16px; bottom: 16px; z-index: 25;
         display: flex; align-items: center; gap: 6px; }
+      /* 第三次踩同一个坑了（#join / #menu 各一次）：上面那条 display:flex 的
+         特异性高于浏览器默认的 [hidden]{display:none}，不显式写这一条，
+         hidden 属性根本藏不住它——入场页上就会浮着一排按钮。 */
+      #taskbar[hidden] { display: none; }
       #taskbar button { padding: 7px 14px; font-size: 13px; cursor: pointer;
         border: 1px solid #3a3f4b; border-radius: 6px; background: #11141ce0;
         color: #cbd3e6; font-family: inherit; }

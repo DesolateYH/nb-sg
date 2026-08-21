@@ -199,10 +199,19 @@ await evaluate(`
     return 1;
   })()
 `)
-await new Promise((r) => setTimeout(r, 1800))
-
-const p = [...h.room.players.values()][0]
-if (!p) throw new Error('玩家没进房间')
+// 轮询等玩家进房，而不是死等一个固定的毫秒数。原来是 `sleep(1800)` 然后
+// 直接断言房间里有人——机器一忙（比如同时在跑构建或测试），Phaser 启动加
+// WS 握手轻易超过 1800ms，脚本就报「玩家没进房间」，看着像功能坏了。
+const p = await (async () => {
+  for (let i = 0; i < 60; i++) {
+    const first = [...h.room.players.values()][0]
+    if (first) return first
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  throw new Error('玩家没进房间（等了 15 秒）')
+})()
+// 进房只说明握手成功，再给一小段让首个快照与本地状态建立起来
+await new Promise((r) => setTimeout(r, 600))
 console.log(`职业 ${p.cls}  出生 (${p.x}, ${p.y})`)
 
 // 摆位
