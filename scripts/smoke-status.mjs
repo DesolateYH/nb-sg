@@ -74,7 +74,7 @@ me.attackCd = 0
 send(yys, { type: 'attackTarget', id: MOB_ID })
 await idle(yys, 8)      // 够弹丸飞到并命中
 
-const zhuihun = CLASSES.yinyangshi.attack.applies[0]
+const zhuihun = CLASSES.yinyangshi.attack.spec.applies[0]
 const snapMob = mobFromSnap(yys, MOB_ID)
 check('命中后怪身上有追魂，而且它进了快照',
   !!snapMob?.statuses.some((s) => s.id === 'zhuihun'),
@@ -166,14 +166,14 @@ m2.statuses.length = 0
 m2.hitstop = 0
 
 const hjP = room.players.get(hj.id)
-hjP.hasSkill = true
-hjP.skillCd = 0
+hjP.level = 1   // 霸王斧是官方 1 级招式
+hjP.skillCds.fill(0)
 hjP.x = m2.x - 30
 hjP.y = m2.y
 
 send(hj, { type: 'attackTarget', id: 'm2' })
 await idle(hj, 1)
-send(hj, { type: 'cast' })
+send(hj, { type: 'cast', slot: 0 })  // 霸王斧在 slot 0
 await idle(hj, 3)
 
 const m2Snap = mobFromSnap(hj, 'm2')

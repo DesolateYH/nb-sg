@@ -77,24 +77,21 @@ room.drops.set(wrongId, {
 })
 ws.send(JSON.stringify({ t: 'pickup', dropId: wrongId }))
 await tick()
-const noticed = st.events.some((e) => e.type === 'notice' && e.text.includes('非本职业'))
-check('别职业秘籍进背包但不解锁', p.hasSkill === false && noticed,
-  `hasSkill=${p.hasSkill}，收到提示=${noticed}`)
+// 秘籍第 2 轮降级成普通材料：招式改成按等级解锁，秘籍不再解锁任何东西，
+// learn 事件与「非本职业」提示一起删了。它现在就是个能进背包的杂物。
+check('别职业秘籍照常进背包，没有额外提示',
+  p.inventory.some((s) => s.itemId === 'mj_kuangyanyong')
+  && !st.events.some((e) => e.type === 'notice' && e.text.includes('非本职业')))
 
-// 6. 本职业秘籍：解锁技能
-check('解锁前技能是锁着的', st.snaps.at(-1).self.hasSkill === false)
 const rightId = room.nextDropId()
 room.drops.set(rightId, {
   id: rightId, itemId: 'mj_jiandangbahuang', count: 1, x: p.x, y: p.y, ttl: DROP_TTL_S,
 })
 ws.send(JSON.stringify({ t: 'pickup', dropId: rightId }))
 await tick()
-const learn = st.events.find((e) => e.type === 'learn')
-check('拾取本职业秘籍解锁技能', p.hasSkill === true, `hasSkill=${p.hasSkill}`)
-check('收到 learn 事件且招式名正确', learn?.skillName === CLASSES.jianshi.skillName,
-  `「${learn?.skillName}」`)
-check('秘籍被消耗，不占背包格', !p.inventory.some((s) => s.itemId === 'mj_jiandangbahuang'))
-check('快照 self.hasSkill 同步为 true', st.snaps.at(-1).self.hasSkill === true)
+check('本职业秘籍也只是进背包，不再被消耗',
+  p.inventory.some((s) => s.itemId === 'mj_jiandangbahuang'))
+check('没有 learn 事件了', !st.events.some((e) => e.type === 'learn'))
 
 // 7. 背包满
 const fillers = ['qingshedan', 'dongwupi', 'diaopi', 'huichengfu', 'mj_bawangfu', 'jinchuangyao']

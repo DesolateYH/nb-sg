@@ -10,6 +10,7 @@
 // 退出码：有未捕获异常时非 0，所以它同时是一个冒烟检查。
 import { spawn, spawnSync } from 'node:child_process'
 import { startServer } from '../server/index.ts'
+import { maxHpFor } from '../shared/classes.ts'
 import WebSocket from 'ws'
 import { mkdtempSync, rmSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -405,10 +406,13 @@ async function click(cssX, cssY, button) {
 // 塞队列的话客户端不知道这招是自己放的，而 showEvent 会跳过自己的 cast 事件
 // （避免与本地预测重复播），结果自己的特效永远画不出来。
 if (OPT.skill || OPT.attack) {
-  p.hasSkill = true
-  p.skillCd = 0
+  // 招式改成按等级解锁：把等级拉满就全会了
+  p.level = 25
+  p.maxHp = maxHpFor(p.cls, p.level)
+  p.hp = p.maxHp
+  p.skillCds.fill(0)
   p.attackCd = 0
-  // 客户端的 hasSkill 是从快照的 self 里来的，20Hz。
+  // 客户端的等级是从快照里来的，20Hz。
   // 服务端刚置上就按 Q 会撞到「还没学会招式」那道守卫，等一个快照周期。
   await new Promise((r) => setTimeout(r, 300))
   const aim = OPT.aim ? String(OPT.aim).split(',').map(Number) : [p.x + 170, p.y + 20]
