@@ -88,10 +88,292 @@ export interface ClassConfig {
   attack: AttackSpec
   skill: AttackSpec
   manual: ItemId
+  // ---- 第 2 轮新增，与上面的旧字段暂时并存；下一步删旧的 ----
+  /** 普攻。Task 4 里改名成 attack */
+  attackMove: MoveDef
+  /** 技能栏，**按 level 升序** */
+  moves: MoveDef[]
   /** 渲染用主色，Task 18 接入素材前用色块，接入后作为 tint */
   tint: number
 }
 
+/**
+ * 六职业 1~25 级的官方招式表。出处逐条见
+ * docs/superpowers/reference/qq-sanguo-official-data.md 第 3、3.5、3.6 节。
+ *
+ * ## 两条换算口径
+ *
+ * 射程一律 **官方 × 0.8**：75→60、150→120、210→168、240→192、260→208、
+ * 280→224、330→264。
+ * DoT 与治疗量一律 **官方 ÷ K**（K = STATUS_SCALE = 4，见 shared/status.ts）：
+ * 80→20、150→38、20→5、50→13、125→31、350→88、70→18。
+ *
+ * ## CD 档位（demo 自创，官方只公布了 4 招）
+ *
+ * 官方公布过「招式使用时间间隔」的只有：霸王斧 18、神工鬼斧 12、
+ * 惊雷裂地 9、狂雷七星剑 8。**这四条用官方数**，其余按下面的档位：
+ *
+ *   单体伤害 6 ｜ 带 DoT 7 ｜ 带缚足 8 ｜ 群攻/线形 10
+ *   己方治疗 8 ｜ 己方增益 12 ｜ 阵法 12 ｜ 清除异常 20
+ *
+ * 挑档位而不是逐招手调，是为了「同类招式 CD 一致」这条能讲清的规则。
+ * 代价：4 个现有技能被削弱了一点 —— 剑荡八荒 6→10、灵脉结络 7→10、
+ * 狂炎涌 7→10、真元入体 10→12。这是知情的。
+ *
+ * ## 伤害倍率阶梯（demo 自创，官方从不公布倍率）
+ *
+ *   1 级 1.1 ｜ 5 级 1.2 ｜ 10 级 1.25 ｜ 15 级 1.5 ｜ 20 级 1.65 ｜ 25 级 1.8
+ *   带 DoT 或带控制的 −0.1（那部分价值在状态里）
+ *
+ * **没有对这条阶梯写测试**，因为两个现有招式是有理由的例外：
+ * 霸王斧 1 级 1.6（CD 18 秒，官方数）、狂炎涌 1 级 2.2（要蓄气）。
+ * 断言阶梯会把这两条判成错的。所以阶梯是文档，测试守的是那些**能审计**的
+ * 东西 —— 射程 = 官方 ×0.8、官方 CD、官方级别、level 升序。
+ *
+ * ## 弹道美术复用
+ *
+ * 新增的弹道招式复用现有 ProjKind：阴阳士全部 chiyanxi、仙术士 shuipu、
+ * 唤灵 lingming、游侠 baiyujian。每招一种画法是美术活，留到以后。
+ */
+export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
+  jianshi: {
+    attack: {
+      name: '横剑击', level: 1, cd: 0, castTime: 0,
+      spec: { kind: 'targeted', range: 60, dmgMul: 1.0, dmgType: 'phys' },
+      official: { level: 1, range: 75 },
+    },
+    moves: [
+      // 官方「追魂：每 3 秒 −80」。80 ÷ K = 20
+      { name: '饮血剑舞', level: 1, cd: 7, castTime: 0,
+        spec: { kind: 'targeted', range: 60, dmgMul: 1.0, dmgType: 'phys',
+          applies: [{ id: 'zhuihun', duration: 9, mag: 20 }] },
+        official: { level: 1, range: 75 } },
+      { name: '回风拂柳', level: 1, cd: 6, castTime: 0,
+        spec: { kind: 'targeted', range: 60, dmgMul: 1.1, dmgType: 'phys' },
+        official: { level: 1, range: 75 } },
+      // 官方「缚足（移动 −50）+ 颤栗（命中 −10）」。**颤栗待第 3 轮**（没有命中系统）
+      { name: '剑刃噬心', level: 5, cd: 8, castTime: 0,
+        spec: { kind: 'targeted', range: 120, dmgMul: 1.1, dmgType: 'phys',
+          applies: [{ id: 'fuzu', duration: 3, mag: 0.5 }] },
+        official: { level: 5, range: 150 } },
+      // 官方「追魂 −150/3s」。150 ÷ K = 38
+      { name: '分光斩影', level: 10, cd: 7, castTime: 0,
+        spec: { kind: 'targeted', range: 60, dmgMul: 1.25, dmgType: 'phys',
+          applies: [{ id: 'zhuihun', duration: 9, mag: 38 }] },
+        official: { level: 10, range: 75 } },
+      // cd 8 是官方明写的「间隔 8 秒」。官方还带颤栗 −18，**待第 3 轮**
+      { name: '狂雷七星剑', level: 15, cd: 8, castTime: 0,
+        spec: { kind: 'targeted', range: 120, dmgMul: 1.4, dmgType: 'phys',
+          applies: [{ id: 'fuzu', duration: 3, mag: 0.5 }] },
+        official: { level: 15, range: 150 } },
+      { name: '慑魂一式', level: 20, cd: 6, castTime: 0,
+        spec: { kind: 'targeted', range: 60, dmgMul: 1.65, dmgType: 'phys' },
+        official: { level: 20, range: 75 } },
+      // 官方「可同时对多个目标造成伤害」，做成自身圆是 demo 的选择（形状官方未写）
+      { name: '剑荡八荒', level: 25, cd: 10, castTime: 0,
+        spec: { kind: 'self_aoe', radius: 60, dmgMul: 1.8, dmgType: 'phys', knockback: 180 },
+        official: { level: 25, range: 75 } },
+    ],
+  },
+
+  haojie: {
+    attack: {
+      name: '开山斧', level: 1, cd: 0, castTime: 0,
+      spec: { kind: 'targeted', range: 60, dmgMul: 1.0, dmgType: 'phys' },
+      official: { level: 1, range: 75 },
+    },
+    moves: [
+      // cd 18 是官方明写的「招式使用时间间隔18秒」，不是平衡拍的
+      { name: '霸王斧', level: 1, cd: 18, castTime: 0,
+        spec: { kind: 'targeted', range: 60, dmgMul: 1.6, dmgType: 'phys',
+          applies: [{ id: 'hunmi', duration: 2 }] },
+        official: { level: 1, range: 75 } },
+      // 官方「追魂 −20/3s」。20 ÷ K = 5
+      { name: '泣血斧', level: 1, cd: 7, castTime: 0,
+        spec: { kind: 'targeted', range: 60, dmgMul: 1.0, dmgType: 'phys',
+          applies: [{ id: 'zhuihun', duration: 9, mag: 5 }] },
+        official: { level: 1, range: 75 } },
+      { name: '祭血连环斧', level: 5, cd: 6, castTime: 0,
+        spec: { kind: 'targeted', range: 60, dmgMul: 1.2, dmgType: 'phys' },
+        official: { level: 5, range: 75 } },
+      // 官方「追魂 −80/3s」。80 ÷ K = 20
+      { name: '怒海狂涛', level: 10, cd: 7, castTime: 0,
+        spec: { kind: 'targeted', range: 60, dmgMul: 1.25, dmgType: 'phys',
+          applies: [{ id: 'zhuihun', duration: 9, mag: 20 }] },
+        official: { level: 10, range: 75 } },
+      // cd 12 是官方明写的「间隔 12 秒」。官方还带衰弱（武力智力 −5），**待第 3 轮**
+      { name: '神工鬼斧', level: 15, cd: 12, castTime: 0,
+        spec: { kind: 'targeted', range: 60, dmgMul: 1.5, dmgType: 'phys',
+          applies: [{ id: 'hunmi', duration: 2 }] },
+        official: { level: 15, range: 75 } },
+      { name: '力斩千钧', level: 20, cd: 6, castTime: 0,
+        spec: { kind: 'targeted', range: 60, dmgMul: 1.65, dmgType: 'phys' },
+        official: { level: 20, range: 75 } },
+      // cd 9 是官方明写的「间隔 9 秒」
+      { name: '惊雷裂地', level: 25, cd: 9, castTime: 0,
+        spec: { kind: 'targeted', range: 60, dmgMul: 1.9, dmgType: 'phys' },
+        official: { level: 25, range: 75 } },
+    ],
+  },
+
+  yinyangshi: {
+    attack: {
+      name: '炽炎袭', level: 1, cd: 0, castTime: 0,
+      spec: { kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12,
+        dmgMul: 1.0, dmgType: 'magic', maxRange: 224,
+        applies: [{ id: 'zhuihun', duration: 9, mag: 5 }] },
+      official: { level: 1, range: 280 },
+    },
+    // **每一招 castTime 都 > 0**：官方原文每条都写「需要较长的蓄气时间」。
+    // 0.6 这个数沿用现有狂炎涌的值，是 demo 自创
+    moves: [
+      { name: '火炎', level: 1, cd: 6, castTime: 0.6,
+        spec: { kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12,
+          dmgMul: 1.1, dmgType: 'magic', maxRange: 224 },
+        official: { level: 1, range: 280 } },
+      { name: '狂炎涌', level: 1, cd: 10, castTime: 0.6,
+        // castTime 这一轮在 spec 与 MoveDef 上各有一份；Task 4 把 spec 那份删掉
+        spec: { kind: 'ground_aoe', castTime: 0.6, range: 224, radius: 80, dmgMul: 2.2, dmgType: 'magic' },
+        official: { level: 1, range: 280 } },
+      { name: '残阳炙', level: 5, cd: 6, castTime: 0.6,
+        spec: { kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12,
+          dmgMul: 1.2, dmgType: 'magic', maxRange: 224 },
+        official: { level: 5, range: 280 } },
+      // 官方「缚足 −50」
+      { name: '星火坠', level: 10, cd: 8, castTime: 0.6,
+        spec: { kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12,
+          dmgMul: 1.25, dmgType: 'magic', maxRange: 224,
+          applies: [{ id: 'fuzu', duration: 3, mag: 0.5 }] },
+        official: { level: 10, range: 280 } },
+      // 官方带颤栗 −10，**待第 3 轮**
+      { name: '业火焚心', level: 15, cd: 6, castTime: 0.6,
+        spec: { kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12,
+          dmgMul: 1.5, dmgType: 'magic', maxRange: 224 },
+        official: { level: 15, range: 280 } },
+      // 官方「致死 −50/3s，无视防御」。50 ÷ K = 13。
+      // **「无视防御」当前无从实现** —— 还没有防御系统，没有防御可无视，第 3 轮补
+      { name: '幻剑离火', level: 20, cd: 7, castTime: 0.6,
+        spec: { kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12,
+          dmgMul: 1.55, dmgType: 'magic', maxRange: 224,
+          applies: [{ id: 'zhisi', duration: 9, mag: 13 }] },
+        official: { level: 20, range: 280 } },
+      // 330 是全游戏法系最远的一档
+      { name: '金蛇狂舞', level: 25, cd: 6, castTime: 0.6,
+        spec: { kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12,
+          dmgMul: 1.8, dmgType: 'magic', maxRange: 264 },
+        official: { level: 25, range: 330 } },
+    ],
+  },
+
+  xianshushi: {
+    attack: {
+      name: '水瀑', level: 1, cd: 0, castTime: 0,
+      spec: { kind: 'projectile', proj: 'shuipu', speed: 380, radius: 10,
+        dmgMul: 1.0, dmgType: 'magic', maxRange: 168 },
+      official: { level: 1, range: 210 },
+    },
+    moves: [
+      // 官方「回复己方单体生命，回复力 125」。125 ÷ K = 31。
+      // 距离是官方的「回复距离 260」
+      { name: '回春术', level: 1, cd: 8, castTime: 0,
+        spec: { kind: 'ally_heal', range: 208, heal: 31 },
+        official: { level: 1, range: 260 } },
+      // 官方「令己方单体处于再生状态，每 3 秒回复 70 点」。70 ÷ K = 18。
+      // 距离官方未公布，借回春术那一档
+      { name: '真元入体', level: 5, cd: 12, castTime: 0,
+        spec: { kind: 'ally_buff', range: 208,
+          applies: [{ id: 'zaisheng', duration: 12, mag: 18 }] },
+        official: { level: 5, range: null } },
+      // 官方「己方多人疾影（移动 +15）+ 轻灵（回避 +8）」。
+      // demo 做成己方单体（多人目标选择留到组队那一轮），**轻灵待第 3 轮**。
+      // 1.15 与 15 秒都是 demo 自创：官方的 +15 是移动力点数，无从换算
+      { name: '燕行术', level: 10, cd: 12, castTime: 0,
+        spec: { kind: 'ally_buff', range: 208,
+          applies: [{ id: 'jiying', duration: 15, mag: 1.15 }] },
+        official: { level: 10, range: null } },
+      // 官方 15 级、260、**「需要较长的蓄气时间」**。这是仙术士唯一要蓄气的招
+      { name: '寒冰刺', level: 15, cd: 6, castTime: 0.6,
+        spec: { kind: 'projectile', proj: 'shuipu', speed: 380, radius: 10,
+          dmgMul: 1.5, dmgType: 'magic', maxRange: 208 },
+        official: { level: 15, range: 260 } },
+      // 官方「己方单体，回复力 350」。350 ÷ K = 88
+      { name: '续命诀', level: 20, cd: 8, castTime: 0,
+        spec: { kind: 'ally_heal', range: 208, heal: 88 },
+        official: { level: 20, range: 260 } },
+      // 官方「为本屏范围内己方清除不利异常状态」。「本屏」没给数，
+      // 借同为仙术士群体范围技的天降甘霖（官方回复范围 420 × 0.8 = 336）
+      { name: '太极清灵术', level: 25, cd: 20, castTime: 0,
+        spec: { kind: 'dispel', radius: 336 },
+        official: { level: 25, range: null } },
+    ],
+  },
+
+  huanling: {
+    attack: {
+      name: '铃鸣', level: 1, cd: 0, castTime: 0,
+      spec: { kind: 'projectile', proj: 'lingming', speed: 400, radius: 11,
+        dmgMul: 1.0, dmgType: 'magic', maxRange: 192 },
+      official: { level: 1, range: 240 },
+    },
+    // **唤灵 1~4 级一招技能都没有**：它的第一招灵脉结络是官方 5 级。
+    // 官方给唤灵 ≤25 级只有五条，其中 1 级那两条是普攻（铃鸣）与纯护盾招
+    // （真言灵障，主体是吸收盾，第 3 轮才做）。这是官方分布的直接后果，不做补偿
+    moves: [
+      { name: '灵脉结络', level: 5, cd: 10, castTime: 0,
+        spec: { kind: 'line_aoe', range: 208, width: 76, dmgMul: 1.5, dmgType: 'magic',
+          applies: [{ id: 'jiansu', duration: 2, mag: 0.5 }] },
+        official: { level: 5, range: 260 } },
+      // 官方两页数值冲突（资料站 260、专题页 240，见考据文档 §3 的 ⚠），
+      // 按考据文档建议取资料站的 260。摄魂每跳量官方未公布，取 5，demo 自创
+      { name: '流金焕铃', level: 10, cd: 7, castTime: 0,
+        spec: { kind: 'projectile', proj: 'lingming', speed: 400, radius: 11,
+          dmgMul: 1.25, dmgType: 'magic', maxRange: 208,
+          applies: [{ id: 'shehun', duration: 9, mag: 5 }] },
+        official: { level: 10, range: 260 } },
+      { name: '铃鸣三啸', level: 20, cd: 6, castTime: 0,
+        spec: { kind: 'projectile', proj: 'lingming', speed: 400, radius: 11,
+          dmgMul: 1.65, dmgType: 'magic', maxRange: 192 },
+        official: { level: 20, range: 240 } },
+    ],
+  },
+
+  youxia: {
+    attack: {
+      name: '白羽箭', level: 1, cd: 0, castTime: 0,
+      spec: { kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9,
+        dmgMul: 1.0, dmgType: 'phys', maxRange: 264 },
+      official: { level: 1, range: 330 },
+    },
+    moves: [
+      // 阵法类官方一律不公布距离，借同为 1 级的白羽箭那一档
+      { name: '箭阵', level: 1, cd: 12, castTime: 0,
+        spec: { kind: 'arrow_field', range: 264, radius: 110, dmgMul: 0.7,
+          dmgType: 'phys', interval: 0.8, duration: 8 },
+        official: { level: 1, range: null } },
+      // 官方「追魂风箭，最大叠 10 层」。每跳量官方未公布，取 5，demo 自创
+      { name: '旋风箭', level: 5, cd: 7, castTime: 0,
+        spec: { kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9,
+          dmgMul: 1.1, dmgType: 'phys', maxRange: 264,
+          applies: [{ id: 'zhuihunfengjian', duration: 12, mag: 5 }] },
+        official: { level: 5, range: 330 } },
+      // 官方带颤栗，**待第 3 轮**
+      { name: '飞羽弩箭', level: 15, cd: 6, castTime: 0,
+        spec: { kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9,
+          dmgMul: 1.5, dmgType: 'phys', maxRange: 264 },
+        official: { level: 15, range: 330 } },
+      // 官方「重伤（受治疗降低，叠 3 层）+ 多目标」。**重伤待第 3 轮**。
+      // 官方只写「多目标」没写形状，做成前方线形是 demo 的选择
+      { name: '疾如雷电', level: 20, cd: 10, castTime: 0,
+        spec: { kind: 'line_aoe', range: 264, width: 90, dmgMul: 1.45, dmgType: 'phys' },
+        official: { level: 20, range: 330 } },
+      // 官方「放置在地上，敌人触碰后眩晕，同时阵法立刻消失」。不带伤害
+      { name: '旋箭阵', level: 25, cd: 12, castTime: 0,
+        spec: { kind: 'trap_field', range: 264, radius: 70,
+          applies: [{ id: 'xuanyun', duration: 2 }], duration: 12 },
+        official: { level: 25, range: null } },
+    ],
+  },
+}
 /**
  * 攻击距离一律 = 《QQ三国》官网资料站公布的数值 × 0.8。
  * 这张表在俯视角转向中**原样保留**，只是语义从「命中盒尺寸」变成「射程半径」：
@@ -129,6 +411,8 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     attack: { kind: 'targeted', range: 60, dmgMul: 1.0, dmgType: 'phys' },
     skill: { kind: 'self_aoe', radius: 60, dmgMul: 1.8, dmgType: 'phys', knockback: 180 },
     manual: 'mj_jiandangbahuang',
+    attackMove: MOVES.jianshi.attack,
+    moves: MOVES.jianshi.moves,
     tint: 0x4f9dff,
   },
   haojie: {
@@ -146,6 +430,8 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
       applies: [{ id: 'hunmi', duration: 2 }],
     },
     manual: 'mj_bawangfu',
+    attackMove: MOVES.haojie.attack,
+    moves: MOVES.haojie.moves,
     tint: 0xd9772f,
   },
   yinyangshi: {
@@ -162,6 +448,8 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     },
     skill: { kind: 'ground_aoe', castTime: 0.6, range: 224, radius: 80, dmgMul: 2.2, dmgType: 'magic' },
     manual: 'mj_kuangyanyong',
+    attackMove: MOVES.yinyangshi.attack,
+    moves: MOVES.yinyangshi.moves,
     tint: 0xb45cf2,
   },
   xianshushi: {
@@ -189,6 +477,8 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
       applies: [{ id: 'zaisheng', duration: 12, mag: 18 }],
     },
     manual: 'mj_zhenyuanruti',
+    attackMove: MOVES.xianshushi.attack,
+    moves: MOVES.xianshushi.moves,
     tint: 0x3fd6a8,
   },
   huanling: {
@@ -210,6 +500,8 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
       applies: [{ id: 'jiansu', duration: 2, mag: 0.5 }],
     },
     manual: 'mj_lingmaijieluo',
+    attackMove: MOVES.huanling.attack,
+    moves: MOVES.huanling.moves,
     // 官方技能诗里唤灵的主色是金：「流金四海焕辉光」「百阳乾照生激电」
     tint: 0xf0c94b,
   },
@@ -224,12 +516,57 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     // 箭阵：官方 1 级招式，「可自动攻击附近敌人的阵法」。射的是箭，所以是物理
     skill: { kind: 'arrow_field', range: 264, radius: 110, dmgMul: 0.7, dmgType: 'phys', interval: 0.8, duration: 8 },
     manual: 'mj_jianzhen',
+    attackMove: MOVES.youxia.attack,
+    moves: MOVES.youxia.moves,
     // 官方背景把黄忠、赵云、太史慈列为游侠一脉，取素白羽箭的白配弓木的褐
     tint: 0xcfd8c4,
   },
 }
 
+/**
+ * 一招。官方资料站的一行 = 这里的一个 MoveDef。
+ *
+ * `castTime` 挂在这里而不是挂在 spec 上：**蓄气是招式的性质，不是判定形状的
+ * 性质** —— 官方「阴阳士每一条招式都需要较长的蓄气时间」，横跨弹道与点地圆
+ * 两种形状；仙术士寒冰刺是弹道也要蓄气。和第 1 轮把 interval 从 ally_regen
+ * 提到状态目录是同一个论证。
+ *
+ * `official` 与 spec 里的数值**故意各写一份**：谁手改了 spec 的射程，
+ * tests/moves.test.ts 那条「射程 = 官方 × 0.8」就会抓住。
+ */
+export interface MoveDef {
+  name: string
+  /** 官方级别 = 解锁门槛。普攻恒为 1 */
+  level: number
+  /** 招式使用时间间隔（秒）。普攻是 0（它走敏捷派生的 attackCd） */
+  cd: number
+  /** 蓄气秒数，0 = 无蓄气 */
+  castTime: number
+  spec: AttackSpec
+  official: { level: number; range: number | null }
+}
+
+/**
+ * 该等级已学会的招式。**必须是 moves 的前缀** —— moves 按 level 升序排，
+ * 所以 filter 的结果就是 slice(0, k)。这条性质保证技能栏槽位随升级永不移动：
+ * 按 3 今天是这一招，100 级时还是这一招。由 tests/moves.test.ts 钉住。
+ *
+ * 这是纯函数，level 已经在 PlayerNet 里，所以**已学招式不进协议**
+ * —— 和 attrsOf、A* 路径同一套论证。
+ */
+export function skillsOf(cls: ClassId, level: number): MoveDef[] {
+  return CLASSES[cls].moves.filter((m) => m.level <= level)
+}
+
+/** 按槽位取招式。越界返回 null —— slot 来自客户端命令，调用方必须处理 null */
+export function moveOf(cls: ClassId, slot: number): MoveDef | null {
+  if (!Number.isInteger(slot) || slot < 0) return null
+  return CLASSES[cls].moves[slot] ?? null
+}
+
 export const CLASS_IDS: ClassId[] = ['jianshi', 'haojie', 'yinyangshi', 'xianshushi', 'huanling', 'youxia']
+
+
 
 export function isClassId(v: unknown): v is ClassId {
   return typeof v === 'string' && (CLASS_IDS as string[]).includes(v)
