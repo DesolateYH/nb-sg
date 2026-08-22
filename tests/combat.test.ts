@@ -92,7 +92,9 @@ describe('伤害类型', () => {
   it('六个带伤害的原型都标了 dmgType，两个治疗原型没有', () => {
     for (const id of CLASS_IDS) {
       for (const spec of [CLASSES[id].attack, CLASSES[id].skill]) {
-        if (spec.kind === 'ally_buff' || spec.kind === 'ally_area') {
+        if (spec.kind === 'ally_buff' || spec.kind === 'ally_area'
+          || spec.kind === 'ally_heal' || spec.kind === 'dispel'
+          || spec.kind === 'trap_field') {
           expect('dmgType' in spec).toBe(false)
         } else {
           expect(spec.dmgType === 'phys' || spec.dmgType === 'magic').toBe(true)
@@ -122,7 +124,9 @@ describe('伤害类型', () => {
   it('每个招式的 dmgType 都指向本职业那条非零属性', () => {
     for (const id of CLASS_IDS) {
       for (const spec of [CLASSES[id].attack, CLASSES[id].skill]) {
-        if (spec.kind === 'ally_buff' || spec.kind === 'ally_area') continue
+        if (spec.kind === 'ally_buff' || spec.kind === 'ally_area'
+          || spec.kind === 'ally_heal' || spec.kind === 'dispel'
+          || spec.kind === 'trap_field') continue
         expect(powerFor(id, 1, spec.dmgType)).toBeGreaterThan(0)
       }
     }

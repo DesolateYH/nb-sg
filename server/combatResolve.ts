@@ -9,7 +9,8 @@ import { circlesOverlap, inLine, inRange } from '../shared/combat'
 import { MOBS } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
 import {
-  applyStatus, type StatusApply, type StatusInstance, type StatusTick,
+  STATUSES, applyStatus,
+  type StatusApply, type StatusInstance, type StatusTick,
 } from '../shared/status'
 import type { FieldState, MobState, PlayerState, ProjectileState } from '../shared/types'
 import type { Room } from './room'
@@ -151,26 +152,39 @@ function spawnProjectile(
 }
 
 /**
- * 落点由玩家点击决定，但**必须由服务端夹回射程内**——tx/ty 来自客户端命令，
- * 不夹的话改客户端就能全图落雷。
+ * 把客户端给的落点夹回射程内、再钳进地图。
+ *
+ * **tx/ty 是不受信任的输入**——不夹的话改客户端就能全图落雷。
+ * 没给落点时按当前朝向取射程边缘（有些原型允许不带落点）。
+ *
+ * 抽成一个函数是因为出现了第三个调用点（ground_aoe / arrow_field / trap_field），
+ * 前两个原来各自抄了一份一模一样的逻辑。
  */
+function clampToRange(
+  room: Room, p: PlayerState, range: number, tx?: number, ty?: number,
+): { x: number; y: number } {
+  const wantX = tx ?? p.x + Math.cos(p.facing) * range
+  const wantY = ty ?? p.y + Math.sin(p.facing) * range
+  const dx = wantX - p.x
+  const dy = wantY - p.y
+  const d = Math.hypot(dx, dy)
+  let x = wantX
+  let y = wantY
+  if (d > range && d > 0.001) {
+    x = p.x + (dx / d) * range
+    y = p.y + (dy / d) * range
+  }
+  return {
+    x: Math.max(0, Math.min(room.map.width, x)),
+    y: Math.max(0, Math.min(room.map.height, y)),
+  }
+}
+
 function applyGroundAoe(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ground_aoe' }>,
   tx?: number, ty?: number,
 ): void {
-  const wantX = tx ?? p.x + Math.cos(p.facing) * spec.range
-  const wantY = ty ?? p.y + Math.sin(p.facing) * spec.range
-  const dx = wantX - p.x
-  const dy = wantY - p.y
-  const d = Math.hypot(dx, dy)
-  let lx = wantX
-  let ly = wantY
-  if (d > spec.range && d > 0.001) {
-    lx = p.x + (dx / d) * spec.range
-    ly = p.y + (dy / d) * spec.range
-  }
-  lx = Math.max(0, Math.min(room.map.width, lx))
-  ly = Math.max(0, Math.min(room.map.height, ly))
+  const { x: lx, y: ly } = clampToRange(room, p, spec.range, tx, ty)
 
   const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul)
   for (const m of room.mobs.values()) {
@@ -283,39 +297,106 @@ export function applyMobStatusTick(room: Room, m: MobState, t: StatusTick): void
  * 所以先把这个玩家已有的阵法清掉——一人同时只有一座。
  * 落点与 ground_aoe 一样必须由服务端夹回射程内，tx/ty 是不受信任的输入。
  */
-function placeArrowField(
+export function placeArrowField(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'arrow_field' }>,
   tx?: number, ty?: number,
 ): void {
-  for (const [id, f] of room.fields) {
-    if (f.ownerId === p.id) room.fields.delete(id)
-  }
-
-  const wantX = tx ?? p.x + Math.cos(p.facing) * spec.range
-  const wantY = ty ?? p.y + Math.sin(p.facing) * spec.range
-  const dx = wantX - p.x
-  const dy = wantY - p.y
-  const d = Math.hypot(dx, dy)
-  let lx = wantX
-  let ly = wantY
-  if (d > spec.range && d > 0.001) {
-    lx = p.x + (dx / d) * spec.range
-    ly = p.y + (dy / d) * spec.range
-  }
-
-  const f: FieldState = {
-    id: room.nextFieldId(),
+  clearOwnFields(room, p.id)
+  const { x, y } = clampToRange(room, p, spec.range, tx, ty)
+  const id = room.nextFieldId()
+  room.fields.set(id, {
+    id,
     ownerId: p.id,
-    x: Math.max(0, Math.min(room.map.width, lx)),
-    y: Math.max(0, Math.min(room.map.height, ly)),
+    kind: 'arrow',
+    x,
+    y,
     radius: spec.radius,
     damage: damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul),
     // 放下就先射一箭，不然玩家要等一个 interval 才看到反应
     cd: 0,
     cdMax: spec.interval,
     ttl: spec.duration,
+    applies: [],
+  })
+}
+
+/**
+ * 清掉这个玩家已有的阵法。官方明文「召唤其他阵法会让该阵法消失」，
+ * 所以一人同时只有一座，**两种阵法共享这条规则**。
+ */
+function clearOwnFields(room: Room, ownerId: string): void {
+  for (const [id, f] of room.fields) {
+    if (f.ownerId === ownerId) room.fields.delete(id)
   }
-  room.fields.set(f.id, f)
+}
+
+/**
+ * 放一座陷阱阵法（游侠 旋箭阵）。官方原文「放置在地上，敌人触碰后眩晕，
+ * 同时阵法立刻消失」。**不带伤害**——官方只写了眩晕。
+ */
+export function placeTrapField(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'trap_field' }>,
+  tx?: number, ty?: number,
+): void {
+  clearOwnFields(room, p.id)
+  const { x, y } = clampToRange(room, p, spec.range, tx, ty)
+  const id = room.nextFieldId()
+  room.fields.set(id, {
+    id,
+    ownerId: p.id,
+    kind: 'trap',
+    x,
+    y,
+    radius: spec.radius,
+    damage: 0,
+    cd: 0,
+    cdMax: 0,
+    ttl: spec.duration,
+    applies: spec.applies.map((a) => ({ ...a })),
+  })
+}
+
+/**
+ * 己方单体瞬回（仙术士 回春术 / 续命诀）。挑射程内离自己最近的一个己方目标
+ * （含自己）——与 applyAllyBuff 同一套挑法，官方原文是「己方单体」。
+ */
+export function applyAllyHeal(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_heal' }>,
+): void {
+  let target: PlayerState | null = null
+  let best = Infinity
+  for (const other of room.players.values()) {
+    if (other.dead) continue
+    const d = Math.hypot(other.x - p.x, other.y - p.y)
+    if (d > spec.range || d >= best) continue
+    best = d
+    target = other
+  }
+  if (!target) return
+  const before = target.hp
+  target.hp = Math.min(target.maxHp, target.hp + spec.heal)
+  if (target.hp > before) {
+    room.events.push({
+      type: 'heal', targetId: target.id,
+      amount: target.hp - before, x: target.x, y: target.y,
+    })
+  }
+}
+
+/**
+ * 清除范围内己方的不利状态（仙术士 太极清灵术）。官方原文
+ * 「为本屏范围内己方清除不利异常状态」。
+ *
+ * 「不利」查的是 `STATUSES[id].harmful` —— **那个字段是第 1 轮专门为这一招埋的**。
+ */
+export function applyDispel(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'dispel' }>,
+): void {
+  for (const other of room.players.values()) {
+    if (other.dead) continue
+    if (Math.hypot(other.x - p.x, other.y - p.y) > spec.radius) continue
+    other.statuses = other.statuses.filter((s) => !STATUSES[s.id].harmful)
+  }
 }
 
 /**
@@ -330,6 +411,18 @@ export function stepFields(room: Room): void {
       room.fields.delete(id)
       continue
     }
+    if (f.kind === 'trap') {
+      // 触碰即挂状态、阵法立刻消失（官方明文）。一次只吃一个踩上来的
+      for (const m of room.mobs.values()) {
+        if (m.dead) continue
+        if (!circlesOverlap(f.x, f.y, f.radius, m.x, m.y, MOB_R)) continue
+        applyAll(m, f.applies)
+        room.fields.delete(id)
+        break
+      }
+      continue
+    }
+
     f.cd = f.cd > TICK_DT ? f.cd - TICK_DT : 0
     if (f.cd > 0) continue
 
@@ -368,6 +461,9 @@ export function resolvePlayerAction(
     case 'ally_area': applyAllyArea(room, p, spec); break
     case 'line_aoe': applyLineAoe(room, p, spec, tx, ty); break
     case 'arrow_field': placeArrowField(room, p, spec, tx, ty); break
+    case 'ally_heal': applyAllyHeal(room, p, spec); break
+    case 'dispel': applyDispel(room, p, spec); break
+    case 'trap_field': placeTrapField(room, p, spec, tx, ty); break
     case 'ally_buff': applyAllyBuff(room, p, spec); break
   }
 }

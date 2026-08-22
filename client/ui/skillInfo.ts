@@ -84,6 +84,28 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
         range: `射程 ${spec.range}`,
         extra: describeApplies(spec.applies),
       }
+    case 'ally_heal':
+      return {
+        proto: '己方单体瞬回',
+        range: `射程 ${spec.range}`,
+        extra: [`回复 ${spec.heal} 点`],
+      }
+    case 'dispel':
+      return {
+        proto: '清除不利状态',
+        range: `半径 ${spec.radius}`,
+        extra: ['清掉范围内己方的全部不利异常'],
+      }
+    case 'trap_field':
+      return {
+        proto: '阵法·陷阱',
+        range: `放置距离 ${spec.range} · 半径 ${spec.radius}`,
+        extra: [
+          `存活 ${spec.duration} 秒`,
+          '敌人触碰即触发，阵法随即消失（官方规则）',
+          ...describeApplies(spec.applies),
+        ],
+      }
     case 'ally_area':
       return {
         proto: '群体瞬回',

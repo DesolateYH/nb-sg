@@ -222,6 +222,9 @@ describe('攻击距离照《QQ三国》官网校准', () => {
       case 'arrow_field': return spec.range
       // 单体再生：range 是挑目标的距离
       case 'ally_buff': return spec.range
+      case 'ally_heal': return spec.range
+      case 'trap_field': return spec.range
+      case 'dispel': return spec.radius
     }
   }
 

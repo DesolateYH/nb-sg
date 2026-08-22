@@ -177,15 +177,25 @@ export interface DropState {
 export interface FieldState {
   id: string
   ownerId: string
+  /**
+   * 阵法种类，决定 stepFields 怎么推进它：
+   * `arrow` 按 interval 自动攻击最近的怪；`trap` 被碰到就挂状态然后自己消失。
+   * **互斥规则（一人一座）对两种共同生效** —— 官方明文
+   * 「召唤其他阵法会让该阵法消失」。
+   */
+  kind: 'arrow' | 'trap'
   x: number
   y: number
   radius: number
+  /** trap 不带伤害，填 0 */
   damage: number
   /** 距下一次自动攻击还有几秒 */
   cd: number
   cdMax: number
   /** 剩余存活秒数 */
   ttl: number
+  /** trap 触碰时挂的状态。arrow 用不上，填空数组 */
+  applies: StatusApply[]
 }
 
 export interface ProjectileState {

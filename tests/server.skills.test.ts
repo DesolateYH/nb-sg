@@ -2,13 +2,14 @@ import { describe, it, expect } from 'vitest'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { newMob } from '../server/spawner'
 import {
-  applyMobStatusTick, applyPlayerStatusTick, resolveMobAttack,
+  applyAllyHeal, applyDispel, applyMobStatusTick, applyPlayerStatusTick,
+  placeTrapField, resolveMobAttack,
   resolvePlayerAction, stepFields, stepProjectiles,
 } from '../server/combatResolve'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import { CLASSES, CLASS_IDS, attackRangeOf, damageOf, maxHpFor, powerFor } from '../shared/classes'
 import { stepMob } from '../shared/sim'
-import { STATUSES, tickStatuses } from '../shared/status'
+import { STATUSES, applyStatus, tickStatuses } from '../shared/status'
 import { MOB_R, PLAYER_R, SIM_DT, TICK_DT } from '../shared/constants'
 import type { ClassId, PlayerState } from '../shared/types'
 
@@ -589,5 +590,106 @@ describe('状态跳的结算', () => {
       }
     }
     expect(m.hp).toBe(hp0 - 5)
+  })
+})
+
+describe('ally_heal（己方单体瞬回）', () => {
+  it('给射程内最近的己方回血，只回一个', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    a.hp = 10
+    b.hp = 10
+    b.x = a.x + 60
+    b.y = a.y
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    applyAllyHeal(room, a, { kind: 'ally_heal', range: 208, heal: 31 })
+    expect(a.hp).toBe(41)
+    expect(b.hp).toBe(10)
+  })
+
+  it('不超过上限，并发一条 heal 事件', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    a.hp = a.maxHp - 5
+    room.addPlayer(a, ctx('a'))
+    applyAllyHeal(room, a, { kind: 'ally_heal', range: 208, heal: 88 })
+    expect(a.hp).toBe(a.maxHp)
+    expect(room.events.filter((e) => e.type === 'heal')).toHaveLength(1)
+  })
+
+  it('射程外挑不上', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    a.hp = a.maxHp     // 自己满血，让最近的候选只剩远处的乙
+    b.hp = 10
+    b.x = a.x + 900
+    b.y = a.y
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    applyAllyHeal(room, a, { kind: 'ally_heal', range: 208, heal: 31 })
+    expect(b.hp).toBe(10)
+  })
+})
+
+describe('dispel（太极清灵术）', () => {
+  it('清掉范围内己方的不利状态，留下有益的', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    room.addPlayer(a, ctx('a'))
+    applyStatus(a.statuses, 'zhongdu', 6, 3)      // 有害
+    applyStatus(a.statuses, 'fuzu', 5, 0.5)       // 有害
+    applyStatus(a.statuses, 'zaisheng', 12, 18)   // 有益
+    applyDispel(room, a, { kind: 'dispel', radius: 336 })
+    expect(a.statuses.map((s) => s.id)).toEqual(['zaisheng'])
+  })
+
+  it('范围外的队友不受影响', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    b.x = a.x + 900
+    b.y = a.y
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    applyStatus(b.statuses, 'zhongdu', 6, 3)
+    applyDispel(room, a, { kind: 'dispel', radius: 336 })
+    expect(b.statuses.map((s) => s.id)).toEqual(['zhongdu'])
+  })
+})
+
+describe('trap_field（旋箭阵）', () => {
+  const trapSpec = {
+    kind: 'trap_field' as const, range: 264, radius: 70,
+    applies: [{ id: 'xuanyun' as const, duration: 2 }], duration: 12,
+  }
+
+  it('放下来是一座 trap 阵法，不带伤害', () => {
+    const { room, p } = setup('youxia')
+    placeTrapField(room, p, trapSpec, p.x + 100, p.y)
+    const f = [...room.fields.values()][0]
+    expect(f.kind).toBe('trap')
+    expect(f.damage).toBe(0)
+  })
+
+  it('敌人触碰即眩晕，阵法立刻消失（官方明文）', () => {
+    const { room, p, m } = setup('youxia')
+    placeTrapField(room, p, trapSpec, m.x, m.y)
+    expect(room.fields.size).toBe(1)
+    stepFields(room)
+    expect(m.statuses.map((s) => s.id)).toContain('xuanyun')
+    expect(room.fields.size).toBe(0)
+  })
+
+  it('没人踩就一直等到 duration 走完', () => {
+    const { room, p } = setup('youxia')
+    // 放到没有怪的空地
+    placeTrapField(room, p, trapSpec, room.map.spawnX, room.map.spawnY - 600)
+    for (let i = 0; i < Math.ceil(trapSpec.duration / TICK_DT) - 2; i++) stepFields(room)
+    expect(room.fields.size).toBe(1)
+    for (let i = 0; i < 4; i++) stepFields(room)
+    expect(room.fields.size).toBe(0)
   })
 })
