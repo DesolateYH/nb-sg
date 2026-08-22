@@ -4,6 +4,7 @@ import { BAJUN_EAST } from '../shared/map'
 import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, maxHpFor } from '../shared/classes'
 import { CENTER_X, CENTER_Y, SIM_DT } from '../shared/constants'
 import { clonePlayer, stepPlayer, type StepCtx } from '../shared/sim'
+import { applyStatus } from '../shared/status'
 import type { Command, Input, PlayerState } from '../shared/types'
 import type { PlayerNet, SelfNet } from '../shared/protocol'
 
@@ -17,7 +18,7 @@ function mkPlayer(): PlayerState {
     hp: maxHpFor('jianshi', 1), maxHp: maxHpFor('jianshi', 1), level: 1, exp: 0, wuzhu: 0,
     hasSkill: false, inventory: [],
     moveTarget: null, path: [], targetId: null, castTarget: null,
-    attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,
+    attackCd: 0, skillCd: 0, statuses: [], castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',
   }
 }
@@ -38,7 +39,8 @@ function toNet(p: PlayerState): PlayerNet {
     id: p.id, nickname: p.nickname, cls: p.cls,
     x: p.x, y: p.y, vx: p.vx, vy: p.vy, facing: p.facing,
     hp: p.hp, maxHp: p.maxHp, level: p.level,
-    anim: p.anim, stun: p.stun, slow: p.slow, dead: p.dead, respawn: p.respawn,
+    anim: p.anim, dead: p.dead, respawn: p.respawn,
+    statuses: p.statuses.map((s) => ({ id: s.id, remain: s.remain, mag: s.mag })),
   }
 }
 
@@ -213,5 +215,33 @@ describe('Reconciler 和解', () => {
     const srv = authoritative(start, [])
     r.reconcile(toNet(srv), toSelf(srv), 7, MAP, null)
     expect(r.pendingCount).toBe(2)
+  })
+})
+
+describe('状态的和解', () => {
+  it('从快照整体覆盖，acc 补 0', () => {
+    const r = new Reconciler()
+    const p = mkPlayer()
+    r.init(p)
+    // 本地先自己挂一个假的，验证覆盖是「整体替换」而不是合并
+    applyStatus(r.local.statuses, 'hunmi', 5)
+    const net = toNet(p)
+    net.statuses = [{ id: 'zhongdu', remain: 4.5, mag: 3 }]
+    r.reconcile(net, toSelf(p), 0, MAP, null)
+    expect(r.local.statuses).toEqual([
+      { id: 'zhongdu', remain: 4.5, mag: 3, acc: 0 },
+    ])
+  })
+
+  it('本地会预测状态的 remain 递减 —— 图标倒计时才不会卡住', () => {
+    const r = new Reconciler()
+    const p = mkPlayer()
+    r.init(p)
+    const net = toNet(p)
+    net.statuses = [{ id: 'jiansu', remain: 2, mag: 0.5 }]
+    r.reconcile(net, toSelf(p), 0, MAP, null)
+    const before = r.local.statuses[0].remain
+    r.predict(mkInput(1), MAP, null)
+    expect(r.local.statuses[0].remain).toBeLessThan(before)
   })
 })

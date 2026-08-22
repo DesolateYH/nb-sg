@@ -5,6 +5,7 @@ import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, maxHpFor } from '../sh
 import {
   CENTER_X, CENTER_Y, MOB_R, PLAYER_R, PLAYER_RESPAWN_S, SIM_DT,
 } from '../shared/constants'
+import { applyStatus } from '../shared/status'
 import type { ClassId, Command, PlayerState } from '../shared/types'
 
 function mkPlayer(cls: ClassId = 'jianshi', over: Partial<PlayerState> = {}): PlayerState {
@@ -15,7 +16,7 @@ function mkPlayer(cls: ClassId = 'jianshi', over: Partial<PlayerState> = {}): Pl
     hp: maxHpFor(cls, 1), maxHp: maxHpFor(cls, 1), level: 1, exp: 0, wuzhu: 0,
     hasSkill: false, inventory: [],
     moveTarget: null, path: [], targetId: null, castTarget: null,
-    attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,
+    attackCd: 0, skillCd: 0, statuses: [], castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',
     ...over,
   }
@@ -40,10 +41,20 @@ function run(p: PlayerState, ctx: StepCtx, cmd: Command | null, times = 1) {
 
 describe('定时器', () => {
   it('按 dt 递减且不会变负', () => {
-    const p = mkPlayer('jianshi', { stun: SIM_DT * 1.5, slow: SIM_DT * 0.5 })
+    const p = mkPlayer('jianshi')
+    p.attackCd = SIM_DT * 1.5
+    p.skillCd = SIM_DT * 0.5
     run(p, mkCtx(), null, 3)
-    expect(p.stun).toBe(0)
-    expect(p.slow).toBe(0)
+    expect(p.attackCd).toBe(0)
+    expect(p.skillCd).toBe(0)
+  })
+
+  it('状态到期后从列表里移除', () => {
+    const p = mkPlayer('jianshi')
+    applyStatus(p.statuses, 'hunmi', SIM_DT * 1.5)
+    applyStatus(p.statuses, 'jiansu', SIM_DT * 0.5, 0.5)
+    run(p, mkCtx(), null, 3)
+    expect(p.statuses).toEqual([])
   })
 })
 

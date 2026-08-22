@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { CLASSES, CLASS_IDS, isClassId, manualFor, classOfManual } from '../shared/classes'
 import type { AttackSpec } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
+import { STATUSES, scaleOfficial } from '../shared/status'
 import type { ClassId } from '../shared/types'
 
 describe('物品表', () => {
@@ -85,14 +86,45 @@ describe('职业表', () => {
     expect(kinds).toContain('ground_aoe')
     expect(kinds).toContain('line_aoe')
     // 真元入体是**单体持续回复**，不是群体瞬回。ally_area 因此没人用了
-    expect(kinds).toContain('ally_regen')
+    expect(kinds).toContain('ally_buff')
     expect(kinds).not.toContain('ally_area')
   })
 
   it('霸王斧带 2 秒昏迷', () => {
     const s = CLASSES.haojie.skill
     expect(s.kind).toBe('targeted')
-    if (s.kind === 'targeted') expect(s.stun).toBe(2)
+    if (s.kind === 'targeted') {
+      expect(s.applies).toEqual([{ id: 'hunmi', duration: 2 }])
+    }
+  })
+
+  it('炽炎袭带追魂 —— 官方带、demo 之前没实现的那条', () => {
+    // 官方「令目标进入追魂状态，每 3 秒生命值降低 20 点」，20 ÷ K = 5
+    const a = CLASSES.yinyangshi.attack
+    expect(a.kind).toBe('projectile')
+    if (a.kind === 'projectile') {
+      expect(a.applies).toEqual([
+        { id: 'zhuihun', duration: 9, mag: scaleOfficial(20) },
+      ])
+    }
+  })
+
+  it('灵脉结络的减速幅度是 demo 自创的 0.5', () => {
+    const s = CLASSES.huanling.skill
+    expect(s.kind).toBe('line_aoe')
+    if (s.kind === 'line_aoe') {
+      expect(s.applies).toEqual([{ id: 'jiansu', duration: 2, mag: 0.5 }])
+    }
+  })
+
+  it('AttackSpec 上再也没有 stun / slow 这两个散字段', () => {
+    // 异常一律走 applies，这是「哪一招挂什么异常只有一处出处」的守卫
+    for (const cfg of Object.values(CLASSES)) {
+      for (const spec of [cfg.attack, cfg.skill]) {
+        expect('stun' in spec, cfg.id).toBe(false)
+        expect('slow' in spec, cfg.id).toBe(false)
+      }
+    }
   })
 
   it('寒冰刺不再当普攻用 —— 它是 15 级且官方写「需要较长的蓄气时间」', () => {
@@ -101,7 +133,7 @@ describe('职业表', () => {
     // 官方没给水瀑或寒冰刺挂减速，原来那个 slow: 1.5 是 demo 自己加的
     if (a.kind === 'projectile') {
       expect(a.proj).toBe('shuipu')
-      expect(a.slow).toBeUndefined()
+      expect(a.applies).toBeUndefined()
     }
   })
 
@@ -119,13 +151,17 @@ describe('职业表', () => {
    * **每 3 秒**生命值回复 70 点」。间隔 3 秒是官方数，必须对上；
    * 每跳的量按 demo 的血量尺度缩过（官方那 70 是几千点血的尺度）。
    */
-  it('真元入体是己方单体持续回复，间隔 3 秒是官方数', () => {
+  it('真元入体是己方单体再生，间隔 3 秒是官方数', () => {
     const s = CLASSES.xianshushi.skill
-    expect(s.kind).toBe('ally_regen')
-    if (s.kind === 'ally_regen') {
-      expect(s.interval).toBe(3)
-      expect(s.amount).toBeGreaterThan(0)
-      expect(s.duration).toBeGreaterThan(s.interval)
+    expect(s.kind).toBe('ally_buff')
+    if (s.kind === 'ally_buff') {
+      // 间隔归到状态目录了：它是「再生」这个状态的性质，不是招式的性质
+      expect(STATUSES.zaisheng.interval).toBe(3)
+      expect(s.applies).toEqual([{ id: 'zaisheng', duration: 12, mag: 18 }])
+      // 每跳的量按 demo 的血量尺度缩过：官方那 70 是几千点血的尺度，
+      // 70 ÷ K = 18 —— K 就是从这一条反解出来的
+      expect(s.applies[0].mag).toBe(scaleOfficial(70))
+      expect(s.applies[0].duration).toBeGreaterThan(STATUSES.zaisheng.interval!)
     }
   })
 
@@ -185,7 +221,7 @@ describe('攻击距离照《QQ三国》官网校准', () => {
       // 阵法：range 是放置距离
       case 'arrow_field': return spec.range
       // 单体再生：range 是挑目标的距离
-      case 'ally_regen': return spec.range
+      case 'ally_buff': return spec.range
     }
   }
 

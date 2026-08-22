@@ -1,33 +1,43 @@
 import { attackCdOf, attrsOf, maxHpOf, powerOf, type DmgType } from './attrs'
+import { scaleOfficial, type StatusApply } from './status'
 import type { ClassId, ItemId, ProjKind } from './types'
 
 /**
  * 8 种判定原型。dmgMul 一律是「伤害倍率」，实际伤害 =
- * round(powerOf(attrs, dmgType) * dmgMul)。stun / slow 单位是秒。
+ * round(powerOf(attrs, dmgType) * dmgMul)。
  *
  * **dmgType 挂在招式上而不是职业上**：吃武力还是吃智力是招式本身的性质
  * （箭阵射的是箭所以是物理，铃鸣是法铃音波所以是法术），职业只是恰好
  * 目前六个都不混搭。两个治疗原型没有 dmgType —— 治疗量不吃属性。
+ *
+ * **异常一律走 `applies`**。原来是 targeted 上一个 `stun?`、projectile 与
+ * line_aoe 上各一个 `slow`，三处分散且只能表达「多少秒」不能表达强度。
+ * 现在「哪一招挂什么异常」只有 applies 这一处出处，第 2 轮每条官方招式
+ * 就是「一个判定原型 + 一张 applies 表」，加内容不用碰引擎。
  */
 export type AttackSpec =
-  | { kind: 'targeted'; range: number; dmgMul: number; dmgType: DmgType; stun?: number }
+  | { kind: 'targeted'; range: number; dmgMul: number; dmgType: DmgType; applies?: StatusApply[] }
   | { kind: 'self_aoe'; radius: number; dmgMul: number; dmgType: DmgType; knockback: number }
-  | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; dmgType: DmgType; maxRange: number; slow?: number }
+  | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; dmgType: DmgType; maxRange: number; applies?: StatusApply[] }
   | { kind: 'ground_aoe'; castTime: number; range: number; radius: number; dmgMul: number; dmgType: DmgType }
   | { kind: 'ally_area'; radius: number; heal: number }
   /**
-   * 己方单体持续回复。仙术士「真元入体」用的原型——官方原文
+   * 己方单体 buff。仙术士「真元入体」用的原型——官方原文
    * 「仙术士5级招式，令己方**单体**处于**再生**状态，每 3 秒生命值回复 70 点」。
    * 注意是**单体**且**持续**，不是群体瞬回（demo 之前做错了，见 reference 3.7 节）。
-   * range 是挑目标的距离，interval 是回复间隔，amount 是每跳回多少，duration 是持续秒数。
+   *
+   * 原来叫 `ally_regen` 且自带 `{interval, amount, duration}` 三个字段。
+   * 拆开的理由：`interval` 是「再生」这个**状态**的性质而不是招式的性质；
+   * `amount` 是不同招式给的强度（官方的追魂就是同名不同强：−80/−150/−20）。
+   * 所以两者分别归到状态目录与实例的 mag 上，这里只留挑目标的 range 与 applies。
    */
-  | { kind: 'ally_regen'; range: number; interval: number; amount: number; duration: number }
+  | { kind: 'ally_buff'; range: number; applies: StatusApply[] }
   /**
    * 前方线形群攻。唤灵「灵脉结络」用的原型——官方原文「可同时前方对多个
    * 目标造成伤害，并降低移动速度」。range 是线长，width 是线宽。
    * 与 ground_aoe 的区别：不落点、不蓄气，方向由点击决定，打的是一条带子。
    */
-  | { kind: 'line_aoe'; range: number; width: number; dmgMul: number; dmgType: DmgType; slow: number }
+  | { kind: 'line_aoe'; range: number; width: number; dmgMul: number; dmgType: DmgType; applies?: StatusApply[] }
   /**
    * 阵法：往地上放一块会自己攻击附近敌人的场域。游侠「箭阵」用的原型——
    * 官方原文「阵法：可自动攻击附近敌人的阵法（召唤其他阵法会让该阵法消失）」。
@@ -71,7 +81,7 @@ export interface ClassConfig {
  *   狂炎涌（群攻/蓄气）   ground_aoe   280    224    range
  *   寒冰刺                projectile   260    208    maxRange
  *   水瀑                  projectile   210    168    maxRange
- *   真元入体              ally_regen   未公布  208   range（借回春术那一档）
+ *   真元入体              ally_buff    未公布  208   range（借回春术那一档）
  *   铃鸣                  projectile   240    192    maxRange
  *   灵脉结络（前方群攻）  line_aoe     260    208    range
  *   白羽箭                projectile   330    264    maxRange
@@ -105,7 +115,12 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     // 官方名是「开山斧」，demo 原来写的「斧击」不是官方叫法
     attackName: '开山斧', skillName: '霸王斧',
     attack: { kind: 'targeted', range: 60, dmgMul: 1.0, dmgType: 'phys' },
-    skill: { kind: 'targeted', range: 60, dmgMul: 1.6, dmgType: 'phys', stun: 2 },
+    // 昏迷 2 秒。官方原文「令目标进入昏迷状态（无法行动及回避攻击）」，
+    // 秒数是 demo 自创——官方给了 CD（18 秒）但没给昏迷时长
+    skill: {
+      kind: 'targeted', range: 60, dmgMul: 1.6, dmgType: 'phys',
+      applies: [{ id: 'hunmi', duration: 2 }],
+    },
     manual: 'mj_bawangfu',
     tint: 0xd9772f,
   },
@@ -113,7 +128,14 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     id: 'yinyangshi', name: '阴阳士',
     speed: 200, skillCd: 7,
     attackName: '炽炎袭', skillName: '狂炎涌',
-    attack: { kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12, dmgMul: 1.0, dmgType: 'magic', maxRange: 224 },
+    // 官方给炽炎袭带了追魂 DoT（「令目标进入追魂状态，每 3 秒生命值降低 20 点」），
+    // demo 一直没实现，这一轮补上。20 ÷ STATUS_SCALE = 5。
+    // duration 官方未公布，9 秒（3 跳）是 demo 自创
+    attack: {
+      kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12,
+      dmgMul: 1.0, dmgType: 'magic', maxRange: 224,
+      applies: [{ id: 'zhuihun', duration: 9, mag: scaleOfficial(20) }],
+    },
     skill: { kind: 'ground_aoe', castTime: 0.6, range: 224, radius: 80, dmgMul: 2.2, dmgType: 'magic' },
     manual: 'mj_kuangyanyong',
     tint: 0xb45cf2,
@@ -134,10 +156,14 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     // 两个数是 demo 自己定的，原因写在这儿：
     //   range 208 —— 官方**没公布**真元入体的距离，借同为低级治疗的
     //                回春术那一档（回复距离 260 × 0.8）
-    //   amount 18 —— 官方的 70 是按原作几千点血量的尺度定的，
+    //   mag 18    —— 官方的 70 是按原作几千点血量的尺度定的，
     //                demo 的角色只有 90~160 血，直接搬会一跳回满。
-    //                18 × 4 跳 = 72，与原来那个瞬回 60 大致等价
-    skill: { kind: 'ally_regen', range: 208, interval: 3, amount: 18, duration: 12 },
+    //                18 × 4 跳 = 72，与原来那个瞬回 60 大致等价。
+    //                **STATUS_SCALE = 4 就是从这一条反解出来的**：70÷4=17.5→18
+    skill: {
+      kind: 'ally_buff', range: 208,
+      applies: [{ id: 'zaisheng', duration: 12, mag: 18 }],
+    },
     manual: 'mj_zhenyuanruti',
     tint: 0x3fd6a8,
   },
@@ -153,7 +179,12 @@ export const CLASSES: Record<ClassId, ClassConfig> = {
     // 铃鸣：官方 1 级技能，距离 240，单体。法铃音波，做成追踪弹道
     attack: { kind: 'projectile', proj: 'lingming', speed: 400, radius: 11, dmgMul: 1.0, dmgType: 'magic', maxRange: 192 },
     // 灵脉结络：官方 5 级技能，距离 260，「前方多目标 + 降低移动速度」
-    skill: { kind: 'line_aoe', range: 208, width: 76, dmgMul: 1.5, dmgType: 'magic', slow: 2 },
+    // 官方只写「降低移动速度」，没给幅度也没给时长，
+    // 所以 mag 0.5（−50 档）与 duration 2 都是 demo 自创
+    skill: {
+      kind: 'line_aoe', range: 208, width: 76, dmgMul: 1.5, dmgType: 'magic',
+      applies: [{ id: 'jiansu', duration: 2, mag: 0.5 }],
+    },
     manual: 'mj_lingmaijieluo',
     // 官方技能诗里唤灵的主色是金：「流金四海焕辉光」「百阳乾照生激电」
     tint: 0xf0c94b,

@@ -1,10 +1,13 @@
 import {
   CELL, KNOCKBACK_FRICTION, MOB_R, PATROL_OMEGA, PATROL_RADIUS,
-  PLAYER_R, SLOW_FACTOR, WAYPOINT_EPS,
+  PLAYER_R, WAYPOINT_EPS,
 } from './constants'
 import { clampToWalkable, pathTo, type MapDef } from './map'
 import { inRange } from './combat'
 import { MOBS } from './mobs'
+import {
+  actionBlockedOf, cloneStatuses, moveMulOf, tickStatuses, type StatusId,
+} from './status'
 import type {
   Command, MobState, PlayerState, ProjectileState, SimAction, Waypoint,
 } from './types'
@@ -93,7 +96,7 @@ function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
 function advance(p: PlayerState, ctx: StepCtx): void {
   const x0 = p.x
   const y0 = p.y
-  let budget = ctx.speed * (p.slow > 0 ? SLOW_FACTOR : 1) * ctx.dt
+  let budget = ctx.speed * moveMulOf(p.statuses) * ctx.dt
 
   while (budget > 0 && p.path.length > 0) {
     const wp = p.path[0]
@@ -136,8 +139,9 @@ export function stepPlayer(
 
   p.attackCd = tickDown(p.attackCd, ctx.dt)
   p.skillCd = tickDown(p.skillCd, ctx.dt)
-  p.stun = tickDown(p.stun, ctx.dt)
-  p.slow = tickDown(p.slow, ctx.dt)
+  for (const t of tickStatuses(p.statuses, ctx.dt)) {
+    actions.push({ type: 'statusTick', id: t.id, effect: t.effect, amount: t.amount })
+  }
 
   if (p.dead) {
     p.respawn = tickDown(p.respawn, ctx.dt)
@@ -151,6 +155,8 @@ export function stepPlayer(
       // 复活：回中心村满血。不掉经验、不掉五铢、不掉背包（spec 第 8 节）
       p.dead = false
       p.hp = p.maxHp
+      // 清空状态：带着中毒站起来会立刻又被毒一次，复活等于没复活
+      p.statuses.length = 0
       p.x = ctx.map.spawnX
       p.y = ctx.map.spawnY
       p.anim = 'idle'
@@ -174,7 +180,7 @@ export function stepPlayer(
     return actions
   }
 
-  const canAct = p.stun === 0
+  const canAct = !actionBlockedOf(p.statuses)
   if (cmd && canAct) actions.push(...applyCommand(p, cmd, ctx))
 
   // 追击：目标超出射程就朝它走。目标挪出一格才重算路径——
@@ -230,13 +236,18 @@ export function clonePlayer(p: PlayerState): PlayerState {
   return {
     ...p,
     inventory: p.inventory.map((s) => ({ ...s })),
+    // statuses 同理：重放会 tick 它、可能 splice 掉到期项
+    statuses: cloneStatuses(p.statuses),
     path: p.path.map((w) => ({ ...w })),
     moveTarget: p.moveTarget ? { ...p.moveTarget } : null,
     castTarget: p.castTarget ? { ...p.castTarget } : null,
   }
 }
 
-export type MobAction = { type: 'attack' }
+export type MobAction =
+  | { type: 'attack' }
+  /** 怪身上的 DoT 跳。和玩家那边同一个套路：sim 吐动作、服务端结算 */
+  | { type: 'statusTick'; id: StatusId; effect: 'dot' | 'regen'; amount: number }
 
 /**
  * 怪物一个模拟子步。极简 AI：
@@ -253,8 +264,10 @@ export function stepMob(
   const cfg = MOBS[m.type]
 
   m.attackCd = tickDown(m.attackCd, dt)
-  m.stun = tickDown(m.stun, dt)
-  m.slow = tickDown(m.slow, dt)
+  m.hitstop = tickDown(m.hitstop, dt)
+  for (const t of tickStatuses(m.statuses, dt)) {
+    actions.push({ type: 'statusTick', id: t.id, effect: t.effect, amount: t.amount })
+  }
 
   if (m.dead) {
     m.respawn = tickDown(m.respawn, dt)
@@ -264,6 +277,8 @@ export function stepMob(
     if (m.respawn === 0) {
       m.dead = false
       m.hp = m.maxHp
+      m.statuses.length = 0
+      m.hitstop = 0
       m.patrolPhase = 0
       // 相位 0 在圆心正右方，与 newMob 的初始位置一致
       m.x = m.spawnX + PATROL_RADIUS
@@ -275,9 +290,11 @@ export function stepMob(
     return actions
   }
 
-  const slowK = m.slow > 0 ? SLOW_FACTOR : 1
+  const slowK = moveMulOf(m.statuses)
 
-  if (m.stun > 0) {
+  // 击退硬直与昏迷共用这一段：昏迷时 vx/vy 本来是 0，
+  // 走这里的效果正好是「站着不动、也不出手」，与官方「无法行动」一致
+  if (m.hitstop > 0 || actionBlockedOf(m.statuses)) {
     // 硬直期间 AI 不接管速度：击退是靠 vx/vy 推的，衰减而不清零
     m.x += m.vx * dt
     m.y += m.vy * dt

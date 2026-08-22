@@ -58,8 +58,13 @@ export const PLAYER_RESPAWN_S = 3
 export const JINCHUANGYAO_HEAL = 100
 // 升级的属性提升不在这里了：改成 shared/attrs.ts 的 ATTRS_GROWTH 成长模板
 // （主属性 +3、体质 +4，体质 ×5 正好是原来那个 LEVELUP_HP_GAIN = 20）
-export const SLOW_FACTOR = 0.5
-/** 被击退时的硬直时长；这段时间里 AI 不接管速度，否则击退会被立刻抹掉 */
+// SLOW_FACTOR 删掉了：减速幅度改由状态实例的 mag 带（shared/status.ts）。
+// 它原来把幅度写死成布尔（`p.slow > 0 ? SLOW_FACTOR : 1`），
+// 官方的缚足 −50、千符炼心 −75 两个档位表达不出来。
+/**
+ * 被击退时的硬直时长；这段时间里 AI 不接管速度，否则击退会被立刻抹掉。
+ * 喂的是 MobState.hitstop，**不是状态** —— 理由见 types.ts 上 hitstop 的说明。
+ */
 export const KNOCKBACK_STUN_S = 0.25
 /** 硬直期间水平速度的每子步衰减系数 */
 export const KNOCKBACK_FRICTION = 0.88

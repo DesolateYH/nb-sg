@@ -2,13 +2,15 @@ import { describe, it, expect } from 'vitest'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { newMob } from '../server/spawner'
 import {
-  resolvePlayerAction, stepFields, stepProjectiles, stepRegens,
+  applyMobStatusTick, applyPlayerStatusTick, resolveMobAttack,
+  resolvePlayerAction, stepFields, stepProjectiles,
 } from '../server/combatResolve'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import { CLASSES, CLASS_IDS, attackRangeOf, damageOf, maxHpFor, powerFor } from '../shared/classes'
 import { stepMob } from '../shared/sim'
+import { STATUSES, tickStatuses } from '../shared/status'
 import { MOB_R, PLAYER_R, SIM_DT, TICK_DT } from '../shared/constants'
-import type { ClassId } from '../shared/types'
+import type { ClassId, PlayerState } from '../shared/types'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -77,7 +79,10 @@ describe('剑侍 剑荡八荒（self_aoe）', () => {
     p.y = m.y
     const x0 = m.x
     resolvePlayerAction(room, p, 'skill')
-    expect(m.stun).toBeGreaterThan(0) // 硬直是击退能生效的前提
+    // 硬直是击退能生效的前提。它走 hitstop 而不是状态 ——
+    // 物理表现不该在怪头上闪一个「昏」字图标
+    expect(m.hitstop).toBeGreaterThan(0)
+    expect(m.statuses).toEqual([])
 
     // 让怪自己跑几个子步：AI 不能在硬直期间接管速度
     for (let i = 0; i < 6; i++) stepMob(m, SIM_DT, room.map, { x: p.x, y: p.y })
@@ -175,8 +180,8 @@ describe('仙术士 水瀑（projectile）', () => {
     expect(pr.kind).toBe('shuipu')
     for (let i = 0; i < 40 && room.projectiles.size > 0; i++) stepProjectiles(room)
     expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
-    // 官方没给水瀑挂减速
-    expect(m.slow).toBe(0)
+    // 官方没给水瀑挂任何异常
+    expect(m.statuses).toEqual([])
   })
 })
 
@@ -218,9 +223,26 @@ describe('阴阳士 狂炎涌（ground_aoe）', () => {
   })
 })
 
-describe('仙术士 真元入体（ally_regen）', () => {
+describe('仙术士 真元入体（ally_buff + 再生状态）', () => {
   const spec = CLASSES.xianshushi.skill
-  if (spec.kind !== 'ally_regen') throw new Error('应为 ally_regen')
+  if (spec.kind !== 'ally_buff') throw new Error('应为 ally_buff')
+  const buff = spec.applies[0]
+  const interval = STATUSES.zaisheng.interval!
+
+  /**
+   * 推进一个人的再生：tick 状态、把跳交给服务端结算。
+   * 这就是 runTick 里 applyInputs 那条路的最小复现——
+   * 原来这块是 stepRegens 一个函数包办的，现在拆成
+   * 「sim 吐 statusTick、服务端结算」两步（和普攻同一条分工）。
+   */
+  function pumpRegen(room: Room, p: PlayerState, seconds: number): void {
+    const steps = Math.round(seconds / SIM_DT)
+    for (let i = 0; i < steps; i++) {
+      for (const t of tickStatuses(p.statuses, SIM_DT)) {
+        applyPlayerStatusTick(room, p, t)
+      }
+    }
+  }
 
   /** 建一个只有治疗者与一个队友的房间，避免怪来打断计数 */
   function healRoom(healerHp: number, allyHp: number, allyOffset: number) {
@@ -244,9 +266,8 @@ describe('仙术士 真元入体（ally_regen）', () => {
   it('只给一个目标挂再生，不是群体', () => {
     const { room, healer, ally } = healRoom(40, 30, 60)
     resolvePlayerAction(room, healer, 'skill')
-    expect(room.regens.size).toBe(1)
-    expect(room.regens.has(healer.id)).toBe(true)
-    expect(room.regens.has(ally.id)).toBe(false)
+    expect(healer.statuses.map((s) => s.id)).toEqual(['zaisheng'])
+    expect(ally.statuses).toEqual([])
   })
 
   it('不是瞬间回血：放完的那一刻血量没变', () => {
@@ -258,25 +279,25 @@ describe('仙术士 真元入体（ally_regen）', () => {
   it('每 interval 秒回一跳，并发一条 heal 事件', () => {
     const { room, healer } = healRoom(40, 30, 60)
     resolvePlayerAction(room, healer, 'skill')
-    // 刚好跑满一个间隔
-    for (let i = 0; i < Math.ceil(spec.interval / TICK_DT); i++) stepRegens(room)
-    expect(healer.hp).toBe(40 + spec.amount)
+    pumpRegen(room, healer, interval)
+    expect(healer.hp).toBe(40 + buff.mag!)
     expect(room.events.filter((e) => e.type === 'heal')).toHaveLength(1)
   })
 
-  it('持续时间内跳完该跳的次数就停', () => {
+  it('持续时间内跳完该跳的次数就停 —— 最后一跳不能被浮点余量吃掉', () => {
     const { room, healer } = healRoom(20, 30, 60)
     resolvePlayerAction(room, healer, 'skill')
-    for (let i = 0; i < Math.ceil(spec.duration / TICK_DT) + 4; i++) stepRegens(room)
-    expect(room.regens.size).toBe(0)
-    const pulses = Math.floor(spec.duration / spec.interval)
-    expect(healer.hp).toBe(Math.min(healer.maxHp, 20 + spec.amount * pulses))
+    pumpRegen(room, healer, buff.duration)
+    expect(healer.statuses).toEqual([])
+    const pulses = Math.floor(buff.duration / interval)
+    expect(pulses).toBe(4)
+    expect(healer.hp).toBe(Math.min(healer.maxHp, 20 + buff.mag! * pulses))
   })
 
   it('回复不会超过上限', () => {
     const { room, healer } = healRoom(healerMax('xianshushi') - 2, 30, 60)
     resolvePlayerAction(room, healer, 'skill')
-    for (let i = 0; i < Math.ceil(spec.duration / TICK_DT) + 4; i++) stepRegens(room)
+    pumpRegen(room, healer, buff.duration)
     expect(healer.hp).toBe(healer.maxHp)
   })
 
@@ -285,15 +306,25 @@ describe('仙术士 真元入体（ally_regen）', () => {
     // 把治疗者自己挪成满血，让最近的候选只剩远处那个队友
     healer.hp = healer.maxHp
     resolvePlayerAction(room, healer, 'skill')
-    expect(room.regens.has(ally.id)).toBe(false)
+    expect(ally.statuses).toEqual([])
   })
 
-  it('目标死了就清掉再生', () => {
+  it('目标死了就不再回血', () => {
     const { room, healer } = healRoom(40, 30, 60)
     resolvePlayerAction(room, healer, 'skill')
     healer.dead = true
-    stepRegens(room)
-    expect(room.regens.size).toBe(0)
+    const hp0 = healer.hp
+    pumpRegen(room, healer, buff.duration)
+    expect(healer.hp).toBe(hp0)
+  })
+
+  it('重复施放是刷新而不是叠加', () => {
+    const { room, healer } = healRoom(40, 30, 60)
+    resolvePlayerAction(room, healer, 'skill')
+    pumpRegen(room, healer, interval)
+    resolvePlayerAction(room, healer, 'skill')
+    expect(healer.statuses.filter((s) => s.id === 'zaisheng')).toHaveLength(1)
+    expect(healer.statuses[0].remain).toBe(buff.duration)
   })
 })
 
@@ -303,7 +334,7 @@ describe('豪杰 霸王斧（targeted + 昏迷）', () => {
     p.x = m.x - 30
     p.y = m.y
     resolvePlayerAction(room, p, 'skill')
-    expect(m.stun).toBe(2)
+    expect(m.statuses).toEqual([{ id: 'hunmi', remain: 2, mag: 0, acc: 0 }])
   })
 })
 
@@ -328,7 +359,10 @@ describe('唤灵 灵脉结络（line_aoe）', () => {
     // 方向朝怪（正东）
     resolvePlayerAction(room, p, 'skill', m.x, m.y)
     expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
-    expect(m.slow).toBe(spec.slow)
+    // 减速的幅度现在真的生效（原来 slow 是布尔的，幅度被 SLOW_FACTOR 吃掉）
+    const slow = m.statuses.find((s) => s.id === 'jiansu')
+    expect(slow?.mag).toBe(spec.applies![0].mag)
+    expect(slow?.remain).toBe(spec.applies![0].duration)
   })
 
   it('方向反了就打不到 —— 线形技能要瞄', () => {
@@ -470,3 +504,90 @@ describe('游侠 箭阵（arrow_field）', () => {
 function healerMax(cls: ClassId): number {
   return maxHpFor(cls, 1)
 }
+
+describe('怪给玩家上状态', () => {
+  /** 一个只有一名玩家与一只指定怪的房间，怪贴在玩家身上 */
+  function biteRoom(type: 'zhuyeqing' | 'xiaomihou') {
+    const room = new Room()
+    const p = newPlayer('p1', '甲', 'jianshi', room.map)
+    room.addPlayer(p, ctx('p1'))
+    const sp = MOB_SPAWNS.find((s) => s.type === type)!
+    const m = newMob(sp)
+    m.x = p.x + 10
+    m.y = p.y
+    room.mobs.set(m.id, m)
+    return { room, p, m }
+  }
+
+  it('竹叶青咬中玩家会上中毒', () => {
+    const { room, p, m } = biteRoom('zhuyeqing')
+    resolveMobAttack(room, m)
+    expect(p.statuses.map((s) => s.id)).toEqual(['zhongdu'])
+  })
+
+  it('小猕猴不上毒 —— 只有蛇有毒', () => {
+    const { room, p, m } = biteRoom('xiaomihou')
+    resolveMobAttack(room, m)
+    expect(p.statuses).toEqual([])
+    // 但伤害照常
+    expect(p.hp).toBeLessThan(p.maxHp)
+  })
+
+  it('中毒的数值是 demo 自创的 3 / 6', () => {
+    // 怪物数值官方缺（考据文档 §5 第 2 条），这三个数补上考据后要重新校准
+    expect(MOBS.zhuyeqing.applies).toEqual([{ id: 'zhongdu', duration: 6, mag: 3 }])
+  })
+
+  it('连续咬是刷新而不是叠加', () => {
+    const { room, p, m } = biteRoom('zhuyeqing')
+    resolveMobAttack(room, m)
+    tickStatuses(p.statuses, 1)
+    resolveMobAttack(room, m)
+    expect(p.statuses).toHaveLength(1)
+    expect(p.statuses[0].remain).toBe(6)
+  })
+})
+
+describe('状态跳的结算', () => {
+  it('dot 扣血并发 damage 事件', () => {
+    const { room, p } = setup('jianshi')
+    const hp0 = p.hp
+    applyPlayerStatusTick(room, p, { id: 'zhongdu', effect: 'dot', amount: 3 })
+    expect(p.hp).toBe(hp0 - 3)
+    expect(room.events.some((e) => e.type === 'damage' && e.targetId === p.id)).toBe(true)
+  })
+
+  it('regen 回血且不超过上限', () => {
+    const { room, p } = setup('jianshi')
+    p.hp = p.maxHp - 5
+    applyPlayerStatusTick(room, p, { id: 'zaisheng', effect: 'regen', amount: 18 })
+    expect(p.hp).toBe(p.maxHp)
+  })
+
+  it('dot 能把玩家打死 —— 中毒致死走的是同一条 hurtPlayer', () => {
+    const { room, p } = setup('jianshi')
+    p.hp = 2
+    applyPlayerStatusTick(room, p, { id: 'zhongdu', effect: 'dot', amount: 3 })
+    expect(p.hp).toBe(0)
+    expect(p.dead).toBe(true)
+  })
+
+  it('炽炎袭命中后怪身上有追魂，之后不出手血也会掉', () => {
+    const { room, p, m } = setup('yinyangshi')
+    p.x = m.x - 120
+    p.y = m.y
+    resolvePlayerAction(room, p, 'attack')
+    for (let i = 0; i < 40 && room.projectiles.size > 0; i++) stepProjectiles(room)
+    const zhuihun = m.statuses.find((s) => s.id === 'zhuihun')
+    expect(zhuihun?.mag).toBe(5)   // 官方 20 ÷ K
+
+    // 不再出手，只推进状态：血必须继续掉
+    const hp0 = m.hp
+    for (let i = 0; i < Math.round(3 / SIM_DT); i++) {
+      for (const t of tickStatuses(m.statuses, SIM_DT)) {
+        applyMobStatusTick(room, m, t)
+      }
+    }
+    expect(m.hp).toBe(hp0 - 5)
+  })
+})

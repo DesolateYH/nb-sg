@@ -371,7 +371,7 @@ function arrowFieldFx(
  */
 function allyRegenFx(
   scene: Phaser.Scene, fx: CastFx,
-  spec: Extract<AttackSpec, { kind: 'ally_regen' }>,
+  spec: Extract<AttackSpec, { kind: 'ally_buff' }>,
 ): void {
   const green = 0x7bf5a8
   const ring = worldRing(scene, fx.x, fx.y, spec.range, 2, green)
@@ -518,7 +518,7 @@ export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
     case 'self_aoe': selfAoeFx(scene, fx, spec, cfg.tint); break
     case 'ground_aoe': groundAoeFx(scene, fx, spec); break
     case 'ally_area': allyAreaFx(scene, fx, spec); break
-    case 'ally_regen': allyRegenFx(scene, fx, spec); break
+    case 'ally_buff': allyRegenFx(scene, fx, spec); break
     case 'projectile': projectileFx(scene, fx, spec); break
     case 'line_aoe': lineAoeFx(scene, fx, spec, cfg.tint); break
     case 'arrow_field': arrowFieldFx(scene, fx, spec, cfg.tint); break

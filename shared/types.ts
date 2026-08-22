@@ -1,3 +1,5 @@
+import type { StatusApply, StatusId, StatusInstance } from './status'
+
 /**
  * 官方共 6 个基础职业：剑侍、豪杰、阴阳士、仙术士、游侠、唤灵
  * （见 docs/superpowers/reference/qq-sanguo-official-data.md 第 1 节）。
@@ -74,6 +76,12 @@ export type SimAction =
   | { type: 'attack' }
   | { type: 'skill'; tx?: number; ty?: number }
   | { type: 'castDone'; tx?: number; ty?: number }
+  /**
+   * DoT / 再生的一跳。沿用「sim 吐动作、服务端结算」这条既有分工，
+   * 不给 stepPlayer 加返回值或出参。
+   * 客户端重放时会产生一堆这个，一律丢弃——HP 只走快照。
+   */
+  | { type: 'statusTick'; id: StatusId; effect: 'dot' | 'regen'; amount: number }
 
 export interface PlayerState {
   id: string
@@ -108,12 +116,17 @@ export interface PlayerState {
   /** 以下均为秒，由 dt 递减 */
   attackCd: number
   skillCd: number
-  stun: number
-  slow: number
   castRemain: number
   respawn: number
   dead: boolean
   anim: AnimName
+  /**
+   * 身上的状态（异常）。移速与可行动一律从这里现算，见 shared/status.ts。
+   * 原来是 stun / slow 两个裸秒数字段，幅度表达不出来——slow 被写死成布尔
+   * （`p.slow > 0 ? SLOW_FACTOR : 1`），官方的缚足 −50、千符炼心 −75
+   * 两个档位没有区分度。
+   */
+  statuses: StatusInstance[]
 }
 
 export interface MobState {
@@ -128,11 +141,18 @@ export interface MobState {
   hp: number
   maxHp: number
   attackCd: number
-  stun: number
-  slow: number
   respawn: number
   dead: boolean
   anim: AnimName
+  statuses: StatusInstance[]
+  /**
+   * 击退硬直窗口（秒）。**这不是状态**：它是物理表现——不让 AI 接管速度，
+   * 让击退的 vx/vy 自己衰减完。只有 KNOCKBACK_STUN_S = 0.25 秒，
+   * 做成状态会让每次剑荡八荒都在怪头上闪一个「昏」字图标，
+   * 而昏迷是有官方语义的状态（「无法行动及回避攻击」）。所以两者分开。
+   * **不进协议**——客户端不预测怪，用不上它。
+   */
+  hitstop: number
   /** 巡逻圆的圆心 */
   spawnX: number
   spawnY: number
@@ -180,7 +200,8 @@ export interface ProjectileState {
   vy: number
   radius: number
   damage: number
-  slowSec: number
+  /** 命中时挂的状态。从 spec.applies 复制一份带走，飞行途中不变 */
+  applies: StatusApply[]
   traveled: number
   maxRange: number
 }
