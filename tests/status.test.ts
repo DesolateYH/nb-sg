@@ -42,9 +42,10 @@ describe('状态目录', () => {
     }
   })
 
-  it('再生是唯一有益的状态', () => {
+  it('有益状态只有再生与疾影', () => {
     const benign = Object.entries(STATUSES).filter(([, d]) => !d.harmful).map(([k]) => k)
-    expect(benign).toEqual(['zaisheng'])
+    // 第 2 轮加了疾影（移速加成），所以有益状态变成两个
+    expect(benign).toEqual(['zaisheng', 'jiying'])
   })
 })
 
@@ -52,7 +53,7 @@ describe('applyStatus', () => {
   it('首次施加进列表', () => {
     const list: StatusInstance[] = []
     applyStatus(list, 'hunmi', 2)
-    expect(list).toEqual([{ id: 'hunmi', remain: 2, mag: 0, acc: 0 }])
+    expect(list).toEqual([{ id: 'hunmi', remain: 2, mag: 0, acc: 0, stacks: 1 }])
   })
 
   it('同名重复施加是刷新，不新增实例', () => {
@@ -137,8 +138,8 @@ describe('派生函数', () => {
 
   it('两个减速取最强而不是相乘 —— 相乘会很快叠到动不了', () => {
     const list: StatusInstance[] = [
-      { id: 'jiansu', remain: 2, mag: 0.5, acc: 0 },
-      { id: 'jiansu', remain: 2, mag: 0.25, acc: 0 },
+      { id: 'jiansu', remain: 2, mag: 0.5, acc: 0, stacks: 1 },
+      { id: 'jiansu', remain: 2, mag: 0.25, acc: 0, stacks: 1 },
     ]
     expect(moveMulOf(list)).toBe(0.25)
   })
@@ -171,5 +172,115 @@ describe('cloneStatuses', () => {
     const copy = cloneStatuses(list)
     copy[0].remain = 1
     expect(list[0].remain).toBe(9)
+  })
+})
+
+describe('新增的六个状态', () => {
+  it('摄魂 / 致死 / 追魂风箭是 DoT，缚足 / 疾影改移速，眩晕封动作', () => {
+    expect(STATUSES.shehun.effect).toBe('dot')
+    expect(STATUSES.zhisi.effect).toBe('dot')
+    expect(STATUSES.zhuihunfengjian.effect).toBe('dot')
+    expect(STATUSES.fuzu.effect).toBe('moveMul')
+    expect(STATUSES.jiying.effect).toBe('moveMul')
+    expect(STATUSES.xuanyun.effect).toBe('actionBlock')
+  })
+
+  it('疾影是唯一有益的移速状态，其余新状态都有害', () => {
+    expect(STATUSES.jiying.harmful).toBe(false)
+    for (const id of ['shehun', 'zhisi', 'zhuihunfengjian', 'fuzu', 'xuanyun'] as const) {
+      expect(STATUSES[id].harmful, id).toBe(true)
+    }
+  })
+
+  it('致死的每跳量 = 官方 50 ÷ K', () => {
+    expect(scaleOfficial(50)).toBe(13)
+  })
+
+  it('只有追魂风箭能叠层，上限 10（官方明写）', () => {
+    expect(STATUSES.zhuihunfengjian.maxStacks).toBe(10)
+    for (const [id, def] of Object.entries(STATUSES)) {
+      if (id === 'zhuihunfengjian') continue
+      expect(def.maxStacks ?? 1, id).toBe(1)
+    }
+  })
+
+  it('眩晕与昏迷是两个 id，因为官方是两个词 —— 图标上显示的是那个名字', () => {
+    expect(STATUSES.xuanyun.name).toBe('眩晕')
+    expect(STATUSES.hunmi.name).toBe('昏迷')
+    expect(STATUSES.xuanyun.glyph).not.toBe(STATUSES.hunmi.glyph)
+  })
+
+  it('缚足与减速也是两个 id，同一个判据', () => {
+    expect(STATUSES.fuzu.name).toBe('缚足')
+    expect(STATUSES.jiansu.name).toBe('减速')
+  })
+})
+
+describe('叠层', () => {
+  it('首次施加是 1 层', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihunfengjian', 12, 5)
+    expect(list[0].stacks).toBe(1)
+  })
+
+  it('重复命中涨层，涨到上限就不再涨', () => {
+    const list: StatusInstance[] = []
+    for (let i = 0; i < 15; i++) applyStatus(list, 'zhuihunfengjian', 12, 5)
+    expect(list).toHaveLength(1)
+    expect(list[0].stacks).toBe(10)
+  })
+
+  it('不能叠层的状态重复命中仍然是 1 层', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhongdu', 6, 3)
+    applyStatus(list, 'zhongdu', 6, 3)
+    expect(list[0].stacks).toBe(1)
+  })
+
+  it('DoT 每跳 = mag × stacks', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihunfengjian', 12, 5)
+    applyStatus(list, 'zhuihunfengjian', 12, 5)
+    applyStatus(list, 'zhuihunfengjian', 12, 5)
+    expect(list[0].stacks).toBe(3)
+    const ticks = tickStatuses(list, 3)
+    expect(ticks).toHaveLength(1)
+    expect(ticks[0].amount).toBe(15)
+  })
+
+  it('到期整条移除，不逐层衰减 —— 官方没写逐层掉，简单规则优先', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihunfengjian', 3, 5)
+    applyStatus(list, 'zhuihunfengjian', 3, 5)
+    tickStatuses(list, 3)
+    expect(list).toHaveLength(0)
+  })
+})
+
+describe('moveMulOf 的减速与加成', () => {
+  it('两个减速取更狠的那个', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'jiansu', 5, 0.5)
+    applyStatus(list, 'fuzu', 5, 0.25)
+    expect(moveMulOf(list)).toBe(0.25)
+  })
+
+  it('两个加成取更强的那个 —— 原来取最小值，这是第 1 轮的缺陷', () => {
+    const list: StatusInstance[] = [
+      { id: 'jiying', remain: 5, mag: 1.15, acc: 0, stacks: 1 },
+      { id: 'jiying', remain: 5, mag: 1.4, acc: 0, stacks: 1 },
+    ]
+    expect(moveMulOf(list)).toBe(1.4)
+  })
+
+  it('一慢一快相乘', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'fuzu', 5, 0.5)
+    applyStatus(list, 'jiying', 5, 1.2)
+    expect(moveMulOf(list)).toBeCloseTo(0.6, 6)
+  })
+
+  it('什么都没有还是 1', () => {
+    expect(moveMulOf([])).toBe(1)
   })
 })

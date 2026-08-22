@@ -334,7 +334,7 @@ describe('豪杰 霸王斧（targeted + 昏迷）', () => {
     p.x = m.x - 30
     p.y = m.y
     resolvePlayerAction(room, p, 'skill')
-    expect(m.statuses).toEqual([{ id: 'hunmi', remain: 2, mag: 0, acc: 0 }])
+    expect(m.statuses).toEqual([{ id: 'hunmi', remain: 2, mag: 0, acc: 0, stacks: 1 }])
   })
 })
 

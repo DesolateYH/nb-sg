@@ -168,7 +168,7 @@ function mobNet(m: MobState): MobNet {
 
 /** remain 保留两位小数就够画倒计时；acc 不发（见 shared/status.ts） */
 function statusNet(s: StatusInstance): StatusNet {
-  return { id: s.id, remain: Math.round(s.remain * 100) / 100, mag: s.mag }
+  return { id: s.id, remain: Math.round(s.remain * 100) / 100, mag: s.mag, stacks: s.stacks }
 }
 
 function fieldNet(f: FieldState): FieldNet {

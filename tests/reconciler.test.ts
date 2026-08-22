@@ -40,7 +40,7 @@ function toNet(p: PlayerState): PlayerNet {
     x: p.x, y: p.y, vx: p.vx, vy: p.vy, facing: p.facing,
     hp: p.hp, maxHp: p.maxHp, level: p.level,
     anim: p.anim, dead: p.dead, respawn: p.respawn,
-    statuses: p.statuses.map((s) => ({ id: s.id, remain: s.remain, mag: s.mag })),
+    statuses: p.statuses.map((s) => ({ id: s.id, remain: s.remain, mag: s.mag, stacks: s.stacks })),
   }
 }
 
@@ -226,10 +226,10 @@ describe('状态的和解', () => {
     // 本地先自己挂一个假的，验证覆盖是「整体替换」而不是合并
     applyStatus(r.local.statuses, 'hunmi', 5)
     const net = toNet(p)
-    net.statuses = [{ id: 'zhongdu', remain: 4.5, mag: 3 }]
+    net.statuses = [{ id: 'zhongdu', remain: 4.5, mag: 3, stacks: 1 }]
     r.reconcile(net, toSelf(p), 0, MAP, null)
     expect(r.local.statuses).toEqual([
-      { id: 'zhongdu', remain: 4.5, mag: 3, acc: 0 },
+      { id: 'zhongdu', remain: 4.5, mag: 3, acc: 0, stacks: 1 },
     ])
   })
 
@@ -238,7 +238,7 @@ describe('状态的和解', () => {
     const p = mkPlayer()
     r.init(p)
     const net = toNet(p)
-    net.statuses = [{ id: 'jiansu', remain: 2, mag: 0.5 }]
+    net.statuses = [{ id: 'jiansu', remain: 2, mag: 0.5, stacks: 1 }]
     r.reconcile(net, toSelf(p), 0, MAP, null)
     const before = r.local.statuses[0].remain
     r.predict(mkInput(1), MAP, null)
