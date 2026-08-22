@@ -26,6 +26,9 @@ import {
   drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel, makeShadow,
 } from '../render/Sprites'
 import { stackLabels } from '../render/labels'
+import {
+  destroyStatusIcons, drawStatusIcons, iconRow, makeStatusTexts,
+} from '../render/statusIcons'
 import { depthOf, screenY, Y_SCALE } from '../render/project'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
@@ -60,6 +63,9 @@ interface RemoteView {
   detail: Phaser.GameObjects.Graphics
   label: Phaser.GameObjects.Text
   bar: Phaser.GameObjects.Graphics
+  /** 状态图标：一块 Graphics 画底衬与收缩条，一组复用的 Text 画那个字 */
+  statusG: Phaser.GameObjects.Graphics
+  statusTexts: Phaser.GameObjects.Text[]
   /** 受击闪白后要还原成什么色（怪用）；玩家的闪白走 flashUntil */
   tint: number
   /** 受击闪白结束的时间戳，单位与 scene.time.now 一致 */
@@ -131,6 +137,8 @@ export class GameScene extends Phaser.Scene {
   private myDetail!: Phaser.GameObjects.Graphics
   private myLabel!: Phaser.GameObjects.Text
   private myBar!: Phaser.GameObjects.Graphics
+  private myStatusG!: Phaser.GameObjects.Graphics
+  private myStatusTexts!: Phaser.GameObjects.Text[]
   private remotes = new Map<string, RemoteView>()
   private mobInterp = new Interpolator<MobNet>()
   private mobViews = new Map<string, RemoteView>()
@@ -176,6 +184,8 @@ export class GameScene extends Phaser.Scene {
     this.myAnim = new ActorAnim(this.myId ?? 'self')
     this.myLabel = makeLabel(this, this.nickname)
     this.myBar = makeHpBar(this, PLAYER_W)
+    this.myStatusG = this.add.graphics()
+    this.myStatusTexts = makeStatusTexts(this)
 
     this.hud = new Hud(this, this.cls, this.nickname)
     this.menu = new Menu(this.keys, (m) => this.conn.send(m))
@@ -355,6 +365,8 @@ export class GameScene extends Phaser.Scene {
         this.mobViews.delete(id)
         v.label.destroy()
         v.bar.destroy()
+        // 状态图标跟着血条一起走：尸体上留着「毒」字很怪
+        destroyStatusIcons(v.statusG, v.statusTexts)
         v.shadow.destroy()
         this.tweens.add({
           targets: v.detail,
@@ -550,6 +562,8 @@ export class GameScene extends Phaser.Scene {
         exp: this.lastSelf.exp, expNext: this.lastSelf.expNext,
         wuzhu: this.lastSelf.wuzhu, hasSkill: this.lastSelf.hasSkill,
         inventory: this.lastSelf.inventory,
+        // 本地那份：remain 每子步都在递减，所以菜单里的秒数是流畅的
+        statuses: p.statuses,
       })
     }
   }
@@ -770,6 +784,14 @@ export class GameScene extends Phaser.Scene {
     this.myLabel.setPosition(x, sy + FIGURE_TOP - 20).setDepth(d + 1)
     this.myBar.setDepth(d + 1)
     drawHpBar(this.myBar, x, sy + FIGURE_TOP - 8, p.hp / p.maxHp)
+    // 状态图标画在血条**上方**。本地用 recon.local.statuses：它每子步都在
+    // 递减 remain，所以倒计时是流畅的（伤害仍然只走快照）
+    this.myStatusG.setDepth(d + 1)
+    for (const t of this.myStatusTexts) t.setDepth(d + 1)
+    drawStatusIcons(
+      this.myStatusG, this.myStatusTexts,
+      x, sy + FIGURE_TOP - 8, iconRow(p.statuses),
+    )
     this.cameras.main.centerOn(x, sy)
   }
 
@@ -786,6 +808,8 @@ export class GameScene extends Phaser.Scene {
           detail: this.add.graphics(),
           label: makeLabel(this, net.nickname),
           bar: makeHpBar(this, PLAYER_W),
+          statusG: this.add.graphics(),
+          statusTexts: makeStatusTexts(this),
           tint: CLASSES[net.cls].tint,
           flashUntil: 0,
           anim: new ActorAnim(net.id),
@@ -806,6 +830,12 @@ export class GameScene extends Phaser.Scene {
       view.label.setPosition(net.x, sy + FIGURE_TOP - 20).setDepth(d + 1)
       view.bar.setDepth(d + 1)
       drawHpBar(view.bar, net.x, sy + FIGURE_TOP - 8, net.hp / net.maxHp)
+      view.statusG.setDepth(d + 1)
+      for (const t of view.statusTexts) t.setDepth(d + 1)
+      drawStatusIcons(
+        view.statusG, view.statusTexts,
+        net.x, sy + FIGURE_TOP - 8, iconRow(net.statuses),
+      )
     }
 
     for (const [id, view] of this.remotes) {
@@ -815,6 +845,7 @@ export class GameScene extends Phaser.Scene {
       view.detail.destroy()
       view.label.destroy()
       view.bar.destroy()
+      destroyStatusIcons(view.statusG, view.statusTexts)
       this.remotes.delete(id)
     }
   }
@@ -834,6 +865,8 @@ export class GameScene extends Phaser.Scene {
           detail: this.add.graphics(),
           label: makeLabel(this, cfg.name),
           bar: makeHpBar(this, cfg.rw),
+          statusG: this.add.graphics(),
+          statusTexts: makeStatusTexts(this),
           tint: cfg.tint,
           flashUntil: 0,
           anim: new ActorAnim(net.id),
@@ -857,6 +890,9 @@ export class GameScene extends Phaser.Scene {
       view.label.setPosition(net.x, top - 4).setDepth(d + 1)
       view.bar.setDepth(d + 1)
       drawHpBar(view.bar, net.x, top, net.hp / net.maxHp)
+      view.statusG.setDepth(d + 1)
+      for (const t of view.statusTexts) t.setDepth(d + 1)
+      drawStatusIcons(view.statusG, view.statusTexts, net.x, top, iconRow(net.statuses))
     }
 
     for (const [id, view] of this.mobViews) {
@@ -866,6 +902,7 @@ export class GameScene extends Phaser.Scene {
       view.detail.destroy()
       view.label.destroy()
       view.bar.destroy()
+      destroyStatusIcons(view.statusG, view.statusTexts)
       this.mobViews.delete(id)
     }
   }

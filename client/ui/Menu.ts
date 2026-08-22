@@ -2,7 +2,8 @@ import { attrsOf, attackCdOf, mainAttrOf, maxHpOf, type Attrs } from '../../shar
 import { CLASSES, attackRangeOf, manualFor } from '../../shared/classes'
 import { INVENTORY_SLOTS } from '../../shared/constants'
 import { ITEMS, itemName } from '../../shared/items'
-import type { ClientMsg } from '../../shared/protocol'
+import type { ClientMsg, StatusNet } from '../../shared/protocol'
+import { STATUSES } from '../../shared/status'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { OFFICIAL_MOVE, describeSpec } from './skillInfo'
@@ -21,6 +22,8 @@ export interface MenuView {
   wuzhu: number
   hasSkill: boolean
   inventory: InventorySlot[]
+  /** 身上的状态（异常）。头顶的图标只有一个字，这里给全名与剩余秒数 */
+  statuses: StatusNet[]
 }
 
 const TABS: MenuTab[] = ['char', 'bag', 'skill']
@@ -30,6 +33,25 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string
   ))
+}
+
+/**
+ * 当前状态列表。名字与效果说明一律取自状态目录，不在这儿写第二份
+ * ——和 skillInfo.ts 的 describeApplies 同一条规矩。
+ */
+function renderStatuses(list: StatusNet[]): string {
+  if (list.length === 0) return `<div class="row"><span class="d">无</span></div>`
+  return list.map((s) => {
+    const def = STATUSES[s.id]
+    let d: string
+    switch (def.effect) {
+      case 'dot': d = `每 ${def.interval} 秒 −${s.mag}`; break
+      case 'regen': d = `每 ${def.interval} 秒 +${s.mag}`; break
+      case 'moveMul': d = `移速 ×${s.mag}`; break
+      case 'actionBlock': d = '无法行动'; break
+    }
+    return row(def.name, `${s.remain.toFixed(1)}s`, d, !def.harmful)
+  }).join('')
 }
 
 function row(k: string, v: string | number, d: string, off = false): string {
@@ -154,6 +176,8 @@ export class Menu {
       + row('智力', a.zhili, zhiliD, main !== 'zhili')
       + row('体质', a.tizhi, `生命上限 ${maxHpOf(a)}`)
       + row('敏捷', a.minjie, `攻速间隔 ${attackCdOf(a)}s`)
+      + `<h3 style="margin-top:14px">当前状态</h3>`
+      + renderStatuses(v.statuses)
       + `<div class="note">移速 ${c.speed}　普攻射程 ${attackRangeOf(v.cls)}`
       + `　—— 这两项来自职业，不由属性驱动<br />`
       + `属性由系统按职业固定分配，不能加点（照官方《人物属性》页的规则）</div>`
