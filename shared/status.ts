@@ -8,7 +8,9 @@
  * 设计与推导见 docs/superpowers/specs/2026-08-22-status-system-design.md。
  */
 
-export type StatusId = 'zhuihun' | 'hunmi' | 'jiansu' | 'zaisheng' | 'zhongdu'
+export type StatusId =
+  | 'zhuihun' | 'hunmi' | 'jiansu' | 'zaisheng' | 'zhongdu'
+  | 'shehun' | 'zhisi' | 'zhuihunfengjian' | 'fuzu' | 'jiying' | 'xuanyun'
 
 export type StatusEffect = 'dot' | 'regen' | 'moveMul' | 'actionBlock'
 
@@ -23,6 +25,11 @@ export interface StatusDef {
   effect: StatusEffect
   /** 仅 dot / regen：几秒一跳 */
   interval?: number
+  /**
+   * 叠层上限，缺省 1（不可叠）。目前只有追魂风箭能叠 ——
+   * 官方明写「最大叠 10 层」，别的官方状态都没给层数上限。
+   */
+  maxStacks?: number
 }
 
 /**
@@ -64,6 +71,34 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   jiansu: { name: '减速', glyph: '慢', color: 0x4f9dff, harmful: true, effect: 'moveMul' },
   // 官方原文「令己方单体处于再生状态，每 3 秒生命值回复 70 点」
   zaisheng: { name: '再生', glyph: '生', color: 0x3fd6a8, harmful: false, effect: 'regen', interval: 3 },
+
+  // ---------- 第 2 轮新增 ----------
+
+  // 官方唤灵「摄魂（持续伤害）」。每跳量官方未公布，取 5（与追魂最弱那档同级），
+  // **demo 自创**
+  shehun: { name: '摄魂', glyph: '摄', color: 0xf0c94b, harmful: true, effect: 'dot', interval: 3 },
+  // 官方阴阳士幻剑离火「致死 −50/3s，**无视防御**」。50 ÷ K = 13。
+  // 「无视防御」当前无从实现 —— 还没有防御系统，没有防御可无视，第 3 轮补
+  zhisi: { name: '致死', glyph: '死', color: 0xd94f4f, harmful: true, effect: 'dot', interval: 3 },
+  // 官方游侠旋风箭「追魂风箭，最大叠 10 层」。每跳量官方未公布，取 5，**demo 自创**
+  zhuihunfengjian: {
+    name: '追魂风箭', glyph: '风', color: 0xcfd8c4, harmful: true,
+    effect: 'dot', interval: 3, maxStacks: 10,
+  },
+  /**
+   * 官方「缚足（移动 −50）」。
+   * **与「减速」是两个不同的官方名字，所以是两个 id** —— 玩家在头顶图标上
+   * 看到的是那个名字，合并会显示错的字。同一个判据见下面的眩晕 vs 昏迷。
+   */
+  fuzu: { name: '缚足', glyph: '缚', color: 0x6a7fd4, harmful: true, effect: 'moveMul' },
+  // 官方仙术士燕行术「疾影（移动 +15）」。原作的「+15」是移动力点数，
+  // demo 用的是移速乘数，没有换算关系，所以幅度是 **demo 自创**。
+  // 这是**第一个 mag > 1 的移速状态** —— moveMulOf 因此要改，见那个函数
+  jiying: { name: '疾影', glyph: '疾', color: 0x7bf5a8, harmful: false, effect: 'moveMul' },
+  // 官方游侠旋箭阵「敌人触碰后眩晕」。机械效果与昏迷完全相同，
+  // 但官方是两个不同的词（昏迷来自豪杰斧类招式，眩晕来自游侠旋箭阵与
+  // 唤灵灵蝶翩幻梦），判据同缚足 vs 减速
+  xuanyun: { name: '眩晕', glyph: '眩', color: 0xe8a13a, harmful: true, effect: 'actionBlock' },
 }
 
 export interface StatusInstance {
@@ -84,6 +119,12 @@ export interface StatusInstance {
    * 所以客户端实际上永远跳不到（正合意，伤害一律不预测）。
    */
   acc: number
+  /**
+   * 层数。**DoT 每跳 = mag × stacks**。上限见 StatusDef.maxStacks，
+   * 不可叠的状态恒为 1。到期是整条移除，不逐层衰减 ——
+   * 官方没写逐层掉，简单规则优先。
+   */
+  stacks: number
 }
 
 export interface StatusTick {
@@ -129,9 +170,11 @@ export function applyStatus(
   if (cur) {
     cur.mag = mag
     cur.remain = Math.max(cur.remain, duration)
+    // 叠层：涨到上限就不再涨。不可叠的状态 maxStacks 缺省 1，所以恒为 1
+    cur.stacks = Math.min(cur.stacks + 1, STATUSES[id].maxStacks ?? 1)
     return
   }
-  list.push({ id, remain: duration, mag, acc: 0 })
+  list.push({ id, remain: duration, mag, acc: 0, stacks: 1 })
 }
 
 /**
@@ -155,7 +198,12 @@ export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
       inst.acc += dt
       while (inst.acc >= def.interval - EPS) {
         inst.acc -= def.interval
-        ticks.push({ id: inst.id, effect: def.effect as 'dot' | 'regen', amount: inst.mag })
+        ticks.push({
+          id: inst.id,
+          effect: def.effect as 'dot' | 'regen',
+          // 叠层的状态每跳按层数放大（追魂风箭 10 层就是 10 倍）
+          amount: inst.mag * inst.stacks,
+        })
       }
     }
     inst.remain -= dt
@@ -165,17 +213,25 @@ export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
 }
 
 /**
- * 移速乘数。多个减速并存时**取最强而不是相乘**：官方没给合并规则，
- * 这是 demo 的选择——相乘会让两个 −50 叠成 −75、三个叠成 −87.5，
- * 很快就动不了了。取最强是 MOBA 类的通行做法。
+ * 移速乘数 = **最狠的减速 × 最强的加成**。
+ *
+ * 第 1 轮写的是「一律取最小值」，那时候只有减速，够用。加入疾影
+ * （移速**加成**，mag > 1）之后那个写法就错了：两个疾影会取较小的那个，
+ * 而「最强」应该是较大的。这是第 1 轮留下的一个真缺陷。
+ *
+ * 同方向之间取最强而不是相乘：官方没给合并规则，相乘会让两个 −50 叠成 −75、
+ * 三个叠成 −87.5，很快就动不了了。取最强是 MOBA 类的通行做法。
+ * 一慢一快则**相乘** —— 它们是两个方向的效果，不该互相吞掉。
  */
 export function moveMulOf(list: StatusInstance[]): number {
-  let mul = 1
+  let slow = 1
+  let haste = 1
   for (const s of list) {
     if (STATUSES[s.id].effect !== 'moveMul') continue
-    if (s.mag < mul) mul = s.mag
+    if (s.mag < 1 && s.mag < slow) slow = s.mag
+    if (s.mag > 1 && s.mag > haste) haste = s.mag
   }
-  return mul
+  return slow * haste
 }
 
 export function actionBlockedOf(list: StatusInstance[]): boolean {

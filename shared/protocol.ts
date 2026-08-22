@@ -14,6 +14,12 @@ export interface StatusNet {
   id: StatusId
   remain: number
   mag: number
+  /**
+   * 层数。目前只有追魂风箭会大于 1。
+   * 这是第 1 轮 spec §10 里备案过的那次协议变更 —— 当时不做叠层的理由是
+   * 「没有内容会叠层，那段代码只有单测跑过」，现在旋风箭需要它了。
+   */
+  stacks: number
 }
 
 // ---------- 客户端 → 服务器 ----------
