@@ -54,6 +54,11 @@ export const MOB_RESPAWN_S = 10
 export const DROP_TTL_S = 40           // 原作：掉宝 40 秒后消失
 export const PICKUP_RANGE = 60
 export const INVENTORY_SLOTS = 8
+/**
+ * 技能栏格子上限。当前最长的职业有 7 招（剑侍 / 豪杰 / 阴阳士），留一格余量。
+ * **协议层用它做 cast.slot 的边界检查** —— slot 是不受信任的输入。
+ */
+export const MAX_SKILL_SLOTS = 8
 export const PLAYER_RESPAWN_S = 3
 export const JINCHUANGYAO_HEAL = 100
 // 升级的属性提升不在这里了：改成 shared/attrs.ts 的 ATTRS_GROWTH 成长模板
