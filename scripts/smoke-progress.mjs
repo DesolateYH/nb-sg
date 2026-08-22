@@ -57,7 +57,8 @@ for (let round = 0; round < 8 && p.level < 2; round++) {
   target.hp = target.maxHp
   target.dead = false
   target.respawn = 0
-  target.stun = 0
+  target.statuses.length = 0
+  target.hitstop = 0
   // 锁定制：摆到射程内还得右键点它一下，不然 targeted 直接 return
   p.x = target.x - 30
   p.y = target.y
