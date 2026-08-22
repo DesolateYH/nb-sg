@@ -51,8 +51,7 @@ export function newPlayer(
     castTarget: null,
     attackCd: 0,
     skillCd: 0,
-    stun: 0,
-    slow: 0,
+    statuses: [],
     castRemain: 0,
     respawn: 0,
     dead: false,
@@ -70,21 +69,11 @@ export class Room {
   projectiles = new Map<string, ProjectileState>()
   /** 阵法。官方规则「召唤其他阵法会让该阵法消失」，所以按 ownerId 至多一个 */
   fields = new Map<string, FieldState>()
-  /**
-   * 己方再生（仙术士 真元入体）。**只存在服务端**——hp 本来就是完全权威的
-   * （Reconciler 里 base.hp = net.hp），客户端不预测治疗，所以没必要进
-   * shared 层也没必要进协议，涨血直接跟着快照来。
-   */
-  regens = new Map<string, {
-    /** 剩余 tick 数。**用整数 tick 计数而不是秒**：秒会累加浮点误差，
-     *  跑满一个间隔时余量是 1e-15 而不是 0，整整漏掉一跳 */
-    ticksLeft: number
-    /** 距下一跳还有几个 tick */
-    ticksToPulse: number
-    /** 每跳的间隔（tick 数），到点后重置用 */
-    intervalTicks: number
-    amount: number
-  }>()
+  // regens 侧表删掉了。它的理由（hp 完全权威、客户端不预测治疗，所以不必进协议）
+  // 是对的，但代价是客户端**完全看不到「再生」这个状态**，只能看到血在跳着涨。
+  // 现在再生是 PlayerState.statuses 里的一条：状态标记进协议给 UI 用，
+  // 回血仍由服务端算（applyPlayerStatusTick）。
+  // 那条「用整数 tick 计数而不是秒」的教训继承在 shared/status.ts 的 EPS 容差里。
   /** 本 tick 产生的事件，广播后清空 */
   events: GameEvent[] = []
 
@@ -126,7 +115,6 @@ export class Room {
 
   removePlayer(id: string): void {
     this.flushPlayer(id)
-    this.regens.delete(id)
     this.players.delete(id)
     this.clients.delete(id)
     this.dirty.delete(id)

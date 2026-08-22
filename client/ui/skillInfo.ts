@@ -1,5 +1,27 @@
 import type { AttackSpec } from '../../shared/classes'
+import { STATUSES, type StatusApply } from '../../shared/status'
 import type { ClassId } from '../../shared/types'
+
+/**
+ * 把 applies 翻成人话。名字、跳间隔、效果类别一律取自状态目录
+ * ——沿用「几何数字从 spec 现算」的同一条铁律，不在这儿写第二份状态说明。
+ */
+function describeApplies(list: StatusApply[] | undefined): string[] {
+  if (!list) return []
+  return list.map((a) => {
+    const def = STATUSES[a.id]
+    switch (def.effect) {
+      case 'dot':
+        return `${def.name} 每 ${def.interval} 秒 −${a.mag ?? 0}，持续 ${a.duration} 秒`
+      case 'regen':
+        return `${def.name} 每 ${def.interval} 秒 +${a.mag ?? 0}，持续 ${a.duration} 秒`
+      case 'moveMul':
+        return `${def.name} 移速 ×${a.mag ?? 1}，持续 ${a.duration} 秒`
+      case 'actionBlock':
+        return `${def.name} ${a.duration} 秒`
+    }
+  })
+}
 
 /**
  * 把一条 AttackSpec 翻成人话。**几何数字一律从 spec 现算，不写死**——
@@ -17,22 +39,24 @@ export interface SpecInfo {
 
 export function describeSpec(spec: AttackSpec): SpecInfo {
   switch (spec.kind) {
-    case 'targeted': {
-      const extra: string[] = []
-      if (spec.stun) extra.push(`昏迷 ${spec.stun} 秒`)
-      return { proto: '锁定必中', range: `射程 ${spec.range}`, extra }
-    }
+    case 'targeted':
+      return {
+        proto: '锁定必中',
+        range: `射程 ${spec.range}`,
+        extra: describeApplies(spec.applies),
+      }
     case 'self_aoe':
       return {
         proto: '自身圆形群攻',
         range: `半径 ${spec.radius}`,
         extra: [`击退 ${spec.knockback}`],
       }
-    case 'projectile': {
-      const extra = [`弹速 ${spec.speed}`]
-      if (spec.slow) extra.push(`减速 ${spec.slow} 秒`)
-      return { proto: '追踪弹道', range: `射程 ${spec.maxRange}`, extra }
-    }
+    case 'projectile':
+      return {
+        proto: '追踪弹道',
+        range: `射程 ${spec.maxRange}`,
+        extra: [`弹速 ${spec.speed}`, ...describeApplies(spec.applies)],
+      }
     case 'ground_aoe':
       return {
         proto: '点地圆形群攻',
@@ -43,7 +67,7 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
       return {
         proto: '前方线形群攻',
         range: `线长 ${spec.range} · 线宽 ${spec.width}`,
-        extra: [`减速 ${spec.slow} 秒`],
+        extra: describeApplies(spec.applies),
       }
     case 'arrow_field':
       return {
@@ -54,11 +78,11 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
           '一人同时只有一座（官方规则）',
         ],
       }
-    case 'ally_regen':
+    case 'ally_buff':
       return {
-        proto: '己方单体再生',
+        proto: '己方单体增益',
         range: `射程 ${spec.range}`,
-        extra: [`每 ${spec.interval} 秒回 ${spec.amount} 点，持续 ${spec.duration} 秒`],
+        extra: describeApplies(spec.applies),
       }
     case 'ally_area':
       return {

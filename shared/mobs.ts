@@ -1,3 +1,4 @@
+import type { StatusApply } from './status'
 import type { ItemId, MobType } from './types'
 
 export interface DropEntry {
@@ -18,6 +19,11 @@ export interface MobConfig {
   senseRange: number
   attackRange: number
   attackCd: number
+  /**
+   * 攻击命中时给玩家挂的状态。**全部 demo 自创**——怪物数值官方缺
+   * （考据文档 §5 第 2 条），等补上考据再校准。
+   */
+  applies?: StatusApply[]
   drops: DropEntry[]
   /**
    * 渲染用。**碰撞半径始终是 MOB_R，与这三个字段无关**——
@@ -44,6 +50,11 @@ export const MOBS: Record<MobType, MobConfig> = {
     type: 'zhuyeqing', name: '竹叶青', level: 1,
     maxHp: 40, atk: 5, speed: 60, exp: 20,
     senseRange: 200, attackRange: 44, attackCd: 1.4,
+    // 它是蛇，咬中上毒。三个数（mag 3 / duration 6 / 目录里的 interval 3）
+    // **全是 demo 自创**：atk 5、1 级玩家 90~160 血，中毒 3/跳 × 2 跳 = 6，
+    // 略多于一次咬击 —— 做「被蛇咬要留意」的量级，不做致死威胁。
+    // 它的掉落表里本来就有小毒囊，上毒在原有设定里接得上，不是新造的设定
+    applies: [{ id: 'zhongdu', duration: 6, mag: 3 }],
     tint: 0x6aa83c, shape: 'snake', rw: 42, rh: 18,
     drops: [
       { itemId: 'wuzhu', chance: 1, min: 10, max: 20 },

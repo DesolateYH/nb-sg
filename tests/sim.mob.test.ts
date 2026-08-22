@@ -3,8 +3,9 @@ import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import { stepMob, stepProjectile } from '../shared/sim'
 import { BAJUN_EAST, blocked } from '../shared/map'
 import {
-  MOB_COUNT, MOB_R, MOB_RESPAWN_S, PATROL_RADIUS, SIM_DT, SLOW_FACTOR,
+  MOB_COUNT, MOB_R, MOB_RESPAWN_S, PATROL_RADIUS, SIM_DT,
 } from '../shared/constants'
+import { applyStatus } from '../shared/status'
 import { newMob } from '../server/spawner'
 import type { MobState, ProjectileState, Waypoint } from '../shared/types'
 
@@ -194,45 +195,58 @@ describe('stepMob 追击与攻击', () => {
     expect(m.facing).toBeCloseTo(Math.PI / 2, 3)
   })
 
-  it('减速时追击位移减半', () => {
+  it('减速时追击位移按状态的幅度缩，不再是布尔开关', () => {
     const a = mk('hongdiao')
-    const b = mk('hongdiao', { slow: 1 })
+    const b = mk('hongdiao')
+    applyStatus(b.statuses, 'jiansu', 1, 0.5)
     const ax0 = a.x
     const bx0 = b.x
     run(a, { x: a.x + 150, y: a.y }, 1)
     run(b, { x: b.x + 150, y: b.y }, 1)
-    expect(b.x - bx0).toBeCloseTo((a.x - ax0) * SLOW_FACTOR, 4)
+    expect(b.x - bx0).toBeCloseTo((a.x - ax0) * 0.5, 4)
   })
 })
 
 describe('stepMob 击退与硬直', () => {
-  it('昏迷时既不移动（除了击退滑行）也不攻击', () => {
-    const m = mk('zhuyeqing', { stun: 1, vx: 0, vy: 0 })
+  it('昏迷时既不移动也不攻击', () => {
+    const m = mk('zhuyeqing', { vx: 0, vy: 0 })
+    applyStatus(m.statuses, 'hunmi', 1)
     const x0 = m.x
     const y0 = m.y
-    expect(run(m, { x: m.x + 20, y: m.y }, 5)).toEqual([])
+    expect(run(m, { x: m.x + 20, y: m.y }, 5).filter((a) => a.type === 'attack'))
+      .toEqual([])
     expect(m.x).toBeCloseTo(x0, 6)
     expect(m.y).toBeCloseTo(y0, 6)
   })
 
-  it('击退速度按摩擦系数衰减，最终归零', () => {
-    const m = mk('zhuyeqing', { stun: 1, vx: 180, vy: 120 })
+  it('击退硬直走 hitstop，不给怪挂任何状态', () => {
+    // hitstop 是物理表现不是异常：0.25 秒、只为不让 AI 抹掉击退速度。
+    // 做成状态的话每次剑荡八荒都会在怪头上闪一个「昏」字图标
+    const m = mk('zhuyeqing', { hitstop: 1, vx: 180, vy: 120 })
     const x0 = m.x
     run(m, null, 1)
     expect(m.x).toBeGreaterThan(x0)
+    expect(m.statuses).toEqual([])
     // 40 步足够让摩擦把速度磨到 0（0.88^30 已经降到 2.3%），
-    // 同时 stun 还没走完——走完了就会落进巡逻分支，vx 会被重新赋值
+    // 同时 hitstop 还没走完——走完了就会落进巡逻分支，vx 会被重新赋值
     run(m, null, 40)
-    expect(m.stun).toBeGreaterThan(0)
+    expect(m.hitstop).toBeGreaterThan(0)
     expect(m.vx).toBe(0)
     expect(m.vy).toBe(0)
   })
 
   it('被击退推进障碍里时下一步被推回可通行处', () => {
     // 直接把怪放进中心村西北角块，再给一步
-    const m = mk('zhuyeqing', { x: 1088, y: 1088, stun: 1, vx: 0, vy: 0 })
+    const m = mk('zhuyeqing', { x: 1088, y: 1088, hitstop: 1, vx: 0, vy: 0 })
     stepMob(m, SIM_DT, MAP, null)
     expect(blocked(MAP, m.x, m.y, 0)).toBe(false)
+  })
+
+  it('怪身上的 DoT 也以 statusTick 吐出来', () => {
+    const m = mk('zhuyeqing')
+    applyStatus(m.statuses, 'zhuihun', 9, 5)
+    const acts = run(m, null, Math.round(3 / SIM_DT))
+    expect(acts.filter((a) => a.type === 'statusTick').length).toBe(1)
   })
 })
 
@@ -262,7 +276,7 @@ describe('stepProjectile 追踪弹道', () => {
     return {
       id: 'pr1', kind: 'chiyanxi', ownerId: 'p1', targetId: 'm1',
       x: 1200, y: 1200, vx: 420, vy: 0,
-      radius: 12, damage: 10, slowSec: 0, traveled: 0, maxRange: 224,
+      radius: 12, damage: 10, applies: [], traveled: 0, maxRange: 224,
       ...over,
     }
   }

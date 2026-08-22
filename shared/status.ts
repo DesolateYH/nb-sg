@@ -93,6 +93,20 @@ export interface StatusTick {
 }
 
 /**
+ * 一招（或一只怪的一次攻击）挂上的一个状态。
+ * mag 的含义按状态的 effect 解释，见 StatusInstance.mag。
+ *
+ * 定义在这里而不是 shared/classes.ts：`ProjectileState` 要带一份走，
+ * 而 classes.ts 本来就 import types.ts，反过来就成了循环依赖。
+ * 依赖方向是 status.ts ← types.ts ← classes.ts，这一层不依赖任何东西。
+ */
+export interface StatusApply {
+  id: StatusId
+  duration: number
+  mag?: number
+}
+
+/**
  * 浮点容差。`server/room.ts` 那条注释记过这个坑：用秒累加时，跑满一个
  * 3 秒间隔的余量是 1e-15 而不是 0，`>= interval` 判定为假，整整漏掉一跳。
  * 原来的 regens 靠整数 tick 计数绕开，但状态要在客户端按 SIM_DT 子步递减，

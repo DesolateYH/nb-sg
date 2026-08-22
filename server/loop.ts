@@ -4,13 +4,17 @@ import {
   TICK_DT, TICK_RATE, expToNext,
 } from '../shared/constants'
 import { stepMob, stepPlayer, type StepCtx } from '../shared/sim'
-import type { DropNet, FieldNet, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg } from '../shared/protocol'
+import type {
+  DropNet, FieldNet, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg, StatusNet,
+} from '../shared/protocol'
+import type { StatusInstance } from '../shared/status'
 import type {
   DropState, FieldState, Input, MobState, PlayerState, ProjectileState, Waypoint,
 } from '../shared/types'
 import type { ClientCtx, Room } from './room'
 import {
-  resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles, stepRegens,
+  applyMobStatusTick, applyPlayerStatusTick,
+  resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles,
 } from './combatResolve'
 
 /**
@@ -78,6 +82,12 @@ function applyInputs(room: Room): void {
 
       const input = nextInput(c)
       for (const a of stepPlayer(p, input.cmd, ctx)) {
+        // DoT / 再生的一跳。走在出招分支之前 —— 它不是一次出招，
+        // 不该进 which / pushCastEvent 那条路
+        if (a.type === 'statusTick') {
+          applyPlayerStatusTick(room, p, a)
+          continue
+        }
         // castDone 是蓄气结束的那一步，与无蓄气的 skill 一样按技能结算
         const which: 'attack' | 'skill' = a.type === 'attack' ? 'attack' : 'skill'
         const tx = a.type === 'attack' ? undefined : a.tx
@@ -134,8 +144,10 @@ function stepMobs(room: Room): void {
   for (const m of room.mobs.values()) {
     const target = nearestPlayer(room, m)
     for (let i = 0; i < SUBSTEPS_PER_TICK; i++) {
-      const acts = stepMob(m, SIM_DT, room.map, target)
-      for (const _ of acts) resolveMobAttack(room, m)
+      for (const a of stepMob(m, SIM_DT, room.map, target)) {
+        if (a.type === 'statusTick') applyMobStatusTick(room, m, a)
+        else resolveMobAttack(room, m)
+      }
     }
   }
   separateMobs(room)
@@ -150,7 +162,13 @@ function mobNet(m: MobState): MobNet {
     facing: Math.round(m.facing * 1000) / 1000,
     hp: m.hp, maxHp: m.maxHp,
     anim: m.anim, dead: m.dead,
+    statuses: m.statuses.map(statusNet),
   }
+}
+
+/** remain 保留两位小数就够画倒计时；acc 不发（见 shared/status.ts） */
+function statusNet(s: StatusInstance): StatusNet {
+  return { id: s.id, remain: Math.round(s.remain * 100) / 100, mag: s.mag }
 }
 
 function fieldNet(f: FieldState): FieldNet {
@@ -205,7 +223,8 @@ function playerNet(p: PlayerState): PlayerNet {
     vx: Math.round(p.vx), vy: Math.round(p.vy),
     facing: Math.round(p.facing * 1000) / 1000,
     hp: p.hp, maxHp: p.maxHp, level: p.level,
-    anim: p.anim, stun: p.stun, slow: p.slow, dead: p.dead,
+    anim: p.anim, dead: p.dead,
+    statuses: p.statuses.map(statusNet),
     respawn: Math.round(p.respawn * 100) / 100,
   }
 }
@@ -245,7 +264,8 @@ export function runTick(room: Room): void {
   stepMobs(room)
   stepProjectiles(room)
   stepFields(room)
-  stepRegens(room)
+  // stepRegens 没了：再生变成了 PlayerState.statuses 里的一条，
+  // 它的跳由 stepPlayer 吐出 statusTick、applyInputs 里结算
   expireDrops(room)
 
   for (const [id, c] of room.clients) {

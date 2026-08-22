@@ -109,8 +109,9 @@ export class Reconciler {
     base.hp = net.hp
     base.maxHp = net.maxHp
     base.level = net.level
-    base.stun = net.stun
-    base.slow = net.slow
+    // acc 补 0：客户端每次和解都会重置它，所以客户端实际上永远跳不到
+    // ——正合意，伤害一律不预测（HP 只走快照）
+    base.statuses = net.statuses.map((s) => ({ ...s, acc: 0 }))
     base.dead = net.dead
     base.respawn = net.respawn
     base.exp = self.exp

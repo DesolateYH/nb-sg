@@ -406,7 +406,9 @@ export class GameScene extends Phaser.Scene {
       targetId: self.targetId,
       castTarget: null,
       attackCd: self.attackCd, skillCd: self.skillCd,
-      stun: net.stun, slow: net.slow, castRemain: self.castRemain,
+      // acc 补 0：客户端不预测伤害，它永远跳不到（见 shared/status.ts）
+      statuses: net.statuses.map((s) => ({ ...s, acc: 0 })),
+      castRemain: self.castRemain,
       respawn: net.respawn, dead: net.dead, anim: net.anim,
     }
   }
@@ -557,6 +559,9 @@ export class GameScene extends Phaser.Scene {
    * 否则会出现「服务器没结算，本地却闪了一下」。
    */
   private playLocalCast(a: SimAction): void {
+    // 状态跳不是出招：它没有 tx/ty，也不该挥手或放特效。
+    // 伤害由服务端算，飘字跟着 damage 事件来，这里什么都不用做。
+    if (a.type === 'statusTick') return
     const p = this.recon.local
     if (p.dead) return
     // castDone 是蓄气结束那一步，与无蓄气的 skill 一样算技能

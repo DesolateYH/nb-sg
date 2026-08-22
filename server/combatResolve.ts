@@ -8,8 +8,22 @@ import { rollDrops } from './spawner'
 import { circlesOverlap, inLine, inRange } from '../shared/combat'
 import { MOBS } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
+import {
+  applyStatus, type StatusApply, type StatusInstance, type StatusTick,
+} from '../shared/status'
 import type { FieldState, MobState, PlayerState, ProjectileState } from '../shared/types'
 import type { Room } from './room'
+
+/**
+ * 把一招的 applies 落到目标身上。**招式与状态系统的唯一衔接点**——
+ * 玩家的招式、弹丸的命中、怪的攻击三条路都走这里。
+ */
+function applyAll(
+  target: { statuses: StatusInstance[] }, list: StatusApply[] | undefined,
+): void {
+  if (!list) return
+  for (const a of list) applyStatus(target.statuses, a.id, a.duration, a.mag ?? 0)
+}
 
 function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
   if (m.dead) return
@@ -81,7 +95,7 @@ function applyTargeted(
   const m = room.mobs.get(p.targetId)
   if (!m || m.dead) return
   if (!inRange(p.x, p.y, PLAYER_R, m.x, m.y, MOB_R, spec.range)) return
-  if (spec.stun) m.stun = spec.stun
+  applyAll(m, spec.applies)
   hurtMob(room, m, damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul), p.id)
 }
 
@@ -100,8 +114,9 @@ function applySelfAoe(
     const uy = d > 0.001 ? dy / d : 0
     m.vx = ux * spec.knockback
     m.vy = uy * spec.knockback
-    // 给一小段硬直，否则下一个子步 stepMob 的 AI 就把速度覆盖掉，击退等于没做
-    m.stun = Math.max(m.stun, KNOCKBACK_STUN_S)
+    // 给一小段硬直，否则下一个子步 stepMob 的 AI 就把速度覆盖掉，击退等于没做。
+    // 用 hitstop 而不是状态：这是物理表现，不该在怪头上闪一个「昏」字图标
+    m.hitstop = Math.max(m.hitstop, KNOCKBACK_STUN_S)
     hurtMob(room, m, dmg, p.id)
   }
 }
@@ -127,7 +142,8 @@ function spawnProjectile(
     vy: (dy / d) * spec.speed,
     radius: spec.radius,
     damage: damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul),
-    slowSec: spec.slow ?? 0,
+    // 命中时挂什么，出膛时就定下来带走
+    applies: spec.applies ? spec.applies.map((a) => ({ ...a })) : [],
     traveled: 0,
     maxRange: spec.maxRange,
   }
@@ -198,17 +214,20 @@ function applyLineAoe(
   for (const m of room.mobs.values()) {
     if (m.dead) continue
     if (!inLine(p.x, p.y, facing, spec.range, spec.width, m.x, m.y, MOB_R)) continue
-    if (spec.slow > 0) m.slow = spec.slow
+    applyAll(m, spec.applies)
     hurtMob(room, m, dmg, p.id)
   }
 }
 
 /**
- * 己方单体再生（仙术士 真元入体）。挑**射程内离自己最近的一个**己方目标
- * （含自己），给它挂上再生状态。官方原文是「己方单体」，所以只挑一个。
+ * 己方单体 buff（仙术士 真元入体）。挑**射程内离自己最近的一个**己方目标
+ * （含自己），给它挂上 spec.applies 里的状态。官方原文是「己方单体」，所以只挑一个。
+ *
+ * 重复施放是刷新而不是叠加——applyStatus 本身就是刷新语义，
+ * 官方文本也是「令目标处于再生状态」，是个状态不是层数。
  */
-function applyAllyRegen(
-  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_regen' }>,
+function applyAllyBuff(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_buff' }>,
 ): void {
   let target: PlayerState | null = null
   let best = Infinity
@@ -220,40 +239,43 @@ function applyAllyRegen(
     target = other
   }
   if (!target) return
-  // 秒 → 整数 tick 数，之后全程只做整数减法，不碰浮点
-  const intervalTicks = Math.round(spec.interval / TICK_DT)
-  // 重复施放是刷新而不是叠加：官方文本是「令目标处于再生状态」，是个状态不是层数
-  room.regens.set(target.id, {
-    ticksLeft: Math.round(spec.duration / TICK_DT),
-    ticksToPulse: intervalTicks,
-    intervalTicks,
-    amount: spec.amount,
-  })
+  applyAll(target, spec.applies)
 }
 
-/** 每 tick 推进再生：到点回一次血、发一条 heal 事件、到期清掉 */
-export function stepRegens(room: Room): void {
-  for (const [id, r] of [...room.regens]) {
-    const p = room.players.get(id)
-    if (!p || p.dead) {
-      room.regens.delete(id)
-      continue
-    }
-    r.ticksLeft -= 1
-    r.ticksToPulse -= 1
-    if (r.ticksToPulse <= 0) {
-      r.ticksToPulse = r.intervalTicks
-      const before = p.hp
-      p.hp = Math.min(p.maxHp, p.hp + r.amount)
-      if (p.hp > before) {
-        room.events.push({
-          type: 'heal', targetId: p.id,
-          amount: p.hp - before, x: p.x, y: p.y,
-        })
-      }
-    }
-    if (r.ticksLeft <= 0) room.regens.delete(id)
+/**
+ * 结算玩家身上的一条状态跳。**伤害与治疗一律由服务端算**——
+ * 客户端也会在重放时产生同名的 SimAction，但它一律丢弃（HP 只走快照）。
+ *
+ * 这个函数取代了原来的 room.regens 侧表 + stepRegens。那张侧表的注释说得对
+ * （hp 完全权威、客户端不预测治疗，所以不必进协议），但代价是客户端
+ * **完全看不到「再生」这个状态**，只能看到血在跳着涨。现在状态标记进协议、
+ * 回血仍由服务端算，两者兼得。
+ */
+export function applyPlayerStatusTick(room: Room, p: PlayerState, t: StatusTick): void {
+  if (p.dead) return
+  if (t.effect === 'dot') {
+    hurtPlayer(room, p, t.amount)
+    return
   }
+  const before = p.hp
+  p.hp = Math.min(p.maxHp, p.hp + t.amount)
+  if (p.hp > before) {
+    room.events.push({
+      type: 'heal', targetId: p.id,
+      amount: p.hp - before, x: p.x, y: p.y,
+    })
+  }
+}
+
+/**
+ * 结算怪身上的一条状态跳。
+ * 击杀归属给最后打它的人——DoT 的击杀也该算在下毒的人头上，
+ * 而 lastHitBy 正好就是施加这个 DoT 的那次命中留下的。
+ */
+export function applyMobStatusTick(room: Room, m: MobState, t: StatusTick): void {
+  if (m.dead) return
+  // 本轮没有给怪上再生的招式，但按 effect 分派而不是假定只有 dot
+  if (t.effect === 'dot') hurtMob(room, m, t.amount, m.lastHitBy ?? '')
 }
 
 /**
@@ -346,7 +368,7 @@ export function resolvePlayerAction(
     case 'ally_area': applyAllyArea(room, p, spec); break
     case 'line_aoe': applyLineAoe(room, p, spec, tx, ty); break
     case 'arrow_field': placeArrowField(room, p, spec, tx, ty); break
-    case 'ally_regen': applyAllyRegen(room, p, spec); break
+    case 'ally_buff': applyAllyBuff(room, p, spec); break
   }
 }
 
@@ -362,7 +384,7 @@ export function stepProjectiles(room: Room): void {
       for (const m of room.mobs.values()) {
         if (m.dead) continue
         if (!circlesOverlap(pr.x, pr.y, pr.radius, m.x, m.y, MOB_R)) continue
-        if (pr.slowSec > 0) m.slow = pr.slowSec
+        applyAll(m, pr.applies)
         hurtMob(room, m, pr.damage, pr.ownerId)
         alive = false
         break
@@ -378,6 +400,7 @@ export function resolveMobAttack(room: Room, m: MobState): void {
   for (const p of room.players.values()) {
     if (p.dead) continue
     if (!inRange(m.x, m.y, MOB_R, p.x, p.y, PLAYER_R, cfg.attackRange)) continue
+    applyAll(p, cfg.applies)
     hurtPlayer(room, p, cfg.atk)
   }
 }

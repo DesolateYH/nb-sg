@@ -3,8 +3,9 @@ import { BAJUN_EAST, blocked, pathTo } from '../shared/map'
 import { stepPlayer, type StepCtx } from '../shared/sim'
 import { CLASSES, attackCdFor, attackRangeOf, maxHpFor } from '../shared/classes'
 import {
-  CENTER_X, CENTER_Y, PLAYER_R, SIM_DT, SLOW_FACTOR, WAYPOINT_EPS,
+  CENTER_X, CENTER_Y, PLAYER_R, SIM_DT, WAYPOINT_EPS,
 } from '../shared/constants'
+import { applyStatus } from '../shared/status'
 import type { Command, PlayerState } from '../shared/types'
 
 const MAP = BAJUN_EAST
@@ -17,7 +18,7 @@ function mkPlayer(over: Partial<PlayerState> = {}): PlayerState {
     hp: maxHpFor('jianshi', 1), maxHp: maxHpFor('jianshi', 1), level: 1, exp: 0, wuzhu: 0,
     hasSkill: false, inventory: [],
     moveTarget: null, path: [], targetId: null, castTarget: null,
-    attackCd: 0, skillCd: 0, stun: 0, slow: 0, castRemain: 0,
+    attackCd: 0, skillCd: 0, statuses: [], castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',
     ...over,
   }
@@ -115,21 +116,40 @@ describe('改道与停手', () => {
 })
 
 describe('减速与昏迷', () => {
-  it('减速时一个子步的位移正好减半', () => {
+  it('减速的幅度直接乘在位移上，而不再是一个布尔开关', () => {
+    // 原来 slow 是布尔的（`p.slow > 0 ? SLOW_FACTOR : 1`），
+    // 现在幅度由状态实例的 mag 带，所以 0.25 档与 0.5 档能分开
     const fast = mkPlayer()
-    const slow = mkPlayer({ slow: 1 })
+    const half = mkPlayer()
+    const quarter = mkPlayer()
+    applyStatus(half.statuses, 'jiansu', 1, 0.5)
+    applyStatus(quarter.statuses, 'jiansu', 1, 0.25)
     const cmd: Command = { type: 'moveTo', x: CENTER_X + 600, y: CENTER_Y }
     stepPlayer(fast, cmd, mkCtx())
-    stepPlayer(slow, cmd, mkCtx())
-    expect(slow.x - CENTER_X).toBeCloseTo((fast.x - CENTER_X) * SLOW_FACTOR, 6)
+    stepPlayer(half, cmd, mkCtx())
+    stepPlayer(quarter, cmd, mkCtx())
+    const d = fast.x - CENTER_X
+    expect(half.x - CENTER_X).toBeCloseTo(d * 0.5, 6)
+    expect(quarter.x - CENTER_X).toBeCloseTo(d * 0.25, 6)
   })
 
   it('昏迷时既不接命令也不移动', () => {
-    const p = mkPlayer({ stun: 1 })
+    const p = mkPlayer()
+    applyStatus(p.statuses, 'hunmi', 1)
     const x0 = p.x
     run(p, mkCtx(), { type: 'moveTo', x: CENTER_X + 400, y: CENTER_Y }, 10)
     expect(p.x).toBe(x0)
     expect(p.path).toEqual([])
+  })
+
+  it('DoT 的跳以 statusTick 吐出来，交给服务端结算', () => {
+    const p = mkPlayer()
+    applyStatus(p.statuses, 'zhongdu', 6, 3)
+    let ticks = 0
+    for (let i = 0; i < Math.round(3 / SIM_DT); i++) {
+      ticks += stepPlayer(p, null, mkCtx()).filter((a) => a.type === 'statusTick').length
+    }
+    expect(ticks).toBe(1)
   })
 })
 

@@ -1,9 +1,20 @@
 import { CHAT_MAX_LEN, INVENTORY_SLOTS, NICKNAME_MAX } from './constants'
 import { isClassId } from './classes'
+import type { StatusId } from './status'
 import type {
   AnimName, ClassId, Command, Facing, Input, InventorySlot, ItemId, MobType,
   ProjKind, Waypoint,
 } from './types'
+
+/**
+ * 状态在协议里的形态。`acc`（距下一跳的累积秒数）**不发**——
+ * 客户端不预测伤害，它只需要 remain 画倒计时、mag 备用。见 shared/status.ts。
+ */
+export interface StatusNet {
+  id: StatusId
+  remain: number
+  mag: number
+}
 
 // ---------- 客户端 → 服务器 ----------
 
@@ -30,9 +41,9 @@ export interface PlayerNet {
   maxHp: number
   level: number
   anim: AnimName
-  stun: number
-  slow: number
   dead: boolean
+  /** 身上的异常。原来是 stun / slow 两个裸秒数，幅度表达不出来 */
+  statuses: StatusNet[]
   /** 死亡时的复活倒计时（秒）；活着时为 0。客户端据此显示「Ns 后复活」 */
   respawn: number
 }
@@ -65,6 +76,12 @@ export interface MobNet {
   maxHp: number
   anim: AnimName
   dead: boolean
+  /**
+   * 怪身上的异常。**MobNet 原来完全没有这一类字段**，所以怪身上的减速、
+   * 昏迷、追魂根本同步不到客户端——玩家只能看到血莫名在掉。
+   * 击退硬直（hitstop）不在这里：它是物理表现，客户端也不预测怪。
+   */
+  statuses: StatusNet[]
 }
 
 export interface DropNet {
