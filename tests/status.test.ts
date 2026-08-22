@@ -1,0 +1,175 @@
+import { describe, it, expect } from 'vitest'
+import { SIM_DT } from '../shared/constants'
+import {
+  STATUSES, STATUS_SCALE, actionBlockedOf, applyStatus, cloneStatuses,
+  moveMulOf, scaleOfficial, tickStatuses, type StatusInstance, type StatusTick,
+} from '../shared/status'
+
+/** 跑 seconds 秒，每步 SIM_DT，返回全部跳 */
+function run(list: StatusInstance[], seconds: number): StatusTick[] {
+  const all: StatusTick[] = []
+  const steps = Math.round(seconds / SIM_DT)
+  for (let i = 0; i < steps; i++) all.push(...tickStatuses(list, SIM_DT))
+  return all
+}
+
+describe('缩放系数 K', () => {
+  it('K = 4，而且它能反解出仓库里已有的那次官方换算', () => {
+    // 真元入体官方「每 3 秒回复 70 点」，shared/classes.ts 里写的是 18。
+    // 70 ÷ 4 = 17.5 → round → 18。这一条是 K 的可审计凭证。
+    expect(STATUS_SCALE).toBe(4)
+    expect(scaleOfficial(70)).toBe(18)
+  })
+
+  it('炽炎袭的追魂 = 官方 20 ÷ K', () => {
+    expect(scaleOfficial(20)).toBe(5)
+  })
+})
+
+describe('状态目录', () => {
+  it('每种状态都有名字、字形、颜色', () => {
+    for (const [id, def] of Object.entries(STATUSES)) {
+      expect(def.name.length, id).toBeGreaterThan(0)
+      expect(def.glyph.length, id).toBe(1)
+      expect(def.color, id).toBeGreaterThan(0)
+    }
+  })
+
+  it('dot 与 regen 必须有 interval，其余不能有', () => {
+    for (const [id, def] of Object.entries(STATUSES)) {
+      const needs = def.effect === 'dot' || def.effect === 'regen'
+      expect(def.interval !== undefined, id).toBe(needs)
+    }
+  })
+
+  it('再生是唯一有益的状态', () => {
+    const benign = Object.entries(STATUSES).filter(([, d]) => !d.harmful).map(([k]) => k)
+    expect(benign).toEqual(['zaisheng'])
+  })
+})
+
+describe('applyStatus', () => {
+  it('首次施加进列表', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'hunmi', 2)
+    expect(list).toEqual([{ id: 'hunmi', remain: 2, mag: 0, acc: 0 }])
+  })
+
+  it('同名重复施加是刷新，不新增实例', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihun', 9, 5)
+    applyStatus(list, 'zhuihun', 9, 5)
+    expect(list.length).toBe(1)
+  })
+
+  it('刷新取新的 mag —— 强度由最近一次命中决定', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihun', 9, 5)
+    applyStatus(list, 'zhuihun', 3, 38)
+    expect(list[0].mag).toBe(38)
+  })
+
+  it('刷新时 remain 只延长不缩短', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihun', 9, 5)
+    applyStatus(list, 'zhuihun', 3, 38)   // 新的更强但更短
+    expect(list[0].remain).toBe(9)
+    applyStatus(list, 'zhuihun', 20, 5)   // 新的更弱但更长
+    expect(list[0].remain).toBe(20)
+  })
+})
+
+describe('tickStatuses', () => {
+  it('remain 按 dt 递减，到期移除', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'hunmi', 2)
+    run(list, 1)
+    expect(list.length).toBe(1)
+    expect(list[0].remain).toBeCloseTo(1, 5)
+    run(list, 1)
+    expect(list.length).toBe(0)
+  })
+
+  it('12 秒 / 间隔 3 秒的再生，按 SIM_DT 步进要恰好跳 4 次', () => {
+    // 这一条是 shared/status.ts 里 EPS 容差与「先跳后到期」的凭证。
+    // 用秒累加而不做容差的话，第 4 跳会被 1e-14 的浮点余量吃掉
+    // （server/room.ts 那条注释记的就是这个坑）。
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zaisheng', 12, 18)
+    const ticks = run(list, 12)
+    expect(ticks.length).toBe(4)
+    expect(ticks.every((t) => t.amount === 18 && t.effect === 'regen')).toBe(true)
+    expect(list.length).toBe(0)
+  })
+
+  it('dt 小于间隔要累积，不是每步都跳', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhongdu', 6, 3)
+    expect(tickStatuses(list, 1)).toEqual([])
+    expect(tickStatuses(list, 1)).toEqual([])
+    expect(tickStatuses(list, 1).length).toBe(1)
+  })
+
+  it('dt 跨过多个间隔要连跳多次，不是累加成一条', () => {
+    // 服务端按跳数发 damage 事件，合成一条的话飘字数目就不对
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhongdu', 12, 3)
+    expect(tickStatuses(list, 7).length).toBe(2)
+  })
+
+  it('没有 interval 的状态永远不跳', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'jiansu', 10, 0.5)
+    expect(run(list, 9)).toEqual([])
+  })
+})
+
+describe('派生函数', () => {
+  it('没有减速时移速乘数是 1', () => {
+    expect(moveMulOf([])).toBe(1)
+  })
+
+  it('一个减速就按它的 mag', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'jiansu', 2, 0.5)
+    expect(moveMulOf(list)).toBe(0.5)
+  })
+
+  it('两个减速取最强而不是相乘 —— 相乘会很快叠到动不了', () => {
+    const list: StatusInstance[] = [
+      { id: 'jiansu', remain: 2, mag: 0.5, acc: 0 },
+      { id: 'jiansu', remain: 2, mag: 0.25, acc: 0 },
+    ]
+    expect(moveMulOf(list)).toBe(0.25)
+  })
+
+  it('DoT 不影响移速', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhongdu', 6, 3)
+    expect(moveMulOf(list)).toBe(1)
+  })
+
+  it('昏迷期间不可行动，到期恢复', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'hunmi', 2)
+    expect(actionBlockedOf(list)).toBe(true)
+    run(list, 2)
+    expect(actionBlockedOf(list)).toBe(false)
+  })
+
+  it('减速不封动作', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'jiansu', 2, 0.5)
+    expect(actionBlockedOf(list)).toBe(false)
+  })
+})
+
+describe('cloneStatuses', () => {
+  it('是深拷贝 —— 和解会拿克隆当新基准重放，浅拷贝会改到原件上', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihun', 9, 5)
+    const copy = cloneStatuses(list)
+    copy[0].remain = 1
+    expect(list[0].remain).toBe(9)
+  })
+})
