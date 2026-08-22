@@ -4,6 +4,11 @@ import { validNickname } from '../shared/protocol'
 import { isClassId } from '../shared/classes'
 import type { ClassId } from '../shared/types'
 import { GameScene } from './scenes/GameScene'
+import { installInputGuard } from './input/guard'
+
+// 模块顶层就装，这是页面自己的脚本能跑的最早时机。
+// 放在 GameScene 里就晚了：那要等提交入场表单，入场页整段是不设防的。
+installInputGuard(window)
 
 const form = document.getElementById('join') as HTMLFormElement
 const nickInput = document.getElementById('nickname') as HTMLInputElement

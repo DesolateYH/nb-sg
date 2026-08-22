@@ -17,11 +17,33 @@ export const KEY = {
   cancel: 'Escape',
 } as const
 
-/** 按下时要阻止浏览器默认行为（空格滚动页面，F2 保留位，Tab 会移动焦点） */
-const PREVENT = new Set<string>(['Space', 'F2', 'Tab'])
+/**
+ * 按下时要阻止浏览器默认行为的键。
+ *
+ * 原来只有 `Space` / `F2` / `Tab` 三个，理由是「空格滚页面、Tab 移焦点」——
+ * 只考虑了浏览器自己。但插件的 content script 普遍先看 `defaultPrevented`
+ * 再决定要不要接手，漏掉的键到它那侧就是一路放行；而 `D`（金创药）、
+ * `C`（拾取）、`S`（停手）正好是 Vimium 这类插件的常用键位。
+ * 所以这里改成**游戏用到的键全进来**，从 KEY 现算而不是手写第二份清单
+ * —— 手写的那份迟早和 KEY 对不上。
+ */
+export const PREVENT = new Set<string>([...Object.values(KEY), 'Space'])
+
+/**
+ * 焦点在输入框里时，其余键一律放行（要能打字），但这两个的默认行为仍要拦：
+ * Tab 会把焦点从聊天框挪到任务栏按钮上，之后 Enter 就变成点按钮了。
+ */
+const PREVENT_IN_INPUT = new Set<string>(['Tab', 'F2'])
 
 /** UI 挡着时仍然放行的键：开关 UI 自己的那几个 */
 const UI_ALLOWED = new Set<string>([KEY.chat, KEY.cancel, KEY.menu, KEY.bag])
+
+function isEditable(target: unknown): boolean {
+  if (target === null || typeof target !== 'object') return false
+  const el = target as { tagName?: unknown; isContentEditable?: unknown }
+  if (el.isContentEditable === true) return true
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'
+}
 
 /**
  * 只做「本帧刚按下」的边沿采样。没有按住型输入了——
@@ -36,15 +58,40 @@ export class Keys {
    */
   uiActive = false
 
+  /** attach 时记下来，detach 必须摘在同一个 target 上 */
+  private target: EventTarget | null = null
+
+  /**
+   * 焦点在输入框里就整段让路。这条不是可选的：监听改到捕获阶段之后，
+   * window 比 ChatBox 挂在 <input> 上的那个 keydown 更早跑，
+   * ChatBox 里的 `e.stopPropagation()` 再也挡不住这里，
+   * 不在这儿放行的话聊天框直接打不出字。
+   */
+  private guard(e: KeyboardEvent): boolean {
+    if (isEditable(e.target)) {
+      if (PREVENT_IN_INPUT.has(e.code)) e.preventDefault()
+      return false
+    }
+    if (PREVENT.has(e.code)) {
+      e.preventDefault()
+      // 掐断传播，让挂在更深处或更晚注册的监听器收不到这个键。
+      // 对 document_start 就注入的插件无效（它比这里更早），
+      // 但对注册得比我们晚的那些有效。游戏本身不依赖 Phaser 的键盘输入，
+      // 所以这里掐断不会伤到自己。
+      e.stopImmediatePropagation()
+    }
+    return true
+  }
+
   private onDown = (e: KeyboardEvent): void => {
-    if (PREVENT.has(e.code)) e.preventDefault()
+    if (!this.guard(e)) return
     if (this.uiActive && !UI_ALLOWED.has(e.code)) return
     if (!this.held.has(e.code)) this.pressed.add(e.code)
     this.held.add(e.code)
   }
 
   private onUp = (e: KeyboardEvent): void => {
-    if (PREVENT.has(e.code)) e.preventDefault()
+    if (!this.guard(e)) return
     this.held.delete(e.code)
   }
 
@@ -52,16 +99,21 @@ export class Keys {
     this.held.clear()
   }
 
-  attach(): void {
-    window.addEventListener('keydown', this.onDown)
-    window.addEventListener('keyup', this.onUp)
-    window.addEventListener('blur', this.onBlur)
+  attach(target: EventTarget = window): void {
+    this.target = target
+    // 捕获阶段：冒泡阶段太晚，默认行为已经开始了
+    target.addEventListener('keydown', this.onDown as EventListener, { capture: true })
+    target.addEventListener('keyup', this.onUp as EventListener, { capture: true })
+    target.addEventListener('blur', this.onBlur)
   }
 
   detach(): void {
-    window.removeEventListener('keydown', this.onDown)
-    window.removeEventListener('keyup', this.onUp)
-    window.removeEventListener('blur', this.onBlur)
+    const target = this.target
+    if (!target) return
+    target.removeEventListener('keydown', this.onDown as EventListener, { capture: true })
+    target.removeEventListener('keyup', this.onUp as EventListener, { capture: true })
+    target.removeEventListener('blur', this.onBlur)
+    this.target = null
   }
 
   /** 取一次「本帧刚按下」的边沿，取走即清除 */
