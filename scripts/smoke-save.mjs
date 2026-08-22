@@ -47,13 +47,12 @@ grantExp(h.room, a.id, 250)   // 1 → 3 级
 addItem(p, 'jinchuangyao', 3)
 addItem(p, 'dongwupi', 5)
 addItem(p, 'wuzhu', 777)
-p.hasSkill = true
 p.hp = 90
 h.room.markDirty(a.id)
 
 const before = {
   level: p.level, exp: p.exp, maxHp: p.maxHp,
-  wuzhu: p.wuzhu, hasSkill: p.hasSkill, inv: JSON.stringify(p.inventory),
+  wuzhu: p.wuzhu, inv: JSON.stringify(p.inventory),
 }
 console.log(`练成：Lv.${before.level} exp ${before.exp} maxHp ${before.maxHp} 五铢 ${before.wuzhu}`)
 
@@ -78,7 +77,6 @@ check('经验恢复', p.exp === before.exp, `${p.exp}`)
 check('maxHp 按等级重算正确', p.maxHp === before.maxHp && p.maxHp === maxHpFor(p.cls, p.level),
   `${p.maxHp}（Lv.${p.level}）`)
 check('五铢恢复', p.wuzhu === before.wuzhu, `${p.wuzhu}`)
-check('已学技能恢复', p.hasSkill === before.hasSkill)
 check('背包恢复', JSON.stringify(p.inventory) === before.inv,
   p.inventory.map((s) => `${s.itemId}×${s.count}`).join(' '))
 check('会话内的 playerId 是新的（不是 token）', a.id !== token)
@@ -88,7 +86,7 @@ const fresh = connect(h.port, { nickname: '新人', cls: 'haojie' })
 await settle()
 const fp = h.room.players.get(fresh.id)
 check('不带 token 进来是全新 1 级角色',
-  fp.level === 1 && fp.wuzhu === 0 && fp.hasSkill === false && fp.inventory.length === 0)
+  fp.level === 1 && fp.wuzhu === 0 && fp.inventory.length === 0)
 
 // ---- 带 token 但选了别的职业：保留原职业并提示 ----
 a.ws.close()

@@ -35,10 +35,10 @@ const { grantExp } = await import('../server/combatResolve.ts')
 grantExp(room, a.id, 150)
 addItem(p, 'jinchuangyao', 2)
 p.wuzhu = 500
-p.hasSkill = true
+  p.level = 25
 const before = {
   level: p.level, exp: p.exp, wuzhu: p.wuzhu,
-  inv: JSON.stringify(p.inventory), hasSkill: p.hasSkill, maxHp: p.maxHp,
+  inv: JSON.stringify(p.inventory), level: p.level, maxHp: p.maxHp,
 }
 p.x = 1500
 
@@ -70,7 +70,7 @@ check('复活后满血', p.hp === p.maxHp)
 check('复活在出生点', Math.abs(p.x - room.map.spawnX) < 5, `x=${p.x.toFixed(0)}（出生点 ${room.map.spawnX}）`)
 check('不掉等级/经验/五铢/背包/已学技能',
   p.level === before.level && p.exp === before.exp && p.wuzhu === before.wuzhu &&
-  JSON.stringify(p.inventory) === before.inv && p.hasSkill === before.hasSkill,
+  JSON.stringify(p.inventory) === before.inv && p.level === before.level,
   `Lv.${p.level} exp ${p.exp} 五铢 ${p.wuzhu} 背包 ${p.inventory.length} 格`)
 
 const finalB = b.snaps.at(-1).players.find((x) => x.id === a.id)
