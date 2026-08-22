@@ -16,17 +16,16 @@ function mkPlayer(): PlayerState {
     id: 'p1', nickname: '甲', cls: 'jianshi',
     x: CENTER_X, y: CENTER_Y, vx: 0, vy: 0, facing: 0,
     hp: maxHpFor('jianshi', 1), maxHp: maxHpFor('jianshi', 1), level: 1, exp: 0, wuzhu: 0,
-    hasSkill: false, inventory: [],
-    moveTarget: null, path: [], targetId: null, castTarget: null,
-    attackCd: 0, skillCd: 0, statuses: [], castRemain: 0,
+    inventory: [],
+    moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
+    attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',
   }
 }
 
 const CTX: StepCtx = {
   dt: SIM_DT, map: MAP, speed: CLASSES.jianshi.speed,
-  attackCd: attackCdFor('jianshi', 1), skillCd: CLASSES.jianshi.skillCd,
-  castTime: castTimeOf('jianshi'), attackRange: attackRangeOf('jianshi'),
+  attackCd: attackCdFor('jianshi', 1), attackRange: attackRangeOf('jianshi'),
   targetPos: null,
 }
 
@@ -46,8 +45,8 @@ function toNet(p: PlayerState): PlayerNet {
 
 function toSelf(p: PlayerState, over: Partial<SelfNet> = {}): SelfNet {
   return {
-    exp: p.exp, expNext: 100, wuzhu: p.wuzhu, hasSkill: p.hasSkill,
-    attackCd: p.attackCd, skillCd: p.skillCd, castRemain: p.castRemain,
+    exp: p.exp, expNext: 100, wuzhu: p.wuzhu,
+    attackCd: p.attackCd, skillCds: [...p.skillCds], castRemain: p.castRemain,
     inventory: p.inventory,
     targetId: p.targetId,
     moveTarget: p.moveTarget ? { ...p.moveTarget } : null,
@@ -83,12 +82,11 @@ describe('Reconciler 预测', () => {
   })
 
   it('predict 把本步触发的动作透出来', () => {
-    r.local.hasSkill = true
     expect(r.predict(mkInput(0), MAP, null)).toEqual([])
-    expect(r.predict(mkInput(1, { type: 'cast' }), MAP, null))
-      .toEqual([{ type: 'skill', tx: undefined, ty: undefined }])
+    expect(r.predict(mkInput(1, { type: 'cast', slot: 0 }), MAP, null))
+      .toEqual([{ type: 'skill', slot: 0, tx: undefined, ty: undefined }])
     // CD 中再按不该出第二次，否则特效会连闪
-    expect(r.predict(mkInput(2, { type: 'cast' }), MAP, null)).toEqual([])
+    expect(r.predict(mkInput(2, { type: 'cast', slot: 0 }), MAP, null)).toEqual([])
   })
 })
 
@@ -198,13 +196,12 @@ describe('Reconciler 和解', () => {
     srv.level = 4
     r.reconcile(
       toNet(srv),
-      toSelf(srv, { hasSkill: true, exp: 77, wuzhu: 12, targetId: 'm3' }),
+      toSelf(srv, { exp: 77, wuzhu: 12, targetId: 'm3' }),
       0, MAP, null,
     )
 
     expect(r.local.hp).toBe(33)
     expect(r.local.level).toBe(4)
-    expect(r.local.hasSkill).toBe(true)
     expect(r.local.exp).toBe(77)
     expect(r.local.wuzhu).toBe(12)
     expect(r.local.targetId).toBe('m3')

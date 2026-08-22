@@ -38,7 +38,7 @@ describe('击杀给经验', () => {
     const { room, p, m } = setup()
     p.x = m.x - 30
     p.y = m.y
-    for (let i = 0; i < 20 && !m.dead; i++) resolvePlayerAction(room, p, 'attack')
+    for (let i = 0; i < 20 && !m.dead; i++) resolvePlayerAction(room, p, -1)
     expect(m.dead).toBe(true)
     expect(p.exp).toBe(MOBS[m.type].exp)
   })

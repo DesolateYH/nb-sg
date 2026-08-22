@@ -1,12 +1,12 @@
 import { attrsOf, attackCdOf, mainAttrOf, maxHpOf, type Attrs } from '../../shared/attrs'
-import { CLASSES, attackRangeOf, manualFor } from '../../shared/classes'
+import { CLASSES, attackRangeOf, type MoveDef } from '../../shared/classes'
 import { INVENTORY_SLOTS } from '../../shared/constants'
 import { ITEMS, itemName } from '../../shared/items'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
 import { STATUSES } from '../../shared/status'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
-import { OFFICIAL_MOVE, describeSpec } from './skillInfo'
+import { describeSpec } from './skillInfo'
 
 export type MenuTab = 'char' | 'bag' | 'skill'
 
@@ -20,7 +20,6 @@ export interface MenuView {
   exp: number
   expNext: number
   wuzhu: number
-  hasSkill: boolean
   inventory: InventorySlot[]
   /** 身上的状态（异常）。头顶的图标只有一个字，这里给全名与剩余秒数 */
   statuses: StatusNet[]
@@ -205,31 +204,41 @@ export class Menu {
 
   private renderSkill(v: MenuView): string {
     const c = CLASSES[v.cls]
-    const off = OFFICIAL_MOVE[v.cls]
+    const learned: string[] = []
+    const locked: string[] = []
+    c.moves.forEach((m, i) => {
+      const html = this.card(m, String(i + 1), v.level)
+      if (m.level <= v.level) learned.push(html)
+      else locked.push(html)
+    })
     return `<h3>${esc(c.name)} 的招式</h3>`
-      + this.card(c.attackName, '右键', c.attack, off.attack, 0, true, v.cls)
-      + this.card(c.skillName, 'Q', c.skill, off.skill, c.skillCd, v.hasSkill, v.cls)
+      + `<p class="sub">共 ${c.moves.length} 招，已学 ${learned.length} 招。`
+      + `招式按等级解锁，级别照官方资料站</p>`
+      + this.card(c.attack, '右键', v.level)
+      + learned.join('')
+      + (locked.length > 0
+        ? `<div class="note" style="margin:10px 0 6px">未解锁</div>${locked.join('')}`
+        : '')
   }
 
-  private card(
-    name: string, key: string, spec: typeof CLASSES[ClassId]['attack'],
-    official: { level: number; range: number | null }, cd: number,
-    learned: boolean, cls: ClassId,
-  ): string {
-    const d = describeSpec(spec)
-    const power = 'dmgType' in spec
-      ? (spec.dmgType === 'phys' ? '伤害吃武力' : '伤害吃智力')
-      : '治疗，不吃属性'
+  private card(m: MoveDef, key: string, level: number): string {
+    const d = describeSpec(m.spec)
+    const power = 'dmgType' in m.spec
+      ? (m.spec.dmgType === 'phys' ? '伤害吃武力' : '伤害吃智力')
+      : '不吃属性'
     const lines = [
-      `官方 ${official.level} 级`
-      + (official.range === null ? '，官方未公布距离' : `，官方距离 ${official.range}`),
+      `官方 ${m.official.level} 级`
+      + (m.official.range === null ? '，官方未公布距离' : `，官方距离 ${m.official.range}`),
       `${d.proto}　${d.range}`,
-      cd > 0 ? `冷却 ${cd} 秒　${power}` : power,
+      m.cd > 0 ? `冷却 ${m.cd} 秒　${power}` : power,
+      // 蓄气单独列一行：阴阳士每一招都蓄气，这是它的职业特征
+      ...(m.castTime > 0 ? [`蓄气 ${m.castTime} 秒`] : []),
       ...d.extra,
     ]
-    if (!learned) lines.push(`未习得 —— 需要《${esc(itemName(manualFor(cls)))}》`)
-    return `<div class="card"><div class="name${learned ? '' : ' locked'}">`
-      + `[${key}] ${esc(name)}</div>`
+    const isLocked = m.level > level
+    if (isLocked) lines.push(`未解锁 —— ${m.level} 级学会`)
+    return `<div class="card"><div class="name${isLocked ? ' locked' : ''}">`
+      + `[${key}] ${esc(m.name)}</div>`
       + lines.map((l) => `<div class="d" style="color:#8b90a0">${l}</div>`).join('')
       + `</div>`
   }

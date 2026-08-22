@@ -13,6 +13,20 @@ import { STATUSES, applyStatus, tickStatuses } from '../shared/status'
 import { MOB_R, PLAYER_R, SIM_DT, TICK_DT } from '../shared/constants'
 import type { ClassId, PlayerState } from '../shared/types'
 
+/**
+ * 第 2 轮之前每职业只有一招，测试里写的是 CLASSES[x].skill。
+ * 现在招式在 moves 里，那一招各自落在这些槽位上：
+ * 剑荡八荒 6 / 霸王斧 0 / 狂炎涌 1 / 真元入体 1 / 灵脉结络 0 / 箭阵 0。
+ * 顺带记下各自的解锁等级 —— resolvePlayerAction 会查 move.level > p.level。
+ */
+const SKILL_SLOT: Record<ClassId, number> = {
+  jianshi: 6, haojie: 0, yinyangshi: 1, xianshushi: 1, huanling: 0, youxia: 0,
+}
+const SKILL_LEVEL: Record<ClassId, number> = {
+  jianshi: 25, haojie: 1, yinyangshi: 1, xianshushi: 5, huanling: 5, youxia: 1,
+}
+
+
 function ctx(id: string): ClientCtx {
   return {
     id, token: id, send: () => {},
@@ -29,9 +43,16 @@ function ctx(id: string): ClientCtx {
 function setup(cls: ClassId, mobIndex = 0) {
   const room = new Room()
   const p = newPlayer('p1', '甲', cls, room.map)
+  // 等级拉到那一招的解锁门槛 —— resolvePlayerAction 会查 move.level > p.level
+  p.level = SKILL_LEVEL[cls]
+  p.maxHp = maxHpFor(cls, p.level)
+  p.hp = p.maxHp
   room.addPlayer(p, ctx('p1'))
-  p.hasSkill = true
   const m = newMob(MOB_SPAWNS[mobIndex])
+  // **把怪的血拉高**：25 级剑侍一下剑荡八荒 150 点，竹叶青只有 40 血会当场死，
+  // 那些断言「血 = maxHp − 伤害」的用例就没法验伤害了。断言里一律用 m.maxHp
+  m.maxHp = 9999
+  m.hp = 9999
   room.mobs.set(m.id, m)
   p.targetId = m.id
   return { room, p, m }
@@ -42,10 +63,10 @@ describe('剑侍 剑荡八荒（self_aoe）', () => {
     const { room, p, m } = setup('jianshi')
     p.x = m.x - 40
     p.y = m.y
-    resolvePlayerAction(room, p, 'skill')
-    const spec = CLASSES.jianshi.skill
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls])
+    const spec = CLASSES.jianshi.moves[6].spec
     if (spec.kind !== 'self_aoe') throw new Error('应为 self_aoe')
-    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
+    expect(m.hp).toBe(m.maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
     expect(Math.hypot(m.vx, m.vy)).toBeGreaterThan(0)
   })
 
@@ -54,22 +75,22 @@ describe('剑侍 剑荡八荒（self_aoe）', () => {
     p.x = m.x + 40
     p.y = m.y
     p.facing = 0 // 朝正东，怪在正西
-    resolvePlayerAction(room, p, 'skill')
-    expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls])
+    expect(m.hp).toBeLessThan(m.maxHp)
   })
 
   it('半径外打不到', () => {
     const { room, p, m } = setup('jianshi')
     p.x = m.x - 400
-    resolvePlayerAction(room, p, 'skill')
-    expect(m.hp).toBe(MOBS[m.type].maxHp)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls])
+    expect(m.hp).toBe(m.maxHp)
   })
 
   it('击退方向是「施法者 → 怪」，两轴都推', () => {
     const { room, p, m } = setup('jianshi')
     p.x = m.x - 30
     p.y = m.y - 30
-    resolvePlayerAction(room, p, 'skill')
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls])
     expect(m.vx).toBeGreaterThan(0)
     expect(m.vy).toBeGreaterThan(0)
   })
@@ -79,7 +100,7 @@ describe('剑侍 剑荡八荒（self_aoe）', () => {
     p.x = m.x - 40
     p.y = m.y
     const x0 = m.x
-    resolvePlayerAction(room, p, 'skill')
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls])
     // 硬直是击退能生效的前提。它走 hitstop 而不是状态 ——
     // 物理表现不该在怪头上闪一个「昏」字图标
     expect(m.hitstop).toBeGreaterThan(0)
@@ -94,22 +115,22 @@ describe('剑侍 剑荡八荒（self_aoe）', () => {
 describe('剑侍 横剑击（targeted）', () => {
   it('锁定目标在射程内即必中', () => {
     const { room, p, m } = setup('jianshi')
-    const spec = CLASSES.jianshi.attack
+    const spec = CLASSES.jianshi.attack.spec
     if (spec.kind !== 'targeted') throw new Error('应为 targeted')
     p.x = m.x - spec.range
     p.y = m.y
-    resolvePlayerAction(room, p, 'attack')
-    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
+    resolvePlayerAction(room, p, -1)
+    expect(m.hp).toBe(m.maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
   })
 
   it('超出射程不结算', () => {
     const { room, p, m } = setup('jianshi')
-    const spec = CLASSES.jianshi.attack
+    const spec = CLASSES.jianshi.attack.spec
     if (spec.kind !== 'targeted') throw new Error('应为 targeted')
     p.x = m.x - (spec.range + PLAYER_R + MOB_R + 5)
     p.y = m.y
-    resolvePlayerAction(room, p, 'attack')
-    expect(m.hp).toBe(MOBS[m.type].maxHp)
+    resolvePlayerAction(room, p, -1)
+    expect(m.hp).toBe(m.maxHp)
   })
 
   it('没有锁定目标时什么都不发生', () => {
@@ -117,8 +138,8 @@ describe('剑侍 横剑击（targeted）', () => {
     p.targetId = null
     p.x = m.x - 10
     p.y = m.y
-    resolvePlayerAction(room, p, 'attack')
-    expect(m.hp).toBe(MOBS[m.type].maxHp)
+    resolvePlayerAction(room, p, -1)
+    expect(m.hp).toBe(m.maxHp)
   })
 })
 
@@ -127,7 +148,7 @@ describe('阴阳士 炽炎袭（projectile）', () => {
     const { room, p, m } = setup('yinyangshi')
     p.x = m.x - 200
     p.y = m.y
-    resolvePlayerAction(room, p, 'attack')
+    resolvePlayerAction(room, p, -1)
     expect(room.projectiles.size).toBe(1)
     const pr = [...room.projectiles.values()][0]
     expect(pr.kind).toBe('chiyanxi')
@@ -140,23 +161,23 @@ describe('阴阳士 炽炎袭（projectile）', () => {
     const { room, p, m } = setup('yinyangshi')
     p.x = m.x - 120
     p.y = m.y
-    resolvePlayerAction(room, p, 'attack')
+    resolvePlayerAction(room, p, -1)
 
     for (let i = 0; i < 40 && room.projectiles.size > 0; i++) stepProjectiles(room)
 
     expect(room.projectiles.size).toBe(0)
-    expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
+    expect(m.hp).toBeLessThan(m.maxHp)
   })
 
   it('追踪弹会拐弯：目标横向挪开也打得到', () => {
     const { room, p, m } = setup('yinyangshi')
     p.x = m.x - 150
     p.y = m.y
-    resolvePlayerAction(room, p, 'attack')
+    resolvePlayerAction(room, p, -1)
     // 弹丸出膛后把怪挪到侧面
     m.y += 90
     for (let i = 0; i < 60 && room.projectiles.size > 0; i++) stepProjectiles(room)
-    expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
+    expect(m.hp).toBeLessThan(m.maxHp)
   })
 
   it('弹丸超过射程自行消失，不造成伤害', () => {
@@ -164,10 +185,10 @@ describe('阴阳士 炽炎袭（projectile）', () => {
     // 600 > maxRange 224，弹丸飞够 224 就没了
     p.x = m.x - 600
     p.y = m.y
-    resolvePlayerAction(room, p, 'attack')
+    resolvePlayerAction(room, p, -1)
     for (let i = 0; i < 200 && room.projectiles.size > 0; i++) stepProjectiles(room)
     expect(room.projectiles.size).toBe(0)
-    expect(m.hp).toBe(MOBS[m.type].maxHp)
+    expect(m.hp).toBe(m.maxHp)
   })
 })
 
@@ -176,11 +197,11 @@ describe('仙术士 水瀑（projectile）', () => {
     const { room, p, m } = setup('xianshushi')
     p.x = m.x - 120
     p.y = m.y
-    resolvePlayerAction(room, p, 'attack')
+    resolvePlayerAction(room, p, -1)
     const pr = [...room.projectiles.values()][0]
     expect(pr.kind).toBe('shuipu')
     for (let i = 0; i < 40 && room.projectiles.size > 0; i++) stepProjectiles(room)
-    expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
+    expect(m.hp).toBeLessThan(m.maxHp)
     // 官方没给水瀑挂任何异常
     expect(m.statuses).toEqual([])
   })
@@ -189,22 +210,22 @@ describe('仙术士 水瀑（projectile）', () => {
 describe('阴阳士 狂炎涌（ground_aoe）', () => {
   it('落点由点击给出，圆形范围内结算伤害', () => {
     const { room, p, m } = setup('yinyangshi')
-    const spec = CLASSES.yinyangshi.skill
+    const spec = CLASSES.yinyangshi.moves[1].spec
     if (spec.kind !== 'ground_aoe') throw new Error('应为 ground_aoe')
     p.x = m.x - spec.range
     p.y = m.y
-    resolvePlayerAction(room, p, 'skill', m.x, m.y)
-    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], m.x, m.y)
+    expect(m.hp).toBe(m.maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
   })
 
   it('落点在反方向时打不到', () => {
     const { room, p, m } = setup('yinyangshi')
-    const spec = CLASSES.yinyangshi.skill
+    const spec = CLASSES.yinyangshi.moves[1].spec
     if (spec.kind !== 'ground_aoe') throw new Error('应为 ground_aoe')
     p.x = m.x - spec.range
     p.y = m.y
-    resolvePlayerAction(room, p, 'skill', p.x - spec.range, p.y)
-    expect(m.hp).toBe(MOBS[m.type].maxHp)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], p.x - spec.range, p.y)
+    expect(m.hp).toBe(m.maxHp)
   })
 
   /**
@@ -213,19 +234,19 @@ describe('阴阳士 狂炎涌（ground_aoe）', () => {
    */
   it('落点超出射程时被服务端夹回射程边缘，够不到远处的怪', () => {
     const { room, p, m } = setup('yinyangshi')
-    const spec = CLASSES.yinyangshi.skill
+    const spec = CLASSES.yinyangshi.moves[1].spec
     if (spec.kind !== 'ground_aoe') throw new Error('应为 ground_aoe')
     // 玩家离怪 2 倍射程，却谎报落点就在怪身上
     p.x = m.x - spec.range * 2
     p.y = m.y
-    resolvePlayerAction(room, p, 'skill', m.x, m.y)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], m.x, m.y)
     // 夹到 range 处，离怪还有 range 远，radius 80 够不到
-    expect(m.hp).toBe(MOBS[m.type].maxHp)
+    expect(m.hp).toBe(m.maxHp)
   })
 })
 
 describe('仙术士 真元入体（ally_buff + 再生状态）', () => {
-  const spec = CLASSES.xianshushi.skill
+  const spec = CLASSES.xianshushi.moves[1].spec
   if (spec.kind !== 'ally_buff') throw new Error('应为 ally_buff')
   const buff = spec.applies[0]
   const interval = STATUSES.zaisheng.interval!
@@ -249,7 +270,9 @@ describe('仙术士 真元入体（ally_buff + 再生状态）', () => {
   function healRoom(healerHp: number, allyHp: number, allyOffset: number) {
     const room = new Room()
     const healer = newPlayer('h', '奶', 'xianshushi', room.map)
-    healer.hasSkill = true
+    // 真元入体是官方 5 级招式
+    healer.level = SKILL_LEVEL.xianshushi
+    healer.maxHp = maxHpFor('xianshushi', healer.level)
     healer.hp = healerHp
     const ally = newPlayer('a', 'friend', 'haojie', room.map)
     ally.hp = allyHp
@@ -266,20 +289,20 @@ describe('仙术士 真元入体（ally_buff + 再生状态）', () => {
    */
   it('只给一个目标挂再生，不是群体', () => {
     const { room, healer, ally } = healRoom(40, 30, 60)
-    resolvePlayerAction(room, healer, 'skill')
+    resolvePlayerAction(room, healer, SKILL_SLOT[healer.cls])
     expect(healer.statuses.map((s) => s.id)).toEqual(['zaisheng'])
     expect(ally.statuses).toEqual([])
   })
 
   it('不是瞬间回血：放完的那一刻血量没变', () => {
     const { room, healer } = healRoom(40, 30, 60)
-    resolvePlayerAction(room, healer, 'skill')
+    resolvePlayerAction(room, healer, SKILL_SLOT[healer.cls])
     expect(healer.hp).toBe(40)
   })
 
   it('每 interval 秒回一跳，并发一条 heal 事件', () => {
     const { room, healer } = healRoom(40, 30, 60)
-    resolvePlayerAction(room, healer, 'skill')
+    resolvePlayerAction(room, healer, SKILL_SLOT[healer.cls])
     pumpRegen(room, healer, interval)
     expect(healer.hp).toBe(40 + buff.mag!)
     expect(room.events.filter((e) => e.type === 'heal')).toHaveLength(1)
@@ -287,7 +310,7 @@ describe('仙术士 真元入体（ally_buff + 再生状态）', () => {
 
   it('持续时间内跳完该跳的次数就停 —— 最后一跳不能被浮点余量吃掉', () => {
     const { room, healer } = healRoom(20, 30, 60)
-    resolvePlayerAction(room, healer, 'skill')
+    resolvePlayerAction(room, healer, SKILL_SLOT[healer.cls])
     pumpRegen(room, healer, buff.duration)
     expect(healer.statuses).toEqual([])
     const pulses = Math.floor(buff.duration / interval)
@@ -296,8 +319,8 @@ describe('仙术士 真元入体（ally_buff + 再生状态）', () => {
   })
 
   it('回复不会超过上限', () => {
-    const { room, healer } = healRoom(healerMax('xianshushi') - 2, 30, 60)
-    resolvePlayerAction(room, healer, 'skill')
+    const { room, healer } = healRoom(maxHpFor('xianshushi', SKILL_LEVEL.xianshushi) - 2, 30, 60)
+    resolvePlayerAction(room, healer, SKILL_SLOT[healer.cls])
     pumpRegen(room, healer, buff.duration)
     expect(healer.hp).toBe(healer.maxHp)
   })
@@ -306,13 +329,13 @@ describe('仙术士 真元入体（ally_buff + 再生状态）', () => {
     const { room, healer, ally } = healRoom(40, 30, spec.range + 200)
     // 把治疗者自己挪成满血，让最近的候选只剩远处那个队友
     healer.hp = healer.maxHp
-    resolvePlayerAction(room, healer, 'skill')
+    resolvePlayerAction(room, healer, SKILL_SLOT[healer.cls])
     expect(ally.statuses).toEqual([])
   })
 
   it('目标死了就不再回血', () => {
     const { room, healer } = healRoom(40, 30, 60)
-    resolvePlayerAction(room, healer, 'skill')
+    resolvePlayerAction(room, healer, SKILL_SLOT[healer.cls])
     healer.dead = true
     const hp0 = healer.hp
     pumpRegen(room, healer, buff.duration)
@@ -321,9 +344,9 @@ describe('仙术士 真元入体（ally_buff + 再生状态）', () => {
 
   it('重复施放是刷新而不是叠加', () => {
     const { room, healer } = healRoom(40, 30, 60)
-    resolvePlayerAction(room, healer, 'skill')
+    resolvePlayerAction(room, healer, SKILL_SLOT[healer.cls])
     pumpRegen(room, healer, interval)
-    resolvePlayerAction(room, healer, 'skill')
+    resolvePlayerAction(room, healer, SKILL_SLOT[healer.cls])
     expect(healer.statuses.filter((s) => s.id === 'zaisheng')).toHaveLength(1)
     expect(healer.statuses[0].remain).toBe(buff.duration)
   })
@@ -334,32 +357,33 @@ describe('豪杰 霸王斧（targeted + 昏迷）', () => {
     const { room, p, m } = setup('haojie')
     p.x = m.x - 30
     p.y = m.y
-    resolvePlayerAction(room, p, 'skill')
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls])
     expect(m.statuses).toEqual([{ id: 'hunmi', remain: 2, mag: 0, acc: 0, stacks: 1 }])
   })
 })
 
-describe('未学会技能时', () => {
-  it('resolvePlayerAction 不结算技能', () => {
+describe('等级不够时', () => {
+  it('resolvePlayerAction 不结算那一招 —— 剑荡八荒是官方 25 级', () => {
     const { room, p, m } = setup('jianshi')
-    p.hasSkill = false
+    // setup 把等级拉到了 25，这里压回 1
+    p.level = 1
     p.x = m.x - 40
     p.y = m.y
-    resolvePlayerAction(room, p, 'skill')
-    expect(m.hp).toBe(MOBS[m.type].maxHp)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls])
+    expect(m.hp).toBe(m.maxHp)
   })
 })
 
 describe('唤灵 灵脉结络（line_aoe）', () => {
   it('前方线上的怪受伤并被减速', () => {
     const { room, p, m } = setup('huanling')
-    const spec = CLASSES.huanling.skill
+    const spec = CLASSES.huanling.moves[0].spec
     if (spec.kind !== 'line_aoe') throw new Error('应为 line_aoe')
     p.x = m.x - 100
     p.y = m.y
     // 方向朝怪（正东）
-    resolvePlayerAction(room, p, 'skill', m.x, m.y)
-    expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], m.x, m.y)
+    expect(m.hp).toBe(m.maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
     // 减速的幅度现在真的生效（原来 slow 是布尔的，幅度被 SLOW_FACTOR 吃掉）
     const slow = m.statuses.find((s) => s.id === 'jiansu')
     expect(slow?.mag).toBe(spec.applies![0].mag)
@@ -371,8 +395,8 @@ describe('唤灵 灵脉结络（line_aoe）', () => {
     p.x = m.x - 100
     p.y = m.y
     // 朝西放，怪在东边
-    resolvePlayerAction(room, p, 'skill', p.x - 200, p.y)
-    expect(m.hp).toBe(MOBS[m.type].maxHp)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], p.x - 200, p.y)
+    expect(m.hp).toBe(m.maxHp)
   })
 
   it('一条线同时打到多只怪', () => {
@@ -384,7 +408,7 @@ describe('唤灵 灵脉结络（line_aoe）', () => {
 
     p.x = m.x - 60
     p.y = m.y
-    resolvePlayerAction(room, p, 'skill', m.x, m.y)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], m.x, m.y)
     expect(m.hp).toBeLessThan(m.maxHp)
     expect(second.hp).toBeLessThan(second.maxHp)
   })
@@ -395,20 +419,20 @@ describe('唤灵 灵脉结络（line_aoe）', () => {
    */
   it('谎报很远的方向点也拉不长射程', () => {
     const { room, p, m } = setup('huanling')
-    const spec = CLASSES.huanling.skill
+    const spec = CLASSES.huanling.moves[0].spec
     if (spec.kind !== 'line_aoe') throw new Error('应为 line_aoe')
     // 怪放在射程之外
     p.x = m.x - (spec.range + MOB_R + 40)
     p.y = m.y
-    resolvePlayerAction(room, p, 'skill', m.x * 10, m.y)
-    expect(m.hp).toBe(MOBS[m.type].maxHp)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], m.x * 10, m.y)
+    expect(m.hp).toBe(m.maxHp)
   })
 
   it('普攻铃鸣是追踪弹道，金色', () => {
     const { room, p, m } = setup('huanling')
     p.x = m.x - 120
     p.y = m.y
-    resolvePlayerAction(room, p, 'attack')
+    resolvePlayerAction(room, p, -1)
     expect(room.projectiles.size).toBe(1)
     const pr = [...room.projectiles.values()][0]
     expect(pr.kind).toBe('lingming')
@@ -421,7 +445,7 @@ describe('游侠 箭阵（arrow_field）', () => {
     const { room, p } = setup('youxia')
     p.x = 1200
     p.y = 1200
-    resolvePlayerAction(room, p, 'skill', 1330, 1240)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], 1330, 1240)
     expect(room.fields.size).toBe(1)
     const f = [...room.fields.values()][0]
     expect(f.ownerId).toBe('p1')
@@ -435,30 +459,30 @@ describe('游侠 箭阵（arrow_field）', () => {
    */
   it('再放一座会让前一座消失，一人同时只有一座', () => {
     const { room, p } = setup('youxia')
-    resolvePlayerAction(room, p, 'skill', p.x + 100, p.y)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], p.x + 100, p.y)
     const first = [...room.fields.keys()][0]
-    resolvePlayerAction(room, p, 'skill', p.x - 100, p.y)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], p.x - 100, p.y)
     expect(room.fields.size).toBe(1)
     expect([...room.fields.keys()][0]).not.toBe(first)
   })
 
   it('放置点超出射程时被服务端夹回射程边缘', () => {
     const { room, p } = setup('youxia')
-    const spec = CLASSES.youxia.skill
+    const spec = CLASSES.youxia.moves[0].spec
     if (spec.kind !== 'arrow_field') throw new Error('应为 arrow_field')
-    resolvePlayerAction(room, p, 'skill', p.x + spec.range * 5, p.y)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], p.x + spec.range * 5, p.y)
     const f = [...room.fields.values()][0]
     expect(Math.hypot(f.x - p.x, f.y - p.y)).toBeCloseTo(spec.range, 2)
   })
 
   it('阵法会自动攻击范围内的怪，按 interval 出手', () => {
     const { room, p, m } = setup('youxia')
-    const spec = CLASSES.youxia.skill
+    const spec = CLASSES.youxia.moves[0].spec
     if (spec.kind !== 'arrow_field') throw new Error('应为 arrow_field')
     // 阵法直接罩在怪身上
     p.x = m.x - 100
     p.y = m.y
-    resolvePlayerAction(room, p, 'skill', m.x, m.y)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], m.x, m.y)
 
     const hp0 = m.hp
     stepFields(room)                       // 放下就先射一箭（cd 初值 0）
@@ -478,7 +502,7 @@ describe('游侠 箭阵（arrow_field）', () => {
     // 阵法放在玩家脚下，怪离得远
     p.x = m.x - 600
     p.y = m.y
-    resolvePlayerAction(room, p, 'skill', p.x, p.y)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], p.x, p.y)
     const hp0 = m.hp
     for (let i = 0; i < 40; i++) stepFields(room)
     expect(m.hp).toBe(hp0)
@@ -486,9 +510,9 @@ describe('游侠 箭阵（arrow_field）', () => {
 
   it('存活时间走完自动消失', () => {
     const { room, p } = setup('youxia')
-    const spec = CLASSES.youxia.skill
+    const spec = CLASSES.youxia.moves[0].spec
     if (spec.kind !== 'arrow_field') throw new Error('应为 arrow_field')
-    resolvePlayerAction(room, p, 'skill', p.x + 100, p.y)
+    resolvePlayerAction(room, p, SKILL_SLOT[p.cls], p.x + 100, p.y)
     expect(room.fields.size).toBe(1)
     for (let i = 0; i < Math.ceil(spec.duration / TICK_DT) + 2; i++) stepFields(room)
     expect(room.fields.size).toBe(0)
@@ -577,7 +601,7 @@ describe('状态跳的结算', () => {
     const { room, p, m } = setup('yinyangshi')
     p.x = m.x - 120
     p.y = m.y
-    resolvePlayerAction(room, p, 'attack')
+    resolvePlayerAction(room, p, -1)
     for (let i = 0; i < 40 && room.projectiles.size > 0; i++) stepProjectiles(room)
     const zhuihun = m.statuses.find((s) => s.id === 'zhuihun')
     expect(zhuihun?.mag).toBe(5)   // 官方 20 ÷ K

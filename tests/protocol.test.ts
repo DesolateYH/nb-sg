@@ -1,3 +1,4 @@
+import { MAX_SKILL_SLOTS } from '../shared/constants'
 import { describe, it, expect } from 'vitest'
 import { parseClientMsg, validNickname, sanitizeChat } from '../shared/protocol'
 import { CHAT_MAX_LEN } from '../shared/constants'
@@ -139,14 +140,16 @@ describe('parseClientMsg 的 input 命令校验', () => {
     expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'attackTarget' } }]))).toBeNull()
   })
 
-  it('cast 可以不带落点，带了就必须是两个数', () => {
-    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'cast' } }])))
-      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: { type: 'cast' } }] })
-    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'cast', x: 5, y: 6 } }])))
-      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: { type: 'cast', x: 5, y: 6 } }] })
-    // 只给一半：当作不带落点处理，不算非法
-    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'cast', x: 5 } }])))
-      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: { type: 'cast' } }] })
+  it('cast 可以不带落点，带了就必须是两个数；但 slot 一定要有', () => {
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'cast', slot: 0 } }])))
+      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: { type: 'cast', slot: 0 } }] })
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'cast', slot: 0, x: 5, y: 6 } }])))
+      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: { type: 'cast', slot: 0, x: 5, y: 6 } }] })
+    // 只给一半坐标：当作不带落点处理，不算非法
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'cast', slot: 0, x: 5 } }])))
+      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: { type: 'cast', slot: 0 } }] })
+    // 缺 slot 就是非法 —— 第 2 轮之后 cast 必须指明放哪一槽
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: { type: 'cast' } }]))).toBeNull()
   })
 
   it('stop 不带任何参数', () => {
@@ -168,5 +171,31 @@ describe('parseClientMsg 的 input 命令校验', () => {
     const many = Array.from({ length: 61 }, (_, i) => ({ seq: i, cmd: null }))
     expect(parseClientMsg(wrap(many))).toBeNull()
     expect(parseClientMsg(wrap([]))).toBeNull()
+  })
+})
+
+describe('cast 的 slot 校验', () => {
+  const wrap = (cmd: unknown) =>
+    parseClientMsg(JSON.stringify({ t: 'input', inputs: [{ seq: 0, cmd }] }))
+
+  it('合法 slot 收下', () => {
+    expect(wrap({ type: 'cast', slot: 0 })).not.toBeNull()
+    expect(wrap({ type: 'cast', slot: MAX_SKILL_SLOTS - 1 })).not.toBeNull()
+  })
+
+  it('缺 slot、负数、非整数、超上限一律拒 —— slot 是不受信任的输入', () => {
+    expect(wrap({ type: 'cast' })).toBeNull()
+    expect(wrap({ type: 'cast', slot: -1 })).toBeNull()
+    expect(wrap({ type: 'cast', slot: 1.5 })).toBeNull()
+    expect(wrap({ type: 'cast', slot: MAX_SKILL_SLOTS })).toBeNull()
+    expect(wrap({ type: 'cast', slot: '0' })).toBeNull()
+  })
+
+  it('带落点的 cast 照常收，slot 也带着', () => {
+    const m = wrap({ type: 'cast', slot: 1, x: 100, y: 200 })
+    expect(m).not.toBeNull()
+    if (m?.t === 'input') {
+      expect(m.inputs[0].cmd).toEqual({ type: 'cast', slot: 1, x: 100, y: 200 })
+    }
   })
 })

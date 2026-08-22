@@ -3,7 +3,13 @@
  * 技能挪到 Q（LoL 习惯），停手 S，其余照搬《QQ三国》原作。
  */
 export const KEY = {
-  skill: 'KeyQ',
+  /**
+   * 技能栏。**原作的快捷栏就是数字键**，而 1~7 在这个 demo 里完全空着
+   * （Q/S/D/C/F2/Tab 都占着别的）。下标 = 技能栏槽位。
+   *
+   * 第 2 轮之前这里是 `skill: 'KeyQ'` —— 那是「一个职业只有一招」时代的键位。
+   */
+  slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'],
   stop: 'KeyS',
   useMedicine: 'KeyD',
   pickup: 'KeyC',
@@ -27,7 +33,12 @@ export const KEY = {
  * 所以这里改成**游戏用到的键全进来**，从 KEY 现算而不是手写第二份清单
  * —— 手写的那份迟早和 KEY 对不上。
  */
-export const PREVENT = new Set<string>([...Object.values(KEY), 'Space'])
+export const PREVENT = new Set<string>([
+  // **必须摊平**：KEY.slots 是数组，不摊平的话整个数组会被当成一个 key
+  // 塞进 Set，七个数字键一个都进不去 —— 到浏览器插件那侧就是一路放行
+  ...Object.values(KEY).flatMap((v) => (Array.isArray(v) ? [...v] : [v])),
+  'Space',
+])
 
 /**
  * 焦点在输入框里时，其余键一律放行（要能打字），但这两个的默认行为仍要拦：

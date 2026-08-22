@@ -53,8 +53,12 @@ export type ItemId =
 export type Command =
   | { type: 'moveTo'; x: number; y: number }
   | { type: 'attackTarget'; id: string }
-  /** 释放技能。需要落点的技能（狂炎涌）带 x/y，其余不带 */
-  | { type: 'cast'; x?: number; y?: number }
+  /**
+   * 释放技能。`slot` 是技能栏槽位（0 基）。需要落点或方向的招式带 x/y。
+   * **slot 来自客户端，是不受信任的输入** —— 协议层做边界检查，
+   * 模拟层再查「这一槽学了没有、CD 走完了没有」，那是游戏规则，两层职责不同。
+   */
+  | { type: 'cast'; slot: number; x?: number; y?: number }
   | { type: 'stop' }
 
 /** 一个子步的输入。seq 与子步严格 1:1，这是预测和解能收敛的前提 */
@@ -74,8 +78,9 @@ export interface InventorySlot {
  */
 export type SimAction =
   | { type: 'attack' }
-  | { type: 'skill'; tx?: number; ty?: number }
-  | { type: 'castDone'; tx?: number; ty?: number }
+  /** slot 是技能栏槽位，服务端据此取 spec */
+  | { type: 'skill'; slot: number; tx?: number; ty?: number }
+  | { type: 'castDone'; slot: number; tx?: number; ty?: number }
   /**
    * DoT / 再生的一跳。沿用「sim 吐动作、服务端结算」这条既有分工，
    * 不给 stepPlayer 加返回值或出参。
@@ -103,7 +108,6 @@ export interface PlayerState {
   level: number
   exp: number
   wuzhu: number
-  hasSkill: boolean
   inventory: InventorySlot[]
   /** 右键点地的落点；路径走完置 null。重连后靠它重建 path */
   moveTarget: Waypoint | null
@@ -113,9 +117,20 @@ export interface PlayerState {
   targetId: string | null
   /** 蓄气中记着的技能落点，castDone 时消费 */
   castTarget: Waypoint | null
+  /**
+   * 蓄气中的槽位，castDone 时消费。没在蓄气时是 -1。
+   * 不记住这个的话 castDone 不知道该结算哪一招 —— 蓄气结束是隔了几个子步之后的事。
+   */
+  castSlot: number
   /** 以下均为秒，由 dt 递减 */
   attackCd: number
-  skillCd: number
+  /**
+   * 每招各自的冷却剩余（秒），下标 = 技能栏槽位。
+   * 长度 = CLASSES[cls].moves.length，职业不会变所以长度不变。
+   * **长度是派生的，值不是** —— 对照 skillsOf：招式学没学能从 level 推，
+   * 冷却剩多少是服务端的账，所以这个数组要进协议。
+   */
+  skillCds: number[]
   castRemain: number
   respawn: number
   dead: boolean

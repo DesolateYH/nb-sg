@@ -1,10 +1,25 @@
 import { describe, it, expect } from 'vitest'
+import type { ClassId } from '../shared/types'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { newMob } from '../server/spawner'
 import { resolvePlayerAction, resolveMobAttack } from '../server/combatResolve'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import { CLASSES, damageOf, powerFor } from '../shared/classes'
 import { MOB_RESPAWN_S } from '../shared/constants'
+
+/**
+ * 第 2 轮之前每职业只有一招，测试里写的是 CLASSES[x].skill。
+ * 现在招式在 moves 里，那一招各自落在这些槽位上：
+ * 剑荡八荒 6 / 霸王斧 0 / 狂炎涌 1 / 真元入体 1 / 灵脉结络 0 / 箭阵 0。
+ * 顺带记下各自的解锁等级 —— resolvePlayerAction 会查 move.level > p.level。
+ */
+const SKILL_SLOT: Record<ClassId, number> = {
+  jianshi: 6, haojie: 0, yinyangshi: 1, xianshushi: 1, huanling: 0, youxia: 0,
+}
+const SKILL_LEVEL: Record<ClassId, number> = {
+  jianshi: 25, haojie: 1, yinyangshi: 1, xianshushi: 5, huanling: 5, youxia: 1,
+}
+
 
 function ctx(id: string): ClientCtx {
   return {
@@ -31,8 +46,8 @@ describe('玩家普攻命中怪', () => {
     const { room, p, m } = setup()
     p.x = m.x - 30
     p.y = m.y
-    resolvePlayerAction(room, p, 'attack')
-    const spec = CLASSES.jianshi.attack
+    resolvePlayerAction(room, p, -1)
+    const spec = CLASSES.jianshi.attack.spec
     if (spec.kind !== 'targeted') throw new Error('应为 targeted')
     expect(m.hp).toBe(MOBS[m.type].maxHp - damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul))
   })
@@ -42,14 +57,14 @@ describe('玩家普攻命中怪', () => {
     p.x = m.x - 30
     p.y = m.y
     p.facing = Math.PI // 朝正西，怪在正东
-    resolvePlayerAction(room, p, 'attack')
+    resolvePlayerAction(room, p, -1)
     expect(m.hp).toBeLessThan(MOBS[m.type].maxHp)
   })
 
   it('距离太远打不到', () => {
     const { room, p, m } = setup()
     p.x = m.x - 400
-    resolvePlayerAction(room, p, 'attack')
+    resolvePlayerAction(room, p, -1)
     expect(m.hp).toBe(MOBS[m.type].maxHp)
   })
 
@@ -57,7 +72,7 @@ describe('玩家普攻命中怪', () => {
     const { room, p, m } = setup()
     p.x = m.x - 30
     p.y = m.y
-    resolvePlayerAction(room, p, 'attack')
+    resolvePlayerAction(room, p, -1)
     expect(m.lastHitBy).toBe('p1')
     expect(room.events.some((e) => e.type === 'damage' && e.targetId === m.id)).toBe(true)
   })
@@ -66,7 +81,7 @@ describe('玩家普攻命中怪', () => {
     const { room, p, m } = setup('haojie')
     p.x = m.x - 30
     p.y = m.y
-    for (let i = 0; i < 20 && !m.dead; i++) resolvePlayerAction(room, p, 'attack')
+    for (let i = 0; i < 20 && !m.dead; i++) resolvePlayerAction(room, p, -1)
     expect(m.dead).toBe(true)
     expect(m.hp).toBe(0)
     expect(m.respawn).toBe(MOB_RESPAWN_S)
@@ -78,7 +93,7 @@ describe('玩家普攻命中怪', () => {
     m.dead = true
     m.hp = 0
     p.x = m.x - 30
-    resolvePlayerAction(room, p, 'attack')
+    resolvePlayerAction(room, p, -1)
     expect(room.events.filter((e) => e.type === 'damage')).toHaveLength(0)
   })
 })

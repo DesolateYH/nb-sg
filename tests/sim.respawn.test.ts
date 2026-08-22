@@ -10,9 +10,7 @@ const CTX: StepCtx = {
   map: BAJUN_EAST,
   speed: CLASSES.jianshi.speed,
   attackCd: attackCdFor('jianshi', 1),
-  skillCd: CLASSES.jianshi.skillCd,
-  castTime: castTimeOf('jianshi'),
-  attackRange: attackRangeOf('jianshi'),
+      attackRange: attackRangeOf('jianshi'),
   targetPos: null,
 }
 
@@ -22,9 +20,9 @@ function mkDead(): PlayerState {
     id: 'p1', nickname: '甲', cls: 'jianshi',
     x: 1500, y: 300, vx: 0, vy: 0, facing: 0,
     hp: 0, maxHp: maxHpFor('jianshi', 1), level: 1, exp: 40, wuzhu: 300,
-    hasSkill: true, inventory: [{ itemId: 'jinchuangyao', count: 2 }],
-    moveTarget: null, path: [], targetId: null, castTarget: null,
-    attackCd: 0, skillCd: 0, statuses: [], castRemain: 0,
+    inventory: [{ itemId: 'jinchuangyao', count: 2 }],
+    moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
+    attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: PLAYER_RESPAWN_S, dead: true, anim: 'dead',
   }
 }
@@ -63,7 +61,6 @@ describe('玩家死亡与复活', () => {
     expect(p.exp).toBe(40)
     expect(p.wuzhu).toBe(300)
     expect(p.inventory).toEqual([{ itemId: 'jinchuangyao', count: 2 }])
-    expect(p.hasSkill).toBe(true)
   })
 
   it('复活后立刻可以移动', () => {

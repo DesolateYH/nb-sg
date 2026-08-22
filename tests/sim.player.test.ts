@@ -14,9 +14,9 @@ function mkPlayer(cls: ClassId = 'jianshi', over: Partial<PlayerState> = {}): Pl
     id: 'p1', nickname: '甲', cls,
     x: CENTER_X, y: CENTER_Y, vx: 0, vy: 0, facing: 0,
     hp: maxHpFor(cls, 1), maxHp: maxHpFor(cls, 1), level: 1, exp: 0, wuzhu: 0,
-    hasSkill: false, inventory: [],
-    moveTarget: null, path: [], targetId: null, castTarget: null,
-    attackCd: 0, skillCd: 0, statuses: [], castRemain: 0,
+    inventory: [],
+    moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
+    attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',
     ...over,
   }
@@ -26,8 +26,8 @@ function mkCtx(cls: ClassId = 'jianshi', over: Partial<StepCtx> = {}): StepCtx {
   const c = CLASSES[cls]
   return {
     dt: SIM_DT, map: BAJUN_EAST, speed: c.speed,
-    attackCd: attackCdFor(cls, 1), skillCd: c.skillCd,
-    castTime: castTimeOf(cls), attackRange: attackRangeOf(cls),
+    attackCd: attackCdFor(cls, 1),
+    attackRange: attackRangeOf(cls),
     targetPos: null,
     ...over,
   }
@@ -43,10 +43,10 @@ describe('定时器', () => {
   it('按 dt 递减且不会变负', () => {
     const p = mkPlayer('jianshi')
     p.attackCd = SIM_DT * 1.5
-    p.skillCd = SIM_DT * 0.5
+    p.skillCds[0] = SIM_DT * 0.5
     run(p, mkCtx(), null, 3)
     expect(p.attackCd).toBe(0)
-    expect(p.skillCd).toBe(0)
+    expect(p.skillCds[0]).toBe(0)
   })
 
   it('状态到期后从列表里移除', () => {
@@ -145,49 +145,6 @@ describe('普攻：锁定目标 + 射程判定', () => {
   })
 })
 
-describe('技能', () => {
-  it('未学会时 cast 无效', () => {
-    const p = mkPlayer('jianshi', { hasSkill: false })
-    expect(run(p, mkCtx(), { type: 'cast' })).toEqual([])
-    expect(p.skillCd).toBe(0)
-  })
-
-  it('无蓄气的技能立刻产生 skill 动作并进 CD', () => {
-    const p = mkPlayer('jianshi', { hasSkill: true })
-    expect(run(p, mkCtx(), { type: 'cast' }))
-      .toEqual([{ type: 'skill', tx: undefined, ty: undefined }])
-    expect(p.skillCd).toBeCloseTo(CLASSES.jianshi.skillCd, 6)
-  })
-
-  it('CD 未走完再 cast 无效', () => {
-    const p = mkPlayer('jianshi', { hasSkill: true })
-    run(p, mkCtx(), { type: 'cast' })
-    expect(run(p, mkCtx(), { type: 'cast' })).toEqual([])
-  })
-
-  it('有蓄气的技能：蓄气中不动不出招，走完产生 castDone 并带上落点', () => {
-    const p = mkPlayer('yinyangshi', { hasSkill: true })
-    const ctx = mkCtx('yinyangshi')
-    const landing = { x: CENTER_X + 150, y: CENTER_Y + 40 }
-    expect(run(p, ctx, { type: 'cast', ...landing })).toEqual([])
-    expect(p.castRemain).toBeGreaterThan(0)
-    expect(p.anim).toBe('cast')
-    expect(p.castTarget).toEqual(landing)
-
-    const x0 = p.x
-    const steps = Math.ceil(ctx.castTime / SIM_DT) + 1
-    const acts = run(p, ctx, null, steps)
-    expect(p.x).toBe(x0)
-    expect(acts).toEqual([{ type: 'castDone', tx: landing.x, ty: landing.y }])
-    expect(p.castTarget).toBeNull()
-  })
-
-  it('带落点的 cast 会把朝向转向落点', () => {
-    const p = mkPlayer('yinyangshi', { hasSkill: true })
-    run(p, mkCtx('yinyangshi'), { type: 'cast', x: CENTER_X - 100, y: CENTER_Y })
-    expect(Math.abs(p.facing)).toBeCloseTo(Math.PI, 3)
-  })
-})
 
 describe('clonePlayer', () => {
   it('深拷贝背包、路径与两个落点 —— 和解的重放依赖这一点', () => {
@@ -214,5 +171,57 @@ describe('clonePlayer', () => {
     const c = clonePlayer(mkPlayer())
     expect(c.moveTarget).toBeNull()
     expect(c.castTarget).toBeNull()
+  })
+})
+
+describe('技能：按槽位', () => {
+  it('等级不够的槽位放不出来', () => {
+    // 剑侍的 5 级招在 slot 2
+    const p = mkPlayer('jianshi', { level: 1 })
+    expect(run(p, mkCtx(), { type: 'cast', slot: 2 })).toEqual([])
+    expect(p.skillCds.every((c) => c === 0)).toBe(true)
+  })
+
+  it('等级够了就放得出来，并只让那一槽进 CD', () => {
+    const p = mkPlayer('jianshi', { level: 5 })
+    expect(run(p, mkCtx(), { type: 'cast', slot: 2 }))
+      .toEqual([{ type: 'skill', slot: 2, tx: undefined, ty: undefined }])
+    expect(p.skillCds[2]).toBeCloseTo(CLASSES.jianshi.moves[2].cd, 6)
+    expect(p.skillCds[0]).toBe(0)
+    expect(p.skillCds[1]).toBe(0)
+  })
+
+  it('每招各自一个 CD，互不干扰', () => {
+    const p = mkPlayer('jianshi', { level: 25 })
+    run(p, mkCtx(), { type: 'cast', slot: 0 })
+    run(p, mkCtx(), { type: 'cast', slot: 1 })
+    expect(p.skillCds[0]).toBeGreaterThan(0)
+    expect(p.skillCds[1]).toBeGreaterThan(0)
+    expect(p.skillCds[2]).toBe(0)
+  })
+
+  it('CD 未走完再放同一槽无效', () => {
+    const p = mkPlayer('jianshi', { level: 25 })
+    run(p, mkCtx(), { type: 'cast', slot: 0 })
+    expect(run(p, mkCtx(), { type: 'cast', slot: 0 })).toEqual([])
+  })
+
+  it('越界槽位在模拟层也不生效 —— 协议层已经拒了，这是第二道', () => {
+    const p = mkPlayer('jianshi', { level: 25 })
+    expect(run(p, mkCtx(), { type: 'cast', slot: 99 })).toEqual([])
+  })
+
+  it('蓄气按槽位取，castDone 带回同一个槽位', () => {
+    const p = mkPlayer('yinyangshi', { level: 1 })
+    const ctx = mkCtx('yinyangshi')
+    expect(run(p, ctx, { type: 'cast', slot: 1, x: CENTER_X + 150, y: CENTER_Y })).toEqual([])
+    expect(p.castRemain).toBeGreaterThan(0)
+    expect(p.castSlot).toBe(1)
+    const steps = Math.ceil(CLASSES.yinyangshi.moves[1].castTime / SIM_DT) + 1
+    const acts = run(p, ctx, null, steps)
+    expect(acts).toEqual([
+      { type: 'castDone', slot: 1, tx: CENTER_X + 150, ty: CENTER_Y },
+    ])
+    expect(p.castSlot).toBe(-1)
   })
 })
