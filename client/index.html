@@ -7,6 +7,13 @@
     <style>
       html, body { margin: 0; height: 100%; background: #14161c; overflow: hidden;
         font-family: "PingFang SC", "Microsoft YaHei", sans-serif; color: #e6e6ea; }
+      /* 禁选中 / 禁拖拽：右键点地移动时鼠标只要飘几个像素，浏览器就当成
+         在选文本或拖元素，鼠标手势插件正是搭在这两个默认行为上。
+         配套的 JS 那侧见 client/input/guard.ts。 */
+      body { user-select: none; -webkit-user-select: none; }
+      body * { -webkit-user-drag: none; }
+      /* 输入框要例外，否则昵称和聊天内容选不中、也没法双击选词 */
+      #nickname, #chat-input { user-select: text; -webkit-user-select: text; }
       #game { width: 100vw; height: 100vh; }
       #join { position: fixed; inset: 0; display: flex; flex-direction: column;
         align-items: center; justify-content: center; gap: 16px; background: #14161c; z-index: 10; }

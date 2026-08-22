@@ -1,0 +1,128 @@
+import { describe, it, expect } from 'vitest'
+import { KEY, PREVENT, Keys } from '../client/input/Keys'
+
+interface FakeKeyEvent {
+  code: string
+  target?: unknown
+  prevented: number
+  stopped: number
+  preventDefault(): void
+  stopImmediatePropagation(): void
+}
+
+function ev(code: string, target?: unknown): FakeKeyEvent {
+  const e: FakeKeyEvent = {
+    code,
+    target,
+    prevented: 0,
+    stopped: 0,
+    preventDefault() {
+      e.prevented++
+    },
+    stopImmediatePropagation() {
+      e.stopped++
+    },
+  }
+  return e
+}
+
+function harness(): {
+  keys: Keys
+  fire: (type: string, e: FakeKeyEvent) => void
+  optsOf: (type: string) => AddEventListenerOptions | undefined
+} {
+  const listeners = new Map<string, EventListener[]>()
+  const opts = new Map<string, AddEventListenerOptions | undefined>()
+  const target = {
+    addEventListener(type: string, fn: EventListener, o?: AddEventListenerOptions) {
+      listeners.set(type, [...(listeners.get(type) ?? []), fn])
+      opts.set(type, o)
+    },
+    removeEventListener(type: string, fn: EventListener) {
+      listeners.set(type, (listeners.get(type) ?? []).filter((f) => f !== fn))
+    },
+  } as unknown as EventTarget
+  const keys = new Keys()
+  keys.attach(target)
+  return {
+    keys,
+    fire: (type, e) => {
+      for (const fn of listeners.get(type) ?? []) fn(e as unknown as Event)
+    },
+    optsOf: (type) => opts.get(type),
+  }
+}
+
+describe('PREVENT', () => {
+  it('游戏用到的每个键位都在里面', () => {
+    // 漏一个，那个键到插件那侧时 defaultPrevented 就是 false。
+    // 而 D / C / S 正好是 Vimium 这类插件的常用键。
+    for (const code of Object.values(KEY)) expect(PREVENT.has(code), code).toBe(true)
+  })
+
+  it('还带上 Space —— 它不是游戏键，但会滚页面', () => {
+    expect(PREVENT.has('Space')).toBe(true)
+  })
+})
+
+describe('Keys 的按键守卫', () => {
+  it('游戏键按下时 preventDefault 并掐断传播', () => {
+    const { fire } = harness()
+    const e = ev(KEY.useMedicine)
+    fire('keydown', e)
+    expect(e.prevented).toBe(1)
+    expect(e.stopped).toBe(1)
+  })
+
+  it('没绑定的键一律不碰 —— 不越权拦浏览器自己的键', () => {
+    const { fire } = harness()
+    const e = ev('KeyZ')
+    fire('keydown', e)
+    expect(e.prevented).toBe(0)
+    expect(e.stopped).toBe(0)
+  })
+
+  it('焦点在输入框里时不拦也不吃 —— 否则聊天框打不出字', () => {
+    const { keys, fire } = harness()
+    const e = ev(KEY.useMedicine, { tagName: 'INPUT' })
+    fire('keydown', e)
+    expect(e.prevented).toBe(0)
+    expect(e.stopped).toBe(0)
+    expect(keys.consumePress(KEY.useMedicine)).toBe(false)
+  })
+
+  it('Escape 在输入框里要能原样传下去 —— ChatBox 靠它关窗', () => {
+    const { fire } = harness()
+    const e = ev(KEY.cancel, { tagName: 'INPUT' })
+    fire('keydown', e)
+    expect(e.stopped).toBe(0)
+  })
+
+  it('Tab 即使在输入框里也要拦掉默认行为 —— 否则焦点跳到任务栏按钮上去', () => {
+    const { fire } = harness()
+    const e = ev(KEY.menu, { tagName: 'INPUT' })
+    fire('keydown', e)
+    expect(e.prevented).toBe(1)
+    expect(e.stopped).toBe(0)
+  })
+
+  it('keydown / keyup 注册在捕获阶段', () => {
+    const { optsOf } = harness()
+    expect(optsOf('keydown')?.capture).toBe(true)
+    expect(optsOf('keyup')?.capture).toBe(true)
+  })
+
+  it('照旧只采本帧刚按下的边沿', () => {
+    const { keys, fire } = harness()
+    fire('keydown', ev(KEY.skill))
+    expect(keys.consumePress(KEY.skill)).toBe(true)
+    expect(keys.consumePress(KEY.skill)).toBe(false)
+  })
+
+  it('detach 之后不再收键 —— 换的 target 要和 attach 时同一个', () => {
+    const { keys, fire } = harness()
+    keys.detach()
+    fire('keydown', ev(KEY.skill))
+    expect(keys.consumePress(KEY.skill)).toBe(false)
+  })
+})
