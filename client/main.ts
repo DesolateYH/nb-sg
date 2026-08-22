@@ -13,6 +13,7 @@ installInputGuard(window)
 const form = document.getElementById('join') as HTMLFormElement
 const nickInput = document.getElementById('nickname') as HTMLInputElement
 const errorEl = document.getElementById('join-error') as HTMLParagraphElement
+const submitBtn = document.getElementById('join-submit') as HTMLButtonElement
 
 form.addEventListener('submit', (e) => {
   e.preventDefault()
@@ -29,6 +30,12 @@ form.addEventListener('submit', (e) => {
   form.hidden = true
   start(nickname, cls)
 })
+
+// 监听装好了，现在才允许点。在这之前按钮是 disabled 的 ——
+// 见 index.html 里 <form> 上方的注释：不然冷缓存下有 9 秒窗口，
+// 点了会走浏览器原生提交、把页面刷掉。
+submitBtn.disabled = false
+submitBtn.textContent = '进入游戏'
 
 function start(nickname: string, cls: ClassId): void {
   const game = new Phaser.Game({
