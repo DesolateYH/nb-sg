@@ -29,6 +29,9 @@
       #classes input { margin-right: 6px; }
       #join button { padding: 9px 28px; font-size: 16px; border: 0; border-radius: 6px;
         background: #4f9dff; color: #0b0d12; cursor: pointer; }
+      /* JS 还没接管时按钮是禁用的（见下面 <form> 那段注释），压暗表示「等一下」，
+         而不是让它看起来能点却点不动 */
+      #join button:disabled { background: #2f3947; color: #6b7080; cursor: progress; }
       #join-error { min-height: 20px; margin: 0; color: #ff6b6b; font-size: 13px; }
       #hint { font-size: 12px; color: #8b90a0; line-height: 1.8; text-align: center; }
       /* 第三行是补充说明而不是按键表，压暗一档，扫一眼时不和上面两行抢 */
@@ -113,7 +116,18 @@
       <button type="button" data-open="bag">背包<span class="key">F2</span></button>
       <button type="button" data-open="skill">技能</button>
     </div>
-    <form id="join">
+    <!--
+      onsubmit="return false" 和按钮的 disabled 是同一件事的两道保险：
+      **表单在 main.ts 执行之前不能被原生提交。**
+      冷缓存下按钮 t+3.2s 就出现，而 1.29MB 的 bundle 要到 t+12.3s 才执行完，
+      中间 9 秒没有任何 JS 拦 submit。点下去浏览器就自己 GET 提交了
+      （URL 变成 ?cls=jianshi —— #nickname 没有 name 属性所以只带上单选框），
+      页面整个刷新、昵称清空，表现就是「卡住了，还得再输一遍名字点第二次」。
+      内联 onsubmit 在 HTML 解析时就生效，覆盖整个窗口；disabled 则让按钮
+      压根不派发 submit（也挡住输入框里按 Enter 的隐式提交）。
+      main.ts 装好监听后再放开按钮。
+    -->
+    <form id="join" onsubmit="return false">
       <h1>巴郡东郊</h1>
       <input id="nickname" type="text" placeholder="输入昵称" maxlength="12" autocomplete="off" />
       <div id="classes">
@@ -125,7 +139,7 @@
         <label><input type="radio" name="cls" value="youxia" />游侠</label>
       </div>
       <p id="join-error"></p>
-      <button type="submit">进入游戏</button>
+      <button id="join-submit" type="submit" disabled>加载中…</button>
       <!--
         操作说明必须和 client/input/Keys.ts 对得上。这段之前一直是**改版前横版 2D**
         那一套（← → 移动 / 空格 跳跃 / A 普攻 / S 技能），转俯视角之后没跟着改：
