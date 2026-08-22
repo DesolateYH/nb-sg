@@ -170,6 +170,43 @@ node scripts/verify-deploy.mjs http://120.48.178.102/sg/
 设计与推导过程见
 [`docs/superpowers/specs/2026-08-21-character-menu-attributes-design.md`](docs/superpowers/specs/2026-08-21-character-menu-attributes-design.md)。
 
+## 状态（异常）
+
+官方技能表里几乎每一条招式的身份**就是它挂的异常**——追魂、缚足、颤栗、昏迷、
+衰弱、摄魂、易伤、重伤、无力、破甲、虚弱、护盾。所以在做「多招式」之前
+先把状态系统立起来，否则第二个技能就没法忠实实现。
+
+当前 5 种：
+
+| 状态 | 效果 | 谁给的 | 数值 |
+|---|---|---|---|
+| 追魂 | 每 3 秒 −5 | 炽炎袭（阴阳士普攻） | 官方 −20/3s ÷ K |
+| 昏迷 | 无法行动 2 秒 | 霸王斧（豪杰技能） | 官方明写「昏迷」，秒数自创 |
+| 减速 | 移速 ×0.5，2 秒 | 灵脉结络（唤灵技能） | 官方只写「降低移动速度」，**幅度自创** |
+| 再生 | 每 3 秒 +18，12 秒 | 真元入体（仙术士技能） | 官方 70/3s ÷ K |
+| 中毒 | 每 3 秒 −3，6 秒 | 竹叶青咬中 | **全部自创**（怪物数值官方缺） |
+
+四件值得一提的事：
+
+- **缩放系数 K = 4。** 官方 DoT 的数是按原作几千点血量定的（分光斩影 −150/3s），
+  demo 角色 1 级只有 90~160 血。K 不能从官方血量推——官方从不公布玩家属性——
+  所以从仓库自己做过的唯一一次换算反解：真元入体官方 70/跳、代码里写 18，
+  `70 ÷ 4 = 17.5 → 18` 精确吻合。`tests/status.test.ts` 拿这一条当可审计凭证。
+- **幅度挂实例，不挂目录。** 官方的追魂是同一个状态名但强度不同（饮血剑舞
+  −80/3s、分光斩影 −150/3s、炽炎袭 −20/3s），放目录里就得造
+  「追魂/强追魂/超追魂」三个假 id。目录只放不变量（名字、字形、颜色、
+  是否有害、效果类别、跳间隔）。
+- **怪的「击退硬直」不是状态。** 它是物理表现（0.25 秒、只为不让 AI 抹掉击退
+  速度），做成状态会让每次剑荡八荒都在怪头上闪一个「昏」字。所以它是
+  `MobState.hitstop`，不进协议；昏迷才是状态。
+- **DoT 一律服务端结算，客户端不预测伤害**（HP 只走快照）。但 `remain` 两端
+  都递减，所以头顶图标的倒计时是流畅的；移速与可行动**必须**进预测，
+  否则被减速时位置每帧都对不上。
+
+异常挂在招式上而不是职业上，一律走 `AttackSpec.applies`。设计见
+[`docs/superpowers/specs/2026-08-22-status-system-design.md`](docs/superpowers/specs/2026-08-22-status-system-design.md)，
+这是 QQ三国 玩法迭代 5 轮里的第 1 轮，那份文档开头有整张路线图。
+
 ## 美术
 
 全部用 Phaser `Graphics` 在代码里画，不加载任何素材文件（腾讯原始美术有版权）。
@@ -198,7 +235,7 @@ node scripts/verify-deploy.mjs http://120.48.178.102/sg/
 延迟插值。存档落 SQLite 单表。
 
 判定共 **8 种原型**（锁定 / 自身圆 / 弹道 / 点地圆 / 前方线形 / 阵法 /
-己方单体再生 / 群体瞬回），全部集中在 `shared/classes.ts` 的 `AttackSpec`，
+己方单体增益 / 群体瞬回），全部集中在 `shared/classes.ts` 的 `AttackSpec`，
 服务端 `combatResolve` 与客户端 `Effects` 从同一份 spec 现算，不写死数值。
 
 角色数值集中在 `shared/attrs.ts` 的四条属性里，生命上限 / 伤害基数 / 攻速
@@ -250,7 +287,12 @@ npx tsx scripts/smoke-loot.mjs       # 掉落 → 拾取 → 秘籍解锁 → �
 npx tsx scripts/smoke-save.mjs       # 存档跨真实关服重启存活
 npx tsx scripts/smoke-death.mjs      # 死亡 → 3 秒倒计时 → 复活
 npx tsx scripts/smoke-reconnect.mjs  # 掉线后带 token 重连恢复角色
+npx tsx scripts/smoke-status.mjs     # 状态：追魂 / 中毒 / 昏迷，DoT 由服务端结算
 ```
+
+`smoke-status.mjs` 的关键手法是**打一下就停手**：之后血还在掉，就只能是状态在扣，
+不可能是后续攻击。它还断言状态确实进了快照（读 `snap.mobs[].statuses`
+而不是读 `room`）——`MobNet` 原来完全没有异常字段。
 
 ## 这不是什么
 

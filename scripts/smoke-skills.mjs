@@ -4,6 +4,7 @@ import { startServer } from '../server/index.ts'
 import WebSocket from 'ws'
 import { CLASSES, powerFor } from '../shared/classes.ts'
 import { MOBS } from '../shared/mobs.ts'
+import { STATUSES } from '../shared/status.ts'
 
 const h = await startServer(0, ':memory:')
 const room = h.room
@@ -62,8 +63,8 @@ function resetMob(mobId) {
   m.hp = m.maxHp
   m.dead = false
   m.respawn = 0
-  m.stun = 0
-  m.slow = 0
+  m.statuses.length = 0
+  m.hitstop = 0
   m.vx = 0
   return m
 }
@@ -112,8 +113,9 @@ await idle(hj, 1)
 send(hj, { type: 'cast' })
 await idle(hj, 4)
 const m2 = room.mobs.get('m2')
-check('豪杰 霸王斧 命中并眩晕', m2.hp < m2.maxHp && m2.stun > 0,
-  `血 ${m2.maxHp} → ${m2.hp}，昏迷剩 ${m2.stun.toFixed(2)}s`)
+const m2Hunmi = m2.statuses.find((s) => s.id === 'hunmi')
+check('豪杰 霸王斧 命中并眩晕', m2.hp < m2.maxHp && !!m2Hunmi,
+  `血 ${m2.maxHp} → ${m2.hp}，昏迷剩 ${(m2Hunmi?.remain ?? 0).toFixed(2)}s`)
 hj.ws.close()
 
 // ---- 阴阳士：炽炎袭（弹丸）+ 狂炎涌（蓄气 0.6s 后落点 AOE）----
@@ -160,7 +162,8 @@ await neutral(xss)
 await idle(xss, 8)
 const m6 = room.mobs.get('m6')
 check('仙术士 水瀑 命中', m6.hp < m6.maxHp, `血 ${m6.maxHp} → ${m6.hp}`)
-check('水瀑不带减速（官方没给它挂）', m6.slow === 0, `slow=${m6.slow}`)
+check('水瀑不带任何异常（官方没给它挂）', m6.statuses.length === 0,
+  `statuses=${JSON.stringify(m6.statuses)}`)
 
 await neutral(xss)
 const healer = room.players.get(xss.id)
@@ -174,19 +177,21 @@ healer.skillCd = 0
 friend.hp = 30
 friend.x = healer.x + 60
 friend.y = healer.y
-const xsSpec = CLASSES.xianshushi.skill
+const xsBuff = CLASSES.xianshushi.skill.applies[0]
+const xsInterval = STATUSES.zaisheng.interval
 
 send(xss, { type: 'cast' })
 await idle(xss, 2)
 check('真元入体只挂在一个目标上（官方是「己方单体」）',
-  room.regens.size === 1, `regens=${room.regens.size}`)
+  healer.statuses.some((s) => s.id === 'zaisheng') && friend.statuses.length === 0,
+  `己方 ${JSON.stringify(healer.statuses.map((s) => s.id))}，队友 ${friend.statuses.length}`)
 const hpAtCast = healer.hp
 check('不是瞬间回血', healer.hp === hpAtCast)
 // 跑够一个间隔看第一跳。idle(n) 走 n 个服务器 tick，
 // 3 秒 = 3 / TICK_DT = 60 个 tick（每个 tick 50ms，所以也就是 3 秒墙上时间）
-await idle(xss, Math.ceil(xsSpec.interval / 0.05) + 3)
-check('过一个间隔回了一跳', healer.hp >= hpAtCast + xsSpec.amount,
-  `${hpAtCast} → ${healer.hp}（每跳 ${xsSpec.amount}）`)
+await idle(xss, Math.ceil(xsInterval / 0.05) + 3)
+check('过一个间隔回了一跳', healer.hp >= hpAtCast + xsBuff.mag,
+  `${hpAtCast} → ${healer.hp}（每跳 ${xsBuff.mag}）`)
 check('队友没被一起奶到（不是群体技）', friend.hp === 30, `队友 ${friend.hp}`)
 const healEvents = xss.events.filter((e) => e.type === 'heal')
 check('每跳发一条 heal 事件', healEvents.length >= 1, `${healEvents.length} 条`)
