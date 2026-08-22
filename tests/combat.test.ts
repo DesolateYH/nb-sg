@@ -4,6 +4,21 @@ import {
   CLASSES, CLASS_IDS, attackCdFor, attackRangeOf, maxHpFor, powerFor, type AttackSpec,
 } from '../shared/classes'
 import { MOB_R, PLAYER_R } from '../shared/constants'
+import type { ClassId } from '../shared/types'
+
+/**
+ * 第 2 轮之前每职业只有一招，测试里写的是 CLASSES[x].skill。
+ * 现在招式在 moves 里，那一招各自落在这些槽位上：
+ * 剑荡八荒 6 / 霸王斧 0 / 狂炎涌 1 / 真元入体 1 / 灵脉结络 0 / 箭阵 0。
+ * 顺带记下各自的解锁等级 —— resolvePlayerAction 会查 move.level > p.level。
+ */
+const SKILL_SLOT: Record<ClassId, number> = {
+  jianshi: 6, haojie: 0, yinyangshi: 1, xianshushi: 1, huanling: 0, youxia: 0,
+}
+const SKILL_LEVEL: Record<ClassId, number> = {
+  jianshi: 25, haojie: 1, yinyangshi: 1, xianshushi: 5, huanling: 5, youxia: 1,
+}
+
 
 describe('circlesOverlap', () => {
   it('圆心重合必然相交', () => {
@@ -64,7 +79,7 @@ describe('attackRangeOf', () => {
   })
 
   it('与 CLASSES 表里的字段是同一个数，没有第二份真相', () => {
-    const j = CLASSES.jianshi.attack
+    const j = CLASSES.jianshi.attack.spec
     if (j.kind !== 'targeted') throw new Error('剑侍普攻应为 targeted')
     expect(attackRangeOf('jianshi')).toBe(j.range)
   })
@@ -91,7 +106,7 @@ describe('锁定制下的职业差异', () => {
 describe('伤害类型', () => {
   it('六个带伤害的原型都标了 dmgType，两个治疗原型没有', () => {
     for (const id of CLASS_IDS) {
-      for (const spec of [CLASSES[id].attack, CLASSES[id].skill]) {
+      for (const spec of [CLASSES[id].attack.spec, CLASSES[id].moves[SKILL_SLOT[id]].spec]) {
         if (spec.kind === 'ally_buff' || spec.kind === 'ally_area'
           || spec.kind === 'ally_heal' || spec.kind === 'dispel'
           || spec.kind === 'trap_field') {
@@ -106,15 +121,15 @@ describe('伤害类型', () => {
   /** 按招式本身分类，不按职业：箭阵射的是箭所以物理，铃鸣是法铃音波所以法术 */
   it('物理三职业的招式是物理，法系三职业的是法术', () => {
     const typeOf = (s: AttackSpec): string => ('dmgType' in s ? s.dmgType : '无')
-    expect(typeOf(CLASSES.jianshi.attack)).toBe('phys')
-    expect(typeOf(CLASSES.jianshi.skill)).toBe('phys')
-    expect(typeOf(CLASSES.haojie.skill)).toBe('phys')
-    expect(typeOf(CLASSES.youxia.skill)).toBe('phys')
-    expect(typeOf(CLASSES.yinyangshi.attack)).toBe('magic')
-    expect(typeOf(CLASSES.huanling.attack)).toBe('magic')
-    expect(typeOf(CLASSES.xianshushi.attack)).toBe('magic')
+    expect(typeOf(CLASSES.jianshi.attack.spec)).toBe('phys')
+    expect(typeOf(CLASSES.jianshi.moves[6].spec)).toBe('phys')
+    expect(typeOf(CLASSES.haojie.moves[0].spec)).toBe('phys')
+    expect(typeOf(CLASSES.youxia.moves[0].spec)).toBe('phys')
+    expect(typeOf(CLASSES.yinyangshi.attack.spec)).toBe('magic')
+    expect(typeOf(CLASSES.huanling.attack.spec)).toBe('magic')
+    expect(typeOf(CLASSES.xianshushi.attack.spec)).toBe('magic')
     // 真元入体是治疗，不吃属性 —— 官方原文就是「每 3 秒回复 70 点」的定值
-    expect(typeOf(CLASSES.xianshushi.skill)).toBe('无')
+    expect(typeOf(CLASSES.xianshushi.moves[1].spec)).toBe('无')
   })
 
   /**
@@ -123,7 +138,7 @@ describe('伤害类型', () => {
    */
   it('每个招式的 dmgType 都指向本职业那条非零属性', () => {
     for (const id of CLASS_IDS) {
-      for (const spec of [CLASSES[id].attack, CLASSES[id].skill]) {
+      for (const spec of [CLASSES[id].attack.spec, CLASSES[id].moves[SKILL_SLOT[id]].spec]) {
         if (spec.kind === 'ally_buff' || spec.kind === 'ally_area'
           || spec.kind === 'ally_heal' || spec.kind === 'dispel'
           || spec.kind === 'trap_field') continue

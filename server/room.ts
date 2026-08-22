@@ -1,4 +1,4 @@
-import { maxHpFor } from '../shared/classes'
+import { CLASSES, maxHpFor } from '../shared/classes'
 import { BAJUN_EAST, type MapDef } from '../shared/map'
 import { ROOM_CAPACITY } from '../shared/constants'
 import type { GameEvent, ServerMsg } from '../shared/protocol'
@@ -43,14 +43,15 @@ export function newPlayer(
     level: 1,
     exp: 0,
     wuzhu: 0,
-    hasSkill: false,
     inventory: [],
     moveTarget: null,
     path: [],
     targetId: null,
     castTarget: null,
+    castSlot: -1,
     attackCd: 0,
-    skillCd: 0,
+    // 一槽一个计时器。职业不会变，所以长度也不会变
+    skillCds: CLASSES[cls].moves.map(() => 0),
     statuses: [],
     castRemain: 0,
     respawn: 0,
@@ -127,7 +128,7 @@ export class Room {
     try {
       this.store.save(c.token, {
         nickname: p.nickname, cls: p.cls, level: p.level, exp: p.exp,
-        hp: p.hp, hasSkill: p.hasSkill, wuzhu: p.wuzhu, inventory: p.inventory,
+        hp: p.hp, wuzhu: p.wuzhu, inventory: p.inventory,
       })
     } catch (err) {
       // 写盘失败不中断游戏，内存状态保留，下个周期重试

@@ -4,7 +4,7 @@ import {
   CHAT_COOLDOWN_S, JINCHUANGYAO_HEAL,
   MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, PICKUP_RANGE, TICK_RATE,
 } from '../shared/constants'
-import { CLASSES, classOfManual, maxHpFor } from '../shared/classes'
+import { CLASSES, maxHpFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
 import { parseClientMsg } from '../shared/protocol'
 import type { ServerMsg } from '../shared/protocol'
@@ -20,15 +20,10 @@ export function handlePickup(room: Room, playerId: string, dropId: string): void
 
   if (Math.hypot(d.x - p.x, d.y - p.y) > PICKUP_RANGE) return
 
-  // 本职业秘籍：直接习得并消耗，不占背包
-  if (ITEMS[d.itemId].kind === 'manual' && classOfManual(d.itemId) === p.cls && !p.hasSkill) {
-    p.hasSkill = true
-    room.drops.delete(dropId)
-    room.events.push({ type: 'learn', playerId: p.id, skillName: CLASSES[p.cls].skillName })
-    room.markDirty(p.id)
-    return
-  }
-
+  // 「本职业秘籍直接习得」这条路第 2 轮删掉了：招式改成按等级解锁，
+  // 秘籍不再解锁任何东西，降级成普通材料照常进背包（第 4 轮的商店会收它们）。
+  // learn 事件也随之删除 —— 学到新招现在由客户端从 levelup 事件自己算出来
+  // （skillsOf(cls, level) 与 skillsOf(cls, level - 1) 的差集），不用新协议字段。
   if (!addItem(p, d.itemId, d.count)) {
     room.events.push({ type: 'notice', playerId: p.id, text: '背包已满' })
     return
@@ -36,12 +31,6 @@ export function handlePickup(room: Room, playerId: string, dropId: string): void
   room.drops.delete(dropId)
   room.markDirty(p.id)
 
-  if (ITEMS[d.itemId].kind === 'manual' && classOfManual(d.itemId) !== p.cls) {
-    room.events.push({
-      type: 'notice', playerId: p.id,
-      text: `${itemName(d.itemId)}非本职业可用`,
-    })
-  }
 }
 
 export function handleUseItem(room: Room, playerId: string, slot: number): void {
@@ -106,7 +95,6 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         // 属性不进存档也不进协议：存了 level 就够，四条属性由它现算
         p.maxHp = maxHpFor(p.cls, saved.level)
         p.hp = Math.min(saved.hp, p.maxHp)
-        p.hasSkill = saved.hasSkill
         p.wuzhu = saved.wuzhu
         p.inventory = saved.inventory
         if (p.hp <= 0) p.hp = p.maxHp

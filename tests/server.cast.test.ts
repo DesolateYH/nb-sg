@@ -7,6 +7,20 @@ import type { CastEvent, ServerMsg } from '../shared/protocol'
 import type { ClassId, Command, MobState } from '../shared/types'
 
 /**
+ * 第 2 轮之前每职业只有一招，测试里写的是 CLASSES[x].skill。
+ * 现在招式在 moves 里，那一招各自落在这些槽位上：
+ * 剑荡八荒 6 / 霸王斧 0 / 狂炎涌 1 / 真元入体 1 / 灵脉结络 0 / 箭阵 0。
+ * 顺带记下各自的解锁等级 —— resolvePlayerAction 会查 move.level > p.level。
+ */
+const SKILL_SLOT: Record<ClassId, number> = {
+  jianshi: 6, haojie: 0, yinyangshi: 1, xianshushi: 1, huanling: 0, youxia: 0,
+}
+const SKILL_LEVEL: Record<ClassId, number> = {
+  jianshi: 25, haojie: 1, yinyangshi: 1, xianshushi: 5, huanling: 5, youxia: 1,
+}
+
+
+/**
  * 出招广播（cast 事件）。客户端靠它给「别人」放的技能画特效，
  * 所以这里关心三件事：该发的时候发了、坐标朝向落点足以还原真实判定范围、
  * 不该发的时候（没学会 / 死了 / 还在蓄气）一个都别发。
@@ -50,6 +64,8 @@ function setup(cls: ClassId, withMob = false) {
   const inbox: ServerMsg[] = []
   const c = ctx('p1', inbox)
   const p = newPlayer('p1', '甲', cls, room.map)
+  // 等级拉到那一招的解锁门槛
+  p.level = SKILL_LEVEL[cls]
   room.addPlayer(p, c)
   for (let i = 0; i < 20; i++) runTick(room)
   inbox.length = 0
@@ -68,7 +84,7 @@ describe('出招广播 cast 事件', () => {
     const evs = casts(inbox)
     expect(evs).toHaveLength(1)
     expect(evs[0]).toMatchObject({
-      type: 'cast', playerId: 'p1', cls: 'jianshi', which: 'attack',
+      type: 'cast', playerId: 'p1', cls: 'jianshi', slot: -1,
     })
     expect(evs[0].x).toBeCloseTo(x, 1)
     expect(evs[0].y).toBeCloseTo(y, 1)
@@ -76,7 +92,7 @@ describe('出招广播 cast 事件', () => {
 
   it('事件带的是圆心与弧度朝向，非 ground_aoe 不带落点', () => {
     const { room, p, c, inbox, m } = setup('haojie', true)
-    const spec = CLASSES.haojie.attack
+    const spec = CLASSES.haojie.attack.spec
     if (spec.kind !== 'targeted') throw new Error('应为 targeted')
     const px = p.x
     const py = p.y
@@ -93,23 +109,21 @@ describe('出招广播 cast 事件', () => {
     expect(ev.ty).toBeUndefined()
   })
 
-  it('技能发 which=skill 的 cast', () => {
+  it('技能发的 cast 带着槽位 —— 客户端据此取 spec 画特效', () => {
     const { room, p, c, inbox } = setup('jianshi')
-    p.hasSkill = true
-
-    feed(c, { type: 'cast' })
+    feed(c, { type: 'cast', slot: 0 })
     runTick(room)
 
     const evs = casts(inbox)
     expect(evs).toHaveLength(1)
-    expect(evs[0].which).toBe('skill')
+    expect(evs[0].slot).toBe(0)
   })
 
-  it('没学会技能时不发 cast——否则客户端会给一个没结算的招画特效', () => {
+  it('等级不够那一招时不发 cast——否则客户端会给一个没结算的招画特效', () => {
     const { room, p, c, inbox } = setup('jianshi')
-    p.hasSkill = false
-
-    feed(c, { type: 'cast' })
+    // 剑荡八荒是官方 25 级，压回 1 级
+    p.level = 1
+    feed(c, { type: 'cast', slot: 6 })
     runTick(room)
 
     expect(casts(inbox)).toHaveLength(0)
@@ -129,12 +143,11 @@ describe('出招广播 cast 事件', () => {
 
   it('狂炎涌：蓄气全程不发，落地判定那一刻才发一条，并带上落点', () => {
     const { room, p, c, inbox } = setup('yinyangshi')
-    p.hasSkill = true
-    const spec = CLASSES.yinyangshi.skill
+    const spec = CLASSES.yinyangshi.moves[1].spec
     if (spec.kind !== 'ground_aoe') throw new Error('应为 ground_aoe')
     const landing = { x: p.x + 150, y: p.y + 30 }
 
-    feed(c, { type: 'cast', ...landing })
+    feed(c, { type: 'cast', slot: 1, ...landing })
     runTick(room)
     // 起手这一 tick 只进入蓄气，不该有任何出招表现
     expect(p.castRemain).toBeGreaterThan(0)
@@ -146,7 +159,7 @@ describe('出招广播 cast 事件', () => {
 
     const evs = casts(inbox)
     expect(evs).toHaveLength(1)
-    expect(evs[0]).toMatchObject({ cls: 'yinyangshi', which: 'skill' })
+    expect(evs[0]).toMatchObject({ cls: 'yinyangshi', slot: 1 })
     expect(evs[0].x).toBeCloseTo(p.x, 1)
     // 落点由点击决定，必须原样带出来——客户端不能再从 facing 反推
     expect(evs[0].tx).toBeCloseTo(landing.x, 1)

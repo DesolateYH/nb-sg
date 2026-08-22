@@ -1,6 +1,5 @@
 import type { AttackSpec } from '../../shared/classes'
 import { STATUSES, type StatusApply } from '../../shared/status'
-import type { ClassId } from '../../shared/types'
 
 /**
  * 把 applies 翻成人话。名字、跳间隔、效果类别一律取自状态目录
@@ -61,7 +60,8 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
       return {
         proto: '点地圆形群攻',
         range: `射程 ${spec.range} · 半径 ${spec.radius}`,
-        extra: [`蓄气 ${spec.castTime} 秒`],
+        // 蓄气不在 spec 上了（搬到 MoveDef.castTime），菜单那边单独列一行
+      extra: [],
       }
     case 'line_aoe':
       return {
@@ -113,29 +113,4 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
         extra: [`回复 ${spec.heal} 点`],
       }
   }
-}
-
-/** 一招在官方资料站上的级别与攻击距离。距离没公布的写 null */
-export interface OfficialMove {
-  level: number
-  range: number | null
-}
-
-/**
- * 官方资料站公布的级别与攻击距离。**故意与 shared/classes.ts 分开写一份**：
- * 那边存的是 ×0.8 之后的像素值，这边存的是官方原值，技能页要同时显示两者。
- * 出处逐条见 docs/superpowers/reference/qq-sanguo-official-data.md 第 3、3.5、3.6 节；
- * 距离的 ×0.8 缩放关系由 tests/classes.test.ts 的 OFFICIAL 表独立守着。
- */
-export const OFFICIAL_MOVE: Record<ClassId, { attack: OfficialMove; skill: OfficialMove }> = {
-  // 横剑击 1 级 / 剑荡八荒 25 级
-  jianshi: { attack: { level: 1, range: 75 }, skill: { level: 25, range: 75 } },
-  // 开山斧 / 霸王斧 都是 1 级，霸王斧官方明写「招式使用时间间隔18秒」
-  haojie: { attack: { level: 1, range: 75 }, skill: { level: 1, range: 75 } },
-  yinyangshi: { attack: { level: 1, range: 280 }, skill: { level: 1, range: 280 } },
-  // 真元入体是 5 级，官方**没公布**攻击距离
-  xianshushi: { attack: { level: 1, range: 210 }, skill: { level: 5, range: null } },
-  huanling: { attack: { level: 1, range: 240 }, skill: { level: 5, range: 260 } },
-  // 白羽箭 330 是全游戏最远；箭阵是阵法，官方不公布距离
-  youxia: { attack: { level: 1, range: 330 }, skill: { level: 1, range: null } },
 }

@@ -1,4 +1,4 @@
-import { CHAT_MAX_LEN, INVENTORY_SLOTS, NICKNAME_MAX } from './constants'
+import { CHAT_MAX_LEN, INVENTORY_SLOTS, MAX_SKILL_SLOTS, NICKNAME_MAX } from './constants'
 import { isClassId } from './classes'
 import type { StatusId } from './status'
 import type {
@@ -59,9 +59,14 @@ export interface SelfNet {
   exp: number
   expNext: number
   wuzhu: number
-  hasSkill: boolean
   attackCd: number
-  skillCd: number
+  /**
+   * 每招各自的冷却剩余，下标 = 技能栏槽位。
+   * **hasSkill 没了**：招式改成按等级解锁，skillsOf(cls, level) 是纯函数、
+   * level 已经在 PlayerNet 里，所以已学招式不进协议 —— 和 attrsOf、A* 路径同一套论证。
+   * 对照这个数组：冷却剩多少是服务端的账，推不出来，所以要发。
+   */
+  skillCds: number[]
   castRemain: number
   inventory: InventorySlot[]
   /**
@@ -126,7 +131,8 @@ export interface CastEvent {
   type: 'cast'
   playerId: string
   cls: ClassId
-  which: 'attack' | 'skill'
+  /** 技能栏槽位；**普攻是 -1**。客户端据此从 CLASSES 取 spec 画特效 */
+  slot: number
   x: number
   y: number
   facing: Facing
@@ -139,7 +145,6 @@ export type GameEvent =
   | { type: 'heal'; targetId: string; amount: number; x: number; y: number }
   | { type: 'levelup'; playerId: string; level: number }
   | { type: 'death'; kind: 'mob' | 'player'; id: string }
-  | { type: 'learn'; playerId: string; skillName: string }
   | { type: 'notice'; playerId: string; text: string }
   | { type: 'drop'; dropId: string; itemId: ItemId; x: number; y: number }
   | CastEvent
@@ -199,11 +204,17 @@ function parseCommand(v: unknown): Command | null {
       return { type: 'attackTarget', id: o.id }
     }
     case 'cast': {
+      // slot 是不受信任的输入，边界检查放在协议层。
+      // 模拟层再查「这一槽学了没有、CD 走完了没有」——那是游戏规则，两层职责不同。
+      // 用 MAX_SKILL_SLOTS 而不是某个职业的实际招式数：协议层不该知道职业
+      if (!Number.isInteger(o.slot)) return null
+      const slot = o.slot as number
+      if (slot < 0 || slot >= MAX_SKILL_SLOTS) return null
       const x = finiteNum(o.x)
       const y = finiteNum(o.y)
-      // 只给一半坐标当作不带落点，不算非法——无蓄气技能本来就不需要落点
-      if (x === null || y === null) return { type: 'cast' }
-      return { type: 'cast', x, y }
+      // 只给一半坐标当作不带落点，不算非法——不需要瞄的招式本来就没有落点
+      if (x === null || y === null) return { type: 'cast', slot }
+      return { type: 'cast', slot, x, y }
     }
     case 'stop':
       return { type: 'stop' }

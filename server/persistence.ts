@@ -9,7 +9,6 @@ export interface SavedProfile {
   level: number
   exp: number
   hp: number
-  hasSkill: boolean
   wuzhu: number
   inventory: InventorySlot[]
 }
@@ -20,7 +19,6 @@ interface Row {
   level: number
   exp: number
   hp: number
-  has_skill: number
   wuzhu: number
   inventory: string
 }
@@ -70,7 +68,7 @@ export class Store {
 
     // 全部走 prepared statement，不拼接 SQL
     this.selectStmt = this.db.prepare(
-      'SELECT nickname, class, level, exp, hp, has_skill, wuzhu, inventory FROM players WHERE id = ?',
+      'SELECT nickname, class, level, exp, hp, wuzhu, inventory FROM players WHERE id = ?',
     )
     this.upsertStmt = this.db.prepare(`
       INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, updated_at)
@@ -98,7 +96,6 @@ export class Store {
       level: row.level,
       exp: row.exp,
       hp: row.hp,
-      hasSkill: row.has_skill === 1,
       wuzhu: row.wuzhu,
       inventory: parseInventory(row.inventory),
     }
@@ -112,7 +109,10 @@ export class Store {
       level: p.level,
       exp: p.exp,
       hp: p.hp,
-      hasSkill: p.hasSkill ? 1 : 0,
+      // has_skill 这一列废弃了（招式改成按等级解锁）。**表结构不动、不写迁移**：
+      // 列是 NOT NULL，插入时不能省，所以写常量 0。load 不再读它，
+      // 线上老存档因此照样读得出来 —— 那里有真实存档，读不出来等于把角色弄没
+      hasSkill: 0,
       wuzhu: p.wuzhu,
       inventory: JSON.stringify(p.inventory),
       updatedAt: Date.now(),

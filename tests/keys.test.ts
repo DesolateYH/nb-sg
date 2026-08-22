@@ -57,7 +57,7 @@ describe('PREVENT', () => {
   it('游戏用到的每个键位都在里面', () => {
     // 漏一个，那个键到插件那侧时 defaultPrevented 就是 false。
     // 而 D / C / S 正好是 Vimium 这类插件的常用键。
-    for (const code of Object.values(KEY)) expect(PREVENT.has(code), code).toBe(true)
+    for (const code of Object.values(KEY).flat()) expect(PREVENT.has(code), code).toBe(true)
   })
 
   it('还带上 Space —— 它不是游戏键，但会滚页面', () => {
@@ -114,15 +114,15 @@ describe('Keys 的按键守卫', () => {
 
   it('照旧只采本帧刚按下的边沿', () => {
     const { keys, fire } = harness()
-    fire('keydown', ev(KEY.skill))
-    expect(keys.consumePress(KEY.skill)).toBe(true)
-    expect(keys.consumePress(KEY.skill)).toBe(false)
+    fire('keydown', ev(KEY.slots[0]))
+    expect(keys.consumePress(KEY.slots[0])).toBe(true)
+    expect(keys.consumePress(KEY.slots[0])).toBe(false)
   })
 
   it('detach 之后不再收键 —— 换的 target 要和 attach 时同一个', () => {
     const { keys, fire } = harness()
     keys.detach()
-    fire('keydown', ev(KEY.skill))
-    expect(keys.consumePress(KEY.skill)).toBe(false)
+    fire('keydown', ev(KEY.slots[0]))
+    expect(keys.consumePress(KEY.slots[0])).toBe(false)
   })
 })

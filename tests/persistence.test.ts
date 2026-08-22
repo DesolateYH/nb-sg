@@ -14,7 +14,6 @@ const PROFILE: SavedProfile = {
   level: 3,
   exp: 120,
   hp: 88,
-  hasSkill: true,
   wuzhu: 456,
   inventory: [
     { itemId: 'jinchuangyao', count: 2 },

@@ -16,9 +16,9 @@ function mkPlayer(over: Partial<PlayerState> = {}): PlayerState {
     id: 'p1', nickname: '甲', cls: 'jianshi',
     x: CENTER_X, y: CENTER_Y, vx: 0, vy: 0, facing: 0,
     hp: maxHpFor('jianshi', 1), maxHp: maxHpFor('jianshi', 1), level: 1, exp: 0, wuzhu: 0,
-    hasSkill: false, inventory: [],
-    moveTarget: null, path: [], targetId: null, castTarget: null,
-    attackCd: 0, skillCd: 0, statuses: [], castRemain: 0,
+    inventory: [],
+    moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
+    attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',
     ...over,
   }
@@ -28,7 +28,7 @@ function mkCtx(over: Partial<StepCtx> = {}): StepCtx {
   const c = CLASSES.jianshi
   return {
     dt: SIM_DT, map: MAP, speed: c.speed,
-    attackCd: attackCdFor('jianshi', 1), skillCd: c.skillCd, castTime: 0,
+    attackCd: attackCdFor('jianshi', 1),
     attackRange: attackRangeOf('jianshi'), targetPos: null,
     ...over,
   }

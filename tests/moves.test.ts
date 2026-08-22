@@ -25,7 +25,7 @@ function rangeOf(m: MoveDef): number | null {
 
 /** 该职业的普攻 + 全部技能 */
 function allMoves(id: typeof CLASS_IDS[number]): MoveDef[] {
-  return [CLASSES[id].attackMove, ...CLASSES[id].moves]
+  return [CLASSES[id].attack, ...CLASSES[id].moves]
 }
 
 describe('moves 的结构不变量', () => {
@@ -151,8 +151,8 @@ describe('招式数值照官方校准', () => {
 
   it('普攻没有 CD —— 它走敏捷派生的 attackCd，不占技能栏', () => {
     for (const id of CLASS_IDS) {
-      expect(CLASSES[id].attackMove.cd, id).toBe(0)
-      expect(CLASSES[id].attackMove.level, id).toBe(1)
+      expect(CLASSES[id].attack.cd, id).toBe(0)
+      expect(CLASSES[id].attack.level, id).toBe(1)
     }
   })
 

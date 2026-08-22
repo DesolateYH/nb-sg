@@ -1,4 +1,6 @@
-import { CLASSES, damageOf, maxHpFor, powerFor, type AttackSpec } from '../shared/classes'
+import {
+  CLASSES, damageOf, maxHpFor, moveOf, powerFor, type AttackSpec,
+} from '../shared/classes'
 import {
   DROP_TTL_S, KNOCKBACK_STUN_S,
   MOB_R, MOB_RESPAWN_S, PLAYER_R, PLAYER_RESPAWN_S,
@@ -445,13 +447,17 @@ export function stepFields(room: Room): void {
 
 /** 结算玩家的一次出招，覆盖全部 8 种判定原型。tx/ty 给需要落点的三个原型用 */
 export function resolvePlayerAction(
-  room: Room, p: PlayerState, which: 'attack' | 'skill',
+  room: Room, p: PlayerState, slot: number,
   tx?: number, ty?: number,
 ): void {
   if (p.dead) return
-  if (which === 'skill' && !p.hasSkill) return
-  const cfg = CLASSES[p.cls]
-  const spec: AttackSpec = which === 'attack' ? cfg.attack : cfg.skill
+  // 普攻传 slot = -1（它不在技能栏里）。
+  // 「这一槽学了没有」在这里再查一次：stepPlayer 那边查过，但 castDone 是
+  // 隔了几个子步之后才结算的，中间可能升级、也可能死过一次
+  const move = slot < 0 ? CLASSES[p.cls].attack : moveOf(p.cls, slot)
+  if (!move) return
+  if (slot >= 0 && move.level > p.level) return
+  const spec: AttackSpec = move.spec
 
   switch (spec.kind) {
     case 'targeted': applyTargeted(room, p, spec); break

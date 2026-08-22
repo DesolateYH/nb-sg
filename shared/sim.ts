@@ -2,6 +2,7 @@ import {
   CELL, KNOCKBACK_FRICTION, MOB_R, PATROL_OMEGA, PATROL_RADIUS,
   PLAYER_R, WAYPOINT_EPS,
 } from './constants'
+import { moveOf } from './classes'
 import { clampToWalkable, pathTo, type MapDef } from './map'
 import { inRange } from './combat'
 import { MOBS } from './mobs'
@@ -26,8 +27,8 @@ export interface StepCtx {
   map: MapDef
   speed: number
   attackCd: number
-  skillCd: number
-  castTime: number
+  // skillCd 与 castTime 两个字段删掉了：现在按槽位从 CLASSES 现算
+  // （moveOf(cls, slot).cd / .castTime），留在这里就是第二份出处
   attackRange: number
   /**
    * p.targetId 对应的怪的位置。服务端给权威值，客户端给插值后的值。
@@ -70,20 +71,26 @@ function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
       return []
 
     case 'cast': {
-      if (!p.hasSkill || p.skillCd > 0) return []
-      p.skillCd = ctx.skillCd
+      // 三道闸：这一槽存在吗、等级够吗、CD 走完了吗。
+      // 协议层已经拦过越界 slot，这里是第二道 —— 那是校验，这是游戏规则
+      const move = moveOf(p.cls, cmd.slot)
+      if (!move) return []
+      if (move.level > p.level) return []
+      if (p.skillCds[cmd.slot] > 0) return []
+      p.skillCds[cmd.slot] = move.cd
       const landing = cmd.x !== undefined && cmd.y !== undefined
         ? { x: cmd.x, y: cmd.y }
         : null
       if (landing) p.facing = Math.atan2(landing.y - p.y, landing.x - p.x)
-      if (ctx.castTime > 0) {
+      if (move.castTime > 0) {
         p.castTarget = landing
-        p.castRemain = ctx.castTime
+        p.castSlot = cmd.slot
+        p.castRemain = move.castTime
         p.anim = 'cast'
         return []
       }
       p.anim = 'attack'
-      return [{ type: 'skill', tx: landing?.x, ty: landing?.y }]
+      return [{ type: 'skill', slot: cmd.slot, tx: landing?.x, ty: landing?.y }]
     }
   }
 }
@@ -138,7 +145,9 @@ export function stepPlayer(
   const actions: SimAction[] = []
 
   p.attackCd = tickDown(p.attackCd, ctx.dt)
-  p.skillCd = tickDown(p.skillCd, ctx.dt)
+  for (let i = 0; i < p.skillCds.length; i++) {
+    p.skillCds[i] = tickDown(p.skillCds[i], ctx.dt)
+  }
   for (const t of tickStatuses(p.statuses, ctx.dt)) {
     actions.push({ type: 'statusTick', id: t.id, effect: t.effect, amount: t.amount })
   }
@@ -174,8 +183,12 @@ export function stepPlayer(
     p.vy = 0
     p.anim = 'cast'
     if (before > 0 && p.castRemain === 0) {
-      actions.push({ type: 'castDone', tx: p.castTarget?.x, ty: p.castTarget?.y })
+      actions.push({
+        type: 'castDone', slot: p.castSlot,
+        tx: p.castTarget?.x, ty: p.castTarget?.y,
+      })
       p.castTarget = null
+      p.castSlot = -1
     }
     return actions
   }
@@ -236,6 +249,8 @@ export function clonePlayer(p: PlayerState): PlayerState {
   return {
     ...p,
     inventory: p.inventory.map((s) => ({ ...s })),
+    // skillCds 同理要深拷贝：重放会就地递减它
+    skillCds: [...p.skillCds],
     // statuses 同理：重放会 tick 它、可能 splice 掉到期项
     statuses: cloneStatuses(p.statuses),
     path: p.path.map((w) => ({ ...w })),

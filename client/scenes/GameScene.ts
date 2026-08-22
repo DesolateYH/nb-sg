@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { CLASSES } from '../../shared/classes'
+import { CLASSES, moveOf, skillsOf } from '../../shared/classes'
 import {
   INPUT_SEND_MS, INTERP_DELAY_MS, MOB_R, PICKUP_RANGE,
   PLAYER_H, PLAYER_W, SIM_DT,
@@ -124,8 +124,8 @@ export class GameScene extends Phaser.Scene {
 
   /** 本帧待发的命令。一帧最多一条，被第一个子步消费 */
   private pendingCmd: Command | null = null
-  /** 技能落点指示器是否激活（只有狂炎涌需要） */
-  private aiming = false
+  /** 正在瞄的槽位，没在瞄是 -1。**不能用布尔**：瞄准期间按另一个键会张冠李戴 */
+  private aimingSlot = -1
   /** 本帧采样出的远端玩家与怪，供拾取、追击与渲染共用 */
   private latestRemotes: PlayerNet[] = []
   private latestMobs: MobNet[] = []
@@ -209,7 +209,7 @@ export class GameScene extends Phaser.Scene {
         this.fxTelegraph.clear()
         this.fxCursor.clear()
         this.pendingCmd = null
-        this.aiming = false
+        this.aimingSlot = -1
         this.clickMark = null
         this.latestMobs = []
         this.latestRemotes = []
@@ -325,9 +325,12 @@ export class GameScene extends Phaser.Scene {
     }
     if (ev.type === 'levelup' && ev.playerId === this.myId) {
       this.notice(`升级！Lv.${ev.level}`)
-    }
-    if (ev.type === 'learn' && ev.playerId === this.myId) {
-      this.notice(`习得招式：${ev.skillName}`)
+      // 这一级学到了什么，客户端自己算：skillsOf 是纯函数，
+      // 所以不需要 learn 事件（第 2 轮删掉了那个协议字段）
+      const before = skillsOf(this.recon.local.cls, ev.level - 1).length
+      for (const m of skillsOf(this.recon.local.cls, ev.level).slice(before)) {
+        this.notice(`习得招式：${m.name}`)
+      }
     }
     if (ev.type === 'notice' && ev.playerId === this.myId) {
       this.notice(ev.text)
@@ -411,13 +414,14 @@ export class GameScene extends Phaser.Scene {
       facing: net.facing,
       hp: net.hp, maxHp: net.maxHp,
       level: net.level, exp: self.exp, wuzhu: self.wuzhu,
-      hasSkill: self.hasSkill, inventory: self.inventory,
+      inventory: self.inventory,
       moveTarget,
       // path 是派生状态、不进协议：重连或首次进场时按服务端的落点重算
       path: moveTarget ? pathTo(BAJUN_EAST, net.x, net.y, moveTarget.x, moveTarget.y) : [],
       targetId: self.targetId,
       castTarget: null,
-      attackCd: self.attackCd, skillCd: self.skillCd,
+      castSlot: -1,
+      attackCd: self.attackCd, skillCds: [...self.skillCds],
       // acc 补 0：客户端不预测伤害，它永远跳不到（见 shared/status.ts）
       statuses: net.statuses.map((s) => ({ ...s, acc: 0 })),
       castRemain: self.castRemain,
@@ -455,12 +459,12 @@ export class GameScene extends Phaser.Scene {
     for (const press of this.mouse.consume()) {
       if (this.chat.isOpen) continue
 
-      if (this.aiming) {
+      if (this.aimingSlot >= 0) {
         // 指示器状态：左键确认落点，右键取消
         if (press.button === 'left') {
-          this.pendingCmd = { type: 'cast', x: press.wx, y: press.wy }
+          this.pendingCmd = { type: 'cast', slot: this.aimingSlot, x: press.wx, y: press.wy }
         }
-        this.aiming = false
+        this.aimingSlot = -1
         continue
       }
 
@@ -476,20 +480,25 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Q 键。需要落点的技能先进指示器，其余立即释放 */
-  private pressSkill(): void {
+  /** 按下技能栏的第 slot 格（0 基）。键位是数字键 1~7 */
+  private pressSlot(slot: number): void {
     const p = this.recon.local
-    if (!p.hasSkill) {
-      this.notice('还没学会招式')
+    const move = moveOf(p.cls, slot)
+    // 这个职业没有这一格 —— 唤灵只有 3 招，按 4~7 什么都不该发生
+    if (!move) return
+    if (move.level > p.level) {
+      this.notice(`${move.name} 需要 ${move.level} 级`)
       return
     }
-    // 需要玩家指方向或指落点的技能先进指示器：
-    // ground_aoe 要落点，line_aoe 要方向
-    const kind = CLASSES[p.cls].skill.kind
-    if (kind === 'ground_aoe' || kind === 'line_aoe' || kind === 'arrow_field') {
-      this.aiming = true
+    // CD 没走完就别发命令，省一次白跑的往返
+    if (p.skillCds[slot] > 0) return
+    // 需要玩家指方向或指落点的招式先进指示器
+    const k = move.spec.kind
+    if (k === 'ground_aoe' || k === 'line_aoe' || k === 'arrow_field' || k === 'trap_field') {
+      this.aimingSlot = slot
       return
     }
-    this.pendingCmd = { type: 'cast' }
+    this.pendingCmd = { type: 'cast', slot }
   }
 
   update(time: number, delta: number): void {
@@ -503,7 +512,10 @@ export class GameScene extends Phaser.Scene {
     if (!this.chat.isOpen && !this.menu.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
     if (this.keys.consumePress(KEY.pickup)) this.tryPickup()
     if (this.keys.consumePress(KEY.useMedicine)) this.useMedicine()
-    if (this.keys.consumePress(KEY.skill)) this.pressSkill()
+    // 技能栏：数字键 1~7，下标就是槽位
+    for (let i = 0; i < KEY.slots.length; i++) {
+      if (this.keys.consumePress(KEY.slots[i])) this.pressSlot(i)
+    }
     if (this.keys.consumePress(KEY.stop)) this.pendingCmd = { type: 'stop' }
 
     // 先采样：下面的子步循环要用 latestMobs 解析追击目标的位置，
@@ -553,14 +565,15 @@ export class GameScene extends Phaser.Scene {
       this.hud.update({
         hp: p.hp, maxHp: p.maxHp, level: p.level,
         exp: this.lastSelf.exp, expNext: this.lastSelf.expNext,
-        wuzhu: this.lastSelf.wuzhu, hasSkill: this.lastSelf.hasSkill,
-        attackCd: p.attackCd, skillCd: p.skillCd, castRemain: p.castRemain,
+        wuzhu: this.lastSelf.wuzhu,
+        attackCd: p.attackCd, skillCds: p.skillCds,
+        castRemain: p.castRemain, castSlot: p.castSlot,
       })
       this.menu.update({
         cls: p.cls, nickname: this.nickname, level: p.level,
         hp: p.hp, maxHp: p.maxHp,
         exp: this.lastSelf.exp, expNext: this.lastSelf.expNext,
-        wuzhu: this.lastSelf.wuzhu, hasSkill: this.lastSelf.hasSkill,
+        wuzhu: this.lastSelf.wuzhu,
         inventory: this.lastSelf.inventory,
         // 本地那份：remain 每子步都在递减，所以菜单里的秒数是流畅的
         statuses: p.statuses,
@@ -578,14 +591,13 @@ export class GameScene extends Phaser.Scene {
     if (a.type === 'statusTick') return
     const p = this.recon.local
     if (p.dead) return
-    // castDone 是蓄气结束那一步，与无蓄气的 skill 一样算技能
-    const which: 'attack' | 'skill' = a.type === 'attack' ? 'attack' : 'skill'
-    if (which === 'skill' && !p.hasSkill) return
+    // castDone 是蓄气结束那一步，与无蓄气的 skill 一样算技能。普攻是 -1
+    const slot = a.type === 'attack' ? -1 : a.slot
     // 挥击动作从这一刻起算。守卫条件必须和上面几个 return 一致，
     // 否则没打出去的招也会挥一下手
     this.myAnim.strike(this.time.now)
     playCastEffect(this, {
-      cls: p.cls, which, facing: p.facing,
+      cls: p.cls, slot, facing: p.facing,
       x: p.x + this.offsetX, y: p.y + this.offsetY,
       tx: a.type === 'attack' ? undefined : a.tx,
       ty: a.type === 'attack' ? undefined : a.ty,
@@ -598,7 +610,7 @@ export class GameScene extends Phaser.Scene {
     const me = this.recon.local
     if (!me.dead && me.castRemain > 0) {
       poses.push({
-        cls: me.cls, facing: me.facing,
+        cls: me.cls, slot: me.castSlot, facing: me.facing,
         x: me.x + this.offsetX, y: me.y + this.offsetY,
         tx: me.castTarget?.x, ty: me.castTarget?.y,
       })
@@ -606,7 +618,8 @@ export class GameScene extends Phaser.Scene {
     // 远端玩家蓄气时拿不到落点（那是私有字段），退化成沿朝向的射程端点
     for (const net of this.latestRemotes) {
       if (net.dead || net.anim !== 'cast') continue
-      poses.push({ cls: net.cls, x: net.x, y: net.y, facing: net.facing })
+      // 远端拿不到 castSlot（私有字段），-1 表示不画预警圈
+      poses.push({ cls: net.cls, slot: -1, x: net.x, y: net.y, facing: net.facing })
     }
     drawCastTelegraphs(this.fxTelegraph, poses, performance.now())
   }
@@ -662,9 +675,9 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    if (this.aiming) {
+    if (this.aimingSlot >= 0) {
       const p = this.recon.local
-      const spec = CLASSES[p.cls].skill
+      const spec = moveOf(p.cls, this.aimingSlot)!.spec
       if (spec.kind === 'ground_aoe') {
         g.lineStyle(2, 0xffb35c, 0.55)
         g.strokeEllipse(p.x, screenY(p.y), spec.range * 2, spec.range * 2 * Y_SCALE)

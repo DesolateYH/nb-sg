@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { CLASSES, type AttackSpec } from '../../shared/classes'
+import { CLASSES, moveOf, type AttackSpec } from '../../shared/classes'
 import { PLAYER_H, PLAYER_R } from '../../shared/constants'
 import { BAJUN_EAST } from '../../shared/map'
 import type { ClassId, ProjKind } from '../../shared/types'
@@ -30,7 +30,8 @@ const FX_LIFT = PLAYER_H * 0.5
 
 export interface CastFx {
   cls: ClassId
-  which: 'attack' | 'skill'
+  /** 技能栏槽位；**普攻是 -1**。特效按它从 CLASSES 取 spec */
+  slot: number
   /** 玩家圆心的世界坐标，与 PlayerNet.x/y 同一坐标系 */
   x: number
   y: number
@@ -512,9 +513,12 @@ function classFlourish(
 
 export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
   const cfg = CLASSES[fx.cls]
-  const spec: AttackSpec = fx.which === 'attack' ? cfg.attack : cfg.skill
+  // 普攻是 slot = -1；技能按槽位从 CLASSES 取
+  const move = fx.slot < 0 ? cfg.attack : moveOf(fx.cls, fx.slot)
+  if (!move) return
+  const spec: AttackSpec = move.spec
   switch (spec.kind) {
-    case 'targeted': targetedFx(scene, fx, spec, cfg.tint, fx.which === 'skill'); break
+    case 'targeted': targetedFx(scene, fx, spec, cfg.tint, fx.slot >= 0); break
     case 'self_aoe': selfAoeFx(scene, fx, spec, cfg.tint); break
     case 'ground_aoe': groundAoeFx(scene, fx, spec); break
     case 'ally_area': allyAreaFx(scene, fx, spec); break
@@ -539,13 +543,18 @@ export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
       y: fx.y + Math.sin(fx.facing) * spec.range * 0.5,
     }
   }
-  classFlourish(scene, fx.cls, fx2.x, fx2.y, fx.facing, fx.which === 'skill')
+  classFlourish(scene, fx.cls, fx2.x, fx2.y, fx.facing, fx.slot >= 0)
 }
 
 // ---------- 蓄气预警（狂炎涌 0.6s） ----------
 
 export interface CasterPose {
   cls: ClassId
+  /**
+   * 正在蓄气的那一槽。本地玩家从 castSlot 拿；远端玩家拿不到（那是私有字段），
+   * 填 -1 —— 结果是远端蓄气不画预警圈，和以前拿不到落点是同一类退化。
+   */
+  slot: number
   x: number
   y: number
   facing: number
@@ -565,8 +574,9 @@ export function drawCastTelegraphs(
   g.clear()
   const pulse = 0.5 + 0.5 * Math.sin(timeMs / 70)
   for (const pose of poses) {
-    const spec = CLASSES[pose.cls].skill
-    if (spec.kind !== 'ground_aoe') continue
+    // 蓄气预警只有点地圆用得上。pose.slot 是正在蓄气的那一槽
+    const spec = moveOf(pose.cls, pose.slot)?.spec
+    if (spec?.kind !== 'ground_aoe') continue
     const land = groundAoeLanding(pose, spec.range)
     const lsy = screenY(land.y)
 

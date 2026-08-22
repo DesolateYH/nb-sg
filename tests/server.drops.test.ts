@@ -144,38 +144,39 @@ describe('拾取', () => {
   })
 })
 
-describe('秘籍解锁技能', () => {
-  it('拾取本职业秘籍解锁技能，秘籍被消耗', () => {
+/**
+ * 「秘籍解锁技能」这一组第 2 轮整个改掉了：招式改成按等级解锁，
+ * 秘籍降级成普通材料。原来那三条断言的是 learn 事件与「本职业/别职业」
+ * 的分支，那套逻辑连同 learn 协议字段一起删了。
+ */
+describe('秘籍降级成普通材料', () => {
+  it('本职业秘籍照常进背包，不再被消耗、也不发任何事件', () => {
     const { room, p } = setup('jianshi')
-    const id = dropNear(room, p, 0, 'mj_jiandangbahuang')
-
-    handlePickup(room, p.id, id)
-
-    expect(p.hasSkill).toBe(true)
-    expect(countOf(p, 'mj_jiandangbahuang')).toBe(0)
-    expect(room.events.some((e) => e.type === 'learn' && e.skillName === '剑荡八荒')).toBe(true)
-  })
-
-  it('拾取别职业的秘籍进背包但不解锁，并提示', () => {
-    const { room, p } = setup('jianshi')
-    const id = dropNear(room, p, 0, 'mj_kuangyanyong')
-
-    handlePickup(room, p.id, id)
-
-    expect(p.hasSkill).toBe(false)
-    expect(countOf(p, 'mj_kuangyanyong')).toBe(1)
-    expect(room.events.some((e) => e.type === 'notice' && e.text.includes('非本职业'))).toBe(true)
-  })
-
-  it('已学会技能后再捡到同一本，进背包不重复触发', () => {
-    const { room, p } = setup('jianshi')
-    p.hasSkill = true
     const id = dropNear(room, p, 0, 'mj_jiandangbahuang')
 
     handlePickup(room, p.id, id)
 
     expect(countOf(p, 'mj_jiandangbahuang')).toBe(1)
-    expect(room.events.filter((e) => e.type === 'learn')).toHaveLength(0)
+    expect(room.drops.has(id)).toBe(false)
+    // 只该有拾取本身，没有 learn（那个事件已删）也没有提示
+    expect(room.events.filter((e) => e.type === 'notice')).toHaveLength(0)
+  })
+
+  it('别职业的秘籍也一样进背包，不再提示「非本职业」', () => {
+    const { room, p } = setup('jianshi')
+    const id = dropNear(room, p, 0, 'mj_kuangyanyong')
+
+    handlePickup(room, p.id, id)
+
+    expect(countOf(p, 'mj_kuangyanyong')).toBe(1)
+    expect(room.events.filter((e) => e.type === 'notice')).toHaveLength(0)
+  })
+
+  it('同一本捡两次会叠成两件 —— 它现在就是普通材料', () => {
+    const { room, p } = setup('jianshi')
+    handlePickup(room, p.id, dropNear(room, p, 0, 'mj_jiandangbahuang'))
+    handlePickup(room, p.id, dropNear(room, p, 0, 'mj_jiandangbahuang'))
+    expect(countOf(p, 'mj_jiandangbahuang')).toBe(2)
   })
 })
 
@@ -184,10 +185,13 @@ describe('回归：tick 之间产生的事件必须能广播出去', () => {
     const { runTick } = await import('../server/loop')
     const { room, p } = setup('jianshi')
 
-    // 模拟 WS 回调：在两个 tick 之间拾取，事件此刻进 room.events
+    // 模拟 WS 回调：在两个 tick 之间把背包塞满再拾取，事件此刻进 room.events。
+    // 原来这里用的是 learn 事件，第 2 轮删掉了，改用「背包已满」这条 notice ——
+    // 它同样是在 tick 之间由 WS 回调 push 的
+    for (const id of FILLERS) addItem(p, id, 1)
     const id = dropNear(room, p, 0, 'mj_jiandangbahuang')
     handlePickup(room, p.id, id)
-    expect(room.events.some((e) => e.type === 'learn')).toBe(true)
+    expect(room.events.some((e) => e.type === 'notice')).toBe(true)
 
     const broadcast: string[] = []
     room.clients.get(p.id)!.send = (msg) => {
@@ -196,7 +200,7 @@ describe('回归：tick 之间产生的事件必须能广播出去', () => {
 
     runTick(room)
 
-    expect(broadcast).toContain('learn')
+    expect(broadcast).toContain('notice')
     expect(room.events).toHaveLength(0)
   })
 })

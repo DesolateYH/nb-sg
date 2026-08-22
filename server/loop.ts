@@ -1,4 +1,4 @@
-import { CLASSES, attackCdFor, attackRangeOf, castTimeOf } from '../shared/classes'
+import { CLASSES, attackCdFor, attackRangeOf } from '../shared/classes'
 import {
   MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, MOB_R, SIM_DT, SUBSTEPS_PER_TICK,
   TICK_DT, TICK_RATE, expToNext,
@@ -38,17 +38,16 @@ function nextInput(c: ClientCtx): Input {
  * 不该有表现，所以守卫条件与它保持一致。
  */
 function pushCastEvent(
-  room: Room, p: PlayerState, which: 'attack' | 'skill',
+  room: Room, p: PlayerState, slot: number,
   tx?: number, ty?: number,
 ): void {
   if (p.dead) return
-  if (which === 'skill' && !p.hasSkill) return
   const r2 = (v: number) => Math.round(v * 100) / 100
   room.events.push({
     type: 'cast',
     playerId: p.id,
     cls: p.cls,
-    which,
+    slot,
     x: r2(p.x),
     y: r2(p.y),
     facing: Math.round(p.facing * 1000) / 1000,
@@ -70,8 +69,7 @@ function applyInputs(room: Room): void {
       map: room.map,
       speed: cfg.speed,
       attackCd: attackCdFor(p.cls, p.level),
-      skillCd: cfg.skillCd,
-      castTime: castTimeOf(p.cls),
+      // skillCd 与 castTime 不在 ctx 里了：按槽位从 CLASSES 现算
       attackRange: attackRangeOf(p.cls),
       targetPos: null,
     }
@@ -88,12 +86,13 @@ function applyInputs(room: Room): void {
           applyPlayerStatusTick(room, p, a)
           continue
         }
-        // castDone 是蓄气结束的那一步，与无蓄气的 skill 一样按技能结算
-        const which: 'attack' | 'skill' = a.type === 'attack' ? 'attack' : 'skill'
+        // castDone 是蓄气结束的那一步，与无蓄气的 skill 一样按技能结算。
+        // 普攻用 slot = -1 表示「不是技能栏里的招」
+        const slot = a.type === 'attack' ? -1 : a.slot
         const tx = a.type === 'attack' ? undefined : a.tx
         const ty = a.type === 'attack' ? undefined : a.ty
-        resolvePlayerAction(room, p, which, tx, ty)
-        pushCastEvent(room, p, which, tx, ty)
+        resolvePlayerAction(room, p, slot, tx, ty)
+        pushCastEvent(room, p, slot, tx, ty)
       }
     }
   }
@@ -236,9 +235,8 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     exp: me.exp,
     expNext: expToNext(me.level),
     wuzhu: me.wuzhu,
-    hasSkill: me.hasSkill,
     attackCd: me.attackCd,
-    skillCd: me.skillCd,
+    skillCds: [...me.skillCds],
     castRemain: me.castRemain,
     inventory: me.inventory,
     targetId: me.targetId,

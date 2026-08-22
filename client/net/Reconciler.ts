@@ -61,8 +61,6 @@ export class Reconciler {
       map,
       speed: cfg.speed,
       attackCd: attackCdFor(p.cls, p.level),
-      skillCd: cfg.skillCd,
-      castTime: castTimeOf(p.cls),
       attackRange: attackRangeOf(p.cls),
       targetPos,
     }
@@ -116,9 +114,8 @@ export class Reconciler {
     base.respawn = net.respawn
     base.exp = self.exp
     base.wuzhu = self.wuzhu
-    base.hasSkill = self.hasSkill
     base.attackCd = self.attackCd
-    base.skillCd = self.skillCd
+    base.skillCds = [...self.skillCds]
     base.castRemain = self.castRemain
     base.inventory = self.inventory.map((s) => ({ ...s }))
     base.targetId = self.targetId
