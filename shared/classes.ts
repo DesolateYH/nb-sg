@@ -45,6 +45,30 @@ export type AttackSpec =
    * 官方不公布阵法类技能的攻击距离，所以 range 借用同为 1 级的白羽箭那个 330×0.8。
    */
   | { kind: 'arrow_field'; range: number; radius: number; dmgMul: number; dmgType: DmgType; interval: number; duration: number }
+  /**
+   * 己方单体**瞬间**回复。仙术士回春术（官方回复力 125 → 31）与
+   * 续命诀（350 → 88）用。挑射程内离自己最近的一个己方目标（含自己），
+   * 与 ally_buff 同一套挑法。
+   *
+   * 与 ally_area 的区别：那个是群体瞬回，官方对应 40 级天降甘霖，本 demo 不实现。
+   */
+  | { kind: 'ally_heal'; range: number; heal: number }
+  /**
+   * 清除范围内己方的全部**不利**状态。仙术士 25 级太极清灵术用——
+   * 官方原文「为本屏范围内己方清除不利异常状态」。
+   * 「不利」查 StatusDef.harmful，那个字段是第 1 轮为这一招埋的。
+   */
+  | { kind: 'dispel'; radius: number }
+  /**
+   * 陷阱阵法：放在地上，敌人触碰即挂上 applies 里的状态，**阵法立刻消失**
+   * （官方游侠旋箭阵原文）。与 arrow_field 的区别是「触碰即消耗」而不是
+   * 「按 interval 自动攻击」。
+   *
+   * **不带伤害**：官方只写「眩晕」，没写伤害。所以没有 dmgMul / dmgType。
+   * 用 applies 而不是一个 stun 字段，是为了和别的原型同构 ——
+   * 第 1 轮已经把「哪一招挂什么异常」统一到 applies 上了。
+   */
+  | { kind: 'trap_field'; range: number; radius: number; applies: StatusApply[]; duration: number }
 
 /**
  * 职业配置。**maxHp / atk / attackCd 三个字段已经不在这里了**——
