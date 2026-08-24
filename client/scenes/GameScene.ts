@@ -187,7 +187,7 @@ export class GameScene extends Phaser.Scene {
     this.myShadow = makeShadow(this, PLAYER_R_VISUAL)
     this.myDetail = this.add.graphics()
     this.myAnim = new ActorAnim(this.myId ?? 'self')
-    this.myLabel = makeLabel(this, this.nickname)
+    this.myLabel = makeLabel(this, this.nickname, 'self')
     this.myBar = makeHpBar(this, PLAYER_W)
     this.myStatusG = this.add.graphics()
     this.myStatusTexts = makeStatusTexts(this)
@@ -808,7 +808,7 @@ export class GameScene extends Phaser.Scene {
     // 血条与名字都挂在人形头顶之上。写死 PLAYER_H 会糊在脸上，见 FIGURE_TOP
     this.myLabel.setPosition(x, sy + FIGURE_TOP - 20).setDepth(d + 1)
     this.myBar.setDepth(d + 1)
-    drawHpBar(this.myBar, x, sy + FIGURE_TOP - 8, p.hp / p.maxHp)
+    drawHpBar(this.myBar, x, sy + FIGURE_TOP - 8, p.hp / p.maxHp, delta)
     // 状态图标画在血条**上方**。本地用 recon.local.statuses：它每子步都在
     // 递减 remain，所以倒计时是流畅的（伤害仍然只走快照）
     this.myStatusG.setDepth(d + 1)
@@ -831,7 +831,7 @@ export class GameScene extends Phaser.Scene {
           body: null,   // 玩家整个人形画在 detail 里
           shadow: makeShadow(this, PLAYER_R_VISUAL),
           detail: this.add.graphics(),
-          label: makeLabel(this, net.nickname),
+          label: makeLabel(this, net.nickname, 'player'),
           bar: makeHpBar(this, PLAYER_W),
           statusG: this.add.graphics(),
           statusTexts: makeStatusTexts(this),
@@ -854,7 +854,7 @@ export class GameScene extends Phaser.Scene {
       })
       view.label.setPosition(net.x, sy + FIGURE_TOP - 20).setDepth(d + 1)
       view.bar.setDepth(d + 1)
-      drawHpBar(view.bar, net.x, sy + FIGURE_TOP - 8, net.hp / net.maxHp)
+      drawHpBar(view.bar, net.x, sy + FIGURE_TOP - 8, net.hp / net.maxHp, this.game.loop.delta)
       view.statusG.setDepth(d + 1)
       for (const t of view.statusTexts) t.setDepth(d + 1)
       drawStatusIcons(
@@ -914,7 +914,7 @@ export class GameScene extends Phaser.Scene {
       const top = sy - MOB_TOP[cfg.shape] - 10
       view.label.setPosition(net.x, top - 4).setDepth(d + 1)
       view.bar.setDepth(d + 1)
-      drawHpBar(view.bar, net.x, top, net.hp / net.maxHp)
+      drawHpBar(view.bar, net.x, top, net.hp / net.maxHp, this.game.loop.delta)
       view.statusG.setDepth(d + 1)
       for (const t of view.statusTexts) t.setDepth(d + 1)
       drawStatusIcons(view.statusG, view.statusTexts, net.x, top, iconRow(net.statuses))

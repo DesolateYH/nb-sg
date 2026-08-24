@@ -530,10 +530,39 @@ export function makeShadow(scene: Phaser.Scene, r: number): Phaser.GameObjects.E
   return scene.add.ellipse(0, 0, r * 2, r * 2 * Y_SCALE, 0x000000, 0.32)
 }
 
-export function makeLabel(scene: Phaser.Scene, text: string): Phaser.GameObjects.Text {
+/**
+ * 头顶的名字。
+ *
+ * **必须描边。** 上一版是 #dfe3ec 的纯文字，压在浅砂地（0x8a7a55）或屋顶
+ * （0x6a6053）上时字和底几乎同明度，一屏怪的名字全是糊的。描边而不是加底板：
+ * 底板会在角色头上摆一排小黑条，一屏七八个目标时那些条比名字还抢眼
+ * （掉落物的名字用底板是因为它们会叠在一起，情况不同）。
+ *
+ * kind 决定颜色：自己偏暖白最跳，别的玩家偏冷白，怪偏灰——一眼分出敌我。
+ */
+export type LabelKind = 'self' | 'player' | 'mob'
+
+const LABEL_COLOR: Record<LabelKind, string> = {
+  self: '#fff3d6',
+  player: '#cfe0ff',
+  mob: '#d9d5c8',
+}
+
+export function makeLabel(
+  scene: Phaser.Scene, text: string, kind: LabelKind = 'mob',
+): Phaser.GameObjects.Text {
   return scene.add
-    .text(0, 0, text, { fontSize: '13px', color: '#dfe3ec' })
+    .text(0, 0, text, {
+      fontSize: '13px',
+      color: LABEL_COLOR[kind],
+      // 描边 3px（Phaser 的 strokeThickness 是**总**粗细，两侧各 1.5px）。
+      // 2px 在 13px 字号下不足以盖住笔画之间的缝
+      stroke: '#0a0c11',
+      strokeThickness: 3,
+    })
     .setOrigin(0.5, 1)
+    // 再垫一层投影：描边解决对比，投影解决「字浮在场景之上」的层次
+    .setShadow(0, 1, '#00000099', 2, false, true)
 }
 
 export function makeHpBar(scene: Phaser.Scene, w: number): Phaser.GameObjects.Graphics {
@@ -542,14 +571,5 @@ export function makeHpBar(scene: Phaser.Scene, w: number): Phaser.GameObjects.Gr
   return g
 }
 
-/** x 是**中心**（身体 origin 是 0.5），不是左边缘 */
-export function drawHpBar(
-  g: Phaser.GameObjects.Graphics, x: number, y: number, ratio: number,
-): void {
-  const w = g.getData('w') as number
-  g.clear()
-  g.fillStyle(0x000000, 0.55)
-  g.fillRect(x - w / 2, y, w, 4)
-  g.fillStyle(ratio > 0.3 ? 0x5ad46a : 0xe05252, 1)
-  g.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, ratio)), 4)
-}
+// 血条的画法搬去了 hpbar.ts：那边加了描边、三档渐变、顶部高光和掉血残影。
+export { drawHpBar } from './hpbar'
