@@ -1,0 +1,135 @@
+import type Phaser from 'phaser'
+import { blocked, ringAt, type MapDef, type Terrain } from '../../shared/map'
+import { windAt } from './ambient'
+import { shade } from './light'
+import { hash2 } from './noise'
+import { screenY } from './project'
+
+/**
+ * 会随风摆的草。
+ *
+ * ground.ts 已经在地上撒了几千撮草，但那一层是**烤进静态贴图**的——一根都不动。
+ * 第 11 轮加了飘尘与云影之后，画面里会动的东西是「天上的」；地面仍然是一张
+ * 死图。而俯视角下玩家看得最多的就是脚下这一片地。
+ *
+ * 这一层只在**摄像机附近**长草，而且是**无状态**的：
+ *
+ * 位置不存数组，而是按世界坐标切成 96px 的格子，每格用 hash2 决定「这儿有没有
+ * 一撮草、长在格内哪个位置、摆动相位是多少」。好处有三：
+ *   1. 草的位置**固定在世界里**，摄像机移动时不会跟着漂（数组 + 环形回绕的
+ *      做法会漂，那对飘尘无所谓，对长在地上的草就完全不行）
+ *   2. 不需要任何状态，重连 / 传送后立刻是对的
+ *   3. 只遍历视野内的格子，地图多大都一样开销
+ *
+ * 摆动一律问 ambient.ts 的 windAt——风是全局唯一的，各处自己写一个 sin
+ * 会让草往一边倒、旗子往另一边飘。
+ */
+
+/** 世界坐标的格边长。一格最多一撮草 */
+const CELL = 96
+/** 一格里长草的概率 */
+const DENSITY = 0.62
+/** 视野外再多算这么多格，边缘的草不会在屏幕边上凭空出现 */
+const MARGIN = 1
+
+/** 撒草时避开障碍用的半径。草长在墙里 / 水里都说不通 */
+const CLEARANCE = 14
+
+const SEED_HAS = 91127
+const SEED_X = 40213
+const SEED_Y = 77719
+const SEED_PH = 15451
+const SEED_KIND = 60899
+
+/** 各环长什么。竹林是青草，溪谷带是芦苇，古迹带是荒草 */
+interface FoliageStyle {
+  color: number
+  /** 叶高的基准，像素 */
+  h: number
+  /** 叶片数 */
+  blades: number
+  /** 随风摆幅的倍数。芦苇最高最软，荒草最硬 */
+  sway: number
+}
+
+const STYLE: Record<Terrain, FoliageStyle> = {
+  // 竹林：青草，摆幅基准
+  bamboo: { color: 0x6fa04a, h: 9, blades: 4, sway: 1 },
+  // 溪谷：芦苇。最高最软——细长中空的杆本来就摆得最厉害
+  creek: { color: 0x8aa257, h: 13, blades: 3, sway: 1.5 },
+  // 古迹：荒草。干枯发脆，摆得最少
+  ruins: { color: 0x9a9152, h: 8, blades: 3, sway: 0.5 },
+}
+
+export class Foliage {
+  private t = 0
+
+  constructor(
+    private readonly g: Phaser.GameObjects.Graphics,
+    private readonly map: MapDef,
+  ) {}
+
+  /**
+   * cx / cy 是摄像机中心的**世界**坐标，vw / vh 是视野的世界尺寸。
+   * 纵向要除回 Y_SCALE：摄像机活在投影空间。
+   */
+  update(dtMs: number, cx: number, cy: number, vw: number, vh: number): void {
+    this.t += Math.min(0.1, dtMs / 1000)
+    const w = windAt(this.t)
+    const g = this.g
+    g.clear()
+
+    const x0 = Math.floor((cx - vw / 2) / CELL) - MARGIN
+    const x1 = Math.ceil((cx + vw / 2) / CELL) + MARGIN
+    const y0 = Math.floor((cy - vh / 2) / CELL) - MARGIN
+    const y1 = Math.ceil((cy + vh / 2) / CELL) + MARGIN
+
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let gy = y0; gy <= y1; gy++) {
+        if (hash2(gx, gy, SEED_HAS) > DENSITY) continue
+        const wx = gx * CELL + hash2(gx, gy, SEED_X) * CELL
+        const wy = gy * CELL + hash2(gx, gy, SEED_Y) * CELL
+        if (wx < 8 || wy < 8 || wx > this.map.width - 8 || wy > this.map.height - 8) continue
+        if (blocked(this.map, wx, wy, CLEARANCE)) continue
+        const st = STYLE[ringAt(wx, wy)]
+        const phase = hash2(gx, gy, SEED_PH) * Math.PI * 2
+        const scale = 0.75 + hash2(gx, gy, SEED_KIND) * 0.6
+        this.tuft(wx, screenY(wy), st, phase, scale, w.gust)
+      }
+    }
+  }
+
+  /**
+   * 一撮草。**立着的东西不压 Y_SCALE**（压了草就趴下了），
+   * 这条规矩和 ground.ts 的 grassTuft 一致。
+   *
+   * 摆动：叶尖沿风向偏移，偏移量随叶高线性增大（根不动、尖摆得最多），
+   * 相位里掺进这一撮自己的 phase，所以一片草不是整体同步倒。
+   */
+  private tuft(
+    x: number, sy: number, st: FoliageStyle,
+    phase: number, scale: number, gust: number,
+  ): void {
+    const h = st.h * scale
+    // 摆动量：一撮草自己的相位 + 一个较慢的整体节拍，两者相加才不像列队
+    const s = Math.sin(this.t * 1.9 + phase) * 0.6 + Math.sin(this.t * 0.7 + phase * 0.4) * 0.4
+    const lean = s * gust * st.sway * h * 0.42
+    for (let i = 0; i < st.blades; i++) {
+      const k = i / Math.max(1, st.blades - 1) - 0.5
+      const bx = x + k * 3.4 * scale
+      const bh = h * (0.72 + ((i * 3) % 4) * 0.12)
+      // 叶片两端各画一次，宽的暗、窄的亮：一根叶片才有厚度
+      g2(this.g, 1.6, shade(st.color, 0.7), 0.75, bx, sy, bx + lean + k * 2.2, sy - bh)
+      g2(this.g, 0.9, st.color, 0.8, bx, sy, bx + lean + k * 2.2, sy - bh)
+    }
+  }
+}
+
+/** 画一根叶片。抽出来只是为了让 tuft 里那两行不至于超长 */
+function g2(
+  g: Phaser.GameObjects.Graphics, width: number, color: number, alpha: number,
+  x0: number, y0: number, x1: number, y1: number,
+): void {
+  g.lineStyle(width, color, alpha)
+  g.lineBetween(x0, y0, x1, y1)
+}

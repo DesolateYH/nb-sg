@@ -26,6 +26,7 @@ import {
   drawAimDisc, drawClickMarker, drawSelectRing, markerProgress,
 } from '../render/cursor'
 import { drawDropIcon } from '../render/dropIcon'
+import { Foliage } from '../render/foliage'
 import { drawGroundDetail } from '../render/ground'
 import { COARSE, FINE, makeGrainLayer } from '../render/grain'
 import {
@@ -170,6 +171,8 @@ export class GameScene extends Phaser.Scene {
   private fxCursor!: Phaser.GameObjects.Graphics
   /** 空气层：云影（地面之上）+ 飘物（角色之上）。见 render/ambient.ts */
   private ambient!: Ambient
+  /** 会随风摆的草。只在摄像机附近长，无状态，见 render/foliage.ts */
+  private foliage!: Foliage
   private fxFrame = 0
   private hud!: Hud
   /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
@@ -215,6 +218,9 @@ export class GameScene extends Phaser.Scene {
       this.add.graphics().setDepth(500000),
       map.spawnX, map.spawnY,
     )
+    // 草压在光标提示之上（-3 > -4）：一撮草挡住选中环的一角是自然的，
+    // 反过来「选中环画在草上面」读作那个圈浮在半空
+    this.foliage = new Foliage(this.add.graphics().setDepth(-3), map)
     this.myDetail = this.add.graphics()
     this.myAnim = new ActorAnim(this.myId ?? 'self')
     this.myLabel = makeLabel(this, this.nickname, 'self')
@@ -602,11 +608,11 @@ export class GameScene extends Phaser.Scene {
     this.renderSelf(delta)
     // 空气层跟着摄像机走。摄像机在投影空间，纵向除回 Y_SCALE 拿世界 y
     const cam = this.cameras.main
-    this.ambient.update(
-      delta,
-      cam.scrollX + cam.width / 2,
-      (cam.scrollY + cam.height / 2) / Y_SCALE,
-    )
+    const camWx = cam.scrollX + cam.width / 2
+    const camWy = (cam.scrollY + cam.height / 2) / Y_SCALE
+    this.ambient.update(delta, camWx, camWy)
+    // 视野的**世界**尺寸：横向就是摄像机宽度，纵向要除回 Y_SCALE
+    this.foliage.update(delta, camWx, camWy, cam.width / cam.zoom, cam.height / cam.zoom / Y_SCALE)
     this.renderRemotes()
     this.renderMobs()
     this.renderProjectiles()
