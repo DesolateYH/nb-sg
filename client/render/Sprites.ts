@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { blocked, ringAt, type MapDef, type Obstacle, type Terrain } from '../../shared/map'
+import { drawBambooClump } from './bamboo'
 import { MOB_SPAWNS } from '../../shared/mobs'
 import { litColor, mix, shade, shadowOffset } from './light'
 import { depthOf, screenY, Y_SCALE } from './project'
@@ -29,9 +30,7 @@ function makeRng(seed: number): () => number {
   }
 }
 
-const BAMBOO = 0x4f7a3a
-const BAMBOO_DARK = 0x35552a
-const LEAF = 0x6fa04a
+// 竹子的三个色号跟着画法一起搬去了 bamboo.ts
 const STREAM = 0x4f8ba3
 const STREAM_LIGHT = 0xbfe3ef
 const STONE = 0x7c7669
@@ -64,27 +63,20 @@ function heightOf(o: Obstacle): number {
   }
 }
 
-/** 竹丛：地面阴影 + 几根竹杆 + 叶簇 */
+/**
+ * 竹丛：地面阴影 + 竹子本体。本体的画法在 bamboo.ts，
+ * 这里只负责按全局光向摆阴影——阴影偏移是场景级的约定，不该进竹子那个文件。
+ */
 function bambooClump(
   g: Phaser.GameObjects.Graphics, x: number, y: number, r: number,
   h: number, rng: () => number,
 ): void {
   // 竹杆只散布在 ±0.55r 的范围内，阴影却按整个碰撞半径画，
-  // 结果阴影比竹子本体还大一圈，看着像一摊黑水。阴影收到 0.7r，
+  // 结果阴影比竹子本体还大一圈，看着像一摊黑水。阴影收到 0.72r，
   // 再改成四层软阴影：竹丛的影子边缘本来就该是碎的（叶隙漏光）
   const bsh = shadowOffset(h)
   softShadow(g, x + bsh.dx, screenY(y) + bsh.dy, r * 0.72, 0.28)
-  const stalks = 5 + Math.floor(rng() * 3)
-  for (let i = 0; i < stalks; i++) {
-    const bx = x + (rng() - 0.5) * r * 1.1
-    const by = screenY(y + (rng() - 0.5) * r * 0.9)
-    const sh = h * (0.7 + rng() * 0.5)
-    g.fillStyle(i % 2 === 0 ? BAMBOO : BAMBOO_DARK, 1)
-    g.fillRect(bx - 2, by - sh, 4, sh)
-    g.fillStyle(LEAF, 0.9)
-    g.fillTriangle(bx, by - sh, bx - 12, by - sh + 10, bx + 2, by - sh + 14)
-    g.fillTriangle(bx, by - sh + 4, bx + 12, by - sh + 14, bx - 2, by - sh + 18)
-  }
+  drawBambooClump(g, x, y, r, h, rng)
 }
 
 /**

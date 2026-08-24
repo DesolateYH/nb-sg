@@ -71,7 +71,7 @@ function groundShadow(
   rx: number, ry = rx, alpha = 0.28,
 ): void {
   const off = shadowOffset(12)
-  softShadow(g, sx + off.dx, sy + off.dy, rx, alpha, 4, ry * Y_SCALE)
+  softShadow(g, sx + off.dx, sy + off.dy, rx, alpha, undefined, ry * Y_SCALE)
 }
 
 /** 一小根地钉：斜插进土里的短木楔，配合拉绳用 */
