@@ -33,8 +33,15 @@ const INNER_SCALE = 0.42
  * layers = 1 时退化成一个等浓度椭圆（就是原来的画法），这条路径要保留：
  * 极小的物件（地被物那一级）叠五层是浪费。
  */
+/**
+ * 默认层数。**6 而不是 4**：4 层在 3× 缩放下看得出四级同心台阶，
+ * 读起来像个靶子。层数只影响静态层（烤进贴图，运行时零开销），
+ * 所以往上给不心疼；角色那一路各自传更小的值。
+ */
+const DEFAULT_LAYERS = 6
+
 export function shadowRings(
-  rx: number, ry: number, alpha: number, layers = 4,
+  rx: number, ry: number, alpha: number, layers = DEFAULT_LAYERS,
 ): ShadowRing[] {
   const n = Math.max(1, Math.round(layers))
   const t = Math.min(1, Math.max(0, alpha))
@@ -64,7 +71,7 @@ export function compositeAlpha(a: number, layers: number): number {
  */
 export function softShadow(
   g: Phaser.GameObjects.Graphics, cx: number, sy: number,
-  rx: number, alpha = 0.3, layers = 4, ry = rx * Y_SCALE,
+  rx: number, alpha = 0.3, layers = DEFAULT_LAYERS, ry = rx * Y_SCALE,
 ): void {
   for (const r of shadowRings(rx, ry, alpha, layers)) {
     g.fillStyle(0x000000, r.alpha)
@@ -81,7 +88,7 @@ export function softShadow(
 export function softShadowRect(
   g: Phaser.GameObjects.Graphics,
   x: number, y: number, w: number, h: number,
-  alpha = 0.3, layers = 4,
+  alpha = 0.3, layers = DEFAULT_LAYERS,
 ): void {
   const n = Math.max(1, Math.round(layers))
   const a = n === 1 ? alpha : 1 - Math.pow(1 - alpha, 1 / n)
