@@ -78,41 +78,65 @@
         border-bottom-width: 2px; border-radius: 4px; }
       #hint div > kbd:first-child { margin-left: 0; }
       #chat-input { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
-        width: 420px; padding: 8px 10px; font-size: 15px; z-index: 20;
-        border: 1px solid #4f9dff; border-radius: 6px; background: #10131a; color: #e6e6ea; }
+        width: 420px; padding: 9px 12px; font-size: 15px; z-index: 20;
+        border: 1px solid #4f9dff; border-radius: 7px; background: #0d1017e8;
+        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        color: #e6e6ea; box-shadow: 0 0 0 3px #4f9dff22, 0 6px 20px #0008; }
       #chat-input[hidden] { display: none; }
 
       /* 菜单是 DOM 覆盖层而不是 Phaser 对象，理由和 #chat-input 一样：
          canvas 里没有真正的文本排版。它不跟 canvas 一起 FIT 缩放，
          对固定位置的面板不是问题，字反而更清楚。 */
+      /* 面板原来是 #11141ceb（92% 不透明），但底下是一整幅有细节的场景：
+         竹林、屋顶、水面都透得进来，数据区的字压在房子上读不清。
+         **背景模糊**是这里唯一对的答案——把不透明度拉满会让菜单像贴了一张
+         纸在游戏上，而模糊既保住可读性又留住「后面还在打」的临场感。 */
       #menu { position: fixed; left: 50%; top: 48px; transform: translateX(-50%);
-        width: 460px; max-height: calc(100vh - 96px); z-index: 30;
+        width: 468px; max-height: calc(100vh - 96px); z-index: 30;
         display: flex; flex-direction: column;
-        background: #11141ceb; border: 1px solid #3a3f4b; border-radius: 8px;
-        box-shadow: 0 8px 32px #0008; font-size: 13px; }
+        background: #0f1219e8;
+        backdrop-filter: blur(7px) saturate(0.75);
+        -webkit-backdrop-filter: blur(7px) saturate(0.75);
+        border: 1px solid #3a4150; border-radius: 9px;
+        box-shadow: 0 10px 40px #000a, 0 0 0 1px #ffffff0a inset;
+        font-size: 13px; }
+      /* 顶沿一道高光，和 HUD 面板同一处理 */
+      #menu::before { content: ''; position: absolute; left: 10px; right: 10px; top: 0;
+        height: 1px; background: linear-gradient(90deg, transparent, #ffffff26, transparent); }
       /* 和 #join[hidden] 同一个坑：display 被上面这条盖掉，必须显式写 */
       #menu[hidden] { display: none; }
       #menu-tabs { display: flex; gap: 2px; padding: 8px 8px 0 8px;
-        border-bottom: 1px solid #3a3f4b; }
+        border-bottom: 1px solid #2f3543; }
       #menu-tabs button { padding: 7px 16px; font-size: 13px; cursor: pointer;
         border: 0; border-radius: 6px 6px 0 0; background: transparent;
         color: #8b90a0; font-family: inherit; }
       #menu-tabs button:hover { color: #cbd3e6; }
-      #menu-tabs button[aria-selected="true"] { background: #1e2129; color: #e8c86a; }
+      /* 选中的标签：底色 + 底部一道金线。只换字色的话哪一页是当前页要盯着看 */
+      #menu-tabs button[aria-selected="true"] { background: #1c212c; color: #e8c86a;
+        box-shadow: inset 0 -2px 0 #e8c86a; }
       #menu-close { margin-left: auto; color: #6b7080 !important; }
-      #menu-body { padding: 14px 16px 16px 16px; overflow-y: auto; line-height: 1.9; }
+      #menu-body { padding: 14px 16px 16px 16px; overflow-y: auto; line-height: 1.9;
+        scrollbar-width: thin; scrollbar-color: #3a4150 transparent; }
+      #menu-body::-webkit-scrollbar { width: 8px; }
+      #menu-body::-webkit-scrollbar-thumb { background: #3a4150; border-radius: 4px; }
+      #menu-body::-webkit-scrollbar-track { background: transparent; }
       #menu-body h3 { margin: 0 0 10px 0; font-size: 14px; color: #e8c86a;
         font-weight: 600; }
       #menu-body h3 + .sub { margin: -8px 0 12px 0; color: #8b90a0; font-size: 12px; }
-      #menu-body .row { display: flex; gap: 10px; }
+      /* 属性行：隔行底色 + 数值用等宽粗体右对齐。
+         四行等宽等色的话眼睛找不到落点，隔行底色是最省的一笔分隔 */
+      #menu-body .row { display: flex; gap: 10px; padding: 1px 6px;
+        border-radius: 4px; }
+      #menu-body .row:nth-of-type(even) { background: #ffffff08; }
       #menu-body .row .k { width: 4.5em; color: #cbd3e6; }
-      #menu-body .row .v { width: 3.5em; text-align: right; color: #e6e6ea; }
+      #menu-body .row .v { width: 3.5em; text-align: right; color: #ffe6a8;
+        font-weight: 600; font-variant-numeric: tabular-nums; }
       #menu-body .row .d { color: #8b90a0; }
       #menu-body .row .d.off { color: #5b6070; }
       #menu-body .note { margin-top: 12px; color: #6b7080; font-size: 12px;
         border-top: 1px solid #2a2e38; padding-top: 10px; }
-      #menu-body .card { border: 1px solid #2a2e38; border-radius: 6px;
-        padding: 10px 12px; margin-bottom: 10px; }
+      #menu-body .card { border: 1px solid #2a2e38; border-radius: 7px;
+        padding: 10px 12px; margin-bottom: 10px; background: #ffffff06; }
       #menu-body .card .name { color: #ffd479; }
       #menu-body .card .name.locked { color: #5b6070; }
       #menu-body .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -132,8 +156,10 @@
          hidden 属性根本藏不住它——入场页上就会浮着一排按钮。 */
       #taskbar[hidden] { display: none; }
       #taskbar button { padding: 7px 14px; font-size: 13px; cursor: pointer;
-        border: 1px solid #3a3f4b; border-radius: 6px; background: #11141ce0;
-        color: #cbd3e6; font-family: inherit; }
+        border: 1px solid #3a4150; border-radius: 6px; background: #0f1219d8;
+        backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+        color: #cbd3e6; font-family: inherit;
+        box-shadow: 0 2px 8px #0006, 0 1px 0 #ffffff12 inset; }
       #taskbar button:hover { border-color: #4f9dff; color: #e6e6ea; }
       #taskbar button[aria-selected="true"] { border-color: #e8c86a; color: #e8c86a; }
       #taskbar button .key { margin-left: 6px; font-size: 11px; color: #6b7080; }
