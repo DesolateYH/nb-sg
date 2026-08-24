@@ -802,15 +802,19 @@ export class GameScene extends Phaser.Scene {
   private bakeStatic(map: MapDef): void {
     const w = map.width
     const h = map.height * Y_SCALE
+    // 有体积的场景元素（房子 / 断墙 / 竹丛 / 道具）**不进这张大贴图**：
+    // 它们各自烤成一块带深度的贴图，这样站在屋子背后的角色会被屋顶遮住。
+    // 见 render/Sprites.ts 的 drawScenery。
+    const scenery = drawScenery(this, map)
     // 顺序即层序。颗粒**夹在底色与地被物之间**：压在底色上是为了打碎那一大片
     // 纯色，垫在地被物之下是为了不让草叶碎砖被一层灰白噪点糊住。
-    // 障碍与道具在最上，它们有自己的明暗，不该再叠颗粒。
+    // 溪水在最上：它贴地、没有高度，但要压在地被物之上（水里不长草）。
     const layers: Phaser.GameObjects.GameObject[] = [
       drawBackdrop(this, map),
       makeGrainLayer(this, w, h, 'grain-coarse', COARSE),
       makeGrainLayer(this, w, h, 'grain-fine', FINE),
       drawGroundDetail(this, map),
-      drawScenery(this, map),
+      scenery.flat,
     ]
     const rt = this.add
       .renderTexture(0, 0, w, h)

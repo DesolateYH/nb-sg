@@ -251,16 +251,58 @@ function chevalDeFrise(g: Phaser.GameObjects.Graphics, sx: number, groundSy: num
  * 地貌是纯渲染概念，不该污染服务器也在用的碰撞数据。
  * 中心村的四个角块落在内环，但它们是石砌的，走断墙那套画法。
  */
-/** 一件待画的场景元素。y 是它**站在地面上那条线**的世界 y，用来排前后 */
+/**
+ * 一件待画的场景元素。
+ *
+ * y 是它**站在地面上那条线**的世界 y，用来排前后；bounds 是它在**屏幕空间**
+ * 占的那个方框，用来给它单独烤一块贴图（见 drawScenery 顶部的说明）。
+ * draw 收一个 Graphics 参数而不是闭包捕获——每件元素要画进各自的临时 Graphics。
+ */
+interface Bounds { x: number; y: number; w: number; h: number }
+
 interface SceneryItem {
   y: number
-  draw: () => void
+  bounds: Bounds
+  draw: (g: Phaser.GameObjects.Graphics) => void
+  /**
+   * 平铺在地上（溪水）的元素不需要单独一块贴图——它没有高度，
+   * 永远不该遮住任何人，烤进大地面贴图就行。
+   */
+  flat?: boolean
+}
+
+/**
+ * 一件有体积的场景元素在屏幕上占的方框。**宁可给大**：多出来的是透明像素，
+ * 只花一点显存；给小了会把屋脊的起翘、竹丛的叶簇裁掉一截，那是看得见的。
+ */
+function obstacleBounds(o: Obstacle, h: number): Bounds {
+  const sh = shadowOffset(h)
+  if (o.shape === 'circle') {
+    // 竹丛的叶簇会伸出碰撞半径，纵向还要留出杆高（最高约 1.2h）与顶端叶簇
+    const x0 = o.x - o.r * 1.7
+    const x1 = o.x + o.r * 1.7 + sh.dx
+    const y0 = screenY(o.y - o.r) - h * 1.4 - 26
+    const y1 = screenY(o.y + o.r) + o.r * 0.9 + sh.dy + 10
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+  }
+  // 矩形：屋檐挑出 7、屋脊起翘 9、顶草 14，都算进去
+  const x0 = o.x - 14
+  const x1 = o.x + o.w + 14 + sh.dx
+  const y0 = screenY(o.y) - h - 30
+  const y1 = screenY(o.y + o.h) + 14 + sh.dy
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+}
+
+/**
+ * 道具的方框。props.ts 里所有道具都从 (sx, groundSy) 往上长，
+ * 最高的是箭楼（柱高 80 + 平台 + 顶棚），所以统一给一个够大的框。
+ */
+function propBounds(x: number, y: number): Bounds {
+  return { x: x - 58, y: screenY(y) - 152, w: 116, h: 182 }
 }
 
 /** 障碍：按「形状 × 地带」查材质，产出一件待画元素 */
-function obstacleItems(
-  g: Phaser.GameObjects.Graphics, map: MapDef, rng: () => number,
-): SceneryItem[] {
+function obstacleItems(map: MapDef, rng: () => number): SceneryItem[] {
   return map.obstacles.map((o) => {
     const h = heightOf(o)
     const c = centerOf(o)
@@ -272,7 +314,8 @@ function obstacleItems(
     if (o.shape === 'circle') {
       return {
         y: o.y + o.r,
-        draw: () => (ring === 'bamboo'
+        bounds: obstacleBounds(o, h || 60),
+        draw: (g: Phaser.GameObjects.Graphics) => (ring === 'bamboo'
           ? bambooClump(g, o.x, o.y, o.r, h || 60, rng)
           : boulder(
             g, o.x, o.y, o.r,
@@ -286,7 +329,10 @@ function obstacleItems(
     }
     return {
       y: o.y + o.h,
-      draw: () => {
+      bounds: obstacleBounds(o, h || 80),
+      // 溪水贴地、没有高度，标成 flat 直接烤进大地面贴图
+      flat: ring === 'creek',
+      draw: (g: Phaser.GameObjects.Graphics) => {
         if (ring === 'creek') drawCreek(g, o, rng)
         else if (ring === 'bamboo') drawHouse(g, o, h || 60, rng)  // 中心村的院落
         else drawRuinWall(g, o, h || 80, rng)                    // 古迹的断墙
@@ -307,12 +353,14 @@ function obstacleItems(
  * 上一版是「一个障碍推一个道具」，障碍从 20 个涨到 65 个之后直接变成道具海：
  * 33 段溪水会长出 66 副拒马。道具数量该由**观感**定，不该由障碍数定。
  */
-function propItems(
-  g: Phaser.GameObjects.Graphics, map: MapDef, rng: () => number,
-): SceneryItem[] {
+function propItems(map: MapDef, rng: () => number): SceneryItem[] {
   const items: SceneryItem[] = []
   const at = (x: number, y: number, fn: PropFn) =>
-    items.push({ y, draw: () => fn(g, x, screenY(y), rng) })
+    items.push({
+      y,
+      bounds: propBounds(x, y),
+      draw: (g: Phaser.GameObjects.Graphics) => fn(g, x, screenY(y), rng),
+    })
 
   // ── 1. 中心村：生活气。坐标照着六段院墙的空隙挑，且离出生点 60px 以上 ──
   at(1148, 1148, well)
@@ -326,7 +374,12 @@ function propItems(
   ]) {
     items.push({
       y: o.y + o.h + 1,   // +1：排在屋子之后，旗杆才不会被自家屋顶盖住
-      draw: () => banner(g, o.x + o.w / 2, screenY(o.y + o.h), 60),
+      bounds: {
+        // 旗子从「屋顶那一点」再往上 60+56，且旗面朝右飘出 26
+        x: o.x + o.w / 2 - 12, y: screenY(o.y + o.h) - 60 - 60,
+        w: 48, h: 76,
+      },
+      draw: (g: Phaser.GameObjects.Graphics) => banner(g, o.x + o.w / 2, screenY(o.y + o.h), 60),
     })
   }
 
@@ -337,8 +390,13 @@ function propItems(
   // 正好落在相邻两段墙的 y 区间里：城墙残段的六块分别到 y 2128 / 2213 / 2225，
   // 按 y 排序之后墙画在阙之后，两座阙被墙盖掉了大半。
   // 摆到墙外也符合形制——汉阙本来就立在通往关口的**神道**两侧，不在门洞里。
-  items.push({ y: 2246, draw: () => hanQue(g, 1432, screenY(2246)) })
-  items.push({ y: 2252, draw: () => hanQue(g, 1588, screenY(2252)) })
+  for (const [hx, hy] of [[1432, 2246], [1588, 2252]] as const) {
+    items.push({
+      y: hy,
+      bounds: propBounds(hx, hy),
+      draw: (g: Phaser.GameObjects.Graphics) => hanQue(g, hx, screenY(hy)),
+    })
+  }
   at(1508, 2054, watchTower)
   at(1652, 2238, brokenStele)
 
@@ -368,25 +426,76 @@ function propItems(
   return items
 }
 
+/** drawScenery 的产物 */
+export interface Scenery {
+  /**
+   * 平铺在地上的那些（只有溪水）。调用方把它烤进大地面贴图后销毁。
+   * 单独一块是因为它必须压在地被物之下，而地被物又在同一张大贴图里。
+   */
+  flat: Phaser.GameObjects.Graphics
+  /** 有体积的那些，每件已经烤成一块自带深度的贴图，调用方不需要再管 */
+  tall: Phaser.GameObjects.RenderTexture[]
+}
+
 /**
- * 障碍与场景道具，**一趟按世界 y 排序画完**。
+ * 障碍与场景道具。
  *
- * 必须合成一趟：分成两块 Graphics 的话，同一个深度上后画的那块永远压在
- * 前一块之上——站在屋子**背后**的水井会盖住屋顶，前后关系就反了。
- * 排序键取「站在地面上那条线」（矩形是 y+h，圆是 y+r），不是 y：
- * 按 y 排会让一间进深大的屋子排到它前面的东西之后去。
+ * **上一版把全部场景烤进一张 2400×1440 的大贴图，深度统一压在角色之下。**
+ * 那么做的理由是性能（地被物那一层有上万条绘制指令），代价写在原注释里：
+ * 「房子不会遮住站在它后面的角色，这是既有的取舍」。
+ *
+ * 那个代价其实很贵：走到屋子背后时角色整个画在屋顶之上，2.5D 的错觉当场破掉，
+ * 而这是玩家在村里每分钟都会做的事。
+ *
+ * 这一版：
+ *   - 平铺的（溪水）仍然烤进大贴图
+ *   - **有体积的每件单独烤一块 RenderTexture**，深度取 depthOf(地面线 y)，
+ *     和角色用的是同一个深度函数，于是遮挡关系自动正确
+ *
+ * 为什么是「每件一块贴图」而不是「一张大贴图 + 每件一个裁剪窗口」：
+ * 裁剪窗口会互相重叠（相邻两间屋子的框必然重叠），重叠区里的半透明像素
+ * （苔痕、阴影边缘）会被叠加两次而变深，而且另一件的像素会以**错误的深度**
+ * 出现一次。每件一块贴图没有这个问题。
+ *
+ * 代价是 100 来个 RenderTexture、约 10MB 显存与一次性的创建开销。
+ * 绘制开销反而更低：每帧 100 来个贴图四边形，而不是重走上万条 Graphics 指令。
  */
-export function drawScenery(scene: Phaser.Scene, map: MapDef): Phaser.GameObjects.Graphics {
-  const g = scene.add.graphics()
+export function drawScenery(scene: Phaser.Scene, map: MapDef): Scenery {
+  // 排序键取「站在地面上那条线」（矩形是 y+h，圆是 y+r），不是 y：
+  // 按 y 排会让一间进深大的屋子排到它前面的东西之后去
   const items = [
-    ...obstacleItems(g, map, makeRng(4093)),
-    ...propItems(g, map, makeRng(77213)),
+    ...obstacleItems(map, makeRng(4093)),
+    ...propItems(map, makeRng(77213)),
   ].sort((a, b) => a.y - b.y)
-  for (const it of items) it.draw()
-  // 一整块 Graphics 只能有一个深度，所以场景统一压在实体之下，
-  // 前后关系靠各自的地面阴影表达。
-  g.setDepth(depthOf(0) - 1)
-  return g
+
+  const flat = scene.add.graphics()
+  const tall: Phaser.GameObjects.RenderTexture[] = []
+  // 临时画板复用一块：每件画完就 clear。建 100 块 Graphics 再销毁纯属浪费
+  const pad = scene.add.graphics()
+
+  for (const it of items) {
+    if (it.flat) {
+      it.draw(flat)
+      continue
+    }
+    const b = it.bounds
+    const w = Math.max(2, Math.ceil(b.w))
+    const h = Math.max(2, Math.ceil(b.h))
+    pad.clear()
+    it.draw(pad)
+    const rt = scene.add
+      .renderTexture(b.x, b.y, w, h)
+      .setOrigin(0, 0)
+      // 和角色同一个深度函数，遮挡关系因此自动正确。
+      // +0.5 让贴图排在**同一条地面线上的角色之后**：并排站时，
+      // 玩家该是站在物件前面还是后面靠 y 分，正好相等时物件在前更像回事
+      .setDepth(depthOf(it.y) + 0.5)
+    // 几何是绝对坐标画的，整体挪 -b.x/-b.y 才落进这块贴图
+    rt.draw(pad, -b.x, -b.y)
+    tall.push(rt)
+  }
+  pad.destroy()
+  return { flat, tall }
 }
 
 /** 竖立的身体。origin (0.5, 1)：锚点是它站在地面上的那个点 */
