@@ -56,7 +56,10 @@ const COBBLE_DARK = 0x5f5a4e
 const MOTTLE: Record<Terrain, readonly [number, number]> = {
   bamboo: [0x3a5b2b, 0x557f3b],
   creek: [0x796a48, 0x9b8c66],
-  ruins: [0x5f5c53, 0x807c6e],
+  // 古迹带的两档故意拉得比另两环开（0x4e4b44 ↔ 0x8f8a78）：
+  // 那一环的底色是中灰，色斑对比小的话整片读作一块水泥地。
+  // 另两环的底色本身有彩度，小对比就够。
+  ruins: [0x4e4b44, 0x8f8a78],
 }
 
 /**
@@ -450,8 +453,10 @@ function ruinPaving(g: Phaser.GameObjects.Graphics, map: MapDef, rng: () => numb
   const CELL_W = 26
   const CELL_H = 17
   const JOINT = 2.4
+  // 片数从 26 提到 55：外环从 r≈950 一直铺到地图四角，占了全图六成面积，
+  // 26 片撒下去平均一屏才碰到一片，等于没铺
   let placed = 0
-  for (let tries = 0; tries < 700 && placed < 26; tries++) {
+  for (let tries = 0; tries < 1600 && placed < 55; tries++) {
     const cx = 120 + rng() * (map.width - 240)
     const cy = 120 + rng() * (map.height - 240)
     if (ringAt(cx, cy) !== 'ruins') continue
@@ -470,7 +475,8 @@ function ruinPaving(g: Phaser.GameObjects.Graphics, map: MapDef, rng: () => numb
         if (ringAt(x, y) !== 'ruins') continue
         const sy = screenY(y)
         const tone = rng() < 0.5 ? BRICK : PEBBLE
-        g.fillStyle(tone, 0.3 + rng() * 0.22)
+        // 浓度从 0.3~0.52 提到 0.4~0.68：0.3 压在中灰底上几乎看不出是石板
+        g.fillStyle(tone, 0.4 + rng() * 0.28)
         g.fillRect(x, sy, CELL_W - JOINT, (CELL_H - JOINT) * Y_SCALE)
         // 石板前沿一道暗边：从上往下看，一块微微翘起的石板就是这样
         g.fillStyle(BRICK_DARK, 0.28)
@@ -481,6 +487,41 @@ function ruinPaving(g: Phaser.GameObjects.Graphics, map: MapDef, rng: () => numb
           g.fillRect(x + 1, sy + 1, CELL_W - JOINT - 2, 1)
         }
       }
+    }
+  }
+}
+
+/**
+ * 塌落的碎石堆。
+ *
+ * 铺石给了「原本整齐」，焦土给了「为什么残缺」，还缺**残缺的那些东西去哪了**
+ * ——一座城塌下来会在地上留成堆的碎料，而不是均匀撒开的碎屑。
+ * 成堆而不是均匀撒是关键：均匀撒读作「地面有杂色」，成堆才读作「这儿塌过」。
+ */
+function rubblePiles(g: Phaser.GameObjects.Graphics, map: MapDef, rng: () => number): void {
+  for (let tries = 0, placed = 0; tries < 900 && placed < 34; tries++) {
+    const cx = 100 + rng() * (map.width - 200)
+    const cy = 100 + rng() * (map.height - 200)
+    if (ringAt(cx, cy) !== 'ruins') continue
+    placed++
+    // 堆底一层浅影，让这一堆有个「体积」
+    g.fillStyle(0x000000, 0.1)
+    g.fillEllipse(cx + 3, screenY(cy) + 2, 46, 46 * Y_SCALE, 12)
+    const n = 9 + Math.floor(rng() * 10)
+    for (let i = 0; i < n; i++) {
+      const a = rng() * Math.PI * 2
+      // sqrt 让石块在圆内均匀，不然全挤在堆心
+      const rr = Math.sqrt(rng()) * 22
+      const x = cx + Math.cos(a) * rr
+      const y = cy + Math.sin(a) * rr * 0.8
+      const sy = screenY(y)
+      const w = 5 + rng() * 9
+      const h = 3 + rng() * 3
+      g.fillStyle(rng() < 0.55 ? BRICK : PEBBLE, 0.55 + rng() * 0.3)
+      g.fillRect(x, sy, w, h)
+      // 每块的下沿一道暗边：一堆没有阴影的方块读作马赛克
+      g.fillStyle(BRICK_DARK, 0.35)
+      g.fillRect(x, sy + h, w, 1.2)
     }
   }
 }
@@ -542,6 +583,8 @@ export function drawGroundDetail(scene: Phaser.Scene, map: MapDef): Phaser.GameO
   //     顺序反了会变成石板压在草上，读作石板是后铺的
   scorchPatches(g, map, rng)
   ruinPaving(g, map, rng)
+  // 碎石堆在铺石之后：塌下来的东西压在残存的地面上，反过来说不通
+  rubblePiles(g, map, rng)
 
   // 4. 地被物：先撒簇心，每个簇心周围再撒一小把。均匀撒点看着像噪点，
   //    成簇才有密度的呼吸
