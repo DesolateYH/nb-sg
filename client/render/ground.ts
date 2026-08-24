@@ -5,6 +5,7 @@ import {
 import { MOB_SPAWNS } from '../../shared/mobs'
 import { CENTER_X, CENTER_Y, RING_INNER, RING_MID } from '../../shared/constants'
 import { pavingRadiusAt } from './Backdrop'
+import { cellFalloff } from './noise'
 import { screenY, Y_SCALE } from './project'
 
 /**
@@ -433,6 +434,82 @@ function debrisAtObstacles(
   }
 }
 
+
+/**
+ * 古迹带的**残存铺石**。
+ *
+ * 上一版这一带只有底色 + 碎砖 + 荒草 + 瓦片，读作「一片灰土地上撒了些碎料」。
+ * 缺的是**人造的规整感**：古迹之所以是古迹，靠的是「原本整齐的东西现在残缺」
+ * 这个对比。散碎料只有「残缺」没有「原本整齐」。
+ *
+ * 所以铺几片**轴对齐的石板网格**——网格本身就是「这儿曾经是城」的全部信息量，
+ * 而缺失的格子提供残缺。轴对齐而不是各片自转：一座城的坊市是同一套方向，
+ * 每片各转一个角度反而读作随机撒的石头。
+ */
+function ruinPaving(g: Phaser.GameObjects.Graphics, map: MapDef, rng: () => number): void {
+  const CELL_W = 26
+  const CELL_H = 17
+  const JOINT = 2.4
+  let placed = 0
+  for (let tries = 0; tries < 700 && placed < 26; tries++) {
+    const cx = 120 + rng() * (map.width - 240)
+    const cy = 120 + rng() * (map.height - 240)
+    if (ringAt(cx, cy) !== 'ruins') continue
+    const rx = 70 + rng() * 130
+    const ry = rx * (0.5 + rng() * 0.35)
+    placed++
+    // 网格的相位按斑心对齐到全局格：相邻两片的石缝因此能接上，
+    // 读作同一条街的两段，而不是两块各自为政的地砖
+    const gx0 = Math.round((cx - rx) / CELL_W) * CELL_W
+    const gy0 = Math.round((cy - ry) / CELL_H) * CELL_H
+    for (let x = gx0; x < cx + rx; x += CELL_W) {
+      for (let y = gy0; y < cy + ry; y += CELL_H) {
+        const w = cellFalloff(x + CELL_W / 2 - cx, y + CELL_H / 2 - cy, rx, ry)
+        // 门限乘 0.85：即使在斑心也留一成半的缺格，全铺满就不是废墟了
+        if (rng() > w * 0.85) continue
+        if (ringAt(x, y) !== 'ruins') continue
+        const sy = screenY(y)
+        const tone = rng() < 0.5 ? BRICK : PEBBLE
+        g.fillStyle(tone, 0.3 + rng() * 0.22)
+        g.fillRect(x, sy, CELL_W - JOINT, (CELL_H - JOINT) * Y_SCALE)
+        // 石板前沿一道暗边：从上往下看，一块微微翘起的石板就是这样
+        g.fillStyle(BRICK_DARK, 0.28)
+        g.fillRect(x, sy + (CELL_H - JOINT) * Y_SCALE - 1, CELL_W - JOINT, 1.2)
+        // 十分之一的石板歪一点：整片都端正读作新铺的
+        if (rng() < 0.1) {
+          g.fillStyle(BRICK_DARK, 0.2)
+          g.fillRect(x + 1, sy + 1, CELL_W - JOINT - 2, 1)
+        }
+      }
+    }
+  }
+}
+
+/**
+ * 焦土 / 灰烬斑。古迹带的第二种「曾经出过事」的痕迹。
+ * 比铺石更省——几片不规则的暗斑而已，但它给了铺石一个「为什么残缺」的答案。
+ */
+function scorchPatches(g: Phaser.GameObjects.Graphics, map: MapDef, rng: () => number): void {
+  for (let tries = 0, placed = 0; tries < 500 && placed < 18; tries++) {
+    const cx = 100 + rng() * (map.width - 200)
+    const cy = 100 + rng() * (map.height - 200)
+    if (ringAt(cx, cy) !== 'ruins') continue
+    placed++
+    const r = 24 + rng() * 46
+    const lobes = 3 + Math.floor(rng() * 3)
+    for (let k = 0; k < lobes; k++) {
+      const a = rng() * Math.PI * 2
+      const d = rng() * r * 0.5
+      const rr = r * (0.45 + rng() * 0.45)
+      g.fillStyle(0x2b241d, 0.1 + rng() * 0.1)
+      g.fillEllipse(
+        cx + Math.cos(a) * d, screenY(cy + Math.sin(a) * d),
+        rr * 2, rr * 2 * Y_SCALE, 12,
+      )
+    }
+  }
+}
+
 export function drawGroundDetail(scene: Phaser.Scene, map: MapDef): Phaser.GameObjects.Graphics {
   // 深度压在实体与障碍之下，但高于 Backdrop 的 -100000，所以画在底色之上
   const g = scene.add.graphics().setDepth(-99000)
@@ -460,6 +537,11 @@ export function drawGroundDetail(scene: Phaser.Scene, map: MapDef): Phaser.GameO
 
   // 3.5 河床砾石带：只在中环，顺着环的切向拉，给那一大片平砂一个走向
   riverbed(g, rng)
+
+  // 3.6 古迹带的残存铺石与焦土。**必须在地被物之前**：荒草要长在石缝里，
+  //     顺序反了会变成石板压在草上，读作石板是后铺的
+  scorchPatches(g, map, rng)
+  ruinPaving(g, map, rng)
 
   // 4. 地被物：先撒簇心，每个簇心周围再撒一小把。均匀撒点看着像噪点，
   //    成簇才有密度的呼吸
