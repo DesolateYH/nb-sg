@@ -2,12 +2,13 @@ import {
   CLASSES, damageOf, maxHpFor, moveOf, powerFor, type AttackSpec,
 } from '../shared/classes'
 import {
-  DROP_TTL_S, KNOCKBACK_STUN_S,
+  DROP_SCATTER_R, DROP_TTL_S, KNOCKBACK_STUN_S,
   MOB_R, MOB_RESPAWN_S, PLAYER_R, PLAYER_RESPAWN_S,
   SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
 } from '../shared/constants'
 import { rollDrops } from './spawner'
 import { circlesOverlap, inLine, inRange } from '../shared/combat'
+import { blocked, type MapDef } from '../shared/map'
 import { MOBS } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
 import {
@@ -27,6 +28,9 @@ function applyAll(
   if (!list) return
   for (const a of list) applyStatus(target.statuses, a.id, a.duration, a.mag ?? 0)
 }
+
+/** 判落点能不能放东西时给的半径。掉落物没有碰撞体，取那个 14px 方块的半宽 */
+const DROP_R = 7
 
 function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
   if (m.dead) return
@@ -68,11 +72,38 @@ export function killMob(
 
   if (killerId) grantExp(room, killerId, MOBS[m.type].exp)
 
-  for (const d of rollDrops(m.type, rand)) {
+  const rolled = rollDrops(m.type, rand)
+  const spots = scatterAround(room.map, m.x, m.y, rolled.length, rand)
+  rolled.forEach((d, i) => {
+    const { x, y } = spots[i]
     const id = room.nextDropId()
-    room.drops.set(id, { id, itemId: d.itemId, count: d.count, x: m.x, y: m.y, ttl: DROP_TTL_S })
-    room.events.push({ type: 'drop', dropId: id, itemId: d.itemId, x: m.x, y: m.y })
-  }
+    room.drops.set(id, { id, itemId: d.itemId, count: d.count, x, y, ttl: DROP_TTL_S })
+    room.events.push({ type: 'drop', dropId: id, itemId: d.itemId, x, y })
+  })
+}
+
+/**
+ * n 件掉落物绕死亡点均分一圈。
+ *
+ * 原来整张掉落表都塞在 (m.x, m.y) 一个点上：地上只看得见一个 14px 的方块，
+ * 剩下 5 件完全藏在它后面，名字也全落在同一个像素上。
+ *
+ * 均分而不是随机撒，是因为随机会自己撞在一起，等于没撒。
+ * 起始角度取一次 rand，所以两次击杀的朝向不同，但对注入的 rand 是确定的。
+ */
+function scatterAround(
+  map: MapDef, cx: number, cy: number, n: number, rand: () => number,
+): { x: number; y: number }[] {
+  // 只掉一件（最常见的「只掉五铢」）就留在死亡点，看不出变化
+  if (n <= 1) return [{ x: cx, y: cy }]
+  const a0 = rand() * Math.PI * 2
+  return Array.from({ length: n }, (_, i) => {
+    const a = a0 + (Math.PI * 2 * i) / n
+    const x = cx + Math.cos(a) * DROP_SCATTER_R
+    const y = cy + Math.sin(a) * DROP_SCATTER_R
+    // 撒进墙里就退回死亡点。捡不到的东西等于没掉，宁可叠着
+    return blocked(map, x, y, DROP_R) ? { x: cx, y: cy } : { x, y }
+  })
 }
 
 function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
