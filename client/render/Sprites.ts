@@ -5,6 +5,7 @@ import { MOB_SPAWNS } from '../../shared/mobs'
 import { litColor, mix, shade, shadowOffset } from './light'
 import { depthOf, screenY, Y_SCALE } from './project'
 import { softShadow, softShadowRect } from './shadow'
+import { drawHouse } from './house'
 import { drawCreek } from './water'
 import {
   RUINS_PROPS, antlerFence, armyTent, brokenStele, hitchingPost,
@@ -180,88 +181,9 @@ function stoneBox(
   }
 }
 
-/**
- * 村舍：夯土墙 + **双坡瓦顶**。中心村的院落走这条，不走 stoneBox。
- *
- * stoneBox 的顶面是一整块平的亮灰，屋子读起来像个盖着盖的石头箱子。
- * 屋顶的关键是**屋脊**：把顶面分成前后两坡，两坡亮度不同，再加一道屋脊线
- * 和两头的檐口，一眼就是「房子」而不是「箱子」。
- * 汉末巴蜀民居是悬山顶，屋檐挑出墙体，所以顶要比墙宽一圈。
- *
- * **两坡的明暗一律由 light.ts 的光向决定，不手写色号。** 上一版是「前坡亮、
- * 后坡暗」，而全局光在屏幕左上方：后坡的法线朝上、正对着光，前坡朝下、背光，
- * 明暗正好反了。同一屏里石头、断墙的高光都在左上，只有屋顶的亮面在右下，
- * 六间屋子摆在一起时那一片就是散的。
- */
-const ROOF_TILE = 0x6a6053   // 瓦色基调。两坡由 litColor 从它推
-const WALL_EARTH = 0x77644a  // 夯土基调
-
-function house(
-  g: Phaser.GameObjects.Graphics, o: Extract<Obstacle, { shape: 'rect' }>,
-  h: number, rng: () => number,
-): void {
-  const backY = screenY(o.y)
-  const frontY = screenY(o.y + o.h)
-  const depth = Math.max(4, frontY - backY)
-  const eave = 7                          // 屋檐挑出墙体的宽度
-  const wallH = h * 0.55                  // 墙占总高的一半多一点，剩下给屋顶
-  const roofH = h - wallH
-
-  // 地面投影：往光的反方向（右下）偏，而不是正对着足迹摆。
-  // 正对着摆的影子读作「物体浮在自己的黑底上」，偏出去才读作「阳光下」
-  const sh = shadowOffset(h)
-  softShadowRect(
-    g, o.x - eave - 2 + sh.dx, backY + 2 + sh.dy,
-    o.w + eave * 2 + 4, depth + 4, 0.36,
-  )
-
-  // 夯土墙：正面朝镜头（法线朝下），背着光，所以是中间调偏暗
-  g.fillStyle(litColor(WALL_EARTH, 0, 1, 0.34), 1)
-  g.fillRect(o.x, frontY - wallH, o.w, wallH)
-  // 左端受侧光：光在左上，墙的左侧比右侧亮。一道渐变而不是一刀切，
-  // 分四带叠，带宽 o.w/4，越往右越暗
-  for (let i = 0; i < 4; i++) {
-    g.fillStyle(0x000000, i * 0.035)
-    g.fillRect(o.x + (o.w * i) / 4, frontY - wallH, o.w / 4 + 1, wallH)
-  }
-  // 门与窗：门开在偏一侧而不是正中，正中对称一眼就假
-  const doorX = o.x + o.w * (0.28 + rng() * 0.3)
-  g.fillStyle(0x2e2620, 1)
-  g.fillRect(doorX, frontY - wallH * 0.78, 15, wallH * 0.78)
-  // 门内一点暖光：门洞是纯黑时读作一个方洞，有光才读作「屋里有人」
-  g.fillStyle(0x6b4a22, 0.55)
-  g.fillRect(doorX + 2, frontY - wallH * 0.5, 11, wallH * 0.5)
-  if (o.w > 90) {
-    g.fillStyle(0x4a3d2e, 1)
-    g.fillRect(o.x + o.w - 30, frontY - wallH * 0.72, 16, 12)
-  }
-
-  // 屋顶：后坡法线朝上（正对光，亮），前坡法线朝下（背光，暗），中间一道屋脊
-  const ridgeY = frontY - wallH - roofH * 0.55
-  g.fillStyle(litColor(ROOF_TILE, 0, -1, 0.42), 1)            // 后坡，受光
-  g.fillRect(o.x - eave, backY - wallH - roofH, o.w + eave * 2, ridgeY - (backY - wallH - roofH))
-  g.fillStyle(litColor(ROOF_TILE, 0, 1, 0.42), 1)             // 前坡，背光
-  g.fillRect(o.x - eave, ridgeY, o.w + eave * 2, frontY - wallH - ridgeY)
-  // 屋脊
-  g.fillStyle(shade(ROOF_TILE, 0.55), 1)
-  g.fillRect(o.x - eave, ridgeY - 2, o.w + eave * 2, 3)
-  // 屋脊上的一线高光：脊瓦的棱正对着光，这是屋顶最亮的一条
-  g.fillStyle(mix(ROOF_TILE, 0xffffff, 0.3), 0.7)
-  g.fillRect(o.x - eave, ridgeY - 3, o.w + eave * 2, 1.5)
-  // 瓦垄：沿屋脊方向排一列短竖线，读作一片瓦。只画在前坡（后坡在光里，
-  // 垄沟的阴影本来就浅），密度按屋宽走
-  g.lineStyle(1, shade(ROOF_TILE, 0.62), 0.6)
-  for (let tx = o.x - eave + 6; tx < o.x + o.w + eave; tx += 9) {
-    g.lineBetween(tx, ridgeY + 1, tx, frontY - wallH)
-  }
-  // 檐口：屋顶最下沿一道深色，把屋顶从墙上"抬"起来
-  g.fillStyle(shade(ROOF_TILE, 0.44), 1)
-  g.fillRect(o.x - eave, frontY - wallH - 2, o.w + eave * 2, 3)
-  // 屋檐投在墙上的影子。悬山顶挑出墙体 7px，墙顶那一条必然是暗的——
-  // 少了这一笔，屋顶和墙读起来是拼在一起的两块色，不是一个屋檐盖着一堵墙
-  g.fillStyle(SHADOW, 0.22)
-  g.fillRect(o.x, frontY - wallH, o.w, 5)
-}
+// 村舍的画法搬去了 house.ts。那边补上了瓦垄×瓦陇的网格、屋脊两端起翘、
+// 椽头、屋顶厚度、夯土的水平层、台基、角柱、门楣与格子窗——
+// 这里原来每一坡是一块纯色矩形，缩到一屏看是一大片平的褐色板。
 
 // ---------- 三国场景道具 ----------
 // 这些道具**不参与碰撞**，纯装饰。位置一律从障碍本身推导，不另开坐标表——
@@ -415,7 +337,7 @@ function obstacleItems(
       y: o.y + o.h,
       draw: () => {
         if (ring === 'creek') drawCreek(g, o, rng)
-        else if (ring === 'bamboo') house(g, o, h || 60, rng)  // 中心村的院落
+        else if (ring === 'bamboo') drawHouse(g, o, h || 60, rng)  // 中心村的院落
         else stoneBox(g, o, h || 80, rng)                       // 古迹的断墙
       },
     }
