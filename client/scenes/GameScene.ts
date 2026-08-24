@@ -267,6 +267,10 @@ export class GameScene extends Phaser.Scene {
     const token = localStorage.getItem('sg_token') ?? undefined
     this.conn.open({ nickname: this.nickname, cls: this.cls, token })
 
+    // 窗口尺寸变了要重排屏幕空间的 UI。HUD 与技能栏每帧按当前尺寸重画，
+    // 只有提示是「加进来时定好位置、之后不动」的，所以单独接一下
+    this.scale.on(Phaser.Scale.Events.RESIZE, () => this.layoutNotices())
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.keys.detach()
       this.mouse.detach(this)
@@ -348,9 +352,15 @@ export class GameScene extends Phaser.Scene {
     this.layoutNotices()
   }
 
-  /** 最新一条排在最下面，读起来和聊天记录一个方向 */
+  /**
+   * 最新一条排在最下面，读起来和聊天记录一个方向。
+   *
+   * **x 也要每次重设**：缩放模式是 RESIZE，窗口宽度会变，而提示是水平居中的。
+   * 只设 y 的话改窗口大小之后提示会偏在一边。
+   */
   private layoutNotices(): void {
-    this.notices.forEach((t, i) => t.setY(NOTICE_Y + i * NOTICE_STEP))
+    const cx = this.scale.width / 2
+    this.notices.forEach((t, i) => t.setPosition(cx, NOTICE_Y + i * NOTICE_STEP))
   }
 
   private showEvent(ev: GameEvent): void {

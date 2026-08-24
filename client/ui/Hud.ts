@@ -51,8 +51,7 @@ const CAST_FILL = 0xffb03a
 export class Hud {
   private readonly cls: ClassId
   private readonly nickname: string
-  private readonly screenW: number
-  private readonly screenH: number
+  private readonly scene: Phaser.Scene
 
   private title: Phaser.GameObjects.Text
   private level: Phaser.GameObjects.Text
@@ -68,8 +67,9 @@ export class Hud {
   constructor(scene: Phaser.Scene, cls: ClassId, nickname: string) {
     this.cls = cls
     this.nickname = nickname
-    this.screenW = scene.scale.width
-    this.screenH = scene.scale.height
+    // **不能把宽高存下来。** 缩放模式是 RESIZE（见 client/main.ts），
+    // 窗口一变屏幕尺寸就变；存下来的话技能栏会留在旧的居中位置上。
+    this.scene = scene
 
     // HUD 的字**一律描边**。面板已经给了底，但飘字、技能名这些会移到面板外，
     // 而且面板本身是半透明的，描边是唯一能保证到处都读得清的手段
@@ -167,7 +167,9 @@ export class Hud {
     this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#cfd4e0')
 
     drawSkillBar(
-      this.skillBar, this.screenW, this.screenH - SKILL_BAR_BOTTOM - SLOT_H,
+      this.skillBar,
+      this.scene.scale.width,
+      this.scene.scale.height - SKILL_BAR_BOTTOM - SLOT_H,
       skillBarSlots(this.cls, v.level, v.skillCds, v.castRemain, v.castSlot),
     )
   }

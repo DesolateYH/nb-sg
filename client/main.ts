@@ -41,10 +41,22 @@ function start(nickname: string, cls: ClassId): void {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
+    // VIEW_W / VIEW_H 只是**初始**尺寸与设计基准（HUD 的排版按它对齐，
+    // 见 client/ui/hudLayout.ts）。RESIZE 模式下画布跟着 #game 的实际大小走。
     width: VIEW_W,
     height: VIEW_H,
     backgroundColor: '#232838',
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    /**
+     * **RESIZE 而不是 FIT。**
+     *
+     * FIT 把 1280×720 等比缩放塞进窗口，于是任何非 16:9 的窗口都会留黑边——
+     * 无头截图（1280×633）里那两条黑边就是它，占了画面宽度的 12%。
+     * 玩家的窗口极少正好是 16:9。
+     *
+     * RESIZE 让画布等于窗口尺寸、摄像机视野跟着变大变小，一个像素都不浪费。
+     * 代价是所有屏幕空间的 UI 都不能把宽高存下来用——见 Hud 里那两个 getter。
+     */
+    scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.NO_CENTER },
     scene: [],
   })
   game.scene.add('game', GameScene, true, { nickname, cls })
