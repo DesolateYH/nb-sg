@@ -54,6 +54,10 @@ const OPT = {
   // 菜单从哪条路打开：key = 按 Tab（默认），click = 点右下角任务栏。
   // 两条路都要能验——任务栏是玩家唯一看得见的入口。
   via: arg('via', 'key'),
+  // 右键点一处**空地**（世界坐标 "x,y"），产出移动落点标记。
+  // 落点标记这类「有寿命的贴地 UI」不点是截不到的，而 --attack 会把怪打死、
+  // 选中环随之消失，所以另开一个开关。配 --freeze 用。
+  moveto: arg('moveto', null),
   // 在页面里求一个表达式并打印结果。美术类改动经常要先确认「这条路真的走到了」
   // ——比如后处理装上了没、渲染器是 WebGL 还是 Canvas。截图看不出这些，
   // 靠猜就会把「没生效」误判成「效果太淡」，然后一路调大参数。
@@ -448,6 +452,15 @@ if (OPT.skill || OPT.attack) {
 }
 
 await new Promise((r) => setTimeout(r, OPT.freeze !== null ? 200 : OPT.wait))
+
+// 右键点地：走真实输入路径（和玩家点地移动同一条线）
+if (OPT.moveto) {
+  const [mx, my] = String(OPT.moveto).split(',').map(Number)
+  const c = await worldToCss(mx, my)
+  await click(c.x, c.y, 'right')
+  console.log(`右键点地于世界 (${mx}, ${my})`)
+  if (OPT.freeze !== null) await freeze()
+}
 
 // 菜单：走**真实输入路径**。
 // --via key   派一个 Tab 的 keydown 给 window，和玩家按键走同一条线
