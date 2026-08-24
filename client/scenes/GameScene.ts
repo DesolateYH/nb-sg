@@ -22,6 +22,7 @@ import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
 import { drawBackdrop } from '../render/Backdrop'
 import { Ambient } from '../render/ambient'
+import { drawDropIcon } from '../render/dropIcon'
 import { drawGroundDetail } from '../render/ground'
 import { COARSE, FINE, makeGrainLayer } from '../render/grain'
 import {
@@ -48,6 +49,16 @@ interface SceneData {
 
 /** 受击闪白持续多久。70ms 太短，人形整体闪白时看不清，拉到 110 */
 const FLASH_MS = 110
+
+/**
+ * 由字符串取一个稳定的相位（0..2π）。掉落物的上下浮动靠它错开——
+ * 不错开的话满地掉落物同步起伏，像一片在呼吸的地板。
+ */
+function hashPhase(s: string): number {
+  let h = 0
+  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0
+  return ((h >>> 0) % 1000) / 1000 * Math.PI * 2
+}
 
 /** 闪白强度：结束前线性衰减，比"一开一关"更像被打了一下 */
 function flashAmount(until: number, now: number): number {
@@ -161,7 +172,8 @@ export class GameScene extends Phaser.Scene {
   private chat!: ChatBox
   private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>()
   private latestDrops: DropNet[] = []
-  private dropViews = new Map<string, { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>()
+  /** icon 是一块 Graphics（六种形按物品查表，见 render/dropIcon.ts），不再是色块矩形 */
+  private dropViews = new Map<string, { icon: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text }>()
   private menu!: Menu
 
   constructor() {
@@ -957,9 +969,7 @@ export class GameScene extends Phaser.Scene {
       seen.add(d.id)
       let view = this.dropViews.get(d.id)
       if (!view) {
-        const box = this.add
-          .rectangle(0, 0, 14, 14, d.itemId === 'wuzhu' ? 0xe8c86a : 0xa9d6ff)
-          .setOrigin(0.5, 1)
+        const icon = this.add.graphics()
         // 垫一块半透明底板。掉落物常常就在自己脚下，名字背后不是草地
         // 就是别人的名字或血条，纯文字在这些底上都读不清
         const label = this.add
@@ -969,12 +979,17 @@ export class GameScene extends Phaser.Scene {
               backgroundColor: 'rgba(12,15,22,0.72)', padding: { x: 3, y: 1 },
             })
           .setOrigin(0.5, 1)
-        view = { box, label }
+        view = { icon, label }
         this.dropViews.set(d.id, view)
       }
       const sy = screenY(d.y)
       const depth = depthOf(d.y)
-      view.box.setPosition(d.x, sy).setDepth(depth)
+      // 上下浮动。相位按 dropId 的哈希错开，否则满地掉落物会同步起伏
+      // 像一片呼吸的地板。图标的阴影不跟着浮，见 drawDropIcon
+      const ph = hashPhase(d.id)
+      const bob = 1.6 + Math.sin(this.time.now / 380 + ph) * 1.6
+      view.icon.setDepth(depth)
+      drawDropIcon(view.icon, d.itemId, d.x, sy, bob)
       // y 交给 stackLabels 定。一只怪的整张掉落表坐标完全相同，
       // 直接按 sy - 18 摆会把 6 行字压成一条白杠
       view.label.setPosition(d.x, sy - 18).setDepth(depth + 1)
@@ -990,7 +1005,7 @@ export class GameScene extends Phaser.Scene {
 
     for (const [id, view] of this.dropViews) {
       if (seen.has(id)) continue
-      view.box.destroy()
+      view.icon.destroy()
       view.label.destroy()
       this.dropViews.delete(id)
     }
