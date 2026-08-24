@@ -133,3 +133,20 @@ export function noiseTileData(o: TileOpts): Uint8ClampedArray {
   }
   return out
 }
+
+/**
+ * 斑块的**衰减权重**：离斑心越远越可能不画。纯函数，可单测。
+ *
+ * 为什么需要：一片残存的铺石如果按矩形或整椭圆铺满，边界是一条干净的线，
+ * 读作「有人在这儿贴了一块瓷砖」。真实的残存铺石是**中间还密、往外越来越
+ * 稀疏**，最后化进土里。所以每一格的绘制概率按到斑心的归一化距离衰减。
+ *
+ * 用 1 - r² 而不是 1 - r：前者在斑心附近下降很慢、靠边缘急剧掉到 0，
+ * 正好是「中间成片、边上零星」的分布；线性衰减出来的密度梯度是均匀的，
+ * 看着像刷了一层渐变。
+ */
+export function cellFalloff(dx: number, dy: number, rx: number, ry: number): number {
+  if (!(rx > 0) || !(ry > 0)) return 0
+  const r2 = (dx / rx) ** 2 + (dy / ry) ** 2
+  return Math.max(0, 1 - r2)
+}
