@@ -1,9 +1,15 @@
 import Phaser from 'phaser'
 import { CLASSES, castTimeOf } from '../../shared/classes'
+import { drawHpBar } from '../render/hpbar'
+import { mix, shade } from '../render/light'
 import {
   drawSkillBar, makeSkillBar, skillBarSlots, SLOT_H, type SkillBarGfx,
 } from '../render/skillBar'
 import type { ClassId } from '../../shared/types'
+import {
+  ATTACK, CAST, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
+  SKILL_BAR_BOTTOM, TITLE, WUZHU,
+} from './hudLayout'
 
 export interface HudView {
   hp: number
@@ -20,10 +26,27 @@ export interface HudView {
   castSlot: number
 }
 
-const BAR_W = 200
-const X = 14
-/** 技能栏离屏幕底边多远 */
-const SKILL_BAR_BOTTOM = 64
+/**
+ * 屏幕左上那一块。
+ *
+ * 上一版是六个 `scene.add.text(x, y, …)` 直接压在地形上，加一条血条也是
+ * `fillRect` + 0.5 的黑底。问题有三：
+ *
+ *   1. **没有面板**。浅灰字压在草地上、深色条压在砂地上，对比度全看玩家
+ *      站在哪儿，整块读起来像调试输出。
+ *   2. 血条和角色头上那条是**两套画法**。第 7 轮给角色的血条做了描边、
+ *      三档渐变、掉血残影，而这一条还是「黑底 + 两档纯色」。同一个游戏里
+ *      同一个信息用两种画法，玩家要学两次。
+ *   3. 坐标各自写死，压不压在一起只有截图能看出来，而截图里底下是草地时
+ *      本来就看不清。
+ *
+ * 现在：一块带描边的圆角面板 + 文字统一描边 + 血条直接复用 render/hpbar.ts +
+ * 坐标收进 hudLayout.ts（可单测重叠）。
+ */
+const PANEL_FILL = 0x11141c
+const PANEL_EDGE = 0x3a4150
+const EXP_FILL = 0x4f9dff
+const CAST_FILL = 0xffb03a
 
 export class Hud {
   private readonly cls: ClassId
@@ -32,7 +55,10 @@ export class Hud {
   private readonly screenH: number
 
   private title: Phaser.GameObjects.Text
-  private bars: Phaser.GameObjects.Graphics
+  private level: Phaser.GameObjects.Text
+  /** 面板底衬 + 经验条 + 蓄气条。血条另有一块（hpbar 要自己的 data 存残影） */
+  private panel: Phaser.GameObjects.Graphics
+  private hpBar: Phaser.GameObjects.Graphics
   private hpText: Phaser.GameObjects.Text
   private expText: Phaser.GameObjects.Text
   private wuzhuText: Phaser.GameObjects.Text
@@ -45,49 +71,92 @@ export class Hud {
     this.screenW = scene.scale.width
     this.screenH = scene.scale.height
 
-    const text = (x: number, y: number, size: string, color: string): Phaser.GameObjects.Text =>
-      scene.add.text(x, y, '', { fontSize: size, color }).setScrollFactor(0).setDepth(100)
+    // HUD 的字**一律描边**。面板已经给了底，但飘字、技能名这些会移到面板外，
+    // 而且面板本身是半透明的，描边是唯一能保证到处都读得清的手段
+    const text = (
+      x: number, y: number, size: string, color: string,
+    ): Phaser.GameObjects.Text => scene.add
+      .text(x, y, '', {
+        fontSize: size, color, stroke: '#05070b', strokeThickness: 3,
+      })
+      .setScrollFactor(0)
+      .setDepth(101)
 
-    this.title = text(X, 12, '14px', '#e6e6ea')
-    this.bars = scene.add.graphics().setScrollFactor(0).setDepth(100)
-    this.hpText = text(X + BAR_W + 10, 32, '12px', '#cfd4e0')
-    this.expText = text(X + BAR_W + 10, 50, '12px', '#9aa2b5')
-    this.wuzhuText = text(X, 68, '12px', '#e8c86a')
-    this.attackKey = text(X, 96, '13px', '#e6e6ea')
+    this.panel = scene.add.graphics().setScrollFactor(0).setDepth(99)
+    this.hpBar = scene.add.graphics().setScrollFactor(0).setDepth(100)
+    this.hpBar.setData('w', HP.w)
+
+    this.title = text(TITLE.x, TITLE.y, '14px', '#e6e6ea')
+    this.level = text(LEVEL_RIGHT, TITLE.y, '14px', '#ffd479')
+    this.level.setOrigin(1, 0)
+    this.hpText = text(HP_TEXT.x, HP_TEXT.y, '11px', '#ffffff')
+    this.hpText.setOrigin(0.5, 0.5)
+    this.expText = text(EXP_TEXT.x, EXP_TEXT.y, '11px', '#9fc4ff')
+    this.wuzhuText = text(WUZHU.x, WUZHU.y, '12px', '#e8c86a')
+    this.attackKey = text(ATTACK.x, ATTACK.y, '12px', '#cfd4e0')
     // 技能栏的格子数由职业决定，一次建好；唤灵只有 3 格
     this.skillBar = makeSkillBar(scene, CLASSES[cls].moves.length)
+
+    this.drawPanel()
+  }
+
+  /** 面板底衬只画一次：它不随状态变 */
+  private drawPanel(): void {
+    const g = this.panel
+    g.fillStyle(PANEL_FILL, 0.72)
+    g.fillRoundedRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h, 8)
+    g.lineStyle(1, PANEL_EDGE, 0.9)
+    g.strokeRoundedRect(PANEL.x + 0.5, PANEL.y + 0.5, PANEL.w - 1, PANEL.h - 1, 8)
+    // 顶沿一道高光：一块纯色的圆角矩形读作一个色块，有高光才读作一块面板
+    g.fillStyle(mix(PANEL_EDGE, 0xffffff, 0.35), 0.25)
+    g.fillRect(PANEL.x + 8, PANEL.y + 1, PANEL.w - 16, 1)
   }
 
   update(v: HudView): void {
     const c = CLASSES[this.cls]
-    this.title.setText(`${c.name} · ${this.nickname}  Lv.${v.level}`)
+    this.title.setText(`${c.name} · ${this.nickname}`)
+    this.level.setText(`Lv.${v.level}`)
 
-    const g = this.bars
+    // 血条走和角色头顶完全同一套画法（描边 / 三档渐变 / 掉血残影）
+    drawHpBar(this.hpBar, HP.x + HP.w / 2, HP.y, v.hp / v.maxHp, 16)
+
+    const g = this.panel
+    // 面板底衬不重画，条与蓄气条另起一块指令：这里只能重画后者，
+    // 所以把它们放进 hpBar 之外的第三块会更干净——但那样又多一个对象。
+    // 折中：面板这一块每帧重画，底衬也一起（几条指令，可忽略）
     g.clear()
+    this.drawPanel()
 
-    g.fillStyle(0x000000, 0.5)
-    g.fillRect(X, 32, BAR_W, 12)
-    g.fillStyle(v.hp / v.maxHp > 0.3 ? 0x5ad46a : 0xe05252, 1)
-    g.fillRect(X, 32, BAR_W * Math.max(0, Math.min(1, v.hp / v.maxHp)), 12)
-
-    g.fillStyle(0x000000, 0.5)
-    g.fillRect(X, 50, BAR_W, 6)
-    g.fillStyle(0x4f9dff, 1)
-    g.fillRect(X, 50, BAR_W * Math.min(1, v.exp / v.expNext), 6)
+    // 经验条：描边 + 底 + 填充 + 顶部高光，和血条同一套结构，只是更细
+    g.fillStyle(0x0a0d13, 0.85)
+    g.fillRect(EXP.x - 1, EXP.y - 1, EXP.w + 2, EXP.h + 2)
+    g.fillStyle(0x232936, 0.9)
+    g.fillRect(EXP.x, EXP.y, EXP.w, EXP.h)
+    const k = Math.max(0, Math.min(1, v.exp / Math.max(1, v.expNext)))
+    if (k > 0) {
+      g.fillStyle(shade(EXP_FILL, 0.75), 1)
+      g.fillRect(EXP.x, EXP.y, EXP.w * k, EXP.h)
+      g.fillStyle(mix(EXP_FILL, 0xffffff, 0.4), 0.85)
+      g.fillRect(EXP.x, EXP.y, EXP.w * k, 1)
+    }
 
     // 蓄气条。**castTime 按当前蓄的那一槽现取**——第 2 轮之前只有狂炎涌会蓄气，
     // 构造时取一次就够；现在阴阳士七招全蓄气、仙术士寒冰刺也蓄，各自时长不同
     const castTime = castTimeOf(this.cls, v.castSlot)
     if (v.castRemain > 0 && castTime > 0) {
-      const progress = 1 - v.castRemain / castTime
-      g.fillStyle(0x000000, 0.5)
-      g.fillRect(X, 118, BAR_W, 8)
-      g.fillStyle(0xffb03a, 1)
-      g.fillRect(X, 118, BAR_W * Math.max(0, Math.min(1, progress)), 8)
+      const progress = Math.max(0, Math.min(1, 1 - v.castRemain / castTime))
+      g.fillStyle(0x0a0d13, 0.85)
+      g.fillRect(CAST.x - 1, CAST.y - 1, CAST.w + 2, CAST.h + 2)
+      g.fillStyle(0x232936, 0.9)
+      g.fillRect(CAST.x, CAST.y, CAST.w, CAST.h)
+      g.fillStyle(shade(CAST_FILL, 0.78), 1)
+      g.fillRect(CAST.x, CAST.y, CAST.w * progress, CAST.h)
+      g.fillStyle(mix(CAST_FILL, 0xffffff, 0.45), 0.85)
+      g.fillRect(CAST.x, CAST.y, CAST.w * progress, 1.5)
     }
 
     this.hpText.setText(`${v.hp} / ${v.maxHp}`)
-    this.expText.setText(`经验 ${v.exp} / ${v.expNext}`)
+    this.expText.setText(`${v.exp} / ${v.expNext}`)
     this.wuzhuText.setText(`五铢 ${v.wuzhu}`)
 
     this.attackKey.setText(
@@ -95,7 +164,7 @@ export class Hud {
         ? `[右键] ${c.attack.name}  ${v.attackCd.toFixed(1)}s`
         : `[右键] ${c.attack.name}`,
     )
-    this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#e6e6ea')
+    this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#cfd4e0')
 
     drawSkillBar(
       this.skillBar, this.screenW, this.screenH - SKILL_BAR_BOTTOM - SLOT_H,
