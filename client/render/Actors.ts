@@ -2,8 +2,9 @@ import Phaser from 'phaser'
 import { CLASSES } from '../../shared/classes'
 import { PLAYER_H } from '../../shared/constants'
 import type { AnimName, ClassId } from '../../shared/types'
-import { mix, shade } from './light'
+import { litColor, mix, shade, shadowOffset } from './light'
 import { Y_SCALE } from './project'
+import { softShadow } from './shadow'
 
 /**
  * 角色的**全部**画法：人形、甲胄、武器、朝向、动作。
@@ -122,6 +123,36 @@ export class ActorAnim {
 // shade / mix 原来在这里各写一份，现在统一走 render/light.ts ——
 // 「背光面 = 基色 × k」这条规则不该每个文件各自实现一遍，
 // 而且光照方向也得和地形、道具那几层对得上。
+
+/**
+ * 脚下的接触阴影。**画在角色自己那块 Graphics 里**，不再是一个独立的
+ * Ellipse 对象。
+ *
+ * 原来玩家的阴影是 GameScene 建的一个 `Phaser.GameObjects.Ellipse`，
+ * 等浓度硬边、正对着脚下；怪则各自在自己的绘制函数里画一个硬边椭圆。
+ * 三处画法、两种对象类型，而场景里的障碍与道具早就换成了 shadow.ts 的
+ * 软阴影——同一屏里角色的影子是硬边的、房子的影子是化开的，一眼看得出
+ * 不是一套东西。
+ *
+ * 这里统一走 softShadow，并按 light.ts 的光向偏移。层数只给 3：
+ * 角色是**每帧重画**的，静态层那 6 层的开销在这里要乘 28 个角色 × 60 帧。
+ *
+ * **偏移量只取 shadowOffset 的两成。** 直接给 shadowOffset(PLAYER_H) 试过：
+ * 58px 高算出 13px 右、12px 下，角色整个看着浮在影子上方十几像素——
+ * 那个偏移量描述的是「物体顶端在地上的投影落在哪」，适合房子那种整体
+ * 侧向投影的大块，而角色脚下这一片是**接地面**，它几乎不动。房子看着对
+ * 是因为它的足迹本来就有几十像素，十来像素的偏移读作透视。
+ */
+const ACTOR_SHADOW_LAYERS = 3
+const CONTACT_OFFSET = 0.2
+
+export function actorShadow(
+  g: Phaser.GameObjects.Graphics, sx: number, sy: number,
+  r: number, h: number, alpha = 0.32,
+): void {
+  const off = shadowOffset(h * CONTACT_OFFSET)
+  softShadow(g, sx + off.dx, sy + off.dy, r, alpha, ACTOR_SHADOW_LAYERS)
+}
 
 const SHADOW = 0x000000
 const SKIN = 0xe8c9a0
@@ -775,6 +806,9 @@ export function drawPlayer(
   const sy = p.sy - m.bob
   const sx = p.sx
 
+  // 接触阴影**先画**：它在角色脚下，同一块 Graphics 里靠画序定前后。
+  // 半径按肩宽给（11 × widthOf），不按碰撞半径——影子该贴着看得见的身体
+  actorShadow(g, p.sx, p.sy, 11 * widthOf(d) + 2, PLAYER_H)
   facingPip(g, p.sx, p.sy, d, 9, cfg.tint)
 
   // 背对镜头时披风在身体与镜头之间，**必须画在躯干之后**；面朝镜头时它在
@@ -800,6 +834,35 @@ export function drawPlayer(
   const reach = MELEE[cls] ? 5 + m.swing * 13 : 7
   const hand = arm(g, sx, sy, d, 10, reach + m.step * 3, 11 - m.swing * 7, pal, true)
   ARMS[cls](g, { hx: hand.hx, hy: hand.hy, d, swing: m.swing }, pal, m.charge)
+  rimLight(g, sx, sy, d, pal)
+}
+
+/**
+ * 受光边。沿身体**左侧轮廓**压一道亮线（光在左上）。
+ *
+ * 为什么需要：人形的每一块都已经分了亮暗，但整个人和背景之间没有分界——
+ * 蓝袍站在深绿草地上时轮廓糊在一起。真实场景里这条分界来自轮廓光：
+ * 侧后方的天光在人的边缘上打出一道亮边。
+ *
+ * 只画左侧三段（下摆、甲身、头），**不描一整圈边**：描一圈是卡通勾线的做法，
+ * 和这套「靠明暗读体积」的画法冲突，而且一圈深边会让角色显得是贴上去的。
+ * 画在最后，所以压在武器与手臂之上——轮廓光本来就在最外层。
+ */
+function rimLight(
+  g: Phaser.GameObjects.Graphics, sx: number, sy: number, d: Dir, pal: Palette,
+): void {
+  const w = widthOf(d)
+  const c = mix(pal.robeLight, 0xffffff, 0.35)
+  g.lineStyle(1.4, c, 0.5)
+  // 下摆左沿
+  g.lineBetween(sx - 8.2 * w, sy + Y_SKIRT_TOP, sx - 10.2 * w, sy + Y_KNEE - 3)
+  // 甲身左沿
+  g.lineBetween(sx - 11.2 * w, sy + Y_CHEST, sx - 9.2 * w, sy + Y_BELT)
+  // 头颅左上：一段短弧近似成两笔
+  const cy = sy + (Y_HEAD + Y_CROWN) / 2
+  g.lineStyle(1.2, mix(pal.skin, 0xffffff, 0.45), 0.45)
+  g.lineBetween(sx - 7.5 * w, cy + 3, sx - 7.2 * w, cy - 3)
+  g.lineBetween(sx - 7.2 * w, cy - 3, sx - 4 * w, cy - 7.5)
 }
 
 // ---------- 怪物 ----------
@@ -850,9 +913,9 @@ function snakeBody(
   const wave = 3 + m.run * 5
   const segs = spine(d, sx, sy - 6, 9, 5.2, wave, t * (2.2 + m.run * 5))
 
-  // 地面阴影：沿身体铺一串扁椭圆，比单个大椭圆更贴合蜿蜒的形状
-  g.fillStyle(SHADOW, 0.22)
-  for (const s of segs) g.fillEllipse(s.x, s.y + 5, 15 - s.k * 3, (15 - s.k * 3) * Y_SCALE)
+  // 地面阴影：沿身体铺一串软椭圆，比单个大椭圆更贴合蜿蜒的形状。
+  // 蛇贴地，所以投影偏移按很小的高度算——偏多了影子会从身子底下滑出来
+  for (const s of segs) actorShadow(g, s.x, s.y + 5, (15 - s.k * 3) / 2, 8, 0.2)
 
   // 身体：从尾到头逐节画，后画的压前一节，形成鳞片一样的叠压
   for (const s of segs) {
@@ -943,8 +1006,7 @@ function martenBody(
   const head = segs[segs.length - 1]
   const rear = segs[0]
 
-  g.fillStyle(SHADOW, 0.26)
-  g.fillEllipse(sx, sy, 38, 38 * Y_SCALE)
+  actorShadow(g, sx, sy, 19, MOB_TOP.marten, 0.26)
 
   // 蓬松大尾：根粗梢细，抬升很小。先画，让躯干压在尾根上
   for (let i = 1; i <= 3; i++) {
@@ -1008,8 +1070,7 @@ function monkeyBody(
   const bob = Math.sin(t * (2.4 + m.run * 6)) * (0.8 + m.run * 2)
   const y = sy - bob
 
-  g.fillStyle(SHADOW, 0.28)
-  g.fillEllipse(sx, sy, 30, 30 * Y_SCALE)
+  actorShadow(g, sx, sy, 15, MOB_TOP.monkey, 0.28)
 
   // 尾巴：从身后翘起再往回卷。三段折线近似一段卷曲
   const tx = sx - d.dx * 11

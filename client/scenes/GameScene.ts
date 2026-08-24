@@ -24,7 +24,7 @@ import { drawBackdrop } from '../render/Backdrop'
 import { drawGroundDetail } from '../render/ground'
 import { COARSE, FINE, makeGrainLayer } from '../render/grain'
 import {
-  drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel, makeShadow,
+  drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel,
 } from '../render/Sprites'
 import { stackLabels } from '../render/labels'
 import { installGrade } from '../render/postfx'
@@ -60,7 +60,6 @@ interface RemoteView {
    * 玩家换成人形之后矩形反而会从袍子里露出来，见 render/Actors.ts 的说明。
    */
   body: Phaser.GameObjects.Rectangle | null
-  shadow: Phaser.GameObjects.Ellipse
   /** 人形 / 武器 / 配件。一人一块，深度跟着身体走，见 render/Actors.ts 的说明 */
   detail: Phaser.GameObjects.Graphics
   label: Phaser.GameObjects.Text
@@ -96,11 +95,10 @@ const NOTICE_STEP = 26
 const NOTICE_MS = 2600
 const NOTICE_FADE_MS = 400
 const NOTICE_MAX = 4
-/**
- * 阴影半径用渲染宽度的一半，与身体对齐；碰撞半径 PLAYER_R 是模拟层的事。
- * 怪的颜色与尺寸不在这儿——每种怪各有一套，见 MOBS[type] 的 tint/rw/rh。
- */
-const PLAYER_R_VISUAL = PLAYER_W / 2
+// 脚下的接触阴影原来是 GameScene 建的一个 Ellipse 对象（半径 PLAYER_W/2），
+// 现在画在角色自己那块 Graphics 里，见 render/Actors.ts 的 actorShadow：
+// 三处画法（玩家一个 Ellipse、怪各自一个硬边椭圆）统一成一套软阴影，
+// 顺带每个角色少一个 GameObject。
 
 export class GameScene extends Phaser.Scene {
   private nickname = ''
@@ -135,7 +133,6 @@ export class GameScene extends Phaser.Scene {
 
   private myFlashUntil = 0
   private myAnim!: ActorAnim
-  private myShadow!: Phaser.GameObjects.Ellipse
   private myDetail!: Phaser.GameObjects.Graphics
   private myLabel!: Phaser.GameObjects.Text
   private myBar!: Phaser.GameObjects.Graphics
@@ -184,7 +181,6 @@ export class GameScene extends Phaser.Scene {
 
     this.fxTelegraph = this.add.graphics().setDepth(-5)
     this.fxCursor = this.add.graphics().setDepth(-4)
-    this.myShadow = makeShadow(this, PLAYER_R_VISUAL)
     this.myDetail = this.add.graphics()
     this.myAnim = new ActorAnim(this.myId ?? 'self')
     this.myLabel = makeLabel(this, this.nickname, 'self')
@@ -375,7 +371,6 @@ export class GameScene extends Phaser.Scene {
         v.bar.destroy()
         // 状态图标跟着血条一起走：尸体上留着「毒」字很怪
         destroyStatusIcons(v.statusG, v.statusTexts)
-        v.shadow.destroy()
         this.tweens.add({
           targets: v.detail,
           scaleY: 0.3, scaleX: 1.15, alpha: 0,
@@ -788,7 +783,6 @@ export class GameScene extends Phaser.Scene {
     const sy = screenY(y)
     const d = depthOf(y)
 
-    this.myShadow.setPosition(x, sy).setDepth(d - 1).setAlpha(p.dead ? 0.1 : 0.32)
     if (p.dead) {
       this.myLabel.setText(`${this.nickname}（${p.respawn.toFixed(1)}s 后复活）`)
     } else if (this.myLabel.text !== this.nickname) {
@@ -829,7 +823,6 @@ export class GameScene extends Phaser.Scene {
       if (!view) {
         view = {
           body: null,   // 玩家整个人形画在 detail 里
-          shadow: makeShadow(this, PLAYER_R_VISUAL),
           detail: this.add.graphics(),
           label: makeLabel(this, net.nickname, 'player'),
           bar: makeHpBar(this, PLAYER_W),
@@ -843,7 +836,6 @@ export class GameScene extends Phaser.Scene {
       }
       const sy = screenY(net.y)
       const d = depthOf(net.y)
-      view.shadow.setPosition(net.x, sy).setDepth(d - 1).setAlpha(net.dead ? 0.1 : 0.32)
       view.detail.setPosition(net.x, sy).setDepth(d)
       const a = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
       if (a.footfall) playFootDust(this, net.x, net.y)
@@ -866,7 +858,6 @@ export class GameScene extends Phaser.Scene {
     for (const [id, view] of this.remotes) {
       if (seen.has(id)) continue
       view.body?.destroy()
-      view.shadow.destroy()
       view.detail.destroy()
       view.label.destroy()
       view.bar.destroy()
@@ -886,7 +877,6 @@ export class GameScene extends Phaser.Scene {
       if (!view) {
         view = {
           body: null,   // 整只怪画在 detail 里，身体不再是一个色块矩形
-          shadow: makeShadow(this, cfg.rw / 2),
           detail: this.add.graphics(),
           label: makeLabel(this, cfg.name),
           bar: makeHpBar(this, cfg.rw),
@@ -900,8 +890,6 @@ export class GameScene extends Phaser.Scene {
       }
       const sy = screenY(net.y)
       const d = depthOf(net.y)
-      // 每只怪自己带阴影（蜿蜒的蛇要沿身体铺一串），所以这个共享的椭圆关掉
-      view.shadow.setVisible(false)
       view.detail.setPosition(net.x, sy).setDepth(d)
       const ma = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
       drawMob(view.detail, cfg.shape, cfg.tint, {
@@ -923,7 +911,6 @@ export class GameScene extends Phaser.Scene {
     for (const [id, view] of this.mobViews) {
       if (seen.has(id)) continue
       view.body?.destroy()
-      view.shadow.destroy()
       view.detail.destroy()
       view.label.destroy()
       view.bar.destroy()
