@@ -1,5 +1,7 @@
 import Phaser from 'phaser'
+import { shadowOffset } from './light'
 import { Y_SCALE } from './project'
+import { softShadow } from './shadow'
 
 /**
  * 巴郡东郊的场景道具库。**纯装饰，不参与碰撞**。
@@ -59,13 +61,17 @@ const P = (x: number, y: number): Phaser.Geom.Point => new Phaser.Geom.Point(x, 
 /**
  * 脚下的地面阴影。半径收的是**世界**半径，纵向压 Y_SCALE，
  * 所以画出来是椭圆——画正圆会让道具看着悬在半空。
+ *
+ * 走 shadow.ts 的软阴影：叠四层同心椭圆，中心浓、边缘化开。
+ * 原来是一个等浓度硬边椭圆，读起来是「道具浮在一块黑底上」。
+ * 影心往光的反方向（右下）偏一点点——偏得很小，因为道具都不高。
  */
 function groundShadow(
   g: Phaser.GameObjects.Graphics, sx: number, sy: number,
   rx: number, ry = rx, alpha = 0.28,
 ): void {
-  g.fillStyle(SHADOW, alpha)
-  g.fillEllipse(sx, sy, rx * 2, ry * 2 * Y_SCALE)
+  const off = shadowOffset(12)
+  softShadow(g, sx + off.dx, sy + off.dy, rx, alpha, 4, ry * Y_SCALE)
 }
 
 /** 一小根地钉：斜插进土里的短木楔，配合拉绳用 */

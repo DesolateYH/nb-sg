@@ -1,0 +1,84 @@
+import { describe, it, expect } from 'vitest'
+import { compositeAlpha, shadowRings } from '../client/render/shadow'
+
+describe('shadowRings', () => {
+  it('层数就是返回的条数', () => {
+    expect(shadowRings(20, 12, 0.3, 5)).toHaveLength(5)
+  })
+
+  it('叠完之后中心浓度正好是目标值 —— 这是这套反解存在的理由', () => {
+    for (const layers of [1, 2, 3, 4, 6, 8]) {
+      for (const target of [0.1, 0.25, 0.32, 0.5, 0.8]) {
+        const rings = shadowRings(20, 12, target, layers)
+        expect(compositeAlpha(rings[0].alpha, layers)).toBeCloseTo(target, 10)
+      }
+    }
+  })
+
+  it('不能天真地取 T/n —— 那样越多层差得越远，这里断言差距真的存在', () => {
+    const layers = 5
+    const target = 0.5
+    const naive = target / layers
+    const correct = shadowRings(10, 6, target, layers)[0].alpha
+    expect(correct).toBeGreaterThan(naive)
+    expect(compositeAlpha(naive, layers)).toBeLessThan(target - 0.05)
+  })
+
+  it('最外层用满半径，往里逐层收小', () => {
+    const rings = shadowRings(20, 12, 0.3, 4)
+    expect(rings[0].rx).toBe(20)
+    expect(rings[0].ry).toBe(12)
+    for (let i = 1; i < rings.length; i++) {
+      expect(rings[i].rx).toBeLessThan(rings[i - 1].rx)
+      expect(rings[i].ry).toBeLessThan(rings[i - 1].ry)
+    }
+  })
+
+  it('横纵比全程不变 —— 变了阴影就不再贴合被压过 Y_SCALE 的地面', () => {
+    const rings = shadowRings(20, 12, 0.3, 5)
+    for (const r of rings) expect(r.rx / r.ry).toBeCloseTo(20 / 12, 10)
+  })
+
+  it('每层同一个 alpha —— 梯度靠叠加自己长出来，不手调每层', () => {
+    const rings = shadowRings(20, 12, 0.4, 6)
+    for (const r of rings) expect(r.alpha).toBeCloseTo(rings[0].alpha, 12)
+  })
+
+  it('单层退化成等浓度椭圆 —— 极小的物件不该叠五层', () => {
+    const rings = shadowRings(8, 5, 0.26, 1)
+    expect(rings).toEqual([{ rx: 8, ry: 5, alpha: 0.26 }])
+  })
+
+  it('alpha 被夹在 0..1，层数至少 1', () => {
+    expect(shadowRings(8, 5, 3, 4)[0].alpha).toBeLessThanOrEqual(1)
+    expect(shadowRings(8, 5, -1, 4)[0].alpha).toBe(0)
+    expect(shadowRings(8, 5, 0.3, 0)).toHaveLength(1)
+  })
+
+  it('半径永远是正的 —— 负半径 fillEllipse 会画不出来', () => {
+    for (const r of shadowRings(3, 2, 0.3, 8)) {
+      expect(r.rx).toBeGreaterThan(0)
+      expect(r.ry).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('compositeAlpha', () => {
+  it('单层就是原值', () => {
+    expect(compositeAlpha(0.3, 1)).toBeCloseTo(0.3, 12)
+  })
+
+  it('层数越多越浓，但永远不到 1', () => {
+    let prev = 0
+    for (const n of [1, 2, 4, 8, 16]) {
+      const v = compositeAlpha(0.2, n)
+      expect(v).toBeGreaterThan(prev)
+      expect(v).toBeLessThan(1)
+      prev = v
+    }
+  })
+
+  it('每层 alpha 为 0 时叠不出任何东西', () => {
+    expect(compositeAlpha(0, 7)).toBe(0)
+  })
+})

@@ -1,0 +1,95 @@
+import Phaser from 'phaser'
+import { Y_SCALE } from './project'
+
+/**
+ * 软化的接触阴影。
+ *
+ * 为什么需要：在这之前每个物件脚下都是**一个硬边、等浓度**的椭圆或矩形。
+ * 真实的接触阴影不是这样——接触点最黑，往外迅速变淡，边缘是化开的。
+ * 硬边等浓度的影子读起来是「物件浮在自己的一块黑底上」，尤其是竹丛那种
+ * 影子比本体还大一圈的，直接读作一摊黑水。
+ *
+ * 做法是叠若干层同心椭圆：最外层最大最淡，往里逐层收小。**每层用同一个
+ * alpha**，靠 alpha 混合自己累出中心浓、边缘淡的梯度——这样只要一个参数
+ * 就能控制总浓度，不用手调每一层。
+ *
+ * 每层的 alpha 由目标总浓度反解：n 层各 a 的叠加结果是 1-(1-a)^n，
+ * 所以 a = 1-(1-T)^(1/n)。**不能简单地取 T/n**：那样 n=5、T=0.5 时
+ * 实际叠出来是 0.41，越多层差得越远。
+ */
+
+export interface ShadowRing {
+  rx: number
+  ry: number
+  alpha: number
+}
+
+/** 最内层收到最外层的几成。0.42 是「梯度看得出、又不至于中心只剩一个小点」 */
+const INNER_SCALE = 0.42
+
+/**
+ * 阴影的层次表。rx / ry 是**最外层**的半径，alpha 是叠完之后中心该有的浓度。
+ *
+ * layers = 1 时退化成一个等浓度椭圆（就是原来的画法），这条路径要保留：
+ * 极小的物件（地被物那一级）叠五层是浪费。
+ */
+export function shadowRings(
+  rx: number, ry: number, alpha: number, layers = 4,
+): ShadowRing[] {
+  const n = Math.max(1, Math.round(layers))
+  const t = Math.min(1, Math.max(0, alpha))
+  // 反解每层的 alpha，使 n 层叠加后正好是 t
+  const a = n === 1 ? t : 1 - Math.pow(1 - t, 1 / n)
+  return Array.from({ length: n }, (_, i) => {
+    // i=0 是最外层（最大），往里收
+    const k = n === 1 ? 0 : i / (n - 1)
+    const s = 1 - k * (1 - INNER_SCALE)
+    return { rx: rx * s, ry: ry * s, alpha: a }
+  })
+}
+
+/**
+ * n 层各 a 的 alpha 混合叠加结果。shadowRings 的反函数，单测用来验证
+ * 「叠出来真的是目标浓度」，也留给调用方自查。
+ */
+export function compositeAlpha(a: number, layers: number): number {
+  return 1 - Math.pow(1 - a, Math.max(1, Math.round(layers)))
+}
+
+/**
+ * 画一片软阴影。(cx, sy) 是接触点的**屏幕**坐标。
+ *
+ * rx 是世界半径，ry 默认由 rx 压 Y_SCALE 得到——阴影躺在地面上，
+ * 世界里的圆在屏幕上是椭圆，这条规矩和 project.ts 的 fillWorldCircle 一致。
+ */
+export function softShadow(
+  g: Phaser.GameObjects.Graphics, cx: number, sy: number,
+  rx: number, alpha = 0.3, layers = 4, ry = rx * Y_SCALE,
+): void {
+  for (const r of shadowRings(rx, ry, alpha, layers)) {
+    g.fillStyle(0x000000, r.alpha)
+    g.fillEllipse(cx, sy, r.rx * 2, r.ry * 2)
+  }
+}
+
+/**
+ * 矩形足迹的软阴影。断墙、村舍这类方底座用它。
+ *
+ * 收缩是**按边等量内缩**而不是按比例缩：长条形的院墙按比例缩会让短边先缩没，
+ * 影子变成中间一条细线。内缩量取短边的一个比例。
+ */
+export function softShadowRect(
+  g: Phaser.GameObjects.Graphics,
+  x: number, y: number, w: number, h: number,
+  alpha = 0.3, layers = 4,
+): void {
+  const n = Math.max(1, Math.round(layers))
+  const a = n === 1 ? alpha : 1 - Math.pow(1 - alpha, 1 / n)
+  const inset = (Math.min(w, h) * (1 - INNER_SCALE)) / 2
+  for (let i = 0; i < n; i++) {
+    const k = n === 1 ? 0 : i / (n - 1)
+    const d = inset * k
+    g.fillStyle(0x000000, a)
+    g.fillRect(x + d, y + d, Math.max(1, w - d * 2), Math.max(1, h - d * 2))
+  }
+}
