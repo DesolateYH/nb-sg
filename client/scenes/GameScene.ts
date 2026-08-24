@@ -21,6 +21,7 @@ import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
 import { drawBackdrop } from '../render/Backdrop'
+import { Ambient } from '../render/ambient'
 import { drawGroundDetail } from '../render/ground'
 import { COARSE, FINE, makeGrainLayer } from '../render/grain'
 import {
@@ -150,6 +151,8 @@ export class GameScene extends Phaser.Scene {
   private fxTelegraph!: Phaser.GameObjects.Graphics
   /** 选中环、点击标记、技能指示圈，同样是一块常驻 Graphics */
   private fxCursor!: Phaser.GameObjects.Graphics
+  /** 空气层：云影（地面之上）+ 飘物（角色之上）。见 render/ambient.ts */
+  private ambient!: Ambient
   private fxFrame = 0
   private hud!: Hud
   /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
@@ -181,6 +184,14 @@ export class GameScene extends Phaser.Scene {
 
     this.fxTelegraph = this.add.graphics().setDepth(-5)
     this.fxCursor = this.add.graphics().setDepth(-4)
+    // 云影压在**技能预警圈之下**（-6 < -5）：那些圈是要看清的判定范围，
+    // 一块云影飘过去把圈压暗就成了误导。飘物在角色之上（它们飘在镜头与地面
+    // 之间），但要低于系统提示与聊天气泡那一层（1000000+）
+    this.ambient = new Ambient(
+      this.add.graphics().setDepth(-6),
+      this.add.graphics().setDepth(500000),
+      map.spawnX, map.spawnY,
+    )
     this.myDetail = this.add.graphics()
     this.myAnim = new ActorAnim(this.myId ?? 'self')
     this.myLabel = makeLabel(this, this.nickname, 'self')
@@ -552,6 +563,13 @@ export class GameScene extends Phaser.Scene {
 
     this.keys.clearPresses()
     this.renderSelf(delta)
+    // 空气层跟着摄像机走。摄像机在投影空间，纵向除回 Y_SCALE 拿世界 y
+    const cam = this.cameras.main
+    this.ambient.update(
+      delta,
+      cam.scrollX + cam.width / 2,
+      (cam.scrollY + cam.height / 2) / Y_SCALE,
+    )
     this.renderRemotes()
     this.renderMobs()
     this.renderProjectiles()
