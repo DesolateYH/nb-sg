@@ -176,7 +176,12 @@ export class GameScene extends Phaser.Scene {
   private notices: Phaser.GameObjects.Text[] = []
   private lastSelf: SelfNet | null = null
   private chat!: ChatBox
-  private bubbles = new Map<string, { text: Phaser.GameObjects.Text; until: number }>()
+  private bubbles = new Map<string, {
+    text: Phaser.GameObjects.Text
+    /** 气泡下方的尖角，一块小 Graphics */
+    tail: Phaser.GameObjects.Graphics
+    until: number
+  }>()
   private latestDrops: DropNet[] = []
   /** icon 是一块 Graphics（六种形按物品查表，见 render/dropIcon.ts），不再是色块矩形 */
   private dropViews = new Map<string, { icon: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text }>()
@@ -297,10 +302,24 @@ export class GameScene extends Phaser.Scene {
    */
   private notice(text: string): void {
     const t = this.add
-      .text(this.scale.width / 2, NOTICE_Y, text, { fontSize: '18px', color: '#ffd479' })
+      .text(this.scale.width / 2, NOTICE_Y, text, {
+        fontSize: '18px',
+        color: '#ffd479',
+        // 提示压在场景之上、位置固定在屏幕中上方，而那一带可能是亮砂地、
+        // 可能是深色屋顶。**描边 + 一块窄底板**是唯一能保证到处都读得清的组合：
+        // 只描边在亮砂地上仍然发灰，只加底板在深色屋顶上又看不出边界
+        stroke: '#100c04',
+        strokeThickness: 4,
+        backgroundColor: 'rgba(10,8,4,0.42)',
+        padding: { x: 10, y: 3 },
+      })
       .setOrigin(0.5, 0.5)
       .setScrollFactor(0)
       .setDepth(1000000)
+      // 从上方滑入并弹一下。**一条提示凭空出现是看不见的**——眼睛只会注意
+      // 到「动了一下」的东西，静态出现的字会被整幅画面淹掉
+      .setScale(0.82)
+    this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.easeOut' })
     this.notices.push(t)
     // 只留最近几条。再多就算排开也会顶到 HUD 上去
     while (this.notices.length > NOTICE_MAX) this.dropNotice(this.notices[0])
@@ -1014,16 +1033,22 @@ export class GameScene extends Phaser.Scene {
 
   private showBubble(playerId: string, text: string): void {
     const old = this.bubbles.get(playerId)
-    if (old) old.text.destroy()
+    if (old) {
+      old.text.destroy()
+      old.tail.destroy()
+    }
     // 用 Phaser Text 渲染，文本不经过任何 HTML 插入路径
     const t = this.add
       .text(0, 0, text, {
         fontSize: '13px', color: '#101218',
-        backgroundColor: '#e9edf6', padding: { x: 7, y: 4 },
+        backgroundColor: '#e9edf6', padding: { x: 8, y: 5 },
       })
       .setOrigin(0.5, 1)
       .setDepth(1000001)
-    this.bubbles.set(playerId, { text: t, until: performance.now() + 5000 })
+    // 尖角。**一块没有尖角的白框只是「屏幕上的一段字」**，加了尖角才读作
+    // 「这句话是这个人说的」——一屏几个人同时说话时这一笔是必需的
+    const tail = this.add.graphics().setDepth(1000000)
+    this.bubbles.set(playerId, { text: t, tail, until: performance.now() + 5000 })
   }
 
   private renderBubbles(): void {
@@ -1041,10 +1066,15 @@ export class GameScene extends Phaser.Scene {
       const pos = posOf(id)
       if (now > b.until || !pos) {
         b.text.destroy()
+        b.tail.destroy()
         this.bubbles.delete(id)
         continue
       }
       b.text.setPosition(pos.x, pos.y)
+      // 尖角每帧重画：气泡跟着人走，尖角要跟着气泡
+      b.tail.clear()
+      b.tail.fillStyle(0xe9edf6, 1)
+      b.tail.fillTriangle(pos.x - 5, pos.y - 1, pos.x + 5, pos.y - 1, pos.x, pos.y + 6)
     }
   }
 

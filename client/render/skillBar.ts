@@ -152,15 +152,25 @@ export function drawSkillBar(
     kt.setText(s.key)
     kt.setColor(s.locked ? '#5b6070' : '#dfe6f2')
 
-    // 招式名摆在下半部，给上面的角标腾开
+    // 招式名摆在下半部，给上面的角标腾开。**锁着的格子也要显示名字**——
+    // 玩家要知道接下来会学到什么，第一版只印 Lv.N 把名字丢了
     t.setPosition(x + SLOT_W / 2, y + SLOT_H - 17)
-    t.setText(s.locked ? `Lv.${s.unlockLevel}` : s.name)
+    t.setText(s.name)
     t.setColor(s.locked ? '#5b6070' : s.ratio > 0 ? '#8b93a8' : '#e6e6ea')
 
-    // 冷却秒数压在格子中央。小于 10 秒给一位小数，那一位小数才让读数是活的
+    // 格子中央这一处轮着用：锁着时印解锁等级，解锁后印冷却读数。
+    // 两者互斥（锁着的招不可能在冷却），所以可以共用一个 Text
     ct.setPosition(x + SLOT_W / 2, y + SLOT_H / 2 - 3)
-    ct.setText(s.ratio > 0 ? (s.cdLeft >= 10 ? String(Math.ceil(s.cdLeft)) : s.cdLeft.toFixed(1)) : '')
-    ct.setColor('#ffd479')
+    if (s.locked) {
+      ct.setText(`Lv.${s.unlockLevel}`)
+      ct.setFontSize(12)
+      ct.setColor('#6f7688')
+    } else {
+      // 小于 10 秒给一位小数，那一位小数才让读数是活的
+      ct.setText(s.ratio > 0 ? (s.cdLeft >= 10 ? String(Math.ceil(s.cdLeft)) : s.cdLeft.toFixed(1)) : '')
+      ct.setFontSize(15)
+      ct.setColor('#ffd479')
+    }
   })
 }
 
