@@ -5,6 +5,7 @@ import { MOB_SPAWNS } from '../../shared/mobs'
 import { litColor, mix, shade, shadowOffset } from './light'
 import { depthOf, screenY, Y_SCALE } from './project'
 import { softShadow, softShadowRect } from './shadow'
+import { drawCreek } from './water'
 import {
   RUINS_PROPS, antlerFence, armyTent, brokenStele, hitchingPost,
   stoneLantern, strawStack, watchTower, well, type PropFn,
@@ -31,8 +32,6 @@ function makeRng(seed: number): () => number {
 }
 
 // 竹子的三个色号跟着画法一起搬去了 bamboo.ts
-const STREAM = 0x4f8ba3
-const STREAM_LIGHT = 0xbfe3ef
 const STONE = 0x7c7669
 const STONE_DARK = 0x554f45
 const MOSS = 0x4f6b3a
@@ -122,57 +121,9 @@ function boulder(
   )
 }
 
-/**
- * 溪水：贴地的一片水面 + 湿泥岸 + 波光。不挡视线所以不画高度。
- *
- * 水面画成**边缘起伏的多边形**而不是矩形：矩形填色配上直角，俯视下读起来
- * 是一条蓝胶带，不是水。做法是沿碰撞矩形的四条边采样，每个采样点沿法线
- * 抖动几个像素，首尾闭合成一圈。碰撞判定仍然认那个矩形，抖动只在视觉上。
- */
-function creekWater(
-  g: Phaser.GameObjects.Graphics, o: Extract<Obstacle, { shape: 'rect' }>,
-  rng: () => number,
-): void {
-  const long = Math.max(o.w, o.h)
-  const step = Math.max(14, long / 12)
-  const edge: { x: number; y: number }[] = []
-  // 沿矩形周长走一圈，每一步把点往外/往内推一点
-  const walk = (
-    x0: number, y0: number, dx: number, dy: number, len: number,
-    nx: number, ny: number,
-  ) => {
-    for (let t = 0; t < len; t += step) {
-      const j = (rng() - 0.35) * 9
-      edge.push({ x: x0 + dx * t + nx * j, y: y0 + dy * t + ny * j })
-    }
-  }
-  walk(o.x, o.y, 1, 0, o.w, 0, -1)                    // 上边，法线朝上
-  walk(o.x + o.w, o.y, 0, 1, o.h, 1, 0)               // 右边
-  walk(o.x + o.w, o.y + o.h, -1, 0, o.w, 0, 1)        // 下边
-  walk(o.x, o.y + o.h, 0, -1, o.h, -1, 0)             // 左边
-  const pts = edge.map((p) => new Phaser.Math.Vector2(p.x, screenY(p.y)))
-
-  // 湿泥岸：同一圈轮廓稍微放大画一层深色，水就不是直接贴在草上
-  g.fillStyle(0x5a4a33, 0.5)
-  g.fillPoints(
-    pts.map((p) => new Phaser.Math.Vector2(
-      p.x + (p.x - (o.x + o.w / 2)) * 0.06,
-      p.y + (p.y - screenY(o.y + o.h / 2)) * 0.16,
-    )),
-    true,
-  )
-  g.fillStyle(STREAM, 0.78)
-  g.fillPoints(pts, true)
-  // 波光：顺着水道的长边方向拉，横着画会像浮着一堆碎纸
-  g.fillStyle(STREAM_LIGHT, 0.45)
-  const horiz = o.w >= o.h
-  for (let i = 0; i < Math.max(6, Math.floor(long / 16)); i++) {
-    const px = o.x + 6 + rng() * Math.max(1, o.w - 12)
-    const py = o.y + 4 + rng() * Math.max(1, o.h - 8)
-    if (horiz) g.fillRect(px, screenY(py), 7 + rng() * 15, 1)
-    else g.fillRect(px, screenY(py), 1, Math.max(1, (5 + rng() * 12) * Y_SCALE))
-  }
-}
+// 溪水的画法搬去了 water.ts。那边补上了三层深浅的水体、水下石头与尾波、
+// 断续的岸线泡沫和芦苇——这里原来只有「一圈起伏的多边形填一个单色蓝
+// + 随机撒白色短横线」，单色的水体读作蓝纸，随机白线读作纸屑。
 
 /**
  * 断墙 / 村口角块：画成**真正的盒子**——顶面 + 正面 + 地面阴影。
@@ -463,7 +414,7 @@ function obstacleItems(
     return {
       y: o.y + o.h,
       draw: () => {
-        if (ring === 'creek') creekWater(g, o, rng)
+        if (ring === 'creek') drawCreek(g, o, rng)
         else if (ring === 'bamboo') house(g, o, h || 60, rng)  // 中心村的院落
         else stoneBox(g, o, h || 80, rng)                       // 古迹的断墙
       },
