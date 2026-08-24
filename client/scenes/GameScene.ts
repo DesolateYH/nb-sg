@@ -22,6 +22,9 @@ import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
 import { drawBackdrop } from '../render/Backdrop'
 import { Ambient } from '../render/ambient'
+import {
+  drawAimDisc, drawClickMarker, drawSelectRing, markerProgress,
+} from '../render/cursor'
 import { drawDropIcon } from '../render/dropIcon'
 import { drawGroundDetail } from '../render/ground'
 import { COARSE, FINE, makeGrainLayer } from '../render/grain'
@@ -98,6 +101,9 @@ interface ProjView {
   angle: number
 }
 
+/** 点击落点标记活多久 */
+const CLICK_MARK_MS = 480
+
 const SMOOTH_MS = 100
 const DRIFT_SNAP_PX = 2
 
@@ -141,7 +147,7 @@ export class GameScene extends Phaser.Scene {
   /** 本帧采样出的远端玩家与怪，供拾取、追击与渲染共用 */
   private latestRemotes: PlayerNet[] = []
   private latestMobs: MobNet[] = []
-  private clickMark: { x: number; y: number; until: number } | null = null
+  private clickMark: { x: number; y: number; at: number } | null = null
 
   private myFlashUntil = 0
   private myAnim!: ActorAnim
@@ -497,7 +503,7 @@ export class GameScene extends Phaser.Scene {
         this.pendingCmd = { type: 'attackTarget', id }
       } else {
         this.pendingCmd = { type: 'moveTo', x: press.wx, y: press.wy }
-        this.clickMark = { x: press.wx, y: press.wy, until: performance.now() + 400 }
+        this.clickMark = { x: press.wx, y: press.wy, at: performance.now() }
       }
     }
   }
@@ -687,35 +693,31 @@ export class GameScene extends Phaser.Scene {
     // 阵法先画，压在光标提示之下
     this.renderFields()
 
+    const t = this.time.now / 1000
     const id = this.recon.local.targetId
     if (id) {
       const m = this.latestMobs.find((e) => e.id === id)
-      if (m && !m.dead) {
-        g.lineStyle(2, 0xff6b5c, 0.9)
-        g.strokeEllipse(m.x, screenY(m.y), MOB_R * 2.4, MOB_R * 2.4 * Y_SCALE)
-      }
+      if (m && !m.dead) drawSelectRing(g, m.x, m.y, MOB_R * 1.2, t)
     }
 
     if (this.clickMark) {
-      if (performance.now() > this.clickMark.until) {
-        this.clickMark = null
-      } else {
-        g.lineStyle(2, 0x9ad8ff, 0.8)
-        g.strokeEllipse(this.clickMark.x, screenY(this.clickMark.y), 26, 26 * Y_SCALE)
-      }
+      const k = markerProgress(performance.now() - this.clickMark.at, CLICK_MARK_MS)
+      if (k >= 1) this.clickMark = null
+      else drawClickMarker(g, this.clickMark.x, this.clickMark.y, k)
     }
 
     if (this.aimingSlot >= 0) {
       const p = this.recon.local
       const spec = moveOf(p.cls, this.aimingSlot)!.spec
       if (spec.kind === 'ground_aoe') {
-        g.lineStyle(2, 0xffb35c, 0.55)
-        g.strokeEllipse(p.x, screenY(p.y), spec.range * 2, spec.range * 2 * Y_SCALE)
+        // 以自己为心的范围圈：有面积，因为它就是会打到的那一片
+        drawAimDisc(g, p.x, p.y, spec.range, 0xffb35c, t, true)
       } else if (spec.kind === 'arrow_field') {
-        // 阵法：画放置射程圈 + 鼠标处的落点圈，两个圈都用判定值
+        // 阵法：画放置射程圈 + 鼠标处的落点圈，两个圈都用判定值。
+        // 射程圈只描边、落点圈带填充——两个同心圈叠在一起时，
+        // 有面积的那个才读得出是「会打到这儿」
         const ptr = this.input.activePointer
-        g.lineStyle(2, 0xffb35c, 0.4)
-        g.strokeEllipse(p.x, screenY(p.y), spec.range * 2, spec.range * 2 * Y_SCALE)
+        drawAimDisc(g, p.x, p.y, spec.range, 0xffb35c, t, false)
         const wx = ptr.worldX
         const wy = ptr.worldY / Y_SCALE
         const dx = wx - p.x
@@ -724,8 +726,7 @@ export class GameScene extends Phaser.Scene {
         const k = d > spec.range && d > 0.001 ? spec.range / d : 1
         const lx = p.x + dx * k
         const ly = p.y + dy * k
-        g.lineStyle(2, 0xe8e2d0, 0.7)
-        g.strokeEllipse(lx, screenY(ly), spec.radius * 2, spec.radius * 2 * Y_SCALE)
+        drawAimDisc(g, lx, ly, spec.radius, 0xe8e2d0, t, true)
       } else if (spec.kind === 'line_aoe') {
         // 线形技能的指示器要跟着鼠标转，否则玩家不知道自己在往哪儿放
         const ptr = this.input.activePointer
