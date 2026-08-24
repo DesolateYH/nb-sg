@@ -243,6 +243,16 @@ node scripts/verify-deploy.mjs http://120.48.178.102/sg/
 - **四种蜀地场景道具**：中心村角楼上的蜀国朱红旌旗、断墙一端的**汉阙**
   （巴蜀特有的石阙，双阙 + 外挑阙楼）、另一端的石碑、溪水两端的拒马。
   道具位置从障碍本身推导，不另开坐标表，所以改了地图不会漂。
+- **一套光**：全场只有一个光向（屏幕左上，见 `client/render/light.ts`），
+  所有高光与投影从它算。俯视角下光照是读出体积的唯一线索，各处各说一套
+  就会「单看都对、放一起散掉」。
+- **形制细节**：竹子有竹节与分层叶簇、村舍是悬山顶带瓦垄瓦陇与屋脊起翘、
+  断墙的顶沿是碎的（「断」的全部信息量在那条顶沿上）、古迹带铺着残存的
+  石板网格与碎石堆、夯土墙分水平层。
+- **会动的四层**：云影、随风摆的草、飘尘落叶、脚印。风是全局唯一的
+  （`ambient.ts` 的 `windAt`），各处自己写 sin 会让草往一边倒、旗子往另一边飘。
+- **摄像机后处理**：暗角 + 饱和 + 对比 + 暖调。**不挂泛光**——大白天的俯视
+  场景地面本身就是中等偏亮的一大片，泛光会把整幅图抬成一层雾。
 
 ---
 
@@ -337,19 +347,59 @@ npx tsx scripts/smoke-moves.mjs      # 多招式：按等级解锁、每招各�
 
 呈现风格与具体道具见上面的「美术」一节。CC0 贴图需要人工逐个核对许可证，尚未执行。
 
-渲染层集中在 `client/render/`，五个文件各管一件事：
-`project.ts` 投影换算（唯一知道 `Y_SCALE` 的地方）、`Backdrop.ts` 三环地面、
-`Sprites.ts` 障碍与场景道具、`Actors.ts` 角色武器与朝向、`Effects.ts` 技能特效。
+渲染层集中在 `client/render/`。**唯一出处**的几个文件先看：
+
+| 文件 | 唯一负责 |
+| --- | --- |
+| `project.ts` | 投影换算。唯一知道 `Y_SCALE` 的地方 |
+| `light.ts` | **光从哪来**。光向、朗伯余弦、按面取色、按高度算投影偏移 |
+| `shadow.ts` | 软化的接触阴影。层数与浓度的反解 |
+| `noise.ts` | 可平铺的值噪声、分形叠加、斑块衰减 |
+| `ambient.ts` | **风**（`windAt`）。任何随风摆动的东西都问它 |
+
+再是各画一样东西的：`Backdrop.ts` 三环底色、`grain.ts` 地面颗粒、
+`ground.ts` 地被物与铺石、`bamboo.ts` 竹子、`water.ts` 溪水、`house.ts` 村舍、
+`ruinwall.ts` 断墙、`props.ts` 场景道具、`Sprites.ts` 摆放与烤贴图、
+`Actors.ts` 角色、`Effects.ts` 技能特效、`dropIcon.ts` 掉落物、
+`hpbar.ts` 血条、`cursor.ts` 光标提示、`foliage.ts` 会摆的草、
+`tracks.ts` 脚印、`postfx.ts` 摄像机后处理。
+
+深度分层（低→高）：
+
+```
+-100000  地面大贴图（底色 + 颗粒 + 地被物 + 溪水，一次烤好）
+     -7  脚印
+     -6  云影            ← 压在预警圈之下，云飘过去不该把判定圈压暗
+     -5  技能落点预警
+     -4  选中环 / 落点标记 / 瞄准圈
+     -3  会摆的草        ← 压在光标提示之上，草挡住圈的一角是自然的
+  0..2400 角色与有体积的场景元素，一起按 depthOf(地面线 y) 排
+ 500000  飘尘 / 落叶     ← 飘在镜头与地面之间
+1000000+ 飘字 / 提示 / 聊天气泡
+```
+
+**有体积的场景元素和角色排在同一个深度序列里**，所以走到屋后会被屋顶挡住。
+理由与取舍见 `client/render/Sprites.ts` 的 `drawScenery` 与
+`docs/superpowers/specs/2026-08-24-visual-fidelity-design.md` 第 4 节。
 
 改美术时用 `scripts/shot.mjs` 出图对比——它会自动 build、起真服务器 +
-无头 Chromium、按参数摆好场面再拍：
+无头 Chromium（**SwiftShader 软件 WebGL**，渲染路径和真机一致）、
+按参数摆好场面再拍：
 
 ```bash
-npx tsx scripts/shot.mjs --lineup --hud off      # 六个职业站一排比武器
-npx tsx scripts/shot.mjs --menu char             # Tab 菜单的人物页（bag / skill 同理）
-npx tsx scripts/shot.mjs --mobs-near             # 三种怪各拉一只到身边
-npx tsx scripts/shot.mjs --cls youxia --skill    # 走真实输入路径放一次技能
+npx tsx scripts/shot.mjs --lineup --hud off       # 六个职业站一排比武器
+npx tsx scripts/shot.mjs --menu char              # Tab 菜单的人物页（bag / skill 同理）
+npx tsx scripts/shot.mjs --mobs-near              # 三种怪各拉一只到身边
+npx tsx scripts/shot.mjs --skill --slot 7         # 走真实输入路径放第 7 格技能
+npx tsx scripts/shot.mjs --levelup --freeze 200   # 灌经验触发升级，冻帧看表现
+npx tsx scripts/shot.mjs --moveto 1420,1330       # 右键点地，看落点标记与脚印
+npx tsx scripts/shot.mjs --probe 'game.renderer.type'   # 在页面里求值
 ```
+
+`--probe` 是这一路最常用的一个：**截图看不出「这条路有没有走到」**。
+装完摄像机后处理第一次看截图差别极小，差点当成「效果太淡」去调参数，
+探针打出 `webgl:false` 才发现脚本带着 `--disable-gpu`、Phaser 退回了
+Canvas 渲染器，那一层压根没跑。
 
 特效的一条铁律：**几何一律从 `CLASSES[cls]` 的 `AttackSpec` 现算，不写死任何
 半径与射程**。改了 `shared/classes.ts` 的数值，射程环、爆炸圈、预警圈会自动跟着变。
