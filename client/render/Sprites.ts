@@ -3,6 +3,7 @@ import { blocked, ringAt, type MapDef, type Obstacle, type Terrain } from '../..
 import { MOB_SPAWNS } from '../../shared/mobs'
 import { litColor, mix, shade, shadowOffset } from './light'
 import { depthOf, screenY, Y_SCALE } from './project'
+import { softShadow, softShadowRect } from './shadow'
 import {
   RUINS_PROPS, antlerFence, armyTent, brokenStele, hitchingPost,
   stoneLantern, strawStack, watchTower, well, type PropFn,
@@ -69,9 +70,10 @@ function bambooClump(
   h: number, rng: () => number,
 ): void {
   // 竹杆只散布在 ±0.55r 的范围内，阴影却按整个碰撞半径画，
-  // 结果阴影比竹子本体还大一圈，看着像一摊黑水。阴影收到 0.7r。
-  g.fillStyle(SHADOW, 0.26)
-  g.fillEllipse(x, screenY(y), r * 1.4, r * 1.4 * Y_SCALE)
+  // 结果阴影比竹子本体还大一圈，看着像一摊黑水。阴影收到 0.7r，
+  // 再改成四层软阴影：竹丛的影子边缘本来就该是碎的（叶隙漏光）
+  const bsh = shadowOffset(h)
+  softShadow(g, x + bsh.dx, screenY(y) + bsh.dy, r * 0.72, 0.28)
   const stalks = 5 + Math.floor(rng() * 3)
   for (let i = 0; i < stalks; i++) {
     const bx = x + (rng() - 0.5) * r * 1.1
@@ -96,9 +98,9 @@ function boulder(
 ): void {
   const sy = screenY(y)
   // 地面阴影贴着石头脚下，不能画得比石身大——大一圈就在石身外面留出一道
-  // 深色环，那道环就是「轮胎感」的来源
-  g.fillStyle(SHADOW, 0.3)
-  g.fillEllipse(x + r * 0.1, sy + r * 0.06, r * 1.8, r * 1.8 * Y_SCALE)
+  // 深色环，那道环就是「轮胎感」的来源。软阴影正好治这个：外层最淡，
+  // 露出来的那一圈几乎看不见
+  softShadow(g, x + r * 0.22, sy + r * 0.1, r * 0.92, 0.32)
 
   // 石身按「一个受光的球」来叠，不是「暗身套个亮顶」：
   //   暗层整体往右下偏 → 只在右下露出一道暗边（背光面）
@@ -199,8 +201,7 @@ function stoneBox(
   // 地面阴影：往光的反方向（右下）偏，读作「它站在阳光下」而不是
   // 「它浮在自己的黑底上」。偏移量走 light.ts，全场一致
   const sh = shadowOffset(h)
-  g.fillStyle(SHADOW, 0.32)
-  g.fillRect(o.x - 3 + sh.dx, backY + 2 + sh.dy, o.w + 6, depth + 3)
+  softShadowRect(g, o.x - 3 + sh.dx, backY + 2 + sh.dy, o.w + 6, depth + 3, 0.34)
 
   // 正面（朝人的那一面）：从前边缘往上立 h。法线朝下、背着光，所以是暗面
   g.fillStyle(litColor(STONE, 0, 1, 0.45), 1)
@@ -266,8 +267,10 @@ function house(
   // 地面投影：往光的反方向（右下）偏，而不是正对着足迹摆。
   // 正对着摆的影子读作「物体浮在自己的黑底上」，偏出去才读作「阳光下」
   const sh = shadowOffset(h)
-  g.fillStyle(SHADOW, 0.34)
-  g.fillRect(o.x - eave - 2 + sh.dx, backY + 2 + sh.dy, o.w + eave * 2 + 4, depth + 4)
+  softShadowRect(
+    g, o.x - eave - 2 + sh.dx, backY + 2 + sh.dy,
+    o.w + eave * 2 + 4, depth + 4, 0.36,
+  )
 
   // 夯土墙：正面朝镜头（法线朝下），背着光，所以是中间调偏暗
   g.fillStyle(litColor(WALL_EARTH, 0, 1, 0.34), 1)
@@ -385,8 +388,7 @@ function hanQue(g: Phaser.GameObjects.Graphics, sx: number, groundSy: number): v
 /** 石碑：碑首 + 碑身 + 阴刻的横线，脚下一圈苔 */
 function stele(g: Phaser.GameObjects.Graphics, sx: number, groundSy: number, rng: () => number): void {
   const base = groundSy
-  g.fillStyle(SHADOW, 0.3)
-  g.fillEllipse(sx, base, 34, 34 * Y_SCALE)
+  softShadow(g, sx + 6, base + 3, 17, 0.32)
   // 碑座
   g.fillStyle(STONE_DARK, 1)
   g.fillRect(sx - 13, base - 7, 26, 7)
@@ -415,8 +417,7 @@ function stele(g: Phaser.GameObjects.Graphics, sx: number, groundSy: number, rng
 
 /** 拒马（鹿角）：两根交叉的木桩 + 一道横梁，挡骑兵用的 */
 function chevalDeFrise(g: Phaser.GameObjects.Graphics, sx: number, groundSy: number): void {
-  g.fillStyle(SHADOW, 0.22)
-  g.fillEllipse(sx, groundSy, 40, 40 * Y_SCALE)
+  softShadow(g, sx + 5, groundSy + 2, 20, 0.24)
   g.lineStyle(4, WOOD, 1)
   g.lineBetween(sx - 14, groundSy - 2, sx + 14, groundSy - 30)
   g.lineBetween(sx + 14, groundSy - 2, sx - 14, groundSy - 30)
