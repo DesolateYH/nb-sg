@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { CLASSES } from '../../shared/classes'
 import { PLAYER_H } from '../../shared/constants'
 import type { AnimName, ClassId } from '../../shared/types'
+import { blinkOpen, breathe } from './blink'
 import { litColor, mix, shade, shadowOffset } from './light'
 import { Y_SCALE } from './project'
 import { softShadow } from './shadow'
@@ -926,6 +927,24 @@ function snakeBody(
     g.fillStyle(belly, 0.5)
     g.fillEllipse(s.x, s.y + r * 0.55, r * 1.7, r * 0.9)
   }
+  // 鳞列：每节上画两三道短弧，读作一圈圈鳞。**这一笔让蛇身从「一串珠子」
+  // 变成「一条有皮的蛇」**——珠子之间原来只靠明暗分节，没有表面纹理
+  g.lineStyle(1, shade(tint, 0.66), 0.5)
+  for (const s of segs) {
+    const r = 4 + s.k * 4.5
+    for (let k = -1; k <= 1; k++) {
+      g.lineBetween(
+        s.x - r * 0.7, s.y + k * r * 0.42,
+        s.x + r * 0.7, s.y + k * r * 0.42,
+      )
+    }
+  }
+  // 背脊一道亮线：光在上方，蛇背是最受光的一条
+  g.lineStyle(1.5, mix(tint, 0xffffff, 0.3), 0.45)
+  for (let i = 1; i < segs.length; i++) {
+    g.lineBetween(segs[i - 1].x, segs[i - 1].y - 2.5, segs[i].x, segs[i].y - 2.5)
+  }
+
   // 背上的菱纹：竹叶青的名字来源，隔一节一个
   g.fillStyle(0x2c4f18, 0.8)
   for (let i = 1; i < segs.length - 1; i += 2) {
@@ -951,7 +970,8 @@ function snakeBody(
     hx + d.px * 7, hy + d.py * 7,
     hx + d.dx * 2, hy + d.dy * 2,
   )
-  // 竖瞳
+  // 竖瞳。**蛇不眨眼**——蛇没有眼睑，眼睛永远睁着。别的怪走 blinkOpen，
+  // 这里刻意不走：给竹叶青加眨眼反而是错的
   g.fillStyle(0xf2d94a, 1)
   g.fillCircle(hx + d.dx * 2 + d.px * 3.2, hy + d.dy * 2 + d.py * 3.2, 2)
   g.fillCircle(hx + d.dx * 2 - d.px * 3.2, hy + d.dy * 2 - d.py * 3.2, 2)
@@ -996,7 +1016,7 @@ function beastLeg(
  */
 function martenBody(
   g: Phaser.GameObjects.Graphics, d: Dir, sx: number, sy: number,
-  tint: number, m: Motion, t: number,
+  tint: number, m: Motion, t: number, seed = 0,
 ): void {
   const dark = shade(tint, 0.6)
   const pale = mix(tint, 0xf5e6d2, 0.6)
@@ -1028,9 +1048,11 @@ function martenBody(
     beastLeg(g, sg.x + d.px * side * 4.5, sg.y + d.py * side * 4.5 + 2, ph, tint, 8)
   }
 
-  // 躯干：肩略粗于臀，中间那两节最粗，读起来才是有腰的动物
+  // 躯干：肩略粗于臀，中间那两节最粗，读起来才是有腰的动物。
+  // 呼吸：站着不动时躯干纵向微涨微缩，跑起来被步态盖掉，所以按 1-run 加权
+  const br = breathe(t, seed) * 0.7 * (1 - m.run)
   for (const sg of segs) {
-    const r = 8 + Math.sin(sg.k * Math.PI) * 1.6
+    const r = 8 + Math.sin(sg.k * Math.PI) * 1.6 + br
     g.fillStyle(sg.k > 0.55 ? tint : dark, 1)
     g.fillEllipse(sg.x, sg.y, r * 2.3, r * 1.85)
   }
@@ -1055,15 +1077,33 @@ function martenBody(
     hx + d.dx * 3 - d.px * 3.5, hy + d.dy * 3 + 4,
   )
   g.fillStyle(0x1a1a1a, 1)
-  g.fillCircle(hx + d.dx * 12, hy + d.dy * 12 + 2, 1.4)
-  g.fillCircle(hx + d.px * 3.6, hy - 1, 1.8)
-  g.fillCircle(hx - d.px * 3.6, hy - 1, 1.8)
+  g.fillCircle(hx + d.dx * 12, hy + d.dy * 12 + 2, 1.4)   // 鼻
+  // 眼睛按 blinkOpen 压扁。压高度而不是改透明度：闭眼是眼睑合上，不是眼睛消失
+  const eye = blinkOpen(t, seed)
+  for (const side of [-1, 1]) {
+    g.fillStyle(0x1a1a1a, 1)
+    g.fillEllipse(hx + d.px * 3.6 * side, hy - 1, 3.6, 3.6 * eye + 0.6)
+    if (eye > 0.5) {
+      // 眼里一点高光，睁着时才有
+      g.fillStyle(0xffffff, 0.7)
+      g.fillEllipse(hx + d.px * 3.6 * side - 0.8, hy - 1.8, 1.2, 1.2 * eye)
+    }
+  }
+  // 颊边几撮毛：貂的辨识度一半在那身厚毛上，光滑的椭圆读作橡皮玩具
+  g.lineStyle(1, shade(tint, 0.62), 0.6)
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {
+      const bx = hx + d.px * (5 + k * 0.6) * side
+      const by = hy + 1 + k * 2.2
+      g.lineBetween(bx, by, bx + d.px * 3.4 * side, by + 1.4)
+    }
+  }
 }
 
 /** 小猕猴：蹲踞的身子 + 浅色脸盘 + 圆耳 + 长卷尾 */
 function monkeyBody(
   g: Phaser.GameObjects.Graphics, d: Dir, sx: number, sy: number,
-  tint: number, m: Motion, t: number,
+  tint: number, m: Motion, t: number, seed = 0,
 ): void {
   const dark = shade(tint, 0.62)
   const face = 0xe0c39a
@@ -1094,11 +1134,18 @@ function monkeyBody(
     g.fillEllipse(lx + side * 2 + step * side * 3, y - 2, 7, 4)
   }
 
-  // 躯干：上窄下宽的蹲姿
+  // 躯干：上窄下宽的蹲姿。呼吸让它微涨微缩（跑动时被步态盖掉）
+  const br = breathe(t, seed) * 0.9 * (1 - m.run)
   g.fillStyle(tint, 1)
-  g.fillEllipse(sx, y - 20, 24, 22)
+  g.fillEllipse(sx, y - 20, 24 + br, 22 + br)
   g.fillStyle(mix(tint, 0xf0e0c8, 0.35), 0.7)
   g.fillEllipse(sx, y - 16, 15, 13)
+  // 胸腹的毛：几道顺着身形的短弧。光滑的椭圆读作气球
+  g.lineStyle(1, shade(tint, 0.7), 0.45)
+  for (let k = -1; k <= 1; k++) {
+    g.lineBetween(sx - 8, y - 22 + k * 5, sx - 3, y - 20 + k * 5)
+    g.lineBetween(sx + 3, y - 20 + k * 5, sx + 8, y - 22 + k * 5)
+  }
 
   // 前肢：垂在身前，跑动时与后腿反相
   for (const side of [-1, 1]) {
@@ -1122,14 +1169,33 @@ function monkeyBody(
   // 脸盘：浅色，一眼看出是猴
   g.fillStyle(face, 1)
   g.fillEllipse(sx + d.side * 1.5, hy + 2, 17, 15)
+  // 眼睛按 blinkOpen 压扁
+  const eye = blinkOpen(t, seed)
   g.fillStyle(0x2b2b2b, 1)
-  g.fillCircle(sx - 4 + d.side * 2, hy, 1.8)
-  g.fillCircle(sx + 4 + d.side * 2, hy, 1.8)
+  for (const side of [-1, 1]) {
+    g.fillEllipse(sx + side * 4 + d.side * 2, hy, 3.6, 3.6 * eye + 0.6)
+  }
+  if (eye > 0.5) {
+    g.fillStyle(0xffffff, 0.65)
+    for (const side of [-1, 1]) {
+      g.fillEllipse(sx + side * 4 + d.side * 2 - 0.8, hy - 0.9, 1.2, 1.2 * eye)
+    }
+  }
   g.lineStyle(1.2, 0x8a6a45, 1)
   g.lineBetween(sx - 3 + d.side * 2, hy + 6, sx + 3 + d.side * 2, hy + 6)
   // 眉骨：猴脸的辨识度大半在这道横棱上
   g.fillStyle(shade(face, 0.82), 1)
   g.fillRect(sx - 8 + d.side * 2, hy - 4, 16, 2.5)
+  // 头顶一圈立起来的毛：猕猴的头毛是竖的，这一圈把「光滑的球」变成「有毛的头」
+  g.lineStyle(1.1, shade(tint, 0.78), 0.7)
+  for (let i = 0; i < 7; i++) {
+    const a = -Math.PI * 0.82 + (i / 6) * Math.PI * 0.64
+    const r0 = 10.5
+    g.lineBetween(
+      sx + Math.cos(a) * r0, hy + Math.sin(a) * r0 * 0.92,
+      sx + Math.cos(a) * (r0 + 3), hy + Math.sin(a) * (r0 + 3) * 0.92,
+    )
+  }
 }
 
 /**
@@ -1152,8 +1218,11 @@ export function drawMob(
   const c = p.flash > 0 ? mix(tint, 0xffffff, p.flash) : tint
   const d = dirOf(p.facing)
   const m = motionOf(p)
+  // 眨眼与呼吸要按**每只怪**错开相位，否则一屏怪像在合唱。
+  // Pose.t 已经含了 ActorAnim 的 phase（按 id 哈希得来），拿它的小数位当 seed
+  const seed = Math.floor((p.t % 1) * 997)
   facingPip(g, p.sx, p.sy, d, 9, tint)
   if (shape === 'snake') snakeBody(g, d, p.sx, p.sy, c, m, p.t)
-  else if (shape === 'marten') martenBody(g, d, p.sx, p.sy, c, m, p.t)
-  else monkeyBody(g, d, p.sx, p.sy, c, m, p.t)
+  else if (shape === 'marten') martenBody(g, d, p.sx, p.sy, c, m, p.t, seed)
+  else monkeyBody(g, d, p.sx, p.sy, c, m, p.t, seed)
 }
