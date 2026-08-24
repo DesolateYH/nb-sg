@@ -56,6 +56,19 @@ export const CAST: Rect = { x: PANEL.x + PAD, y: PANEL.y + PANEL.h + 6, w: 200, 
 /** 技能栏离屏幕底边多远 */
 export const SKILL_BAR_BOTTOM = 64
 
+/**
+ * 屏幕空间 UI 的深度基准。
+ *
+ * **必须高于世界里任何东西。** 原来 HUD 是 99~101，那时全部静态场景都烤在
+ * 一张 depth -100000 的贴图里，怎么都在 HUD 之下。第 21 轮把有体积的场景元素
+ * 拆成按 `depthOf(地面线 y)` 排序之后，它们的深度最高到地图高度 2400——
+ * 于是**竹子会画在 HUD 面板上、屋顶会盖住技能栏**。走到地图南边就能看见。
+ *
+ * 900000 的位置：高于世界（≤2401）、高于技能特效（100000）、
+ * 高于飘尘（500000），低于飘字与系统提示（1000000+）。
+ */
+export const DEPTH_UI = 900000
+
 /** 两个矩形有没有重叠 */
 export function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h

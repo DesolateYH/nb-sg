@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import { CLASSES } from '../../shared/classes'
 import type { ClassId } from '../../shared/types'
+import { DEPTH_UI } from '../ui/hudLayout'
 
 export interface SkillSlotView {
   /** 显示的键号，'1' 起 —— 数字键就是槽位 + 1 */
@@ -69,7 +70,7 @@ const BADGE_FILL = 0x2a3140
 
 /** 建一排格子。数量按职业招式数一次建好，之后只重画不增删 */
 export function makeSkillBar(scene: Phaser.Scene, count: number): SkillBarGfx {
-  const g = scene.add.graphics().setScrollFactor(0).setDepth(100)
+  const g = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI)
   const mk = (size: string, ox: number, oy: number): Phaser.GameObjects.Text[] =>
     Array.from({ length: count }, () => scene.add.text(0, 0, '', {
       fontFamily: '"PingFang SC", "Microsoft YaHei", sans-serif',
@@ -79,7 +80,7 @@ export function makeSkillBar(scene: Phaser.Scene, count: number): SkillBarGfx {
       // 唯一手段，和 HUD 面板里的字同一套处理
       stroke: '#05070b',
       strokeThickness: 3,
-    }).setScrollFactor(0).setDepth(101).setOrigin(ox, oy))
+    }).setScrollFactor(0).setDepth(DEPTH_UI + 1).setOrigin(ox, oy))
   return {
     g,
     labels: mk('11px', 0.5, 0),

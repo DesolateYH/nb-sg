@@ -7,7 +7,7 @@ import {
 } from '../render/skillBar'
 import type { ClassId } from '../../shared/types'
 import {
-  ATTACK, CAST, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
+  ATTACK, CAST, DEPTH_UI, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
   SKILL_BAR_BOTTOM, TITLE, WUZHU,
 } from './hudLayout'
 
@@ -80,10 +80,10 @@ export class Hud {
         fontSize: size, color, stroke: '#05070b', strokeThickness: 3,
       })
       .setScrollFactor(0)
-      .setDepth(101)
+      .setDepth(DEPTH_UI + 2)
 
-    this.panel = scene.add.graphics().setScrollFactor(0).setDepth(99)
-    this.hpBar = scene.add.graphics().setScrollFactor(0).setDepth(100)
+    this.panel = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI)
+    this.hpBar = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 1)
     this.hpBar.setData('w', HP.w)
 
     this.title = text(TITLE.x, TITLE.y, '14px', '#e6e6ea')
