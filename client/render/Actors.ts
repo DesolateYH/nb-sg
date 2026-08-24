@@ -101,7 +101,7 @@ export class ActorAnim {
   /** 每帧取一次。dtMs 用来做缓动，跳帧时也不会突变 */
   sample(
     nowMs: number, dtMs: number, anim: AnimName,
-  ): { t: number; run: number; swing: number; footfall: boolean } {
+  ): { t: number; run: number; swing: number; footfall: boolean; foot: number } {
     const target = anim === 'run' ? 1 : 0
     // 一阶低通。夹到 1 是为了掉帧时不过冲
     this.run += (target - this.run) * Math.min(1, dtMs / BLEND_MS)
@@ -116,7 +116,9 @@ export class ActorAnim {
     const footfall = this.run > 0.5 && sign !== 0 && sign !== this.lastStrideSign
     if (sign !== 0) this.lastStrideSign = sign
 
-    return { t, run: this.run, swing, footfall }
+    // 迈步相位的符号就是左脚 / 右脚。脚印要左右交替错开，否则一串脚印
+    // 读作一条虚线；这个信息本来就在 sign 里，不必另外记
+    return { t, run: this.run, swing, footfall, foot: sign || 1 }
   }
 }
 

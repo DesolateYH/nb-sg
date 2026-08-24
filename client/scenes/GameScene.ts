@@ -27,6 +27,7 @@ import {
 } from '../render/cursor'
 import { drawDropIcon } from '../render/dropIcon'
 import { Foliage } from '../render/foliage'
+import { Tracks } from '../render/tracks'
 import { drawGroundDetail } from '../render/ground'
 import { COARSE, FINE, makeGrainLayer } from '../render/grain'
 import {
@@ -173,6 +174,8 @@ export class GameScene extends Phaser.Scene {
   private ambient!: Ambient
   /** 会随风摆的草。只在摄像机附近长，无状态，见 render/foliage.ts */
   private foliage!: Foliage
+  /** 脚印。一个环形缓冲 + 一块 Graphics，见 render/tracks.ts */
+  private tracks!: Tracks
   private fxFrame = 0
   private hud!: Hud
   /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
@@ -221,6 +224,9 @@ export class GameScene extends Phaser.Scene {
     // 草压在光标提示之上（-3 > -4）：一撮草挡住选中环的一角是自然的，
     // 反过来「选中环画在草上面」读作那个圈浮在半空
     this.foliage = new Foliage(this.add.graphics().setDepth(-3), map)
+    // 脚印压在草之下（-7 < -3）也压在云影之下（-7 < -6）：它是印在地面上的，
+    // 草长在它上面、云影盖在它上面，都是对的
+    this.tracks = new Tracks(this.add.graphics().setDepth(-7))
     this.myDetail = this.add.graphics()
     this.myAnim = new ActorAnim(this.myId ?? 'self')
     this.myLabel = makeLabel(this, this.nickname, 'self')
@@ -631,6 +637,7 @@ export class GameScene extends Phaser.Scene {
     this.ambient.update(delta, camWx, camWy)
     // 视野的**世界**尺寸：横向就是摄像机宽度，纵向要除回 Y_SCALE
     this.foliage.update(delta, camWx, camWy, cam.width / cam.zoom, cam.height / cam.zoom / Y_SCALE)
+    this.tracks.draw(this.time.now)
     this.renderRemotes()
     this.renderMobs()
     this.renderProjectiles()
@@ -871,7 +878,10 @@ export class GameScene extends Phaser.Scene {
     // 几何用绝对坐标的话会绕世界原点缩放，整个人会飞到地图角上去。
     this.myDetail.setPosition(x, sy).setDepth(d)
     const a = this.myAnim.sample(this.time.now, delta, p.anim)
-    if (a.footfall) playFootDust(this, x, y)
+    if (a.footfall) {
+      playFootDust(this, x, y)
+      this.tracks.add(this.time.now, x, y, p.facing, a.foot)
+    }
     drawPlayer(this.myDetail, p.cls, {
       sx: 0, sy: 0, facing: p.facing, anim: p.anim, dead: p.dead,
       t: a.t, run: a.run, swing: a.swing,
@@ -916,7 +926,10 @@ export class GameScene extends Phaser.Scene {
       const d = depthOf(net.y)
       view.detail.setPosition(net.x, sy).setDepth(d)
       const a = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
-      if (a.footfall) playFootDust(this, net.x, net.y)
+      if (a.footfall) {
+        playFootDust(this, net.x, net.y)
+        this.tracks.add(this.time.now, net.x, net.y, net.facing, a.foot)
+      }
       drawPlayer(view.detail, net.cls, {
         sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
         t: a.t, run: a.run, swing: a.swing,
