@@ -22,6 +22,7 @@ import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
 import { drawBackdrop } from '../render/Backdrop'
 import { drawGroundDetail } from '../render/ground'
+import { COARSE, FINE, makeGrainLayer } from '../render/grain'
 import {
   drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel, makeShadow,
 } from '../render/Sprites'
@@ -748,17 +749,24 @@ export class GameScene extends Phaser.Scene {
    * screenY(0) === 0，所以贴图左上角就是 (0, 0)，和 Graphics 的坐标 1:1 对齐。
    */
   private bakeStatic(map: MapDef): void {
-    const layers = [
+    const w = map.width
+    const h = map.height * Y_SCALE
+    // 顺序即层序。颗粒**夹在底色与地被物之间**：压在底色上是为了打碎那一大片
+    // 纯色，垫在地被物之下是为了不让草叶碎砖被一层灰白噪点糊住。
+    // 障碍与道具在最上，它们有自己的明暗，不该再叠颗粒。
+    const layers: Phaser.GameObjects.GameObject[] = [
       drawBackdrop(this, map),
+      makeGrainLayer(this, w, h, 'grain-coarse', COARSE),
+      makeGrainLayer(this, w, h, 'grain-fine', FINE),
       drawGroundDetail(this, map),
       drawScenery(this, map),
     ]
     const rt = this.add
-      .renderTexture(0, 0, map.width, map.height * Y_SCALE)
+      .renderTexture(0, 0, w, h)
       .setOrigin(0, 0)
       .setDepth(-100000)
     for (const g of layers) {
-      rt.draw(g)
+      rt.draw(g as Phaser.GameObjects.Graphics)
       g.destroy()
     }
   }
