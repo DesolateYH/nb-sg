@@ -61,13 +61,61 @@ const STYLE: Record<Terrain, FoliageStyle> = {
   ruins: { color: 0x9a9152, h: 8, blades: 3, sway: 0.5 },
 }
 
+/** 一格里那一撮草的全部参数。由 hash2 决定，算一次就能一直用 */
+interface Tuft {
+  wx: number
+  wy: number
+  st: FoliageStyle
+  /** 摆动相位 */
+  phase: number
+  /** 尺寸倍数 */
+  scale: number
+}
+
 export class Foliage {
   private t = 0
+  /**
+   * 每个格子「有没有草、长在哪、什么样」的判定结果。
+   *
+   * 为什么值得缓存：格子的一切都由 hash2(gx, gy) 决定，**逐帧算出来的是
+   * 同一个答案**；而其中 `blocked()` 要遍历全部 65 个障碍。一屏约 180 格 ×
+   * 65 = 每帧一万一千次障碍判定，纯粹白算。
+   *
+   * 不需要淘汰：整张地图 2400/96 = 25×25 = 625 格，全存下来也就 625 项。
+   * 地图是常量，所以缓存的生命期就是这一局。
+   */
+  private cells = new Map<number, Tuft | null>()
 
   constructor(
     private readonly g: Phaser.GameObjects.Graphics,
     private readonly map: MapDef,
   ) {}
+
+  /** 一个格子该长什么。null 表示这格不长草 */
+  private cellAt(gx: number, gy: number): Tuft | null {
+    // 键用「行 × 4096 + 列」而不是字符串：拼字符串每帧一万八千次也是开销
+    const key = gy * 4096 + gx
+    const hit = this.cells.get(key)
+    if (hit !== undefined) return hit
+    let out: Tuft | null = null
+    if (hash2(gx, gy, SEED_HAS) <= DENSITY) {
+      const wx = gx * CELL + hash2(gx, gy, SEED_X) * CELL
+      const wy = gy * CELL + hash2(gx, gy, SEED_Y) * CELL
+      const inside = wx >= 8 && wy >= 8
+        && wx <= this.map.width - 8 && wy <= this.map.height - 8
+      if (inside && !blocked(this.map, wx, wy, CLEARANCE)) {
+        out = {
+          wx,
+          wy,
+          st: STYLE[ringAt(wx, wy)],
+          phase: hash2(gx, gy, SEED_PH) * Math.PI * 2,
+          scale: 0.75 + hash2(gx, gy, SEED_KIND) * 0.6,
+        }
+      }
+    }
+    this.cells.set(key, out)
+    return out
+  }
 
   /**
    * cx / cy 是摄像机中心的**世界**坐标，vw / vh 是视野的世界尺寸。
@@ -86,15 +134,9 @@ export class Foliage {
 
     for (let gx = x0; gx <= x1; gx++) {
       for (let gy = y0; gy <= y1; gy++) {
-        if (hash2(gx, gy, SEED_HAS) > DENSITY) continue
-        const wx = gx * CELL + hash2(gx, gy, SEED_X) * CELL
-        const wy = gy * CELL + hash2(gx, gy, SEED_Y) * CELL
-        if (wx < 8 || wy < 8 || wx > this.map.width - 8 || wy > this.map.height - 8) continue
-        if (blocked(this.map, wx, wy, CLEARANCE)) continue
-        const st = STYLE[ringAt(wx, wy)]
-        const phase = hash2(gx, gy, SEED_PH) * Math.PI * 2
-        const scale = 0.75 + hash2(gx, gy, SEED_KIND) * 0.6
-        this.tuft(wx, screenY(wy), st, phase, scale, w.gust)
+        const c = this.cellAt(gx, gy)
+        if (!c) continue
+        this.tuft(c.wx, screenY(c.wy), c.st, c.phase, c.scale, w.gust)
       }
     }
   }
