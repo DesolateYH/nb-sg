@@ -8,6 +8,12 @@ export interface SkillSlotView {
   name: string
   /** CD 剩余比例，0 = 可用，1 = 刚放完 */
   ratio: number
+  /**
+   * CD 剩余秒数。**比 ratio 多这一个字段是必要的**：格子上要印秒数，
+   * 而从 ratio 反推需要知道这一招的 cd，那是 CLASSES 里的数据，
+   * 绘制层不该再去查一遍配置。
+   */
+  cdLeft: number
   locked: boolean
   /** 解锁所需等级。locked 为 false 时也填着，菜单与提示都用得上 */
   unlockLevel: number
@@ -31,6 +37,7 @@ export function skillBarSlots(
     name: m.name,
     // skillCds 可能比格子短（快照比本地配置晚一帧），?? 0 兜住
     ratio: m.cd > 0 ? Math.max(0, Math.min(1, (skillCds[i] ?? 0) / m.cd)) : 0,
+    cdLeft: Math.max(0, skillCds[i] ?? 0),
     locked: m.level > level,
     unlockLevel: m.level,
     casting: castRemain > 0 && castSlot === i,
@@ -40,27 +47,57 @@ export function skillBarSlots(
 // ---------- Phaser 绘制（不进单测） ----------
 
 export const SLOT_W = 62
-export const SLOT_H = 34
-const GAP = 4
+export const SLOT_H = 40
+const GAP = 5
+/** 键号角标的边长 */
+const BADGE = 14
 
 export interface SkillBarGfx {
   g: Phaser.GameObjects.Graphics
+  /** 招式名 */
   labels: Phaser.GameObjects.Text[]
+  /** 键号（角标里）与冷却秒数（格子中央）各一组，复用不新建 */
+  keys: Phaser.GameObjects.Text[]
+  cds: Phaser.GameObjects.Text[]
 }
+
+const SLOT_FILL = 0x161b25
+const SLOT_EDGE_READY = 0x7b8598
+const SLOT_EDGE_LOCK = 0x2e3341
+const SLOT_EDGE_CAST = 0xffb03a
+const BADGE_FILL = 0x2a3140
 
 /** 建一排格子。数量按职业招式数一次建好，之后只重画不增删 */
 export function makeSkillBar(scene: Phaser.Scene, count: number): SkillBarGfx {
   const g = scene.add.graphics().setScrollFactor(0).setDepth(100)
-  const labels = Array.from({ length: count }, () => scene.add.text(0, 0, '', {
-    fontFamily: '"PingFang SC", "Microsoft YaHei", sans-serif',
-    fontSize: '11px',
-    align: 'center',
-  }).setScrollFactor(0).setDepth(101).setOrigin(0.5, 0))
-  return { g, labels }
+  const mk = (size: string, ox: number, oy: number): Phaser.GameObjects.Text[] =>
+    Array.from({ length: count }, () => scene.add.text(0, 0, '', {
+      fontFamily: '"PingFang SC", "Microsoft YaHei", sans-serif',
+      fontSize: size,
+      align: 'center',
+      // 技能栏压在场景之上，底板是半透明的：描边是让它在任何地形上都读得清的
+      // 唯一手段，和 HUD 面板里的字同一套处理
+      stroke: '#05070b',
+      strokeThickness: 3,
+    }).setScrollFactor(0).setDepth(101).setOrigin(ox, oy))
+  return {
+    g,
+    labels: mk('11px', 0.5, 0),
+    keys: mk('10px', 0.5, 0.5),
+    cds: mk('15px', 0.5, 0.5),
+  }
 }
 
 /**
  * 画在屏幕底部居中。y 是这一排的顶边。
+ *
+ * 上一版一个格子是「半透明黑方块 + 1px 边框 + 键号和招式名两行文字」。
+ * 三处不足：
+ *   1. **键号和招式名挤成两行文字**，都在格子上半部。键号是按哪个键、
+ *      招式名是这招叫什么，两件事该分开摆——键号进左上角标。
+ *   2. **冷却只有一块从下往上退的黑遮罩，没有数字**。还剩几秒是玩家最想
+ *      知道的那个数，而遮罩只给个大概。
+ *   3. 平的方块没有厚度。顶沿一道亮边、底沿一道暗边就够了。
  *
  * 底部居中原来是 #chat-input 的位置，但那是个 DOM 覆盖层、只在打字时出现、
  * 而且更靠下（bottom: 28px），不冲突。
@@ -68,32 +105,66 @@ export function makeSkillBar(scene: Phaser.Scene, count: number): SkillBarGfx {
 export function drawSkillBar(
   gfx: SkillBarGfx, screenW: number, y: number, slots: SkillSlotView[],
 ): void {
-  const { g, labels } = gfx
+  const { g, labels, keys, cds } = gfx
   g.clear()
   const total = slots.length * SLOT_W + (slots.length - 1) * GAP
   const left = (screenW - total) / 2
   slots.forEach((s, i) => {
     const x = left + i * (SLOT_W + GAP)
-    // 底板：锁着的更暗
-    g.fillStyle(0x000000, s.locked ? 0.68 : 0.5)
-    g.fillRect(x, y, SLOT_W, SLOT_H)
-    // 边框：能放时亮，蓄气中是橙的（和 HUD 的蓄气条同色）
-    g.lineStyle(1, s.casting ? 0xffb03a : s.locked ? 0x3a3f4b : 0x6b7080, 1)
-    g.strokeRect(x, y, SLOT_W, SLOT_H)
-    // CD 遮罩：从底部往上升，退到 0 就是能放了
+    const ready = !s.locked && s.ratio <= 0
+
+    // 底板：圆角 + 顶沿亮边 + 底沿暗边，读作一块有厚度的键
+    g.fillStyle(SLOT_FILL, s.locked ? 0.82 : 0.72)
+    g.fillRoundedRect(x, y, SLOT_W, SLOT_H, 5)
+    g.fillStyle(0xffffff, s.locked ? 0.04 : 0.09)
+    g.fillRect(x + 4, y + 1, SLOT_W - 8, 1)
+    g.fillStyle(0x000000, 0.3)
+    g.fillRect(x + 4, y + SLOT_H - 2, SLOT_W - 8, 1)
+
+    // 边框。能放时亮，蓄气中是橙的（和 HUD 的蓄气条同色），锁着的最暗
+    g.lineStyle(
+      s.casting ? 2 : 1,
+      s.casting ? SLOT_EDGE_CAST : s.locked ? SLOT_EDGE_LOCK : SLOT_EDGE_READY,
+      s.casting ? 1 : ready ? 0.95 : 0.55,
+    )
+    g.strokeRoundedRect(x + 0.5, y + 0.5, SLOT_W - 1, SLOT_H - 1, 5)
+
+    // CD 遮罩：从底部往上升，退到 0 就是能放了。**上沿加一道亮线**——
+    // 纯遮罩的边界在暗底上几乎看不见，那道线才是「还剩这么多」的读数
     if (s.ratio > 0) {
-      g.fillStyle(0x000000, 0.55)
-      g.fillRect(x, y + SLOT_H * (1 - s.ratio), SLOT_W, SLOT_H * s.ratio)
+      const top = y + SLOT_H * (1 - s.ratio)
+      g.fillStyle(0x05070b, 0.62)
+      g.fillRect(x + 1, top, SLOT_W - 2, y + SLOT_H - top - 1)
+      g.fillStyle(0x9fb4d8, 0.75)
+      g.fillRect(x + 1, top, SLOT_W - 2, 1.5)
     }
+
+    // 键号角标：左上角一个小方块
+    g.fillStyle(BADGE_FILL, s.locked ? 0.7 : 0.95)
+    g.fillRoundedRect(x + 3, y + 3, BADGE, BADGE, 3)
+
     const t = labels[i]
-    if (!t) return
-    t.setPosition(x + SLOT_W / 2, y + 3)
-    t.setText(s.locked ? `${s.key}  Lv.${s.unlockLevel}\n${s.name}` : `${s.key}\n${s.name}`)
-    t.setColor(s.locked ? '#5b6070' : s.ratio > 0 ? '#7b8095' : '#e6e6ea')
+    const kt = keys[i]
+    const ct = cds[i]
+    if (!t || !kt || !ct) return
+
+    kt.setPosition(x + 3 + BADGE / 2, y + 3 + BADGE / 2)
+    kt.setText(s.key)
+    kt.setColor(s.locked ? '#5b6070' : '#dfe6f2')
+
+    // 招式名摆在下半部，给上面的角标腾开
+    t.setPosition(x + SLOT_W / 2, y + SLOT_H - 17)
+    t.setText(s.locked ? `Lv.${s.unlockLevel}` : s.name)
+    t.setColor(s.locked ? '#5b6070' : s.ratio > 0 ? '#8b93a8' : '#e6e6ea')
+
+    // 冷却秒数压在格子中央。小于 10 秒给一位小数，那一位小数才让读数是活的
+    ct.setPosition(x + SLOT_W / 2, y + SLOT_H / 2 - 3)
+    ct.setText(s.ratio > 0 ? (s.cdLeft >= 10 ? String(Math.ceil(s.cdLeft)) : s.cdLeft.toFixed(1)) : '')
+    ct.setColor('#ffd479')
   })
 }
 
 export function destroySkillBar(gfx: SkillBarGfx): void {
   gfx.g.destroy()
-  for (const t of gfx.labels) t.destroy()
+  for (const t of [...gfx.labels, ...gfx.keys, ...gfx.cds]) t.destroy()
 }

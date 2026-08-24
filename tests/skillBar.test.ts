@@ -64,3 +64,28 @@ describe('skillBarSlots', () => {
     expect(v.every((s) => s.ratio === 0)).toBe(true)
   })
 })
+
+describe('cdLeft', () => {
+  it('等于该槽的剩余秒数 —— 格子上要印的是这个数，不是从 ratio 反推', () => {
+    const slots = skillBarSlots('jianshi', 25, [0, 3.4, 0, 0, 0, 0, 0], 0, -1)
+    expect(slots[1].cdLeft).toBeCloseTo(3.4, 9)
+    expect(slots[0].cdLeft).toBe(0)
+  })
+
+  it('永不为负 —— 快照抖动时 skillCds 可能是极小的负数', () => {
+    for (const s of skillBarSlots('jianshi', 25, [-0.02, -5], 0, -1)) {
+      expect(s.cdLeft).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  it('skillCds 比格子短时补 0 —— 快照比本地配置晚一帧', () => {
+    const slots = skillBarSlots('jianshi', 25, [1.5], 0, -1)
+    expect(slots).toHaveLength(7)
+    for (let i = 1; i < slots.length; i++) expect(slots[i].cdLeft).toBe(0)
+  })
+
+  it('cdLeft > 0 与 ratio > 0 同进同退 —— 不同步会出现「有秒数但没遮罩」', () => {
+    const slots = skillBarSlots('jianshi', 25, [0, 2, 0, 0.001, 0, 0, 0], 0, -1)
+    for (const s of slots) expect(s.cdLeft > 0).toBe(s.ratio > 0)
+  })
+})

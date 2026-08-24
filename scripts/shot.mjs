@@ -30,7 +30,11 @@ const OPT = {
   at: arg('at', null),            // "x,y" 世界坐标
   out: arg('out', '/tmp/nbsg-shot.png'),
   wait: Number(arg('wait', 3000)),
-  skill: !!arg('skill', false),   // 放一次技能
+  skill: !!arg('skill', false),   // 放一次技能（默认第 1 格）
+  // 放第几格（1 起）。**键位是数字键 1~7，不是 Q** —— 多招式那一轮把
+  // `skill: 'KeyQ'` 换成了 KEY.slots = Digit1..Digit7，而这个脚本一直还在按 Q，
+  // 于是 --skill 拍出来的每一张图其实一招都没放。踩过，别再写死 KeyQ。
+  slot: Number(arg('slot', 1)),
   attack: !!arg('attack', false), // 锁定最近的怪普攻
   mobsNear: !!arg('mobs-near', false), // 把 3 只怪拉到玩家身边
   hud: arg('hud', 'on'),          // --hud off 隐藏 HUD，专心看场景
@@ -411,6 +415,13 @@ async function key(code, keyName, type) {
   })
 }
 
+/** 按一下技能栏第 n 格（1 起）。code 是 DigitN，和 client/input/Keys.ts 的 KEY.slots 对齐 */
+async function pressSlot(n) {
+  const code = `Digit${n}`
+  await key(code, String(n), 'keyDown')
+  await key(code, String(n), 'keyUp')
+}
+
 async function click(cssX, cssY, button) {
   const common = { x: cssX, y: cssY, button, clickCount: 1, buttons: button === 'right' ? 2 : 1 }
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...common })
@@ -428,7 +439,7 @@ if (OPT.skill || OPT.attack) {
   p.skillCds.fill(0)
   p.attackCd = 0
   // 客户端的等级是从快照里来的，20Hz。
-  // 服务端刚置上就按 Q 会撞到「还没学会招式」那道守卫，等一个快照周期。
+  // 服务端刚置上就按键会撞到「还没学会招式」那道守卫，等一个快照周期。
   await new Promise((r) => setTimeout(r, 300))
   const aim = OPT.aim ? String(OPT.aim).split(',').map(Number) : [p.x + 170, p.y + 20]
 
@@ -438,14 +449,13 @@ if (OPT.skill || OPT.attack) {
     await click(c.x, c.y, 'right')
     console.log(`右键点怪 ${target.id}`)
   } else {
-    await key('KeyQ', 'q', 'keyDown')
-    await key('KeyQ', 'q', 'keyUp')
+    await pressSlot(OPT.slot)
     await new Promise((r) => setTimeout(r, 120))
     // 需要瞄的技能（ground_aoe / line_aoe）进了指示器，左键确认方向/落点；
-    // 不需要瞄的按下 Q 就已经放出去了，这一下点击无害
+    // 不需要瞄的按下数字键就已经放出去了，这一下点击无害
     const c = await worldToCss(aim[0], aim[1])
     await click(c.x, c.y, 'left')
-    console.log(`按 Q 并左键确认于世界 (${aim[0]}, ${aim[1]})`)
+    console.log(`按数字键 ${OPT.slot} 并左键确认于世界 (${aim[0]}, ${aim[1]})`)
   }
 
   if (OPT.freeze !== null) await freeze()
