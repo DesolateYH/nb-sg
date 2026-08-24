@@ -590,8 +590,17 @@ console.log('场景:', state)
 // 在一个明确的窗口里数帧，读数与启动成本无关、可重复。
 // 无头 Chromium 走的是 SwiftShader 软件渲染，绝对值偏保守，
 // 所以这里跑得动 60，真机只会更好。
+//
+// **冻帧时跳过这个窗口。** freeze() 的意思是「把这一刻按住再拍」，而这里
+// 一测就是 2 秒——tween 类特效被 tweens.pauseAll() 冻住了所以不受影响，
+// 但按 `scene.time.now` 计龄的东西（脚印这类贴地痕迹）会在这 2 秒里老掉：
+// Phaser 的 Clock 在 paused 时仍然更新 now，只停定时器事件。
+// 踩过一次：拍脚印拍出来一片空白，探针里明明有 450 条绘制指令。
+if (OPT.freeze !== null) {
+  console.log('冻帧中，跳过帧率测量（那 2 秒会让按时间计龄的痕迹老掉）')
+}
 const fpsWindowMs = 2000
-const fps = await evaluate(`
+const fps = OPT.freeze !== null ? -1 : await evaluate(`
   new Promise((res) => {
     let n = 0
     const t0 = performance.now()
@@ -603,7 +612,7 @@ const fps = await evaluate(`
     requestAnimationFrame(tick)
   })
 `)
-console.log(`帧率: ${fps} fps（自己数 rAF，${fpsWindowMs}ms 窗口）`)
+if (fps >= 0) console.log(`帧率: ${fps} fps（自己数 rAF，${fpsWindowMs}ms 窗口）`)
 
 // 异常**必须在截图之前**打。渲染里抛异常往往同时让 captureScreenshot 卡住，
 // 放在截图之后就永远看不到原因了——这一条是实际踩过的。
