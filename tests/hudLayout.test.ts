@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { VIEW_H, VIEW_W } from '../shared/constants'
+import { BAJUN_EAST } from '../shared/map'
 import {
-  ATTACK, CAST, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
+  ATTACK, CAST, DEPTH_UI, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
   PANEL_BARS, SKILL_BAR_BOTTOM, TITLE, WUZHU,
   contains, overlaps, type Rect,
 } from '../client/ui/hudLayout'
@@ -99,5 +100,23 @@ describe('overlaps / contains', () => {
     expect(contains(outer, { x: 0, y: 0, w: 100, h: 100 })).toBe(true)
     expect(contains(outer, { x: 0, y: 0, w: 101, h: 100 })).toBe(false)
     expect(contains(outer, { x: -1, y: 0, w: 10, h: 10 })).toBe(false)
+  })
+})
+
+describe('DEPTH_UI', () => {
+  it('**高于世界里任何东西**', () => {
+    // 场景元素与角色都按 depthOf(地面线 y) 排，上界是地图高度；
+    // 名字与血条再 +1。第 21 轮把静态场景从 -100000 拆成按 y 排序之后，
+    // 原来的 99~101 就不够了——竹子会画在 HUD 面板上
+    expect(DEPTH_UI).toBeGreaterThan(BAJUN_EAST.height + 8)
+  })
+
+  it('低于飘字与系统提示 —— 那两样必须压在 HUD 之上', () => {
+    // GameScene / Effects 里那几处用的是 1000000
+    expect(DEPTH_UI).toBeLessThan(1000000)
+  })
+
+  it('留出足够余量给 +1 / +2 那两层，不会撞到提示层', () => {
+    expect(DEPTH_UI + 2).toBeLessThan(1000000)
   })
 })
