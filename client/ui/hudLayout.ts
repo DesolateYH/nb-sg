@@ -1,0 +1,75 @@
+/**
+ * HUD 的排版。**纯数据，不碰 Phaser**，所以「有没有两块压在一起」「有没有
+ * 跑出面板」这类问题能直接单测。
+ *
+ * 为什么值得单测：上一版的 HUD 是六个 `scene.add.text(x, y, …)` 各自写死坐标，
+ * 加一行就得手算一遍，而压在一起这件事只有截图能发现——截图里又常常因为
+ * 底下是草地而看不清。把坐标收成一张表之后，重叠是可断言的。
+ */
+
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** 面板内缘留白 */
+const PAD = 12
+
+/**
+ * 屏幕左上那一块。
+ *
+ * 上一版没有面板，文字和条直接压在地形上：草地上的浅灰字、砂地上的深色条，
+ * 对比度全看玩家站在哪儿，整块读起来像调试输出。
+ */
+export const PANEL: Rect = { x: 10, y: 8, w: 292, h: 84 }
+
+/** 职业 · 昵称。左对齐 */
+export const TITLE = { x: PANEL.x + PAD, y: PANEL.y + 7 }
+/** 等级。**右对齐**到面板右内缘，所以 x 是右边界 */
+export const LEVEL_RIGHT = PANEL.x + PANEL.w - PAD
+
+/** 血条。宽度留出右边一截给经验值文字 */
+export const HP: Rect = { x: PANEL.x + PAD, y: PANEL.y + 28, w: 200, h: 12 }
+/** 血量数字：**居中压在血条上**。放条右边要么挤到经验文字，要么撑宽整块面板 */
+export const HP_TEXT = { x: HP.x + HP.w / 2, y: HP.y + HP.h / 2 }
+
+/** 经验条。比血条细一半——它是次要信息 */
+export const EXP: Rect = { x: PANEL.x + PAD, y: PANEL.y + 46, w: 200, h: 6 }
+/** 经验数字放条的右边。条太细，压上去字会盖满整条 */
+export const EXP_TEXT = { x: EXP.x + EXP.w + 8, y: EXP.y - 4 }
+
+/** 五铢 */
+export const WUZHU = { x: PANEL.x + PAD, y: PANEL.y + 58 }
+/** 普攻名与冷却。和五铢同一行，往右让开 */
+export const ATTACK = { x: PANEL.x + PAD + 86, y: PANEL.y + 58 }
+
+/**
+ * 蓄气条。**在面板之外、下方**。
+ *
+ * 放面板里试过不行：蓄气是间歇出现的，占着面板里一块位置的话，不蓄气时
+ * 那块是空的、面板显得缺一块；而面板高度跟着伸缩会让上面所有东西跳动。
+ */
+export const CAST: Rect = { x: PANEL.x + PAD, y: PANEL.y + PANEL.h + 6, w: 200, h: 8 }
+
+/** 技能栏离屏幕底边多远 */
+export const SKILL_BAR_BOTTOM = 64
+
+/** 两个矩形有没有重叠 */
+export function overlaps(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
+/** r 是否完整落在 outer 内 */
+export function contains(outer: Rect, r: Rect): boolean {
+  return r.x >= outer.x && r.y >= outer.y
+    && r.x + r.w <= outer.x + outer.w
+    && r.y + r.h <= outer.y + outer.h
+}
+
+/**
+ * 面板里的那几块条。给单测遍历用——新加一块忘了登记，
+ * 「两两不重叠」那条断言就管不到它了，所以这张表本身也要被断言覆盖完整。
+ */
+export const PANEL_BARS: Record<string, Rect> = { HP, EXP }
