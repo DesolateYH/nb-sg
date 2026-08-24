@@ -53,6 +53,12 @@ export const MOB_COUNT = 8
 export const MOB_RESPAWN_S = 10
 export const DROP_TTL_S = 40           // 原作：掉宝 40 秒后消失
 export const PICKUP_RANGE = 60
+/**
+ * 掉落物绕死亡点撒开的半径。一只怪最多掉 6 件，原来全塞在同一个坐标上，
+ * 地上只看得见一个方块。20px 下 6 件之间的弧距约 21px，比 14px 的方块宽，
+ * 又远小于 PICKUP_RANGE —— 站在死亡点不动就能把整堆捡完。
+ */
+export const DROP_SCATTER_R = 20
 export const INVENTORY_SLOTS = 8
 /**
  * 技能栏格子上限。当前最长的职业有 7 招（剑侍 / 豪杰 / 阴阳士），留一格余量。

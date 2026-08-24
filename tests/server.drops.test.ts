@@ -6,6 +6,7 @@ import { addItem, countOf } from '../server/inventory'
 import { handlePickup } from '../server/net'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import { INVENTORY_SLOTS, DROP_TTL_S, PICKUP_RANGE } from '../shared/constants'
+import { blocked } from '../shared/map'
 import type { ClassId, ItemId, PlayerState } from '../shared/types'
 
 function ctx(id: string): ClientCtx {
@@ -73,11 +74,59 @@ describe('击杀生成掉落', () => {
     const { room, m } = setup()
     killMob(room, m, 'p1', () => 0)
     expect(room.drops.size).toBe(MOBS.zhuyeqing.drops.length)
-    for (const d of room.drops.values()) {
-      expect(d.ttl).toBe(DROP_TTL_S)
-      expect(d.x).toBe(m.x)
-    }
+    for (const d of room.drops.values()) expect(d.ttl).toBe(DROP_TTL_S)
     expect(room.events.some((e) => e.type === 'drop')).toBe(true)
+  })
+
+  it('多件掉落撒开，没有两件叠在同一个点上', () => {
+    const { room, m } = setup()
+    killMob(room, m, 'p1', () => 0)
+    const ds = [...room.drops.values()]
+    expect(ds.length).toBeGreaterThan(1)
+    const spots = new Set(ds.map((d) => `${d.x.toFixed(3)},${d.y.toFixed(3)}`))
+    expect(spots.size).toBe(ds.length)
+  })
+
+  it('撒开后仍在拾取距离内 —— 站在死亡点上一件都不会漏', () => {
+    const { room, m } = setup()
+    const cx = m.x
+    const cy = m.y
+    killMob(room, m, 'p1', () => 0)
+    for (const d of room.drops.values()) {
+      expect(Math.hypot(d.x - cx, d.y - cy)).toBeLessThan(PICKUP_RANGE)
+    }
+  })
+
+  it('只掉一件时留在死亡点原地', () => {
+    const { room, m } = setup()
+    // rand 恒 0.99：只有 100% 的五铢会中
+    killMob(room, m, 'p1', () => 0.99)
+    const [d] = [...room.drops.values()]
+    expect(d.x).toBe(m.x)
+    expect(d.y).toBe(m.y)
+  })
+
+  it('落点不会撒进障碍里 —— 捡不到的东西等于没掉', () => {
+    const { room, m } = setup()
+    // 贴着中心村一栈房子的右墙死。obstacles[0] 是 (1024,1030) 的 120x74 矩形，
+    // 站在右墙外 8px，撒一圈必然有几个点落在墙里
+    m.x = 1152
+    m.y = 1060
+    expect(blocked(room.map, m.x, m.y, 1)).toBe(false)
+    killMob(room, m, 'p1', () => 0)
+    for (const d of room.drops.values()) {
+      expect(blocked(room.map, d.x, d.y, 1)).toBe(false)
+    }
+  })
+
+  it('drop 事件里的坐标和地上那件东西一致', () => {
+    const { room, m } = setup()
+    killMob(room, m, 'p1', () => 0)
+    for (const e of room.events) {
+      if (e.type !== 'drop') continue
+      const d = room.drops.get(e.dropId)!
+      expect([e.x, e.y]).toEqual([d.x, d.y])
+    }
   })
 })
 
