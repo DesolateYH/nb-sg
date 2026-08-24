@@ -1,0 +1,79 @@
+import { describe, it, expect } from 'vitest'
+import { KEY } from '../client/input/Keys'
+import { allKeyLabels, hintRows, keyLabel } from '../client/ui/keyHints'
+
+/** 把三行说明里出现过的键位文本摊平 */
+function shownKeys(): string[] {
+  return hintRows().flat().map((h) => h.keys)
+}
+
+describe('keyLabel', () => {
+  it('数字键去掉 Digit 前缀', () => {
+    expect(keyLabel('Digit1')).toBe('1')
+    expect(keyLabel('Digit7')).toBe('7')
+  })
+
+  it('字母键去掉 Key 前缀', () => {
+    expect(keyLabel('KeyS')).toBe('S')
+    expect(keyLabel('KeyD')).toBe('D')
+  })
+
+  it('Escape 缩写成 Esc —— 键帽上印的是 Esc', () => {
+    expect(keyLabel('Escape')).toBe('Esc')
+  })
+
+  it('功能键与 Tab / Enter 原样', () => {
+    expect(keyLabel('F2')).toBe('F2')
+    expect(keyLabel('Tab')).toBe('Tab')
+    expect(keyLabel('Enter')).toBe('Enter')
+  })
+})
+
+describe('hintRows', () => {
+  it('**KEY 里每一个键都在说明里出现过**', () => {
+    // 这是这个文件存在的全部理由。说明错过两次：转俯视角那轮少改了四项，
+    // 多招式那轮把技能键从 Q 换成 1~7 而说明还写着「Q 技能」。
+    const shown = shownKeys().join(' ')
+    for (const label of allKeyLabels()) {
+      // 数字键写成区间「1~7」，所以首尾在就算覆盖
+      if (/^[2-6]$/.test(label)) continue
+      expect(shown, `键 ${label} 没在操作说明里出现`).toContain(label)
+    }
+  })
+
+  it('技能键写成区间，不逐个列出 —— 七格会把那一行撑得比别的都长', () => {
+    const first = keyLabel(KEY.slots[0])
+    const last = keyLabel(KEY.slots[KEY.slots.length - 1])
+    expect(shownKeys()).toContain(`${first}~${last}`)
+  })
+
+  it('**说明里不能再出现 Q** —— 它已经不是技能键了', () => {
+    const all = hintRows().flat().map((h) => `${h.keys} ${h.label}`).join(' ')
+    expect(all).not.toMatch(/\bQ\b/)
+  })
+
+  it('每一项都有键位和说明，没有空串', () => {
+    for (const h of hintRows().flat()) {
+      expect(h.keys.length).toBeGreaterThan(0)
+      expect(h.label.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('分三行：鼠标 / 键盘 / 补充', () => {
+    const rows = hintRows()
+    expect(rows).toHaveLength(3)
+    // 第一行讲鼠标，不该出现键盘键
+    expect(rows[0].every((h) => h.keys.includes('右键'))).toBe(true)
+  })
+
+  it('键盘那一行覆盖了除数字键与 Esc 之外的所有键', () => {
+    const row = hintRows()[1].map((h) => h.keys)
+    for (const k of [KEY.stop, KEY.useMedicine, KEY.pickup, KEY.menu, KEY.bag, KEY.chat]) {
+      expect(row).toContain(keyLabel(k))
+    }
+  })
+
+  it('两次调用结果一致 —— 纯函数', () => {
+    expect(hintRows()).toEqual(hintRows())
+  })
+})

@@ -15,27 +15,68 @@
       /* 输入框要例外，否则昵称和聊天内容选不中、也没法双击选词 */
       #nickname, #chat-input { user-select: text; -webkit-user-select: text; }
       #game { width: 100vw; height: 100vh; }
+      /* 入场页是每个玩家看到的第一屏，原来是纯 #14161c 一片。
+         底色改成中心略亮的径向渐变 + 一圈暗角，和游戏里摄像机的后处理
+         （见 client/render/postfx.ts）是同一套观感。 */
       #join { position: fixed; inset: 0; display: flex; flex-direction: column;
-        align-items: center; justify-content: center; gap: 16px; background: #14161c; z-index: 10; }
+        align-items: center; justify-content: center; gap: 14px; z-index: 10;
+        background:
+          radial-gradient(120% 90% at 50% 42%, #23283a 0%, #171a24 46%, #0e1016 100%);
+        box-shadow: inset 0 0 220px 60px #06070ac0; }
       /* 必须显式写：hidden 属性靠浏览器默认样式 [hidden]{display:none} 生效，
          而上面 #join{display:flex} 的特异性更高，会把它盖掉，表单就藏不住了。 */
       #join[hidden] { display: none; }
-      #join h1 { margin: 0; font-size: 22px; font-weight: 600; }
+      /* 标题：金字 + 上下两道细线。三国题材的匾额观感，纯 CSS 做得到的最省一笔 */
+      #join h1 { margin: 0 0 6px 0; font-size: 30px; font-weight: 600;
+        letter-spacing: 0.22em; text-indent: 0.22em;
+        color: #e8c86a; text-shadow: 0 2px 10px #00000090; }
+      #join h1::after { content: ''; display: block; margin: 10px auto 0 auto;
+        width: 190px; height: 1px; background:
+          linear-gradient(90deg, transparent, #e8c86a88 20%, #e8c86a88 80%, transparent); }
+      #join .sub { margin: -4px 0 10px 0; font-size: 12px; letter-spacing: 0.3em;
+        text-indent: 0.3em; color: #6b7080; }
       #join input[type="text"] { width: 240px; padding: 8px 10px; font-size: 16px;
         border: 1px solid #3a3f4b; border-radius: 6px; background: #1e2129; color: #e6e6ea; }
-      #classes { display: flex; gap: 10px; }
-      #classes label { padding: 10px 14px; border: 1px solid #3a3f4b; border-radius: 6px;
-        cursor: pointer; background: #1e2129; }
-      #classes input { margin-right: 6px; }
-      #join button { padding: 9px 28px; font-size: 16px; border: 0; border-radius: 6px;
-        background: #4f9dff; color: #0b0d12; cursor: pointer; }
+      #classes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+      /* 每张卡的强调色由 main.ts 按职业的战袍色写进 --tint，
+         和角色身上穿的是同一个色号——选职业时看到的颜色就是进去之后看到的 */
+      #classes label { --tint: #4f9dff;
+        position: relative; padding: 9px 15px 9px 14px; border: 1px solid #343a47;
+        border-radius: 7px; cursor: pointer; background: #1b1f28;
+        transition: border-color .12s, background .12s, transform .12s; }
+      #classes label::before { content: ''; position: absolute; left: 0; top: 7px;
+        bottom: 7px; width: 3px; border-radius: 2px; background: var(--tint); opacity: .55; }
+      #classes label:hover { border-color: var(--tint); transform: translateY(-1px); }
+      /* 选中态：:has 让「选中的是里面那个 radio」能直接写在卡上 */
+      #classes label:has(input:checked) { border-color: var(--tint);
+        background: #232936; box-shadow: 0 0 0 1px var(--tint) inset; }
+      #classes label:has(input:checked)::before { opacity: 1; }
+      /* radio 本体藏掉：左侧那条色带已经把选中态说清楚了，
+         一个蓝点配一条职业色的带子是两套语言 */
+      #classes input { position: absolute; opacity: 0; pointer-events: none; }
+      #join button { margin-top: 6px; padding: 11px 40px; font-size: 16px; border: 0;
+        border-radius: 7px; letter-spacing: 0.14em; text-indent: 0.14em;
+        background: linear-gradient(#5aa6ff, #3f86e0); color: #08101c; cursor: pointer;
+        box-shadow: 0 2px 0 #2b5f9e, 0 6px 18px #0009; font-weight: 600; }
+      #join button:not(:disabled):hover { background: linear-gradient(#6bb1ff, #4a90ea); }
+      /* 按下时把那道 2px 的底边压掉，读作真的被按下去了 */
+      #join button:not(:disabled):active { transform: translateY(2px);
+        box-shadow: 0 0 0 #2b5f9e, 0 3px 10px #0009; }
       /* JS 还没接管时按钮是禁用的（见下面 <form> 那段注释），压暗表示「等一下」，
          而不是让它看起来能点却点不动 */
       #join button:disabled { background: #2f3947; color: #6b7080; cursor: progress; }
       #join-error { min-height: 20px; margin: 0; color: #ff6b6b; font-size: 13px; }
-      #hint { font-size: 12px; color: #8b90a0; line-height: 1.8; text-align: center; }
+      #hint { font-size: 12px; color: #8b90a0; line-height: 2.1; text-align: center;
+        margin-top: 10px; }
       /* 第三行是补充说明而不是按键表，压暗一档，扫一眼时不和上面两行抢 */
-      #hint .dim { color: #6b7080; }
+      #hint .dim { color: #5f6474; }
+      /* 键帽。原来键位和说明是同一种字，一行「Q 技能 S 停手 D 金创药」读起来
+         是一串没有断句的字；给键位套个键帽，眼睛才分得开哪个是键哪个是功能 */
+      #hint kbd { display: inline-block; min-width: 1.6em; margin: 0 5px 0 12px;
+        padding: 1px 5px; font-family: inherit; font-size: 11px; line-height: 1.5;
+        color: #cbd3e6; background: #232936; border: 1px solid #3a4150;
+        border-bottom-width: 2px; border-radius: 4px; }
+      #hint div > kbd:first-child { margin-left: 0; }
       #chat-input { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
         width: 420px; padding: 8px 10px; font-size: 15px; z-index: 20;
         border: 1px solid #4f9dff; border-radius: 6px; background: #10131a; color: #e6e6ea; }
@@ -129,6 +170,7 @@
     -->
     <form id="join" onsubmit="return false">
       <h1>巴郡东郊</h1>
+      <p class="sub">俯视角联机 Demo</p>
       <input id="nickname" type="text" placeholder="输入昵称" maxlength="12" autocomplete="off" />
       <div id="classes">
         <label><input type="radio" name="cls" value="jianshi" checked />剑侍</label>
@@ -141,15 +183,12 @@
       <p id="join-error"></p>
       <button id="join-submit" type="submit" disabled>加载中…</button>
       <!--
-        操作说明必须和 client/input/Keys.ts 对得上。这段之前一直是**改版前横版 2D**
-        那一套（← → 移动 / 空格 跳跃 / A 普攻 / S 技能），转俯视角之后没跟着改：
-        八项里四项是错的，其中 S 最误导 —— 它现在是「停手」，说明里却写着「技能」。
+        操作说明**由 main.ts 从 KEY 现算后填进来**，这里只留一个空容器。
+        写死在这里的那份错过两次：转俯视角那轮八项里四项是错的，
+        多招式那轮把技能键从 Q 换成 1~7 而这里还写着「Q 技能」。
+        见 client/ui/keyHints.ts 与 tests/keyHints.test.ts。
       -->
-      <p id="hint">
-        右键点地 移动　右键点怪 普攻（锁定必中，会自动走进射程）<br />
-        Q 技能　S 停手　D 金创药　C 拾取　Tab 菜单　F2 背包　Enter 聊天<br />
-        <span class="dim">部分技能按 Q 后先出指示圈选落点或方向，左键确认、右键取消</span>
-      </p>
+      <p id="hint"></p>
     </form>
     <script type="module" src="./main.ts"></script>
   </body>

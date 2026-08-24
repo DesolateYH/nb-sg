@@ -1,14 +1,57 @@
 import Phaser from 'phaser'
 import { VIEW_H, VIEW_W } from '../shared/constants'
 import { validNickname } from '../shared/protocol'
-import { isClassId } from '../shared/classes'
+import { CLASSES, isClassId } from '../shared/classes'
 import type { ClassId } from '../shared/types'
 import { GameScene } from './scenes/GameScene'
 import { installInputGuard } from './input/guard'
+import { hintRows } from './ui/keyHints'
 
 // 模块顶层就装，这是页面自己的脚本能跑的最早时机。
 // 放在 GameScene 里就晚了：那要等提交入场表单，入场页整段是不设防的。
 installInputGuard(window)
+
+/**
+ * 操作说明**在这里生成，不写在 index.html 里**。
+ *
+ * 写死在 HTML 里的那份已经错过两次（转俯视角少改四项、多招式之后仍写着
+ * 「Q 技能」而 Q 早已废弃）。从 KEY 现算之后不可能再漂，配套单测见
+ * tests/keyHints.test.ts。
+ *
+ * 用 DOM 节点拼而不是 innerHTML：这些文本全是常量，但入场页是唯一还有
+ * 手写 HTML 的地方，保持「不往 innerHTML 里塞东西」这条规矩省心。
+ */
+function renderHints(): void {
+  const box = document.getElementById('hint')
+  if (!box) return
+  box.textContent = ''
+  hintRows().forEach((row, i) => {
+    const line = document.createElement('div')
+    if (i === hintRows().length - 1) line.className = 'dim'
+    for (const h of row) {
+      const k = document.createElement('kbd')
+      k.textContent = h.keys
+      line.append(k)
+      const t = document.createElement('span')
+      t.textContent = h.label
+      line.append(t)
+    }
+    box.append(line)
+  })
+}
+
+/** 职业卡的强调色取各自的战袍色，和角色身上穿的是同一个色号 */
+function tintClassCards(): void {
+  for (const el of document.querySelectorAll<HTMLLabelElement>('#classes label')) {
+    const input = el.querySelector<HTMLInputElement>('input')
+    if (!input || !isClassId(input.value)) continue
+    const hex = CLASSES[input.value].tint.toString(16).padStart(6, '0')
+    el.style.setProperty('--tint', `#${hex}`)
+  }
+}
+
+renderHints()
+tintClassCards()
 
 const form = document.getElementById('join') as HTMLFormElement
 const nickInput = document.getElementById('nickname') as HTMLInputElement
