@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { CLASSES } from '../../shared/classes'
 import { PLAYER_H } from '../../shared/constants'
 import type { AnimName, ClassId } from '../../shared/types'
+import { mix, shade } from './light'
 import { Y_SCALE } from './project'
 
 /**
@@ -118,23 +119,9 @@ export class ActorAnim {
 }
 
 // ---------- 配色工具 ----------
-
-/** 把颜色按比例压暗。背光面一律用它算，不手写第二个色号 */
-function shade(c: number, k: number): number {
-  const r = Math.min(255, Math.round(((c >> 16) & 0xff) * k))
-  const g = Math.min(255, Math.round(((c >> 8) & 0xff) * k))
-  const b = Math.min(255, Math.round((c & 0xff) * k))
-  return (r << 16) | (g << 8) | b
-}
-
-/** 两色线性插值。受击闪白就是把所有颜色往白色混 */
-function mix(a: number, b: number, t: number): number {
-  const u = 1 - t
-  const r = Math.round(((a >> 16) & 0xff) * u + ((b >> 16) & 0xff) * t)
-  const g = Math.round(((a >> 8) & 0xff) * u + ((b >> 8) & 0xff) * t)
-  const bl = Math.round((a & 0xff) * u + (b & 0xff) * t)
-  return (r << 16) | (g << 8) | bl
-}
+// shade / mix 原来在这里各写一份，现在统一走 render/light.ts ——
+// 「背光面 = 基色 × k」这条规则不该每个文件各自实现一遍，
+// 而且光照方向也得和地形、道具那几层对得上。
 
 const SHADOW = 0x000000
 const SKIN = 0xe8c9a0
