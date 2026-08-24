@@ -140,6 +140,18 @@ function targetedFx(
   })
 }
 
+/**
+ * 自身周围的群攻（剑荡八荒 / 霸王斧）。
+ *
+ * 上一版是「一块半透明底盘 + 两圈扩张的细线 + 十点火星」。判定范围是说清了，
+ * 但**一招横扫八方的大招在画面上只是一圈细线**——没有任何「挥出去了」的动作。
+ *
+ * 这一版的主角是**八道向外扇开的刃光**：绕人一圈等角摆开、按角度依次延迟出手
+ * （同时出手读作一个圆环，依次才读作扫过去），刃长带一点抖动。
+ * 底盘与扩张环留着，它们是判定范围的读数；再补一圈贴地扬起的尘。
+ */
+const SLASHES = 8
+
 function selfAoeFx(
   scene: Phaser.Scene, fx: CastFx,
   spec: Extract<AttackSpec, { kind: 'self_aoe' }>,
@@ -159,8 +171,30 @@ function selfAoeFx(
     })
   }
 
+  // 八道刃光。**依次出手**：同时出手读作一个圆环，依次才读作横扫一周
+  const sy = screenY(fx.y, FX_LIFT)
+  for (let i = 0; i < SLASHES; i++) {
+    const a = fx.facing + (Math.PI * 2 * i) / SLASHES
+    const r = spec.radius * (0.72 + ((i * 3) % 4) * 0.07)
+    scene.time.delayedCall(i * 22, () => {
+      crescent(scene, fx.x, sy, a, r, i % 2 === 0 ? 0xffffff : tint, 7)
+    })
+  }
+
+  // 贴地扬起的一圈尘：把「地上被扫了一圈」说出来
+  for (let i = 0; i < 12; i++) {
+    const a = (Math.PI * 2 * i) / 12
+    const px = fx.x + Math.cos(a) * spec.radius * 0.85
+    const py = fx.y + Math.sin(a) * spec.radius * 0.85
+    const d = scene.add.ellipse(px, screenY(py), 12, 12 * Y_SCALE, 0xcfc6b0, 0.32)
+      .setDepth(DEPTH_FX_GROUND)
+    fadeOut(scene, d, {
+      scale: 2.2, alpha: 0, delay: 40 + i * 8, duration: 380, ease: 'Sine.easeOut',
+    })
+  }
+
   // 击退方向感：火星一路飞到判定边缘
-  sparks(scene, fx.x, screenY(fx.y, FX_LIFT), 10, spec.radius, tint, { size: 3.5, duration: 340 })
+  sparks(scene, fx.x, sy, 12, spec.radius, tint, { size: 3.5, duration: 340 })
 }
 
 /**
@@ -195,29 +229,96 @@ export function groundAoeLanding(
   }
 }
 
+/**
+ * 火的四档色。**从外到内**：焦痕 → 暗红 → 橙 → 亮黄。
+ * 一团火之所以是火，靠的就是这个由外冷到内热的梯度；两档色只能得到一块色斑。
+ */
+const FIRE_SCORCH = 0x3a2318
+const FIRE_DEEP = 0xc23a12
 const FIRE_CORE = 0xff7a2f
 const FIRE_EDGE = 0xffd98a
 
+/**
+ * 狂炎涌落地。
+ *
+ * 上一版是「一块 0.5 的橙底盘 + 一圈亮边 + 一块 0.95 的奶白核心 + 十二点火星」。
+ * 截图冻在 90ms 那一帧看得很清楚：那块 0.95 的奶白核心占了半径的三成半、
+ * 几乎不透明，整个效果读作**一只倒扣在地上的奶白盘子**，一点也不像火。
+ *
+ * 问题在于「亮」被当成了「热」。火的热度是靠**梯度**表达的：外圈焦黑、
+ * 中间暗红、里面橙、只有最里面一小点是亮黄。所以这一版：
+ *   1. 四档同心色，各自的收放时序不同（外圈慢慢散、核心快速缩掉）
+ *   2. 核心只占半径的一成半，alpha 也压到 0.8，且 160ms 就收完
+ *   3. **火舌**：沿外圈立起一圈往上舔的尖三角，这是「立体的火」与
+ *      「地上一块橙色」的分界
+ *   4. 焦痕留得最久（600ms），读作「这儿刚被烧过」
+ */
 function groundAoeFx(
   scene: Phaser.Scene, fx: CastFx,
   spec: Extract<AttackSpec, { kind: 'ground_aoe' }>,
 ): void {
   const land = groundAoeLanding(fx, spec.range)
+  const sy = screenY(land.y)
 
-  const disc = worldDisc(scene, land.x, land.y, spec.radius, FIRE_CORE, 0.5)
-  disc.setDepth(DEPTH_FX_GROUND).setScale(0.5)
-  fadeOut(scene, disc, { scale: 1, alpha: 0, duration: 420, ease: 'Cubic.easeOut' })
+  // 焦痕：留得最久，最后才淡掉
+  const scorch = worldDisc(scene, land.x, land.y, spec.radius * 0.95, FIRE_SCORCH, 0.42)
+  scorch.setDepth(DEPTH_FX_GROUND).setScale(0.7)
+  fadeOut(scene, scorch, { scale: 1, alpha: 0, duration: 600, ease: 'Sine.easeOut' })
 
+  // 三档热度，由外到内越小越亮越短命
+  const layers: [number, number, number, number][] = [
+    // [半径比例, 色, alpha, 时长]
+    [1, FIRE_DEEP, 0.5, 460],
+    [0.6, FIRE_CORE, 0.62, 320],
+    [0.28, FIRE_EDGE, 0.8, 220],
+  ]
+  for (const [k, color, alpha, dur] of layers) {
+    const d = worldDisc(scene, land.x, land.y, spec.radius * k, color, alpha)
+    d.setDepth(DEPTH_FX_GROUND).setScale(0.35)
+    fadeOut(scene, d, { scale: 1, alpha: 0, duration: dur, ease: 'Cubic.easeOut' })
+  }
+  // 最内的一点白：**只占半径的一成半、160ms 收完**。占大了就是那只奶白盘子
+  const core = worldDisc(scene, land.x, land.y, spec.radius * 0.15, 0xfff3c4, 0.8)
+  core.setDepth(DEPTH_FX)
+  fadeOut(scene, core, { scale: 0.2, alpha: 0, duration: 160 })
+
+  // 冲击环
   const ring = worldRing(scene, land.x, land.y, spec.radius, 5, FIRE_EDGE)
   ring.setDepth(DEPTH_FX_GROUND).setScale(0.15)
   fadeOut(scene, ring, { scale: 1, alpha: 0, duration: 380, ease: 'Cubic.easeOut' })
 
-  const core = worldDisc(scene, land.x, land.y, spec.radius * 0.35, 0xfff3c4, 0.95)
-  core.setDepth(DEPTH_FX)
-  fadeOut(scene, core, { scale: 0.2, alpha: 0, duration: 260 })
+  // 火舌：沿外圈立起一圈往上舔的尖三角。**这是「立体的火」与「地上一块橙色」
+  // 的分界**——贴地的圆盘不管画多少层都只是个盘子。
+  //
+  // 尺寸按截图收过一次：第一版给 h = radius × 0.45~0.85、w = h × 0.36、
+  // alpha 0.75~0.9，冻在 120ms 那一帧看是一排橙色圆锥帐篷，比房子还高。
+  // 火舌该是**细而多、半透明、互相叠**，不是几根粗实的锥子。
+  const tongues = 14
+  for (let i = 0; i < tongues; i++) {
+    const a = (Math.PI * 2 * i) / tongues + 0.2
+    const rr = spec.radius * (0.4 + ((i * 5) % 4) * 0.14)
+    const px = land.x + Math.cos(a) * rr
+    const py = sy + Math.sin(a) * rr * Y_SCALE
+    const h = spec.radius * (0.2 + ((i * 3) % 5) * 0.055)
+    const w = h * 0.26
+    const g = scene.add.graphics().setPosition(px, py).setDepth(DEPTH_FX)
+    g.fillStyle(FIRE_DEEP, 0.42)
+    g.fillTriangle(-w, 0, 0, -h, w, 0)
+    g.fillStyle(FIRE_CORE, 0.5)
+    g.fillTriangle(-w * 0.62, 0, 0, -h * 0.74, w * 0.62, 0)
+    g.fillStyle(FIRE_EDGE, 0.6)
+    g.fillTriangle(-w * 0.3, 0, 0, -h * 0.42, w * 0.3, 0)
+    g.setScale(0.6, 0.5)
+    fadeOut(scene, g, {
+      scaleY: 1.25, scaleX: 0.4, alpha: 0,
+      delay: i * 11, duration: 260, ease: 'Cubic.easeOut',
+    })
+  }
 
-  sparks(scene, land.x, screenY(land.y), 12, spec.radius, FIRE_EDGE, {
-    size: 4, duration: 430, riseBias: spec.radius * 0.35,
+  // 余烬：往上飘，比火星慢，颜色更暗
+  wisps(scene, land.x, sy, 5, FIRE_DEEP, spec.radius * 1.1, 4, 520)
+  sparks(scene, land.x, sy, 14, spec.radius, FIRE_EDGE, {
+    size: 3.5, duration: 430, riseBias: spec.radius * 0.4,
   })
 }
 
