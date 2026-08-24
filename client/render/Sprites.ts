@@ -6,6 +6,7 @@ import { litColor, mix, shade, shadowOffset } from './light'
 import { depthOf, screenY, Y_SCALE } from './project'
 import { softShadow, softShadowRect } from './shadow'
 import { drawHouse } from './house'
+import { drawRuinWall } from './ruinwall'
 import { drawCreek } from './water'
 import {
   RUINS_PROPS, antlerFence, armyTent, brokenStele, hitchingPost,
@@ -126,60 +127,10 @@ function boulder(
 // 断续的岸线泡沫和芦苇——这里原来只有「一圈起伏的多边形填一个单色蓝
 // + 随机撒白色短横线」，单色的水体读作蓝纸，随机白线读作纸屑。
 
-/**
- * 断墙 / 村口角块：画成**真正的盒子**——顶面 + 正面 + 地面阴影。
- *
- * 原来只画一个「从前边缘往上立 h」的矩形，正方形足迹投影后纵深 57.6px、
- * 墙高 60px，两者几乎相等，墙体正好盖住自己的足迹，读起来就是一块平铺在
- * 地上的砖。盒子的关键是**顶面与正面分开、用不同亮度**：顶面朝天更亮，
- * 正面朝人更暗，一眼就分出上下两个面。
- */
-function stoneBox(
-  g: Phaser.GameObjects.Graphics, o: Extract<Obstacle, { shape: 'rect' }>,
-  h: number, rng: () => number,
-): void {
-  const backY = screenY(o.y)              // 足迹后边缘
-  const frontY = screenY(o.y + o.h)       // 足迹前边缘
-  const depth = Math.max(3, frontY - backY)
-
-  // 地面阴影：往光的反方向（右下）偏，读作「它站在阳光下」而不是
-  // 「它浮在自己的黑底上」。偏移量走 light.ts，全场一致
-  const sh = shadowOffset(h)
-  softShadowRect(g, o.x - 3 + sh.dx, backY + 2 + sh.dy, o.w + 6, depth + 3, 0.34)
-
-  // 正面（朝人的那一面）：从前边缘往上立 h。法线朝下、背着光，所以是暗面
-  g.fillStyle(litColor(STONE, 0, 1, 0.45), 1)
-  g.fillRect(o.x, frontY - h, o.w, h)
-  // 左端受侧光。四带渐变，和村舍的墙同一套做法
-  for (let i = 0; i < 4; i++) {
-    g.fillStyle(0x000000, i * 0.03)
-    g.fillRect(o.x + (o.w * i) / 4, frontY - h, o.w / 4 + 1, h)
-  }
-  // 砖缝只画在正面
-  g.lineStyle(1, 0x3f3a33, 0.85)
-  const brick = 32
-  for (let bx = o.x + brick; bx < o.x + o.w; bx += brick) {
-    g.lineBetween(bx, frontY - h, bx, frontY)
-  }
-  for (let by = frontY - h + 15; by < frontY; by += 16) {
-    g.lineBetween(o.x, by, o.x + o.w, by)
-  }
-
-  // 顶面：足迹整体抬高 h。法线朝上，正对着光，全场最亮的一个面
-  g.fillStyle(litColor(STONE, 0, -1, 0.45), 1)
-  g.fillRect(o.x, backY - h, o.w, depth)
-  // 顶面前沿加一道高光，把两个面的转折线点出来
-  g.fillStyle(mix(STONE, 0xffffff, 0.3), 1)
-  g.fillRect(o.x, frontY - h - 2, o.w, 3)
-
-  // 苔痕：顶面与正面各来几块
-  for (let i = 0; i < Math.max(2, Math.floor(o.w / 60)); i++) {
-    g.fillStyle(MOSS, 0.35 + rng() * 0.3)
-    g.fillRect(o.x + rng() * Math.max(1, o.w - 18), backY - h + rng() * depth, 9 + rng() * 13, 3)
-    g.fillStyle(MOSS, 0.3 + rng() * 0.25)
-    g.fillRect(o.x + rng() * Math.max(1, o.w - 18), frontY - h + rng() * h, 8 + rng() * 12, 3)
-  }
-}
+// 断墙的画法搬去了 ruinwall.ts。那边按「碎顶沿的分段剖面」重画：
+// 上一版顶沿是一条直线，而「断墙」全部的信息量都在那条碎掉的顶沿上，
+// 顶沿平直的话再多苔痕也只是一堵脏墙。顺带把通缝改成错缝（通缝的竖线会把
+// 墙面切成一条条，读作瓷砖）、每块砖的色抖一点、加缺砖 / 水痕 / 压顶石 / 顶草。
 
 // 村舍的画法搬去了 house.ts。那边补上了瓦垄×瓦陇的网格、屋脊两端起翘、
 // 椽头、屋顶厚度、夯土的水平层、台基、角柱、门楣与格子窗——
@@ -338,7 +289,7 @@ function obstacleItems(
       draw: () => {
         if (ring === 'creek') drawCreek(g, o, rng)
         else if (ring === 'bamboo') drawHouse(g, o, h || 60, rng)  // 中心村的院落
-        else stoneBox(g, o, h || 80, rng)                       // 古迹的断墙
+        else drawRuinWall(g, o, h || 80, rng)                    // 古迹的断墙
       },
     }
   })
