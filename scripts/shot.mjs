@@ -58,6 +58,9 @@ const OPT = {
   // 菜单从哪条路打开：key = 按 Tab（默认），click = 点右下角任务栏。
   // 两条路都要能验——任务栏是玩家唯一看得见的入口。
   via: arg('via', 'key'),
+  // 灌一笔经验触发一次真正的升级事件（走 grantExp，和打怪同一条路），
+  // 用来验升级表现。配 --freeze 用。
+  levelup: !!arg('levelup', false),
   // 右键点一处**空地**（世界坐标 "x,y"），产出移动落点标记。
   // 落点标记这类「有寿命的贴地 UI」不点是截不到的，而 --attack 会把怪打死、
   // 选中环随之消失，所以另开一个开关。配 --freeze 用。
@@ -462,6 +465,14 @@ if (OPT.skill || OPT.attack) {
 }
 
 await new Promise((r) => setTimeout(r, OPT.freeze !== null ? 200 : OPT.wait))
+
+// 升级：走 grantExp，和打怪升级同一条路（会推出 levelup 事件）
+if (OPT.levelup) {
+  const { grantExp } = await import('../server/combatResolve.ts')
+  grantExp(h.room, p.id, 200)
+  console.log(`灌了 200 经验，等级 ${p.level}`)
+  if (OPT.freeze !== null) await freeze()
+}
 
 // 右键点地：走真实输入路径（和玩家点地移动同一条线）
 if (OPT.moveto) {

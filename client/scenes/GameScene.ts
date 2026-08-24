@@ -41,7 +41,7 @@ import { depthOf, screenY, Y_SCALE } from '../render/project'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
   drawCastTelegraphs, playCastEffect, playDeathPuff, playFootDust,
-  playHitSpark, playProjectileBurst, popDamage,
+  playHitSpark, playLevelUp, playProjectileBurst, popDamage,
   drawProjectile, projColor, projGlow, spawnProjectileTrail, type CasterPose,
 } from '../render/Effects'
 import { Hud } from '../ui/Hud'
@@ -387,6 +387,14 @@ export class GameScene extends Phaser.Scene {
     }
     if (ev.type === 'death') {
       this.puffTarget(ev.kind, ev.id)
+    }
+    if (ev.type === 'levelup') {
+      // 画面表现给**每一个**升级的玩家，不只是自己：一屏里别人升级
+      // 也是一条有用的信息（那儿有怪、那儿刷得快）
+      const at = ev.playerId === this.myId
+        ? { x: this.recon.local.x, y: this.recon.local.y }
+        : this.latestRemotes.find((e) => e.id === ev.playerId)
+      if (at) playLevelUp(this, at.x, at.y)
     }
     if (ev.type === 'levelup' && ev.playerId === this.myId) {
       this.notice(`升级！Lv.${ev.level}`)

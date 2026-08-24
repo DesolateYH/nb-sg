@@ -926,12 +926,78 @@ export function playDeathPuff(
   scene: Phaser.Scene, x: number, y: number, w: number, h: number, color: number,
 ): void {
   const sy = screenY(y)
-  const ghost = scene.add
-    .rectangle(x, sy, w, h, color, 0.7)
+  // **不再画那个矩形残影。** 那是「身体是一个 Phaser.Rectangle」时代留下的：
+  // 现在角色是画出来的人形，而 drawPlayer 的 dead 分支已经画了倒地的形体
+  // （压扁的轮廓 + 掉在旁边的武器）。再叠一块职业色的方板上去，读作
+  // 「一块彩色的板子塌下去」，把倒地那一笔盖掉了。
+  //
+  // 这里只补倒地**带起来的东西**：一圈扬尘、几点职业色的余光、一道落地的冲击环。
+  for (let i = 0; i < 3; i++) {
+    const d = scene.add
+      .ellipse(x + (i - 1) * 6, sy, w * 0.7, w * 0.7 * Y_SCALE, 0xcfc3a6, 0.34)
+      .setDepth(depthOf(y) - 1)
+    fadeOut(scene, d, {
+      scaleX: 2.4, scaleY: 2.4, alpha: 0,
+      delay: i * 45, duration: 460, ease: 'Sine.easeOut',
+    })
+  }
+  // 落地的冲击环：贴地、扩得快、很淡。它说的是「砸下来了」
+  const ring = scene.add.ellipse(x, sy, 10, 10 * Y_SCALE).setDepth(depthOf(y) - 1)
+  ring.setFillStyle()
+  ring.setStrokeStyle(2, 0xe8e0cc, 0.55)
+  fadeOut(scene, ring, { scaleX: 5, scaleY: 5, alpha: 0, duration: 380, ease: 'Cubic.easeOut' })
+  // 职业色的余光往上散：一个人倒下时最后被记住的是他的颜色
+  sparks(scene, x, sy - h * 0.35, 9, Math.max(w, h) * 0.9, color, {
+    size: 3, duration: 520, riseBias: h * 0.5,
+  })
+}
+
+/**
+ * 升级。
+ *
+ * 上一版**完全没有画面表现**——只在屏幕中上方飘一行「升级！Lv.7」。
+ * 升级是这个 demo 里最正面的一件事，而它发生在角色身上，提示却出现在
+ * 屏幕另一头；玩家眼睛盯着战斗，很容易整个错过。
+ *
+ * 三层，全部从**角色脚下**长出来，所以视线不用离开战场：
+ *   1. 三道金环自下而上升起并扩张（错开 110ms，读作「一层层涨上来」）
+ *   2. 一道竖直的光柱，快速抽高再淡掉
+ *   3. 一圈金色火花往上飘
+ */
+export function playLevelUp(scene: Phaser.Scene, x: number, y: number): void {
+  const sy = screenY(y)
+  const GOLD = 0xffd479
+  const PALE = 0xfff4d0
+
+  // 光柱：先画，让金环压在它上面。**很窄**——宽了就是一块黄幕布
+  const beam = scene.add
+    .ellipse(x, sy, 26, 10, PALE, 0.5)
     .setOrigin(0.5, 1)
     .setDepth(DEPTH_FX)
-  fadeOut(scene, ghost, {
-    scaleX: 1.6, scaleY: 0.4, alpha: 0, duration: 420,
+  scene.tweens.add({
+    targets: beam, scaleY: 16, alpha: 0,
+    duration: 520, ease: 'Cubic.easeOut',
+    onComplete: () => beam.destroy(),
   })
-  sparks(scene, x, sy - h / 2, 8, Math.max(w, h), color, { size: 3, duration: 420 })
+
+  // 三道自下而上的金环。**y 一路往上走**是关键：原地扩张读作爆炸，
+  // 边升边扩才读作「涨上来了」
+  for (let i = 0; i < 3; i++) {
+    const ring = scene.add.ellipse(x, sy, 30, 30 * Y_SCALE).setDepth(DEPTH_FX)
+    ring.setFillStyle()
+    ring.setStrokeStyle(3, i === 1 ? PALE : GOLD, 0.9)
+    fadeOut(scene, ring, {
+      y: sy - 58,
+      scaleX: 2.1, scaleY: 2.1, alpha: 0,
+      delay: i * 110, duration: 520, ease: 'Sine.easeOut',
+    })
+  }
+
+  // 贴地一圈亮盘，给光柱一个「从这儿冒出来」的根
+  const disc = scene.add
+    .ellipse(x, sy, 70, 70 * Y_SCALE, GOLD, 0.35)
+    .setDepth(DEPTH_FX_GROUND)
+  fadeOut(scene, disc, { scaleX: 1.6, scaleY: 1.6, alpha: 0, duration: 460 })
+
+  sparks(scene, x, sy - 8, 14, 46, GOLD, { size: 3, duration: 700, riseBias: 64 })
 }
