@@ -54,6 +54,11 @@ const OPT = {
   // 菜单从哪条路打开：key = 按 Tab（默认），click = 点右下角任务栏。
   // 两条路都要能验——任务栏是玩家唯一看得见的入口。
   via: arg('via', 'key'),
+  // 在页面里求一个表达式并打印结果。美术类改动经常要先确认「这条路真的走到了」
+  // ——比如后处理装上了没、渲染器是 WebGL 还是 Canvas。截图看不出这些，
+  // 靠猜就会把「没生效」误判成「效果太淡」，然后一路调大参数。
+  // 表达式里可以用 game（Phaser.Game）与 scene（game 场景）。
+  probe: arg('probe', null),
 }
 
 // ---------- 找 Chromium ----------
@@ -118,7 +123,13 @@ const chrome = spawn(CHROME, [
   '--headless=new',
   `--remote-debugging-port=${PORT}`,
   `--user-data-dir=${profile}`,
-  '--no-first-run', '--disable-gpu', '--hide-scrollbars',
+  '--no-first-run', '--hide-scrollbars',
+  // **必须让 WebGL 能用。** 原来这里是 --disable-gpu，Phaser 于是退回 Canvas
+  // 渲染器，`camera.postFX` 全部变成空操作——摄像机后处理、混合模式、着色器
+  // 这一类东西在截图里一点都看不出来，而真实玩家跑的是 WebGL。
+  // 拿 SwiftShader 软件光栅化顶上：慢，但渲染路径和真机一致。
+  // enable-unsafe-swiftshader 是新版 Chrome 的开关，不给它 WebGL 仍然拿不到上下文。
+  '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
   '--window-size=1280,720',
   'about:blank',
 ], { stdio: 'ignore' })
@@ -510,6 +521,19 @@ if (OPT.zoom !== 1) {
   `)
   await new Promise((r) => setTimeout(r, 400))
   console.log(`摄像机缩放 ${OPT.zoom}×`)
+}
+
+// 探针：先打印，再截图。和「异常必须在截图之前打」同一个理由——
+// 渲染出问题时 captureScreenshot 会卡住，放在后面就永远看不到探针结果
+if (OPT.probe !== null) {
+  const out = await evaluate(`
+    (() => {
+      const game = window.__game;
+      const scene = game.scene.getScene('game');
+      return JSON.stringify(${OPT.probe});
+    })()
+  `)
+  console.log('探针:', out)
 }
 
 const state = await evaluate(`

@@ -26,6 +26,7 @@ import {
   drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel, makeShadow,
 } from '../render/Sprites'
 import { stackLabels } from '../render/labels'
+import { installGrade } from '../render/postfx'
 import {
   destroyStatusIcons, drawStatusIcons, iconRow, makeStatusTexts,
 } from '../render/statusIcons'
@@ -175,6 +176,9 @@ export class GameScene extends Phaser.Scene {
     const map = BAJUN_EAST
     // 摄像机活在投影空间：纵向被压过 Y_SCALE，边界要跟着压
     this.cameras.main.setBounds(0, 0, map.width, map.height * Y_SCALE)
+    // 后处理。**必须在 bakeStatic 之前装**：烤贴图那一帧会走一次完整渲染，
+    // 装在后面的话第一帧是没调色的，肉眼看得见闪一下
+    installGrade(this.cameras.main)
     this.bakeStatic(map)
 
     this.fxTelegraph = this.add.graphics().setDepth(-5)
