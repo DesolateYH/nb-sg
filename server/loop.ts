@@ -231,6 +231,7 @@ function playerNet(p: PlayerState): PlayerNet {
     vx: Math.round(p.vx), vy: Math.round(p.vy),
     facing: Math.round(p.facing * 1000) / 1000,
     hp: p.hp, maxHp: p.maxHp, level: p.level,
+    kills: p.stats.kills,
     anim: p.anim, dead: p.dead,
     statuses: p.statuses.map(statusNet),
     respawn: Math.round(p.respawn * 100) / 100,
@@ -250,6 +251,7 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     inventory: me.inventory,
     equipped: me.equipped,
     bounty: me.bounty,
+    stats: me.stats,
     // 没组队时发空数组而不是 [自己]，见 SelfNet.party 的说明
     party: room.inParty(clientId) ? room.partyOf(clientId) : [],
     invitedBy: room.invites.get(clientId) ?? null,

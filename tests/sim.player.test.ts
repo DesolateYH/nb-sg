@@ -8,6 +8,7 @@ import {
 import { applyStatus } from '../shared/status'
 import type { ClassId, Command, PlayerState } from '../shared/types'
 import { emptyEquipped } from '../shared/equip'
+import { emptyStats } from '../shared/stats'
 
 function mkPlayer(cls: ClassId = 'jianshi', over: Partial<PlayerState> = {}): PlayerState {
   const c = CLASSES[cls]
@@ -18,6 +19,7 @@ function mkPlayer(cls: ClassId = 'jianshi', over: Partial<PlayerState> = {}): Pl
     inventory: [],
   equipped: emptyEquipped(),
   bounty: null,
+  stats: emptyStats(),
     moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
     attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',

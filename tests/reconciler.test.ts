@@ -8,6 +8,7 @@ import { applyStatus } from '../shared/status'
 import type { Command, Input, PlayerState } from '../shared/types'
 import type { PlayerNet, SelfNet } from '../shared/protocol'
 import { emptyEquipped } from '../shared/equip'
+import { emptyStats } from '../shared/stats'
 
 const MAP = BAJUN_EAST
 
@@ -20,6 +21,7 @@ function mkPlayer(): PlayerState {
     inventory: [],
   equipped: emptyEquipped(),
   bounty: null,
+  stats: emptyStats(),
     moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
     attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',
@@ -40,7 +42,7 @@ function toNet(p: PlayerState): PlayerNet {
   return {
     id: p.id, nickname: p.nickname, cls: p.cls,
     x: p.x, y: p.y, vx: p.vx, vy: p.vy, facing: p.facing,
-    hp: p.hp, maxHp: p.maxHp, level: p.level,
+    hp: p.hp, maxHp: p.maxHp, level: p.level, kills: p.stats.kills,
     anim: p.anim, dead: p.dead, respawn: p.respawn,
     statuses: p.statuses.map((s) => ({ id: s.id, remain: s.remain, mag: s.mag, stacks: s.stacks })),
   }
@@ -53,6 +55,7 @@ function toSelf(p: PlayerState, over: Partial<SelfNet> = {}): SelfNet {
     inventory: p.inventory,
     equipped: { ...p.equipped },
     bounty: p.bounty,
+    stats: p.stats,
     party: [],
     invitedBy: null,
     duelFoe: null,

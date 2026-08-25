@@ -297,6 +297,7 @@ export function handleBountyClaim(room: Room, playerId: string): void {
   }
   p.wuzhu += def.wuzhu
   p.bounty = null
+  p.stats.bounties += 1
   room.events.push({
     type: 'notice', playerId: p.id,
     text: `交差：${def.title}，得 ${def.wuzhu} 五铢、${def.exp} 经验`,
@@ -468,6 +469,7 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         p.inventory = saved.inventory
         p.equipped = saved.equipped
         p.bounty = saved.bounty
+        p.stats = saved.stats
         // maxHp 要在装备恢复**之后**再算一次：先算的话会少掉护甲那份体质，
         // 存档里的 hp 会被夹到一个偏低的上限上
         p.maxHp = maxHpFor(p.cls, saved.level, equipBonus(p.equipped))

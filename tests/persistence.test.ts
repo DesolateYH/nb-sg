@@ -21,6 +21,7 @@ const PROFILE: SavedProfile = {
   ],
   equipped: { weapon: 'tiejian', armor: 'bujia', accessory: null },
   bounty: { id: 'zhuyeqing', killed: 3 },
+  stats: { kills: 12, elites: 1, deaths: 2, bounties: 3 },
 }
 
 describe('Store', () => {

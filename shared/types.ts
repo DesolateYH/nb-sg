@@ -1,6 +1,7 @@
 import type { StatusApply, StatusId, StatusInstance } from './status'
 import type { Equipped } from './equip'
 import type { BountyState } from './bounty'
+import type { Stats } from './stats'
 
 /**
  * 官方共 6 个基础职业：剑侍、豪杰、阴阳士、仙术士、游侠、唤灵
@@ -131,6 +132,8 @@ export interface PlayerState {
    * 两张同时进行的话进度要分别记，见 shared/bounty.ts。
    */
   bounty: BountyState | null
+  /** 累计战绩。**进存档**，也有一部分（击杀数）进协议给榜用 */
+  stats: Stats
   /** 右键点地的落点；路径走完置 null。重连后靠它重建 path */
   moveTarget: Waypoint | null
   /** 剩余路径点，[0] 是当前要走向的那个。派生状态，不进快照 */

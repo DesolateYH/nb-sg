@@ -3,6 +3,7 @@ import { isClassId } from './classes'
 import { STOCK, isStockItem } from './npc'
 import { isEquipPart, type EquipPart, type Equipped } from './equip'
 import { isBountyId, type BountyId, type BountyState } from './bounty'
+import type { Stats } from './stats'
 import type { StatusId } from './status'
 import type {
   AnimName, ClassId, Command, Facing, Input, InventorySlot, ItemId, MobType,
@@ -70,6 +71,11 @@ export interface PlayerNet {
   hp: number
   maxHp: number
   level: number
+  /**
+   * 累计击杀数。**公开字段**：它是榜上那一列，人人都该看得到。
+   * 只发这一项而不是整份 Stats —— 别人的阵亡次数不该被围观。
+   */
+  kills: number
   anim: AnimName
   dead: boolean
   /** 身上的异常。原来是 stun / slow 两个裸秒数，幅度表达不出来 */
@@ -101,6 +107,8 @@ export interface SelfNet {
   equipped: Equipped
   /** 手上那一张悬赏。**服务端的账**，客户端推不出来，所以要发 */
   bounty: BountyState | null
+  /** 自己的完整战绩。榜上只要击杀数，那一项另走 PlayerNet */
+  stats: Stats
   /**
    * 队友的 id（含自己）。没组队时是空数组，**不是只含自己的数组**——
    * 空数组直接表达「没组队」，UI 与分账都不用再判一次长度。

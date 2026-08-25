@@ -589,6 +589,7 @@ export class GameScene extends Phaser.Scene {
       inventory: self.inventory,
       equipped: { ...self.equipped },
       bounty: self.bounty ? { ...self.bounty } : null,
+      stats: { ...self.stats },
       moveTarget,
       // path 是派生状态、不进协议：重连或首次进场时按服务端的落点重算
       path: moveTarget ? pathTo(BAJUN_EAST, net.x, net.y, moveTarget.x, moveTarget.y) : [],
@@ -894,8 +895,9 @@ export class GameScene extends Phaser.Scene {
         duelFoe: this.lastSelf.duelFoe,
         duelInvitedBy: this.lastSelf.duelInvitedBy,
         others: this.latestRemotes.map((r) => ({
-          id: r.id, nickname: r.nickname, cls: r.cls, level: r.level,
+          id: r.id, nickname: r.nickname, cls: r.cls, level: r.level, kills: r.kills,
         })),
+        stats: this.lastSelf.stats,
       })
     }
   }
