@@ -8,6 +8,7 @@ import {
 } from '../shared/constants'
 import { rollDrops } from './spawner'
 import { circlesOverlap, inLine, inRange } from '../shared/combat'
+import { equipBonus } from '../shared/equip'
 import { blocked, type MapDef } from '../shared/map'
 import { ELITE, MOBS, eliteAtkOf } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
@@ -55,8 +56,9 @@ export function grantExp(room: Room, playerId: string, amount: number): void {
     p.exp -= expToNext(p.level)
     p.level += 1
     // 属性提升不在这里写死：新等级的四条属性由 ATTRS_GROWTH 决定，
-    // 生命上限跟着体质走，伤害基数出招时现算，所以这里只需要重算 maxHp
-    p.maxHp = maxHpFor(p.cls, p.level)
+    // 生命上限跟着体质走，伤害基数出招时现算，所以这里只需要重算 maxHp。
+    // **装备那份必须带上**：漏掉的话穿着布甲升一级，生命上限反而掉回没穿的数
+    p.maxHp = maxHpFor(p.cls, p.level, equipBonus(p.equipped))
     p.hp = p.maxHp
     room.events.push({ type: 'levelup', playerId: p.id, level: p.level })
   }

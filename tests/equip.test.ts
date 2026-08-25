@@ -6,7 +6,8 @@ import { attackCdOf, attrsOf, maxHpOf, sumAttrs, ZERO_ATTRS } from '../shared/at
 import { ITEMS } from '../shared/items'
 import { EQUIPS, EQUIP_PARTS, emptyEquipped, equipBonus, equipOf } from '../shared/equip'
 import { STOCK } from '../shared/npc'
-import { INVENTORY_SLOTS } from '../shared/constants'
+import { INVENTORY_SLOTS, expToNext } from '../shared/constants'
+import { grantExp } from '../server/combatResolve'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -182,6 +183,21 @@ describe('穿脱', () => {
 })
 
 describe('装备与派生属性', () => {
+  it('**升级时重算的生命上限要带上装备那份** —— 漏掉的话穿着布甲升一级，'
+    + '生命上限反而掉回没穿的数', () => {
+    const { room, p } = setup()
+    addItem(p, 'bujia', 1)
+    handleEquip(room, 'p1', 0)
+    const withArmor = p.maxHp
+    grantExp(room, 'p1', expToNext(1))
+    expect(p.level).toBe(2)
+    expect(p.maxHp).toBeGreaterThan(withArmor)
+    expect(p.maxHp).toBe(
+      maxHpOf(sumAttrs(attrsOf(p.cls, 2), equipBonus(p.equipped))),
+    )
+  })
+
+
   it('武器加的武力真的进了伤害基数', () => {
     const { room, p } = setup()
     addItem(p, 'tiejian', 1)
