@@ -146,7 +146,10 @@
         height: 1px; background: linear-gradient(90deg, transparent, #ffffff26, transparent); }
       /* 和 #join[hidden] 同一个坑：display 被上面这条盖掉，必须显式写 */
       #menu[hidden] { display: none; }
-      #menu-tabs { display: flex; gap: 2px; padding: 8px 8px 0 8px;
+      /* flex-wrap 与 #taskbar 同一个理由：八颗按钮（七个标签 + ✕）天然要
+         390px 宽，小屏手机上面板只有 336px 左右，不换行的话 ✕ 被挤出面板
+         右缘——背包打开之后就找不到怎么关了。 */
+      #menu-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 8px 8px 0 8px;
         border-bottom: 1px solid #2f3543; }
       /* white-space: nowrap 不能省：七个标签之后每颗被挤到只剩两个字的宽度，
          「人物」会折成上下两行，整条标签栏变成两行高。
