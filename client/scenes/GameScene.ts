@@ -19,7 +19,7 @@ import { ChatBox } from '../ui/ChatBox'
 import { Menu } from '../ui/Menu'
 import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
-import { Reconciler } from '../net/Reconciler'
+import { Reconciler, driftMode } from '../net/Reconciler'
 import { drawBackdrop } from '../render/Backdrop'
 import { drawRim, rimCameraBounds } from '../render/rim'
 import { Ambient } from '../render/ambient'
@@ -111,7 +111,6 @@ interface ProjView {
 const CLICK_MARK_MS = 480
 
 const SMOOTH_MS = 100
-const DRIFT_SNAP_PX = 2
 
 /** 系统提示：第一条的屏幕 y、每条之间的行距、活多久、末尾淡出多久、最多同时几条 */
 const NOTICE_Y = 90
@@ -314,11 +313,19 @@ export class GameScene extends Phaser.Scene {
       const prevX = this.recon.local.x
       const prevY = this.recon.local.y
       const drift = this.recon.reconcile(mine, m.self, m.ackSeq, BAJUN_EAST, this.targetPos())
-      if (drift > DRIFT_SNAP_PX) {
-        // 大幅纠偏：视觉位置先留在原处，再用 100ms 平滑追上，避免可见瞬移
+      const mode = driftMode(drift)
+      if (mode === 'smooth') {
+        // 中等纠偏：视觉位置先留在原处，再用 100ms 平滑追上，避免可见瞬移
         this.offsetX = prevX - this.recon.local.x
         this.offsetY = prevY - this.recon.local.y
         this.offsetLeftMs = SMOOTH_MS
+      } else if (mode === 'snap') {
+        // 回城符这类**瞬移**：偏移清零、直接吸附。平滑追的话人会用 100ms
+        // 横穿整张地图。摄像机也要跟着跳，否则它会一路滑过去
+        this.offsetX = 0
+        this.offsetY = 0
+        this.offsetLeftMs = 0
+        this.cameras.main.centerOn(this.recon.local.x, screenY(this.recon.local.y))
       }
     }
 
