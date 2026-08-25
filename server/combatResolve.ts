@@ -17,6 +17,7 @@ import {
   type StatusApply, type StatusInstance, type StatusTick,
 } from '../shared/status'
 import { bountyOf } from '../shared/bounty'
+import { PARTY_SHARE_RANGE, partyShare } from '../shared/party'
 import type {
   FieldState, MobState, MobType, PlayerState, ProjectileState,
 } from '../shared/types'
@@ -45,6 +46,35 @@ function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
     amount, x: m.x, y: m.y,
   })
   if (m.hp === 0) killMob(room, m, byId)
+}
+
+/**
+ * 一次击杀的经验怎么发。
+ *
+ * 单人时与从前逐位相同（`partyShare(n=1)` 原样返回）——组队这一轮不能悄悄
+ * 改掉单人的收益。组了队则按**在场**的队友数分账：死了的、离得太远的都不算，
+ * 而且**分母也跟着变**，不然队友挂机会白白稀释掉杀怪那个人的收益。
+ *
+ * 「队友没出手也算」是有意的：远程职业永远抢不到最后一下，按最后一击发经验
+ * 等于让组队变成负收益。
+ */
+function grantKillExp(
+  room: Room, killerId: string, amount: number, mx: number, my: number,
+): void {
+  const killer = room.players.get(killerId)
+  if (!killer || killer.dead) return
+  // **击杀者永远算，不看距离。** 距离筛只对队友生效——中毒致死、弹丸飞出去
+  // 之后跑开、隔着半张图放的箭阵，都会让击杀者离尸体很远，
+  // 按距离筛掉他等于「打死了却什么都没拿到」。
+  const mates = room.partyOf(killerId)
+    .filter((id) => id !== killerId)
+    .map((id) => room.players.get(id))
+    .filter((p): p is PlayerState => (
+      p !== undefined && !p.dead && Math.hypot(p.x - mx, p.y - my) <= PARTY_SHARE_RANGE
+    ))
+  const each = partyShare(amount, mates.length + 1)
+  grantExp(room, killerId, each)
+  for (const p of mates) grantExp(room, p.id, each)
 }
 
 export function grantExp(room: Room, playerId: string, amount: number): void {
@@ -100,7 +130,9 @@ export function killMob(
   // 精英的经验也吃乘数。取整：经验是整数，浮点会让升级门槛差一点点
   if (killerId) {
     const exp = MOBS[m.type].exp * (m.elite ? ELITE.exp : 1)
-    grantExp(room, killerId, Math.round(exp))
+    grantKillExp(room, killerId, Math.round(exp), m.x, m.y)
+    // 悬赏进度**只记击杀者**。分经验和记悬赏是两件事：
+    // 前者是「一起打的都有份」，后者是「这一只算谁头上」
     countBounty(room, killerId, m.type)
   }
 

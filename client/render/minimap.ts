@@ -35,6 +35,11 @@ const FRAME_DARK = 0x14161a
 
 const SELF = 0xffe97a
 const REMOTE = 0x6fd0ff
+/**
+ * 队友。**必须和路人分色**：小地图上一堆一样的蓝点时，「哪个是我队友」
+ * 只能靠记方位，而组队最常问的问题正是「队友在哪」。
+ */
+const MATE = 0x7bf5a8
 const MOB = 0xe0563c
 const DROP = 0xf0c860
 const VILLAGE = 0xe8e2d0
@@ -43,7 +48,7 @@ const VILLAGE = 0xe8e2d0
 export interface MiniBlip {
   x: number
   y: number
-  kind: 'self' | 'player' | 'mob' | 'drop'
+  kind: 'self' | 'player' | 'mate' | 'mob' | 'drop'
   /** 只有 self 用：朝向弧度，画一根指向前方的短须 */
   facing?: number
 }
@@ -131,7 +136,8 @@ export function drawMinimapBlips(
       g.fillRect(p.x - 1, p.y - 1, 2, 2)
       continue
     }
-    blip(g, p.x, p.y, b.kind === 'mob' ? 2.2 : 2.6, b.kind === 'mob' ? MOB : REMOTE)
+    const color = b.kind === 'mob' ? MOB : b.kind === 'mate' ? MATE : REMOTE
+    blip(g, p.x, p.y, b.kind === 'mob' ? 2.2 : 2.6, color)
   }
 
   const me = blips.find((b) => b.kind === 'self')

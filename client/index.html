@@ -121,7 +121,11 @@
       #menu[hidden] { display: none; }
       #menu-tabs { display: flex; gap: 2px; padding: 8px 8px 0 8px;
         border-bottom: 1px solid #2f3543; }
-      #menu-tabs button { padding: 7px 16px; font-size: 13px; cursor: pointer;
+      /* white-space: nowrap 不能省：七个标签之后每颗被挤到只剩两个字的宽度，
+         「人物」会折成上下两行，整条标签栏变成两行高。
+         padding 也跟着收窄一档，七颗才排得下。 */
+      #menu-tabs button { padding: 7px 11px; font-size: 13px; cursor: pointer;
+        white-space: nowrap; flex: 0 0 auto;
         border: 0; border-radius: 6px 6px 0 0; background: transparent;
         color: #8b90a0; font-family: inherit; }
       #menu-tabs button:hover { color: #cbd3e6; }
@@ -202,6 +206,7 @@
         <button type="button" data-tab="skill">技能</button>
         <button type="button" data-tab="shop">商店</button>
         <button type="button" data-tab="bounty">悬赏</button>
+        <button type="button" data-tab="party">组队</button>
         <button type="button" data-tab="sys">设置</button>
         <button type="button" id="menu-close">✕</button>
       </div>
@@ -213,6 +218,7 @@
       <button type="button" data-open="skill">技能</button>
       <button type="button" data-open="shop">商店<span class="key">E</span></button>
       <button type="button" data-open="bounty">悬赏</button>
+      <button type="button" data-open="party">组队</button>
       <button type="button" data-open="sys">设置</button>
     </div>
     <!--

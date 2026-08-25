@@ -870,6 +870,12 @@ export class GameScene extends Phaser.Scene {
         nearMerchant: nearNpc(MERCHANT, p.x, p.y),
         bounty: p.bounty,
         nearBoard: nearNpc(BOARD, p.x, p.y),
+        myId: this.myId,
+        party: this.lastSelf.party,
+        invitedBy: this.lastSelf.invitedBy,
+        others: this.latestRemotes.map((r) => ({
+          id: r.id, nickname: r.nickname, cls: r.cls, level: r.level,
+        })),
       })
     }
   }
@@ -927,7 +933,10 @@ export class GameScene extends Phaser.Scene {
     const blips: MiniBlip[] = [
       { kind: 'self', x: p.x, y: p.y, facing: p.facing },
     ]
-    for (const r of this.latestRemotes) blips.push({ kind: 'player', x: r.x, y: r.y })
+    const mates = new Set(this.lastSelf?.party ?? [])
+    for (const r of this.latestRemotes) {
+      blips.push({ kind: mates.has(r.id) ? 'mate' : 'player', x: r.x, y: r.y })
+    }
     // 死了的怪不画。地上躺着的那只在小地图上和活的一模一样，
     // 而玩家看小地图是为了找活的打
     for (const m of this.latestMobs) {
