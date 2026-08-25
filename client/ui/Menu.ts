@@ -2,13 +2,14 @@ import { attrsOf, attackCdOf, mainAttrOf, maxHpOf, type Attrs } from '../../shar
 import { CLASSES, attackRangeOf, type MoveDef } from '../../shared/classes'
 import { INVENTORY_SLOTS } from '../../shared/constants'
 import { ITEMS, itemName } from '../../shared/items'
+import { BUYBACK, MERCHANT, STOCK } from '../../shared/npc'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
 import { STATUSES } from '../../shared/status'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { describeSpec } from './skillInfo'
 
-export type MenuTab = 'char' | 'bag' | 'skill'
+export type MenuTab = 'char' | 'bag' | 'skill' | 'shop'
 
 /** 菜单要显示的一切。全部取自已有状态，**没有一个字段是为菜单新加进协议的** */
 export interface MenuView {
@@ -23,9 +24,14 @@ export interface MenuView {
   inventory: InventorySlot[]
   /** 身上的状态（异常）。头顶的图标只有一个字，这里给全名与剩余秒数 */
   statuses: StatusNet[]
+  /**
+   * 站在货郎摊前了吗。**只用来决定商店页显示什么**——能不能成交由服务端判，
+   * 见 server/net.ts 的 tradeReady。按钮从来不是权限。
+   */
+  nearMerchant: boolean
 }
 
-const TABS: MenuTab[] = ['char', 'bag', 'skill']
+const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop']
 
 /** 昵称是玩家可控的字符串，进 innerHTML 前必须转义。不依赖上游的 validNickname */
 function esc(s: string): string {
@@ -100,9 +106,31 @@ export class Menu {
 
     // 背包格子是事件委托：格子每次重绘都是新元素，逐个挂监听会漏
     this.body.addEventListener('click', (e) => {
-      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-slot]')
-      if (!btn || btn.disabled) return
-      this.send({ t: 'useItem', slot: Number(btn.dataset.slot) })
+      const el = e.target as HTMLElement
+      const use = el.closest<HTMLButtonElement>('[data-slot]')
+      if (use && !use.disabled) {
+        this.send({ t: 'useItem', slot: Number(use.dataset.slot) })
+        return
+      }
+      const buy = el.closest<HTMLButtonElement>('[data-buy]')
+      if (buy && !buy.disabled) {
+        // itemId 与件数都会在服务端重新校验一遍（协议层收窄 + tradeReady），
+        // 这里塞什么都不会越权
+        this.send({
+          t: 'shopBuy',
+          itemId: buy.dataset.buy as keyof typeof STOCK,
+          count: Number(buy.dataset.count),
+        })
+        return
+      }
+      const sell = el.closest<HTMLButtonElement>('[data-sell]')
+      if (sell && !sell.disabled) {
+        this.send({
+          t: 'shopSell',
+          slot: Number(sell.dataset.sell),
+          count: Number(sell.dataset.count),
+        })
+      }
     })
 
     // 右键落在菜单上不该弹浏览器菜单
@@ -158,7 +186,54 @@ export class Menu {
     if (!v) return
     this.body.innerHTML = this.tab === 'char' ? this.renderChar(v)
       : this.tab === 'bag' ? this.renderBag(v)
-        : this.renderSkill(v)
+        : this.tab === 'shop' ? this.renderShop(v)
+          : this.renderSkill(v)
+  }
+
+  /**
+   * 货郎摊。两半：上面是他卖的，下面是他收的（直接列你背包里卖得掉的格子）。
+   *
+   * 「他收什么」不另列一张目录 —— 玩家真正要问的是「我这一背包里哪些能换钱」，
+   * 而那正好是背包与 BUYBACK 的交集。列目录的话玩家还得自己对一遍。
+   */
+  private renderShop(v: MenuView): string {
+    const head = `<h3>${esc(MERCHANT.title)} · ${esc(MERCHANT.name)}</h3>`
+      + `<p class="sub">五铢 ${v.wuzhu}</p>`
+    if (!v.nearMerchant) {
+      return head + `<div class="note">走到中心村的货郎摊前才能交易。`
+        + `摊子在出生点正北两间屋中间，红篷子那个。</div>`
+    }
+
+    const buys = Object.entries(STOCK).map(([id, price]) => {
+      const afford = v.wuzhu >= price
+      return `<div class="row"><span class="k">${esc(itemName(id as never))}</span>`
+        + `<span class="v">${price}</span>`
+        + `<span class="d">`
+        + `<button type="button" class="mini" data-buy="${id}" data-count="1"`
+        + `${afford ? '' : ' disabled'}>买 1</button>`
+        + `<button type="button" class="mini" data-buy="${id}" data-count="5"`
+        + `${v.wuzhu >= price * 5 ? '' : ' disabled'}>买 5</button>`
+        + `</span></div>`
+    }).join('')
+
+    const sells = v.inventory.map((s, i) => {
+      const price = BUYBACK[s.itemId]
+      if (price === undefined) return ''
+      return `<div class="row"><span class="k">${esc(itemName(s.itemId))} ×${s.count}</span>`
+        + `<span class="v">${price}</span>`
+        + `<span class="d">`
+        + `<button type="button" class="mini" data-sell="${i}" data-count="1">卖 1</button>`
+        + `<button type="button" class="mini" data-sell="${i}" data-count="${s.count}">`
+        + `卖全部（${price * s.count}）</button>`
+        + `</span></div>`
+    }).filter(Boolean).join('')
+
+    return head
+      + `<h3 style="margin-top:6px">他卖</h3>${buys}`
+      + `<h3 style="margin-top:14px">他收</h3>`
+      + (sells || `<div class="row"><span class="d">背包里没有他要的东西</span></div>`)
+      + `<div class="note">价钱是 demo 自定的：一只竹叶青的期望收益约 25 五铢，`
+      + `金创药 30 —— 「打一只怪够买一瓶药」是这套定价想表达的唯一关系。</div>`
   }
 
   private renderChar(v: MenuView): string {

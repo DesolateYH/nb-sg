@@ -16,6 +16,11 @@ export const KEY = {
   pickup: 'KeyC',
   bag: 'F2',
   /**
+   * 与 NPC 交易。E 是这类「和面前的东西互动」的通用键位，
+   * 而且是 WASD 手位边上唯一还空着的字母键（Q/S/D/C 都占了）。
+   */
+  shop: 'KeyE',
+  /**
    * 菜单。F1 在 Chrome 里会打开帮助页，C/D/S/Q 都被占了，所以取 Tab。
    * 原作没有「统一菜单」这个东西，这个键是 demo 自己定的。
    */
@@ -48,7 +53,7 @@ export const PREVENT = new Set<string>([
 const PREVENT_IN_INPUT = new Set<string>(['Tab', 'F2'])
 
 /** UI 挡着时仍然放行的键：开关 UI 自己的那几个 */
-const UI_ALLOWED = new Set<string>([KEY.chat, KEY.cancel, KEY.menu, KEY.bag])
+const UI_ALLOWED = new Set<string>([KEY.chat, KEY.cancel, KEY.menu, KEY.bag, KEY.shop])
 
 function isEditable(target: unknown): boolean {
   if (target === null || typeof target !== 'object') return false

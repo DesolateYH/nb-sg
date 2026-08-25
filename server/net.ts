@@ -6,6 +6,7 @@ import {
 } from '../shared/constants'
 import { CLASSES, maxHpFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
+import { BUYBACK, MERCHANT, STOCK, nearNpc } from '../shared/npc'
 import { parseClientMsg } from '../shared/protocol'
 import type { ServerMsg } from '../shared/protocol'
 import type { PlayerState } from '../shared/types'
@@ -90,6 +91,79 @@ export function handleUseItem(room: Room, playerId: string, slot: number): void 
       recall(room, p)
       break
   }
+  room.markDirty(p.id)
+}
+
+/**
+ * 交易前的共同闸：活着、且站在货郎脚边。
+ *
+ * 距离**必须在服务端判**。客户端那侧只是不给按钮，而按钮从来不是权限。
+ */
+function tradeReady(room: Room, playerId: string): PlayerState | null {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return null
+  if (!nearNpc(MERCHANT, p.x, p.y)) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `离${MERCHANT.name}太远了`,
+    })
+    return null
+  }
+  return p
+}
+
+export function handleShopBuy(
+  room: Room, playerId: string, itemId: keyof typeof STOCK, count: number,
+): void {
+  const p = tradeReady(room, playerId)
+  if (!p) return
+  const price = STOCK[itemId]
+  if (price === undefined) return
+
+  const cost = price * count
+  if (p.wuzhu < cost) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `五铢不够，还差 ${cost - p.wuzhu}`,
+    })
+    return
+  }
+
+  // **先放包再扣钱。** 反过来的话背包满时钱已经扣了，东西却没进来
+  if (!addItem(p, itemId, count)) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '背包已满，放不下' })
+    return
+  }
+  p.wuzhu -= cost
+  room.events.push({
+    type: 'notice', playerId: p.id,
+    text: `买入 ${itemName(itemId)} ×${count}，付 ${cost} 五铢`,
+  })
+  room.markDirty(p.id)
+}
+
+export function handleShopSell(
+  room: Room, playerId: string, slot: number, count: number,
+): void {
+  const p = tradeReady(room, playerId)
+  if (!p) return
+  const s = p.inventory[slot]
+  if (!s) return
+
+  const price = BUYBACK[s.itemId]
+  if (price === undefined) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `${MERCHANT.name}不收${itemName(s.itemId)}`,
+    })
+    return
+  }
+
+  // 数量不够就整笔不做。部分成交会让 UI 上的数字和实际对不上，
+  // 而 UI 是按上一帧的快照画的，玩家看不出自己少卖了几件
+  if (!consumeSlot(p, slot, count)) return
+  p.wuzhu += price * count
+  room.events.push({
+    type: 'notice', playerId: p.id,
+    text: `卖出 ${itemName(s.itemId)} ×${count}，得 ${price * count} 五铢`,
+  })
   room.markDirty(p.id)
 }
 
@@ -212,6 +286,12 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         break
       case 'useItem':
         handleUseItem(room, playerId, msg.slot)
+        break
+      case 'shopBuy':
+        handleShopBuy(room, playerId, msg.itemId, msg.count)
+        break
+      case 'shopSell':
+        handleShopSell(room, playerId, msg.slot, msg.count)
         break
     }
   })

@@ -778,6 +778,107 @@ export function antlerFence(
 }
 
 /**
+ * 货郎摊 —— 中心村里唯一一个能交易的地方，见 shared/npc.ts。
+ *
+ * 它和这个库里其它道具有一条不同：**别的道具是背景，它是要被走过去点开的**。
+ * 所以画法上刻意做了三件让它「跳出来」的事：唯一一顶红布篷（全场最饱和的
+ * 红只此一处）、摊面上摆着看得清的货、篷角挂一盏亮着的灯。低饱和的村子里
+ * 一块红布是最省事的「这儿有东西」。
+ *
+ * 几何自后向前：撑杆 → 篷布 → 货郎（上半身，下半身被摊面挡住）→ 摊面 →
+ * 摊上的货 → 挂灯。顺序错了会出现「人站在自己的桌子前面」。
+ */
+export function merchantStall(
+  g: Phaser.GameObjects.Graphics, sx: number, groundSy: number, rng: () => number,
+): void {
+  groundShadow(g, sx, groundSy, 36, 22, 0.3)
+
+  const halfW = 30
+  // 摊面高度。比人的腰略低，这样人形露出来的部分够多，读得出「有个人在」
+  const deskY = groundSy - 24
+
+  // 1. 两根撑杆。压在篷布之下，露出来的只有摊面以下那截
+  g.fillStyle(WOOD_DARK, 1)
+  g.fillRect(sx - halfW - 2, groundSy - 62, 4, 62)
+  g.fillRect(sx + halfW - 2, groundSy - 62, 4, 62)
+
+  // 2. 篷布。前沿低、后沿高，做出往前搭的坡；正面比顶面暗一档
+  const eave = groundSy - 54
+  const ridge = groundSy - 66
+  g.fillStyle(SHU_RED, 1)
+  g.fillPoints([
+    P(sx - halfW - 9, eave), P(sx + halfW + 9, eave),
+    P(sx + halfW + 4, ridge), P(sx - halfW - 4, ridge),
+  ], true)
+  // 前沿的垂布，两个尖角。平直的一条边读作纸板
+  g.fillStyle(SHU_RED, 1)
+  for (let i = -1; i <= 1; i++) {
+    const x = sx + i * (halfW + 3)
+    g.fillPoints([P(x - 8, eave), P(x + 8, eave), P(x, eave + 9)], true)
+  }
+  g.fillStyle(0x000000, 0.22)
+  g.fillRect(sx - halfW - 9, eave - 2.5, (halfW + 9) * 2, 3)
+  // 篷上一道金边，蜀地商幌的样子
+  g.fillStyle(SHU_GOLD, 0.85)
+  g.fillRect(sx - halfW - 7, eave - 6, (halfW + 7) * 2, 2)
+
+  // 3. 货郎。只画上半身：袍子 + 脑袋 + 斗笠，腰以下被摊面挡住
+  const headY = deskY - 26
+  g.fillStyle(0x4a5a72, 1)
+  g.fillRect(sx - 9, headY + 6, 18, 22)          // 袍身
+  g.fillStyle(0x5d6f8b, 1)
+  g.fillRect(sx - 9, headY + 6, 7, 22)           // 受光的一侧
+  g.fillStyle(0xd8b48c, 1)
+  g.fillCircle(sx, headY, 7)                     // 头
+  g.fillStyle(STRAW, 1)                          // 斗笠
+  g.fillPoints([P(sx - 14, headY - 3), P(sx + 14, headY - 3), P(sx, headY - 13)], true)
+  g.fillStyle(STRAW_DARK, 0.8)
+  g.fillRect(sx - 14, headY - 3, 28, 2)
+
+  // 4. 摊面：正面暗、顶面亮。顶面往后收窄，俯视角下才像一块躺着的板
+  g.fillStyle(WOOD_DARK, 1)
+  g.fillRect(sx - halfW, deskY, halfW * 2, 24)
+  g.fillStyle(WOOD, 1)
+  g.fillPoints([
+    P(sx - halfW, deskY), P(sx + halfW, deskY),
+    P(sx + halfW - 5, deskY - 9), P(sx - halfW + 5, deskY - 9),
+  ], true)
+  g.fillStyle(WOOD_LIGHT, 0.7)
+  g.fillRect(sx - halfW + 5, deskY - 9, (halfW - 5) * 2, 2)
+
+  // 5. 摊上的货：三只陶罐 + 两卷布。位置随 rng 微调，但件数固定 ——
+  //    件数随机的话会出现空摊，那读作「没开张」
+  for (let i = 0; i < 3; i++) {
+    const x = sx - 18 + i * 15 + (rng() - 0.5) * 3
+    const top = deskY - 9
+    g.fillStyle(0x6b4a35, 1)
+    g.fillEllipse(x, top - 3, 11, 12)
+    g.fillStyle(0x8a6349, 1)
+    g.fillEllipse(x - 1.5, top - 5, 6, 6)
+    g.fillStyle(CANVAS_DARK, 1)
+    g.fillRect(x - 3, top - 9, 6, 3)
+  }
+  for (let i = 0; i < 2; i++) {
+    const x = sx + 10 + i * 11
+    g.fillStyle(CANVAS, 1)
+    g.fillRect(x - 5, deskY - 15, 10, 7)
+    g.fillStyle(CANVAS_SHADE, 1)
+    g.fillRect(x - 5, deskY - 10, 10, 2)
+  }
+
+  // 6. 篷角的挂灯。夜里也认得出这个摊子在哪
+  const lx = sx + halfW + 4
+  g.fillStyle(GLOW, 0.16)
+  g.fillEllipse(lx, eave + 12, 34, 34 * Y_SCALE)
+  g.lineStyle(1.2, WOOD_DARK, 1)
+  g.lineBetween(lx, eave, lx, eave + 6)
+  g.fillStyle(SHU_RED, 1)
+  g.fillEllipse(lx, eave + 11, 13, 15)
+  g.fillStyle(GLOW, 0.9)
+  g.fillEllipse(lx, eave + 11, 7, 9)
+}
+
+/**
  * 按环分的道具清单。摆放（挑哪个、摆在哪、间距多少）由布局层决定，
  * 这里只表达「这一环适合出现什么」——挑错东西比摆错位置更破坏读图。
  */
