@@ -1,23 +1,49 @@
+import { JINCHUANGYAO_HEAL } from './constants'
 import type { ItemId } from './types'
 
 export type ItemKind = 'currency' | 'consumable' | 'material'
+
+/**
+ * 用掉一个道具会发生什么。
+ *
+ * 在这之前，`handleUseItem` 对**任何** consumable 都写死 `hp + JINCHUANGYAO_HEAL`
+ * ——那时全表只有金创药一个消耗品，所以看不出问题。回城符要接进来的那一刻
+ * 就必须先有这张表，否则第二个消耗品只能靠在服务端写 if-else 分支。
+ */
+export type ItemUse =
+  | { kind: 'heal'; amount: number }
+  /** 回城：传送回中心村。原作的回城符就是干这个的 */
+  | { kind: 'recall' }
 
 export interface ItemDef {
   id: ItemId
   name: string
   kind: ItemKind
   stackable: boolean
+  /**
+   * **有这一条 ⟺ kind === 'consumable'**，两边是同一批，由 tests/recall.test.ts
+   * 断言。分开写的话会出现「背包里看得见按钮、点了什么都不发生」的道具。
+   */
+  use?: ItemUse
 }
 
 /** 全部取自《QQ三国》巴郡东郊三种怪的真实掉落 */
 export const ITEMS: Record<ItemId, ItemDef> = {
   wuzhu: { id: 'wuzhu', name: '五铢', kind: 'currency', stackable: true },
-  jinchuangyao: { id: 'jinchuangyao', name: '金创药', kind: 'consumable', stackable: true },
+  jinchuangyao: {
+    id: 'jinchuangyao', name: '金创药', kind: 'consumable', stackable: true,
+    use: { kind: 'heal', amount: JINCHUANGYAO_HEAL },
+  },
   xiaoducang: { id: 'xiaoducang', name: '小毒囊', kind: 'material', stackable: true },
   qingshedan: { id: 'qingshedan', name: '青蛇胆', kind: 'material', stackable: true },
   dongwupi: { id: 'dongwupi', name: '动物皮', kind: 'material', stackable: true },
   diaopi: { id: 'diaopi', name: '貂皮', kind: 'material', stackable: true },
-  huichengfu: { id: 'huichengfu', name: '回城符', kind: 'material', stackable: true },
+  // 回城符原来挂在 material 下，掉了也用不了 —— 一张名字里就写着用途的符
+  // 躺在背包里当杂物，是这张表最刺眼的一条
+  huichengfu: {
+    id: 'huichengfu', name: '回城符', kind: 'consumable', stackable: true,
+    use: { kind: 'recall' },
+  },
   // 秘籍在第 2 轮降级成普通材料：招式改成按等级解锁，秘籍不再解锁任何东西。
   // 掉落表里保留，第 4 轮的 NPC 商店会收它们。老玩家背包里已有的秘籍
   // 因此变成杂物，但不会报错

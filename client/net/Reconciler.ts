@@ -18,6 +18,25 @@ interface PathMark {
 /** 记账条数上限。正常只有十几条（一个 RTT 的子步数），这是防泄漏的兜底 */
 const MAX_MARKS = 400
 
+/** 小于这个距离的纠偏直接忽略。每帧都平滑一次的话画面永远在追 */
+const DRIFT_IGNORE_PX = 2
+/**
+ * 超过这个距离就**直接吸附**，不做平滑。
+ *
+ * 平滑那条路是给「丢包补上」准备的：几十像素、100ms 追回来，看不出瞬移。
+ * 回城符不是纠偏而是**瞬移**——一千多像素还去平滑的话，人会用 100ms
+ * 横穿整张地图，读起来像开了挂。240 的位置：最快的职业 220 px/s 跑一秒
+ * 也就这么远，超过它的位移不可能是「预测错了」。
+ */
+const DRIFT_SNAP_PX = 240
+
+/** 这次纠偏该怎么落地。判据抽出来是为了能断言，它在画面上只表现为「抖没抖」 */
+export function driftMode(drift: number): 'ignore' | 'smooth' | 'snap' {
+  if (drift <= DRIFT_IGNORE_PX) return 'ignore'
+  if (drift >= DRIFT_SNAP_PX) return 'snap'
+  return 'smooth'
+}
+
 function sameWaypoint(a: Waypoint | null, b: Waypoint | null): boolean {
   if (a === null || b === null) return a === b
   return a.x === b.x && a.y === b.y

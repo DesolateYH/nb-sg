@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import {
-  CHAT_COOLDOWN_S, JINCHUANGYAO_HEAL,
+  CHAT_COOLDOWN_S,
   MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, PICKUP_RANGE, TICK_RATE,
 } from '../shared/constants'
 import { CLASSES, maxHpFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
 import { parseClientMsg } from '../shared/protocol'
 import type { ServerMsg } from '../shared/protocol'
+import type { PlayerState } from '../shared/types'
 import { addItem, consumeSlot } from './inventory'
 import { newPlayer, type Room } from './room'
 
@@ -33,13 +34,39 @@ export function handlePickup(room: Room, playerId: string, dropId: string): void
 
 }
 
+/**
+ * 回城：传送回中心村。
+ *
+ * **在途的状态必须一起清掉。** 只改 x/y 的话，下一子步 `advance` 照着旧
+ * path 继续往原地走，人回了城又自己走回去；蓄气不清的话读条走完会在中心村
+ * 放出一个朝着几百像素外旧落点的技能。
+ */
+function recall(room: Room, p: PlayerState): void {
+  p.x = room.map.spawnX
+  p.y = room.map.spawnY
+  p.vx = 0
+  p.vy = 0
+  p.path = []
+  p.moveTarget = null
+  p.targetId = null
+  p.castRemain = 0
+  p.castSlot = -1
+  p.castTarget = null
+  room.events.push({
+    type: 'notice', playerId: p.id, text: '回城符生效 —— 已回到中心村',
+  })
+}
+
 export function handleUseItem(room: Room, playerId: string, slot: number): void {
   const p = room.players.get(playerId)
   if (!p || p.dead) return
   const s = p.inventory[slot]
   if (!s) return
 
-  if (ITEMS[s.itemId].kind !== 'consumable') {
+  // 判据是「有没有效果」而不是「kind 是不是 consumable」。两者由 items.ts
+  // 保证同时成立，但**只查一处**才不会有一天它们对不上
+  const use = ITEMS[s.itemId].use
+  if (!use) {
     room.events.push({
       type: 'notice', playerId: p.id,
       text: `${itemName(s.itemId)}不能使用`,
@@ -49,12 +76,20 @@ export function handleUseItem(room: Room, playerId: string, slot: number): void 
 
   if (!consumeSlot(p, slot, 1)) return
 
-  const before = p.hp
-  p.hp = Math.min(p.maxHp, p.hp + JINCHUANGYAO_HEAL)
-  room.events.push({
-    type: 'heal', targetId: p.id,
-    amount: p.hp - before, x: p.x, y: p.y,
-  })
+  switch (use.kind) {
+    case 'heal': {
+      const before = p.hp
+      p.hp = Math.min(p.maxHp, p.hp + use.amount)
+      room.events.push({
+        type: 'heal', targetId: p.id,
+        amount: p.hp - before, x: p.x, y: p.y,
+      })
+      break
+    }
+    case 'recall':
+      recall(room, p)
+      break
+  }
   room.markDirty(p.id)
 }
 
