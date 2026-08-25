@@ -110,7 +110,13 @@ describe('出招广播 cast 事件', () => {
   })
 
   it('技能发的 cast 带着槽位 —— 客户端据此取 spec 画特效', () => {
-    const { room, p, c, inbox } = setup('jianshi')
+    const { room, m, c, inbox } = setup('jianshi', true)
+    // targeted 技能要先锁定目标（见 shared/sim.ts），锁定引发的普攻不算进断言。
+    // 25 级的普攻一下就打死竹叶青（死了 targetId 会被清掉），先把怪垫厚
+    m!.hp = 99999
+    feed(c, { type: 'attackTarget', id: m!.id })
+    runTick(room)
+    inbox.length = 0
     feed(c, { type: 'cast', slot: 0 })
     runTick(room)
 

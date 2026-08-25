@@ -97,10 +97,12 @@ describe('Reconciler 预测', () => {
 
   it('predict 把本步触发的动作透出来', () => {
     expect(r.predict(mkInput(0), MAP, null)).toEqual([])
-    expect(r.predict(mkInput(1, { type: 'cast', slot: 0 }), MAP, null))
+    // targeted 技能要先锁定目标（见 shared/sim.ts），先下一条锁定命令
+    expect(r.predict(mkInput(1, { type: 'attackTarget', id: 'm1' }), MAP, null)).toEqual([])
+    expect(r.predict(mkInput(2, { type: 'cast', slot: 0 }), MAP, null))
       .toEqual([{ type: 'skill', slot: 0, tx: undefined, ty: undefined }])
     // CD 中再按不该出第二次，否则特效会连闪
-    expect(r.predict(mkInput(2, { type: 'cast', slot: 0 }), MAP, null)).toEqual([])
+    expect(r.predict(mkInput(3, { type: 'cast', slot: 0 }), MAP, null)).toEqual([])
   })
 })
 
