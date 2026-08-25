@@ -25,8 +25,14 @@ import { screenY, Y_SCALE } from './project'
  * 与 water.ts / bambooLayout.ts 同一套路。
  */
 
-/** 谷壁往图外伸出多远（世界像素）。摄像机边界按它放宽 */
-export const RIM_DEPTH = 190
+/**
+ * 谷壁往图外伸出多远（世界像素）。摄像机边界按它放宽。
+ *
+ * 从 190 加到 260，是为了在崖顶之外**腾出放远景的地方**。190 那一版崖顶
+ * 一到就是虚空，读起来是「世界到此为止」；而从谷里往外看，崖背后本该还有
+ * 更远的山。多出来的 70 px 全部给了两层山脊与雾。
+ */
+export const RIM_DEPTH = 260
 
 /** 崖顶受光的那条带子有多宽。俯视角下顶面比壁面亮，这一条是体积的主要线索 */
 const CAP_W = 22
@@ -38,6 +44,15 @@ const CAP_W = 22
  */
 const ROCK = 0x7a7364
 const ROCK_FACE = 0x554f45
+
+/**
+ * 远景三色。**越远越浅、越远越偏蓝** —— 这是空气透视：远处的东西被中间那层
+ * 空气洗掉饱和度、往天空色靠。不做这一步的话两层山脊只是两块深浅不同的灰，
+ * 读不出「一层比一层远」。
+ */
+const RIDGE_NEAR = 0x3c4658
+const RIDGE_FAR = 0x76829a
+const HAZE = 0x9fadbf
 /** 图外的虚空。不是纯黑 —— 纯黑读作「渲染坏了」，带点蓝灰才读作「远处」 */
 const VOID = 0x2f3338
 const MIST = 0x9aa6ad
@@ -67,7 +82,30 @@ export function rimProfile(len: number, rng: () => number): RimPt[] {
       + 0.24 * Math.sin(t * 0.019 - 2.1)
       + 0.13 * Math.sin(t * 0.047 + 1.4)
     const ridge = Math.max(0, Math.min(1, 0.5 + wave * 0.6 + (rng() - 0.5) * 0.34))
-    pts.push({ t, o: RIM_DEPTH * (0.55 + 0.44 * ridge) })
+    pts.push({ t, o: RIM_DEPTH * (0.34 + 0.32 * ridge) })
+  }
+  for (let t = 0; t < len - 1e-9; t += step) push(t)
+  push(len)
+  return pts
+}
+
+/**
+ * 一层远山的轮廓，沿边参数化。`lo`/`hi` 是这一层占的 o 区间。
+ *
+ * 与崖脊用同一套「正弦叠抖动」，但**频率更低、抖动更小**：远处的山在视觉上
+ * 起伏更缓，把崖脊那套参数照搬过去，两层会长得一模一样，读作重影而不是纵深。
+ */
+export function rimRidge(
+  len: number, rng: () => number, lo: number, hi: number, seedPhase: number,
+): RimPt[] {
+  const step = Math.max(26, len / 46)
+  const pts: RimPt[] = []
+  const push = (t: number): void => {
+    const wave = 0.5 * Math.sin(t * 0.0031 + seedPhase)
+      + 0.28 * Math.sin(t * 0.0089 + seedPhase * 2.3)
+      + 0.14 * Math.sin(t * 0.021 - seedPhase)
+    const k = Math.max(0, Math.min(1, 0.5 + wave * 0.72 + (rng() - 0.5) * 0.12))
+    pts.push({ t, o: RIM_DEPTH * (lo + (hi - lo) * k) })
   }
   for (let t = 0; t < len - 1e-9; t += step) push(t)
   push(len)
@@ -89,7 +127,7 @@ export function rimRocks(len: number, rng: () => number): RimRock[] {
       // 干净的直线 —— 那条线正是「这是编辑器里拉的矩形」的来源。
       // 上界只到带宽的四成：再往外就成了「一整面墙都是圆石」，
       // 读作一堆蛋而不是一面崖
-      o: r + rng() ** 2.4 * Math.max(0, RIM_DEPTH * 0.4 - r),
+      o: r + rng() ** 2.4 * Math.max(0, RIM_DEPTH * 0.28 - r),
       r,
     }
   })
@@ -162,19 +200,46 @@ function drawSide(g: Phaser.GameObjects.Graphics, s: Side): void {
   const face = litColor(ROCK_FACE, -s.nx, -s.ny, 0.5)
   const cap = litColor(ROCK, 0, 0, 0.5)
 
-  // 1. 整条带子先垫一层虚空色。石头盖不满的缝里露出来的是「远处」而不是黑底
+  // 1. 整条带子先垫一层虚空色，再从外往里铺三层雾。**由外向内递减**：
+  // 最外面几乎全是雾（那是天与地接上的地方），越靠崖顶雾越薄
   g.fillStyle(VOID, 1)
   g.fillPoints([
     at(s, 0, 0), at(s, s.len, 0),
     at(s, s.len, RIM_DEPTH), at(s, 0, RIM_DEPTH),
   ] as never[], true)
+  for (let i = 0; i < 4; i++) {
+    const a = RIM_DEPTH * (0.6 + i * 0.1)
+    g.fillStyle(HAZE, 0.16)
+    g.fillPoints([
+      at(s, 0, a), at(s, s.len, a),
+      at(s, s.len, RIM_DEPTH), at(s, 0, RIM_DEPTH),
+    ] as never[], true)
+  }
 
-  // 2. 崖顶：整块轮廓填受光色
+  // 2. 两层远山。**先远后近**，远的那层露在近的上方一截才有纵深。
+  //    每层画完再压一层雾：夹在两层山之间的空气是纵深的全部来源
+  const ridges: [number, number, number, number][] = [
+    [0.76, 0.99, 1.7, RIDGE_FAR],
+    [0.56, 0.80, 0.4, RIDGE_NEAR],
+  ]
+  for (const [lo, hi, phase, color] of ridges) {
+    const prof = rimRidge(s.len, makeRng(s.seed ^ Math.round(phase * 1000)), lo, hi, phase)
+    g.fillStyle(color, 1)
+    g.fillPoints([
+      at(s, 0, 0), ...prof.map((p) => at(s, p.t, p.o)), at(s, s.len, 0),
+    ] as never[], true)
+    g.fillStyle(HAZE, 0.14)
+    g.fillPoints([
+      at(s, 0, 0), ...prof.map((p) => at(s, p.t, p.o)), at(s, s.len, 0),
+    ] as never[], true)
+  }
+
+  // 3. 崖顶：整块轮廓填受光色
   const capPoly = [at(s, 0, 0), ...prof.map((p) => at(s, p.t, p.o)), at(s, s.len, 0)]
   g.fillStyle(cap, 1)
   g.fillPoints(capPoly as never[], true)
 
-  // 3. 壁面：同一条轮廓往内缩 CAP_W 再填一次暗色。剩在外面的那圈就是崖顶，
+  // 4. 壁面：同一条轮廓往内缩 CAP_W 再填一次暗色。剩在外面的那圈就是崖顶，
   //    宽度处处相等、跟着起伏走 —— 比另画一条平行线省事，也不会在凹角打结
   const facePoly = [
     at(s, 0, 0),
@@ -184,7 +249,7 @@ function drawSide(g: Phaser.GameObjects.Graphics, s: Side): void {
   g.fillStyle(face, 1)
   g.fillPoints(facePoly as never[], true)
 
-  // 4. 壁根压暗。四档递减的黑，越贴地越暗 —— 俯视角下「越往下越暗」
+  // 5. 壁根压暗。四档递减的黑，越贴地越暗 —— 俯视角下「越往下越暗」
   //    是读出「这面墙有高度」的唯一线索，缺了它整条带子是一块均匀的灰
   for (let i = 0; i < 4; i++) {
     g.fillStyle(0x000000, 0.26 - i * 0.06)
@@ -194,10 +259,13 @@ function drawSide(g: Phaser.GameObjects.Graphics, s: Side): void {
     ] as never[], true)
   }
 
-  // 5. 岩层的竖纹。沿边每隔一段从壁根往崖顶拉一道暗楔 ——
+  // 6. 岩层的竖纹。沿边每隔一段从壁根往崖顶拉一道暗楔 ——
   //    没有纹路的壁面读作一块涂了灰的板子
+  // **高度不能超过崖脊的最低处**（0.34×RIM_DEPTH）。第一版用的是加深带宽
+  // 之前的比例，加到 260 之后竖纹一直画到 0.83×D，整片横跨到远山上去，
+  // 山脊上于是盖着一排横条 —— 截图里一眼就看得出
   for (let t = 0; t < s.len; t += 14 + rng() * 26) {
-    const h = RIM_DEPTH * (0.35 + rng() * 0.48)
+    const h = RIM_DEPTH * (0.10 + rng() * 0.22)
     const w = 4 + rng() * 11
     const dark = rng() < 0.68
     g.fillStyle(dark ? 0x000000 : 0xffffff, dark ? 0.1 + rng() * 0.16 : 0.05 + rng() * 0.06)
@@ -207,7 +275,7 @@ function drawSide(g: Phaser.GameObjects.Graphics, s: Side): void {
     ] as never[], true)
   }
 
-  // 6. 崖根的碎石。三层叠一个受光的球，与 Sprites 的荒石同一套画法。
+  // 7. 崖根的碎石。三层叠一个受光的球，与 Sprites 的荒石同一套画法。
   //    高光偏移走 SUN_X/SUN_Y 的**屏幕方向**，不能按沿边坐标偏 ——
   //    按沿边偏的话四条边的高光各朝一边，正是 light.ts 要治的那个毛病
   for (const r of rocks) {
@@ -227,13 +295,13 @@ function drawSide(g: Phaser.GameObjects.Graphics, s: Side): void {
     )
   }
 
-  // 7. 墙根线：崖与地面接缝处的一道暗边。没有这一条，石头像是浮在草上
+  // 8. 墙根线：崖与地面接缝处的一道暗边。没有这一条，石头像是浮在草上
   g.fillStyle(shade(face, 0.4), 0.9)
   g.fillPoints([
     at(s, 0, 0), at(s, s.len, 0), at(s, s.len, 5), at(s, 0, 5),
   ] as never[], true)
 
-  // 8. 谷内的投影：崖挡住的那一条地面要暗下去。分五档递减而不是一条实边——
+  // 9. 谷内的投影：崖挡住的那一条地面要暗下去。分五档递减而不是一条实边——
   //    硬边的影子读作「地上画了一条黑线」
   for (let i = 0; i < 5; i++) {
     const a = -i * 7
@@ -244,12 +312,12 @@ function drawSide(g: Phaser.GameObjects.Graphics, s: Side): void {
     ] as never[], true)
   }
 
-  // 9. 崖顶之外那一线雾。带子只有 190 px 深，露出来的虚空很窄，
-  //    一层淡雾就够把它读成「远处」而不是「没画完」
-  g.fillStyle(MIST, 0.16)
+  // 10. 崖顶外沿再压一线雾，把崖与远山之间那条硬边化开。
+  //     没有它，崖顶与山脊之间是一刀切的两块色
+  g.fillStyle(MIST, 0.1)
   g.fillPoints([
-    at(s, 0, RIM_DEPTH * 0.72), at(s, s.len, RIM_DEPTH * 0.72),
-    at(s, s.len, RIM_DEPTH), at(s, 0, RIM_DEPTH),
+    at(s, 0, RIM_DEPTH * 0.56), at(s, s.len, RIM_DEPTH * 0.56),
+    at(s, s.len, RIM_DEPTH * 0.72), at(s, 0, RIM_DEPTH * 0.72),
   ] as never[], true)
 }
 
