@@ -8,6 +8,7 @@ import { CLASSES, maxHpFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
 import { BOARD, BUYBACK, MERCHANT, STOCK, nearNpc } from '../shared/npc'
 import { bountyDone, bountyOf, type BountyId } from '../shared/bounty'
+import { DUEL_MAX_S, DUEL_RANGE } from '../shared/duel'
 import { MOBS } from '../shared/mobs'
 import { grantExp } from './combatResolve'
 import { PART_NAME, equipBonus, equipOf, type EquipPart } from '../shared/equip'
@@ -363,6 +364,69 @@ export function handlePartyLeave(room: Room, playerId: string): void {
   }
 }
 
+/**
+ * 发起切磋。**只登记一封待处理的请求**，和组队邀请同一个套路：
+ * 要对方点头才开始，所以不存在被偷袭。
+ */
+export function handleDuelRequest(room: Room, fromId: string, targetId: string): void {
+  const from = room.players.get(fromId)
+  const target = room.players.get(targetId)
+  if (!from || !target || fromId === targetId) return
+  if (from.dead || target.dead) return
+  if (room.duelOf(fromId) || room.duelOf(targetId)) {
+    room.events.push({ type: 'notice', playerId: fromId, text: '有人正在切磋中' })
+    return
+  }
+  if (Math.hypot(from.x - target.x, from.y - target.y) > DUEL_RANGE) {
+    room.events.push({
+      type: 'notice', playerId: fromId, text: `离 ${target.nickname} 太远了`,
+    })
+    return
+  }
+  room.duelInvites.set(targetId, fromId)
+  room.events.push({
+    type: 'notice', playerId: fromId, text: `已向 ${target.nickname} 邀战`,
+  })
+  room.events.push({
+    type: 'notice', playerId: targetId,
+    text: `${from.nickname} 邀你切磋 —— 在「组队」页里应战`,
+  })
+}
+
+export function handleDuelAccept(room: Room, playerId: string): void {
+  const fromId = room.duelInvites.get(playerId)
+  if (fromId === undefined) return
+  room.duelInvites.delete(playerId)
+  const me = room.players.get(playerId)
+  const foe = room.players.get(fromId)
+  if (!me || !foe || me.dead || foe.dead) return
+  if (room.duelOf(playerId) || room.duelOf(fromId)) return
+  // 从发起到应战之间人可能走远了，这里再判一次
+  if (Math.hypot(me.x - foe.x, me.y - foe.y) > DUEL_RANGE) {
+    room.events.push({ type: 'notice', playerId, text: '离得太远了' })
+    return
+  }
+  // **两边各存一份**，各自记下自己开打那一刻的血
+  room.duels.set(playerId, { foeId: fromId, hp0: me.hp, remain: DUEL_MAX_S })
+  room.duels.set(fromId, { foeId: playerId, hp0: foe.hp, remain: DUEL_MAX_S })
+  for (const [id, other] of [[playerId, foe], [fromId, me]] as const) {
+    room.events.push({
+      type: 'notice', playerId: id,
+      text: `切磋开始 —— 对手 ${other.nickname}（打不死人，结束后回到开打时的血）`,
+    })
+  }
+}
+
+export function handleDuelLeave(room: Room, playerId: string): void {
+  if (!room.duelOf(playerId)) return
+  const me = room.players.get(playerId)
+  for (const id of room.endDuel(playerId)) {
+    room.events.push({
+      type: 'notice', playerId: id, text: `${me?.nickname ?? '有人'} 收手，切磋结束`,
+    })
+  }
+}
+
 export function attachConnection(room: Room, ws: WebSocket): void {
   let playerId: string | null = null
 
@@ -514,6 +578,15 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         break
       case 'partyLeave':
         handlePartyLeave(room, playerId)
+        break
+      case 'duelRequest':
+        handleDuelRequest(room, playerId, msg.id)
+        break
+      case 'duelAccept':
+        handleDuelAccept(room, playerId)
+        break
+      case 'duelLeave':
+        handleDuelLeave(room, playerId)
         break
     }
   })

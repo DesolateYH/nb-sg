@@ -3,6 +3,8 @@ import { emptyEquipped } from '../shared/equip'
 import { BAJUN_EAST, type MapDef } from '../shared/map'
 import { ROOM_CAPACITY } from '../shared/constants'
 import { PARTY_MAX } from '../shared/party'
+import type { DuelState } from '../shared/duel'
+import { STATUSES } from '../shared/status'
 import type { GameEvent, ServerMsg } from '../shared/protocol'
 import type {
   ClassId, DropState, FieldState, Input, MobState, PlayerState, ProjectileState,
@@ -93,6 +95,14 @@ export class Room {
   invites = new Map<string, string>()
   private partySeq = 0
 
+  /**
+   * 进行中的切磋。**双方各存一份**（key 各自的 playerId），这样
+   * 「我在和谁切磋」是一次查表，而不是每次遍历整张表找配对。
+   */
+  duels = new Map<string, DuelState>()
+  /** 待处理的切磋请求：被请求者 id → 发起者 id */
+  duelInvites = new Map<string, string>()
+
   store: Store | null = null
   /** 存档内容有变化、等待落盘的玩家 */
   dirty = new Set<string>()
@@ -149,6 +159,33 @@ export class Room {
     this.parties.set(pid, members)
   }
 
+  /** 我在和谁切磋。没有就是 null */
+  duelOf(playerId: string): DuelState | null {
+    return this.duels.get(playerId) ?? null
+  }
+
+  /**
+   * 结束一场切磋，**把双方的血还原到开打那一刻**。
+   *
+   * 还原到「开打那一刻」而不是满血：满血的话残血的人拉个人切磋一下就回满了，
+   * 那等于一瓶免费的金创药。还要夹回 maxHp —— 开打时穿着甲、打完脱了的话
+   * hp0 会超过当前上限。
+   */
+  endDuel(playerId: string): string[] {
+    const d = this.duels.get(playerId)
+    if (!d) return []
+    const ids = [playerId, d.foeId]
+    for (const id of ids) {
+      const state = this.duels.get(id)
+      this.duels.delete(id)
+      const p = this.players.get(id)
+      if (p && state) p.hp = Math.min(state.hp0, p.maxHp)
+      // 切磋里挂上的中毒 / 减速不该带出场外
+      if (p) p.statuses = p.statuses.filter((s) => !STATUSES[s.id].harmful)
+    }
+    return ids
+  }
+
   nextFieldId(): string {
     this.fieldSeq += 1
     return `f${this.fieldSeq}`
@@ -182,6 +219,9 @@ export class Room {
     // 断线的人自动退队。不退的话经验会一直分给一个已经不在的人
     this.leaveParty(id)
     this.invites.delete(id)
+    // 切磋同理：一方断线，另一方要能走掉
+    this.endDuel(id)
+    this.duelInvites.delete(id)
     this.players.delete(id)
     this.clients.delete(id)
     this.dirty.delete(id)
