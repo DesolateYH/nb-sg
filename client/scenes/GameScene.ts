@@ -21,6 +21,7 @@ import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
 import { Reconciler } from '../net/Reconciler'
 import { drawBackdrop } from '../render/Backdrop'
+import { drawRim, rimCameraBounds } from '../render/rim'
 import { Ambient } from '../render/ambient'
 import {
   drawAimDisc, drawClickMarker, drawSelectRing, markerProgress,
@@ -204,8 +205,10 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     const map = BAJUN_EAST
-    // 摄像机活在投影空间：纵向被压过 Y_SCALE，边界要跟着压
-    this.cameras.main.setBounds(0, 0, map.width, map.height * Y_SCALE)
+    // 摄像机活在投影空间：纵向被压过 Y_SCALE，边界要跟着压。
+    // 边界比图**大一圈**，让出来的那一圈是图外的谷壁，见 render/rim.ts
+    const cam = rimCameraBounds(map)
+    this.cameras.main.setBounds(cam.x, cam.y, cam.w, cam.h)
     // 后处理。**必须在 bakeStatic 之前装**：烤贴图那一帧会走一次完整渲染，
     // 装在后面的话第一帧是没调色的，肉眼看得见闪一下
     installGrade(this.cameras.main)
@@ -849,6 +852,8 @@ export class GameScene extends Phaser.Scene {
       rt.draw(g as Phaser.GameObjects.Graphics)
       g.destroy()
     }
+    // 谷壁长在图外，进不了这张按图尺寸开的贴图，自己烤一张
+    drawRim(this, map)
   }
 
   private renderSelf(delta: number): void {

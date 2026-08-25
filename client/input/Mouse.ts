@@ -1,4 +1,5 @@
 import type Phaser from 'phaser'
+import { MAP_H, MAP_W } from '../../shared/constants'
 import { worldYOf } from '../render/project'
 
 export interface MousePress {
@@ -6,6 +7,22 @@ export interface MousePress {
   /** 世界坐标（已做反投影） */
   wx: number
   wy: number
+}
+
+/**
+ * 落点钳进图内。
+ *
+ * 谷壁那一轮把摄像机边界放宽了 RIM_DEPTH，于是**图外第一次变得点得到**。
+ * 不钳的话：落点标记画在崖上、瞄准圈有一半悬空，而 `pathTo` 在两端都会把
+ * 落点钳回图内，角色只走到墙根 —— 看到的和走到的对不上。
+ * 钳在输入层是因为这里是世界坐标唯一的产地，往下游每加一个消费方
+ * （落点标记、瞄准圈、cast 命令）就要多钳一次。
+ */
+export function clampToMap(wx: number, wy: number): { x: number; y: number } {
+  return {
+    x: Math.max(0, Math.min(MAP_W, wx)),
+    y: Math.max(0, Math.min(MAP_H, wy)),
+  }
 }
 
 /**
@@ -17,11 +34,12 @@ export class Mouse {
   private presses: MousePress[] = []
 
   private onDown = (p: Phaser.Input.Pointer): void => {
+    const w = clampToMap(p.worldX, worldYOf(p.worldY))
     this.presses.push({
       // button: 0 左键 / 2 右键
       button: p.button === 2 ? 'right' : 'left',
-      wx: p.worldX,
-      wy: worldYOf(p.worldY),
+      wx: w.x,
+      wy: w.y,
     })
   }
 

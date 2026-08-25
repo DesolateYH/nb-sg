@@ -1,0 +1,95 @@
+import { describe, it, expect } from 'vitest'
+import { MAP_H, MAP_W } from '../shared/constants'
+import { Y_SCALE } from '../client/render/project'
+import {
+  RIM_DEPTH, rimCameraBounds, rimProfile, rimRocks,
+} from '../client/render/rim'
+
+function makeRng(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+const LEN = 2400 + RIM_DEPTH * 2
+
+describe('rimProfile', () => {
+  it('从 0 铺到 len —— 少一头四角就漏出黑底', () => {
+    const pts = rimProfile(LEN, makeRng(11))
+    expect(pts[0].t).toBe(0)
+    expect(pts[pts.length - 1].t).toBe(LEN)
+  })
+
+  it('外沿永远在图外 —— o 探进负数就等于把石头画在能走的地上', () => {
+    const pts = rimProfile(LEN, makeRng(11))
+    for (const p of pts) expect(p.o).toBeGreaterThan(0)
+  })
+
+  it('外沿不超出带宽 —— 超出去就顶穿摄像机边界，露出 Phaser 的黑底', () => {
+    const pts = rimProfile(LEN, makeRng(11))
+    for (const p of pts) expect(p.o).toBeLessThanOrEqual(RIM_DEPTH)
+  })
+
+  it('t 单调不回头 —— 回头的轮廓自交，填出来是一团打结的石头', () => {
+    const pts = rimProfile(LEN, makeRng(11))
+    for (let i = 1; i < pts.length; i++) {
+      expect(pts[i].t).toBeGreaterThan(pts[i - 1].t)
+    }
+  })
+
+  it('起伏够大才读得出是崖 —— 平直的外沿读作一条色带', () => {
+    const pts = rimProfile(LEN, makeRng(11))
+    const os = pts.map((p) => p.o)
+    expect(Math.max(...os) - Math.min(...os)).toBeGreaterThan(RIM_DEPTH * 0.3)
+  })
+
+  it('采样密度跟着长度走 —— 2400 长的边上至少几十个折点', () => {
+    expect(rimProfile(LEN, makeRng(11)).length).toBeGreaterThan(40)
+  })
+
+  it('同种子同结果 —— 每次刷新谷壁长得一样', () => {
+    const a = rimProfile(LEN, makeRng(11))
+    const b = rimProfile(LEN, makeRng(11))
+    expect(b).toEqual(a)
+  })
+})
+
+describe('rimRocks', () => {
+  it('整块石头都在图外 —— 探进来一半就成了「站在石头里」', () => {
+    for (const r of rimRocks(LEN, makeRng(29))) {
+      expect(r.o - r.r).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  it('石心不超出带宽 —— 画到摄像机边界外面是白费', () => {
+    for (const r of rimRocks(LEN, makeRng(29))) {
+      expect(r.o).toBeLessThanOrEqual(RIM_DEPTH)
+    }
+  })
+
+  it('沿边铺满 —— 两头都要有，否则四角是光板', () => {
+    const rocks = rimRocks(LEN, makeRng(29))
+    expect(Math.min(...rocks.map((r) => r.t))).toBeLessThan(LEN * 0.06)
+    expect(Math.max(...rocks.map((r) => r.t))).toBeGreaterThan(LEN * 0.94)
+  })
+
+  it('同种子同结果', () => {
+    expect(rimRocks(LEN, makeRng(29))).toEqual(rimRocks(LEN, makeRng(29)))
+  })
+})
+
+describe('rimCameraBounds', () => {
+  const b = rimCameraBounds({ width: MAP_W, height: MAP_H })
+
+  it('把谷壁圈进去 —— 不放宽的话走到边上谷壁全在镜头外，等于没画', () => {
+    expect(b.x).toBe(-RIM_DEPTH)
+    expect(b.w).toBe(MAP_W + RIM_DEPTH * 2)
+  })
+
+  it('纵向压过 Y_SCALE —— 摄像机活在投影空间，边界不压就放得太宽', () => {
+    expect(b.y).toBeCloseTo(-RIM_DEPTH * Y_SCALE)
+    expect(b.h).toBeCloseTo((MAP_H + RIM_DEPTH * 2) * Y_SCALE)
+  })
+})
