@@ -31,6 +31,8 @@ export function newMob(sp: SpawnPoint): MobState {
     patrolPhase: 0,
     lastHitBy: null,
     elite,
+    combat: 0,
+    regenAcc: 0,
   }
 }
 

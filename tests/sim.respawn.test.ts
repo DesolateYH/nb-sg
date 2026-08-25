@@ -26,6 +26,8 @@ function mkDead(): PlayerState {
     equipped: emptyEquipped(),
   bounty: null,
   stats: emptyStats(),
+  combat: 0,
+  regenAcc: 0,
     moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
     attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: PLAYER_RESPAWN_S, dead: true, anim: 'dead',

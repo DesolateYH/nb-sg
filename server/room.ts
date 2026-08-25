@@ -52,6 +52,8 @@ export function newPlayer(
     equipped: emptyEquipped(),
     bounty: null,
     stats: emptyStats(),
+    combat: 0,
+    regenAcc: 0,
     moveTarget: null,
     path: [],
     targetId: null,
