@@ -12,6 +12,15 @@ export const PLAYER_H = 48
 export const MOB_W = 36
 export const MOB_H = 36
 
+/**
+ * 一圈昼夜多长（秒）。**天色不进协议**：快照里有 tick，两端从同一个 tick
+ * 算同一个时刻（见 client/render/sky.ts）。
+ *
+ * 8 分钟是拍的：短到一局里能看见天黑天亮（一次「打一趟怪回来交差」大约
+ * 三五分钟），长到不会每隔半分钟就变一次天。
+ */
+export const DAY_LENGTH_S = 480
+
 // 房间与视口
 export const ROOM_CAPACITY = 20
 export const VIEW_W = 1280

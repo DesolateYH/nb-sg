@@ -64,6 +64,10 @@ const OPT = {
   tap: arg('tap', null),
   // 在 (x0,y0)→(x1,y1) 之间按住拖一下，模拟推摇杆。形如 --drag 70,700,140,700
   drag: arg('drag', null),
+  // 把世界时钟拨到一天里的某个位置（0..1）。天色是从 room.tick 现算的
+  // （见 client/render/sky.ts），所以拨 tick 就等于拨天色。
+  // 不给的话开服即正午，永远截不到夜景
+  daytime: arg('daytime', null),
   // 菜单从哪条路打开：key = 按 Tab（默认），click = 点右下角任务栏。
   // 两条路都要能验——任务栏是玩家唯一看得见的入口。
   via: arg('via', 'key'),
@@ -259,6 +263,16 @@ const p = await (async () => {
 // 进房只说明握手成功，再给一小段让首个快照与本地状态建立起来
 await new Promise((r) => setTimeout(r, 600))
 console.log(`职业 ${p.cls}  出生 (${p.x}, ${p.y})`)
+
+// 世界时钟。**必须在进游戏之后拨**：客户端的天色跟着快照里的 tick 走，
+// 拨完要等下一个快照到达才生效
+if (OPT.daytime !== null) {
+  const t = Number(OPT.daytime)
+  const { DAY_LENGTH_S, TICK_RATE } = await import('../shared/constants.ts')
+  h.room.tick = Math.round(t * TICK_RATE * DAY_LENGTH_S)
+  await new Promise((r) => setTimeout(r, 400))
+  console.log(`世界时钟拨到 ${t}（tick ${h.room.tick}）`)
+}
 
 // 摆位
 if (OPT.at) {

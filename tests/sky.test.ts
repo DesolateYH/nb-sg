@@ -1,0 +1,122 @@
+import { describe, it, expect } from 'vitest'
+import { DAY_LENGTH_S, TICK_RATE } from '../shared/constants'
+import { DayWatch, dayPhase, dayTimeOf, skyOf } from '../client/render/sky'
+
+describe('dayTimeOf', () => {
+  it('从 tick 现算 —— 天色不进协议，快照里本来就有 tick，'
+    + '两端各算必然同值', () => {
+    expect(dayTimeOf(0)).toBe(0)
+    expect(dayTimeOf(TICK_RATE * DAY_LENGTH_S / 2)).toBeCloseTo(0.5)
+  })
+
+  it('循环 —— 一圈走完从头再来', () => {
+    const oneDay = TICK_RATE * DAY_LENGTH_S
+    expect(dayTimeOf(oneDay)).toBeCloseTo(0)
+    expect(dayTimeOf(oneDay * 3.25)).toBeCloseTo(0.25)
+  })
+
+  it('永远落在 [0,1)', () => {
+    for (const tick of [0, 1, 999, 123456, 7654321]) {
+      const t = dayTimeOf(tick)
+      expect(t).toBeGreaterThanOrEqual(0)
+      expect(t).toBeLessThan(1)
+    }
+  })
+
+  it('服务器刚起来时是**白天** —— 从半夜开局的话第一眼看到的是一片黑', () => {
+    expect(skyOf(dayTimeOf(0)).alpha).toBeLessThan(0.05)
+  })
+})
+
+describe('skyOf', () => {
+  it('首尾接得上 —— 接不上的话每过一圈画面会跳一下', () => {
+    expect(skyOf(0)).toEqual(skyOf(1))
+    expect(skyOf(0.999).alpha).toBeCloseTo(skyOf(0).alpha, 1)
+  })
+
+  it('正午不上色', () => {
+    expect(skyOf(0.1).alpha).toBeLessThan(0.05)
+  })
+
+  it('夜里最重，黄昏其次 —— 顺序反了的话「天黑」这件事就读不出来', () => {
+    expect(skyOf(0.85).alpha).toBeGreaterThan(skyOf(0.5).alpha)
+    expect(skyOf(0.5).alpha).toBeGreaterThan(skyOf(0.1).alpha)
+  })
+
+  it('再黑也留得住画面 —— 盖死了就没法玩了', () => {
+    for (let i = 0; i <= 100; i++) {
+      const a = skyOf(i / 100).alpha
+      expect(a).toBeGreaterThanOrEqual(0)
+      expect(a).toBeLessThanOrEqual(0.5)
+    }
+  })
+
+  it('色值一律是合法的 24 位整数', () => {
+    for (let i = 0; i <= 100; i++) {
+      const c = skyOf(i / 100).color
+      expect(Number.isInteger(c)).toBe(true)
+      expect(c).toBeGreaterThanOrEqual(0)
+      expect(c).toBeLessThanOrEqual(0xffffff)
+    }
+  })
+
+  it('夜里偏冷、黄昏偏暖 —— 两段用同一个色的话只剩明暗一维', () => {
+    const dusk = skyOf(0.5).color
+    const night = skyOf(0.85).color
+    const red = (c: number) => (c >> 16) & 0xff
+    const blue = (c: number) => c & 0xff
+    expect(red(dusk)).toBeGreaterThan(blue(dusk))
+    expect(blue(night)).toBeGreaterThan(red(night))
+  })
+
+  it('变化是连续的 —— 相邻两帧跳一大截会看到闪烁', () => {
+    for (let i = 0; i < 1000; i++) {
+      const a = skyOf(i / 1000).alpha
+      const b = skyOf((i + 1) / 1000).alpha
+      expect(Math.abs(a - b)).toBeLessThan(0.02)
+    }
+  })
+})
+
+describe('dayPhase', () => {
+  it('四段各有名字', () => {
+    expect(new Set([
+      dayPhase(0.1), dayPhase(0.5), dayPhase(0.8), dayPhase(0.96),
+    ]).size).toBe(4)
+  })
+
+  it('白天叫白昼、深夜叫夜', () => {
+    expect(dayPhase(0.1)).toContain('昼')
+    expect(dayPhase(0.8)).toContain('夜')
+  })
+})
+
+describe('DayWatch', () => {
+  it('第一次不报 —— 进游戏就弹一句「天黑了」很突兀，'
+    + '玩家还没见过天亮的样子', () => {
+    expect(new DayWatch().step(0.8)).toBeNull()
+  })
+
+  it('跨段报一次', () => {
+    const w = new DayWatch()
+    w.step(0.1)
+    expect(w.step(0.5)).toBe(dayPhase(0.5))
+  })
+
+  it('同一段里不重复报', () => {
+    const w = new DayWatch()
+    w.step(0.1)
+    w.step(0.5)
+    expect(w.step(0.52)).toBeNull()
+  })
+
+  it('绕回来还能再报 —— 第二天的黄昏也该报', () => {
+    const w = new DayWatch()
+    w.step(0.1)
+    w.step(0.5)
+    w.step(0.8)
+    w.step(0.96)
+    w.step(0.1)
+    expect(w.step(0.5)).toBe(dayPhase(0.5))
+  })
+})

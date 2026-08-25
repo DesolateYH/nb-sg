@@ -56,6 +56,7 @@ import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { TouchControls } from '../render/touchControls'
 import { NpcLayer } from '../render/npc'
 import { EdgeWatch, ZoneBanner, ZoneWatch, atMapEdge } from '../ui/zoneBanner'
+import { DayWatch, PHASE_TEXT, dayTimeOf, skyOf } from '../render/sky'
 import { sfx } from '../audio/sfx'
 
 interface SceneData {
@@ -221,6 +222,14 @@ export class GameScene extends Phaser.Scene {
   private zoneWatch = new ZoneWatch()
   private edgeWatch = new EdgeWatch()
   private banner!: ZoneBanner
+  /**
+   * 昼夜色罩。深度 800000：压在世界与飘尘（500000）之上、HUD（900000）之下——
+   * 天色该盖住场景，但不该把血条也染蓝
+   */
+  private skyVeil!: Phaser.GameObjects.Rectangle
+  private dayWatch = new DayWatch()
+  /** 最近一次快照的 tick。天色从它现算，不进协议 */
+  private lastTick = 0
   /** 中心村的 NPC（摊子贴图 + 名字牌 + 走近时的提示），见 render/npc.ts */
   private npcs!: NpcLayer
   /** 小地图与屏幕震动的开关，来自设置页 */
@@ -289,6 +298,11 @@ export class GameScene extends Phaser.Scene {
     this.miniBlips = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 1)
     this.banner = new ZoneBanner(this)
     this.npcs = new NpcLayer(this)
+    this.skyVeil = this.add
+      .rectangle(0, 0, 10, 10, 0x000000, 0)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(800000)
 
     this.keys.attach()
     this.mouse.attach(this)
@@ -376,6 +390,7 @@ export class GameScene extends Phaser.Scene {
 
     this.interp.push(performance.now(), m.players.filter((p) => p.id !== this.myId))
     this.mobInterp.push(performance.now(), m.mobs)
+    this.lastTick = m.tick
     this.latestProjectiles = m.projectiles
     this.latestFields = m.fields
     this.latestDrops = m.drops
@@ -830,6 +845,7 @@ export class GameScene extends Phaser.Scene {
     this.renderMinimap()
     this.renderZone(delta)
     this.npcs.update(this.recon.local.x, this.recon.local.y)
+    this.renderSky()
 
     if (this.lastSelf) {
       const p = this.recon.local
@@ -856,6 +872,20 @@ export class GameScene extends Phaser.Scene {
         nearBoard: nearNpc(BOARD, p.x, p.y),
       })
     }
+  }
+
+  /**
+   * 昼夜色罩。一整层全屏矩形，颜色与浓度按当前时刻查表。
+   * 尺寸每帧跟着窗口走 —— RESIZE 模式下画布随时会变。
+   */
+  private renderSky(): void {
+    const t = dayTimeOf(this.lastTick)
+    const sky = skyOf(t)
+    this.skyVeil
+      .setSize(this.scale.width, this.scale.height)
+      .setFillStyle(sky.color, sky.alpha)
+    const changed = this.dayWatch.step(t)
+    if (changed) this.notice(PHASE_TEXT[changed])
   }
 
   /**
