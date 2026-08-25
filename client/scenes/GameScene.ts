@@ -7,6 +7,7 @@ import {
 import { itemName } from '../../shared/items'
 import { BAJUN_EAST, pathTo, ringAt, type MapDef } from '../../shared/map'
 import { BOARD, MERCHANT, nearNpc } from '../../shared/npc'
+import { equipBonus } from '../../shared/equip'
 import { MOBS } from '../../shared/mobs'
 import type {
   DropNet, FieldNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
@@ -695,7 +696,7 @@ export class GameScene extends Phaser.Scene {
       skillMax: cls.moves.map((m) => m.cd),
       locked: cls.moves.map((m) => m.level > p.level),
       attackCd: p.attackCd,
-      attackMax: attackCdFor(p.cls, p.level),
+      attackMax: attackCdFor(p.cls, p.level, equipBonus(p.equipped)),
       canPick: this.latestDrops.some(
         (d) => Math.hypot(d.x - p.x, d.y - p.y) <= PICKUP_RANGE,
       ),

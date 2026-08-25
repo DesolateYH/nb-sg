@@ -11,10 +11,11 @@ import type { StatusInstance } from '../shared/status'
 import type {
   DropState, FieldState, Input, MobState, PlayerState, ProjectileState, Waypoint,
 } from '../shared/types'
+import { equipBonus } from '../shared/equip'
 import type { ClientCtx, Room } from './room'
 import {
   applyMobStatusTick, applyPlayerStatusTick,
-  resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles,
+  resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles, tickDuels,
 } from './combatResolve'
 
 /**
@@ -68,7 +69,9 @@ function applyInputs(room: Room): void {
       dt: SIM_DT,
       map: room.map,
       speed: cfg.speed,
-      attackCd: attackCdFor(p.cls, p.level),
+      // **装备那份必须带上**：客户端的 Reconciler 是带着算的，
+      // 这边不带就成了两端算出两个攻速，纠偏距离不再恒为 0
+      attackCd: attackCdFor(p.cls, p.level, equipBonus(p.equipped)),
       // skillCd 与 castTime 不在 ctx 里了：按槽位从 CLASSES 现算
       attackRange: attackRangeOf(p.cls),
       targetPos: null,
@@ -245,6 +248,8 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     // 没组队时发空数组而不是 [自己]，见 SelfNet.party 的说明
     party: room.inParty(clientId) ? room.partyOf(clientId) : [],
     invitedBy: room.invites.get(clientId) ?? null,
+    duelFoe: room.duelOf(clientId)?.foeId ?? null,
+    duelInvitedBy: room.duelInvites.get(clientId) ?? null,
     targetId: me.targetId,
     moveTarget: me.moveTarget ? { ...me.moveTarget } : null,
   }
@@ -270,6 +275,7 @@ export function runTick(room: Room): void {
   stepFields(room)
   // stepRegens 没了：再生变成了 PlayerState.statuses 里的一条，
   // 它的跳由 stepPlayer 吐出 statusTick、applyInputs 里结算
+  tickDuels(room)
   expireDrops(room)
 
   for (const [id, c] of room.clients) {

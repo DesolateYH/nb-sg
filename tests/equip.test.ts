@@ -7,7 +7,9 @@ import { ITEMS } from '../shared/items'
 import { EQUIPS, EQUIP_PARTS, emptyEquipped, equipBonus, equipOf } from '../shared/equip'
 import { STOCK } from '../shared/npc'
 import { INVENTORY_SLOTS, expToNext } from '../shared/constants'
-import { grantExp } from '../server/combatResolve'
+import { grantExp, resolvePlayerAction } from '../server/combatResolve'
+import { spawnAllMobs } from '../server/spawner'
+import { attackCdFor } from '../shared/classes'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -197,6 +199,39 @@ describe('装备与派生属性', () => {
     )
   })
 
+
+  it('**武器加的武力真的打到怪身上** —— 只改属性表而结算不带装备的话，'
+    + '面板数字涨了、伤害一点没变，装备等于没做', () => {
+    const room = new Room()
+    const p = newPlayer('p1', '甲', 'jianshi', room.map)
+    room.addPlayer(p, ctx('p1'))
+    spawnAllMobs(room)
+    const m = [...room.mobs.values()][0]
+    m.x = p.x + 20
+    m.y = p.y
+    p.targetId = m.id
+
+    const hp0 = m.hp
+    resolvePlayerAction(room, p, -1)
+    const bare = hp0 - m.hp
+
+    m.hp = m.maxHp
+    addItem(p, 'tiejian', 1)
+    handleEquip(room, 'p1', 0)
+    p.attackCd = 0
+    resolvePlayerAction(room, p, -1)
+    expect(m.maxHp - m.hp).toBeGreaterThan(bare)
+  })
+
+  it('**两端算出的攻速要一样** —— 服务端不带装备加成的话，'
+    + '客户端预测得更快，纠偏距离不再恒为 0', () => {
+    const { room, p } = setup()
+    addItem(p, 'yupei', 1)
+    p.level = 10
+    handleEquip(room, 'p1', 0)
+    const bonus = equipBonus(p.equipped)
+    expect(attackCdFor(p.cls, p.level, bonus)).toBeLessThan(attackCdFor(p.cls, p.level))
+  })
 
   it('武器加的武力真的进了伤害基数', () => {
     const { room, p } = setup()

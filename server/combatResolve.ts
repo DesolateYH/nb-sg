@@ -18,6 +18,7 @@ import {
 } from '../shared/status'
 import { bountyOf } from '../shared/bounty'
 import { PARTY_SHARE_RANGE, partyShare } from '../shared/party'
+import { duelDamage, duelOver } from '../shared/duel'
 import type {
   FieldState, MobState, MobType, PlayerState, ProjectileState,
 } from '../shared/types'
@@ -36,6 +37,41 @@ function applyAll(
 
 /** 判落点能不能放东西时给的半径。掉落物没有碰撞体，取那个 14px 方块的半宽 */
 const DROP_R = 7
+
+/**
+ * 施法者当前的切磋对手。**没在切磋时返回 null**，于是下面几段新增的循环体
+ * 一次都不会执行 —— 不在切磋中的战斗结算与从前逐位相同。
+ */
+function duelFoe(room: Room, p: PlayerState): PlayerState | null {
+  const d = room.duelOf(p.id)
+  if (!d) return null
+  const foe = room.players.get(d.foeId)
+  return foe && !foe.dead ? foe : null
+}
+
+/**
+ * 切磋里打对手一下。血最低到 DUEL_MIN_HP，到了就判结束。
+ * 不走 hurtPlayer：那条路会把人打到 0 血、触发死亡与复活。
+ */
+function hurtDuel(room: Room, target: PlayerState, amount: number): void {
+  const real = duelDamage(target.hp, amount)
+  if (real > 0) {
+    target.hp -= real
+    room.events.push({
+      type: 'damage', targetKind: 'player', targetId: target.id,
+      amount: real, x: target.x, y: target.y,
+    })
+  }
+  if (!duelOver(target.hp)) return
+  // 还原要在报「谁赢了」之前：endDuel 会把血改回去，
+  // 而提示文本里不该出现一个马上就要被覆盖的血量
+  const loser = target.nickname
+  for (const id of room.endDuel(target.id)) {
+    room.events.push({
+      type: 'notice', playerId: id, text: `切磋结束 —— ${loser} 认输`,
+    })
+  }
+}
 
 function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
   if (m.dead) return
@@ -190,17 +226,25 @@ function applyTargeted(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'targeted' }>,
 ): void {
   if (!p.targetId) return
+  // 锁定的可能是切磋对手。**只认对手本人**——锁定别的玩家什么都不该发生
+  const foe = duelFoe(room, p)
+  if (foe && p.targetId === foe.id) {
+    if (!inRange(p.x, p.y, PLAYER_R, foe.x, foe.y, PLAYER_R, spec.range)) return
+    applyAll(foe, spec.applies)
+    hurtDuel(room, foe, damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul))
+    return
+  }
   const m = room.mobs.get(p.targetId)
   if (!m || m.dead) return
   if (!inRange(p.x, p.y, PLAYER_R, m.x, m.y, MOB_R, spec.range)) return
   applyAll(m, spec.applies)
-  hurtMob(room, m, damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul), p.id)
+  hurtMob(room, m, damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul), p.id)
 }
 
 function applySelfAoe(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'self_aoe' }>,
 ): void {
-  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul)
+  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul)
   for (const m of room.mobs.values()) {
     if (m.dead) continue
     if (!circlesOverlap(p.x, p.y, spec.radius, m.x, m.y, MOB_R)) continue
@@ -216,6 +260,12 @@ function applySelfAoe(
     // 用 hitstop 而不是状态：这是物理表现，不该在怪头上闪一个「昏」字图标
     m.hitstop = Math.max(m.hitstop, KNOCKBACK_STUN_S)
     hurtMob(room, m, dmg, p.id)
+  }
+  // 切磋对手也吃这一下。**不给击退**：玩家没有 hitstop，
+  // 位移由 advance 从 path 推出来，硬改 vx/vy 下一子步就被覆盖掉
+  const foe = duelFoe(room, p)
+  if (foe && circlesOverlap(p.x, p.y, spec.radius, foe.x, foe.y, PLAYER_R)) {
+    hurtDuel(room, foe, dmg)
   }
 }
 
@@ -239,7 +289,7 @@ function spawnProjectile(
     vx: (dx / d) * spec.speed,
     vy: (dy / d) * spec.speed,
     radius: spec.radius,
-    damage: damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul),
+    damage: damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul),
     // 命中时挂什么，出膛时就定下来带走
     applies: spec.applies ? spec.applies.map((a) => ({ ...a })) : [],
     traveled: 0,
@@ -283,7 +333,11 @@ function applyGroundAoe(
 ): void {
   const { x: lx, y: ly } = clampToRange(room, p, spec.range, tx, ty)
 
-  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul)
+  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul)
+  const foe = duelFoe(room, p)
+  if (foe && circlesOverlap(lx, ly, spec.radius, foe.x, foe.y, PLAYER_R)) {
+    hurtDuel(room, foe, dmg)
+  }
   for (const m of room.mobs.values()) {
     if (m.dead) continue
     if (!circlesOverlap(lx, ly, spec.radius, m.x, m.y, MOB_R)) continue
@@ -321,7 +375,12 @@ function applyLineAoe(
     const dy = ty - p.y
     if (Math.hypot(dx, dy) > 0.001) facing = Math.atan2(dy, dx)
   }
-  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul)
+  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul)
+  const foe = duelFoe(room, p)
+  if (foe && inLine(p.x, p.y, facing, spec.range, spec.width, foe.x, foe.y, PLAYER_R)) {
+    applyAll(foe, spec.applies)
+    hurtDuel(room, foe, dmg)
+  }
   for (const m of room.mobs.values()) {
     if (m.dead) continue
     if (!inLine(p.x, p.y, facing, spec.range, spec.width, m.x, m.y, MOB_R)) continue
@@ -408,7 +467,7 @@ export function placeArrowField(
     x,
     y,
     radius: spec.radius,
-    damage: damageOf(powerFor(p.cls, p.level, spec.dmgType), spec.dmgMul),
+    damage: damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul),
     // 放下就先射一箭，不然玩家要等一个 interval 才看到反应
     cd: 0,
     cdMax: spec.interval,
@@ -578,6 +637,16 @@ export function stepProjectiles(room: Room): void {
       const targetPos = t && !t.dead ? { x: t.x, y: t.y } : null
       alive = stepProjectile(pr, SIM_DT, room.map, targetPos)
       if (!alive) break
+      // 弹丸也能打到切磋对手。**先判它**：不判的话游侠与仙术士的普攻
+      // （都是弹丸）在切磋里完全无效，那两个职业就没法切磋
+      const owner = room.players.get(pr.ownerId)
+      const foe = owner ? duelFoe(room, owner) : null
+      if (foe && circlesOverlap(pr.x, pr.y, pr.radius, foe.x, foe.y, PLAYER_R)) {
+        applyAll(foe, pr.applies)
+        hurtDuel(room, foe, pr.damage)
+        alive = false
+        break
+      }
       for (const m of room.mobs.values()) {
         if (m.dead) continue
         if (!circlesOverlap(pr.x, pr.y, pr.radius, m.x, m.y, MOB_R)) continue
@@ -588,6 +657,32 @@ export function stepProjectiles(room: Room): void {
       }
     }
     if (!alive) room.projectiles.delete(pr.id)
+  }
+}
+
+/**
+ * 每 tick 推进全部切磋：倒计时、清掉一方已经死了的场次。
+ *
+ * 超时自动收场是必须的：不收的话，一方挂着不打，另一方永远走不掉——
+ * 而切磋期间双方是能互相打的，等于被单方面扣住。
+ */
+export function tickDuels(room: Room): void {
+  for (const [id, d] of [...room.duels]) {
+    // endDuel 会把双方都删掉，配对里的另一半在这一轮已经不在表里了
+    if (!room.duels.has(id)) continue
+    const me = room.players.get(id)
+    const foe = room.players.get(d.foeId)
+    if (!me || !foe || me.dead || foe.dead) {
+      for (const x of room.endDuel(id)) {
+        room.events.push({ type: 'notice', playerId: x, text: '切磋结束' })
+      }
+      continue
+    }
+    d.remain -= TICK_DT
+    if (d.remain > 0) continue
+    for (const x of room.endDuel(id)) {
+      room.events.push({ type: 'notice', playerId: x, text: '切磋时间到，结束' })
+    }
   }
 }
 

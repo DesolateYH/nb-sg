@@ -50,6 +50,10 @@ export type ClientMsg =
   /** 接受收到的那封邀请 */
   | { t: 'partyAccept' }
   | { t: 'partyLeave' }
+  /** 向某人邀战（切磋） */
+  | { t: 'duelRequest'; id: string }
+  | { t: 'duelAccept' }
+  | { t: 'duelLeave' }
 
 // ---------- 服务器 → 客户端 ----------
 
@@ -105,6 +109,10 @@ export interface SelfNet {
   party: string[]
   /** 收到的那封组队邀请是谁发的，没有是 null */
   invitedBy: string | null
+  /** 正在和谁切磋，没有是 null */
+  duelFoe: string | null
+  /** 谁向我邀战，没有是 null */
+  duelInvitedBy: string | null
   /**
    * 锁定的普攻目标与移动落点。只发给本人——别人不需要知道我在追谁。
    * 重连时客户端靠 moveTarget 重算 path（path 本身是派生状态，不进协议）。
@@ -376,6 +384,14 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return { t: 'partyAccept' }
     case 'partyLeave':
       return { t: 'partyLeave' }
+    case 'duelRequest': {
+      if (typeof o.id !== 'string' || o.id.length === 0 || o.id.length > 64) return null
+      return { t: 'duelRequest', id: o.id }
+    }
+    case 'duelAccept':
+      return { t: 'duelAccept' }
+    case 'duelLeave':
+      return { t: 'duelLeave' }
     default:
       return null
   }
