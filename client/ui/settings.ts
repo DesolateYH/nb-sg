@@ -28,6 +28,17 @@ export const DEFAULT_SETTINGS: Settings = {
 }
 
 /**
+ * 全屏支持吗。
+ *
+ * **iPhone 上的 Safari 不支持**（iPad 支持），所以这一项要能藏起来——
+ * 摆一颗按下去什么都不发生的按钮比没有这颗按钮糟。
+ * 检测放在这里而不是散在 UI 里，是为了「支不支持」只有一处说法。
+ */
+export function fullscreenSupported(): boolean {
+  return typeof document !== 'undefined' && document.fullscreenEnabled === true
+}
+
+/**
  * ⚠ 这里**没有「画面缩放」**，试过之后拿掉的。
  *
  * `camera.setZoom()` 会把 scrollFactor 0 的对象一起缩放：zoom 1.5 时 HUD 面板、

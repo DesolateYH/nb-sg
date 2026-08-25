@@ -3,11 +3,15 @@ import { PANEL, minimapRect, overlaps } from '../client/ui/hudLayout'
 import {
   MIN_HIT, hitButton, stickVector, touchLayout, uiScaleOf, wantsTouchUi,
 } from '../client/ui/touchLayout'
+import { NO_INSETS } from '../client/ui/safeArea'
 
 const PORTRAIT = touchLayout(390, 844, 7)
 const LANDSCAPE = touchLayout(844, 390, 7)
 const TABLET = touchLayout(820, 1180, 7)
 const ALL = [PORTRAIT, LANDSCAPE, TABLET]
+
+/** iPhone 竖屏那一档：刘海 47、home 条 34 */
+const NOTCH = { top: 47, right: 0, bottom: 34, left: 0 }
 
 function box(b: { x: number; y: number; r: number }) {
   return { x: b.x - b.r, y: b.y - b.r, w: b.r * 2, h: b.r * 2 }
@@ -177,5 +181,48 @@ describe('wantsTouchUi', () => {
 
   it('?touch=0 不算强开 —— 只认那一个确切的值', () => {
     expect(wantsTouchUi({ ...desktop, search: '?touch=0' })).toBe(false)
+  })
+})
+
+describe('安全区避让', () => {
+  it('零安全区时与从前逐像素相同 —— 桌面端不能因为这一层而挪动一个像素', () => {
+    expect(touchLayout(390, 844, 7, NO_INSETS)).toEqual(PORTRAIT)
+  })
+
+  it('控件全部退到安全区里 —— 不退的话「攻」按钮压在 home 条上，'
+    + '按下去是系统手势而不是普攻', () => {
+    const l = touchLayout(390, 844, 7, NOTCH)
+    for (const b of l.buttons) {
+      expect(b.y + b.r, `${b.id} 压到底部安全区`).toBeLessThanOrEqual(844 - NOTCH.bottom)
+      expect(b.x + b.r).toBeLessThanOrEqual(390 - NOTCH.right)
+      expect(b.x - b.r).toBeGreaterThanOrEqual(NOTCH.left)
+      expect(b.y - b.r).toBeGreaterThanOrEqual(NOTCH.top)
+    }
+    expect(l.stick.y + l.stick.r).toBeLessThanOrEqual(844 - NOTCH.bottom)
+    expect(l.stick.x - l.stick.r).toBeGreaterThanOrEqual(NOTCH.left)
+  })
+
+  it('横屏刘海在左侧时摇杆跟着让开 —— 让不开的话摇杆有一半在黑边里', () => {
+    const land = { top: 0, right: 0, bottom: 21, left: 59 }
+    const l = touchLayout(844, 390, 7, land)
+    expect(l.stick.x - l.stick.r).toBeGreaterThanOrEqual(land.left)
+  })
+
+  it('避让之后按钮之间仍然不重叠', () => {
+    const l = touchLayout(390, 844, 7, NOTCH)
+    for (let i = 0; i < l.buttons.length; i++) {
+      for (let k = i + 1; k < l.buttons.length; k++) {
+        const a = l.buttons[i]
+        const b = l.buttons[k]
+        expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.id} 与 ${b.id}`)
+          .toBeGreaterThan(a.r + b.r)
+      }
+    }
+  })
+
+  it('命中框仍然不小于 44', () => {
+    for (const b of touchLayout(390, 844, 7, NOTCH).buttons) {
+      expect(b.r * 2).toBeGreaterThanOrEqual(MIN_HIT)
+    }
   })
 })

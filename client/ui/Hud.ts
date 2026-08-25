@@ -10,6 +10,7 @@ import {
   ATTACK, CAST, DEPTH_UI, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
   SKILL_BAR_BOTTOM, TITLE, WUZHU,
 } from './hudLayout'
+import { NO_INSETS, type Insets } from './safeArea'
 
 export interface HudView {
   hp: number
@@ -52,6 +53,15 @@ export class Hud {
   private readonly cls: ClassId
   private readonly nickname: string
   private readonly scene: Phaser.Scene
+
+  /**
+   * 安全区偏移。**画面里所有 HUD 元素整体平移这一段**——面板的几何是绝对
+   * 坐标画进 Graphics 的，所以给 Graphics 设个位置就等于整体平移；
+   * 文字则各自加上它。零偏移时与从前逐像素相同。
+   */
+  private off = { x: 0, y: 0 }
+  /** 技能栏居中要按安全区算，所以要记住四条边 */
+  private insets: Insets = NO_INSETS
 
   private title: Phaser.GameObjects.Text
   private level: Phaser.GameObjects.Text
@@ -110,6 +120,24 @@ export class Hud {
     // 顶沿一道高光：一块纯色的圆角矩形读作一个色块，有高光才读作一块面板
     g.fillStyle(mix(PANEL_EDGE, 0xffffff, 0.35), 0.25)
     g.fillRect(PANEL.x + 8, PANEL.y + 1, PANEL.w - 16, 1)
+  }
+
+  /**
+   * 安全区变了就整体挪一次。横竖屏切换会换掉四条边的值，所以每次
+   * RESIZE 都要重设。
+   */
+  layout(insets: Insets): void {
+    this.insets = insets
+    this.off = { x: insets.left, y: insets.top }
+    this.panel.setPosition(this.off.x, this.off.y)
+    this.hpBar.setPosition(this.off.x, this.off.y)
+    for (const [t, base] of [
+      [this.title, TITLE], [this.level, { x: LEVEL_RIGHT, y: TITLE.y }],
+      [this.hpText, HP_TEXT], [this.expText, EXP_TEXT],
+      [this.wuzhuText, WUZHU], [this.attackKey, ATTACK],
+    ] as const) {
+      t.setPosition(base.x + this.off.x, base.y + this.off.y)
+    }
   }
 
   /**
@@ -177,10 +205,15 @@ export class Hud {
     )
     this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#cfd4e0')
 
+    // 技能栏是**按传进去的宽度居中**的。要让它在安全区里居中，喂一个
+    // 「等效宽度」`2×left + safeW`：(等效宽度 − 总宽)/2 正好等于
+    // left + (safeW − 总宽)/2。比给 drawSkillBar 加一个 x 参数省事，
+    // 也不用动它内部每一处坐标
+    const safeW = this.scene.scale.width - this.insets.left - this.insets.right
     drawSkillBar(
       this.skillBar,
-      this.scene.scale.width,
-      this.scene.scale.height - SKILL_BAR_BOTTOM - SLOT_H,
+      this.insets.left * 2 + safeW,
+      this.scene.scale.height - this.insets.bottom - SKILL_BAR_BOTTOM - SLOT_H,
       skillBarSlots(this.cls, v.level, v.skillCds, v.castRemain, v.castSlot),
     )
   }

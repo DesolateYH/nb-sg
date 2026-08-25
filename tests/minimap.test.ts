@@ -29,6 +29,23 @@ describe('minimapRect', () => {
   })
 })
 
+describe('minimapRect 的安全区避让', () => {
+  it('零安全区时与从前逐像素相同', () => {
+    expect(minimapRect(1280, { top: 0, right: 0, bottom: 0, left: 0 }))
+      .toEqual(minimapRect(1280))
+  })
+
+  it('右上角有刘海时整块跟着让开 —— 不让的话小地图有一角在刘海底下', () => {
+    const r = minimapRect(1280, { top: 47, right: 30, bottom: 34, left: 0 })!
+    expect(r.x + r.w).toBe(1280 - 30 - MINIMAP_MARGIN)
+    expect(r.y).toBe(47 + MINIMAP_MARGIN)
+  })
+
+  it('安全区吃掉宽度之后放不下就不画', () => {
+    expect(minimapRect(560, { top: 0, right: 120, bottom: 0, left: 120 })).toBeNull()
+  })
+})
+
 describe('worldToMini', () => {
   const S = MINIMAP_SIZE
 

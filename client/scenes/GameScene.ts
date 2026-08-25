@@ -57,6 +57,8 @@ import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { TouchControls } from '../render/touchControls'
 import { NpcLayer } from '../render/npc'
 import { EdgeWatch, ZoneBanner, ZoneWatch, atMapEdge } from '../ui/zoneBanner'
+import { NO_INSETS, readInsets, type Insets } from '../ui/safeArea'
+import { fullscreenSupported } from '../ui/settings'
 import { DayWatch, PHASE_TEXT, dayTimeOf, skyOf } from '../render/sky'
 import { sfx } from '../audio/sfx'
 
@@ -152,6 +154,11 @@ export class GameScene extends Phaser.Scene {
   private lastStickAt = 0
   /** 已经切进触屏模式了吗。切换只做一次，不每帧动 DOM */
   private touchSeen = false
+  /**
+   * 安全区（刘海 / home 条 / 圆角）。**每次 RESIZE 重读**——横竖屏切换会把
+   * 四条边整个换位置。零安全区时全套 UI 与从前逐像素相同。
+   */
+  private insets: Insets = NO_INSETS
   /** 设备判定的结果。与「真的收到过触点」取或——插了触摸屏的桌面两条都算 */
   private touchWanted = false
   private conn!: Connection
@@ -292,6 +299,25 @@ export class GameScene extends Phaser.Scene {
       this.showMinimap = s.minimap
       this.shakeOn = s.shake
     })
+    // 全屏走 Phaser 的 scale 管理器。**只能在用户手势里发起**，
+    // 所以它挂在设置页那颗按钮的 click 上，而不是做成一个开局自动生效的设置
+    this.menu.onFullscreenToggle(() => {
+      if (this.scale.isFullscreen) this.scale.stopFullscreen()
+      else this.scale.startFullscreen()
+    })
+    for (const ev of [
+      Phaser.Scale.Events.ENTER_FULLSCREEN, Phaser.Scale.Events.LEAVE_FULLSCREEN,
+    ]) {
+      this.scale.on(ev, () => this.menu.setFullscreen(this.scale.isFullscreen))
+    }
+    // 有些环境（微信/QQ 的内置浏览器、部分 WebView）声称支持却会拒掉请求。
+    // 不接这条的话，玩家点了按钮什么都不发生，还以为是游戏卡了
+    this.scale.on(Phaser.Scale.Events.FULLSCREEN_UNSUPPORTED, () => {
+      this.notice('这个浏览器不让全屏 —— 控件已按刘海与底部横条避让')
+    })
+    this.scale.on(Phaser.Scale.Events.FULLSCREEN_FAILED, () => {
+      this.notice('全屏被浏览器拒绝了')
+    })
     // 小地图两层都活在**屏幕空间**：scrollFactor 0 才不会跟着摄像机跑掉。
     // 深度用 DEPTH_UI —— 低于它的话走到地图南边时竹子会画在小地图上
     this.miniBase = bakeMinimap(this, map, MINIMAP_SIZE)
@@ -351,8 +377,13 @@ export class GameScene extends Phaser.Scene {
     this.conn.open({ nickname: this.nickname, cls: this.cls, token })
 
     // 窗口尺寸变了要重排屏幕空间的 UI。HUD 与技能栏每帧按当前尺寸重画，
-    // 只有提示是「加进来时定好位置、之后不动」的，所以单独接一下
-    this.scale.on(Phaser.Scale.Events.RESIZE, () => this.layoutNotices())
+    // 只有提示是「加进来时定好位置、之后不动」的，所以单独接一下。
+    // 安全区也在这里重读：横竖屏切换、进出全屏都会走到这条
+    this.scale.on(Phaser.Scale.Events.RESIZE, () => {
+      this.refreshInsets()
+      this.layoutNotices()
+    })
+    this.refreshInsets()
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.keys.detach()
@@ -656,7 +687,7 @@ export class GameScene extends Phaser.Scene {
    * 都不用改，也就不可能把两端跑散。代价是撞墙时绕路而不是贴墙滑。
    */
   private handleTouch(time: number): void {
-    const l = this.touchUi.relayout()
+    const l = this.touchUi.relayout(this.insets)
     this.touch.setLayout(l)
     const on = this.touchWanted || this.touch.active
     this.touchUi.setVisible(on)
@@ -665,6 +696,12 @@ export class GameScene extends Phaser.Scene {
       // 桌面技能栏与触屏技能按钮都在屏幕底部，同时开着会叠在一起
       this.hud.setSkillBarVisible(!on)
       document.body.classList.toggle('touch', on)
+      // 手机上第一次切进触屏模式时说一句全屏在哪儿。**只说一次**——
+      // 「被浏览器地址栏挡住」是手机上最常见的第一印象，而全屏入口藏在
+      // 设置页里，不提一句没人找得到
+      if (on && fullscreenSupported() && !this.scale.isFullscreen) {
+        this.notice('被浏览器挡住的话：设置页里可以全屏')
+      }
     }
     if (!on) return
 
@@ -732,12 +769,18 @@ export class GameScene extends Phaser.Scene {
    */
   private get bottomUsed(): number | undefined {
     if (!this.touchSeen) return undefined
-    const l = this.touchUi.relayout()
+    const l = this.touchUi.relayout(this.insets)
     const top = Math.min(
       l.stick.y - l.stick.r,
       ...l.buttons.map((b) => b.y - b.r),
     )
     return this.scale.height - top
+  }
+
+  /** 重读安全区并把它交给各块 UI */
+  private refreshInsets(): void {
+    this.insets = readInsets(this.scale.width, this.scale.height)
+    this.hud.layout(this.insets)
   }
 
   /** 锁定最近的怪并普攻。触屏那颗「攻」按钮走这条 —— 手机上点准一只怪不容易 */
@@ -963,7 +1006,7 @@ export class GameScene extends Phaser.Scene {
    * 并重画上面那几个点。窗口窄到放不下时两层一起隐藏，见 minimapRect。
    */
   private renderMinimap(): void {
-    const rect = this.showMinimap ? minimapRect(this.scale.width) : null
+    const rect = this.showMinimap ? minimapRect(this.scale.width, this.insets) : null
     if (!rect) {
       this.miniBase.setVisible(false)
       this.miniBlips.setVisible(false).clear()
