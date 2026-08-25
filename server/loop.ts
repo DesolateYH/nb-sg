@@ -77,7 +77,12 @@ function applyInputs(room: Room): void {
       targetPos: null,
     }
     for (let i = 0; i < SUBSTEPS_PER_TICK; i++) {
-      const t = p.targetId ? room.mobs.get(p.targetId) : undefined
+      // 锁定的可能是怪，也可能是切磋对手。**两种都要解析**：只查怪的话，
+      // 切磋时锁定对方会被立刻清空，人根本走不过去
+      const foeId = room.duelOf(p.id)?.foeId
+      const t = p.targetId
+        ? (room.mobs.get(p.targetId) ?? (p.targetId === foeId ? room.players.get(p.targetId) : undefined))
+        : undefined
       if (p.targetId && (!t || t.dead)) p.targetId = null
       ctx.targetPos = t && !t.dead ? { x: t.x, y: t.y } : null
 
