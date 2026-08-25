@@ -53,6 +53,7 @@ import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { NpcLayer } from '../render/npc'
 import { EdgeWatch, ZoneBanner, ZoneWatch, atMapEdge } from '../ui/zoneBanner'
+import { sfx } from '../audio/sfx'
 
 interface SceneData {
   nickname: string
@@ -423,6 +424,8 @@ export class GameScene extends Phaser.Scene {
       popDamage(this, ev.x, ev.y, ev.amount, onMe ? '#ff6b6b' : '#ffe27a', heavy)
       playHitSpark(this, ev.x, ev.y, onMe ? 0xff6b6b : 0xfff0b0, heavy)
       this.flashTarget(ev.targetKind, ev.targetId)
+      // 挨打和打人是两个音。同一个音的话，混战里分不出「我在挨打」
+      sfx.play(onMe ? 'hurt' : 'hit')
       // 屏幕震动**只在自己被打时**触发。每次打中怪都震会立刻晕
       if (onMe) this.cameras.main.shake(heavy ? 150 : 90, heavy ? 0.006 : 0.003)
     }
@@ -431,6 +434,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (ev.type === 'death') {
       this.puffTarget(ev.kind, ev.id)
+      sfx.play('die')
     }
     if (ev.type === 'levelup') {
       // 画面表现给**每一个**升级的玩家，不只是自己：一屏里别人升级
@@ -439,6 +443,7 @@ export class GameScene extends Phaser.Scene {
         ? { x: this.recon.local.x, y: this.recon.local.y }
         : this.latestRemotes.find((e) => e.id === ev.playerId)
       if (at) playLevelUp(this, at.x, at.y)
+      if (ev.playerId === this.myId) sfx.play('levelup')
     }
     if (ev.type === 'levelup' && ev.playerId === this.myId) {
       this.notice(`升级！Lv.${ev.level}`)
@@ -451,6 +456,9 @@ export class GameScene extends Phaser.Scene {
     }
     if (ev.type === 'notice' && ev.playerId === this.myId) {
       this.notice(ev.text)
+      // 买卖成交给「叮」，其余提示一律是「不行」——提示这条通道上
+      // 只有这两类：要么成了，要么被拦下了
+      sfx.play(/买入|卖出/.test(ev.text) ? 'coin' : 'deny')
     }
   }
 
@@ -719,7 +727,10 @@ export class GameScene extends Phaser.Scene {
   private renderZone(delta: number): void {
     const p = this.recon.local
     const crossed = this.zoneWatch.step(ringAt(p.x, p.y), delta)
-    if (crossed) this.banner.show(crossed, this.time.now)
+    if (crossed) {
+      this.banner.show(crossed, this.time.now)
+      sfx.play('zone')
+    }
     this.banner.update(this.time.now, this.scale.width, this.scale.height)
 
     // 只在**还在往前走**的时候报。站在墙根发呆的人已经知道自己走不动了，
@@ -773,6 +784,7 @@ export class GameScene extends Phaser.Scene {
     // 挥击动作从这一刻起算。守卫条件必须和上面几个 return 一致，
     // 否则没打出去的招也会挥一下手
     this.myAnim.strike(this.time.now)
+    sfx.play('cast')
     playCastEffect(this, {
       cls: p.cls, slot, facing: p.facing,
       x: p.x + this.offsetX, y: p.y + this.offsetY,
@@ -1120,7 +1132,12 @@ export class GameScene extends Phaser.Scene {
       bestD = dist
       best = d
     }
-    if (best) this.conn.send({ t: 'pickup', dropId: best.id })
+    if (best) {
+      this.conn.send({ t: 'pickup', dropId: best.id })
+      // 不等服务端回执就响。捡东西是本地就能判到的动作，等半个 RTT
+      // 会让「按 C」和「叮」之间有一段空档，手感上读作没反应
+      sfx.play(best.itemId === 'wuzhu' ? 'coin' : 'pickup')
+    }
   }
 
   private renderDrops(): void {

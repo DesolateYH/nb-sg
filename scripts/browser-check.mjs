@@ -20,6 +20,10 @@ const chrome = spawn(CHROME, [
   `--user-data-dir=${profile}`,
   '--no-first-run',
   '--disable-gpu',
+  // 无头下没有真实点击手势，不给这个标志的话 AudioContext 永远是 suspended，
+  // 音效那一段就完全验不到。**只影响这个诊断脚本**，产品代码仍然靠
+  // 入场页那一次真实点击来 resume
+  '--autoplay-policy=no-user-gesture-required',
   '--window-size=1280,720',
   'about:blank',
 ], { stdio: 'ignore' })
@@ -122,6 +126,19 @@ console.log('错误提示文案:', JSON.stringify(await evaluate('document.getEl
 console.log('canvas 数量:', await evaluate('document.querySelectorAll("canvas").length'))
 console.log('canvas 尺寸:', await evaluate('(()=>{const c=document.querySelector("canvas");return c?c.width+"x"+c.height:"无 canvas"})()'))
 console.log('房间内玩家数:', h.room.players.size)
+
+console.log('--- 音效 ---')
+console.log(await evaluate(`
+  (async () => {
+    const s = window.__sfx;
+    if (!s) return '未挂载 window.__sfx';
+    s.resume();
+    // resume() 是异步的，同步读 state() 拿到的还是 suspended
+    await new Promise((r) => setTimeout(r, 400));
+    for (const id of ['hit','hurt','cast','die','levelup','pickup','coin','ui','deny','zone']) s.play(id);
+    return 'AudioContext=' + s.state() + '  音量=' + s.getVolume() + '  十个音全部 play() 未抛异常';
+  })()
+`))
 
 console.log('--- 控制台 ---')
 if (logs.length === 0) console.log('（无输出）')
