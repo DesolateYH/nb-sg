@@ -190,7 +190,7 @@ describe('技能：按槽位', () => {
   })
 
   it('等级够了就放得出来，并只让那一槽进 CD', () => {
-    const p = mkPlayer('jianshi', { level: 5 })
+    const p = mkPlayer('jianshi', { level: 5, targetId: 'm1' })
     expect(run(p, mkCtx(), { type: 'cast', slot: 2 }))
       .toEqual([{ type: 'skill', slot: 2, tx: undefined, ty: undefined }])
     expect(p.skillCds[2]).toBeCloseTo(CLASSES.jianshi.moves[2].cd, 6)
@@ -198,8 +198,14 @@ describe('技能：按槽位', () => {
     expect(p.skillCds[1]).toBe(0)
   })
 
+  it('targeted 技能没锁定目标时不出招、也不进 CD —— 不然结算端静默丢弃，CD 却白烧了', () => {
+    const p = mkPlayer('jianshi', { level: 25, targetId: null })
+    expect(run(p, mkCtx(), { type: 'cast', slot: 0 })).toEqual([])
+    expect(p.skillCds[0]).toBe(0)
+  })
+
   it('每招各自一个 CD，互不干扰', () => {
-    const p = mkPlayer('jianshi', { level: 25 })
+    const p = mkPlayer('jianshi', { level: 25, targetId: 'm1' })
     run(p, mkCtx(), { type: 'cast', slot: 0 })
     run(p, mkCtx(), { type: 'cast', slot: 1 })
     expect(p.skillCds[0]).toBeGreaterThan(0)
@@ -208,7 +214,7 @@ describe('技能：按槽位', () => {
   })
 
   it('CD 未走完再放同一槽无效', () => {
-    const p = mkPlayer('jianshi', { level: 25 })
+    const p = mkPlayer('jianshi', { level: 25, targetId: 'm1' })
     run(p, mkCtx(), { type: 'cast', slot: 0 })
     expect(run(p, mkCtx(), { type: 'cast', slot: 0 })).toEqual([])
   })

@@ -841,6 +841,12 @@ export class GameScene extends Phaser.Scene {
     if (p.skillCds[slot] > 0) return
     // 需要玩家指方向或指落点的招式先进指示器
     const k = move.spec.kind
+    // targeted 技能没锁定目标时模拟层会直接拒掉（见 shared/sim.ts）。
+    // 这里必须说一声，不然按了没反应，玩家只会觉得「技能是坏的」
+    if (k === 'targeted' && !p.targetId) {
+      this.notice(`${move.name} 要先锁定目标：点一下怪`)
+      return
+    }
     if (k === 'ground_aoe' || k === 'line_aoe' || k === 'arrow_field' || k === 'trap_field') {
       this.aimingSlot = slot
       return

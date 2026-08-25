@@ -77,6 +77,10 @@ function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
       if (!move) return []
       if (move.level > p.level) return []
       if (p.skillCds[cmd.slot] > 0) return []
+      // targeted 技能没锁定目标就不开打：结算端（applyTargeted）只能静默丢弃，
+      // 而 CD 在下一行就扣掉了 —— 玩家看到的就是「技能放不出来还进 CD」。
+      // targetId 是两端同步的状态，在这里拦不会破坏和解的确定性
+      if (move.spec.kind === 'targeted' && !p.targetId) return []
       p.skillCds[cmd.slot] = move.cd
       const landing = cmd.x !== undefined && cmd.y !== undefined
         ? { x: cmd.x, y: cmd.y }
