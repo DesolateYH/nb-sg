@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3'
 import { isClassId } from '../shared/classes'
 import { ITEMS } from '../shared/items'
+import { EQUIP_PARTS, emptyEquipped, equipOf, type Equipped } from '../shared/equip'
 import type { ClassId, InventorySlot, ItemId } from '../shared/types'
 
 export interface SavedProfile {
@@ -11,6 +12,7 @@ export interface SavedProfile {
   hp: number
   wuzhu: number
   inventory: InventorySlot[]
+  equipped: Equipped
 }
 
 interface Row {
@@ -21,6 +23,7 @@ interface Row {
   hp: number
   wuzhu: number
   inventory: string
+  equipped: string
 }
 
 /** 库里读出来的 JSON 也当外部输入校验：损坏就退化成空背包，不让坏数据进游戏 */
@@ -39,6 +42,33 @@ function parseInventory(raw: string): InventorySlot[] {
     if (typeof o.itemId !== 'string' || !(o.itemId in ITEMS)) continue
     if (!Number.isInteger(o.count) || (o.count as number) <= 0) continue
     out.push({ itemId: o.itemId as ItemId, count: o.count as number })
+  }
+  return out
+}
+
+/**
+ * 装备栏同样当外部输入校验：三个部位各自认一遍，认不出的当空着。
+ * 老存档里那一列根本不存在（读出来是 undefined），也走这条退化路径。
+ */
+function parseEquipped(raw: string | undefined): Equipped {
+  const out = emptyEquipped()
+  if (raw === undefined) return out
+  let v: unknown
+  try {
+    v = JSON.parse(raw)
+  } catch {
+    return out
+  }
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return out
+  const o = v as Record<string, unknown>
+  for (const part of EQUIP_PARTS) {
+    const id = o[part]
+    if (typeof id !== 'string' || !(id in ITEMS)) continue
+    // 还要确认它**确实是这个部位**的装备：存档被改成「护甲栏里插了把剑」时
+    // 属性照样会算，但人物页会显示成一件穿在身上的兵器
+    const def = equipOf(id as ItemId)
+    if (!def || def.part !== part) continue
+    out[part] = def.id
   }
   return out
 }
@@ -66,13 +96,21 @@ export class Store {
       );
     `)
 
+    // 装备栏是后加的一列。`CREATE TABLE IF NOT EXISTS` 对**已存在**的表
+    // 什么都不做，所以线上那份真实存档不会自己长出这一列 —— 必须显式补。
+    // 判一次再加：ALTER 重复执行会抛「duplicate column name」
+    const cols = this.db.prepare('PRAGMA table_info(players)').all() as { name: string }[]
+    if (!cols.some((c) => c.name === 'equipped')) {
+      this.db.exec(`ALTER TABLE players ADD COLUMN equipped TEXT NOT NULL DEFAULT '{}'`)
+    }
+
     // 全部走 prepared statement，不拼接 SQL
     this.selectStmt = this.db.prepare(
-      'SELECT nickname, class, level, exp, hp, wuzhu, inventory FROM players WHERE id = ?',
+      'SELECT nickname, class, level, exp, hp, wuzhu, inventory, equipped FROM players WHERE id = ?',
     )
     this.upsertStmt = this.db.prepare(`
-      INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, updated_at)
-      VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @updatedAt)
+      INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, equipped, updated_at)
+      VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @equipped, @updatedAt)
       ON CONFLICT(id) DO UPDATE SET
         nickname = excluded.nickname,
         class = excluded.class,
@@ -82,6 +120,7 @@ export class Store {
         has_skill = excluded.has_skill,
         wuzhu = excluded.wuzhu,
         inventory = excluded.inventory,
+        equipped = excluded.equipped,
         updated_at = excluded.updated_at
     `)
   }
@@ -98,6 +137,7 @@ export class Store {
       hp: row.hp,
       wuzhu: row.wuzhu,
       inventory: parseInventory(row.inventory),
+      equipped: parseEquipped(row.equipped),
     }
   }
 
@@ -115,6 +155,7 @@ export class Store {
       hasSkill: 0,
       wuzhu: p.wuzhu,
       inventory: JSON.stringify(p.inventory),
+      equipped: JSON.stringify(p.equipped),
       updatedAt: Date.now(),
     })
   }
@@ -126,6 +167,11 @@ export class Store {
   /** 仅供测试构造损坏数据 */
   rawSetInventoryForTest(token: string, raw: string): void {
     this.db.prepare('UPDATE players SET inventory = ? WHERE id = ?').run(raw, token)
+  }
+
+  /** 仅供测试构造损坏数据 */
+  rawSetEquippedForTest(token: string, raw: string): void {
+    this.db.prepare('UPDATE players SET equipped = ? WHERE id = ?').run(raw, token)
   }
 
   /** 仅供测试构造损坏数据 */

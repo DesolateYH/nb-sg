@@ -7,6 +7,7 @@ import { clonePlayer, stepPlayer, type StepCtx } from '../shared/sim'
 import { applyStatus } from '../shared/status'
 import type { Command, Input, PlayerState } from '../shared/types'
 import type { PlayerNet, SelfNet } from '../shared/protocol'
+import { emptyEquipped } from '../shared/equip'
 
 const MAP = BAJUN_EAST
 
@@ -17,6 +18,7 @@ function mkPlayer(): PlayerState {
     x: CENTER_X, y: CENTER_Y, vx: 0, vy: 0, facing: 0,
     hp: maxHpFor('jianshi', 1), maxHp: maxHpFor('jianshi', 1), level: 1, exp: 0, wuzhu: 0,
     inventory: [],
+  equipped: emptyEquipped(),
     moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
     attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',
@@ -48,6 +50,7 @@ function toSelf(p: PlayerState, over: Partial<SelfNet> = {}): SelfNet {
     exp: p.exp, expNext: 100, wuzhu: p.wuzhu,
     attackCd: p.attackCd, skillCds: [...p.skillCds], castRemain: p.castRemain,
     inventory: p.inventory,
+    equipped: { ...p.equipped },
     targetId: p.targetId,
     moveTarget: p.moveTarget ? { ...p.moveTarget } : null,
     ...over,

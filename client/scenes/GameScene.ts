@@ -571,6 +571,7 @@ export class GameScene extends Phaser.Scene {
       hp: net.hp, maxHp: net.maxHp,
       level: net.level, exp: self.exp, wuzhu: self.wuzhu,
       inventory: self.inventory,
+      equipped: { ...self.equipped },
       moveTarget,
       // path 是派生状态、不进协议：重连或首次进场时按服务端的落点重算
       path: moveTarget ? pathTo(BAJUN_EAST, net.x, net.y, moveTarget.x, moveTarget.y) : [],
@@ -839,6 +840,7 @@ export class GameScene extends Phaser.Scene {
         exp: this.lastSelf.exp, expNext: this.lastSelf.expNext,
         wuzhu: this.lastSelf.wuzhu,
         inventory: this.lastSelf.inventory,
+        equipped: p.equipped,
         // 本地那份：remain 每子步都在递减，所以菜单里的秒数是流畅的
         statuses: p.statuses,
         // 用本地预测位置判：菜单每帧重画，等快照的话走到摊前还要等半个 RTT

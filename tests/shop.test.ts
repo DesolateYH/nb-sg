@@ -47,9 +47,9 @@ describe('价目表', () => {
     }
   })
 
-  it('货郎卖的都是用得上的东西 —— 卖材料给玩家没有意义', () => {
+  it('货郎卖的都是用得上的东西 —— 消耗品或装备，卖材料给玩家没有意义', () => {
     for (const id of Object.keys(STOCK)) {
-      expect(ITEMS[id as keyof typeof ITEMS].kind).toBe('consumable')
+      expect(['consumable', 'equip']).toContain(ITEMS[id as keyof typeof ITEMS].kind)
     }
   })
 

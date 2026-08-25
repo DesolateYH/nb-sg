@@ -3,6 +3,10 @@ import { CLASSES, attackRangeOf, type MoveDef } from '../../shared/classes'
 import { INVENTORY_SLOTS } from '../../shared/constants'
 import { ITEMS, itemName } from '../../shared/items'
 import { BUYBACK, MERCHANT, STOCK } from '../../shared/npc'
+import {
+  EQUIP_PARTS, PART_NAME, equipBonus, equipOf, type Equipped,
+} from '../../shared/equip'
+import { sumAttrs } from '../../shared/attrs'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
 import { STATUSES } from '../../shared/status'
 import type { ClassId, InventorySlot } from '../../shared/types'
@@ -23,6 +27,8 @@ export interface MenuView {
   expNext: number
   wuzhu: number
   inventory: InventorySlot[]
+  /** 身上三个部位穿了什么。人物页与背包页都要用 */
+  equipped: Equipped
   /** 身上的状态（异常）。头顶的图标只有一个字，这里给全名与剩余秒数 */
   statuses: StatusNet[]
   /**
@@ -33,6 +39,11 @@ export interface MenuView {
 }
 
 const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop', 'sys']
+
+/** 属性字段名 → 中文。装备加成那一行要用 */
+const ATTR_NAME: Record<string, string> = {
+  wuli: '武力', zhili: '智力', tizhi: '体质', minjie: '敏捷',
+}
 
 /** 昵称是玩家可控的字符串，进 innerHTML 前必须转义。不依赖上游的 validNickname */
 function esc(s: string): string {
@@ -139,6 +150,16 @@ export class Menu {
           slot: Number(sell.dataset.sell),
           count: Number(sell.dataset.count),
         })
+        return
+      }
+      const wear = el.closest<HTMLButtonElement>('[data-equip]')
+      if (wear && !wear.disabled) {
+        this.send({ t: 'equip', slot: Number(wear.dataset.equip) })
+        return
+      }
+      const off = el.closest<HTMLButtonElement>('[data-unequip]')
+      if (off && !off.disabled) {
+        this.send({ t: 'unequip', part: off.dataset.unequip as never })
       }
     })
 
@@ -299,23 +320,49 @@ export class Menu {
 
   private renderChar(v: MenuView): string {
     const c = CLASSES[v.cls]
-    const a: Attrs = attrsOf(v.cls, v.level)
+    const gear = equipBonus(v.equipped)
+    const a: Attrs = sumAttrs(attrsOf(v.cls, v.level), gear)
     const main = mainAttrOf(v.cls)
     // 非主属性恒为 0：本职业没有那一路的招式，显示成「不吃这条」而不是一个摆设数字
     const wuliD = main === 'wuli' ? `物理伤害 ${a.wuli}` : '本职业无物理招式'
     const zhiliD = main === 'zhili' ? `法术伤害 ${a.zhili}` : '本职业无法术招式'
 
+    // 属性一律显示**含装备**的总值，括号里标出装备贡献了多少 ——
+    // 只显示基础值的话，玩家换了装备看不出面板哪里变了
+    const plus = (n: number): string => (n > 0 ? `（+${n}）` : '')
     return `<h3>${esc(c.name)} · ${esc(v.nickname)}　Lv.${v.level}</h3>`
       + `<p class="sub">生命 ${v.hp} / ${v.maxHp}　经验 ${v.exp} / ${v.expNext}　五铢 ${v.wuzhu}</p>`
-      + row('武力', a.wuli, wuliD, main !== 'wuli')
-      + row('智力', a.zhili, zhiliD, main !== 'zhili')
-      + row('体质', a.tizhi, `生命上限 ${maxHpOf(a)}`)
-      + row('敏捷', a.minjie, `攻速间隔 ${attackCdOf(a)}s`)
+      + row('武力', `${a.wuli}${plus(gear.wuli)}`, wuliD, main !== 'wuli')
+      + row('智力', `${a.zhili}${plus(gear.zhili)}`, zhiliD, main !== 'zhili')
+      + row('体质', `${a.tizhi}${plus(gear.tizhi)}`, `生命上限 ${maxHpOf(a)}`)
+      + row('敏捷', `${a.minjie}${plus(gear.minjie)}`, `攻速间隔 ${attackCdOf(a)}s`)
       + `<h3 style="margin-top:14px">当前状态</h3>`
       + renderStatuses(v.statuses)
+      + `<h3 style="margin-top:14px">装备</h3>`
+      + this.renderGear(v)
       + `<div class="note">移速 ${c.speed}　普攻射程 ${attackRangeOf(v.cls)}`
       + `　—— 这两项来自职业，不由属性驱动<br />`
       + `属性由系统按职业固定分配，不能加点（照官方《人物属性》页的规则）</div>`
+  }
+
+  /** 三个部位一行一个。空着的也列出来 —— 位置固定才看得出「还缺什么」 */
+  private renderGear(v: MenuView): string {
+    return EQUIP_PARTS.map((part) => {
+      const id = v.equipped[part]
+      if (id === null) {
+        return `<div class="row"><span class="k">${PART_NAME[part]}</span>`
+          + `<span class="v">—</span><span class="d off">空着</span></div>`
+      }
+      const def = equipOf(id)
+      const bonus = def
+        ? Object.entries(def.bonus).map(([k, n]) => `${ATTR_NAME[k] ?? k} +${n}`).join('　')
+        : ''
+      return `<div class="row"><span class="k">${PART_NAME[part]}</span>`
+        + `<span class="v">${esc(itemName(id))}</span>`
+        + `<span class="d">${bonus}`
+        + `<button type="button" class="mini" data-unequip="${part}">卸下</button>`
+        + `</span></div>`
+    }).join('')
   }
 
   private renderBag(v: MenuView): string {
@@ -326,6 +373,18 @@ export class Menu {
         cells.push(`<button type="button" disabled>${i + 1}. —</button>`)
         continue
       }
+      // 装备走 data-equip（穿上），消耗品走 data-slot（使用）。
+      // 两者都是「点这一格」，但发的是不同的消息，所以分成两个属性
+      const def = equipOf(s.itemId)
+      if (def) {
+        const locked = v.level < def.level
+        cells.push(
+          `<button type="button" data-equip="${i}"${locked ? ' disabled' : ''}>`
+          + `${i + 1}. ${esc(itemName(s.itemId))}`
+          + `${locked ? `（${def.level} 级）` : '　[穿]'}</button>`,
+        )
+        continue
+      }
       const usable = ITEMS[s.itemId].kind === 'consumable'
       cells.push(
         `<button type="button" data-slot="${i}"${usable ? '' : ' disabled'}>`
@@ -334,8 +393,8 @@ export class Menu {
     }
     return `<h3>背包</h3><p class="sub">五铢 ${v.wuzhu}（货币不占格子）</p>`
       + `<div class="slots">${cells.join('')}</div>`
-      + `<div class="note">点消耗品即使用（也可以按 D 直接喝金创药）。`
-      + `材料与非本职业秘籍只能放着。</div>`
+      + `<div class="note">点消耗品即使用（也可以按 D 直接喝金创药），点装备即穿上。`
+      + `材料与秘籍只能放着或卖给货郎。</div>`
   }
 
   private renderSkill(v: MenuView): string {

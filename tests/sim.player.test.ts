@@ -7,6 +7,7 @@ import {
 } from '../shared/constants'
 import { applyStatus } from '../shared/status'
 import type { ClassId, Command, PlayerState } from '../shared/types'
+import { emptyEquipped } from '../shared/equip'
 
 function mkPlayer(cls: ClassId = 'jianshi', over: Partial<PlayerState> = {}): PlayerState {
   const c = CLASSES[cls]
@@ -15,6 +16,7 @@ function mkPlayer(cls: ClassId = 'jianshi', over: Partial<PlayerState> = {}): Pl
     x: CENTER_X, y: CENTER_Y, vx: 0, vy: 0, facing: 0,
     hp: maxHpFor(cls, 1), maxHp: maxHpFor(cls, 1), level: 1, exp: 0, wuzhu: 0,
     inventory: [],
+  equipped: emptyEquipped(),
     moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
     attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',

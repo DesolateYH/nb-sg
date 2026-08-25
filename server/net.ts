@@ -7,6 +7,7 @@ import {
 import { CLASSES, maxHpFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
 import { BUYBACK, MERCHANT, STOCK, nearNpc } from '../shared/npc'
+import { PART_NAME, equipBonus, equipOf, type EquipPart } from '../shared/equip'
 import { parseClientMsg } from '../shared/protocol'
 import type { ServerMsg } from '../shared/protocol'
 import type { PlayerState } from '../shared/types'
@@ -167,6 +168,72 @@ export function handleShopSell(
   room.markDirty(p.id)
 }
 
+/**
+ * 换装之后重算派生值。
+ *
+ * **生命上限会变**，所以当前血量要跟着夹：脱掉布甲之后不夹的话，
+ * 面板上会出现 180/120 这种读数，血条也会画出格。
+ * 攻速与伤害基数不用在这儿存——它们每次用时从 (cls, level, 装备) 现算。
+ */
+function refreshDerived(p: PlayerState): void {
+  p.maxHp = maxHpFor(p.cls, p.level, equipBonus(p.equipped))
+  p.hp = Math.min(p.hp, p.maxHp)
+}
+
+export function handleEquip(room: Room, playerId: string, slot: number): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return
+  const s = p.inventory[slot]
+  if (!s) return
+
+  const def = equipOf(s.itemId)
+  if (!def) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `${itemName(s.itemId)}不是装备`,
+    })
+    return
+  }
+  if (p.level < def.level) {
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `${itemName(s.itemId)} 需要 ${def.level} 级`,
+    })
+    return
+  }
+
+  // **先把格子腾出来再放旧的回去。** 反过来的话背包满时 addItem 会失败，
+  // 而那一格其实马上就要空出来 —— 换装会在背包满时莫名其妙失败
+  const old = p.equipped[def.part]
+  if (!consumeSlot(p, slot, 1)) return
+  p.equipped[def.part] = def.id
+  if (old !== null) addItem(p, old, 1)
+  refreshDerived(p)
+  room.events.push({
+    type: 'notice', playerId: p.id,
+    text: `装备 ${itemName(def.id)}（${PART_NAME[def.part]}）`,
+  })
+  room.markDirty(p.id)
+}
+
+export function handleUnequip(room: Room, playerId: string, part: EquipPart): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return
+  const id = p.equipped[part]
+  if (id === null) return
+
+  // 放不回背包就不脱。脱下来的那件没地方放，直接丢掉等于把它吞了
+  if (!addItem(p, id, 1)) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '背包已满，脱不下来' })
+    return
+  }
+  p.equipped[part] = null
+  refreshDerived(p)
+  room.events.push({
+    type: 'notice', playerId: p.id, text: `卸下 ${itemName(id)}`,
+  })
+  room.markDirty(p.id)
+}
+
 export function attachConnection(room: Room, ws: WebSocket): void {
   let playerId: string | null = null
 
@@ -206,6 +273,10 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         p.hp = Math.min(saved.hp, p.maxHp)
         p.wuzhu = saved.wuzhu
         p.inventory = saved.inventory
+        p.equipped = saved.equipped
+        // maxHp 要在装备恢复**之后**再算一次：先算的话会少掉护甲那份体质，
+        // 存档里的 hp 会被夹到一个偏低的上限上
+        p.maxHp = maxHpFor(p.cls, saved.level, equipBonus(p.equipped))
         if (p.hp <= 0) p.hp = p.maxHp
       }
 
@@ -292,6 +363,12 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         break
       case 'shopSell':
         handleShopSell(room, playerId, msg.slot, msg.count)
+        break
+      case 'equip':
+        handleEquip(room, playerId, msg.slot)
+        break
+      case 'unequip':
+        handleUnequip(room, playerId, msg.part)
         break
     }
   })

@@ -1,4 +1,5 @@
 import type { StatusApply, StatusId, StatusInstance } from './status'
+import type { Equipped } from './equip'
 
 /**
  * 官方共 6 个基础职业：剑侍、豪杰、阴阳士、仙术士、游侠、唤灵
@@ -36,6 +37,15 @@ export type ItemId =
   | 'qingshedan'         // 青蛇胆
   | 'dongwupi'           // 动物皮
   | 'diaopi'             // 貂皮
+  // ── 装备。定义在 shared/equip.ts，数值 demo 自创 ──────────────────
+  | 'tiejian'            // 铁剑（兵器 · 武力）
+  | 'taomuzhang'         // 桃木杖（兵器 · 智力）
+  | 'jingtiedao'         // 精铁长刀（兵器 · 武力）
+  | 'xuanyuzhang'        // 玄玉杖（兵器 · 智力）
+  | 'bujia'              // 布甲（护甲）
+  | 'pijia'              // 皮甲（护甲）
+  | 'yupei'              // 玉佩（配饰）
+  | 'huyufu'             // 护玉符（配饰）
   | 'huichengfu'         // 回城符
   | 'mj_zhenyuanruti'    // 真元入体秘籍
   | 'mj_jiandangbahuang' // 剑荡八荒秘籍
@@ -109,6 +119,12 @@ export interface PlayerState {
   exp: number
   wuzhu: number
   inventory: InventorySlot[]
+  /**
+   * 身上三个部位穿了什么。**必须进协议**（SelfNet）——穿了什么是状态，
+   * 不是从 (cls, level) 能推出来的，而两端都要靠它算属性。
+   * 这是「属性不进协议」那条规矩唯一的例外，理由见 shared/equip.ts。
+   */
+  equipped: Equipped
   /** 右键点地的落点；路径走完置 null。重连后靠它重建 path */
   moveTarget: Waypoint | null
   /** 剩余路径点，[0] 是当前要走向的那个。派生状态，不进快照 */

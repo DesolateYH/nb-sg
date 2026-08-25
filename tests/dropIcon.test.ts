@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { ICON_COVERAGE, ICON_OF, isRareDrop, tintOf } from '../client/render/dropIcon'
+import {
+  ICON_COVERAGE, ICON_KINDS, ICON_OF, isRareDrop, tintOf,
+} from '../client/render/dropIcon'
 import { ITEMS } from '../shared/items'
 import { MOBS } from '../shared/mobs'
 import type { ItemId } from '../shared/types'
@@ -32,8 +34,9 @@ describe('ICON_OF', () => {
     }
   })
 
-  it('用了全部六种形 —— 少用一种就是白定义', () => {
-    expect(new Set(Object.values(ICON_OF)).size).toBe(6)
+  it('每一种形都真的有物品在用 —— 少用一种就是白定义。'
+    + '**数量从 DRAW 现算，不写死**：加一种形的时候这条不该跟着改一次', () => {
+    expect(new Set(Object.values(ICON_OF)).size).toBe(ICON_KINDS.length)
   })
 
   it('同一只怪掉的每一件都能分辨 —— 形状相同的必须颜色不同', () => {
@@ -75,6 +78,13 @@ describe('isRareDrop', () => {
   it('钱和药不发光 —— 天天见的东西不需要光，不然满地都在闪', () => {
     expect(isRareDrop('wuzhu')).toBe(false)
     expect(isRareDrop('jinchuangyao')).toBe(false)
+  })
+
+  it('装备不发光 —— 发光这一档的名额被六本秘籍占满了，'
+    + '而刀 / 甲 / 玉的形本来就和别的物件截然不同，不靠光也认得出', () => {
+    for (const id of ['tiejian', 'bujia', 'yupei'] as const) {
+      expect(isRareDrop(id)).toBe(false)
+    }
   })
 
   it('发光的是少数 —— 过半发光就等于都不发光', () => {

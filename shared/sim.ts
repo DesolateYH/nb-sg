@@ -249,6 +249,8 @@ export function clonePlayer(p: PlayerState): PlayerState {
   return {
     ...p,
     inventory: p.inventory.map((s) => ({ ...s })),
+    // equipped 是三个字段的普通对象，浅拷贝会让重放里的换装改到原件上
+    equipped: { ...p.equipped },
     // skillCds 同理要深拷贝：重放会就地递减它
     skillCds: [...p.skillCds],
     // statuses 同理：重放会 tick 它、可能 splice 掉到期项

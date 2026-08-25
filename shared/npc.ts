@@ -60,6 +60,17 @@ export const STOCK: Partial<Record<ItemId, number>> & {
 } = {
   jinchuangyao: 30,
   huichengfu: 60,
+  // 装备。定价的锚：一件 1 级兵器 120 五铢 ≈ 打五只竹叶青，
+  // 6 级那档翻到 460 ≈ 打二十只 —— 「攒钱买装备」与「多打两级」大致等价，
+  // 谁也不压倒谁。配饰最贵：敏捷是这套公式里收益最陡的一条
+  tiejian: 120,
+  taomuzhang: 120,
+  jingtiedao: 460,
+  xuanyuzhang: 460,
+  bujia: 100,
+  pijia: 420,
+  yupei: 260,
+  huyufu: 600,
 }
 
 /**
@@ -79,9 +90,18 @@ export const BUYBACK: Partial<Record<ItemId, number>> & {
   dongwupi: 15,
   qingshedan: 25,
   diaopi: 40,
-  // 消耗品按半价回收，玩家买错了不至于血本无归
+  // 消耗品与装备按四到五成回收，玩家买错了不至于血本无归。
+  // **每一条都必须低于 STOCK 里的同名价**，否则来回买卖就能印五铢
   jinchuangyao: 14,
   huichengfu: 28,
+  tiejian: 50,
+  taomuzhang: 50,
+  jingtiedao: 200,
+  xuanyuzhang: 200,
+  bujia: 42,
+  pijia: 180,
+  yupei: 110,
+  huyufu: 260,
   // 秘籍。招式改成按等级解锁之后它们不再解锁任何东西，
   // 但掉率只有 5%，价钱得配得上「难得掉一本」
   mj_zhenyuanruti: 90,
