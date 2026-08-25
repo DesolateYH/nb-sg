@@ -160,6 +160,7 @@ function mobNet(m: MobState): MobNet {
     // 弧度取三位小数：取整会把朝向抹成 8 个方向
     facing: Math.round(m.facing * 1000) / 1000,
     hp: m.hp, maxHp: m.maxHp,
+    elite: m.elite,
     anim: m.anim, dead: m.dead,
     statuses: m.statuses.map(statusNet),
   }

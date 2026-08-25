@@ -174,6 +174,11 @@ export interface MobState {
   /** 巡逻相位（弧度），绕 spawnX/spawnY 走定半径圆 */
   patrolPhase: number
   lastHitBy: string | null
+  /**
+   * 守关精英。**进协议**——客户端要据此画得大一圈、名字加前缀；
+   * 只靠 maxHp 反推的话，哪天普通怪调了血量就认错了。
+   */
+  elite: boolean
 }
 
 export interface DropState {
