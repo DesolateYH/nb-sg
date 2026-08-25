@@ -21,12 +21,16 @@ export interface NpcDef {
   id: string
   /** 名字。⚠ demo 自创，官方 NPC 名录未考据 */
   name: string
-  /** 头衔，画在名字上方一行 */
+  /** 头衔，画在名字上方一行。悬赏牌没有头衔，留空串 */
   title: string
   x: number
   y: number
   /** 朝向，弧度。屏幕右为 0 */
   facing: number
+  /** 画成什么。渲染层据此挑绘制函数，见 client/render/npc.ts */
+  kind: 'merchant' | 'board'
+  /** 走近时那句提示 */
+  hint: string
 }
 
 /** 站多近才能交易。比 PICKUP_RANGE(60) 宽一点：走到摊子前就该能开张 */
@@ -49,9 +53,31 @@ export const MERCHANT: NpcDef = {
   x: CENTER_X,
   y: CENTER_Y - 125,
   facing: Math.PI / 2,
+  kind: 'merchant',
+  hint: '按 E 交易',
 }
 
-export const NPCS: NpcDef[] = [MERCHANT]
+/**
+ * 悬赏木牌。摆在出生点**正西偏北**——货郎在正北，两个可交互的东西分在
+ * 不同方向，一出生朝哪边走都会先撞上一个。
+ *
+ * 挑位置同样踩过：第一版摆在西南 (−120, +105)，那儿压着村南那间屋
+ * （x 1090..1164, y 1300..1370）。中心村空地不多，坐标只能一处一处试，
+ * 「不在障碍里」这条因此写成了断言。
+ * 离出生点 161 px：大于 NPC_RANGE(90) 所以一复活不会自动开着悬赏页。
+ */
+export const BOARD: NpcDef = {
+  id: 'xuanshangpai',
+  name: '悬赏木牌',
+  title: '',
+  x: CENTER_X - 160,
+  y: CENTER_Y - 20,
+  facing: 0,
+  kind: 'board',
+  hint: '按 E 看悬赏',
+}
+
+export const NPCS: NpcDef[] = [MERCHANT, BOARD]
 
 /** 货郎卖给玩家的东西与单价。**只卖消耗品**——卖材料给玩家没有意义 */
 export const STOCK: Partial<Record<ItemId, number>> & {

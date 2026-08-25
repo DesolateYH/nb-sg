@@ -7,6 +7,8 @@ import {
   EQUIP_PARTS, PART_NAME, equipBonus, equipOf, type Equipped,
 } from '../../shared/equip'
 import { sumAttrs } from '../../shared/attrs'
+import { BOUNTIES, bountyDone, bountyOf, type BountyState } from '../../shared/bounty'
+import { MOBS } from '../../shared/mobs'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
 import { STATUSES } from '../../shared/status'
 import type { ClassId, InventorySlot } from '../../shared/types'
@@ -14,7 +16,7 @@ import type { Keys } from '../input/Keys'
 import { describeSpec } from './skillInfo'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
 
-export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'sys'
+export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'bounty' | 'sys'
 
 /** 菜单要显示的一切。全部取自已有状态，**没有一个字段是为菜单新加进协议的** */
 export interface MenuView {
@@ -29,6 +31,10 @@ export interface MenuView {
   inventory: InventorySlot[]
   /** 身上三个部位穿了什么。人物页与背包页都要用 */
   equipped: Equipped
+  /** 手上那张悬赏，没接是 null */
+  bounty: BountyState | null
+  /** 站在悬赏木牌前了吗。和 nearMerchant 同一个用法：只决定显示什么 */
+  nearBoard: boolean
   /** 身上的状态（异常）。头顶的图标只有一个字，这里给全名与剩余秒数 */
   statuses: StatusNet[]
   /**
@@ -38,7 +44,7 @@ export interface MenuView {
   nearMerchant: boolean
 }
 
-const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop', 'sys']
+const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop', 'bounty', 'sys']
 
 /** 属性字段名 → 中文。装备加成那一行要用 */
 const ATTR_NAME: Record<string, string> = {
@@ -160,6 +166,15 @@ export class Menu {
       const off = el.closest<HTMLButtonElement>('[data-unequip]')
       if (off && !off.disabled) {
         this.send({ t: 'unequip', part: off.dataset.unequip as never })
+        return
+      }
+      const take = el.closest<HTMLButtonElement>('[data-take]')
+      if (take && !take.disabled) {
+        this.send({ t: 'bountyTake', id: take.dataset.take as never })
+        return
+      }
+      if (el.closest<HTMLButtonElement>('[data-claim]')) {
+        this.send({ t: 'bountyClaim' })
       }
     })
 
@@ -241,8 +256,54 @@ export class Menu {
     this.body.innerHTML = this.tab === 'char' ? this.renderChar(v)
       : this.tab === 'bag' ? this.renderBag(v)
         : this.tab === 'shop' ? this.renderShop(v)
-          : this.tab === 'sys' ? this.renderSys()
-            : this.renderSkill(v)
+          : this.tab === 'bounty' ? this.renderBounty(v)
+            : this.tab === 'sys' ? this.renderSys()
+              : this.renderSkill(v)
+  }
+
+  /**
+   * 悬赏页。**手上有一张时只显示那一张**，不列全表——列出来的话玩家会去点
+   * 另一张，然后收到一句「已有一张」，那是白跑一趟的交互。
+   */
+  private renderBounty(v: MenuView): string {
+    const head = `<h3>悬赏木牌</h3>`
+
+    if (v.bounty) {
+      const def = bountyOf(v.bounty.id)
+      if (!def) return head + `<div class="note">这张悬赏已经撤了。</div>`
+      const done = bountyDone(v.bounty)
+      return head
+        + `<p class="sub">手上这一张：${esc(def.title)}</p>`
+        + row(
+          MOBS[def.mob].name,
+          `${v.bounty.killed} / ${def.need}`,
+          done ? '已打够，回木牌前交差' : `还差 ${def.need - v.bounty.killed} 只`,
+          !done,
+        )
+        + row('赏', `${def.wuzhu} 五铢`, `另加 ${def.exp} 经验`)
+        + `<div class="row"><span class="k"></span><span class="v"></span>`
+        + `<span class="d"><button type="button" class="mini" data-claim="1"`
+        + `${done && v.nearBoard ? '' : ' disabled'}>交差</button></span></div>`
+        + (v.nearBoard ? '' : `<div class="note">要回中心村的悬赏木牌前才能交差。</div>`)
+    }
+
+    const rows = Object.values(BOUNTIES).map((b) => {
+      const ok = v.level >= b.level && v.nearBoard
+      return `<div class="row"><span class="k">${esc(b.title)}</span>`
+        + `<span class="v">${b.wuzhu}</span>`
+        + `<span class="d">${MOBS[b.mob].name} ×${b.need}　${b.level} 级`
+        + `<button type="button" class="mini" data-take="${b.id}"${ok ? '' : ' disabled'}>`
+        + `接下</button></span></div>`
+    }).join('')
+
+    return head
+      + `<p class="sub">一次只能接一张。赏金另加经验，打完回木牌前交差</p>`
+      + rows
+      + (v.nearBoard
+        ? `<div class="note">悬赏是「顺手多拿一份」，不是唯一的收入 ——`
+          + `路上掉的东西照样归你。</div>`
+        : `<div class="note">要走到中心村的悬赏木牌前才能接。木牌在出生点正西，`
+          + `茅顶那块贴满告示的板子。</div>`)
   }
 
   /**

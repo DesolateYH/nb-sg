@@ -6,7 +6,7 @@ import {
 } from '../../shared/constants'
 import { itemName } from '../../shared/items'
 import { BAJUN_EAST, pathTo, ringAt, type MapDef } from '../../shared/map'
-import { MERCHANT, nearNpc } from '../../shared/npc'
+import { BOARD, MERCHANT, nearNpc } from '../../shared/npc'
 import { MOBS } from '../../shared/mobs'
 import type {
   DropNet, FieldNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
@@ -572,6 +572,7 @@ export class GameScene extends Phaser.Scene {
       level: net.level, exp: self.exp, wuzhu: self.wuzhu,
       inventory: self.inventory,
       equipped: { ...self.equipped },
+      bounty: self.bounty ? { ...self.bounty } : null,
       moveTarget,
       // path 是派生状态、不进协议：重连或首次进场时按服务端的落点重算
       path: moveTarget ? pathTo(BAJUN_EAST, net.x, net.y, moveTarget.x, moveTarget.y) : [],
@@ -757,7 +758,12 @@ export class GameScene extends Phaser.Scene {
 
     if (this.keys.consumePress(KEY.menu)) this.menu.toggle('char')
     if (this.keys.consumePress(KEY.bag)) this.menu.toggle('bag')
-    if (this.keys.consumePress(KEY.shop)) this.menu.toggle('shop')
+    // E 键按**站在谁面前**分流：木牌前开悬赏页，其余情况开商店页。
+    // 两个 NPC 共用一个键，因为它们的语义是同一个：「和面前这个东西打交道」
+    if (this.keys.consumePress(KEY.shop)) {
+      const p = this.recon.local
+      this.menu.toggle(nearNpc(BOARD, p.x, p.y) ? 'bounty' : 'shop')
+    }
     // 菜单开着时 Esc 收起它。下面那几个游戏按键在菜单开着时根本到不了这儿——
     // Keys 的 uiActive 闸把它们挡在 window 监听那一层了
     if (this.menu.isOpen && this.keys.consumePress(KEY.cancel)) this.menu.close()
@@ -846,6 +852,8 @@ export class GameScene extends Phaser.Scene {
         // 用本地预测位置判：菜单每帧重画，等快照的话走到摊前还要等半个 RTT
         // 按钮才亮。真正的闸在服务端
         nearMerchant: nearNpc(MERCHANT, p.x, p.y),
+        bounty: p.bounty,
+        nearBoard: nearNpc(BOARD, p.x, p.y),
       })
     }
   }

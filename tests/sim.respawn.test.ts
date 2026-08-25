@@ -23,6 +23,7 @@ function mkDead(): PlayerState {
     hp: 0, maxHp: maxHpFor('jianshi', 1), level: 1, exp: 40, wuzhu: 300,
     inventory: [{ itemId: 'jinchuangyao', count: 2 }],
     equipped: emptyEquipped(),
+  bounty: null,
     moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
     attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: PLAYER_RESPAWN_S, dead: true, anim: 'dead',
