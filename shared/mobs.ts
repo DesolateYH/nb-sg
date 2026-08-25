@@ -94,6 +94,23 @@ export const MOBS: Record<MobType, MobConfig> = {
   },
 }
 
+/**
+ * 守关精英**额外**滚的一张表，普通怪不滚。
+ *
+ * 装备本来只有货郎那一条来路（掉落表里一件都没有），于是「打怪」和「变强」
+ * 之间仍然只连着经验条与钱。给精英一条掉装备的路，「往边上走」就多一个理由，
+ * 也让地上第一次会出现刀 / 甲 / 玉三种图标。
+ *
+ * 只出 1~3 级那四件：6 级那档留给货郎，不然攒钱买装备这条路会被掉落顶掉。
+ * 期望约 0.44 件/次，配合精英本身十秒的重生间隔，不至于几分钟就穿满。
+ */
+export const ELITE_DROPS: DropEntry[] = [
+  { itemId: 'tiejian', chance: 0.12 },
+  { itemId: 'taomuzhang', chance: 0.12 },
+  { itemId: 'bujia', chance: 0.12 },
+  { itemId: 'yupei', chance: 0.08 },
+]
+
 export interface SpawnPoint {
   id: string
   type: MobType

@@ -18,6 +18,19 @@ export interface Attrs {
   minjie: number
 }
 
+/** 四条全零。装备加成的累加起点，也是「什么都没穿」的返回值 */
+export const ZERO_ATTRS: Attrs = { wuli: 0, zhili: 0, tizhi: 0, minjie: 0 }
+
+/** 逐条相加。等级属性 + 装备加成走这一条，两处相加的写法不重复 */
+export function sumAttrs(a: Attrs, b: Attrs): Attrs {
+  return {
+    wuli: a.wuli + b.wuli,
+    zhili: a.zhili + b.zhili,
+    tizhi: a.tizhi + b.tizhi,
+    minjie: a.minjie + b.minjie,
+  }
+}
+
 /** 伤害类型。**招式自己带，不是职业带** —— 见 AttackSpec.dmgType */
 export type DmgType = 'phys' | 'magic'
 
@@ -31,15 +44,24 @@ const HP_BASE = 40
 const HP_PER_TIZHI = 5
 const CD_BASE_CENTI = 75
 const CD_PER_MINJIE_CENTI = 5
+/**
+ * 攻速间隔的下限（厘秒）。
+ *
+ * 原公式 `(75 − 敏捷×5)/100` 没有下界：敏捷 15 就是 0，再高是负数。
+ * 装备之前敏捷最高是豪杰的 3、剑侍的 8，**永远够不着 15**，所以没人踩到。
+ * 配饰能加敏捷之后这条路就通了，而 attackCd 归零意味着普攻每个子步都能出手
+ * —— 一秒 60 下。12 厘秒 ≈ 每秒 8 下，比最快的职业还快一倍，够用了。
+ */
+const CD_MIN_CENTI = 12
 
 /** 生命上限 = 40 + 体质 × 5 */
 export function maxHpOf(a: Attrs): number {
   return HP_BASE + a.tizhi * HP_PER_TIZHI
 }
 
-/** 攻速间隔（秒）= (75 − 敏捷 × 5) / 100 */
+/** 攻速间隔（秒）= (75 − 敏捷 × 5) / 100，不低于 CD_MIN_CENTI */
 export function attackCdOf(a: Attrs): number {
-  return (CD_BASE_CENTI - a.minjie * CD_PER_MINJIE_CENTI) / 100
+  return Math.max(CD_MIN_CENTI, CD_BASE_CENTI - a.minjie * CD_PER_MINJIE_CENTI) / 100
 }
 
 /** 一次出招的伤害基数：物理招式吃武力，法术招式吃智力 */

@@ -23,13 +23,14 @@ import { softShadow } from './shadow'
 
 /** 图标的分类。决定形状 */
 export type IconKind = 'coin' | 'gourd' | 'pill' | 'hide' | 'charm' | 'scroll'
+  | 'blade' | 'armor' | 'trinket'
 
 /**
  * itemId → 形状。
  *
- * 用一张显式表而不是按 ITEMS[id].kind 分：kind 只有三档
- * （currency / consumable / material），而材料里既有兽皮又有丹丸又有符，
- * 按 kind 分的话它们仍然长得一样。
+ * 用一张显式表而不是按 ITEMS[id].kind 分：kind 只有四档
+ * （currency / consumable / material / equip），而材料里既有兽皮又有丹丸
+ * 又有符、装备里既有刀又有甲，按 kind 分的话它们仍然长得一样。
  */
 export const ICON_OF: Record<ItemId, IconKind> = {
   wuzhu: 'coin',
@@ -39,6 +40,14 @@ export const ICON_OF: Record<ItemId, IconKind> = {
   dongwupi: 'hide',
   diaopi: 'hide',
   huichengfu: 'charm',
+  tiejian: 'blade',
+  taomuzhang: 'blade',
+  jingtiedao: 'blade',
+  xuanyuzhang: 'blade',
+  bujia: 'armor',
+  pijia: 'armor',
+  yupei: 'trinket',
+  huyufu: 'trinket',
   mj_zhenyuanruti: 'scroll',
   mj_jiandangbahuang: 'scroll',
   mj_bawangfu: 'scroll',
@@ -68,6 +77,16 @@ const TINT_OF: Partial<Record<ItemId, number>> = {
   mj_kuangyanyong: 0xe8734a,
   mj_lingmaijieluo: 0xb69ae0,
   mj_jianzhen: 0x9fd06a,
+  // 装备：同形的几件靠色号分开，与秘籍那一组同一个理由。
+  // 四把兵器共用刀形、两件甲共用甲形、两件配饰共用玉形，每件都要有自己的色
+  tiejian: 0xb9c0cc,        // 铁剑：素钢
+  jingtiedao: 0xdfe6f2,     // 精铁长刀：更亮的钢，一眼看得出是更好的那把
+  taomuzhang: 0x8a6a45,     // 桃木杖：木色
+  xuanyuzhang: 0x6f5f8a,    // 玄玉杖：玄紫
+  bujia: 0x8a7f66,          // 布甲：麻本色
+  pijia: 0xa07048,          // 皮甲：皮褐
+  yupei: 0x7fc8a0,          // 玉佩：青玉
+  huyufu: 0xd8c47a,         // 护玉符：黄玉
 }
 
 /** 一件物品该用的主色。形状默认色由调用方传入 */
@@ -84,6 +103,10 @@ export function tintOf(itemId: ItemId, fallback: number): number {
 const GLOW: Partial<Record<IconKind, number>> = {
   scroll: 0xffd479,
   charm: 0x9ad8ff,
+  // **装备不发光**，虽然它们不可堆叠也更贵。理由是发光这一档的名额已经被
+  // 六本秘籍占满了：再给八件装备加光，地上过半的东西都在闪，等于都不闪。
+  // 而装备的形（刀 / 甲 / 玉）本来就和别的物件截然不同，不靠光也认得出；
+  // 六本秘籍是同一个卷轴形，只能靠光和色号分。
 }
 
 const GOLD = 0xd8b24a
@@ -92,6 +115,8 @@ const CLAY = 0xb08556
 const HIDE = 0x9a7448
 const PAPER = 0xefe3c4
 const CINNABAR = 0xb8382c
+const STEEL = 0xb9c0cc
+const CLOTH = 0x8a7f66
 
 /** 一串五铢：三枚方孔圆钱错开叠着 */
 function coin(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
@@ -187,17 +212,78 @@ function scroll(g: Phaser.GameObjects.Graphics, x: number, y: number, tint = CIN
   g.fillRect(x - 1.4, y0 - 4.5, 2.8, 9)
 }
 
+/** 兵器：一把竖着的剑。护手那一横是它区别于「一根棍」的全部信息 */
+function blade(g: Phaser.GameObjects.Graphics, x: number, y: number, tint = STEEL): void {
+  const top = y - 20
+  // 剑身：左半亮、右半暗，一片薄钢才立得起来
+  g.fillStyle(shade(tint, 0.7), 1)
+  g.fillPoints([
+    { x: x - 3, y: top + 4 }, { x: x + 3, y: top + 4 }, { x: x + 2.5, y: y - 7 }, { x: x - 2.5, y: y - 7 },
+  ], true)
+  g.fillStyle(tint, 1)
+  g.fillPoints([
+    { x: x - 3, y: top + 4 }, { x: x, y: top + 4 }, { x: x - 0.5, y: y - 7 }, { x: x - 2.5, y: y - 7 },
+  ], true)
+  // 剑尖
+  g.fillStyle(litColor(tint, -1, -1, 0.3), 1)
+  g.fillPoints([{ x: x - 3, y: top + 4 }, { x: x, y: top - 1 }, { x: x + 3, y: top + 4 }], true)
+  // 护手 + 柄 + 首
+  g.fillStyle(0x6a4a28, 1)
+  g.fillRect(x - 6, y - 8, 12, 2.5)
+  g.fillRect(x - 1.8, y - 6, 3.6, 6)
+  g.fillStyle(GOLD, 0.9)
+  g.fillEllipse(x, y, 6, 4, 10)
+}
+
+/** 护甲：一件短身札甲。肩线与下摆的两道横带是「甲」而不是「布」的线索 */
+function armor(g: Phaser.GameObjects.Graphics, x: number, y: number, tint = CLOTH): void {
+  const top = y - 17
+  g.fillStyle(shade(tint, 0.72), 1)
+  g.fillPoints([
+    { x: x - 9, y: top + 4 }, { x: x - 6, y: top }, { x: x + 6, y: top }, { x: x + 9, y: top + 4 },
+    { x: x + 7, y: y }, { x: x - 7, y: y },
+  ], true)
+  g.fillStyle(tint, 1)
+  g.fillPoints([
+    { x: x - 9, y: top + 4 }, { x: x - 6, y: top }, { x: x, y: top }, { x: x, y: y }, { x: x - 7, y: y },
+  ], true)
+  // 札叶：三道横带
+  g.fillStyle(shade(tint, 0.55), 0.85)
+  for (let i = 0; i < 3; i++) g.fillRect(x - 8 + i * 0.6, top + 6 + i * 3.6, 16 - i * 1.2, 1.4)
+  // 领口
+  g.fillStyle(shade(tint, 0.4), 1)
+  g.fillEllipse(x, top + 2, 7, 4, 10)
+}
+
+/** 配饰：一枚系着穗子的玉佩 */
+function trinket(g: Phaser.GameObjects.Graphics, x: number, y: number, tint = JADE): void {
+  const cy = y - 11
+  g.lineStyle(1.2, CINNABAR, 0.9)
+  g.lineBetween(x, cy - 9, x, cy - 4)
+  g.fillStyle(shade(tint, 0.7), 1)
+  g.fillEllipse(x, cy, 13, 13, 14)
+  g.fillStyle(tint, 1)
+  g.fillEllipse(x - 1, cy - 1, 11, 11, 14)
+  // 中孔。玉璧的孔是它唯一的辨识特征
+  g.fillStyle(0x2a2f34, 0.85)
+  g.fillEllipse(x, cy, 4, 4, 10)
+  // 穗子
+  g.lineStyle(1.2, CINNABAR, 0.85)
+  for (let i = -1; i <= 1; i++) g.lineBetween(x + i * 2, cy + 6, x + i * 2.4, y)
+}
+
 type ShapeFn = (
   g: Phaser.GameObjects.Graphics, x: number, y: number, tint?: number,
 ) => void
 
 const DRAW: Record<IconKind, ShapeFn> = {
-  coin, gourd, pill, hide, charm, scroll,
+  coin, gourd, pill, hide, charm, scroll, blade, armor, trinket,
 }
 
 /** 每种形的默认色。TINT_OF 里没列的物品用它 */
 const DEFAULT_TINT: Record<IconKind, number> = {
   coin: GOLD, gourd: CLAY, pill: JADE, hide: HIDE, charm: PAPER, scroll: CINNABAR,
+  blade: STEEL, armor: CLOTH, trinket: JADE,
 }
 
 /**
@@ -229,3 +315,6 @@ export function isRareDrop(itemId: ItemId): boolean {
 
 /** ICON_OF 必须覆盖 ITEMS 的每一项，运行时兜底靠上面的 ?? 'pill' */
 export const ICON_COVERAGE = Object.keys(ITEMS).length
+
+/** 一共定义了几种形。单测据此断言「每一种都真的有物品在用」，不写死数字 */
+export const ICON_KINDS = Object.keys(DRAW) as IconKind[]

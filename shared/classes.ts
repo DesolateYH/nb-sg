@@ -1,4 +1,6 @@
-import { attackCdOf, attrsOf, maxHpOf, powerOf, type DmgType } from './attrs'
+import {
+  attackCdOf, attrsOf, maxHpOf, powerOf, sumAttrs, type Attrs, type DmgType,
+} from './attrs'
 import { scaleOfficial, type StatusApply } from './status'
 import type { ClassId, ProjKind } from './types'
 
@@ -370,7 +372,8 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         official: { level: 25, range: null } },
     ],
   },
-}
+}
+
 /**
  * 职业配置。**招式全在 MOVES 里**，这里只留下不属于任何单招的三个东西：
  * 名字、移速、渲染主色。
@@ -460,19 +463,29 @@ export function damageOf(atk: number, dmgMul: number): number {
  * 都写两层。**属性不进协议**，两端都靠这三个函数从 level 现算。
  */
 
-/** 该职业该等级的生命上限 */
-export function maxHpFor(cls: ClassId, level: number): number {
-  return maxHpOf(attrsOf(cls, level))
+/**
+ * 等级属性 + 装备加成。装备之前这三个函数只吃 (cls, level)，属性因此完全
+ * 不用进协议；装备打破了那一条，所以多一个可选的加成参数。
+ * **默认不给就是零加成**，老调用点一个字都不用改。
+ */
+function attrsWith(cls: ClassId, level: number, bonus?: Attrs): Attrs {
+  const base = attrsOf(cls, level)
+  return bonus ? sumAttrs(base, bonus) : base
 }
 
-/** 该职业该等级的攻速间隔（秒）。stepPlayer 的 ctx.attackCd 用它 */
-export function attackCdFor(cls: ClassId, level: number): number {
-  return attackCdOf(attrsOf(cls, level))
+/** 该职业该等级（含装备）的生命上限 */
+export function maxHpFor(cls: ClassId, level: number, bonus?: Attrs): number {
+  return maxHpOf(attrsWith(cls, level, bonus))
 }
 
-/** 该职业该等级的物理或法术伤害基数 */
-export function powerFor(cls: ClassId, level: number, t: DmgType): number {
-  return powerOf(attrsOf(cls, level), t)
+/** 该职业该等级（含装备）的攻速间隔（秒）。stepPlayer 的 ctx.attackCd 用它 */
+export function attackCdFor(cls: ClassId, level: number, bonus?: Attrs): number {
+  return attackCdOf(attrsWith(cls, level, bonus))
+}
+
+/** 该职业该等级（含装备）的物理或法术伤害基数 */
+export function powerFor(cls: ClassId, level: number, t: DmgType, bonus?: Attrs): number {
+  return powerOf(attrsWith(cls, level, bonus), t)
 }
 
 /** 该槽位招式的蓄气时间。越界或没这一招返回 0 */

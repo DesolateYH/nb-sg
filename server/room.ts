@@ -1,4 +1,5 @@
 import { CLASSES, maxHpFor } from '../shared/classes'
+import { emptyEquipped } from '../shared/equip'
 import { BAJUN_EAST, type MapDef } from '../shared/map'
 import { ROOM_CAPACITY } from '../shared/constants'
 import type { GameEvent, ServerMsg } from '../shared/protocol'
@@ -44,6 +45,7 @@ export function newPlayer(
     exp: 0,
     wuzhu: 0,
     inventory: [],
+    equipped: emptyEquipped(),
     moveTarget: null,
     path: [],
     targetId: null,
@@ -129,6 +131,7 @@ export class Room {
       this.store.save(c.token, {
         nickname: p.nickname, cls: p.cls, level: p.level, exp: p.exp,
         hp: p.hp, wuzhu: p.wuzhu, inventory: p.inventory,
+        equipped: p.equipped,
       })
     } catch (err) {
       // 写盘失败不中断游戏，内存状态保留，下个周期重试

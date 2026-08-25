@@ -1,6 +1,7 @@
 import { CHAT_MAX_LEN, INVENTORY_SLOTS, MAX_SKILL_SLOTS, NICKNAME_MAX } from './constants'
 import { isClassId } from './classes'
 import { STOCK, isStockItem } from './npc'
+import { isEquipPart, type EquipPart, type Equipped } from './equip'
 import type { StatusId } from './status'
 import type {
   AnimName, ClassId, Command, Facing, Input, InventorySlot, ItemId, MobType,
@@ -35,6 +36,10 @@ export type ClientMsg =
   | { t: 'shopBuy'; itemId: keyof typeof STOCK; count: number }
   /** 把背包第 slot 格卖给货郎 */
   | { t: 'shopSell'; slot: number; count: number }
+  /** 穿上背包第 slot 格那件装备 */
+  | { t: 'equip'; slot: number }
+  /** 脱下某个部位 */
+  | { t: 'unequip'; part: EquipPart }
 
 // ---------- 服务器 → 客户端 ----------
 
@@ -74,6 +79,12 @@ export interface SelfNet {
   skillCds: number[]
   castRemain: number
   inventory: InventorySlot[]
+  /**
+   * 身上三个部位穿了什么。**必须发**——属性由 (cls, level) + 装备算出来，
+   * 少了它客户端预测的攻速与伤害基数会和服务端不一样。
+   * 这是「属性不进协议」那条唯一的例外，理由见 shared/equip.ts。
+   */
+  equipped: Equipped
   /**
    * 锁定的普攻目标与移动落点。只发给本人——别人不需要知道我在追谁。
    * 重连时客户端靠 moveTarget 重算 path（path 本身是派生状态，不进协议）。
@@ -319,6 +330,17 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       const count = shopCount(o.count)
       if (count === null) return null
       return { t: 'shopSell', slot, count }
+    }
+    case 'equip': {
+      if (!Number.isInteger(o.slot)) return null
+      const slot = o.slot as number
+      if (slot < 0 || slot >= INVENTORY_SLOTS) return null
+      return { t: 'equip', slot }
+    }
+    case 'unequip': {
+      // part 是不受信任的字符串，收窄到三个部位名之一
+      if (!isEquipPart(o.part)) return null
+      return { t: 'unequip', part: o.part }
     }
     default:
       return null

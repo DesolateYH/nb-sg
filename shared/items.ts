@@ -1,7 +1,7 @@
 import { JINCHUANGYAO_HEAL } from './constants'
 import type { ItemId } from './types'
 
-export type ItemKind = 'currency' | 'consumable' | 'material'
+export type ItemKind = 'currency' | 'consumable' | 'material' | 'equip'
 
 /**
  * 用掉一个道具会发生什么。
@@ -44,6 +44,17 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'huichengfu', name: '回城符', kind: 'consumable', stackable: true,
     use: { kind: 'recall' },
   },
+  // ── 装备。属性与部位在 shared/equip.ts，这里只登记名字与种类。
+  // 一律不可堆叠：两把一模一样的剑叠在一格里，穿哪一把说不清 ──────
+  tiejian: { id: 'tiejian', name: '铁剑', kind: 'equip', stackable: false },
+  taomuzhang: { id: 'taomuzhang', name: '桃木杖', kind: 'equip', stackable: false },
+  jingtiedao: { id: 'jingtiedao', name: '精铁长刀', kind: 'equip', stackable: false },
+  xuanyuzhang: { id: 'xuanyuzhang', name: '玄玉杖', kind: 'equip', stackable: false },
+  bujia: { id: 'bujia', name: '布甲', kind: 'equip', stackable: false },
+  pijia: { id: 'pijia', name: '皮甲', kind: 'equip', stackable: false },
+  yupei: { id: 'yupei', name: '玉佩', kind: 'equip', stackable: false },
+  huyufu: { id: 'huyufu', name: '护玉符', kind: 'equip', stackable: false },
+
   // 秘籍在第 2 轮降级成普通材料：招式改成按等级解锁，秘籍不再解锁任何东西。
   // 掉落表里保留，第 4 轮的 NPC 商店会收它们。老玩家背包里已有的秘籍
   // 因此变成杂物，但不会报错

@@ -1,0 +1,91 @@
+import { ZERO_ATTRS, type Attrs } from './attrs'
+import type { ItemId } from './types'
+
+/**
+ * 装备。
+ *
+ * 到这一轮为止，一个角色的强度**完全由等级决定**——`attrsOf(cls, level)` 是
+ * 纯函数，两端各算各的，连协议都不用过。这很省事，但代价是「打怪」与「变强」
+ * 之间只剩一条通道：经验条。五铢有了货郎之后能花，可花出去只换回一瓶药。
+ *
+ * 装备是第二条通道。它必然要打破「属性不进协议」那条：穿了什么是**状态**，
+ * 不是从 (cls, level) 能推出来的。所以 `equipped` 进 SelfNet，两端都用
+ * `attrsOf(cls, level) + equipBonus(equipped)` 现算——推导规则仍然只有一处。
+ *
+ * ⚠ 数值是 demo 自创。官方考据文档里没有装备表（§5 只列了怪物数值与 NPC
+ * 两条缺口），名字取自汉末常见的兵甲。定的量级是：一件 1 级武器 ≈ 一级半的
+ * 主属性成长，一件 6 级武器 ≈ 三级；「攒钱买装备」与「多打两级」大致等价，
+ * 谁也不压倒谁。
+ */
+
+export const EQUIP_PARTS = ['weapon', 'armor', 'accessory'] as const
+export type EquipPart = (typeof EQUIP_PARTS)[number]
+
+/** 三个部位各穿了什么。null 表示空着 */
+export type Equipped = Record<EquipPart, ItemId | null>
+
+export interface EquipDef {
+  id: ItemId
+  part: EquipPart
+  /** 穿上要几级 */
+  level: number
+  /** 加成。只列非零项 */
+  bonus: Partial<Attrs>
+}
+
+export function emptyEquipped(): Equipped {
+  return { weapon: null, armor: null, accessory: null }
+}
+
+export const EQUIPS: Partial<Record<ItemId, EquipDef>> = {
+  // 兵器：物理与法术各两档。**两条路都要有**，否则三个法术职业没得穿
+  tiejian: { id: 'tiejian', part: 'weapon', level: 1, bonus: { wuli: 4 } },
+  taomuzhang: { id: 'taomuzhang', part: 'weapon', level: 1, bonus: { zhili: 4 } },
+  jingtiedao: { id: 'jingtiedao', part: 'weapon', level: 6, bonus: { wuli: 9 } },
+  xuanyuzhang: { id: 'xuanyuzhang', part: 'weapon', level: 6, bonus: { zhili: 9 } },
+  // 甲：只加体质。给甲加攻击的话「穿哪件」就没有取舍了
+  bujia: { id: 'bujia', part: 'armor', level: 1, bonus: { tizhi: 6 } },
+  pijia: { id: 'pijia', part: 'armor', level: 6, bonus: { tizhi: 14 } },
+  // 配饰：唯一加敏捷（攻速）的部位。**加得很小**——攻速是这套公式里
+  // 收益最陡的一条（每点敏捷 −0.05 秒），给多了会直接压过武器
+  yupei: { id: 'yupei', part: 'accessory', level: 3, bonus: { minjie: 2 } },
+  huyufu: { id: 'huyufu', part: 'accessory', level: 6, bonus: { minjie: 3, tizhi: 4 } },
+}
+
+/** 认不出就是 null。itemId 可能来自存档或协议，都是外部输入 */
+export function equipOf(id: ItemId): EquipDef | null {
+  return EQUIPS[id] ?? null
+}
+
+/**
+ * 身上这套装备加了多少属性。
+ *
+ * 装备栏里塞了不存在的东西时**当没穿**而不是抛错：存档是外部输入，
+ * 老存档里可能留着某件已经删掉的装备。
+ */
+export function equipBonus(e: Equipped): Attrs {
+  const out: Attrs = { ...ZERO_ATTRS }
+  for (const part of EQUIP_PARTS) {
+    const id = e[part]
+    if (id === null) continue
+    const def = EQUIPS[id]
+    if (!def) continue
+    out.wuli += def.bonus.wuli ?? 0
+    out.zhili += def.bonus.zhili ?? 0
+    out.tizhi += def.bonus.tizhi ?? 0
+    out.minjie += def.bonus.minjie ?? 0
+  }
+  return out
+}
+
+/** 部位名是外部输入（协议里的 unequip 带着它），要收窄 */
+export function isEquipPart(v: unknown): v is EquipPart {
+  return typeof v === 'string' && (EQUIP_PARTS as readonly string[]).includes(v)
+}
+
+/** 部位的中文名。UI 与提示文本共用，不在两处各写一份 */
+export const PART_NAME: Record<EquipPart, string> = {
+  weapon: '兵器',
+  armor: '护甲',
+  accessory: '配饰',
+}

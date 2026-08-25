@@ -19,6 +19,7 @@ const PROFILE: SavedProfile = {
     { itemId: 'jinchuangyao', count: 2 },
     { itemId: 'dongwupi', count: 7 },
   ],
+  equipped: { weapon: 'tiejian', armor: 'bujia', accessory: null },
 }
 
 describe('Store', () => {
@@ -69,5 +70,35 @@ describe('Store', () => {
     // 转职职业名不是可创建的基础职业。以前这里写 'youxia'，游侠实现之后它合法了
     store.rawSetClassForTest('bad2', 'tianweihuanling')
     expect(store.load('bad2')).toBeNull()
+  })
+})
+
+describe('装备栏存档', () => {
+  it('三个部位原样读回', () => {
+    store = new Store(':memory:')
+    store.save('t', PROFILE)
+    expect(store.load('t')!.equipped).toEqual(PROFILE.equipped)
+  })
+
+  it('那一列存坏了退化成空装备栏，不让坏数据进游戏', () => {
+    store = new Store(':memory:')
+    store.save('t', PROFILE)
+    store.rawSetEquippedForTest('t', '{ 这不是 json')
+    expect(store.load('t')!.equipped).toEqual({ weapon: null, armor: null, accessory: null })
+  })
+
+  it('部位对不上的一律当空着 —— 存档被改成「护甲栏里插了把剑」时，'
+    + '属性照样会算，人物页却会显示成一件穿在身上的兵器', () => {
+    store = new Store(':memory:')
+    store.save('t', PROFILE)
+    store.rawSetEquippedForTest('t', JSON.stringify({ armor: 'tiejian', weapon: 'bujia' }))
+    expect(store.load('t')!.equipped).toEqual({ weapon: null, armor: null, accessory: null })
+  })
+
+  it('认不出的物品名当空着', () => {
+    store = new Store(':memory:')
+    store.save('t', PROFILE)
+    store.rawSetEquippedForTest('t', JSON.stringify({ weapon: '屠龙刀' }))
+    expect(store.load('t')!.equipped.weapon).toBeNull()
   })
 })

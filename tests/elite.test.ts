@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { MAP_H, MAP_W, MOB_COUNT } from '../shared/constants'
 import { BAJUN_EAST, ringAt } from '../shared/map'
-import { ELITE, MOBS, MOB_SPAWNS, eliteAtkOf, eliteHpOf } from '../shared/mobs'
+import { ELITE, ELITE_DROPS, MOBS, MOB_SPAWNS, eliteAtkOf, eliteHpOf } from '../shared/mobs'
+import { EQUIPS } from '../shared/equip'
 import { newMob, rollDrops, spawnAllMobs } from '../server/spawner'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { killMob } from '../server/combatResolve'
@@ -94,6 +95,23 @@ describe('精英的掉落', () => {
       .filter((d) => d.itemId === 'wuzhu')
       .reduce((n, d) => n + d.count, 0)
     expect(elite).toBeGreaterThanOrEqual(normal * ELITE.wuzhu)
+  })
+
+  it('只有精英会掉装备 —— 那是装备唯一的掉落来路，'
+    + '普通怪也掉的话「往边上走」又没了理由', () => {
+    const normal = rollDrops('hongdiao', () => 0, false).map((d) => d.itemId)
+    const elite = rollDrops('hongdiao', () => 0, true).map((d) => d.itemId)
+    for (const d of ELITE_DROPS) {
+      expect(normal).not.toContain(d.itemId)
+      expect(elite).toContain(d.itemId)
+    }
+  })
+
+  it('掉的都是低档装备 —— 6 级那档留给货郎，'
+    + '不然攒钱买装备这条路会被掉落顶掉', () => {
+    for (const d of ELITE_DROPS) {
+      expect(EQUIPS[d.itemId]!.level).toBeLessThan(6)
+    }
   })
 
   it('杀掉精英给的经验也是加倍的', () => {

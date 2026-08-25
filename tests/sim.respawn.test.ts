@@ -4,6 +4,7 @@ import { BAJUN_EAST } from '../shared/map'
 import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, maxHpFor } from '../shared/classes'
 import { PLAYER_RESPAWN_S, SIM_DT } from '../shared/constants'
 import type { Command, PlayerState } from '../shared/types'
+import { emptyEquipped } from '../shared/equip'
 
 const CTX: StepCtx = {
   dt: SIM_DT,
@@ -21,6 +22,7 @@ function mkDead(): PlayerState {
     x: 1500, y: 300, vx: 0, vy: 0, facing: 0,
     hp: 0, maxHp: maxHpFor('jianshi', 1), level: 1, exp: 40, wuzhu: 300,
     inventory: [{ itemId: 'jinchuangyao', count: 2 }],
+    equipped: emptyEquipped(),
     moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
     attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: PLAYER_RESPAWN_S, dead: true, anim: 'dead',

@@ -1,5 +1,6 @@
 import { CLASSES, attackCdFor, attackRangeOf, castTimeOf } from '../../shared/classes'
 import { SIM_DT } from '../../shared/constants'
+import { equipBonus } from '../../shared/equip'
 import { pathTo, type MapDef } from '../../shared/map'
 import type { PlayerNet, SelfNet } from '../../shared/protocol'
 import { clonePlayer, stepPlayer, type StepCtx } from '../../shared/sim'
@@ -79,7 +80,7 @@ export class Reconciler {
       dt: SIM_DT,
       map,
       speed: cfg.speed,
-      attackCd: attackCdFor(p.cls, p.level),
+      attackCd: attackCdFor(p.cls, p.level, equipBonus(p.equipped)),
       attackRange: attackRangeOf(p.cls),
       targetPos,
     }
@@ -137,6 +138,10 @@ export class Reconciler {
     base.skillCds = [...self.skillCds]
     base.castRemain = self.castRemain
     base.inventory = self.inventory.map((s) => ({ ...s }))
+    // 装备也要以**权威值**为准。用 clone 带过来的「现在」那份，
+    // 换装那一刻的重放会拿着新装备去跑 ack 之前的子步，攻速对不上、
+    // 纠偏距离不再恒为 0 —— 和 moveTarget / targetId 是同一条路
+    base.equipped = { ...self.equipped }
     base.targetId = self.targetId
     base.moveTarget = self.moveTarget ? { ...self.moveTarget } : null
 

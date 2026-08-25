@@ -1,5 +1,7 @@
 import { PATROL_RADIUS } from '../shared/constants'
-import { ELITE, MOBS, MOB_SPAWNS, eliteHpOf, type SpawnPoint } from '../shared/mobs'
+import {
+  ELITE, ELITE_DROPS, MOBS, MOB_SPAWNS, eliteHpOf, type SpawnPoint,
+} from '../shared/mobs'
 import type { ItemId, MobState, MobType } from '../shared/types'
 import type { Room } from './room'
 
@@ -56,6 +58,13 @@ export function rollDrops(
       const max = d.max ?? min
       const base = min + Math.floor(rand() * (max - min + 1))
       out.push({ itemId: d.itemId, count: d.itemId === 'wuzhu' && elite ? base * ELITE.wuzhu : base })
+    }
+  }
+  // 精英再滚一张装备表。这是**装备唯一的掉落来路**，别处只能找货郎买
+  if (elite) {
+    for (const d of ELITE_DROPS) {
+      if (rand() >= d.chance) continue
+      out.push({ itemId: d.itemId, count: 1 })
     }
   }
   return out
