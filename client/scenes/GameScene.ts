@@ -5,7 +5,7 @@ import {
   PLAYER_H, PLAYER_W, SIM_DT,
 } from '../../shared/constants'
 import { itemName } from '../../shared/items'
-import { BAJUN_EAST, pathTo, type MapDef } from '../../shared/map'
+import { BAJUN_EAST, pathTo, ringAt, type MapDef } from '../../shared/map'
 import { MOBS } from '../../shared/mobs'
 import type {
   DropNet, FieldNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
@@ -49,6 +49,7 @@ import {
 import { Hud } from '../ui/Hud'
 import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
+import { EdgeWatch, ZoneBanner, ZoneWatch, atMapEdge } from '../ui/zoneBanner'
 
 interface SceneData {
   nickname: string
@@ -195,6 +196,10 @@ export class GameScene extends Phaser.Scene {
   /** icon 是一块 Graphics（六种形按物品查表，见 render/dropIcon.ts），不再是色块矩形 */
   private dropViews = new Map<string, { icon: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text }>()
   private menu!: Menu
+  /** 跨带播报与撞界提示。两个都是去抖状态机，见 ui/zoneBanner.ts */
+  private zoneWatch = new ZoneWatch()
+  private edgeWatch = new EdgeWatch()
+  private banner!: ZoneBanner
   /** 小地图的静态层（烤好的贴图）与每帧重画的点层 */
   private miniBase!: Phaser.GameObjects.RenderTexture
   private miniBlips!: Phaser.GameObjects.Graphics
@@ -249,6 +254,7 @@ export class GameScene extends Phaser.Scene {
     this.miniBase = bakeMinimap(this, map, MINIMAP_SIZE)
       .setScrollFactor(0).setDepth(DEPTH_UI)
     this.miniBlips = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 1)
+    this.banner = new ZoneBanner(this)
 
     this.keys.attach()
     this.mouse.attach(this)
@@ -659,6 +665,7 @@ export class GameScene extends Phaser.Scene {
     this.renderTelegraphs()
     this.renderCursor()
     this.renderMinimap()
+    this.renderZone(delta)
 
     if (this.lastSelf) {
       const p = this.recon.local
@@ -678,6 +685,24 @@ export class GameScene extends Phaser.Scene {
         // 本地那份：remain 每子步都在递减，所以菜单里的秒数是流畅的
         statuses: p.statuses,
       })
+    }
+  }
+
+  /**
+   * 跨带播报与撞界提示。两件事都只看**本地预测的位置**，不等服务端——
+   * 它们是表现，早半个 RTT 报出来没有任何代价。
+   */
+  private renderZone(delta: number): void {
+    const p = this.recon.local
+    const crossed = this.zoneWatch.step(ringAt(p.x, p.y), delta)
+    if (crossed) this.banner.show(crossed, this.time.now)
+    this.banner.update(this.time.now, this.scale.width, this.scale.height)
+
+    // 只在**还在往前走**的时候报。站在墙根发呆的人已经知道自己走不动了，
+    // 每 8 秒给他弹一条属于噪音
+    const pushing = p.path.length > 0 && atMapEdge(p.x, p.y)
+    if (this.edgeWatch.step(pushing, delta)) {
+      this.notice('巴郡东郊到头了 —— 再往外是谷壁')
     }
   }
 
