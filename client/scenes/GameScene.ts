@@ -726,6 +726,20 @@ export class GameScene extends Phaser.Scene {
     }, this.touch.stickPose)
   }
 
+  /**
+   * 屏幕底部被控件占掉多少。桌面端是 undefined（走 bannerY 的默认值），
+   * 触屏端按**最高那颗按钮的顶边**算 —— 技能在窄屏上会换到三四行
+   */
+  private get bottomUsed(): number | undefined {
+    if (!this.touchSeen) return undefined
+    const l = this.touchUi.relayout()
+    const top = Math.min(
+      l.stick.y - l.stick.r,
+      ...l.buttons.map((b) => b.y - b.r),
+    )
+    return this.scale.height - top
+  }
+
   /** 锁定最近的怪并普攻。触屏那颗「攻」按钮走这条 —— 手机上点准一只怪不容易 */
   private attackNearest(): void {
     const p = this.recon.local
@@ -931,7 +945,10 @@ export class GameScene extends Phaser.Scene {
       this.banner.show(crossed, this.time.now)
       sfx.play('zone')
     }
-    this.banner.update(this.time.now, this.scale.width, this.scale.height)
+    // 触屏下底部被摇杆与几行技能按钮占掉一大块，横幅要让到它们上面
+    this.banner.update(
+      this.time.now, this.scale.width, this.scale.height, this.bottomUsed,
+    )
 
     // 只在**还在往前走**的时候报。站在墙根发呆的人已经知道自己走不动了，
     // 每 8 秒给他弹一条属于噪音
