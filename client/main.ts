@@ -6,6 +6,7 @@ import type { ClassId } from '../shared/types'
 import { GameScene } from './scenes/GameScene'
 import { installInputGuard } from './input/guard'
 import { hintRows } from './ui/keyHints'
+import { DEFAULT_VOLUME, clampVolume, sfx } from './audio/sfx'
 
 // 模块顶层就装，这是页面自己的脚本能跑的最早时机。
 // 放在 GameScene 里就晚了：那要等提交入场表单，入场页整段是不设防的。
@@ -71,6 +72,10 @@ form.addEventListener('submit', (e) => {
     return
   }
   form.hidden = true
+  // 浏览器不许在用户手势之前出声。整个流程里第一次点击就是这一下，
+  // 错过它的话 AudioContext 会一直 suspended，游戏里一声不响
+  sfx.setVolume(clampVolume(Number(localStorage.getItem('sg_volume') ?? DEFAULT_VOLUME)))
+  sfx.resume()
   start(nickname, cls)
 })
 
@@ -103,6 +108,7 @@ function start(nickname: string, cls: ClassId): void {
     scene: [],
   })
   game.scene.add('game', GameScene, true, { nickname, cls })
-  // 诊断用把手，scripts/browser-check.mjs 会读它
+  // 诊断用把手，scripts/browser-check.mjs 会读它们
   ;(window as unknown as { __game: Phaser.Game }).__game = game
+  ;(window as unknown as { __sfx: typeof sfx }).__sfx = sfx
 }
