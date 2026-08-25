@@ -8,6 +8,7 @@ import { installInputGuard } from './input/guard'
 import { hintRows } from './ui/keyHints'
 import { sfx } from './audio/sfx'
 import { loadSettings } from './ui/settings'
+import { wantsTouchUi } from './ui/touchLayout'
 
 // 模块顶层就装，这是页面自己的脚本能跑的最早时机。
 // 放在 GameScene 里就晚了：那要等提交入场表单，入场页整段是不设防的。
@@ -26,10 +27,17 @@ installInputGuard(window)
 function renderHints(): void {
   const box = document.getElementById('hint')
   if (!box) return
+  // 手机上照搬键盘那份说明，等于每个手机玩家看到的第一屏都在教用不了的操作
+  const touch = wantsTouchUi({
+    coarse: window.matchMedia?.('(pointer: coarse)').matches ?? false,
+    maxTouchPoints: navigator.maxTouchPoints ?? 0,
+    search: window.location.search,
+  })
+  const rows = hintRows(touch)
   box.textContent = ''
-  hintRows().forEach((row, i) => {
+  rows.forEach((row, i) => {
     const line = document.createElement('div')
-    if (i === hintRows().length - 1) line.className = 'dim'
+    if (i === rows.length - 1) line.className = 'dim'
     for (const h of row) {
       const k = document.createElement('kbd')
       k.textContent = h.keys

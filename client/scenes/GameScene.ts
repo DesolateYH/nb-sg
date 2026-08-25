@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { CLASSES, moveOf, skillsOf } from '../../shared/classes'
+import { CLASSES, attackCdFor, moveOf, skillsOf } from '../../shared/classes'
 import {
   INPUT_SEND_MS, INTERP_DELAY_MS, MOB_R, PICKUP_RANGE,
   PLAYER_H, PLAYER_W, SIM_DT,
@@ -16,6 +16,8 @@ import type {
 } from '../../shared/types'
 import { KEY, Keys } from '../input/Keys'
 import { Mouse } from '../input/Mouse'
+import { STICK_CMD_MS, STICK_REACH, Touch } from '../input/Touch'
+import { wantsTouchUi } from '../ui/touchLayout'
 import { ChatBox } from '../ui/ChatBox'
 import { Menu } from '../ui/Menu'
 import { Connection, serverUrl } from '../net/Connection'
@@ -51,6 +53,7 @@ import {
 import { Hud } from '../ui/Hud'
 import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
+import { TouchControls } from '../render/touchControls'
 import { NpcLayer } from '../render/npc'
 import { EdgeWatch, ZoneBanner, ZoneWatch, atMapEdge } from '../ui/zoneBanner'
 import { sfx } from '../audio/sfx'
@@ -140,6 +143,15 @@ export class GameScene extends Phaser.Scene {
 
   private keys = new Keys()
   private mouse = new Mouse()
+  /** 触屏。**不做设备判定**：没收到触点就一个控件都不画，键鼠与触屏天然共存 */
+  private touch = new Touch()
+  private touchUi!: TouchControls
+  /** 上次因为摇杆而补发移动命令的时刻 */
+  private lastStickAt = 0
+  /** 已经切进触屏模式了吗。切换只做一次，不每帧动 DOM */
+  private touchSeen = false
+  /** 设备判定的结果。与「真的收到过触点」取或——插了触摸屏的桌面两条都算 */
+  private touchWanted = false
   private conn!: Connection
   private recon = new Reconciler()
   private interp = new Interpolator<PlayerNet>()
@@ -280,6 +292,15 @@ export class GameScene extends Phaser.Scene {
 
     this.keys.attach()
     this.mouse.attach(this)
+    this.touch.attach(this)
+    this.touchUi = new TouchControls(this, CLASSES[this.cls].moves.length)
+    // 按设备**先**判一次，不等第一次触摸。理由见 ui/touchLayout.ts 的
+    // wantsTouchUi：不提前挪开 DOM 任务栏的话，手机上的第一下必然点在它上面
+    this.touchWanted = wantsTouchUi({
+      coarse: window.matchMedia?.('(pointer: coarse)').matches ?? false,
+      maxTouchPoints: navigator.maxTouchPoints ?? 0,
+      search: window.location.search,
+    })
     this.chat = new ChatBox((text) => this.conn.send({ t: 'chat', text }), this.keys)
 
     this.conn = new Connection(serverUrl(), {
@@ -321,6 +342,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.keys.detach()
       this.mouse.detach(this)
+      this.touch.detach(this)
       this.conn.close()
     })
   }
@@ -586,6 +608,100 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
+   * 触屏：摇杆 → 移动命令，按钮 → 与键盘同一批动作，战场轻点 → 右键语义。
+   *
+   * 摇杆走的是**已有的 moveTo**，每 STICK_CMD_MS 朝手指指的方向补发一条
+   * 落点在前方 STICK_REACH 的命令。设计文档 §3 原本要新增 `moveDir` 命令 +
+   * 分轴滑墙，那要动模拟层、协议层与和解基准三处；复用 moveTo 一行模拟代码
+   * 都不用改，也就不可能把两端跑散。代价是撞墙时绕路而不是贴墙滑。
+   */
+  private handleTouch(time: number): void {
+    const l = this.touchUi.relayout()
+    this.touch.setLayout(l)
+    const on = this.touchWanted || this.touch.active
+    this.touchUi.setVisible(on)
+    if (this.touchSeen !== on) {
+      this.touchSeen = on
+      // 桌面技能栏与触屏技能按钮都在屏幕底部，同时开着会叠在一起
+      this.hud.setSkillBarVisible(!on)
+      document.body.classList.toggle('touch', on)
+    }
+    if (!on) return
+
+    for (const tap of this.touch.consumeTaps()) {
+      if (this.chat.isOpen || this.menu.isOpen) break
+      if (this.aimingSlot >= 0) {
+        this.pendingCmd = { type: 'cast', slot: this.aimingSlot, x: tap.wx, y: tap.wy }
+        this.aimingSlot = -1
+        continue
+      }
+      // 战场轻点与右键同义：点到怪就锁定普攻，点到地就走过去
+      const id = this.pickMob(tap.wx, tap.wy)
+      if (id) {
+        this.pendingCmd = { type: 'attackTarget', id }
+      } else {
+        this.pendingCmd = { type: 'moveTo', x: tap.wx, y: tap.wy }
+        this.clickMark = { x: tap.wx, y: tap.wy, at: performance.now() }
+      }
+    }
+
+    if (!this.chat.isOpen && !this.menu.isOpen) {
+      if (this.touch.consumePress('med')) this.useMedicine()
+      if (this.touch.consumePress('pick')) this.tryPickup()
+      if (this.touch.consumePress('atk')) this.attackNearest()
+      for (let i = 0; i < CLASSES[this.cls].moves.length; i++) {
+        if (this.touch.consumePress(`slot${i}`)) this.pressSlot(i)
+      }
+    }
+
+    const v = this.touch.moveVec
+    if (v && !this.chat.isOpen && !this.menu.isOpen) {
+      if (time - this.lastStickAt >= STICK_CMD_MS) {
+        this.lastStickAt = time
+        const p = this.recon.local
+        this.pendingCmd = {
+          type: 'moveTo',
+          x: p.x + v.ux * STICK_REACH,
+          y: p.y + v.uy * STICK_REACH,
+        }
+      }
+    } else if (this.lastStickAt !== 0) {
+      // 松手即停。不发的话角色会一直走到 300px 外那个落点
+      this.lastStickAt = 0
+      this.pendingCmd = { type: 'stop' }
+    }
+
+    const p = this.recon.local
+    const cls = CLASSES[this.cls]
+    this.touchUi.draw({
+      skillCds: p.skillCds,
+      skillMax: cls.moves.map((m) => m.cd),
+      locked: cls.moves.map((m) => m.level > p.level),
+      attackCd: p.attackCd,
+      attackMax: attackCdFor(p.cls, p.level),
+      canPick: this.latestDrops.some(
+        (d) => Math.hypot(d.x - p.x, d.y - p.y) <= PICKUP_RANGE,
+      ),
+      aiming: this.aimingSlot,
+    }, this.touch.stickPose)
+  }
+
+  /** 锁定最近的怪并普攻。触屏那颗「攻」按钮走这条 —— 手机上点准一只怪不容易 */
+  private attackNearest(): void {
+    const p = this.recon.local
+    let best: string | null = null
+    let bestD = Infinity
+    for (const m of this.latestMobs) {
+      if (m.dead) continue
+      const d = Math.hypot(m.x - p.x, m.y - p.y)
+      if (d >= bestD) continue
+      bestD = d
+      best = m.id
+    }
+    if (best) this.pendingCmd = { type: 'attackTarget', id: best }
+  }
+
+  /**
    * 把本帧的鼠标按下翻成一条命令。一帧只留最后一条——
    * 一个子步只能带一条命令，多的必然被覆盖，早丢早省事。
    */
@@ -685,7 +801,9 @@ export class GameScene extends Phaser.Scene {
       this.lastSendAt = time
     }
 
+    this.handleTouch(time)
     this.keys.clearPresses()
+    this.touch.clearEdges()
     this.renderSelf(delta)
     // 空气层跟着摄像机走。摄像机在投影空间，纵向除回 Y_SCALE 拿世界 y
     const cam = this.cameras.main

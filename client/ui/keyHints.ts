@@ -40,8 +40,36 @@ function slotRange(): string {
   return KEY.slots.length > 1 ? `${first}~${last}` : first
 }
 
-/** 三行说明。第一行鼠标，第二行键盘，第三行补充 */
-export function hintRows(): Hint[][] {
+/**
+ * 触屏那一版说明。**不能复用键盘那份**：手机上没有右键、没有数字键，
+ * 照搬的话每个手机玩家看到的第一屏就在教一套用不了的操作——
+ * 和这个文件当初存在的理由是同一个（说明与实际对不上）。
+ */
+function touchRows(): Hint[][] {
+  return [
+    [
+      { keys: '左半屏', label: '按住推摇杆走路，松手即停' },
+      { keys: '点战场', label: '点怪锁定普攻，点地走过去' },
+    ],
+    [
+      { keys: '数字圈', label: '技能' },
+      { keys: '攻', label: '打最近的怪' },
+      { keys: '药', label: '金创药' },
+      { keys: '拾', label: '拾取' },
+      { keys: '左上一排', label: '人物 / 背包 / 技能 / 商店 / 设置' },
+    ],
+    [
+      {
+        keys: '要瞄的技能',
+        label: '先点技能圈出指示圈，再点战场上想打的位置',
+      },
+    ],
+  ]
+}
+
+/** 三行说明。第一行鼠标，第二行键盘，第三行补充。触屏走另一份 */
+export function hintRows(touch = false): Hint[][] {
+  if (touch) return touchRows()
   return [
     [
       { keys: '右键点地', label: '移动' },

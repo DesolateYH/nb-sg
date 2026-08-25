@@ -1,7 +1,7 @@
 # 手机端适配设计
 
 日期：2026-08-21
-状态：已评审，待实现
+状态：**部分实现**（2026-08-25，「疆域 10/20」）。落地与偏离见文末「实现记录」。
 前置：`2026-08-20-topdown-moba-pivot-design.md`（俯视角 MOBA 操作的转向）
 
 ## 0. 目标与非目标
@@ -408,3 +408,59 @@ scripts/shot.mjs      --viewport / --touch
 tests/protocol.test.ts      moveDir 校验
 README.md             操作表补触屏一列；架构一句话补「按住型输入」的推翻
 ```
+
+
+---
+
+## 实现记录（2026-08-25，疆域 10/20）
+
+这份文档写得比一轮能做的多。这一轮做的是「**手机上真的能玩**」那一半，
+另一半连同**偏离的理由**记在下面——偏离不是漏做，是权衡之后换了路。
+
+### 已落地
+
+- §2 输入层：新增 `client/input/Touch.ts`，按 pointerId 分角色记账、
+  按下那一刻锁定角色。**没有加 §2.1 的 `Actions.ts` 合流层**：
+  GameScene 里只多了一处 `handleTouch()`，把触屏边沿翻成和键盘同一批调用
+  （`pressSlot` / `useMedicine` / `tryPickup`），六个调用点一个都没长出分支，
+  合流层要解决的问题没有出现。
+- §2.3 设备判定：`wantsTouchUi()`，粗指针 / `maxTouchPoints` / `?touch=1`。
+  **实测踩到一个坑**：只靠「收到过触点」判的话，手机上的第一下必然点在
+  右下角那排 DOM 任务栏上——那一下被 DOM 吃掉，Phaser 收不到，
+  于是永远切不进触屏模式。横屏下点技能按钮的位置，打开的是「商店」菜单。
+- §6.1 控件与布局：`ui/touchLayout.ts`（纯函数）+ `render/touchControls.ts`。
+  命中框 ≥ 44、两两不重叠、不压 HUD 面板、不压小地图、窄屏自动换行，
+  六条都进了 `tests/touchLayout.test.ts`。「不压小地图」那条是补写的：
+  横屏 844×390 下「拾」按钮正好压掉小地图下沿。
+- §6.4 加入页：viewport meta（`viewport-fit=cover` + `user-scalable=no`）、
+  `touch-action: none` + `overscroll-behavior: none`、
+  操作说明分触屏/键盘两套（`hintRows(touch)`，配套单测断言触屏那版
+  一个键盘键都不提）。
+- §8.1 截图脚本：`--viewport`（含 `Emulation.setTouchEmulationEnabled`——
+  只改尺寸的话事件仍是鼠标事件，`wasTouch` 恒为 false）、`--tap`、`--drag`。
+
+### 偏离
+
+**§3 `moveDir` 新命令 → 改为复用 `moveTo`。**
+摇杆按住时每 130ms 朝手指方向发一条落点在前方 300px 的移动命令，松手发 `stop`。
+理由：`moveDir` 要同时动模拟层（分轴滑墙）、协议层（`SelfNet` 加字段）与和解
+基准三处，文档 §3.4 自己也标了「本次改动里最容易漏的一条」；复用 `moveTo`
+一行模拟代码都不用改，也就不可能把两端跑散。代价是撞墙时角色绕路而不是
+贴墙滑——在这张图上反而更省事。§3.3「摇杆按住时不自动追击」因此也不需要。
+
+**§4.2 相机缩放 + §5 UI 独立 Scene → 都不做。**
+两者是一件事：只有 zoom ≠ 1 才需要 UiScene。这一轮触屏端 zoom 保持 1，
+于是 §5 整节的动机消失。文档 §5.1 的实测结论是对的（zoom 会连
+`setScrollFactor(0)` 的对象一起变换），「疆域 9/20」加设置页时又独立撞了一次，
+理由记在 `client/ui/settings.ts` 顶部。代价：手机上角色偏小。
+
+**§6.2 拖动瞄准 → 改为「点技能 → 点战场」两下。**
+已有的指示器状态（`aimingSlot`）本来就是「先选招、再点落点」，触屏上
+第二下直接复用战场轻点，零新机制。拖动瞄准要多一套按住态与取消手势。
+
+### 还没做
+
+§7 全部（DPR 封顶、`FX_SCALE`、烤图分辨率跟 DPR、震动幅度减半）、
+§4.3 补偿 2（锁定目标出画时的边缘箭头）、§8.2 `smoke-touch.mjs`。
+性能这一节要在真机上测才有意义，无头 SwiftShader 的帧率说明不了问题；
+当前 390×844 无头下 rAF 自计 35fps。

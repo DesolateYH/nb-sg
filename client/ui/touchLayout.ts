@@ -1,0 +1,172 @@
+import { minimapRect } from './hudLayout'
+
+/**
+ * 触屏控件的排版。**纯数据，不碰 Phaser**，所以「有没有两颗按钮叠在一起」
+ * 「命中框够不够大」这类问题能直接单测——它们在真机上要用手指试出来，
+ * 在截图里看不出来。
+ *
+ * 设计文档：`docs/superpowers/specs/2026-08-21-mobile-touch-support-design.md`。
+ * 那份文档比这一轮做的多：**摇杆没有走文档 §3 的 `moveDir` 新命令**，
+ * 而是复用已有的 `moveTo` —— 每隔一小段时间朝手指指的方向发一条落点在
+ * 前方 300px 的移动命令。理由：`moveDir` 要动模拟层（分轴滑墙）、协议层
+ * （SelfNet 加字段）与和解基准，文档 §3.4 自己也标了「本次改动里最容易漏的
+ * 一条」；而复用 moveTo 一行模拟代码都不用改，也就不可能把两端跑散。
+ * 代价是撞墙时角色会绕路而不是贴着墙滑——在这个地图上反而更省事。
+ */
+
+/**
+ * 要不要一开始就摆出触屏那一套 UI。
+ *
+ * **不能只靠「收到过触点」来判。** 触屏 UI 一开就要把 DOM 任务栏从右下角
+ * 挪到左上（右下整块让给摇杆与技能按钮），而任务栏是覆盖在 canvas 上的 DOM：
+ * 不提前挪的话，玩家在手机上的**第一下**必然点在任务栏上——那一下被 DOM
+ * 吃掉，Phaser 收不到，于是永远切不进触屏模式。实测踩过：横屏下点技能按钮
+ * 的位置，打开的是「商店」菜单。
+ *
+ * 判据用「粗指针」而不是屏幕宽度：横屏手机可能比任何合理阈值都宽，
+ * 而桌面浏览器缩小窗口不该切成触屏模式。`?touch=1` 留给截图脚本与调试。
+ */
+export function wantsTouchUi(o: {
+  coarse: boolean; maxTouchPoints: number; search: string
+}): boolean {
+  if (/[?&]touch=1\b/.test(o.search)) return true
+  return o.coarse || o.maxTouchPoints > 0
+}
+
+/** 命中框最小边长。Apple HIG 的最小可点尺寸，小于它在手机上按不准 */
+export const MIN_HIT = 44
+
+/** 命中框比画出来的圆宽出去多少。手指按下的点和看到的位置总有偏差 */
+const HIT_PAD = 8
+
+/** 摇杆死区与满偏（屏幕像素，已含 uiScale） */
+const STICK_DEAD = 10
+const STICK_FULL = 46
+
+export type TouchButtonId = 'atk' | 'med' | 'pick' | `slot${number}`
+
+export interface TouchButton {
+  id: TouchButtonId
+  /** 技能槽位；不是技能按钮时是 -1 */
+  slot: number
+  label: string
+  x: number
+  y: number
+  r: number
+}
+
+export interface TouchLayout {
+  stick: { x: number; y: number; r: number }
+  buttons: TouchButton[]
+}
+
+/**
+ * 控件尺寸的基准比例。**按短边算**，理由是按钮该按拇指定大小：
+ * 横竖屏切换时按钮不该突然变大变小。和相机没有关系——这是独立于世界比例的
+ * 第二个尺度。
+ */
+export function uiScaleOf(w: number, h: number): number {
+  return Math.max(0.85, Math.min(1.4, Math.min(w, h) / 420))
+}
+
+/**
+ * 排一套触屏控件。
+ *
+ * 布局的骨架是「右下角一簇拇指区 + 左下角摇杆」：
+ *   - 普攻最大、最靠角，因为它按得最频繁
+ *   - 金创药与拾取叠在普攻正上方，两颗都是「偶尔按一下」
+ *   - 技能沿底边**从右往左**排，放不下就往上换一行
+ *
+ * 换行的阈值把摇杆区与药/拾取那一列都刨掉了：七颗排一行在 390 宽的竖屏上
+ * 会顶到摇杆，而推摇杆时误触技能是手机上最常见的一种手滑。
+ */
+export function touchLayout(w: number, h: number, slotCount: number): TouchLayout {
+  const s = uiScaleOf(w, h)
+  const buttons: TouchButton[] = []
+
+  const atkR = 37 * s
+  const smallR = 25 * s
+  const skillR = 24 * s
+  const colX = w - 66 * s
+
+  buttons.push({ id: 'atk', slot: -1, label: '攻', x: colX, y: h - 66 * s, r: atkR })
+
+  // 药与拾默认竖着叠在普攻上方。**矮屏上这一列会顶到右上角的小地图**——
+  // 横屏手机（844×390）实测「拾」正好压掉小地图的下沿。顶得到就改成
+  // 左右并排，两颗都退到普攻那一行的上方，谁都不往上长
+  const mm = minimapRect(w)
+  const stackedY = h - 218 * s
+  const hitsMinimap = mm !== null
+    && stackedY - smallR < mm.y + mm.h && colX + smallR > mm.x
+  if (hitsMinimap) {
+    buttons.push({ id: 'med', slot: -1, label: '药', x: colX - 62 * s, y: h - 152 * s, r: smallR })
+    buttons.push({ id: 'pick', slot: -1, label: '拾', x: colX, y: h - 152 * s, r: smallR })
+  } else {
+    buttons.push({ id: 'med', slot: -1, label: '药', x: colX, y: h - 152 * s, r: smallR })
+    buttons.push({ id: 'pick', slot: -1, label: '拾', x: colX, y: stackedY, r: smallR })
+  }
+
+  const pitch = 62 * s
+  const firstX = w - 140 * s
+  // 左边界要给摇杆让开：摇杆中心在 0.18w，半径 56s，再留一指的余量
+  const leftLimit = w * 0.18 + 56 * s + 22 * s
+  const perRow = Math.max(1, Math.floor((firstX - leftLimit) / pitch) + 1)
+  for (let i = 0; i < slotCount; i++) {
+    const col = i % perRow
+    const row = Math.floor(i / perRow)
+    buttons.push({
+      id: `slot${i}`,
+      slot: i,
+      label: String(i + 1),
+      x: firstX - col * pitch,
+      y: h - 46 * s - row * pitch,
+      r: skillR,
+    })
+  }
+
+  return {
+    stick: { x: w * 0.18, y: h - 130 * s, r: 56 * s },
+    buttons,
+  }
+}
+
+/** 触点落在哪颗按钮上。落在空处返回 null —— 那一下要漏给战场 */
+export function hitButton(l: TouchLayout, x: number, y: number): TouchButton | null {
+  let best: TouchButton | null = null
+  let bestD = Infinity
+  for (const b of l.buttons) {
+    const d = Math.hypot(x - b.x, y - b.y)
+    if (d > b.r + HIT_PAD || d >= bestD) continue
+    bestD = d
+    best = b
+  }
+  return best
+}
+
+/**
+ * 摇杆当前指向哪儿。返回单位向量，死区内返回 null。
+ *
+ * 死区是必须的：手指按住不动时会有几像素的抖，不设死区角色会自己原地转圈。
+ * 推过满偏之后只给单位向量——这个 demo 没有「走多快」这一维，
+ * 推得更远没有额外意义。
+ */
+export function stickVector(
+  origin: { x: number; y: number }, x: number, y: number,
+): { ux: number; uy: number } | null {
+  const dx = x - origin.x
+  const dy = y - origin.y
+  const d = Math.hypot(dx, dy)
+  if (d < STICK_DEAD) return null
+  return { ux: dx / d, uy: dy / d }
+}
+
+/** 摇杆帽画在哪儿（相对原点的偏移）。满偏之后就停在圈上 */
+export function stickKnob(
+  origin: { x: number; y: number }, x: number, y: number,
+): { dx: number; dy: number } {
+  const dx = x - origin.x
+  const dy = y - origin.y
+  const d = Math.hypot(dx, dy)
+  if (d <= STICK_FULL) return { dx, dy }
+  return { dx: (dx / d) * STICK_FULL, dy: (dy / d) * STICK_FULL }
+}

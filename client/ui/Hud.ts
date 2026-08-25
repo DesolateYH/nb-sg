@@ -112,6 +112,17 @@ export class Hud {
     g.fillRect(PANEL.x + 8, PANEL.y + 1, PANEL.w - 16, 1)
   }
 
+  /**
+   * 触屏端把桌面技能栏藏起来。两套技能格子都画在屏幕底部，叠在一起时
+   * 按下去的是触屏那一套，而看到的是桌面那一套——冷却读数会对不上。
+   */
+  setSkillBarVisible(on: boolean): void {
+    this.skillBar.g.setVisible(on)
+    for (const t of [...this.skillBar.labels, ...this.skillBar.keys, ...this.skillBar.cds]) {
+      t.setVisible(on)
+    }
+  }
+
   update(v: HudView): void {
     const c = CLASSES[this.cls]
     this.title.setText(`${c.name} · ${this.nickname}`)
