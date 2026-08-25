@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { MAP_H, MAP_W } from '../shared/constants'
 import { Y_SCALE } from '../client/render/project'
 import {
-  RIM_DEPTH, rimCameraBounds, rimProfile, rimRocks,
+  RIM_DEPTH, rimCameraBounds, rimProfile, rimRidge, rimRocks,
 } from '../client/render/rim'
 
 function makeRng(seed: number): () => number {
@@ -53,6 +53,46 @@ describe('rimProfile', () => {
     const a = rimProfile(LEN, makeRng(11))
     const b = rimProfile(LEN, makeRng(11))
     expect(b).toEqual(a)
+  })
+})
+
+describe('rimRidge', () => {
+  const ridge = (lo = 0.6, hi = 0.8) => rimRidge(LEN, makeRng(31), lo, hi, 0.4)
+
+  it('整条山脊都落在给的区间里 —— 越界的话近山会盖到崖顶上，'
+    + '或者顶穿摄像机边界', () => {
+    for (const p of ridge()) {
+      expect(p.o).toBeGreaterThanOrEqual(RIM_DEPTH * 0.6 - 1e-6)
+      expect(p.o).toBeLessThanOrEqual(RIM_DEPTH * 0.8 + 1e-6)
+    }
+  })
+
+  it('从 0 铺到 len', () => {
+    const pts = ridge()
+    expect(pts[0].t).toBe(0)
+    expect(pts[pts.length - 1].t).toBe(LEN)
+  })
+
+  it('起伏比崖脊缓 —— 照搬崖脊那套参数的话两层长得一模一样，'
+    + '读作重影而不是纵深', () => {
+    const cliff = rimProfile(LEN, makeRng(11))
+    const far = ridge()
+    const wiggle = (pts: { t: number; o: number }[]): number => {
+      let sum = 0
+      for (let i = 1; i < pts.length; i++) sum += Math.abs(pts[i].o - pts[i - 1].o)
+      return sum / (pts.length - 1)
+    }
+    expect(wiggle(far)).toBeLessThan(wiggle(cliff))
+  })
+
+  it('两层用不同的相位就长得不一样 —— 同相位的两层是平移的同一条线', () => {
+    const a = rimRidge(LEN, makeRng(31), 0.6, 0.8, 0.4)
+    const b = rimRidge(LEN, makeRng(31), 0.6, 0.8, 1.7)
+    expect(b.some((p, i) => Math.abs(p.o - a[i].o) > 4)).toBe(true)
+  })
+
+  it('同种子同结果', () => {
+    expect(ridge()).toEqual(ridge())
   })
 })
 
