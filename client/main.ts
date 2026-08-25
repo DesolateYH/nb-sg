@@ -6,7 +6,8 @@ import type { ClassId } from '../shared/types'
 import { GameScene } from './scenes/GameScene'
 import { installInputGuard } from './input/guard'
 import { hintRows } from './ui/keyHints'
-import { DEFAULT_VOLUME, clampVolume, sfx } from './audio/sfx'
+import { sfx } from './audio/sfx'
+import { loadSettings } from './ui/settings'
 
 // 模块顶层就装，这是页面自己的脚本能跑的最早时机。
 // 放在 GameScene 里就晚了：那要等提交入场表单，入场页整段是不设防的。
@@ -74,7 +75,7 @@ form.addEventListener('submit', (e) => {
   form.hidden = true
   // 浏览器不许在用户手势之前出声。整个流程里第一次点击就是这一下，
   // 错过它的话 AudioContext 会一直 suspended，游戏里一声不响
-  sfx.setVolume(clampVolume(Number(localStorage.getItem('sg_volume') ?? DEFAULT_VOLUME)))
+  sfx.setVolume(loadSettings().volume)
   sfx.resume()
   start(nickname, cls)
 })

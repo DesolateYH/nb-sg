@@ -8,8 +8,9 @@ import { STATUSES } from '../../shared/status'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { describeSpec } from './skillInfo'
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
 
-export type MenuTab = 'char' | 'bag' | 'skill' | 'shop'
+export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'sys'
 
 /** 菜单要显示的一切。全部取自已有状态，**没有一个字段是为菜单新加进协议的** */
 export interface MenuView {
@@ -31,7 +32,7 @@ export interface MenuView {
   nearMerchant: boolean
 }
 
-const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop']
+const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop', 'sys']
 
 /** 昵称是玩家可控的字符串，进 innerHTML 前必须转义。不依赖上游的 validNickname */
 function esc(s: string): string {
@@ -83,6 +84,14 @@ export class Menu {
   private tab: MenuTab = 'char'
   private last: MenuView | null = null
 
+  /**
+   * 设置。**Menu 自己持有而不是 GameScene 传进来**：它是纯客户端偏好，
+   * 一个字段都不进协议，也不该跟着每帧的 MenuView 重新拷一遍。
+   * 改动通过 onSettings 回调告诉外面（音量给音频、缩放给摄像机）。
+   */
+  private settings: Settings = loadSettings()
+  private onSettings: ((s: Settings) => void) | null = null
+
   constructor(private keys: Keys, private send: (m: ClientMsg) => void) {
     this.root = document.getElementById('menu') as HTMLDivElement
     this.body = document.getElementById('menu-body') as HTMLDivElement
@@ -133,8 +142,32 @@ export class Menu {
       }
     })
 
+    // 滑块要听 input 而不是 click：拖动过程中就要能听见 / 看见变化
+    this.body.addEventListener('input', (e) => {
+      const el = e.target as HTMLInputElement
+      if (el.dataset.set === 'volume') this.patch({ volume: Number(el.value) / 100 })
+    })
+    this.body.addEventListener('change', (e) => {
+      const el = e.target as HTMLInputElement
+      if (el.dataset.set === 'minimap') this.patch({ minimap: el.checked })
+      if (el.dataset.set === 'shake') this.patch({ shake: el.checked })
+    })
+
     // 右键落在菜单上不该弹浏览器菜单
     this.root.addEventListener('contextmenu', (e) => e.preventDefault())
+  }
+
+  /** 装设置的接收方，并立刻回调一次当前值 —— 开局就要按存下来的设置生效 */
+  onSettingsChange(fn: (s: Settings) => void): void {
+    this.onSettings = fn
+    fn(this.settings)
+  }
+
+  private patch(part: Partial<Settings>): void {
+    this.settings = { ...this.settings, ...part }
+    saveSettings(this.settings)
+    this.onSettings?.(this.settings)
+    this.render()
   }
 
   get isOpen(): boolean {
@@ -187,7 +220,35 @@ export class Menu {
     this.body.innerHTML = this.tab === 'char' ? this.renderChar(v)
       : this.tab === 'bag' ? this.renderBag(v)
         : this.tab === 'shop' ? this.renderShop(v)
-          : this.renderSkill(v)
+          : this.tab === 'sys' ? this.renderSys()
+            : this.renderSkill(v)
+  }
+
+  /**
+   * 设置页。三项都是「装上了才发现必须能关」的东西：音效默认出声而没有静音
+   * 开关；小地图占着右上角一块，小窗口下挺挤；被打时的屏幕震动连着打十分钟
+   * 是会晕的。
+   */
+  private renderSys(): string {
+    const s = this.settings
+    const pct = (v: number): string => `${Math.round(v * 100)}%`
+    return `<h3>设置</h3><p class="sub">存在本机，换浏览器要重设</p>`
+      + `<div class="row"><span class="k">音量</span>`
+      + `<span class="v">${pct(s.volume)}</span><span class="d">`
+      + `<input type="range" data-set="volume" min="0" max="100" value="${Math.round(s.volume * 100)}" />`
+      + `</span></div>`
+      + `<div class="row"><span class="k">小地图</span>`
+      + `<span class="v">${s.minimap ? '开' : '关'}</span><span class="d">`
+      + `<input type="checkbox" data-set="minimap"${s.minimap ? ' checked' : ''} />`
+      + `</span></div>`
+      + `<div class="row"><span class="k">屏幕震动</span>`
+      + `<span class="v">${s.shake ? '开' : '关'}</span><span class="d">`
+      + `<input type="checkbox" data-set="shake"${s.shake ? ' checked' : ''} />`
+      + `</span></div>`
+      + `<div class="note">默认：音量 ${pct(DEFAULT_SETTINGS.volume)}、小地图开、震动开。`
+      + `音量拉到 0 就完全静音，不再建立音频链路。<br />`
+      + `没有「画面缩放」：镜头缩放会把 HUD 一起放大顶出屏幕，`
+      + `要修得给 UI 单独一台摄像机，那是另一轮的工作量。</div>`
   }
 
   /**
