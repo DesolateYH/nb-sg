@@ -44,6 +44,9 @@ export interface MenuView {
   invitedBy: string | null
   /** 房间里的其他玩家。组队页从这里挑人邀请 */
   others: { id: string; nickname: string; cls: ClassId; level: number }[]
+  /** 正在和谁切磋、谁向我邀战。都在组队页里显示 */
+  duelFoe: string | null
+  duelInvitedBy: string | null
   /** 身上的状态（异常）。头顶的图标只有一个字，这里给全名与剩余秒数 */
   statuses: StatusNet[]
   /**
@@ -197,6 +200,19 @@ export class Menu {
       }
       if (el.closest<HTMLButtonElement>('[data-party-leave]')) {
         this.send({ t: 'partyLeave' })
+        return
+      }
+      const duel = el.closest<HTMLButtonElement>('[data-duel]')
+      if (duel && !duel.disabled) {
+        this.send({ t: 'duelRequest', id: duel.dataset.duel as string })
+        return
+      }
+      if (el.closest<HTMLButtonElement>('[data-duel-accept]')) {
+        this.send({ t: 'duelAccept' })
+        return
+      }
+      if (el.closest<HTMLButtonElement>('[data-duel-leave]')) {
+        this.send({ t: 'duelLeave' })
       }
     })
 
@@ -327,11 +343,34 @@ export class Menu {
             ? '　已在队里'
             : `<button type="button" class="mini" data-invite="${esc(o.id)}"`
               + `${canInvite ? '' : ' disabled'}>邀请</button>`)
+          + `<button type="button" class="mini" data-duel="${esc(o.id)}"`
+          + `${v.duelFoe === null ? '' : ' disabled'}>切磋</button>`
           + `</span></div>`
       }).join('')
 
+    // 切磋那一块跟着组队页走，不另开标签 —— 两件事的对象都是「房间里的另一个人」
+    const duelInvite = v.duelInvitedBy
+      ? `<div class="row"><span class="k">${esc(nameOf(v.duelInvitedBy))}</span>`
+        + `<span class="v">邀战</span><span class="d">邀你切磋`
+        + `<button type="button" class="mini" data-duel-accept="1">应战</button>`
+        + `</span></div>`
+      : ''
+    const duelNow = v.duelFoe
+      ? `<div class="row"><span class="k">切磋中</span>`
+        + `<span class="v">${esc(nameOf(v.duelFoe))}</span>`
+        + `<span class="d">右键点他出手`
+        + `<button type="button" class="mini" data-duel-leave="1">收手</button>`
+        + `</span></div>`
+      : ''
+
     return head + invite
       + `<h3 style="margin-top:10px">我的队伍（上限 ${PARTY_MAX} 人）</h3>${mine}`
+      + `<h3 style="margin-top:14px">切磋</h3>`
+      + duelInvite + duelNow
+      + (v.duelFoe || v.duelInvitedBy
+        ? ''
+        : `<div class="row"><span class="d">在下面的名单里向人邀战。`
+          + `打不死人，结束后双方回到开打时的血</span></div>`)
       + `<h3 style="margin-top:14px">房间里的人</h3>${list}`
       + `<div class="note">队伍不进存档：成员是连接级的 id，断线重连后要重新组。</div>`
   }

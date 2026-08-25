@@ -608,10 +608,19 @@ export class GameScene extends Phaser.Scene {
     const id = this.recon.local.targetId
     if (!id) return null
     const m = this.latestMobs.find((e) => e.id === id)
-    return m && !m.dead ? { x: m.x, y: m.y } : null
+    if (m) return m.dead ? null : { x: m.x, y: m.y }
+    // 切磋对手也是合法的锁定目标，服务端那侧同样两种都解析
+    if (id !== this.lastSelf?.duelFoe) return null
+    const foe = this.latestRemotes.find((e) => e.id === id)
+    return foe && !foe.dead ? { x: foe.x, y: foe.y } : null
   }
 
-  /** 世界坐标下离点击最近的怪。半径给 10px 余量，不然小怪很难点中 */
+  /**
+   * 世界坐标下离点击最近的可打目标。半径给 10px 余量，不然小怪很难点中。
+   *
+   * 切磋中时**对手也算**，而且**只有对手算**——点别的玩家什么都不该发生，
+   * 这条正是「不存在偷袭」在客户端这一侧的表达。
+   */
   private pickMob(wx: number, wy: number): string | null {
     let best: string | null = null
     let bestD = MOB_R + 10
@@ -621,6 +630,14 @@ export class GameScene extends Phaser.Scene {
       if (d > bestD) continue
       bestD = d
       best = m.id
+    }
+    const foeId = this.lastSelf?.duelFoe
+    if (foeId) {
+      const foe = this.latestRemotes.find((e) => e.id === foeId && !e.dead)
+      if (foe) {
+        const d = Math.hypot(foe.x - wx, foe.y - wy)
+        if (d <= bestD) best = foe.id
+      }
     }
     return best
   }
@@ -874,6 +891,8 @@ export class GameScene extends Phaser.Scene {
         myId: this.myId,
         party: this.lastSelf.party,
         invitedBy: this.lastSelf.invitedBy,
+        duelFoe: this.lastSelf.duelFoe,
+        duelInvitedBy: this.lastSelf.duelInvitedBy,
         others: this.latestRemotes.map((r) => ({
           id: r.id, nickname: r.nickname, cls: r.cls, level: r.level,
         })),
