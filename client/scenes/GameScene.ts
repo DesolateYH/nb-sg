@@ -211,6 +211,9 @@ export class GameScene extends Phaser.Scene {
   private banner!: ZoneBanner
   /** 中心村的 NPC（摊子贴图 + 名字牌 + 走近时的提示），见 render/npc.ts */
   private npcs!: NpcLayer
+  /** 小地图与屏幕震动的开关，来自设置页 */
+  private showMinimap = true
+  private shakeOn = true
   /** 小地图的静态层（烤好的贴图）与每帧重画的点层 */
   private miniBase!: Phaser.GameObjects.RenderTexture
   private miniBlips!: Phaser.GameObjects.Graphics
@@ -260,6 +263,13 @@ export class GameScene extends Phaser.Scene {
 
     this.hud = new Hud(this, this.cls, this.nickname)
     this.menu = new Menu(this.keys, (m) => this.conn.send(m))
+    // 设置由 Menu 持有（纯客户端偏好，一个字段都不进协议），这里只接结果。
+    // 会立刻回调一次当前值，所以开局就按存下来的设置生效
+    this.menu.onSettingsChange((s) => {
+      sfx.setVolume(s.volume)
+      this.showMinimap = s.minimap
+      this.shakeOn = s.shake
+    })
     // 小地图两层都活在**屏幕空间**：scrollFactor 0 才不会跟着摄像机跑掉。
     // 深度用 DEPTH_UI —— 低于它的话走到地图南边时竹子会画在小地图上
     this.miniBase = bakeMinimap(this, map, MINIMAP_SIZE)
@@ -427,7 +437,7 @@ export class GameScene extends Phaser.Scene {
       // 挨打和打人是两个音。同一个音的话，混战里分不出「我在挨打」
       sfx.play(onMe ? 'hurt' : 'hit')
       // 屏幕震动**只在自己被打时**触发。每次打中怪都震会立刻晕
-      if (onMe) this.cameras.main.shake(heavy ? 150 : 90, heavy ? 0.006 : 0.003)
+      if (onMe && this.shakeOn) this.cameras.main.shake(heavy ? 150 : 90, heavy ? 0.006 : 0.003)
     }
     if (ev.type === 'heal' && ev.amount > 0) {
       this.floatText(ev.x, ev.y, `+${ev.amount}`, '#7bf5a8')
@@ -746,7 +756,7 @@ export class GameScene extends Phaser.Scene {
    * 并重画上面那几个点。窗口窄到放不下时两层一起隐藏，见 minimapRect。
    */
   private renderMinimap(): void {
-    const rect = minimapRect(this.scale.width)
+    const rect = this.showMinimap ? minimapRect(this.scale.width) : null
     if (!rect) {
       this.miniBase.setVisible(false)
       this.miniBlips.setVisible(false).clear()

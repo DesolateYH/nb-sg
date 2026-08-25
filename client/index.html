@@ -152,6 +152,11 @@
       #menu-body .row .d .mini:disabled { color: #4d5364; cursor: default; }
       #menu-body .row .d .mini:not(:disabled):hover { border-color: #e8c86a; color: #e8c86a; }
       #menu-body .row .k { min-width: 4.5em; }
+      /* 设置页的滑块与勾选。宽度写死是为了三行的控件左缘对齐 */
+      #menu-body .row .d input[type="range"] { width: 150px; vertical-align: middle;
+        accent-color: #e8c86a; }
+      #menu-body .row .d input[type="checkbox"] { width: 15px; height: 15px;
+        vertical-align: middle; accent-color: #e8c86a; }
 
       /* 常驻任务栏。菜单的键位只写在入场页说明里的话，一进游戏就没人知道
          按 Tab 能开菜单了——这排按钮既是提示也能直接点。
@@ -182,6 +187,7 @@
         <button type="button" data-tab="bag">背包</button>
         <button type="button" data-tab="skill">技能</button>
         <button type="button" data-tab="shop">商店</button>
+        <button type="button" data-tab="sys">设置</button>
         <button type="button" id="menu-close">✕</button>
       </div>
       <div id="menu-body"></div>
@@ -191,6 +197,7 @@
       <button type="button" data-open="bag">背包<span class="key">F2</span></button>
       <button type="button" data-open="skill">技能</button>
       <button type="button" data-open="shop">商店<span class="key">E</span></button>
+      <button type="button" data-open="sys">设置</button>
     </div>
     <!--
       onsubmit="return false" 和按钮的 disabled 是同一件事的两道保险：
