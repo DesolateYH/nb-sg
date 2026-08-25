@@ -3,8 +3,8 @@ import {
 } from '../shared/classes'
 import {
   DROP_SCATTER_R, DROP_TTL_S, KNOCKBACK_STUN_S,
-  MOB_R, MOB_RESPAWN_S, PLAYER_R, PLAYER_RESPAWN_S,
-  SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
+  MOB_R, MOB_RESPAWN_S, OUT_OF_COMBAT_S, PLAYER_R, PLAYER_RESPAWN_S,
+  REGEN_INTERVAL_S, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
 } from '../shared/constants'
 import { rollDrops } from './spawner'
 import { circlesOverlap, inLine, inRange } from '../shared/combat'
@@ -18,6 +18,7 @@ import {
 } from '../shared/status'
 import { bountyOf } from '../shared/bounty'
 import { PARTY_SHARE_RANGE, partyShare } from '../shared/party'
+import { regenTickAmount } from '../shared/regen'
 import { duelDamage, duelOver } from '../shared/duel'
 import type {
   FieldState, MobState, MobType, PlayerState, ProjectileState,
@@ -54,6 +55,7 @@ function duelFoe(room: Room, p: PlayerState): PlayerState | null {
  * 不走 hurtPlayer：那条路会把人打到 0 血、触发死亡与复活。
  */
 function hurtDuel(room: Room, target: PlayerState, amount: number): void {
+  target.combat = OUT_OF_COMBAT_S
   const real = duelDamage(target.hp, amount)
   if (real > 0) {
     target.hp -= real
@@ -75,6 +77,10 @@ function hurtDuel(room: Room, target: PlayerState, amount: number): void {
 
 function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
   if (m.dead) return
+  // **打人也算进战斗**。只算挨打的话，站着输出的远程职业永远在回血
+  const attacker = room.players.get(byId)
+  if (attacker) attacker.combat = OUT_OF_COMBAT_S
+  m.combat = OUT_OF_COMBAT_S
   m.hp = Math.max(0, m.hp - amount)
   m.lastHitBy = byId
   room.events.push({
@@ -216,6 +222,7 @@ function scatterAround(
 
 function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
   if (p.dead) return
+  p.combat = OUT_OF_COMBAT_S
   p.hp = Math.max(0, p.hp - amount)
   room.events.push({
     type: 'damage', targetKind: 'player', targetId: p.id,
@@ -693,6 +700,53 @@ export function tickDuels(room: Room): void {
     for (const x of room.endDuel(id)) {
       room.events.push({ type: 'notice', playerId: x, text: '切磋时间到，结束' })
     }
+  }
+}
+
+/**
+ * 每 tick 的脱战回血。玩家与怪走同一套规则（见 shared/regen.ts）。
+ *
+ * **零头要攒**：每 tick 只有 0.05 秒，一个 120 血的剑侍每 tick 回 0.24 点，
+ * 直接取整会一直是 0，血条永远不动。攒到 1 点再落账。
+ */
+export function regenAll(room: Room): void {
+  /** 计时推进 + 到点了没有。玩家与怪走同一条 */
+  const due = (e: { combat: number; regenAcc: number }): boolean => {
+    e.combat = e.combat > TICK_DT ? e.combat - TICK_DT : 0
+    if (e.combat > 0) {
+      // 战斗中把计时清零：刚脱战就跳一次会让「打断回血」变成没有代价
+      e.regenAcc = 0
+      return false
+    }
+    e.regenAcc += TICK_DT
+    if (e.regenAcc < REGEN_INTERVAL_S) return false
+    e.regenAcc -= REGEN_INTERVAL_S
+    return true
+  }
+
+  for (const p of room.players.values()) {
+    if (p.dead) {
+      p.combat = 0
+      p.regenAcc = 0
+      continue
+    }
+    if (!due(p) || p.hp >= p.maxHp) continue
+    const before = p.hp
+    p.hp = Math.min(p.maxHp, p.hp + regenTickAmount(p.maxHp))
+    // 走已有的 heal 事件，客户端那侧的绿色飘字一行都不用改
+    room.events.push({
+      type: 'heal', targetId: p.id, amount: p.hp - before, x: p.x, y: p.y,
+    })
+  }
+
+  for (const m of room.mobs.values()) {
+    if (m.dead) {
+      m.combat = 0
+      m.regenAcc = 0
+      continue
+    }
+    if (!due(m) || m.hp >= m.maxHp) continue
+    m.hp = Math.min(m.maxHp, m.hp + regenTickAmount(m.maxHp))
   }
 }
 

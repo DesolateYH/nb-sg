@@ -103,7 +103,9 @@ check('追魂到期后从快照里消失',
 
 const hpAtExpiry = atExpiry.hp
 await idle(yys, Math.ceil(STATUSES.zhuihun.interval / 0.05) + 4)
-check('到期后不再扣血', mobFromSnap(yys, MOB_ID).hp === hpAtExpiry,
+// **判据是「不再往下掉」而不是「一点不变」**：脱战回血那一轮之后，
+// 没在挨打的怪本来就会慢慢回血，等号会一直不成立
+check('到期后不再扣血', mobFromSnap(yys, MOB_ID).hp >= hpAtExpiry,
   `${hpAtExpiry} → ${mobFromSnap(yys, MOB_ID).hp}`)
 
 const pulses = Math.floor(zhuihun.duration / STATUSES.zhuihun.interval)

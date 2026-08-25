@@ -590,6 +590,10 @@ export class GameScene extends Phaser.Scene {
       equipped: { ...self.equipped },
       bounty: self.bounty ? { ...self.bounty } : null,
       stats: { ...self.stats },
+      // combat / regenAcc 不进协议：客户端不预测治疗，hp 只走快照。
+      // 本地这两份永远是 0，只是为了凑齐 PlayerState 的形状
+      combat: 0,
+      regenAcc: 0,
       moveTarget,
       // path 是派生状态、不进协议：重连或首次进场时按服务端的落点重算
       path: moveTarget ? pathTo(BAJUN_EAST, net.x, net.y, moveTarget.x, moveTarget.y) : [],

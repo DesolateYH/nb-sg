@@ -76,6 +76,28 @@ export const INVENTORY_SLOTS = 8
  */
 export const MAX_SKILL_SLOTS = 8
 export const PLAYER_RESPAWN_S = 3
+
+/**
+ * 脱战多久开始回血（秒），以及每秒回上限的百分之多少。
+ *
+ * 在这之前，唯一的回血手段是金创药——买的或者掉的。没药又没钱的时候，
+ * **回血最快的办法是去死一次**（复活满血），这显然不是想要的循环。
+ *
+ * 6 秒的位置：怪的攻击间隔最快 1.1 秒，正在被追的人不可能攒够 6 秒；
+ * 而甩掉一只怪、走两步喘口气正好够。
+ * 每秒 4%：从零回满 25 秒，比跑回中心村快一点，比继续打怪慢得多。
+ */
+export const OUT_OF_COMBAT_S = 6
+export const REGEN_PER_S = 0.04
+/**
+ * 回血**按整秒结算一次**，不是每 tick 结算。
+ *
+ * 每 tick 结算的话，一个 120 血的剑侍每 tick 回 0.24 点：要么被取整抹成 0
+ * （血条永远不动），要么攒够 1 点就落账 —— 而那意味着四秒里冒出十九个
+ * 「+1」飘字，20Hz 的绿字是一片雾。整秒一跳、一次 +5，和状态目录里
+ * 「每 N 秒 +M」的再生是同一种读法。
+ */
+export const REGEN_INTERVAL_S = 1
 export const JINCHUANGYAO_HEAL = 100
 // 升级的属性提升不在这里了：改成 shared/attrs.ts 的 ATTRS_GROWTH 成长模板
 // （主属性 +3、体质 +4，体质 ×5 正好是原来那个 LEVELUP_HP_GAIN = 20）

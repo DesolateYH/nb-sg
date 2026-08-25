@@ -15,7 +15,7 @@ import { equipBonus } from '../shared/equip'
 import type { ClientCtx, Room } from './room'
 import {
   applyMobStatusTick, applyPlayerStatusTick,
-  resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles, tickDuels,
+  regenAll, resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles, tickDuels,
 } from './combatResolve'
 
 /**
@@ -283,6 +283,7 @@ export function runTick(room: Room): void {
   // stepRegens 没了：再生变成了 PlayerState.statuses 里的一条，
   // 它的跳由 stepPlayer 吐出 statusTick、applyInputs 里结算
   tickDuels(room)
+  regenAll(room)
   expireDrops(room)
 
   for (const [id, c] of room.clients) {

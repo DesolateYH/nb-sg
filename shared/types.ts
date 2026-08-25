@@ -134,6 +134,14 @@ export interface PlayerState {
   bounty: BountyState | null
   /** 累计战绩。**进存档**，也有一部分（击杀数）进协议给榜用 */
   stats: Stats
+  /**
+   * 还有多少秒算「在战斗中」。挨打或者打人都会把它顶满，归零之后才开始
+   * 脱战回血。**不进协议也不进存档**：客户端不预测治疗（hp 只走快照），
+   * 断线重连时从头算也没有任何损失。
+   */
+  combat: number
+  /** 回血的零头累加。不攒的话每 tick 回的那点会被取整抹成 0 */
+  regenAcc: number
   /** 右键点地的落点；路径走完置 null。重连后靠它重建 path */
   moveTarget: Waypoint | null
   /** 剩余路径点，[0] 是当前要走向的那个。派生状态，不进快照 */
@@ -204,6 +212,13 @@ export interface MobState {
    * 只靠 maxHp 反推的话，哪天普通怪调了血量就认错了。
    */
   elite: boolean
+  /**
+   * 还有多少秒算「在战斗中」。**不能用 hitstop 代替**：hitstop 只有击退才会
+   * 设，一次普通的锁定普攻根本不碰它，于是一边挨打一边回血。不进协议。
+   */
+  combat: number
+  /** 回血的计时累加，与玩家那一份同理。不进协议 */
+  regenAcc: number
 }
 
 export interface DropState {

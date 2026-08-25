@@ -58,14 +58,24 @@ function place(st, mobId, dist) {
   return { p, m }
 }
 
+/**
+ * 把怪复原，并**把血量上限拉到足够高**。
+ *
+ * 原来只是 `hp = maxHp`。而 place() 会把玩家拉到 25 级，25 级剑侍一记剑荡
+ * 八荒是 151 点，竹叶青只有 40 血 —— 一招打死，后面几条断言读到的全是
+ * 「血 0、不动、没有昏迷」。这四条因此**一直是红的**（本系列开始之前就红），
+ * 只是没人跑过它的退出码。血量拉到 4000 之后它们量的才是伤害本身。
+ */
 function resetMob(mobId) {
   const m = room.mobs.get(mobId)
+  m.maxHp = 4000
   m.hp = m.maxHp
   m.dead = false
   m.respawn = 0
   m.statuses.length = 0
   m.hitstop = 0
   m.vx = 0
+  m.combat = 0
   return m
 }
 
@@ -96,8 +106,10 @@ send(js, { type: 'cast', slot: 6, slot: 6 })
 await idle(js, 4)
 m1 = room.mobs.get('m1')
 const jsSpec = CLASSES.jianshi.moves[6].spec
-check('剑侍 剑荡八荒 范围伤害', m1.hp === m1.maxHp - Math.round(powerFor('jianshi', 1, 'phys') * jsSpec.dmgMul),
-  `${m1.maxHp} → ${m1.hp}（倍率 ${jsSpec.dmgMul}）`)
+// 期望按**玩家真实等级**算。写死 1 级而 place() 拉到 25 级，是这条一直红着的原因
+const jsLevel = room.players.get(js.id).level
+check('剑侍 剑荡八荒 范围伤害', m1.hp === m1.maxHp - Math.round(powerFor('jianshi', jsLevel, 'phys') * jsSpec.dmgMul),
+  `${m1.maxHp} → ${m1.hp}（倍率 ${jsSpec.dmgMul}，${jsLevel} 级）`)
 check('剑侍 剑荡八荒 把怪推开', m1.x > xBefore + 5,
   `x ${xBefore.toFixed(0)} → ${m1.x.toFixed(0)}（击退 ${jsSpec.knockback}）`)
 js.ws.close()
@@ -192,7 +204,11 @@ check('不是瞬间回血', healer.hp === hpAtCast)
 await idle(xss, Math.ceil(xsInterval / 0.05) + 3)
 check('过一个间隔回了一跳', healer.hp >= hpAtCast + xsBuff.mag,
   `${hpAtCast} → ${healer.hp}（每跳 ${xsBuff.mag}）`)
-check('队友没被一起奶到（不是群体技）', friend.hp === 30, `队友 ${friend.hp}`)
+// **不能再断言「队友血量不变」**：脱战回血那一轮之后，站着不动的人本来就会
+// 慢慢回。这条要问的是「他有没有被这一招奶到」，判据换成状态本身
+check('队友没被一起奶到（不是群体技）',
+  !friend.statuses.some((s) => s.id === 'zaisheng'),
+  `队友状态 ${JSON.stringify(friend.statuses.map((s) => s.id))}`)
 const healEvents = xss.events.filter((e) => e.type === 'heal')
 check('每跳发一条 heal 事件', healEvents.length >= 1, `${healEvents.length} 条`)
 
