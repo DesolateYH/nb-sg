@@ -1,5 +1,6 @@
 import { CHAT_MAX_LEN, INVENTORY_SLOTS, MAX_SKILL_SLOTS, NICKNAME_MAX } from './constants'
 import { isClassId } from './classes'
+import { STOCK, isStockItem } from './npc'
 import type { StatusId } from './status'
 import type {
   AnimName, ClassId, Command, Facing, Input, InventorySlot, ItemId, MobType,
@@ -30,6 +31,10 @@ export type ClientMsg =
   | { t: 'chat'; text: string }
   | { t: 'pickup'; dropId: string }
   | { t: 'useItem'; slot: number }
+  /** 向货郎买。itemId 只可能是 STOCK 里的那几样，由协议层收窄 */
+  | { t: 'shopBuy'; itemId: keyof typeof STOCK; count: number }
+  /** 把背包第 slot 格卖给货郎 */
+  | { t: 'shopSell'; slot: number; count: number }
 
 // ---------- 服务器 → 客户端 ----------
 
@@ -184,6 +189,17 @@ export function sanitizeChat(s: string): string {
     .slice(0, CHAT_MAX_LEN)
 }
 
+/**
+ * 买卖数量。上界 99 是拍的，作用是让「一次交易」的规模有个头——
+ * 没有上界的话一条消息就能要求成交两百万件，光算钱不会出错，
+ * 但背包与提示文本要为一个不可能发生的量级留后路。
+ */
+function shopCount(v: unknown): number | null {
+  if (!Number.isInteger(v)) return null
+  const n = v as number
+  return n >= 1 && n <= 99 ? n : null
+}
+
 /** 有限数字才收。字符串、NaN、Infinity 一律拒——它们会把寻路和位置一起毒掉 */
 function finiteNum(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -285,6 +301,22 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       const slot = o.slot as number
       if (slot < 0 || slot >= INVENTORY_SLOTS) return null
       return { t: 'useItem', slot }
+    }
+    case 'shopBuy': {
+      // itemId 是不受信任的字符串。**必须先收窄再查表**，否则
+      // `STOCK['__proto__']` 这类取值会拿到一个非 undefined 的东西
+      if (!isStockItem(o.itemId)) return null
+      const count = shopCount(o.count)
+      if (count === null) return null
+      return { t: 'shopBuy', itemId: o.itemId, count }
+    }
+    case 'shopSell': {
+      if (!Number.isInteger(o.slot)) return null
+      const slot = o.slot as number
+      if (slot < 0 || slot >= INVENTORY_SLOTS) return null
+      const count = shopCount(o.count)
+      if (count === null) return null
+      return { t: 'shopSell', slot, count }
     }
     default:
       return null

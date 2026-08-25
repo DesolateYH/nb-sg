@@ -1,0 +1,103 @@
+import { CENTER_X, CENTER_Y } from './constants'
+import type { ItemId } from './types'
+
+/**
+ * 中心村的 NPC 与他的价目表。
+ *
+ * `shared/items.ts` 里有一条注释挂了很久：「秘籍降级成普通材料，第 4 轮的
+ * NPC 商店会收它们」。那家商店一直没写，于是六本秘籍加上小毒囊、青蛇胆、
+ * 动物皮、貂皮全是**只能掉、不能用、不能卖**的死物 —— 打一趟怪回来，背包里
+ * 一半东西的唯一去处是被后面掉的东西挤掉。五铢也一样：唯一的产出是掉落，
+ * 唯一的用途是没有用途。
+ *
+ * ⚠ **数值全是 demo 自创。** 官方考据文档 §5 第 3 条写着「NPC 名字与身份没查
+ * 完」，物价更是一条都没有；知识库 `docs/kb-qqsg/03-物价参考/` 里的是端游后期
+ * 装备的人民币行情，和巴郡东郊的材料不是一个体系。所以这里的价按**玩法**定，
+ * 不按考据定：一只竹叶青的期望收益约 25 五铢，金创药 30 —— 「打一只怪够买
+ * 一瓶药」是这套定价唯一想表达的关系。等考据补上再校准。
+ */
+
+export interface NpcDef {
+  id: string
+  /** 名字。⚠ demo 自创，官方 NPC 名录未考据 */
+  name: string
+  /** 头衔，画在名字上方一行 */
+  title: string
+  x: number
+  y: number
+  /** 朝向，弧度。屏幕右为 0 */
+  facing: number
+}
+
+/** 站多近才能交易。比 PICKUP_RANGE(60) 宽一点：走到摊子前就该能开张 */
+export const NPC_RANGE = 90
+
+/**
+ * 货郎。摆在中心村**北面两间屋子中间那个豁口**上（x 1144 与 x 1262 之间）。
+ *
+ * 挑位置踩过一次：第一版摆在 (CENTER-80, CENTER-60)，那儿正压着西北那间屋，
+ * 屋子的地面线比摊子靠前，摊子整个被屋顶盖掉一半。中心村的空地不多，
+ * 「哪儿看得见」比「哪儿离出生点近」重要。
+ *
+ * 离出生点 125 px：大于 NPC_RANGE(90)，所以一复活不会自动站在交易范围里
+ * （那会让商店页一直亮着）；又小于 200，走两步就到。
+ */
+export const MERCHANT: NpcDef = {
+  id: 'huolang',
+  name: '邴老四',
+  title: '货郎',
+  x: CENTER_X,
+  y: CENTER_Y - 125,
+  facing: Math.PI / 2,
+}
+
+export const NPCS: NpcDef[] = [MERCHANT]
+
+/** 货郎卖给玩家的东西与单价。**只卖消耗品**——卖材料给玩家没有意义 */
+export const STOCK: Partial<Record<ItemId, number>> & {
+  jinchuangyao: number
+  huichengfu: number
+} = {
+  jinchuangyao: 30,
+  huichengfu: 60,
+}
+
+/**
+ * 货郎收购玩家的东西与单价。
+ *
+ * **每一条都必须低于 STOCK 里的同名价**，由 tests/shop.test.ts 断言：
+ * 反过来的话在货郎面前反复买卖就能凭空印五铢，那是整个经济唯一会被玩坏的地方。
+ */
+export const BUYBACK: Partial<Record<ItemId, number>> & {
+  diaopi: number
+  dongwupi: number
+  qingshedan: number
+  xiaoducang: number
+} = {
+  // 材料：按怪的稀有度递增。竹叶青最常见的小毒囊最便宜
+  xiaoducang: 12,
+  dongwupi: 15,
+  qingshedan: 25,
+  diaopi: 40,
+  // 消耗品按半价回收，玩家买错了不至于血本无归
+  jinchuangyao: 14,
+  huichengfu: 28,
+  // 秘籍。招式改成按等级解锁之后它们不再解锁任何东西，
+  // 但掉率只有 5%，价钱得配得上「难得掉一本」
+  mj_zhenyuanruti: 90,
+  mj_jiandangbahuang: 90,
+  mj_bawangfu: 90,
+  mj_kuangyanyong: 90,
+  mj_lingmaijieluo: 90,
+  mj_jianzhen: 90,
+}
+
+/** 玩家站得够近吗。服务端与客户端共用这一条，UI 上的「太远」不会和服务端判的不一样 */
+export function nearNpc(npc: NpcDef, x: number, y: number): boolean {
+  return Math.hypot(x - npc.x, y - npc.y) <= NPC_RANGE
+}
+
+/** itemId 是不受信任的输入。这一条把它收窄到「货郎确实在卖的那几样」 */
+export function isStockItem(v: unknown): v is keyof typeof STOCK {
+  return typeof v === 'string' && Object.prototype.hasOwnProperty.call(STOCK, v)
+}

@@ -1,0 +1,100 @@
+import type Phaser from 'phaser'
+import { NPCS, NPC_RANGE, nearNpc, type NpcDef } from '../../shared/npc'
+import { merchantStall } from './props'
+import { depthOf, screenY } from './project'
+
+/**
+ * NPC 层：把 shared/npc.ts 里的那几位画到地图上，并在玩家走近时给一句
+ * 「按 E 交易」。
+ *
+ * 摊子本身是**静态几何**，和场景道具一样烤成一张带深度的贴图（深度取
+ * depthOf(地面线)，所以走到摊子背后会被篷布挡住）。每帧变的只有名字牌的
+ * 亮度与那句提示要不要显示。
+ *
+ * 交易半径**不在这里判**，nearNpc 与服务端是同一个函数 —— 客户端只决定
+ * 显不显示提示，能不能成交由服务端说了算（见 server/net.ts 的 tradeReady）。
+ */
+
+/** 摊子在屏幕上占的方框。宁可给大：多出来的是透明像素 */
+const BOUNDS = { left: -52, right: 52, top: -84, bottom: 16 }
+
+function makeRng(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+interface NpcView {
+  def: NpcDef
+  label: Phaser.GameObjects.Text
+  hint: Phaser.GameObjects.Text
+}
+
+export class NpcLayer {
+  private views: NpcView[] = []
+
+  constructor(scene: Phaser.Scene) {
+    const pad = scene.add.graphics()
+    for (const def of NPCS) {
+      const sy = screenY(def.y)
+      pad.clear()
+      merchantStall(pad, def.x, sy, makeRng(0x9e3779b9))
+      const x = def.x + BOUNDS.left
+      const y = sy + BOUNDS.top
+      const w = BOUNDS.right - BOUNDS.left
+      const h = BOUNDS.bottom - BOUNDS.top
+      scene.add
+        .renderTexture(x, y, w, h)
+        .setOrigin(0, 0)
+        // 和角色同一个深度函数，遮挡关系自动正确。+0.5 的理由见 drawScenery
+        .setDepth(depthOf(def.y) + 0.5)
+        .draw(pad, -x, -y)
+
+      const label = scene.add
+        .text(def.x, sy - 92, `${def.title} · ${def.name}`, {
+          fontSize: '13px', color: '#ffd479',
+          stroke: '#05070b', strokeThickness: 3,
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(depthOf(def.y) + 1)
+      const hint = scene.add
+        .text(def.x, sy - 76, '按 E 交易', {
+          fontSize: '12px', color: '#cfe4ff',
+          stroke: '#05070b', strokeThickness: 3,
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(depthOf(def.y) + 1)
+        .setVisible(false)
+      this.views.push({ def, label, hint })
+    }
+    pad.destroy()
+  }
+
+  /**
+   * 玩家动了之后刷新提示。名字牌离得远时压暗 —— 满屏亮黄字会把 NPC 变成路标，
+   * 而它只在走近时才有用。
+   */
+  update(px: number, py: number): void {
+    for (const v of this.views) {
+      const near = nearNpc(v.def, px, py)
+      v.hint.setVisible(near)
+      v.label.setAlpha(near ? 1 : 0.55)
+    }
+  }
+
+  /** 玩家现在站在哪位 NPC 的交易范围里。没有就是 null */
+  static nearestTo(px: number, py: number): NpcDef | null {
+    let best: NpcDef | null = null
+    let bestD = NPC_RANGE
+    for (const def of NPCS) {
+      const d = Math.hypot(px - def.x, py - def.y)
+      if (d <= bestD) {
+        bestD = d
+        best = def
+      }
+    }
+    return best
+  }
+}
