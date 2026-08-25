@@ -306,6 +306,63 @@ export function handleBountyClaim(room: Room, playerId: string): void {
   room.markDirty(p.id)
 }
 
+/**
+ * 组队邀请。**只登记一封待处理的邀请**，不立刻成队——不然任何人都能把别人
+ * 拖进自己的队伍里。满员的判定在 `joinParty` 里，这里只在**接受**那一刻查
+ * （邀请发出到接受之间队伍可能已经满了）。
+ */
+export function handlePartyInvite(room: Room, fromId: string, targetId: string): void {
+  const from = room.players.get(fromId)
+  const target = room.players.get(targetId)
+  if (!from || !target || fromId === targetId) return
+  if (room.inParty(targetId)) {
+    room.events.push({
+      type: 'notice', playerId: fromId, text: `${target.nickname} 已经在队伍里了`,
+    })
+    return
+  }
+  room.invites.set(targetId, fromId)
+  room.events.push({
+    type: 'notice', playerId: fromId, text: `已邀请 ${target.nickname}`,
+  })
+  room.events.push({
+    type: 'notice', playerId: targetId,
+    text: `${from.nickname} 邀请你组队 —— 在「组队」页里接受`,
+  })
+}
+
+export function handlePartyAccept(room: Room, playerId: string): void {
+  const hostId = room.invites.get(playerId)
+  if (hostId === undefined) return
+  room.invites.delete(playerId)
+  const me = room.players.get(playerId)
+  const host = room.players.get(hostId)
+  // 邀请人可能已经断线了
+  if (!me || !host || room.inParty(playerId)) return
+  if (!room.joinParty(hostId, playerId)) {
+    room.events.push({ type: 'notice', playerId, text: '那支队伍已经满了' })
+    return
+  }
+  for (const id of room.partyOf(playerId)) {
+    room.events.push({
+      type: 'notice', playerId: id, text: `${me.nickname} 加入了队伍`,
+    })
+  }
+}
+
+export function handlePartyLeave(room: Room, playerId: string): void {
+  if (!room.inParty(playerId)) return
+  const me = room.players.get(playerId)
+  const others = room.partyOf(playerId).filter((id) => id !== playerId)
+  room.leaveParty(playerId)
+  room.events.push({ type: 'notice', playerId, text: '已退出队伍' })
+  for (const id of others) {
+    room.events.push({
+      type: 'notice', playerId: id, text: `${me?.nickname ?? '有人'} 离开了队伍`,
+    })
+  }
+}
+
 export function attachConnection(room: Room, ws: WebSocket): void {
   let playerId: string | null = null
 
@@ -448,6 +505,15 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         break
       case 'bountyClaim':
         handleBountyClaim(room, playerId)
+        break
+      case 'partyInvite':
+        handlePartyInvite(room, playerId, msg.id)
+        break
+      case 'partyAccept':
+        handlePartyAccept(room, playerId)
+        break
+      case 'partyLeave':
+        handlePartyLeave(room, playerId)
         break
     }
   })

@@ -2,6 +2,7 @@ import { CLASSES, maxHpFor } from '../shared/classes'
 import { emptyEquipped } from '../shared/equip'
 import { BAJUN_EAST, type MapDef } from '../shared/map'
 import { ROOM_CAPACITY } from '../shared/constants'
+import { PARTY_MAX } from '../shared/party'
 import type { GameEvent, ServerMsg } from '../shared/protocol'
 import type {
   ClassId, DropState, FieldState, Input, MobState, PlayerState, ProjectileState,
@@ -81,6 +82,17 @@ export class Room {
   /** 本 tick 产生的事件，广播后清空 */
   events: GameEvent[] = []
 
+  /**
+   * 队伍。key 是队伍 id，值是成员的玩家 id（含队长，队长是第一个）。
+   * **不进存档**：成员是连接级的玩家 id，重连后就不存在了，见 shared/party.ts。
+   */
+  parties = new Map<string, string[]>()
+  /** playerId → 队伍 id。反查表，分账时每次击杀都要查一次 */
+  private partyIdOf = new Map<string, string>()
+  /** 待处理的邀请：被邀请者 id → 队伍 id。一个人同时只留最后一封 */
+  invites = new Map<string, string>()
+  private partySeq = 0
+
   store: Store | null = null
   /** 存档内容有变化、等待落盘的玩家 */
   dirty = new Set<string>()
@@ -88,6 +100,54 @@ export class Room {
   private projSeq = 0
   private dropSeq = 0
   private fieldSeq = 0
+
+  /** 某人的队伍成员（含自己）。没组队时返回只有自己那一个 */
+  partyOf(playerId: string): string[] {
+    const pid = this.partyIdOf.get(playerId)
+    const members = pid ? this.parties.get(pid) : undefined
+    return members ? [...members] : [playerId]
+  }
+
+  /** 在不在队里（真的有队友，不是只有自己） */
+  inParty(playerId: string): boolean {
+    return this.partyIdOf.has(playerId)
+  }
+
+  /**
+   * 把 joiner 拉进 host 的队。host 没队就现建一个。
+   * 返回 false 表示满员——上限判在这里，调用方只管报提示。
+   */
+  joinParty(hostId: string, joinerId: string): boolean {
+    let pid = this.partyIdOf.get(hostId)
+    if (pid === undefined) {
+      this.partySeq += 1
+      pid = `party${this.partySeq}`
+      this.parties.set(pid, [hostId])
+      this.partyIdOf.set(hostId, pid)
+    }
+    const members = this.parties.get(pid)!
+    if (members.length >= PARTY_MAX) return false
+    members.push(joinerId)
+    this.partyIdOf.set(joinerId, pid)
+    return true
+  }
+
+  /**
+   * 退队。**队里只剩一个人时整支解散**——留一个单人队等于给「没组队」
+   * 造了第二种表示，分账与 UI 都要各判一次。
+   */
+  leaveParty(playerId: string): void {
+    const pid = this.partyIdOf.get(playerId)
+    if (pid === undefined) return
+    this.partyIdOf.delete(playerId)
+    const members = (this.parties.get(pid) ?? []).filter((id) => id !== playerId)
+    if (members.length <= 1) {
+      for (const id of members) this.partyIdOf.delete(id)
+      this.parties.delete(pid)
+      return
+    }
+    this.parties.set(pid, members)
+  }
 
   nextFieldId(): string {
     this.fieldSeq += 1
@@ -119,6 +179,9 @@ export class Room {
 
   removePlayer(id: string): void {
     this.flushPlayer(id)
+    // 断线的人自动退队。不退的话经验会一直分给一个已经不在的人
+    this.leaveParty(id)
+    this.invites.delete(id)
     this.players.delete(id)
     this.clients.delete(id)
     this.dirty.delete(id)

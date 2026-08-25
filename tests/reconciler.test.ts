@@ -53,6 +53,8 @@ function toSelf(p: PlayerState, over: Partial<SelfNet> = {}): SelfNet {
     inventory: p.inventory,
     equipped: { ...p.equipped },
     bounty: p.bounty,
+    party: [],
+    invitedBy: null,
     targetId: p.targetId,
     moveTarget: p.moveTarget ? { ...p.moveTarget } : null,
     ...over,

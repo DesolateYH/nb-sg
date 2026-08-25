@@ -242,6 +242,9 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     inventory: me.inventory,
     equipped: me.equipped,
     bounty: me.bounty,
+    // 没组队时发空数组而不是 [自己]，见 SelfNet.party 的说明
+    party: room.inParty(clientId) ? room.partyOf(clientId) : [],
+    invitedBy: room.invites.get(clientId) ?? null,
     targetId: me.targetId,
     moveTarget: me.moveTarget ? { ...me.moveTarget } : null,
   }

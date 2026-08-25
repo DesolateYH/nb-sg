@@ -9,6 +9,7 @@ import {
 import { sumAttrs } from '../../shared/attrs'
 import { BOUNTIES, bountyDone, bountyOf, type BountyState } from '../../shared/bounty'
 import { MOBS } from '../../shared/mobs'
+import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL } from '../../shared/party'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
 import { STATUSES } from '../../shared/status'
 import type { ClassId, InventorySlot } from '../../shared/types'
@@ -16,7 +17,7 @@ import type { Keys } from '../input/Keys'
 import { describeSpec } from './skillInfo'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
 
-export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'bounty' | 'sys'
+export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'bounty' | 'party' | 'sys'
 
 /** 菜单要显示的一切。全部取自已有状态，**没有一个字段是为菜单新加进协议的** */
 export interface MenuView {
@@ -35,6 +36,14 @@ export interface MenuView {
   bounty: BountyState | null
   /** 站在悬赏木牌前了吗。和 nearMerchant 同一个用法：只决定显示什么 */
   nearBoard: boolean
+  /** 自己的 id。组队页要把「我」从名单里区分出来 */
+  myId: string
+  /** 队友 id（含自己）。空数组 = 没组队 */
+  party: string[]
+  /** 谁邀请了我，没有是 null */
+  invitedBy: string | null
+  /** 房间里的其他玩家。组队页从这里挑人邀请 */
+  others: { id: string; nickname: string; cls: ClassId; level: number }[]
   /** 身上的状态（异常）。头顶的图标只有一个字，这里给全名与剩余秒数 */
   statuses: StatusNet[]
   /**
@@ -44,7 +53,7 @@ export interface MenuView {
   nearMerchant: boolean
 }
 
-const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop', 'bounty', 'sys']
+const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop', 'bounty', 'party', 'sys']
 
 /** 属性字段名 → 中文。装备加成那一行要用 */
 const ATTR_NAME: Record<string, string> = {
@@ -175,6 +184,19 @@ export class Menu {
       }
       if (el.closest<HTMLButtonElement>('[data-claim]')) {
         this.send({ t: 'bountyClaim' })
+        return
+      }
+      const inv = el.closest<HTMLButtonElement>('[data-invite]')
+      if (inv && !inv.disabled) {
+        this.send({ t: 'partyInvite', id: inv.dataset.invite as string })
+        return
+      }
+      if (el.closest<HTMLButtonElement>('[data-party-accept]')) {
+        this.send({ t: 'partyAccept' })
+        return
+      }
+      if (el.closest<HTMLButtonElement>('[data-party-leave]')) {
+        this.send({ t: 'partyLeave' })
       }
     })
 
@@ -257,8 +279,61 @@ export class Menu {
       : this.tab === 'bag' ? this.renderBag(v)
         : this.tab === 'shop' ? this.renderShop(v)
           : this.tab === 'bounty' ? this.renderBounty(v)
-            : this.tab === 'sys' ? this.renderSys()
-              : this.renderSkill(v)
+            : this.tab === 'party' ? this.renderParty(v)
+              : this.tab === 'sys' ? this.renderSys()
+                : this.renderSkill(v)
+  }
+
+  /**
+   * 组队页。两块：队伍现状 + 房间里还能拉谁。
+   *
+   * 不做「附近的人」筛选：房间上限 20 人，全列出来也就二十行，
+   * 而按距离筛会让「他明明在那儿，名单里却没有」变成一个要解释的问题。
+   */
+  private renderParty(v: MenuView): string {
+    const nameOf = (id: string): string => (
+      id === v.myId ? v.nickname : (v.others.find((o) => o.id === id)?.nickname ?? '（已离开）')
+    )
+    const head = `<h3>组队</h3>`
+      + `<p class="sub">同队一起打怪，经验按 ${PARTY_TOTAL_MUL} 倍总量分账；`
+      + `离得太远（${PARTY_SHARE_RANGE} 以上）或者躺着的不算</p>`
+
+    const invite = v.invitedBy
+      ? `<div class="row"><span class="k">${esc(nameOf(v.invitedBy))}</span>`
+        + `<span class="v">邀请</span><span class="d">邀你组队`
+        + `<button type="button" class="mini" data-party-accept="1">接受</button>`
+        + `</span></div>`
+      : ''
+
+    const mine = v.party.length > 0
+      ? v.party.map((id, i) => `<div class="row">`
+        + `<span class="k">${i === 0 ? '队长' : '队员'}</span>`
+        + `<span class="v">${esc(nameOf(id))}</span>`
+        + `<span class="d">${id === v.myId ? '（你）' : ''}</span></div>`).join('')
+        + `<div class="row"><span class="k"></span><span class="v"></span>`
+        + `<span class="d"><button type="button" class="mini" data-party-leave="1">`
+        + `退出队伍</button></span></div>`
+      : `<div class="row"><span class="d">还没组队</span></div>`
+
+    const canInvite = v.party.length === 0 || v.party.length < PARTY_MAX
+    const list = v.others.length === 0
+      ? `<div class="row"><span class="d">房间里暂时只有你一个人</span></div>`
+      : v.others.map((o) => {
+        const already = v.party.includes(o.id)
+        return `<div class="row"><span class="k">${esc(o.nickname)}</span>`
+          + `<span class="v">Lv.${o.level}</span>`
+          + `<span class="d">${CLASSES[o.cls].name}`
+          + (already
+            ? '　已在队里'
+            : `<button type="button" class="mini" data-invite="${esc(o.id)}"`
+              + `${canInvite ? '' : ' disabled'}>邀请</button>`)
+          + `</span></div>`
+      }).join('')
+
+    return head + invite
+      + `<h3 style="margin-top:10px">我的队伍（上限 ${PARTY_MAX} 人）</h3>${mine}`
+      + `<h3 style="margin-top:14px">房间里的人</h3>${list}`
+      + `<div class="note">队伍不进存档：成员是连接级的 id，断线重连后要重新组。</div>`
   }
 
   /**

@@ -45,6 +45,11 @@ export type ClientMsg =
   | { t: 'bountyTake'; id: BountyId }
   /** 在悬赏牌前交差 */
   | { t: 'bountyClaim' }
+  /** 邀请某人组队 */
+  | { t: 'partyInvite'; id: string }
+  /** 接受收到的那封邀请 */
+  | { t: 'partyAccept' }
+  | { t: 'partyLeave' }
 
 // ---------- 服务器 → 客户端 ----------
 
@@ -92,6 +97,14 @@ export interface SelfNet {
   equipped: Equipped
   /** 手上那一张悬赏。**服务端的账**，客户端推不出来，所以要发 */
   bounty: BountyState | null
+  /**
+   * 队友的 id（含自己）。没组队时是空数组，**不是只含自己的数组**——
+   * 空数组直接表达「没组队」，UI 与分账都不用再判一次长度。
+   * 只发 id：昵称在 `players` 里，同一个房间的玩家全在快照里。
+   */
+  party: string[]
+  /** 收到的那封组队邀请是谁发的，没有是 null */
+  invitedBy: string | null
   /**
    * 锁定的普攻目标与移动落点。只发给本人——别人不需要知道我在追谁。
    * 重连时客户端靠 moveTarget 重算 path（path 本身是派生状态，不进协议）。
@@ -355,6 +368,14 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     }
     case 'bountyClaim':
       return { t: 'bountyClaim' }
+    case 'partyInvite': {
+      if (typeof o.id !== 'string' || o.id.length === 0 || o.id.length > 64) return null
+      return { t: 'partyInvite', id: o.id }
+    }
+    case 'partyAccept':
+      return { t: 'partyAccept' }
+    case 'partyLeave':
+      return { t: 'partyLeave' }
     default:
       return null
   }
