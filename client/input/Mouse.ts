@@ -34,6 +34,9 @@ export class Mouse {
   private presses: MousePress[] = []
 
   private onDown = (p: Phaser.Input.Pointer): void => {
+    // 触点归 Touch.ts 管。两边都收的话，手指按在技能按钮上会同时产生一次
+    // 「右键点地移动」——角色会往按钮那个方向跑
+    if (p.wasTouch) return
     const w = clampToMap(p.worldX, worldYOf(p.worldY))
     this.presses.push({
       // button: 0 左键 / 2 右键

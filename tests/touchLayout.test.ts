@@ -1,0 +1,181 @@
+import { describe, it, expect } from 'vitest'
+import { PANEL, minimapRect, overlaps } from '../client/ui/hudLayout'
+import {
+  MIN_HIT, hitButton, stickVector, touchLayout, uiScaleOf, wantsTouchUi,
+} from '../client/ui/touchLayout'
+
+const PORTRAIT = touchLayout(390, 844, 7)
+const LANDSCAPE = touchLayout(844, 390, 7)
+const TABLET = touchLayout(820, 1180, 7)
+const ALL = [PORTRAIT, LANDSCAPE, TABLET]
+
+function box(b: { x: number; y: number; r: number }) {
+  return { x: b.x - b.r, y: b.y - b.r, w: b.r * 2, h: b.r * 2 }
+}
+
+describe('uiScaleOf', () => {
+  it('按短边算 —— 横竖屏切换时按钮不该突然变大变小', () => {
+    expect(uiScaleOf(390, 844)).toBeCloseTo(uiScaleOf(844, 390))
+  })
+
+  it('有上下界 —— 小屏上按钮不能小到点不中，平板上不能大到占半屏', () => {
+    expect(uiScaleOf(240, 320)).toBeGreaterThanOrEqual(0.85)
+    expect(uiScaleOf(2000, 2000)).toBeLessThanOrEqual(1.4)
+  })
+})
+
+describe('touchLayout', () => {
+  it('每个按钮的命中框都不小于 44 —— Apple HIG 的最小可点尺寸，'
+    + '小于它的按钮在手机上是按不准的', () => {
+    for (const l of ALL) {
+      for (const b of l.buttons) expect(b.r * 2).toBeGreaterThanOrEqual(MIN_HIT)
+    }
+  })
+
+  it('按钮两两不重叠 —— 叠着的两颗按钮点下去谁响是随机的', () => {
+    for (const l of ALL) {
+      for (let i = 0; i < l.buttons.length; i++) {
+        for (let k = i + 1; k < l.buttons.length; k++) {
+          const a = l.buttons[i]
+          const b = l.buttons[k]
+          expect(
+            Math.hypot(a.x - b.x, a.y - b.y),
+            `${a.id} 与 ${b.id} 叠在一起`,
+          ).toBeGreaterThan(a.r + b.r)
+        }
+      }
+    }
+  })
+
+  it('按钮全在屏幕里', () => {
+    for (const [i, l] of ALL.entries()) {
+      const [w, h] = [[390, 844], [844, 390], [820, 1180]][i]
+      for (const b of l.buttons) {
+        expect(b.x - b.r).toBeGreaterThanOrEqual(0)
+        expect(b.y - b.r).toBeGreaterThanOrEqual(0)
+        expect(b.x + b.r).toBeLessThanOrEqual(w)
+        expect(b.y + b.r).toBeLessThanOrEqual(h)
+      }
+    }
+  })
+
+  it('按钮不压 HUD 面板 —— 血条被按钮盖住是最不能接受的一种遮挡', () => {
+    for (const l of ALL) {
+      for (const b of l.buttons) expect(overlaps(box(b), PANEL)).toBe(false)
+    }
+  })
+
+  it('按钮不压小地图 —— 横屏手机上右列会顶到右上角那块，'
+    + '实测「拾」按钮压掉了小地图下沿', () => {
+    for (const [i, l] of ALL.entries()) {
+      const [w] = [[390, 844], [844, 390], [820, 1180]][i]
+      const mm = minimapRect(w)
+      if (!mm) continue
+      for (const b of l.buttons) {
+        expect(overlaps(box(b), mm), `${b.id} 压着小地图`).toBe(false)
+      }
+    }
+  })
+
+  it('摇杆区与按钮不重叠 —— 推摇杆时误触技能是手机上最常见的一种手滑', () => {
+    for (const l of ALL) {
+      for (const b of l.buttons) {
+        expect(
+          Math.hypot(l.stick.x - b.x, l.stick.y - b.y),
+          `摇杆压着 ${b.id}`,
+        ).toBeGreaterThan(l.stick.r + b.r)
+      }
+    }
+  })
+
+  it('摇杆在左半屏下方 —— 左手拇指够得着的地方', () => {
+    expect(PORTRAIT.stick.x).toBeLessThan(390 / 2)
+    expect(PORTRAIT.stick.y).toBeGreaterThan(844 / 2)
+  })
+
+  it('技能按钮的数量跟着职业走 —— 唤灵只有 3 招，'
+    + '多画出来的四颗按下去什么都不会发生', () => {
+    expect(touchLayout(390, 844, 3).buttons.filter((b) => b.slot >= 0)).toHaveLength(3)
+    expect(touchLayout(390, 844, 7).buttons.filter((b) => b.slot >= 0)).toHaveLength(7)
+  })
+
+  it('窄屏上技能自动换行 —— 七颗排一行在 390 宽上会顶到摇杆', () => {
+    const rows = new Set(PORTRAIT.buttons.filter((b) => b.slot >= 0).map((b) => Math.round(b.y)))
+    expect(rows.size).toBeGreaterThan(1)
+    // 横屏放得下就不该换行
+    const wide = new Set(LANDSCAPE.buttons.filter((b) => b.slot >= 0).map((b) => Math.round(b.y)))
+    expect(wide.size).toBe(1)
+  })
+
+  it('普攻、金创药、拾取三颗都在', () => {
+    for (const id of ['atk', 'med', 'pick'] as const) {
+      expect(PORTRAIT.buttons.some((b) => b.id === id)).toBe(true)
+    }
+  })
+})
+
+describe('hitButton', () => {
+  it('点在按钮中心就是那一颗', () => {
+    const b = PORTRAIT.buttons[0]
+    expect(hitButton(PORTRAIT, b.x, b.y)?.id).toBe(b.id)
+  })
+
+  it('点在空处是 null —— 那一下要漏给战场，否则整个右下角都点不到怪', () => {
+    expect(hitButton(PORTRAIT, 195, 300)).toBeNull()
+  })
+
+  it('命中框比画出来的圆大一圈 —— 手指按下的点和看到的位置总有偏差', () => {
+    const b = PORTRAIT.buttons.find((x) => x.id === 'atk')!
+    expect(hitButton(PORTRAIT, b.x + b.r + 4, b.y)?.id).toBe('atk')
+  })
+})
+
+describe('stickVector', () => {
+  const O = { x: 100, y: 700 }
+
+  it('死区内当作没动 —— 手指按住不动时会有几像素的抖，'
+    + '不设死区角色会自己原地转圈', () => {
+    expect(stickVector(O, 103, 702)).toBeNull()
+  })
+
+  it('推出死区就给单位方向', () => {
+    const v = stickVector(O, 100 + 60, 700)!
+    expect(v.ux).toBeCloseTo(1)
+    expect(v.uy).toBeCloseTo(0)
+  })
+
+  it('推过头也只给单位向量 —— 满偏之后再推没有额外意义', () => {
+    const v = stickVector(O, 100 + 900, 700 + 900)!
+    expect(Math.hypot(v.ux, v.uy)).toBeCloseTo(1)
+  })
+
+  it('方向对得上八个方位', () => {
+    expect(stickVector(O, 100, 700 - 60)!.uy).toBeCloseTo(-1)
+    expect(stickVector(O, 100 - 60, 700)!.ux).toBeCloseTo(-1)
+  })
+})
+
+describe('wantsTouchUi', () => {
+  const desktop = { coarse: false, maxTouchPoints: 0, search: '' }
+
+  it('粗指针就是触屏', () => {
+    expect(wantsTouchUi({ ...desktop, coarse: true })).toBe(true)
+  })
+
+  it('报了触点数也算 —— 有些安卓浏览器的 pointer 媒体查询不可靠', () => {
+    expect(wantsTouchUi({ ...desktop, maxTouchPoints: 5 })).toBe(true)
+  })
+
+  it('鼠标桌面不算 —— 桌面缩小窗口不该切成触屏模式', () => {
+    expect(wantsTouchUi(desktop)).toBe(false)
+  })
+
+  it('?touch=1 强开，给截图脚本与调试用', () => {
+    expect(wantsTouchUi({ ...desktop, search: '?touch=1' })).toBe(true)
+    expect(wantsTouchUi({ ...desktop, search: '?a=1&touch=1' })).toBe(true)
+  })
+
+  it('?touch=0 不算强开 —— 只认那一个确切的值', () => {
+    expect(wantsTouchUi({ ...desktop, search: '?touch=0' })).toBe(false)
+  })
+})

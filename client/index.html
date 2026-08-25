@@ -2,7 +2,10 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- viewport-fit=cover 让画布铺到刘海底下（控件避让走 safe-area）；
+         user-scalable=no 挡掉双指缩放——推摇杆时两根手指同时在屏幕上，
+         不挡的话整个页面会被缩放。maximum-scale 是 iOS 上的同一件事。 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>巴郡东郊 · 俯视角联机 Demo</title>
     <style>
       html, body { margin: 0; height: 100%; background: #14161c; overflow: hidden;
@@ -15,6 +18,17 @@
       /* 输入框要例外，否则昵称和聊天内容选不中、也没法双击选词 */
       #nickname, #chat-input { user-select: text; -webkit-user-select: text; }
       #game { width: 100vw; height: 100vh; }
+      /* 触屏必须挡掉浏览器自己的手势：不写 touch-action 的话拖摇杆会滚页面，
+         不写 overscroll-behavior 的话往下拖会触发下拉刷新，一局就没了。
+         写在 body 上而不是 #game 上：入场页也不该能被拖动。 */
+      body { touch-action: none; overscroll-behavior: none; }
+      /* 触屏下任务栏从右下角挪到左上（HUD 面板正下方）：右下角整块让给
+         摇杆与技能按钮。判定由 GameScene 打的 body.touch 类驱动，
+         不用 CSS 媒体查询——判据是「真的收到过触点」，比 pointer:coarse 准 */
+      body.touch #taskbar { right: auto; bottom: auto;
+        left: calc(10px + env(safe-area-inset-left));
+        top: calc(100px + env(safe-area-inset-top)); }
+      body.touch #taskbar button { padding: 9px 12px; }
       /* 入场页是每个玩家看到的第一屏，原来是纯 #14161c 一片。
          底色改成中心略亮的径向渐变 + 一圈暗角，和游戏里摄像机的后处理
          （见 client/render/postfx.ts）是同一套观感。 */

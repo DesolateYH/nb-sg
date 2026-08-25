@@ -77,3 +77,33 @@ describe('hintRows', () => {
     expect(hintRows()).toEqual(hintRows())
   })
 })
+
+describe('触屏那一版说明', () => {
+  const rows = hintRows(true)
+  const all = rows.flat().map((h) => `${h.keys} ${h.label}`).join(' ')
+
+  it('不提任何键盘键 —— 手机上没有右键也没有数字键，'
+    + '照搬键盘那份等于第一屏就在教用不了的操作', () => {
+    expect(all).not.toContain('右键')
+    for (const k of [KEY.stop, KEY.useMedicine, KEY.pickup, KEY.bag]) {
+      expect(all).not.toMatch(new RegExp(`\\b${keyLabel(k)}\\b`))
+    }
+  })
+
+  it('讲清了摇杆、技能圈与三颗功能键', () => {
+    expect(all).toContain('摇杆')
+    expect(all).toContain('技能')
+    expect(all).toContain('拾取')
+  })
+
+  it('讲清了要瞄的技能怎么放 —— 那是触屏上唯一不显然的一步', () => {
+    expect(all).toContain('指示圈')
+  })
+
+  it('每一项都有键位和说明，没有空串', () => {
+    for (const h of rows.flat()) {
+      expect(h.keys.length).toBeGreaterThan(0)
+      expect(h.label.length).toBeGreaterThan(0)
+    }
+  })
+})

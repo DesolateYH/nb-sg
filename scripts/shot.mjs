@@ -55,6 +55,15 @@ const OPT = {
   // 打开 Tab 菜单的某一页再截图：char | bag | skill。
   // 菜单是 DOM 覆盖层，而 Page.captureScreenshot 拍的是整页，所以拍得到。
   menu: arg('menu', null),
+  // 手机视口，形如 390x844。走 CDP 的 Emulation.setDeviceMetricsOverride，
+  // 同时打开触摸事件仿真——不打开的话页面里 pointer 事件的 wasTouch 恒为 false，
+  // 而整套触屏控件正是靠它判定的
+  viewport: arg('viewport', null),
+  // 在屏幕坐标 (x,y) 上点一下**真的触摸事件**（Input.dispatchTouchEvent），
+  // 形如 --tap 320,700。可给多组，用分号隔开
+  tap: arg('tap', null),
+  // 在 (x0,y0)→(x1,y1) 之间按住拖一下，模拟推摇杆。形如 --drag 70,700,140,700
+  drag: arg('drag', null),
   // 菜单从哪条路打开：key = 按 Tab（默认），click = 点右下角任务栏。
   // 两条路都要能验——任务栏是玩家唯一看得见的入口。
   via: arg('via', 'key'),
@@ -192,6 +201,20 @@ async function evaluate(expr) {
 
 await send('Runtime.enable')
 await send('Page.enable')
+
+if (OPT.viewport) {
+  const [vw, vh] = String(OPT.viewport).split('x').map(Number)
+  if (!vw || !vh) throw new Error('--viewport 形如 390x844')
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: vw, height: vh, deviceScaleFactor: 2, mobile: true,
+    screenOrientation: { angle: vw > vh ? 90 : 0, type: vw > vh ? 'landscapePrimary' : 'portraitPrimary' },
+  })
+  // 这一条不能省：只改尺寸的话事件仍然是鼠标事件，wasTouch 恒为 false，
+  // 触屏控件一个都不会出现
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  console.log(`视口 ${vw}×${vh}（触摸仿真已开）`)
+}
+
 await send('Page.navigate', { url: `http://127.0.0.1:${h.port}/` })
 await new Promise((r) => setTimeout(r, 2000))
 
@@ -555,6 +578,35 @@ if (OPT.zoom !== 1) {
   `)
   await new Promise((r) => setTimeout(r, 400))
   console.log(`摄像机缩放 ${OPT.zoom}×`)
+}
+
+// 真触摸事件。Input.dispatchTouchEvent 走的是和真机一样的那条路径，
+// 而合成鼠标事件到不了 pointer.wasTouch —— 整套触屏控件正是靠它判定的
+async function touchAt(x, y, type) {
+  await send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: type === 'touchEnd' ? [] : [{ x, y, radiusX: 12, radiusY: 12, force: 1, id: 1 }],
+  })
+}
+if (OPT.tap) {
+  for (const one of String(OPT.tap).split(';')) {
+    const [x, y] = one.split(',').map(Number)
+    await touchAt(x, y, 'touchStart')
+    await new Promise((r) => setTimeout(r, 80))
+    await touchAt(x, y, 'touchEnd')
+    await new Promise((r) => setTimeout(r, 150))
+    console.log(`轻点 (${x}, ${y})`)
+  }
+}
+if (OPT.drag) {
+  const [x0, y0, x1, y1] = String(OPT.drag).split(',').map(Number)
+  await touchAt(x0, y0, 'touchStart')
+  for (let i = 1; i <= 8; i++) {
+    await touchAt(x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * i) / 8, 'touchMove')
+    await new Promise((r) => setTimeout(r, 40))
+  }
+  // 按住不放就截图 —— 摇杆的样子只有按住时才看得到
+  console.log(`拖到 (${x1}, ${y1})，按住不放`)
 }
 
 // 探针：先打印，再截图。和「异常必须在截图之前打」同一个理由——
