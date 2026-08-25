@@ -34,7 +34,10 @@ if (basePath !== '/') {
 
 if (jsMatch) {
   const jsRes = await fetch(new URL(jsMatch[1], base))
-  const len = Number(jsRes.headers.get('content-length') ?? 0)
+  // **量的是解压后的实际字节数，不是 content-length 头。** nginx 对 JS 开了
+  // gzip，而 fetch 会自动解压并**去掉** content-length —— 读头拿到的是 0，
+  // 于是这条断言在一个完全正常的部署上报红（实测 1.37 MB 的产物读成 0.00 MB）。
+  const len = (await jsRes.arrayBuffer()).byteLength
   check('JS 产物可下载', jsRes.status === 200 && len > 100_000,
     `HTTP ${jsRes.status}, ${(len / 1024 / 1024).toFixed(2)} MB`)
 }
