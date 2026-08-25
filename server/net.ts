@@ -6,7 +6,10 @@ import {
 } from '../shared/constants'
 import { CLASSES, maxHpFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
-import { BUYBACK, MERCHANT, STOCK, nearNpc } from '../shared/npc'
+import { BOARD, BUYBACK, MERCHANT, STOCK, nearNpc } from '../shared/npc'
+import { bountyDone, bountyOf, type BountyId } from '../shared/bounty'
+import { MOBS } from '../shared/mobs'
+import { grantExp } from './combatResolve'
 import { PART_NAME, equipBonus, equipOf, type EquipPart } from '../shared/equip'
 import { parseClientMsg } from '../shared/protocol'
 import type { ServerMsg } from '../shared/protocol'
@@ -234,6 +237,75 @@ export function handleUnequip(room: Room, playerId: string, part: EquipPart): vo
   room.markDirty(p.id)
 }
 
+/**
+ * 悬赏牌前的共同闸。与 tradeReady 同构，但盯的是另一个 NPC——
+ * 两个 NPC 各管各的距离，不共用一个「在村里」的判定。
+ */
+function boardReady(room: Room, playerId: string): PlayerState | null {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return null
+  if (!nearNpc(BOARD, p.x, p.y)) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: '离悬赏木牌太远了',
+    })
+    return null
+  }
+  return p
+}
+
+export function handleBountyTake(room: Room, playerId: string, id: BountyId): void {
+  const p = boardReady(room, playerId)
+  if (!p) return
+  if (p.bounty !== null) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: '手上已有一张悬赏，先去交差',
+    })
+    return
+  }
+  const def = bountyOf(id)
+  if (!def) return
+  if (p.level < def.level) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `${def.title} 需要 ${def.level} 级`,
+    })
+    return
+  }
+  p.bounty = { id, killed: 0 }
+  room.events.push({
+    type: 'notice', playerId: p.id,
+    text: `接下悬赏：${def.title}（${MOBS[def.mob].name} ×${def.need}）`,
+  })
+  room.markDirty(p.id)
+}
+
+export function handleBountyClaim(room: Room, playerId: string): void {
+  const p = boardReady(room, playerId)
+  if (!p || p.bounty === null) return
+  const def = bountyOf(p.bounty.id)
+  if (!def) {
+    // 悬赏表改过、身上那张已经不存在了。清掉而不是卡住
+    p.bounty = null
+    return
+  }
+  if (!bountyDone(p.bounty)) {
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `${def.title} 还差 ${def.need - p.bounty.killed} 只`,
+    })
+    return
+  }
+  p.wuzhu += def.wuzhu
+  p.bounty = null
+  room.events.push({
+    type: 'notice', playerId: p.id,
+    text: `交差：${def.title}，得 ${def.wuzhu} 五铢、${def.exp} 经验`,
+  })
+  // 经验放最后给：grantExp 可能触发升级，而升级会推自己的事件，
+  // 排在「交差」那条之后读起来才是因果顺序
+  grantExp(room, p.id, def.exp)
+  room.markDirty(p.id)
+}
+
 export function attachConnection(room: Room, ws: WebSocket): void {
   let playerId: string | null = null
 
@@ -274,6 +346,7 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         p.wuzhu = saved.wuzhu
         p.inventory = saved.inventory
         p.equipped = saved.equipped
+        p.bounty = saved.bounty
         // maxHp 要在装备恢复**之后**再算一次：先算的话会少掉护甲那份体质，
         // 存档里的 hp 会被夹到一个偏低的上限上
         p.maxHp = maxHpFor(p.cls, saved.level, equipBonus(p.equipped))
@@ -369,6 +442,12 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         break
       case 'unequip':
         handleUnequip(room, playerId, msg.part)
+        break
+      case 'bountyTake':
+        handleBountyTake(room, playerId, msg.id)
+        break
+      case 'bountyClaim':
+        handleBountyClaim(room, playerId)
         break
     }
   })

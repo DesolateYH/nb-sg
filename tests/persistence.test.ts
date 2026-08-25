@@ -20,6 +20,7 @@ const PROFILE: SavedProfile = {
     { itemId: 'dongwupi', count: 7 },
   ],
   equipped: { weapon: 'tiejian', armor: 'bujia', accessory: null },
+  bounty: { id: 'zhuyeqing', killed: 3 },
 }
 
 describe('Store', () => {
@@ -100,5 +101,34 @@ describe('装备栏存档', () => {
     store.save('t', PROFILE)
     store.rawSetEquippedForTest('t', JSON.stringify({ weapon: '屠龙刀' }))
     expect(store.load('t')!.equipped.weapon).toBeNull()
+  })
+})
+
+describe('悬赏存档', () => {
+  it('原样读回', () => {
+    store = new Store(':memory:')
+    store.save('t', PROFILE)
+    expect(store.load('t')!.bounty).toEqual(PROFILE.bounty)
+  })
+
+  it('没接悬赏时存的是 null', () => {
+    store = new Store(':memory:')
+    store.save('t', { ...PROFILE, bounty: null })
+    expect(store.load('t')!.bounty).toBeNull()
+  })
+
+  it('killed 被改大了要夹回上限 —— 领赏只判 >= need，'
+    + '不夹的话改一个 999 就等于白送一份赏金', () => {
+    store = new Store(':memory:')
+    store.save('t', PROFILE)
+    store.rawSetBountyForTest('t', JSON.stringify({ id: 'zhuyeqing', killed: 999 }))
+    expect(store.load('t')!.bounty!.killed).toBe(5)
+  })
+
+  it('认不出的悬赏名当没接', () => {
+    store = new Store(':memory:')
+    store.save('t', PROFILE)
+    store.rawSetBountyForTest('t', JSON.stringify({ id: '屠龙', killed: 1 }))
+    expect(store.load('t')!.bounty).toBeNull()
   })
 })

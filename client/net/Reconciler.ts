@@ -142,6 +142,7 @@ export class Reconciler {
     // 换装那一刻的重放会拿着新装备去跑 ack 之前的子步，攻速对不上、
     // 纠偏距离不再恒为 0 —— 和 moveTarget / targetId 是同一条路
     base.equipped = { ...self.equipped }
+    base.bounty = self.bounty ? { ...self.bounty } : null
     base.targetId = self.targetId
     base.moveTarget = self.moveTarget ? { ...self.moveTarget } : null
 

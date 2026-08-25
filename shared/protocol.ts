@@ -2,6 +2,7 @@ import { CHAT_MAX_LEN, INVENTORY_SLOTS, MAX_SKILL_SLOTS, NICKNAME_MAX } from './
 import { isClassId } from './classes'
 import { STOCK, isStockItem } from './npc'
 import { isEquipPart, type EquipPart, type Equipped } from './equip'
+import { isBountyId, type BountyId, type BountyState } from './bounty'
 import type { StatusId } from './status'
 import type {
   AnimName, ClassId, Command, Facing, Input, InventorySlot, ItemId, MobType,
@@ -40,6 +41,10 @@ export type ClientMsg =
   | { t: 'equip'; slot: number }
   /** 脱下某个部位 */
   | { t: 'unequip'; part: EquipPart }
+  /** 在悬赏牌前接一张 */
+  | { t: 'bountyTake'; id: BountyId }
+  /** 在悬赏牌前交差 */
+  | { t: 'bountyClaim' }
 
 // ---------- 服务器 → 客户端 ----------
 
@@ -85,6 +90,8 @@ export interface SelfNet {
    * 这是「属性不进协议」那条唯一的例外，理由见 shared/equip.ts。
    */
   equipped: Equipped
+  /** 手上那一张悬赏。**服务端的账**，客户端推不出来，所以要发 */
+  bounty: BountyState | null
   /**
    * 锁定的普攻目标与移动落点。只发给本人——别人不需要知道我在追谁。
    * 重连时客户端靠 moveTarget 重算 path（path 本身是派生状态，不进协议）。
@@ -342,6 +349,12 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (!isEquipPart(o.part)) return null
       return { t: 'unequip', part: o.part }
     }
+    case 'bountyTake': {
+      if (!isBountyId(o.id)) return null
+      return { t: 'bountyTake', id: o.id }
+    }
+    case 'bountyClaim':
+      return { t: 'bountyClaim' }
     default:
       return null
   }

@@ -1,5 +1,6 @@
 import type { StatusApply, StatusId, StatusInstance } from './status'
 import type { Equipped } from './equip'
+import type { BountyState } from './bounty'
 
 /**
  * 官方共 6 个基础职业：剑侍、豪杰、阴阳士、仙术士、游侠、唤灵
@@ -125,6 +126,11 @@ export interface PlayerState {
    * 这是「属性不进协议」那条规矩唯一的例外，理由见 shared/equip.ts。
    */
   equipped: Equipped
+  /**
+   * 手上那一张悬赏。一次只有一张，所以是单值不是数组 ——
+   * 两张同时进行的话进度要分别记，见 shared/bounty.ts。
+   */
+  bounty: BountyState | null
   /** 右键点地的落点；路径走完置 null。重连后靠它重建 path */
   moveTarget: Waypoint | null
   /** 剩余路径点，[0] 是当前要走向的那个。派生状态，不进快照 */

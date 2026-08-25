@@ -1,0 +1,226 @@
+import { describe, it, expect } from 'vitest'
+import { Room, newPlayer, type ClientCtx } from '../server/room'
+import { handleBountyClaim, handleBountyTake } from '../server/net'
+import { spawnAllMobs } from '../server/spawner'
+import { killMob } from '../server/combatResolve'
+import { BOUNTIES, bountyOf, isBountyId } from '../shared/bounty'
+import { BOARD, NPC_RANGE, nearNpc } from '../shared/npc'
+import { MOBS } from '../shared/mobs'
+import { BAJUN_EAST, blocked } from '../shared/map'
+import { PLAYER_R } from '../shared/constants'
+import { parseClientMsg } from '../shared/protocol'
+
+function ctx(id: string): ClientCtx {
+  return {
+    id, token: id, send: () => {},
+    inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
+    inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
+  }
+}
+
+/** 默认站在悬赏牌前，测的是接与领而不是走过去 */
+function setup(level = 10) {
+  const room = new Room()
+  const p = newPlayer('p1', '甲', 'jianshi', room.map)
+  room.addPlayer(p, ctx('p1'))
+  spawnAllMobs(room)
+  p.x = BOARD.x
+  p.y = BOARD.y
+  p.level = level
+  return { room, p }
+}
+
+function noticed(room: Room, part: string): boolean {
+  return room.events.some((e) => e.type === 'notice' && e.text.includes(part))
+}
+
+/** 杀掉 n 只指定种类的怪，killer 记在 p 名下 */
+function killN(room: Room, playerId: string, type: string, n: number): void {
+  const mobs = [...room.mobs.values()].filter((m) => m.type === type)
+  for (let i = 0; i < n; i++) {
+    const m = mobs[i % mobs.length]
+    m.dead = false
+    killMob(room, m, playerId, () => 0.99)
+  }
+}
+
+describe('悬赏表', () => {
+  const list = Object.values(BOUNTIES)
+
+  it('三种怪各有一张 —— 少一种的话那种怪就永远没有理由去打', () => {
+    for (const t of Object.keys(MOBS)) {
+      expect(list.some((b) => b.mob === t), t).toBe(true)
+    }
+  })
+
+  it('要求的只数都是正整数', () => {
+    for (const b of list) {
+      expect(Number.isInteger(b.need)).toBe(true)
+      expect(b.need).toBeGreaterThan(0)
+    }
+  })
+
+  it('越难的怪赏得越多 —— 反过来的话高级悬赏没人接', () => {
+    const sorted = [...list].sort((a, b) => MOBS[a.mob].level - MOBS[b.mob].level)
+    for (let i = 1; i < sorted.length; i++) {
+      expect(sorted[i].wuzhu).toBeGreaterThan(sorted[i - 1].wuzhu)
+      expect(sorted[i].exp).toBeGreaterThan(sorted[i - 1].exp)
+    }
+  })
+
+  it('赏金压得住一趟的期望收益，但不压过它 —— 悬赏是「顺手多拿一份」，'
+    + '不是「只做悬赏就够了」', () => {
+    for (const b of list) {
+      // 一只怪保底掉的五铢下限 × 只数，就是不接悬赏也能拿到的那份
+      const floor = (MOBS[b.mob].drops.find((d) => d.itemId === 'wuzhu')?.min ?? 0) * b.need
+      expect(b.wuzhu).toBeGreaterThan(floor * 0.5)
+      expect(b.wuzhu).toBeLessThan(floor * 3)
+    }
+  })
+
+  it('等级门槛跟着怪的等级走', () => {
+    for (const b of list) expect(b.level).toBeGreaterThanOrEqual(MOBS[b.mob].level)
+  })
+
+  it('isBountyId 只认表里那几个 —— id 来自客户端，是不受信任的输入', () => {
+    expect(isBountyId('zhuyeqing')).toBe(true)
+    expect(isBountyId('__proto__')).toBe(false)
+    expect(isBountyId(42)).toBe(false)
+  })
+})
+
+describe('悬赏牌立的地方', () => {
+  it('不在障碍里', () => {
+    expect(blocked(BAJUN_EAST, BOARD.x, BOARD.y, PLAYER_R)).toBe(false)
+  })
+
+  it('在中心村里，但不盖住出生点 —— 盖住的话一复活就自动开着悬赏页', () => {
+    const d = Math.hypot(BOARD.x - BAJUN_EAST.spawnX, BOARD.y - BAJUN_EAST.spawnY)
+    expect(d).toBeLessThan(220)
+    expect(nearNpc(BOARD, BAJUN_EAST.spawnX, BAJUN_EAST.spawnY)).toBe(false)
+  })
+})
+
+describe('接悬赏', () => {
+  it('接下来之后记在身上，进度从 0 起', () => {
+    const { room, p } = setup()
+    handleBountyTake(room, 'p1', 'zhuyeqing')
+    expect(p.bounty).toEqual({ id: 'zhuyeqing', killed: 0 })
+  })
+
+  it('等级不够接不了', () => {
+    const { room, p } = setup(1)
+    handleBountyTake(room, 'p1', 'hongdiao')
+    expect(p.bounty).toBeNull()
+    expect(noticed(room, '级')).toBe(true)
+  })
+
+  it('手上有一张就不能再接 —— 两张同时进行的话进度要分别记，'
+    + '而「打到第几只了」这一条正是玩家最容易看错的', () => {
+    const { room, p } = setup()
+    handleBountyTake(room, 'p1', 'zhuyeqing')
+    handleBountyTake(room, 'p1', 'hongdiao')
+    expect(p.bounty!.id).toBe('zhuyeqing')
+    expect(noticed(room, '已有')).toBe(true)
+  })
+
+  it('离得远接不了', () => {
+    const { room, p } = setup()
+    p.x = BOARD.x + NPC_RANGE + 50
+    handleBountyTake(room, 'p1', 'zhuyeqing')
+    expect(p.bounty).toBeNull()
+    expect(noticed(room, '太远')).toBe(true)
+  })
+})
+
+describe('打怪记进度', () => {
+  it('打对种类才算', () => {
+    const { room, p } = setup()
+    handleBountyTake(room, 'p1', 'zhuyeqing')
+    killN(room, 'p1', 'zhuyeqing', 2)
+    expect(p.bounty!.killed).toBe(2)
+    killN(room, 'p1', 'xiaomihou', 3)
+    expect(p.bounty!.killed).toBe(2)
+  })
+
+  it('别人打的不算 —— 站着看别人刷不该有进度', () => {
+    const { room, p } = setup()
+    handleBountyTake(room, 'p1', 'zhuyeqing')
+    killN(room, 'p2', 'zhuyeqing', 3)
+    expect(p.bounty!.killed).toBe(0)
+  })
+
+  it('打够了就不再往上涨 —— 涨上去的话领赏时那个数读起来像还差很多', () => {
+    const { room, p } = setup()
+    handleBountyTake(room, 'p1', 'zhuyeqing')
+    killN(room, 'p1', 'zhuyeqing', bountyOf('zhuyeqing')!.need + 5)
+    expect(p.bounty!.killed).toBe(bountyOf('zhuyeqing')!.need)
+  })
+
+  it('没接悬赏时打怪什么都不记', () => {
+    const { room, p } = setup()
+    killN(room, 'p1', 'zhuyeqing', 3)
+    expect(p.bounty).toBeNull()
+  })
+})
+
+describe('领赏', () => {
+  it('打够了才给，给完清空、可以再接', () => {
+    const { room, p } = setup()
+    const b = bountyOf('zhuyeqing')!
+    handleBountyTake(room, 'p1', 'zhuyeqing')
+    killN(room, 'p1', 'zhuyeqing', b.need)
+    const wuzhu = p.wuzhu
+    const exp = p.exp
+    handleBountyClaim(room, 'p1')
+    expect(p.wuzhu).toBe(wuzhu + b.wuzhu)
+    expect(p.exp).toBe(exp + b.exp)
+    expect(p.bounty).toBeNull()
+    handleBountyTake(room, 'p1', 'zhuyeqing')
+    expect(p.bounty!.id).toBe('zhuyeqing')
+  })
+
+  it('没打够不给，也不清空', () => {
+    const { room, p } = setup()
+    handleBountyTake(room, 'p1', 'zhuyeqing')
+    killN(room, 'p1', 'zhuyeqing', 1)
+    handleBountyClaim(room, 'p1')
+    expect(p.wuzhu).toBe(0)
+    expect(p.bounty).not.toBeNull()
+    expect(noticed(room, '还差')).toBe(true)
+  })
+
+  it('手上没悬赏时领不了', () => {
+    const { room, p } = setup()
+    handleBountyClaim(room, 'p1')
+    expect(p.wuzhu).toBe(0)
+  })
+
+  it('离得远领不了 —— 悬赏是「回去交差」，不能在原地领', () => {
+    const { room, p } = setup()
+    handleBountyTake(room, 'p1', 'zhuyeqing')
+    killN(room, 'p1', 'zhuyeqing', bountyOf('zhuyeqing')!.need)
+    p.y = BOARD.y + NPC_RANGE + 50
+    handleBountyClaim(room, 'p1')
+    expect(p.wuzhu).toBe(0)
+    expect(p.bounty).not.toBeNull()
+  })
+})
+
+describe('协议校验', () => {
+  const parse = (o: unknown) => parseClientMsg(JSON.stringify(o))
+
+  it('收正常的接单', () => {
+    expect(parse({ t: 'bountyTake', id: 'hongdiao' }))
+      .toEqual({ t: 'bountyTake', id: 'hongdiao' })
+  })
+
+  it('不认识的悬赏名一律拒', () => {
+    expect(parse({ t: 'bountyTake', id: '__proto__' })).toBeNull()
+    expect(parse({ t: 'bountyTake', id: 7 })).toBeNull()
+  })
+
+  it('领赏不带参数', () => {
+    expect(parse({ t: 'bountyClaim' })).toEqual({ t: 'bountyClaim' })
+  })
+})

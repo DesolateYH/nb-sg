@@ -2,6 +2,7 @@ import Database from 'better-sqlite3'
 import { isClassId } from '../shared/classes'
 import { ITEMS } from '../shared/items'
 import { EQUIP_PARTS, emptyEquipped, equipOf, type Equipped } from '../shared/equip'
+import { bountyOf, isBountyId, type BountyState } from '../shared/bounty'
 import type { ClassId, InventorySlot, ItemId } from '../shared/types'
 
 export interface SavedProfile {
@@ -13,6 +14,7 @@ export interface SavedProfile {
   wuzhu: number
   inventory: InventorySlot[]
   equipped: Equipped
+  bounty: BountyState | null
 }
 
 interface Row {
@@ -24,6 +26,7 @@ interface Row {
   wuzhu: number
   inventory: string
   equipped: string
+  bounty: string
 }
 
 /** 库里读出来的 JSON 也当外部输入校验：损坏就退化成空背包，不让坏数据进游戏 */
@@ -73,6 +76,28 @@ function parseEquipped(raw: string | undefined): Equipped {
   return out
 }
 
+/**
+ * 手上那张悬赏。同样当外部输入校验：id 认不出、或者 killed 不是非负整数，
+ * 一律当作没接。**killed 要夹回上限**——存档被改成 killed: 999 的话，
+ * 领赏那一步只判 `>= need`，等于白送一份赏金。
+ */
+function parseBounty(raw: string | undefined): BountyState | null {
+  if (raw === undefined || raw === 'null') return null
+  let v: unknown
+  try {
+    v = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null
+  const o = v as Record<string, unknown>
+  if (!isBountyId(o.id)) return null
+  const def = bountyOf(o.id)
+  if (!def) return null
+  if (!Number.isInteger(o.killed) || (o.killed as number) < 0) return null
+  return { id: o.id, killed: Math.min(o.killed as number, def.need) }
+}
+
 export class Store {
   private db: Database.Database
   private selectStmt: Database.Statement
@@ -103,14 +128,18 @@ export class Store {
     if (!cols.some((c) => c.name === 'equipped')) {
       this.db.exec(`ALTER TABLE players ADD COLUMN equipped TEXT NOT NULL DEFAULT '{}'`)
     }
+    if (!cols.some((c) => c.name === 'bounty')) {
+      this.db.exec(`ALTER TABLE players ADD COLUMN bounty TEXT NOT NULL DEFAULT 'null'`)
+    }
 
     // 全部走 prepared statement，不拼接 SQL
     this.selectStmt = this.db.prepare(
-      'SELECT nickname, class, level, exp, hp, wuzhu, inventory, equipped FROM players WHERE id = ?',
+      'SELECT nickname, class, level, exp, hp, wuzhu, inventory, equipped, bounty'
+      + ' FROM players WHERE id = ?',
     )
     this.upsertStmt = this.db.prepare(`
-      INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, equipped, updated_at)
-      VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @equipped, @updatedAt)
+      INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, equipped, bounty, updated_at)
+      VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @equipped, @bounty, @updatedAt)
       ON CONFLICT(id) DO UPDATE SET
         nickname = excluded.nickname,
         class = excluded.class,
@@ -121,6 +150,7 @@ export class Store {
         wuzhu = excluded.wuzhu,
         inventory = excluded.inventory,
         equipped = excluded.equipped,
+        bounty = excluded.bounty,
         updated_at = excluded.updated_at
     `)
   }
@@ -138,6 +168,7 @@ export class Store {
       wuzhu: row.wuzhu,
       inventory: parseInventory(row.inventory),
       equipped: parseEquipped(row.equipped),
+      bounty: parseBounty(row.bounty),
     }
   }
 
@@ -156,6 +187,7 @@ export class Store {
       wuzhu: p.wuzhu,
       inventory: JSON.stringify(p.inventory),
       equipped: JSON.stringify(p.equipped),
+      bounty: JSON.stringify(p.bounty),
       updatedAt: Date.now(),
     })
   }
@@ -167,6 +199,11 @@ export class Store {
   /** 仅供测试构造损坏数据 */
   rawSetInventoryForTest(token: string, raw: string): void {
     this.db.prepare('UPDATE players SET inventory = ? WHERE id = ?').run(raw, token)
+  }
+
+  /** 仅供测试构造损坏数据 */
+  rawSetBountyForTest(token: string, raw: string): void {
+    this.db.prepare('UPDATE players SET bounty = ? WHERE id = ?').run(raw, token)
   }
 
   /** 仅供测试构造损坏数据 */

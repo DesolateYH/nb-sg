@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import { NPCS, NPC_RANGE, nearNpc, type NpcDef } from '../../shared/npc'
-import { merchantStall } from './props'
+import { merchantStall, noticeBoard } from './props'
 import { depthOf, screenY } from './project'
 
 /**
@@ -15,8 +15,12 @@ import { depthOf, screenY } from './project'
  * 显不显示提示，能不能成交由服务端说了算（见 server/net.ts 的 tradeReady）。
  */
 
-/** 摊子在屏幕上占的方框。宁可给大：多出来的是透明像素 */
-const BOUNDS = { left: -52, right: 52, top: -84, bottom: 16 }
+/**
+ * 摊子 / 木牌在屏幕上占的方框。**宁可给大**：多出来的是透明像素，只花一点显存；
+ * 给小了会把顶檐裁掉一截——悬赏木牌的茅顶最高到 −87，第一版给的 −84 正好切掉
+ * 三个像素，截图上看得出来。
+ */
+const BOUNDS = { left: -56, right: 56, top: -100, bottom: 18 }
 
 function makeRng(seed: number): () => number {
   let s = seed >>> 0
@@ -40,7 +44,8 @@ export class NpcLayer {
     for (const def of NPCS) {
       const sy = screenY(def.y)
       pad.clear()
-      merchantStall(pad, def.x, sy, makeRng(0x9e3779b9))
+      const draw = def.kind === 'board' ? noticeBoard : merchantStall
+      draw(pad, def.x, sy, makeRng(0x9e3779b9))
       const x = def.x + BOUNDS.left
       const y = sy + BOUNDS.top
       const w = BOUNDS.right - BOUNDS.left
@@ -53,14 +58,14 @@ export class NpcLayer {
         .draw(pad, -x, -y)
 
       const label = scene.add
-        .text(def.x, sy - 92, `${def.title} · ${def.name}`, {
+        .text(def.x, sy - 92, def.title ? `${def.title} · ${def.name}` : def.name, {
           fontSize: '13px', color: '#ffd479',
           stroke: '#05070b', strokeThickness: 3,
         })
         .setOrigin(0.5, 1)
         .setDepth(depthOf(def.y) + 1)
       const hint = scene.add
-        .text(def.x, sy - 76, '按 E 交易', {
+        .text(def.x, sy - 76, def.hint, {
           fontSize: '12px', color: '#cfe4ff',
           stroke: '#05070b', strokeThickness: 3,
         })

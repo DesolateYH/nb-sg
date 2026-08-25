@@ -879,6 +879,70 @@ export function merchantStall(
 }
 
 /**
+ * 悬赏木牌 —— 中心村的第二个可交互物，见 shared/bounty.ts。
+ *
+ * 和货郎摊一样要「跳出来」，但用的是另一套线索：货郎靠一块红布，木牌靠
+ * **贴满的告示纸**。一块空木板读作栅栏的一段；贴了三张纸、纸上有横线（字），
+ * 才读得出是块布告栏。
+ *
+ * 几何自后向前：两根立柱 → 板面 → 顶檐 → 告示纸 → 压角的石头。
+ */
+export function noticeBoard(
+  g: Phaser.GameObjects.Graphics, sx: number, groundSy: number, rng: () => number,
+): void {
+  groundShadow(g, sx, groundSy, 26, 16, 0.3)
+
+  const halfW = 26
+  const top = groundSy - 74
+  const bottom = groundSy - 18
+
+  // 立柱。露在板面两侧之外，读得出板是钉在柱子上的
+  g.fillStyle(WOOD_DARK, 1)
+  g.fillRect(sx - halfW + 2, groundSy - 78, 6, 78)
+  g.fillRect(sx + halfW - 8, groundSy - 78, 6, 78)
+
+  // 板面：正面暗、上沿亮一档
+  g.fillStyle(WOOD, 1)
+  g.fillRect(sx - halfW, top, halfW * 2, bottom - top)
+  g.fillStyle(WOOD_LIGHT, 1)
+  g.fillRect(sx - halfW, top, halfW * 2, 3)
+  // 木纹：三道竖线，间距不等，等距的读作瓷砖
+  g.lineStyle(1, WOOD_DARK, 0.35)
+  for (const t of [0.28, 0.52, 0.79]) {
+    g.lineBetween(sx - halfW + halfW * 2 * t, top + 4, sx - halfW + halfW * 2 * t, bottom)
+  }
+
+  // 顶檐：出檐的一片小茅顶，挡雨。也是「这块板有人管」的线索
+  g.fillStyle(THATCH, 1)
+  g.fillPoints([
+    { x: sx - halfW - 7, y: top }, { x: sx + halfW + 7, y: top },
+    { x: sx + halfW + 2, y: top - 9 }, { x: sx - halfW - 2, y: top - 9 },
+  ], true)
+  g.fillStyle(THATCH_DARK, 0.85)
+  g.fillRect(sx - halfW - 7, top - 1.5, (halfW + 7) * 2, 2.5)
+
+  // 告示纸三张，位置略错开。纸上的横线就是「字」——
+  // 这个尺寸下画不出真的字，几道线是唯一读得出「上面写着东西」的办法
+  for (let i = 0; i < 3; i++) {
+    const px = sx - 17 + i * 17 + (rng() - 0.5) * 3
+    const py = top + 8 + (rng() - 0.5) * 5
+    g.fillStyle(0xefe3c4, 0.95)
+    g.fillRect(px - 6, py, 12, 20)
+    g.fillStyle(SHU_RED, 0.8)
+    g.fillRect(px - 6, py, 12, 2.5)
+    g.lineStyle(1, 0x6b6152, 0.6)
+    for (let k = 0; k < 4; k++) g.lineBetween(px - 4, py + 6 + k * 3.2, px + 4, py + 6 + k * 3.2)
+  }
+
+  // 板脚压着的两块石头
+  g.fillStyle(STONE_DARK, 1)
+  g.fillEllipse(sx - halfW + 4, groundSy - 2, 14, 8)
+  g.fillEllipse(sx + halfW - 6, groundSy - 1, 11, 7)
+  g.fillStyle(STONE, 1)
+  g.fillEllipse(sx - halfW + 3, groundSy - 4, 10, 5)
+}
+
+/**
  * 按环分的道具清单。摆放（挑哪个、摆在哪、间距多少）由布局层决定，
  * 这里只表达「这一环适合出现什么」——挑错东西比摆错位置更破坏读图。
  */

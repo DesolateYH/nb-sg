@@ -46,6 +46,7 @@ export function newPlayer(
     wuzhu: 0,
     inventory: [],
     equipped: emptyEquipped(),
+    bounty: null,
     moveTarget: null,
     path: [],
     targetId: null,
@@ -132,6 +133,7 @@ export class Room {
         nickname: p.nickname, cls: p.cls, level: p.level, exp: p.exp,
         hp: p.hp, wuzhu: p.wuzhu, inventory: p.inventory,
         equipped: p.equipped,
+        bounty: p.bounty,
       })
     } catch (err) {
       // 写盘失败不中断游戏，内存状态保留，下个周期重试

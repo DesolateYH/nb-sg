@@ -241,6 +241,7 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     castRemain: me.castRemain,
     inventory: me.inventory,
     equipped: me.equipped,
+    bounty: me.bounty,
     targetId: me.targetId,
     moveTarget: me.moveTarget ? { ...me.moveTarget } : null,
   }
