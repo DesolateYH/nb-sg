@@ -8,6 +8,7 @@ import {
 import { applyStatus } from '../shared/status'
 import type { Command, PlayerState } from '../shared/types'
 import { emptyEquipped } from '../shared/equip'
+import { emptyStats } from '../shared/stats'
 
 const MAP = BAJUN_EAST
 
@@ -20,6 +21,7 @@ function mkPlayer(over: Partial<PlayerState> = {}): PlayerState {
     inventory: [],
   equipped: emptyEquipped(),
   bounty: null,
+  stats: emptyStats(),
     moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
     attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: 0, dead: false, anim: 'idle',

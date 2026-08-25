@@ -10,6 +10,7 @@ import { sumAttrs } from '../../shared/attrs'
 import { BOUNTIES, bountyDone, bountyOf, type BountyState } from '../../shared/bounty'
 import { MOBS } from '../../shared/mobs'
 import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL } from '../../shared/party'
+import { rankPlayers, type Stats } from '../../shared/stats'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
 import { STATUSES } from '../../shared/status'
 import type { ClassId, InventorySlot } from '../../shared/types'
@@ -43,10 +44,12 @@ export interface MenuView {
   /** 谁邀请了我，没有是 null */
   invitedBy: string | null
   /** 房间里的其他玩家。组队页从这里挑人邀请 */
-  others: { id: string; nickname: string; cls: ClassId; level: number }[]
+  others: { id: string; nickname: string; cls: ClassId; level: number; kills: number }[]
   /** 正在和谁切磋、谁向我邀战。都在组队页里显示 */
   duelFoe: string | null
   duelInvitedBy: string | null
+  /** 自己的累计战绩，人物页最底下那一块 */
+  stats: Stats
   /** 身上的状态（异常）。头顶的图标只有一个字，这里给全名与剩余秒数 */
   statuses: StatusNet[]
   /**
@@ -332,21 +335,29 @@ export class Menu {
       : `<div class="row"><span class="d">还没组队</span></div>`
 
     const canInvite = v.party.length === 0 || v.party.length < PARTY_MAX
-    const list = v.others.length === 0
-      ? `<div class="row"><span class="d">房间里暂时只有你一个人</span></div>`
-      : v.others.map((o) => {
-        const already = v.party.includes(o.id)
-        return `<div class="row"><span class="k">${esc(o.nickname)}</span>`
-          + `<span class="v">Lv.${o.level}</span>`
-          + `<span class="d">${CLASSES[o.cls].name}`
-          + (already
-            ? '　已在队里'
-            : `<button type="button" class="mini" data-invite="${esc(o.id)}"`
-              + `${canInvite ? '' : ' disabled'}>邀请</button>`)
-          + `<button type="button" class="mini" data-duel="${esc(o.id)}"`
-          + `${v.duelFoe === null ? '' : ' disabled'}>切磋</button>`
-          + `</span></div>`
-      }).join('')
+    // 榜与「能拉谁」是同一张名单：按等级、同级按击杀排一遍就是排行榜，
+    // 不为它另开一块 UI —— 玩家看别人的时候本来就在这一页
+    const ranked = rankPlayers([
+      ...v.others,
+      { id: v.myId, nickname: v.nickname, cls: v.cls, level: v.level, kills: v.stats.kills },
+    ])
+    const list = ranked.map((o, i) => {
+      const crown = i === 0 ? '榜首 ' : ''
+      const head2 = `<div class="row"><span class="k">${crown}${esc(o.nickname)}</span>`
+        + `<span class="v">Lv.${o.level}</span>`
+        + `<span class="d">${CLASSES[o.cls].name}　杀 ${o.kills}`
+      // 自己那一行不给按钮：既不能邀请自己，也不能和自己切磋
+      if (o.id === v.myId) return `${head2}　（你）</span></div>`
+      const already = v.party.includes(o.id)
+      return head2
+        + (already
+          ? '　已在队里'
+          : `<button type="button" class="mini" data-invite="${esc(o.id)}"`
+            + `${canInvite ? '' : ' disabled'}>邀请</button>`)
+        + `<button type="button" class="mini" data-duel="${esc(o.id)}"`
+        + `${v.duelFoe === null ? '' : ' disabled'}>切磋</button>`
+        + `</span></div>`
+    }).join('')
 
     // 切磋那一块跟着组队页走，不另开标签 —— 两件事的对象都是「房间里的另一个人」
     const duelInvite = v.duelInvitedBy
@@ -371,7 +382,7 @@ export class Menu {
         ? ''
         : `<div class="row"><span class="d">在下面的名单里向人邀战。`
           + `打不死人，结束后双方回到开打时的血</span></div>`)
-      + `<h3 style="margin-top:14px">房间里的人</h3>${list}`
+      + `<h3 style="margin-top:14px">房间里的人（按等级、同级按击杀排）</h3>${list}`
       + `<div class="note">队伍不进存档：成员是连接级的 id，断线重连后要重新组。</div>`
   }
 
@@ -515,6 +526,10 @@ export class Menu {
       + renderStatuses(v.statuses)
       + `<h3 style="margin-top:14px">装备</h3>`
       + this.renderGear(v)
+      + `<h3 style="margin-top:14px">战绩</h3>`
+      + row('击杀', v.stats.kills, `其中守关精英 ${v.stats.elites} 只`)
+      + row('阵亡', v.stats.deaths, v.stats.deaths === 0 ? '一次都没倒下' : '', true)
+      + row('悬赏', v.stats.bounties, '张已交差')
       + `<div class="note">移速 ${c.speed}　普攻射程 ${attackRangeOf(v.cls)}`
       + `　—— 这两项来自职业，不由属性驱动<br />`
       + `属性由系统按职业固定分配，不能加点（照官方《人物属性》页的规则）</div>`

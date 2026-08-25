@@ -5,6 +5,7 @@ import { ROOM_CAPACITY } from '../shared/constants'
 import { PARTY_MAX } from '../shared/party'
 import type { DuelState } from '../shared/duel'
 import { STATUSES } from '../shared/status'
+import { emptyStats } from '../shared/stats'
 import type { GameEvent, ServerMsg } from '../shared/protocol'
 import type {
   ClassId, DropState, FieldState, Input, MobState, PlayerState, ProjectileState,
@@ -50,6 +51,7 @@ export function newPlayer(
     inventory: [],
     equipped: emptyEquipped(),
     bounty: null,
+    stats: emptyStats(),
     moveTarget: null,
     path: [],
     targetId: null,
@@ -237,6 +239,7 @@ export class Room {
         hp: p.hp, wuzhu: p.wuzhu, inventory: p.inventory,
         equipped: p.equipped,
         bounty: p.bounty,
+        stats: p.stats,
       })
     } catch (err) {
       // 写盘失败不中断游戏，内存状态保留，下个周期重试

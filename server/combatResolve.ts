@@ -167,9 +167,17 @@ export function killMob(
   if (killerId) {
     const exp = MOBS[m.type].exp * (m.elite ? ELITE.exp : 1)
     grantKillExp(room, killerId, Math.round(exp), m.x, m.y)
-    // 悬赏进度**只记击杀者**。分经验和记悬赏是两件事：
+    // 悬赏进度与战绩**只记击杀者**。分经验和记账是两件事：
     // 前者是「一起打的都有份」，后者是「这一只算谁头上」
     countBounty(room, killerId, m.type)
+    const killer = room.players.get(killerId)
+    if (killer) {
+      killer.stats.kills += 1
+      // 精英同时记进两项。分开记的话「击杀」那一栏会漏掉精英，
+      // 而玩家读那个数时想的是「一共打了多少只」
+      if (m.elite) killer.stats.elites += 1
+      room.markDirty(killerId)
+    }
   }
 
   const rolled = rollDrops(m.type, rand, m.elite)
@@ -217,6 +225,8 @@ function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
     p.dead = true
     p.respawn = PLAYER_RESPAWN_S
     p.anim = 'dead'
+    p.stats.deaths += 1
+    room.markDirty(p.id)
     room.events.push({ type: 'death', kind: 'player', id: p.id })
   }
 }

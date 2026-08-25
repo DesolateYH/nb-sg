@@ -143,6 +143,7 @@ export class Reconciler {
     // 纠偏距离不再恒为 0 —— 和 moveTarget / targetId 是同一条路
     base.equipped = { ...self.equipped }
     base.bounty = self.bounty ? { ...self.bounty } : null
+    base.stats = { ...self.stats }
     base.targetId = self.targetId
     base.moveTarget = self.moveTarget ? { ...self.moveTarget } : null
 

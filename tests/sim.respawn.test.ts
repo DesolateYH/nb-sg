@@ -5,6 +5,7 @@ import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, maxHpFor } from '../sh
 import { PLAYER_RESPAWN_S, SIM_DT } from '../shared/constants'
 import type { Command, PlayerState } from '../shared/types'
 import { emptyEquipped } from '../shared/equip'
+import { emptyStats } from '../shared/stats'
 
 const CTX: StepCtx = {
   dt: SIM_DT,
@@ -24,6 +25,7 @@ function mkDead(): PlayerState {
     inventory: [{ itemId: 'jinchuangyao', count: 2 }],
     equipped: emptyEquipped(),
   bounty: null,
+  stats: emptyStats(),
     moveTarget: null, path: [], targetId: null, castTarget: null, castSlot: -1,
     attackCd: 0, skillCds: [0,0,0,0,0,0,0], statuses: [], castRemain: 0,
     respawn: PLAYER_RESPAWN_S, dead: true, anim: 'dead',

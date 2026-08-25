@@ -1,0 +1,68 @@
+/**
+ * 战绩。
+ *
+ * 到这一轮为止，一个角色身上唯一累积的东西是等级与背包。玩了一小时之后，
+ * 「我打了多少只怪」「死过几次」「交过几张悬赏」一条都答不上来——而这些正是
+ * 玩家事后会想起来的东西。四项，不多不少：
+ *
+ *   - 击杀 / 其中精英：精英**同时**记进两项。分开记的话「击杀」那一栏会漏掉
+ *     精英，而玩家读那个数时想的是「一共打了多少只」
+ *   - 阵亡：唯一一项「不想涨」的数，正因如此它才有意义
+ *   - 交差悬赏：完成度的读数
+ *
+ * 攒了多少五铢**不记**：那是个存量不是流量，背包里那个数已经在说这件事。
+ */
+
+export interface Stats {
+  kills: number
+  elites: number
+  deaths: number
+  bounties: number
+}
+
+export function emptyStats(): Stats {
+  return { kills: 0, elites: 0, deaths: 0, bounties: 0 }
+}
+
+const KEYS: (keyof Stats)[] = ['kills', 'elites', 'deaths', 'bounties']
+
+/**
+ * 从存档里那个字符串还原。**逐字段校验**：战绩是外部输入，
+ * 坏了不该让整个角色读不出来。负数与小数一律当 0——存档被改过也不该
+ * 出现「击杀 −5」这种读数。
+ */
+export function parseStats(raw: string | undefined): Stats {
+  const out = emptyStats()
+  if (raw === undefined) return out
+  let v: unknown
+  try {
+    v = JSON.parse(raw)
+  } catch {
+    return out
+  }
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return out
+  const o = v as Record<string, unknown>
+  for (const k of KEYS) {
+    const n = o[k]
+    if (!Number.isInteger(n) || (n as number) < 0) continue
+    out[k] = n as number
+  }
+  return out
+}
+
+/** 榜上一行要的最少信息。客户端从快照里的 players 现拼，不新加协议字段 */
+export interface RankRow {
+  nickname: string
+  level: number
+  kills: number
+}
+
+/**
+ * 排名。先按等级、同级按击杀。
+ *
+ * **不就地排序**：传进来的是快照里那一份数组，就地排会打乱渲染顺序
+ * （renderRemotes 遍历的是同一个数组）。
+ */
+export function rankPlayers<T extends RankRow>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => (b.level - a.level) || (b.kills - a.kills))
+}

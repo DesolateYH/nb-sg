@@ -3,6 +3,7 @@ import { isClassId } from '../shared/classes'
 import { ITEMS } from '../shared/items'
 import { EQUIP_PARTS, emptyEquipped, equipOf, type Equipped } from '../shared/equip'
 import { bountyOf, isBountyId, type BountyState } from '../shared/bounty'
+import { parseStats, type Stats } from '../shared/stats'
 import type { ClassId, InventorySlot, ItemId } from '../shared/types'
 
 export interface SavedProfile {
@@ -15,6 +16,7 @@ export interface SavedProfile {
   inventory: InventorySlot[]
   equipped: Equipped
   bounty: BountyState | null
+  stats: Stats
 }
 
 interface Row {
@@ -27,6 +29,7 @@ interface Row {
   inventory: string
   equipped: string
   bounty: string
+  stats: string
 }
 
 /** 库里读出来的 JSON 也当外部输入校验：损坏就退化成空背包，不让坏数据进游戏 */
@@ -131,15 +134,18 @@ export class Store {
     if (!cols.some((c) => c.name === 'bounty')) {
       this.db.exec(`ALTER TABLE players ADD COLUMN bounty TEXT NOT NULL DEFAULT 'null'`)
     }
+    if (!cols.some((c) => c.name === 'stats')) {
+      this.db.exec(`ALTER TABLE players ADD COLUMN stats TEXT NOT NULL DEFAULT '{}'`)
+    }
 
     // 全部走 prepared statement，不拼接 SQL
     this.selectStmt = this.db.prepare(
-      'SELECT nickname, class, level, exp, hp, wuzhu, inventory, equipped, bounty'
+      'SELECT nickname, class, level, exp, hp, wuzhu, inventory, equipped, bounty, stats'
       + ' FROM players WHERE id = ?',
     )
     this.upsertStmt = this.db.prepare(`
-      INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, equipped, bounty, updated_at)
-      VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @equipped, @bounty, @updatedAt)
+      INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, equipped, bounty, stats, updated_at)
+      VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @equipped, @bounty, @stats, @updatedAt)
       ON CONFLICT(id) DO UPDATE SET
         nickname = excluded.nickname,
         class = excluded.class,
@@ -151,6 +157,7 @@ export class Store {
         inventory = excluded.inventory,
         equipped = excluded.equipped,
         bounty = excluded.bounty,
+        stats = excluded.stats,
         updated_at = excluded.updated_at
     `)
   }
@@ -169,6 +176,7 @@ export class Store {
       inventory: parseInventory(row.inventory),
       equipped: parseEquipped(row.equipped),
       bounty: parseBounty(row.bounty),
+      stats: parseStats(row.stats),
     }
   }
 
@@ -188,6 +196,7 @@ export class Store {
       inventory: JSON.stringify(p.inventory),
       equipped: JSON.stringify(p.equipped),
       bounty: JSON.stringify(p.bounty),
+      stats: JSON.stringify(p.stats),
       updatedAt: Date.now(),
     })
   }
