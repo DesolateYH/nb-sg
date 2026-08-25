@@ -1,4 +1,5 @@
 import { minimapRect } from './hudLayout'
+import { NO_INSETS, insetRect, type Insets } from './safeArea'
 
 /**
  * 触屏控件的排版。**纯数据，不碰 Phaser**，所以「有没有两颗按钮叠在一起」
@@ -80,36 +81,50 @@ export function uiScaleOf(w: number, h: number): number {
  * 换行的阈值把摇杆区与药/拾取那一列都刨掉了：七颗排一行在 390 宽的竖屏上
  * 会顶到摇杆，而推摇杆时误触技能是手机上最常见的一种手滑。
  */
-export function touchLayout(w: number, h: number, slotCount: number): TouchLayout {
-  const s = uiScaleOf(w, h)
+/**
+ * 排一套触屏控件。
+ *
+ * **全部坐标都在安全区矩形里算**，不是在整块屏幕里算。`viewport-fit=cover`
+ * 让画布铺到刘海与 home 条底下，不退让的话「攻」按钮会压在 home 条上——
+ * 那一片按下去是系统手势，不是普攻。零安全区时算出来与从前逐像素相同。
+ */
+export function touchLayout(
+  w: number, h: number, slotCount: number, insets: Insets = NO_INSETS,
+): TouchLayout {
+  const safe = insetRect(w, h, insets)
+  // 比例按**安全区的短边**算：刘海吃掉一截之后，按钮该跟着可用区变小
+  const s = uiScaleOf(safe.w, safe.h)
   const buttons: TouchButton[] = []
 
+  const right = safe.x + safe.w
+  const bottom = safe.y + safe.h
   const atkR = 37 * s
   const smallR = 25 * s
   const skillR = 24 * s
-  const colX = w - 66 * s
+  const colX = right - 66 * s
 
-  buttons.push({ id: 'atk', slot: -1, label: '攻', x: colX, y: h - 66 * s, r: atkR })
+  buttons.push({ id: 'atk', slot: -1, label: '攻', x: colX, y: bottom - 66 * s, r: atkR })
 
   // 药与拾默认竖着叠在普攻上方。**矮屏上这一列会顶到右上角的小地图**——
   // 横屏手机（844×390）实测「拾」正好压掉小地图的下沿。顶得到就改成
   // 左右并排，两颗都退到普攻那一行的上方，谁都不往上长
-  const mm = minimapRect(w)
-  const stackedY = h - 218 * s
+  const mm = minimapRect(w, insets)
+  const stackedY = bottom - 218 * s
   const hitsMinimap = mm !== null
     && stackedY - smallR < mm.y + mm.h && colX + smallR > mm.x
   if (hitsMinimap) {
-    buttons.push({ id: 'med', slot: -1, label: '药', x: colX - 62 * s, y: h - 152 * s, r: smallR })
-    buttons.push({ id: 'pick', slot: -1, label: '拾', x: colX, y: h - 152 * s, r: smallR })
+    buttons.push({ id: 'med', slot: -1, label: '药', x: colX - 62 * s, y: bottom - 152 * s, r: smallR })
+    buttons.push({ id: 'pick', slot: -1, label: '拾', x: colX, y: bottom - 152 * s, r: smallR })
   } else {
-    buttons.push({ id: 'med', slot: -1, label: '药', x: colX, y: h - 152 * s, r: smallR })
+    buttons.push({ id: 'med', slot: -1, label: '药', x: colX, y: bottom - 152 * s, r: smallR })
     buttons.push({ id: 'pick', slot: -1, label: '拾', x: colX, y: stackedY, r: smallR })
   }
 
+  const stickX = safe.x + safe.w * 0.18
   const pitch = 62 * s
-  const firstX = w - 140 * s
-  // 左边界要给摇杆让开：摇杆中心在 0.18w，半径 56s，再留一指的余量
-  const leftLimit = w * 0.18 + 56 * s + 22 * s
+  const firstX = right - 140 * s
+  // 左边界要给摇杆让开：摇杆中心在安全区的 18% 处，半径 56s，再留一指的余量
+  const leftLimit = stickX + 56 * s + 22 * s
   const perRow = Math.max(1, Math.floor((firstX - leftLimit) / pitch) + 1)
   for (let i = 0; i < slotCount; i++) {
     const col = i % perRow
@@ -119,13 +134,13 @@ export function touchLayout(w: number, h: number, slotCount: number): TouchLayou
       slot: i,
       label: String(i + 1),
       x: firstX - col * pitch,
-      y: h - 46 * s - row * pitch,
+      y: bottom - 46 * s - row * pitch,
       r: skillR,
     })
   }
 
   return {
-    stick: { x: w * 0.18, y: h - 130 * s, r: 56 * s },
+    stick: { x: stickX, y: bottom - 130 * s, r: 56 * s },
     buttons,
   }
 }

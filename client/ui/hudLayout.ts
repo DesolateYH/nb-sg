@@ -7,6 +7,8 @@
  * 底下是草地而看不清。把坐标收成一张表之后，重叠是可断言的。
  */
 
+import { NO_INSETS, type Insets } from './safeArea'
+
 export interface Rect {
   x: number
   y: number
@@ -70,11 +72,13 @@ export const MINIMAP_MARGIN = 10
  * 窗口窄到放不下就返回 null 而不是硬塞——塞进去会压在血条上，
  * 而血条是比小地图重要得多的信息。手机横屏的窄边会走到这一条。
  */
-export function minimapRect(viewW: number): Rect | null {
-  if (viewW < PANEL.x + PANEL.w + MINIMAP_SIZE + MINIMAP_MARGIN * 2) return null
+export function minimapRect(viewW: number, insets: Insets = NO_INSETS): Rect | null {
+  // 判「放不放得下」用的是**安全区宽度**：刘海吃掉一截之后可用的就那么多
+  const safeW = viewW - insets.left - insets.right
+  if (safeW < PANEL.x + PANEL.w + MINIMAP_SIZE + MINIMAP_MARGIN * 2) return null
   return {
-    x: viewW - MINIMAP_MARGIN - MINIMAP_SIZE,
-    y: MINIMAP_MARGIN,
+    x: viewW - insets.right - MINIMAP_MARGIN - MINIMAP_SIZE,
+    y: insets.top + MINIMAP_MARGIN,
     w: MINIMAP_SIZE,
     h: MINIMAP_SIZE,
   }

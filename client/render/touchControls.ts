@@ -3,6 +3,7 @@ import { DEPTH_UI } from '../ui/hudLayout'
 import {
   stickKnob, touchLayout, type TouchButton, type TouchLayout,
 } from '../ui/touchLayout'
+import { NO_INSETS, type Insets } from '../ui/safeArea'
 
 /**
  * 触屏控件的画面部分。排版全部来自 `ui/touchLayout.ts`（纯函数、可单测），
@@ -57,8 +58,10 @@ export class TouchControls {
   }
 
   /** 每帧重算排版。窗口尺寸随时会变（手机转屏、软键盘弹出都会触发） */
-  relayout(): TouchLayout {
-    this.layoutCache = touchLayout(this.scene.scale.width, this.scene.scale.height, this.slots)
+  relayout(insets: Insets = NO_INSETS): TouchLayout {
+    this.layoutCache = touchLayout(
+      this.scene.scale.width, this.scene.scale.height, this.slots, insets,
+    )
     this.layoutCache.buttons.forEach((b, i) => this.labels[i]?.setPosition(b.x, b.y))
     return this.layoutCache
   }

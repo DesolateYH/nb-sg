@@ -16,7 +16,9 @@ import { STATUSES } from '../../shared/status'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { describeSpec } from './skillInfo'
-import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
+import {
+  DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
+} from './settings'
 
 export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'bounty' | 'party' | 'sys'
 
@@ -123,6 +125,10 @@ export class Menu {
    */
   private settings: Settings = loadSettings()
   private onSettings: ((s: Settings) => void) | null = null
+  /** 点「全屏」那颗按钮时调。由 GameScene 装，它才拿得到 Phaser 的 scale */
+  private onFullscreen: (() => void) | null = null
+  /** 现在是不是全屏。只影响按钮上那两个字 */
+  private isFullscreen = false
 
   constructor(private keys: Keys, private send: (m: ClientMsg) => void) {
     this.root = document.getElementById('menu') as HTMLDivElement
@@ -205,6 +211,12 @@ export class Menu {
         this.send({ t: 'partyLeave' })
         return
       }
+      // 全屏**必须在用户手势里发起**，所以只能挂在这颗按钮的 click 上，
+      // 不能做成一个「开局自动进全屏」的设置项
+      if (el.closest<HTMLButtonElement>('[data-fullscreen]')) {
+        this.onFullscreen?.()
+        return
+      }
       const duel = el.closest<HTMLButtonElement>('[data-duel]')
       if (duel && !duel.disabled) {
         this.send({ t: 'duelRequest', id: duel.dataset.duel as string })
@@ -238,6 +250,18 @@ export class Menu {
   onSettingsChange(fn: (s: Settings) => void): void {
     this.onSettings = fn
     fn(this.settings)
+  }
+
+  /** 装全屏开关。不支持全屏的环境下这颗按钮根本不会画出来 */
+  onFullscreenToggle(fn: () => void): void {
+    this.onFullscreen = fn
+  }
+
+  /** 进出全屏之后刷新按钮文案。只在开着设置页时才值得重画 */
+  setFullscreen(on: boolean): void {
+    if (this.isFullscreen === on) return
+    this.isFullscreen = on
+    if (this.isOpen && this.tab === 'sys') this.render()
   }
 
   private patch(part: Partial<Settings>): void {
@@ -439,7 +463,19 @@ export class Menu {
   private renderSys(): string {
     const s = this.settings
     const pct = (v: number): string => `${Math.round(v * 100)}%`
+    // 全屏那一行放在最上面：这是「被浏览器 UI 挡住」时第一个要找的东西
+    const full = fullscreenSupported()
+      ? `<div class="row"><span class="k">全屏</span>`
+        + `<span class="v">${this.isFullscreen ? '开' : '关'}</span><span class="d">`
+        + `<button type="button" class="mini" data-fullscreen="1">`
+        + `${this.isFullscreen ? '退出全屏' : '进入全屏'}</button>`
+        + `　挡住画面的地址栏会一起收起</span></div>`
+      : `<div class="row"><span class="k">全屏</span><span class="v">—</span>`
+        + `<span class="d off">这个浏览器不支持（iPhone 上的 Safari 就不支持）。`
+        + `控件已经按刘海与底部横条自动避让</span></div>`
+
     return `<h3>设置</h3><p class="sub">存在本机，换浏览器要重设</p>`
+      + full
       + `<div class="row"><span class="k">音量</span>`
       + `<span class="v">${pct(s.volume)}</span><span class="d">`
       + `<input type="range" data-set="volume" min="0" max="100" value="${Math.round(s.volume * 100)}" />`

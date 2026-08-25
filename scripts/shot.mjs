@@ -64,6 +64,14 @@ const OPT = {
   tap: arg('tap', null),
   // 在 (x0,y0)→(x1,y1) 之间按住拖一下，模拟推摇杆。形如 --drag 70,700,140,700
   drag: arg('drag', null),
+  // 在屏幕坐标上点一下**真实鼠标事件**（Input.dispatchMouseEvent），
+  // 形如 --click 320,140。和 --tap 的区别是它算「用户手势」，
+  // 而 requestFullscreen 这类 API 只认手势——用 Runtime.evaluate 调会被拒
+  click: arg('click', null),
+  // 追加到页面 URL 上的 query，形如 --params 'insets=47,0,34,0'。
+  // 无头浏览器没有刘海，`env(safe-area-inset-*)` 全是 0，
+  // 不造一条人造安全区就验不了「控件有没有避让」
+  params: arg('params', null),
   // 把世界时钟拨到一天里的某个位置（0..1）。天色是从 room.tick 现算的
   // （见 client/render/sky.ts），所以拨 tick 就等于拨天色。
   // 不给的话开服即正午，永远截不到夜景
@@ -196,7 +204,12 @@ function send(method, params = {}) {
   return new Promise((res) => { pending.set(id, res); ws.send(JSON.stringify({ id, method, params })) })
 }
 async function evaluate(expr) {
-  const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })
+  // userGesture: true —— 让探针也能触发「必须在用户手势里发起」的 API
+  // （requestFullscreen、AudioContext.resume 这类）。不给的话浏览器会直接拒掉，
+  // 而拒的理由不会出现在返回值里，只会表现成「点了没反应」
+  const r = await send('Runtime.evaluate', {
+    expression: expr, returnByValue: true, awaitPromise: true, userGesture: true,
+  })
   if (r.result?.exceptionDetails) {
     throw new Error(`求值异常：${r.result.exceptionDetails.text}`)
   }
@@ -219,7 +232,9 @@ if (OPT.viewport) {
   console.log(`视口 ${vw}×${vh}（触摸仿真已开）`)
 }
 
-await send('Page.navigate', { url: `http://127.0.0.1:${h.port}/` })
+const pageUrl = `http://127.0.0.1:${h.port}/${OPT.params ? `?${OPT.params}` : ''}`
+if (OPT.params) console.log(`页面参数 ?${OPT.params}`)
+await send('Page.navigate', { url: pageUrl })
 await new Promise((r) => setTimeout(r, 2000))
 
 // 入场页：截完就退，后面进游戏的那一串全跳过
@@ -601,6 +616,18 @@ async function touchAt(x, y, type) {
     type,
     touchPoints: type === 'touchEnd' ? [] : [{ x, y, radiusX: 12, radiusY: 12, force: 1, id: 1 }],
   })
+}
+if (OPT.click) {
+  for (const one of String(OPT.click).split(';')) {
+    const [x, y] = one.split(',').map(Number)
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await send('Input.dispatchMouseEvent', {
+        type, x, y, button: 'left', clickCount: 1, buttons: type === 'mousePressed' ? 1 : 0,
+      })
+    }
+    await new Promise((r) => setTimeout(r, 250))
+    console.log(`点了 (${x}, ${y})`)
+  }
 }
 if (OPT.tap) {
   for (const one of String(OPT.tap).split(';')) {

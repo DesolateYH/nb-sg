@@ -8,6 +8,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>巴郡东郊 · 俯视角联机 Demo</title>
     <style>
+      /* 安全区的四个值收在这里，**CSS 与 canvas 两侧共用同一处定义**。
+         `?insets=` 调试覆盖会直接改这四个变量（见 client/ui/safeArea.ts），
+         于是无头截图里 DOM 覆盖层与画布里的 UI 让开的是同一条边——
+         只覆盖 canvas 那侧的话，截出来的图和真机对不上。 */
+      :root {
+        --sa-t: env(safe-area-inset-top, 0px);
+        --sa-r: env(safe-area-inset-right, 0px);
+        --sa-b: env(safe-area-inset-bottom, 0px);
+        --sa-l: env(safe-area-inset-left, 0px);
+      }
       html, body { margin: 0; height: 100%; background: #14161c; overflow: hidden;
         font-family: "PingFang SC", "Microsoft YaHei", sans-serif; color: #e6e6ea; }
       /* 禁选中 / 禁拖拽：右键点地移动时鼠标只要飘几个像素，浏览器就当成
@@ -17,7 +27,12 @@
       body * { -webkit-user-drag: none; }
       /* 输入框要例外，否则昵称和聊天内容选不中、也没法双击选词 */
       #nickname, #chat-input { user-select: text; -webkit-user-select: text; }
-      #game { width: 100vw; height: 100vh; }
+      /* **必须是 dvh 而不是 vh。** 手机上 `100vh` 是「地址栏收起后」的高度
+         （large viewport），地址栏还露着的时候画布底部那一条就在浏览器 UI
+         底下——右下角的「攻」按钮正好落在那里。`100dvh` 是「此刻真正看得见
+         的高度」，地址栏收起/ 展开都会跟着变。
+         留一行 100vh 在前面兜老浏览器。 */
+      #game { width: 100vw; height: 100vh; height: 100dvh; }
       /* 触屏必须挡掉浏览器自己的手势：不写 touch-action 的话拖摇杆会滚页面，
          不写 overscroll-behavior 的话往下拖会触发下拉刷新，一局就没了。
          写在 body 上而不是 #game 上：入场页也不该能被拖动。 */
@@ -26,11 +41,12 @@
          摇杆与技能按钮。判定由 GameScene 打的 body.touch 类驱动，
          不用 CSS 媒体查询——判据是「真的收到过触点」，比 pointer:coarse 准 */
       body.touch #taskbar { right: auto; bottom: auto;
-        left: calc(10px + env(safe-area-inset-left));
-        top: calc(100px + env(safe-area-inset-top));
+        left: calc(10px + var(--sa-l));
+        top: calc(100px + var(--sa-t));
         /* 七颗按钮在 390 宽的竖屏里排不下一行。不换行的话它们各自把标签折成
            上下两行、整条溢出到屏幕外；换行 + 限宽之后是整齐的两排。 */
-        flex-wrap: wrap; max-width: calc(100vw - 20px); }
+        flex-wrap: wrap;
+        max-width: calc(100vw - 20px - var(--sa-l) - var(--sa-r)); }
       body.touch #taskbar button { padding: 8px 10px; font-size: 12px; }
       /* 标签本身绝不折行 —— 折了就是「人物」变成上下两个字 */
       #taskbar button { white-space: nowrap; }
@@ -96,7 +112,10 @@
         color: #cbd3e6; background: #232936; border: 1px solid #3a4150;
         border-bottom-width: 2px; border-radius: 4px; }
       #hint div > kbd:first-child { margin-left: 0; }
-      #chat-input { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+      /* bottom 要把底部安全区加上：iPhone 上那 34px 是 home 条，
+         输入框压在上面点不中 */
+      #chat-input { position: fixed; left: 50%;
+        bottom: calc(28px + var(--sa-b)); transform: translateX(-50%);
         width: 420px; padding: 9px 12px; font-size: 15px; z-index: 20;
         border: 1px solid #4f9dff; border-radius: 7px; background: #0d1017e8;
         backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
@@ -110,8 +129,11 @@
          竹林、屋顶、水面都透得进来，数据区的字压在房子上读不清。
          **背景模糊**是这里唯一对的答案——把不透明度拉满会让菜单像贴了一张
          纸在游戏上，而模糊既保住可读性又留住「后面还在打」的临场感。 */
-      #menu { position: fixed; left: 50%; top: 48px; transform: translateX(-50%);
-        width: 468px; max-height: calc(100vh - 96px); z-index: 30;
+      #menu { position: fixed; left: 50%;
+        top: calc(48px + var(--sa-t)); transform: translateX(-50%);
+        width: min(468px, calc(100vw - 24px));
+        max-height: calc(100dvh - 96px - var(--sa-t) - var(--sa-b));
+        z-index: 30;
         display: flex; flex-direction: column;
         background: #0f1219e8;
         backdrop-filter: blur(7px) saturate(0.75);
@@ -184,7 +206,9 @@
       /* 常驻任务栏。菜单的键位只写在入场页说明里的话，一进游戏就没人知道
          按 Tab 能开菜单了——这排按钮既是提示也能直接点。
          放右下角：底部居中是 #chat-input，左上角是 HUD。 */
-      #taskbar { position: fixed; right: 16px; bottom: 16px; z-index: 25;
+      #taskbar { position: fixed;
+        right: calc(16px + var(--sa-r));
+        bottom: calc(16px + var(--sa-b)); z-index: 25;
         display: flex; align-items: center; gap: 6px; }
       /* 第三次踩同一个坑了（#join / #menu 各一次）：上面那条 display:flex 的
          特异性高于浏览器默认的 [hidden]{display:none}，不显式写这一条，
