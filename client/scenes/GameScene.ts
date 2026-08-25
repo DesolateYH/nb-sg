@@ -113,6 +113,12 @@ interface ProjView {
 /** 点击落点标记活多久 */
 const CLICK_MARK_MS = 480
 
+/**
+ * 守关精英在画面上放大多少。1.35 是「一眼看得出比同族大一圈、又不至于
+ * 大到读作另一个物种」的量级；名字前缀才是主要的识别手段，见 renderMobs。
+ */
+const ELITE_SCALE = 1.35
+
 const SMOOTH_MS = 100
 
 /** 系统提示：第一条的屏幕 y、每条之间的行距、活多久、末尾淡出多久、最多同时几条 */
@@ -1058,8 +1064,10 @@ export class GameScene extends Phaser.Scene {
         view = {
           body: null,   // 整只怪画在 detail 里，身体不再是一个色块矩形
           detail: this.add.graphics(),
-          label: makeLabel(this, cfg.name),
-          bar: makeHpBar(this, cfg.rw),
+          // 精英加前缀 + 血条画宽一档。**光靠体型放大读不出来**：
+          // 屏幕上没有第二只同种怪并排比对时，大 30% 看不出来
+          label: makeLabel(this, net.elite ? `精英 · ${cfg.name}` : cfg.name),
+          bar: makeHpBar(this, net.elite ? cfg.rw * ELITE_SCALE : cfg.rw),
           statusG: this.add.graphics(),
           statusTexts: makeStatusTexts(this),
           tint: cfg.tint,
@@ -1070,7 +1078,9 @@ export class GameScene extends Phaser.Scene {
       }
       const sy = screenY(net.y)
       const d = depthOf(net.y)
+      // 精英整只放大。缩放绕 Graphics 自身原点，所以几何仍然画在 (0,0)
       view.detail.setPosition(net.x, sy).setDepth(d)
+        .setScale(net.elite ? ELITE_SCALE : 1)
       const ma = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
       drawMob(view.detail, cfg.shape, cfg.tint, {
         sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
@@ -1079,7 +1089,7 @@ export class GameScene extends Phaser.Scene {
       })
       // 蛇矮、貂长、猴高，名字与血条得跟各自的**视觉**高度走。
       // 不能用 cfg.rh —— 那是碰撞盒的渲染尺寸，和「头顶在哪」没有固定关系
-      const top = sy - MOB_TOP[cfg.shape] - 10
+      const top = sy - MOB_TOP[cfg.shape] * (net.elite ? ELITE_SCALE : 1) - 10
       view.label.setPosition(net.x, top - 4).setDepth(d + 1)
       view.bar.setDepth(d + 1)
       drawHpBar(view.bar, net.x, top, net.hp / net.maxHp, this.game.loop.delta)

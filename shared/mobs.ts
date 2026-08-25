@@ -100,6 +100,31 @@ export interface SpawnPoint {
   /** 巡逻圆的圆心。怪的初始位置在圆上（相位 0，即圆心正右方 PATROL_RADIUS 处） */
   x: number
   y: number
+  /** 守关精英。数值吃 ELITE 的乘数，掉落表滚两遍，见下 */
+  elite?: true
+}
+
+/**
+ * 守关精英的乘数。
+ *
+ * 为什么要有这个东西：谷壁、界碑、小地图三轮之后，地图的**边**能读出来了，
+ * 但**没有任何理由走到那儿**。外环最强的红貂 3 级、80 血，站在中心村门口
+ * 也能刷；越往外走收益完全不变，那三环递增就只是个说法。精英是那个理由。
+ *
+ * ⚠ 乘数是 demo 自创（怪物数值本来就缺考据，见 §5 第 2 条）。定的量级是：
+ * 血 ×4（80 → 320，一个 1 级剑侍打不动，得先练几级）、伤 ×1.8（9 → 16，
+ * 挨三下就该跑）、经验 ×3.5、五铢 ×3、掉落表滚两遍。
+ * 「打一只精英 ≈ 打三四只普通怪，但要先够得着」是这套数值想表达的关系。
+ */
+export const ELITE = { hp: 4, atk: 1.8, exp: 3.5, wuzhu: 3 } as const
+
+/** 精英的血上限。**取整**：半点血在血条上读不出来，也让「打了几下」算不准 */
+export function eliteHpOf(type: MobType, elite: boolean): number {
+  return elite ? Math.round(MOBS[type].maxHp * ELITE.hp) : MOBS[type].maxHp
+}
+
+export function eliteAtkOf(type: MobType, elite: boolean): number {
+  return elite ? Math.round(MOBS[type].atk * ELITE.atk) : MOBS[type].atk
 }
 
 /**
@@ -127,4 +152,10 @@ export const MOB_SPAWNS: SpawnPoint[] = [
   // 边界本身就往里凹，光看距离会以为它们在中环
   { id: 'm7', type: 'hongdiao', x: 456, y: 698 },
   { id: 'm8', type: 'hongdiao', x: 1851, y: 477 },
+  // 守关精英两只，贴着谷壁。坐标同样是离线搜出来的（脚本按三条硬约束筛：
+  // 在古迹带、巡逻圆全程落在 walkGrid 的可通行格里、从中心村可达），
+  // 再按方位与「离图边 210~300」挑。方位取 150° 与 300° 而不是正对的一对，
+  // 理由和地带边界不做正圆一样：对称的布局俯视下一眼就看得出是摆的
+  { id: 'e1', type: 'hongdiao', x: 240, y: 1524, elite: true },
+  { id: 'e2', type: 'hongdiao', x: 2166, y: 216, elite: true },
 ]

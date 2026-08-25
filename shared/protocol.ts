@@ -98,6 +98,8 @@ export interface MobNet {
    * 击退硬直（hitstop）不在这里：它是物理表现，客户端也不预测怪。
    */
   statuses: StatusNet[]
+  /** 守关精英。客户端据此加前缀、画大一圈，见 render/Actors.ts */
+  elite: boolean
 }
 
 export interface DropNet {

@@ -9,7 +9,7 @@ import {
 import { rollDrops } from './spawner'
 import { circlesOverlap, inLine, inRange } from '../shared/combat'
 import { blocked, type MapDef } from '../shared/map'
-import { MOBS } from '../shared/mobs'
+import { ELITE, MOBS, eliteAtkOf } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
 import {
   STATUSES, applyStatus,
@@ -70,9 +70,13 @@ export function killMob(
   m.lastHitBy = killerId
   room.events.push({ type: 'death', kind: 'mob', id: m.id })
 
-  if (killerId) grantExp(room, killerId, MOBS[m.type].exp)
+  // 精英的经验也吃乘数。取整：经验是整数，浮点会让升级门槛差一点点
+  if (killerId) {
+    const exp = MOBS[m.type].exp * (m.elite ? ELITE.exp : 1)
+    grantExp(room, killerId, Math.round(exp))
+  }
 
-  const rolled = rollDrops(m.type, rand)
+  const rolled = rollDrops(m.type, rand, m.elite)
   const spots = scatterAround(room.map, m.x, m.y, rolled.length, rand)
   rolled.forEach((d, i) => {
     const { x, y } = spots[i]
@@ -530,10 +534,12 @@ export function stepProjectiles(room: Room): void {
 export function resolveMobAttack(room: Room, m: MobState): void {
   if (m.dead) return
   const cfg = MOBS[m.type]
+  // 伤害不能直接读 cfg.atk：精英吃乘数，而乘数只有 MobState 上那个标记知道
+  const atk = eliteAtkOf(m.type, m.elite)
   for (const p of room.players.values()) {
     if (p.dead) continue
     if (!inRange(m.x, m.y, MOB_R, p.x, p.y, PLAYER_R, cfg.attackRange)) continue
     applyAll(p, cfg.applies)
-    hurtPlayer(room, p, cfg.atk)
+    hurtPlayer(room, p, atk)
   }
 }

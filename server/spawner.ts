@@ -1,10 +1,11 @@
 import { PATROL_RADIUS } from '../shared/constants'
-import { MOBS, MOB_SPAWNS, type SpawnPoint } from '../shared/mobs'
+import { ELITE, MOBS, MOB_SPAWNS, eliteHpOf, type SpawnPoint } from '../shared/mobs'
 import type { ItemId, MobState, MobType } from '../shared/types'
 import type { Room } from './room'
 
 export function newMob(sp: SpawnPoint): MobState {
-  const cfg = MOBS[sp.type]
+  const elite = sp.elite === true
+  const maxHp = eliteHpOf(sp.type, elite)
   return {
     id: sp.id,
     type: sp.type,
@@ -15,8 +16,8 @@ export function newMob(sp: SpawnPoint): MobState {
     vx: 0,
     vy: 0,
     facing: 0,
-    hp: cfg.maxHp,
-    maxHp: cfg.maxHp,
+    hp: maxHp,
+    maxHp,
     attackCd: 0,
     statuses: [],
     hitstop: 0,
@@ -27,6 +28,7 @@ export function newMob(sp: SpawnPoint): MobState {
     spawnY: sp.y,
     patrolPhase: 0,
     lastHitBy: null,
+    elite,
   }
 }
 
@@ -41,14 +43,20 @@ export function spawnAllMobs(room: Room): void {
 export function rollDrops(
   type: MobType,
   rand: () => number = Math.random,
+  elite = false,
 ): { itemId: ItemId; count: number }[] {
   const out: { itemId: ItemId; count: number }[] = []
-  for (const d of MOBS[type].drops) {
-    if (rand() >= d.chance) continue
-    const min = d.min ?? 1
-    const max = d.max ?? min
-    const count = min + Math.floor(rand() * (max - min + 1))
-    out.push({ itemId: d.itemId, count })
+  // 精英把整张表滚两遍。只调一遍的话它掉的和普通红貂一模一样——
+  // 打四倍血只换来一样的东西，那「往边上走」还是没有理由
+  const rounds = elite ? 2 : 1
+  for (let r = 0; r < rounds; r++) {
+    for (const d of MOBS[type].drops) {
+      if (rand() >= d.chance) continue
+      const min = d.min ?? 1
+      const max = d.max ?? min
+      const base = min + Math.floor(rand() * (max - min + 1))
+      out.push({ itemId: d.itemId, count: d.itemId === 'wuzhu' && elite ? base * ELITE.wuzhu : base })
+    }
   }
   return out
 }

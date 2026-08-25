@@ -49,7 +49,8 @@ export const PATROL_RADIUS = 120
 export const PATROL_OMEGA = 0.4
 
 // 玩法
-export const MOB_COUNT = 8
+// 8 只普通 + 2 只守关精英。MOB_SPAWNS 的长度必须等于它，由 map.test 断言
+export const MOB_COUNT = 10
 export const MOB_RESPAWN_S = 10
 export const DROP_TTL_S = 40           // 原作：掉宝 40 秒后消失
 export const PICKUP_RANGE = 60
