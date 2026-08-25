@@ -47,6 +47,8 @@ import {
   drawProjectile, projColor, projGlow, spawnProjectileTrail, type CasterPose,
 } from '../render/Effects'
 import { Hud } from '../ui/Hud'
+import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
+import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 
 interface SceneData {
   nickname: string
@@ -193,6 +195,9 @@ export class GameScene extends Phaser.Scene {
   /** icon 是一块 Graphics（六种形按物品查表，见 render/dropIcon.ts），不再是色块矩形 */
   private dropViews = new Map<string, { icon: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text }>()
   private menu!: Menu
+  /** 小地图的静态层（烤好的贴图）与每帧重画的点层 */
+  private miniBase!: Phaser.GameObjects.RenderTexture
+  private miniBlips!: Phaser.GameObjects.Graphics
 
   constructor() {
     super('game')
@@ -239,6 +244,11 @@ export class GameScene extends Phaser.Scene {
 
     this.hud = new Hud(this, this.cls, this.nickname)
     this.menu = new Menu(this.keys, (m) => this.conn.send(m))
+    // 小地图两层都活在**屏幕空间**：scrollFactor 0 才不会跟着摄像机跑掉。
+    // 深度用 DEPTH_UI —— 低于它的话走到地图南边时竹子会画在小地图上
+    this.miniBase = bakeMinimap(this, map, MINIMAP_SIZE)
+      .setScrollFactor(0).setDepth(DEPTH_UI)
+    this.miniBlips = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 1)
 
     this.keys.attach()
     this.mouse.attach(this)
@@ -648,6 +658,7 @@ export class GameScene extends Phaser.Scene {
     this.renderBubbles()
     this.renderTelegraphs()
     this.renderCursor()
+    this.renderMinimap()
 
     if (this.lastSelf) {
       const p = this.recon.local
@@ -668,6 +679,34 @@ export class GameScene extends Phaser.Scene {
         statuses: p.statuses,
       })
     }
+  }
+
+  /**
+   * 小地图。静态那层是一张烤好的贴图，这里只负责**把它挪到当前窗口的右上角**
+   * 并重画上面那几个点。窗口窄到放不下时两层一起隐藏，见 minimapRect。
+   */
+  private renderMinimap(): void {
+    const rect = minimapRect(this.scale.width)
+    if (!rect) {
+      this.miniBase.setVisible(false)
+      this.miniBlips.setVisible(false).clear()
+      return
+    }
+    this.miniBase.setVisible(true).setPosition(rect.x, rect.y)
+    this.miniBlips.setVisible(true)
+
+    const p = this.recon.local
+    const blips: MiniBlip[] = [
+      { kind: 'self', x: p.x, y: p.y, facing: p.facing },
+    ]
+    for (const r of this.latestRemotes) blips.push({ kind: 'player', x: r.x, y: r.y })
+    // 死了的怪不画。地上躺着的那只在小地图上和活的一模一样，
+    // 而玩家看小地图是为了找活的打
+    for (const m of this.latestMobs) {
+      if (!m.dead) blips.push({ kind: 'mob', x: m.x, y: m.y })
+    }
+    for (const d of this.latestDrops) blips.push({ kind: 'drop', x: d.x, y: d.y })
+    drawMinimapBlips(this.miniBlips, rect, blips)
   }
 
   /**

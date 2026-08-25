@@ -57,6 +57,30 @@ export const CAST: Rect = { x: PANEL.x + PAD, y: PANEL.y + PANEL.h + 6, w: 200, 
 export const SKILL_BAR_BOTTOM = 64
 
 /**
+ * 小地图的边长。**固定值，不随窗口缩放**——边长跟着窗口变的话
+ * 同一段距离在不同窗口下对应的小地图长度不一样，玩家没法靠它估距离。
+ */
+export const MINIMAP_SIZE = 168
+export const MINIMAP_MARGIN = 10
+
+/**
+ * 小地图的位置：屏幕右上角。左上被 HUD 面板占了，右下是任务栏，
+ * 底部中间是技能栏，剩下的只有这一个角。
+ *
+ * 窗口窄到放不下就返回 null 而不是硬塞——塞进去会压在血条上，
+ * 而血条是比小地图重要得多的信息。手机横屏的窄边会走到这一条。
+ */
+export function minimapRect(viewW: number): Rect | null {
+  if (viewW < PANEL.x + PANEL.w + MINIMAP_SIZE + MINIMAP_MARGIN * 2) return null
+  return {
+    x: viewW - MINIMAP_MARGIN - MINIMAP_SIZE,
+    y: MINIMAP_MARGIN,
+    w: MINIMAP_SIZE,
+    h: MINIMAP_SIZE,
+  }
+}
+
+/**
  * 屏幕空间 UI 的深度基准。
  *
  * **必须高于世界里任何东西。** 原来 HUD 是 99~101，那时全部静态场景都烤在
