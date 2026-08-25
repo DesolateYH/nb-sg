@@ -108,6 +108,11 @@ describe('bannerY', () => {
   it('矮窗口有下界兜底，不会算成负数飞出屏幕', () => {
     expect(bannerY(200)).toBeGreaterThan(0)
   })
+
+  it('底部占得越多，横幅让得越高 —— 触屏上技能按钮会换到三四行，'
+    + '用桌面那个默认值的话横幅正好压在第三行上', () => {
+    expect(bannerY(844, 320)).toBeLessThan(bannerY(844))
+  })
 })
 
 describe('bannerAlpha', () => {

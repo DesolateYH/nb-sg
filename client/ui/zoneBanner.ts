@@ -89,13 +89,16 @@ export class EdgeWatch {
  *
  * 第一版放在屏幕上三分之一处，正好压在角色的名字上——角色永远在屏幕中心
  * 附近，那个位置是整块屏幕**唯一不能放东西**的地方。上方也不行：y=90 起
- * 是系统提示的位置。剩下的只有技能栏上面那一条。
+ * 是系统提示的位置。剩下的只有屏幕底部那一排控件的上面那一条。
+ *
+ * `bottomUsed` 是底部被占掉的高度。桌面端就是技能栏（默认值）；**触屏端要大
+ * 得多**——技能按钮在窄屏上会换到三四行，用默认值的话横幅正好压在第三行上。
  *
  * 下界 140 是给极矮窗口兜底：算出来比它还小的话横幅会压到角色身上，
  * 那还不如让它和系统提示挤在一起。
  */
-export function bannerY(viewH: number): number {
-  return Math.max(140, viewH - SKILL_BAR_BOTTOM - 118)
+export function bannerY(viewH: number, bottomUsed = SKILL_BAR_BOTTOM + 52): number {
+  return Math.max(140, viewH - bottomUsed - 66)
 }
 
 /** 横幅的不透明度。两头各占 22% 淡进淡出，硬切的横幅读作弹窗 */
@@ -139,12 +142,12 @@ export class ZoneBanner {
     this.shownAt = now
   }
 
-  update(now: number, viewW: number, viewH: number): void {
+  update(now: number, viewW: number, viewH: number, bottomUsed?: number): void {
     const a = bannerAlpha(now - this.shownAt)
     this.name.setAlpha(a)
     this.sub.setAlpha(a * 0.9)
     if (a === 0) return
-    const cy = bannerY(viewH)
+    const cy = bannerY(viewH, bottomUsed)
     this.name.setPosition(viewW / 2, cy)
     this.sub.setPosition(viewW / 2, cy + 26)
   }

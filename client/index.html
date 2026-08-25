@@ -27,8 +27,13 @@
          不用 CSS 媒体查询——判据是「真的收到过触点」，比 pointer:coarse 准 */
       body.touch #taskbar { right: auto; bottom: auto;
         left: calc(10px + env(safe-area-inset-left));
-        top: calc(100px + env(safe-area-inset-top)); }
-      body.touch #taskbar button { padding: 9px 12px; }
+        top: calc(100px + env(safe-area-inset-top));
+        /* 七颗按钮在 390 宽的竖屏里排不下一行。不换行的话它们各自把标签折成
+           上下两行、整条溢出到屏幕外；换行 + 限宽之后是整齐的两排。 */
+        flex-wrap: wrap; max-width: calc(100vw - 20px); }
+      body.touch #taskbar button { padding: 8px 10px; font-size: 12px; }
+      /* 标签本身绝不折行 —— 折了就是「人物」变成上下两个字 */
+      #taskbar button { white-space: nowrap; }
       /* 入场页是每个玩家看到的第一屏，原来是纯 #14161c 一片。
          底色改成中心略亮的径向渐变 + 一圈暗角，和游戏里摄像机的后处理
          （见 client/render/postfx.ts）是同一套观感。 */

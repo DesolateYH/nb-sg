@@ -31,13 +31,19 @@ describe('keyLabel', () => {
 
 describe('hintRows', () => {
   it('**KEY 里每一个键都在说明里出现过**', () => {
-    // 这是这个文件存在的全部理由。说明错过两次：转俯视角那轮少改了四项，
-    // 多招式那轮把技能键从 Q 换成 1~7 而说明还写着「Q 技能」。
+    // 这是这个文件存在的全部理由。说明错过三次：转俯视角那轮少改了四项，
+    // 多招式那轮把技能键从 Q 换成 1~7 而说明还写着「Q 技能」，
+    // 加 E（与 NPC 交互）那轮又漏了一次。
+    //
+    // **判据必须按整词匹配，不能用 toContain。** 上一版用的是子串包含，
+    // 于是 `E` 被 `Enter` 里的那个 E 认成「已覆盖」——漏了整整一个键位，
+    // 而这条断言一直是绿的。
     const shown = shownKeys().join(' ')
     for (const label of allKeyLabels()) {
       // 数字键写成区间「1~7」，所以首尾在就算覆盖
       if (/^[2-6]$/.test(label)) continue
-      expect(shown, `键 ${label} 没在操作说明里出现`).toContain(label)
+      const whole = new RegExp(`(^|[^A-Za-z0-9])${label}([^A-Za-z0-9]|$)`)
+      expect(whole.test(shown), `键 ${label} 没在操作说明里出现`).toBe(true)
     }
   })
 
