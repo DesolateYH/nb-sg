@@ -117,3 +117,8 @@ console.log('A 被怪反击:', dmgToPlayer.length, '次，A 血量', meFinal.hp,
 a.ws.close()
 b.ws.close()
 await h.close()
+// **必须显式退出。** 脚本头上写着「退出码：有未捕获异常时非 0，所以它同时是
+// 一个冒烟检查」，但 h.close() 之后进程并不会自己结束（better-sqlite3 与 WS
+// 服务器都还留着句柄），跑起来永远是超时被杀、退出码 124。
+// 于是那条「退出码即结论」的约定从来没成立过。其余 smoke-*.mjs 都显式退出。
+process.exit(0)

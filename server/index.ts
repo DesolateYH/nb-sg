@@ -52,6 +52,12 @@ export async function startServer(port = 3000, dbPath = 'sg.db'): Promise<Server
 
       for (const client of wss.clients) client.terminate()
       wss.close()
+      // **必须先掐断空闲的 keep-alive 连接。** `httpServer.close()` 只是停止
+      // 接受新连接，已建立的连接要等对端关或者超时——而 scripts/smoke.mjs 里
+      // 那两次 fetch 留下的 keep-alive socket 一直空闲着，于是 close() 的回调
+      // 永远不来，脚本挂到被 timeout 杀掉（退出码 124）。生产上收到 SIGTERM
+      // 时同理：不掐断就得干等一个 keep-alive 周期才退得出去。
+      httpServer.closeAllConnections()
       await new Promise<void>((res) => httpServer.close(() => res()))
       store?.close()
     },
