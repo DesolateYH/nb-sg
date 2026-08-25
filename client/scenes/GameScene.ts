@@ -23,6 +23,7 @@ import { Interpolator } from '../net/Interpolator'
 import { Reconciler, driftMode } from '../net/Reconciler'
 import { drawBackdrop } from '../render/Backdrop'
 import { drawRim, rimCameraBounds } from '../render/rim'
+import { drawSteles } from '../render/steles'
 import { Ambient } from '../render/ambient'
 import {
   drawAimDisc, drawClickMarker, drawSelectRing, markerProgress,
@@ -935,6 +936,8 @@ export class GameScene extends Phaser.Scene {
     }
     // 谷壁长在图外，进不了这张按图尺寸开的贴图，自己烤一张
     drawRim(this, map)
+    // 界碑立在地带边界上，每块自带深度（走到碑后面会被挡住），同样不进大贴图
+    drawSteles(this, map)
   }
 
   private renderSelf(delta: number): void {
