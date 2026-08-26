@@ -204,6 +204,37 @@ describe('技能：按槽位', () => {
     expect(p.skillCds[0]).toBe(0)
   })
 
+  it('projectile 技能没锁定目标时同样不出招、不进 CD —— spawnProjectile 也是没目标就 return', () => {
+    // 阴阳士 slot 0「火炎」是 projectile。这一条是 4f4be4f 那道闸只写了
+    // targeted、漏掉 16 条 projectile 的回归测试
+    const p = mkPlayer('yinyangshi', { level: 1, targetId: null })
+    expect(run(p, mkCtx('yinyangshi'), { type: 'cast', slot: 0 })).toEqual([])
+    expect(p.skillCds[0]).toBe(0)
+    expect(p.castRemain).toBe(0)
+  })
+
+  it('cast 带 targetId 就地锁定并出招 —— 自动锁定不需要先发一条 attackTarget', () => {
+    const p = mkPlayer('jianshi', { level: 25, targetId: null })
+    expect(run(p, mkCtx(), { type: 'cast', slot: 0, targetId: 'm7' }))
+      .toEqual([{ type: 'skill', slot: 0, tx: undefined, ty: undefined }])
+    expect(p.targetId).toBe('m7')
+    expect(p.skillCds[0]).toBeGreaterThan(0)
+  })
+
+  it('cast 带 targetId 会顶掉旧目标 —— 客户端只在没有有效目标时才带它', () => {
+    const p = mkPlayer('jianshi', { level: 25, targetId: 'old' })
+    run(p, mkCtx(), { type: 'cast', slot: 0, targetId: 'new' })
+    expect(p.targetId).toBe('new')
+  })
+
+  it('不需要锁定的招式带了 targetId 也不会改锁定 —— 闸门只管那两类', () => {
+    // 仙术士 slot 0「回春术」是 ally_heal：自己在范围内挑己方，不看 targetId
+    const p = mkPlayer('xianshushi', { level: 1, targetId: null })
+    expect(run(p, mkCtx('xianshushi'), { type: 'cast', slot: 0, targetId: 'm7' }).length)
+      .toBeGreaterThan(0)
+    expect(p.targetId).toBeNull()
+  })
+
   it('每招各自一个 CD，互不干扰', () => {
     const p = mkPlayer('jianshi', { level: 25, targetId: 'm1' })
     run(p, mkCtx(), { type: 'cast', slot: 0 })

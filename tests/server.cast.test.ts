@@ -125,6 +125,33 @@ describe('出招广播 cast 事件', () => {
     expect(evs[0].slot).toBe(0)
   })
 
+  it('自动锁定：cast 自带 targetId 时服务端就地锁上并结算，不需要先发 attackTarget', () => {
+    const { room, m, c, inbox } = setup('jianshi', true)
+    m!.hp = 99999
+    const before = m!.hp
+    feed(c, { type: 'cast', slot: 0, targetId: m!.id })
+    runTick(room)
+
+    expect(room.players.get('p1')!.targetId).toBe(m!.id)
+    expect(casts(inbox).some((ev) => ev.slot === 0)).toBe(true)
+    expect(m!.hp).toBeLessThan(before)
+  })
+
+  it('自动锁定给的 id 不存在时打不到任何东西 —— 目标由客户端挑，服务端照旧要查', () => {
+    const { room, m, c, inbox } = setup('jianshi', true)
+    m!.hp = 99999
+    const before = m!.hp
+    feed(c, { type: 'cast', slot: 0, targetId: '不存在的怪' })
+    runTick(room)
+
+    // 闸门只看「有没有锁」，所以 cast 事件会发、CD 也会扣（与手动锁一只
+    // 刚死的怪完全同构）；关键是不该崩、不该有伤害落到别人头上，
+    // 而那个悬空的锁定在下一个子步就被 applyInputs 清掉了（loop.ts:86）
+    expect(room.players.get('p1')!.targetId).toBeNull()
+    // 旁边那只怪一点血都不该掉（它反过来咬玩家那一下不算，所以只看 hp）
+    expect(m!.hp).toBe(before)
+  })
+
   it('等级不够那一招时不发 cast——否则客户端会给一个没结算的招画特效', () => {
     const { room, p, c, inbox } = setup('jianshi')
     // 剑荡八荒是官方 25 级，压回 1 级

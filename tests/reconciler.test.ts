@@ -104,6 +104,12 @@ describe('Reconciler 预测', () => {
     // CD 中再按不该出第二次，否则特效会连闪
     expect(r.predict(mkInput(3, { type: 'cast', slot: 0 }), MAP, null)).toEqual([])
   })
+
+  it('自动锁定：cast 自带 targetId 时不用先发 attackTarget 也能出招', () => {
+    expect(r.predict(mkInput(0, { type: 'cast', slot: 0, targetId: 'm9' }), MAP, null))
+      .toEqual([{ type: 'skill', slot: 0, tx: undefined, ty: undefined }])
+    expect(r.local.targetId).toBe('m9')
+  })
 })
 
 describe('Reconciler 和解', () => {
@@ -139,6 +145,25 @@ describe('Reconciler 和解', () => {
     expect(r.pendingCount).toBe(3)
     expect(r.local.x).toBeCloseTo(srvFull.x, 6)
     expect(r.local.y).toBeCloseTo(srvFull.y, 6)
+  })
+
+  it('带 targetId 的 cast 重放后纠偏距离仍为 0 —— 锁定由 input 携带，不是本地状态', () => {
+    const inputs = [
+      mkInput(0, FAR),
+      mkInput(1, { type: 'cast', slot: 0, targetId: 'm9' }),
+      mkInput(2),
+      mkInput(3),
+    ]
+    for (const inp of inputs) r.predict(inp, MAP, null)
+    // 只确认到第 1 步：后面三步（含那条自动锁定的 cast）要重放
+    const srvHalf = authoritative(start, inputs.slice(0, 1))
+    const srvFull = authoritative(start, inputs)
+
+    r.reconcile(toNet(srvHalf), toSelf(srvHalf), 0, MAP, null)
+    expect(r.local.x).toBeCloseTo(srvFull.x, 6)
+    expect(r.local.y).toBeCloseTo(srvFull.y, 6)
+    expect(r.local.targetId).toBe('m9')
+    expect(r.local.skillCds[0]).toBeCloseTo(srvFull.skillCds[0], 6)
   })
 
   it('无丢包时连续和解 200 步，每次纠偏距离都趋近于 0', () => {

@@ -4,7 +4,7 @@ import {
 } from './constants'
 import { moveOf } from './classes'
 import { clampToWalkable, pathTo, type MapDef } from './map'
-import { inRange } from './combat'
+import { inRange, lockRangeOf } from './combat'
 import { MOBS } from './mobs'
 import {
   actionBlockedOf, cloneStatuses, moveMulOf, tickStatuses, type StatusId,
@@ -77,10 +77,16 @@ function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
       if (!move) return []
       if (move.level > p.level) return []
       if (p.skillCds[cmd.slot] > 0) return []
-      // targeted 技能没锁定目标就不开打：结算端（applyTargeted）只能静默丢弃，
-      // 而 CD 在下一行就扣掉了 —— 玩家看到的就是「技能放不出来还进 CD」。
-      // targetId 是两端同步的状态，在这里拦不会破坏和解的确定性
-      if (move.spec.kind === 'targeted' && !p.targetId) return []
+      // 要锁定的招式（targeted / projectile）没锁目标就不开打：结算端
+      // （applyTargeted / spawnProjectile）只能静默丢弃，而 CD 在下面就扣掉了
+      //  —— 玩家看到的就是「技能放不出来还进 CD」。
+      // 哪些招式要锁定只有 lockRangeOf 一处出处，见 shared/combat.ts
+      if (lockRangeOf(move.spec) !== null) {
+        // 自动锁定：客户端在没有有效目标时把挑好的那只一起带过来。
+        // targetId 由 input 携带，和解重放读到同一个值，纠偏距离仍恒为 0
+        if (cmd.targetId) p.targetId = cmd.targetId
+        if (!p.targetId) return []
+      }
       p.skillCds[cmd.slot] = move.cd
       const landing = cmd.x !== undefined && cmd.y !== undefined
         ? { x: cmd.x, y: cmd.y }
