@@ -201,6 +201,14 @@ export type GameEvent =
   | { type: 'death'; kind: 'mob' | 'player'; id: string }
   | { type: 'notice'; playerId: string; text: string }
   | { type: 'drop'; dropId: string; itemId: ItemId; x: number; y: number }
+  /**
+   * 自动拾取成功了。客户端据此播音效 —— 那件东西是服务端替它捡的，
+   * 本地没有一个「按下 C」的时刻可以就地出声。
+   *
+   * **手动拾取不发这条**：客户端在按键那一刻已经本地播过了（见 tryPickup），
+   * 两边都发就是双响。
+   */
+  | { type: 'pickup'; playerId: string; dropId: string; itemId: ItemId }
   | CastEvent
 
 export type ServerMsg =

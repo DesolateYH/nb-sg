@@ -2,10 +2,13 @@ import { describe, it, expect } from 'vitest'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { newMob, rollDrops } from '../server/spawner'
 import { killMob } from '../server/combatResolve'
+import { runTick } from '../server/loop'
 import { addItem, countOf } from '../server/inventory'
 import { handlePickup } from '../server/net'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
-import { INVENTORY_SLOTS, DROP_TTL_S, PICKUP_RANGE } from '../shared/constants'
+import {
+  INVENTORY_SLOTS, DROP_TTL_S, PICKUP_RANGE, PLAYER_RESPAWN_S,
+} from '../shared/constants'
 import { blocked } from '../shared/map'
 import type { ClassId, ItemId, PlayerState } from '../shared/types'
 
@@ -29,10 +32,16 @@ function setup(cls: ClassId = 'jianshi') {
 /**
  * 在玩家身边 dx px 处放一个掉落物。
  * y 必须跟玩家同高——拾取判定用的是圆形距离，不是只看 x。
+ *
+ * ownerId 默认 null（无主）：这一批老断言测的是**手动**拾取，
+ * 而手动拾取不看归属，谁都能捡。自动拾取那一组自己传 ownerId。
  */
-function dropNear(room: Room, p: PlayerState, dx: number, itemId: ItemId, count = 1): string {
+function dropNear(
+  room: Room, p: PlayerState, dx: number, itemId: ItemId,
+  count = 1, ownerId: string | null = null,
+): string {
   const id = room.nextDropId()
-  room.drops.set(id, { id, itemId, count, x: p.x + dx, y: p.y, ttl: DROP_TTL_S })
+  room.drops.set(id, { id, itemId, count, x: p.x + dx, y: p.y, ttl: DROP_TTL_S, ownerId })
   return id
 }
 
@@ -190,6 +199,130 @@ describe('拾取', () => {
     handlePickup(room, p.id, id)
     expect(room.drops.has(id)).toBe(true)
     expect(room.events.some((e) => e.type === 'notice' && e.text.includes('背包已满'))).toBe(true)
+  })
+})
+
+describe('掉落归属', () => {
+  it('掉落记下击杀者 —— 自动拾取只认这一个字段', () => {
+    const { room, m } = setup()
+    killMob(room, m, 'p1', () => 0)
+    for (const d of room.drops.values()) expect(d.ownerId).toBe('p1')
+  })
+
+  it('没有击杀者（DoT 打死、lastHitBy 是空串）时无主', () => {
+    const { room, m } = setup()
+    killMob(room, m, '', () => 0)
+    for (const d of room.drops.values()) expect(d.ownerId).toBeNull()
+  })
+})
+
+describe('自动拾取', () => {
+  it('拥有者站在范围内，下一 tick 东西自己进包、地上那件消失、推了 pickup 事件', () => {
+    const { room, p } = setup()
+    const id = dropNear(room, p, 10, 'jinchuangyao', 1, p.id)
+    const seen: string[] = []
+    room.clients.get(p.id)!.send = (msg) => {
+      if (msg.t === 'event' && msg.ev.type === 'pickup') seen.push(msg.ev.dropId)
+    }
+
+    runTick(room)
+
+    expect(room.drops.has(id)).toBe(false)
+    expect(countOf(p, 'jinchuangyao')).toBe(1)
+    expect(seen).toContain(id)
+  })
+
+  it('拥有者在范围外就不捡 —— 距离规则和手动那条一模一样', () => {
+    const { room, p } = setup()
+    const id = dropNear(room, p, PICKUP_RANGE + 50, 'jinchuangyao', 1, p.id)
+    runTick(room)
+    expect(room.drops.has(id)).toBe(true)
+    expect(countOf(p, 'jinchuangyao')).toBe(0)
+  })
+
+  it('别人的掉落不会被路过的人自动捡走', () => {
+    const { room, p } = setup()
+    const other = newPlayer('p2', '乙', 'haojie', room.map)
+    other.x = p.x
+    other.y = p.y
+    room.addPlayer(other, ctx('p2'))
+    // 东西是 p2 打死的，p1 正踩在上面
+    const id = dropNear(room, p, 0, 'jinchuangyao', 1, 'p2')
+    // p2 挪到远处，确保不是他自己捡走的
+    other.x = p.x + 1000
+
+    runTick(room)
+
+    expect(room.drops.has(id)).toBe(true)
+    expect(countOf(p, 'jinchuangyao')).toBe(0)
+  })
+
+  it('队友的掉落算自己的 —— 组队打怪不用互相报「你捡还是我捡」', () => {
+    const { room, p } = setup()
+    const mate = newPlayer('p2', '乙', 'haojie', room.map)
+    mate.x = p.x + 1000
+    room.addPlayer(mate, ctx('p2'))
+    expect(room.joinParty('p2', 'p1')).toBe(true)
+
+    const id = dropNear(room, p, 10, 'jinchuangyao', 1, 'p2')
+    runTick(room)
+
+    expect(room.drops.has(id)).toBe(false)
+    expect(countOf(p, 'jinchuangyao')).toBe(1)
+  })
+
+  it('无主掉落谁都不自动捡，手动 C 照旧能捡', () => {
+    const { room, p } = setup()
+    const id = dropNear(room, p, 10, 'jinchuangyao')
+    runTick(room)
+    expect(room.drops.has(id)).toBe(true)
+
+    handlePickup(room, p.id, id)
+    expect(room.drops.has(id)).toBe(false)
+  })
+
+  it('背包满时东西留在地上，且**不**刷「背包已满」—— 每 tick 一条就是刷屏', () => {
+    const { room, p } = setup()
+    for (const fid of FILLERS) addItem(p, fid, 1)
+    const id = dropNear(room, p, 10, 'mj_zhenyuanruti', 1, p.id)
+
+    for (let i = 0; i < 5; i++) runTick(room)
+
+    expect(room.drops.has(id)).toBe(true)
+    expect(room.events.some((e) => e.type === 'notice')).toBe(false)
+  })
+
+  it('五铢照样自动进钱袋（不占格子，背包满也拦不住）', () => {
+    const { room, p } = setup()
+    for (const fid of FILLERS) addItem(p, fid, 1)
+    dropNear(room, p, 10, 'wuzhu', 25, p.id)
+
+    runTick(room)
+
+    expect(p.wuzhu).toBe(25)
+    expect(room.drops.size).toBe(0)
+  })
+
+  it('死人不自动捡 —— 躺在地上不该把脚下的东西吸进包里', () => {
+    const { room, p } = setup()
+    p.dead = true
+    // respawn 不给的话本 tick 的 stepPlayer 立刻把人复活了（见 sim.ts 的死亡分支）
+    p.respawn = PLAYER_RESPAWN_S
+    const id = dropNear(room, p, 10, 'jinchuangyao', 1, p.id)
+    runTick(room)
+    expect(room.drops.has(id)).toBe(true)
+  })
+
+  it('多件掉落一 tick 全部收走 —— 打死一只怪站着别动就该干净', () => {
+    const { room, p, m } = setup()
+    m.x = p.x
+    m.y = p.y
+    killMob(room, m, p.id, () => 0)
+    expect(room.drops.size).toBeGreaterThan(1)
+
+    runTick(room)
+
+    expect(room.drops.size).toBe(0)
   })
 })
 

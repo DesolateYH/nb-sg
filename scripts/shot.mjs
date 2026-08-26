@@ -394,6 +394,9 @@ if (OPT.loot) {
   m.y = p.y + 10
   m.dead = false
   killMob(h.room, m, p.id, () => 0)
+  // 归属抹掉，否则自动拾取会在下一 tick 就把这堆东西收进包里，
+  // 截图截到的是干净的地面。截图要的就是「地上有一堆」这个画面
+  for (const d of h.room.drops.values()) d.ownerId = null
   console.log(`在 (${m.x}, ${m.y}) 掉了 ${h.room.drops.size} 件东西`)
 }
 

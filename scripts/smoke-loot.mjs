@@ -29,11 +29,11 @@ const check = (label, pass, detail) => {
 await new Promise((r) => setTimeout(r, 400))
 const p = room.players.get(st.id)
 
-// 1. 杀怪掉东西：直接调服务端的击杀路径（伤害链路已由其它脚本覆盖）
+// 1. 杀怪掉东西：直接调服务端的击杀路径（伤害链路已由其它脚本覆盖）。
+// **人先留在中心村**——掉落是自己打死的，站过去就会被自动拾取收走，
+// 那样这一步根本看不到地上的东西
 const { killMob } = await import('../server/combatResolve.ts')
 const m1 = room.mobs.get('m1')
-p.x = m1.x - 20
-p.y = m1.y - 6
 killMob(room, m1, p.id, () => 0) // rand=0 → 掉落表全中
 await tick()
 
@@ -44,26 +44,42 @@ const expectDrops = MOBS.zhuyeqing.drops.length
 check('怪死后掉落物进了快照', snapDrops.length === expectDrops,
   `${snapDrops.length}/${expectDrops}：` + snapDrops.map((d) => `${ITEMS[d.itemId].name}×${d.count}`).join(' '))
 check('掉落物带 40 秒 ttl', [...room.drops.values()].every((d) => d.ttl > DROP_TTL_S - 1))
+check('拥有者在范围外时不会被自动捡走', room.drops.size === expectDrops)
 
-// 2. 拾取五铢
+// 2. 自动拾取：走到死亡点，东西自己进包
 const wuzhuDrop = snapDrops.find((d) => d.itemId === 'wuzhu')
-ws.send(JSON.stringify({ t: 'pickup', dropId: wuzhuDrop.id }))
+p.x = m1.x
+p.y = m1.y
 await tick()
-check('C 拾取五铢进货币不占背包', p.wuzhu === wuzhuDrop.count && p.inventory.length === 0,
+check('走到掉落堆里，整堆自己进包', room.drops.size === 0 && st.snaps.at(-1).drops.length === 0,
+  `地上还剩 ${room.drops.size} 件`)
+check('五铢自动进货币不占背包', p.wuzhu === wuzhuDrop.count,
   `五铢 ${p.wuzhu}，背包 ${p.inventory.length} 格`)
-
-// 3. 拾取材料
-const mat = snapDrops.find((d) => d.itemId === 'xiaoducang')
-ws.send(JSON.stringify({ t: 'pickup', dropId: mat.id }))
-await tick()
-check('拾取材料占一格背包', p.inventory.some((s) => s.itemId === 'xiaoducang'),
+check('材料自动占一格背包', p.inventory.some((s) => s.itemId === 'xiaoducang'),
   p.inventory.map((s) => `${ITEMS[s.itemId].name}×${s.count}`).join(' '))
+check('每件都推了 pickup 事件（客户端据此播音效）',
+  st.events.filter((e) => e.type === 'pickup' && e.playerId === p.id).length === expectDrops)
 
-// 4. 距离校验：远处的掉落物捡不到
+// 3. 别人的掉落：不会自动进包，按 C 仍然捡得到
+const othersId = room.nextDropId()
+room.drops.set(othersId, {
+  id: othersId, itemId: 'dongwupi', count: 1, x: p.x, y: p.y, ttl: DROP_TTL_S,
+  ownerId: 'somebody-else',
+})
+await tick()
+check('别人打死的怪掉的东西不会自动进包', room.drops.has(othersId))
+ws.send(JSON.stringify({ t: 'pickup', dropId: othersId }))
+await tick()
+check('按 C 仍然能捡别人的东西（手动拾取不看归属）',
+  !room.drops.has(othersId) && p.inventory.some((s) => s.itemId === 'dongwupi'))
+
+// 4. 距离校验：远处的掉落物捡不到。
+// 下面这几件都写 ownerId: null（无主）——不然它们会在下一 tick 被自动收走，
+// 手动那条路的断言就落不到实处
 const farId = room.nextDropId()
 room.drops.set(farId, {
   id: farId, itemId: 'jinchuangyao', count: 1,
-  x: p.x + PICKUP_RANGE + 300, y: p.y, ttl: DROP_TTL_S,
+  x: p.x + PICKUP_RANGE + 300, y: p.y, ttl: DROP_TTL_S, ownerId: null,
 })
 ws.send(JSON.stringify({ t: 'pickup', dropId: farId }))
 await tick()
@@ -74,6 +90,7 @@ room.drops.delete(farId)
 const wrongId = room.nextDropId()
 room.drops.set(wrongId, {
   id: wrongId, itemId: 'mj_kuangyanyong', count: 1, x: p.x, y: p.y, ttl: DROP_TTL_S,
+  ownerId: null,
 })
 ws.send(JSON.stringify({ t: 'pickup', dropId: wrongId }))
 await tick()
@@ -86,6 +103,7 @@ check('别职业秘籍照常进背包，没有额外提示',
 const rightId = room.nextDropId()
 room.drops.set(rightId, {
   id: rightId, itemId: 'mj_jiandangbahuang', count: 1, x: p.x, y: p.y, ttl: DROP_TTL_S,
+  ownerId: null,
 })
 ws.send(JSON.stringify({ t: 'pickup', dropId: rightId }))
 await tick()
@@ -100,6 +118,7 @@ for (const id of fillers) addItem(p, id, 1)
 const overflowId = room.nextDropId()
 room.drops.set(overflowId, {
   id: overflowId, itemId: 'mj_zhenyuanruti', count: 1, x: p.x, y: p.y, ttl: DROP_TTL_S,
+  ownerId: null,
 })
 ws.send(JSON.stringify({ t: 'pickup', dropId: overflowId }))
 await tick()

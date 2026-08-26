@@ -1,6 +1,6 @@
 import { CLASSES, attackCdFor, attackRangeOf } from '../shared/classes'
 import {
-  MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, MOB_R, SIM_DT, SUBSTEPS_PER_TICK,
+  MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, MOB_R, PICKUP_RANGE, SIM_DT, SUBSTEPS_PER_TICK,
   TICK_DT, TICK_RATE, expToNext,
 } from '../shared/constants'
 import { stepMob, stepPlayer, type StepCtx } from '../shared/sim'
@@ -17,6 +17,7 @@ import {
   applyMobStatusTick, applyPlayerStatusTick,
   regenAll, resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles, tickDuels,
 } from './combatResolve'
+import { grabDrop } from './net'
 
 /**
  * 取本子步该用的输入。队列空了**不再沿用上一条**——
@@ -211,6 +212,39 @@ function expireDrops(room: Room): void {
   }
 }
 
+/**
+ * 自动拾取：有主的掉落，拥有者或他的队友走进 PICKUP_RANGE 就自己进包。
+ *
+ * 放在服务端而不是客户端定时器里，是因为「东西自己进包」是世界规则：
+ * 标签页被浏览器降频、或者换一个客户端，同一条规则都得照样成立。
+ * 队伍成员也只有服务端知道（partyIdOf 不进快照）。
+ *
+ * 候选里取**最近**的那个人，并列时取 id 字典序小的 —— Map 的迭代顺序不该
+ * 决定东西归谁。背包满的那次一声不响：它下个 tick 还会重试，
+ * 提示就是每秒 10 条刷屏；玩家按一下 C 仍然会看到「背包已满」。
+ */
+function autoPickup(room: Room): void {
+  for (const d of [...room.drops.values()]) {
+    if (!d.ownerId) continue
+    let best: PlayerState | null = null
+    let bestD = Infinity
+    for (const id of room.partyOf(d.ownerId)) {
+      const p = room.players.get(id)
+      if (!p || p.dead) continue
+      const dist = Math.hypot(d.x - p.x, d.y - p.y)
+      if (dist > PICKUP_RANGE) continue
+      if (dist > bestD || (dist === bestD && best !== null && p.id >= best.id)) continue
+      bestD = dist
+      best = p
+    }
+    if (!best) continue
+    if (grabDrop(room, best, d) !== 'ok') continue
+    room.events.push({
+      type: 'pickup', playerId: best.id, dropId: d.id, itemId: d.itemId,
+    })
+  }
+}
+
 function dropNet(d: DropState): DropNet {
   return { id: d.id, itemId: d.itemId, count: d.count, x: d.x, y: d.y }
 }
@@ -285,6 +319,8 @@ export function runTick(room: Room): void {
   tickDuels(room)
   regenAll(room)
   expireDrops(room)
+  // 在快照之前：这一 tick 捡走的东西不该再出现在这一帧的地面上
+  autoPickup(room)
 
   for (const [id, c] of room.clients) {
     if (!room.players.has(id)) continue
