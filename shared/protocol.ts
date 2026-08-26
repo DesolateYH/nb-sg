@@ -277,9 +277,17 @@ function parseCommand(v: unknown): Command | null {
       if (slot < 0 || slot >= MAX_SKILL_SLOTS) return null
       const x = finiteNum(o.x)
       const y = finiteNum(o.y)
+      // 自动锁定带来的目标。规格与 attackTarget.id 一致；不合法**当没带**
+      // 而不是拒掉整条命令 —— 与下面 x/y 的处理同一个态度
+      const id = typeof o.targetId === 'string' && o.targetId.length > 0
+        && o.targetId.length <= 64 ? o.targetId : undefined
       // 只给一半坐标当作不带落点，不算非法——不需要瞄的招式本来就没有落点
-      if (x === null || y === null) return { type: 'cast', slot }
-      return { type: 'cast', slot, x, y }
+      if (x === null || y === null) {
+        return id === undefined ? { type: 'cast', slot } : { type: 'cast', slot, targetId: id }
+      }
+      return id === undefined
+        ? { type: 'cast', slot, x, y }
+        : { type: 'cast', slot, x, y, targetId: id }
     }
     case 'stop':
       return { type: 'stop' }

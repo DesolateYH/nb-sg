@@ -6,6 +6,8 @@
  * 而 self_aoe / ground_aoe / ally_area 三个原型本来就是圆。
  */
 
+import type { AttackSpec } from './classes'
+
 /** 两个圆是否相交。恰好外切算不相交——沿用横版时代 boxesOverlap 的贴边规则 */
 export function circlesOverlap(
   ax: number, ay: number, ar: number,
@@ -41,6 +43,63 @@ export function inRange(
  * 垂直分量的绝对值不超过半宽加目标半径。**不做旋转矩阵**——
  * 两个点积就够了，也就没有浮点矩阵带来的两端不一致风险。
  */
+/**
+ * 这一招要不要先锁定目标；要的话能锁多远。不需要锁定的原型返回 null。
+ *
+ * 只有两个原型读 `p.targetId`：`targeted` 走 applyTargeted、
+ * `projectile` 走 spawnProjectile，两者开头都是「没目标就直接 return」。
+ * 其余原型要么打自己脚下（self_aoe / dispel）、要么打点出来的落点
+ * （ground_aoe / line_aoe / *_field）、要么自己在范围内挑己方（ally_*），
+ * 都不看 targetId。
+ *
+ * **这是「哪一招要锁定」的唯一出处**，sim 的闸门与客户端的自动锁定共用它。
+ * 分散成两份的后果第 4f4be4f 轮已经领教过：sim 只写了 targeted，
+ * 16 条 projectile 没锁目标时静默烧 CD。
+ */
+export function lockRangeOf(spec: AttackSpec): number | null {
+  if (spec.kind === 'targeted') return spec.range
+  // 弹丸的射程是 maxRange（飞多远自灭），radius 是弹丸自己的粗细，别拿错
+  if (spec.kind === 'projectile') return spec.maxRange
+  return null
+}
+
+/** nearestLockable 的候选。r 是候选自己的半径：怪给 MOB_R，切磋对手给 PLAYER_R */
+export interface Lockable {
+  id: string
+  x: number
+  y: number
+  dead: boolean
+  r: number
+}
+
+/**
+ * 候选里离 (ax, ay) 最近、且在 range 内的那个的 id；没有就 null。
+ * 自动锁定用它挑目标。
+ *
+ * 射程判定直接走 inRange，与结算端 applyTargeted 用的是同一把尺子 ——
+ * 换一把尺子就会出现「客户端认为够得着、服务端静默丢弃」的鬼故事。
+ *
+ * 等距时取**先出现**的那个（严格小于才换），所以结果只取决于候选数组的顺序，
+ * 不随调用方的 Map 迭代顺序抖动。
+ */
+export function nearestLockable(
+  cands: readonly Lockable[],
+  ax: number, ay: number, ar: number,
+  range: number,
+): string | null {
+  let best: string | null = null
+  let bestD = Infinity
+  for (const c of cands) {
+    if (c.dead) continue
+    if (!inRange(ax, ay, ar, c.x, c.y, c.r, range)) continue
+    const d = Math.hypot(c.x - ax, c.y - ay)
+    if (d >= bestD) continue
+    bestD = d
+    best = c.id
+  }
+  return best
+}
+
 export function inLine(
   ax: number, ay: number, facing: number,
   range: number, width: number,

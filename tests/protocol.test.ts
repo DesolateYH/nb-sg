@@ -198,4 +198,17 @@ describe('cast 的 slot 校验', () => {
       expect(m.inputs[0].cmd).toEqual({ type: 'cast', slot: 1, x: 100, y: 200 })
     }
   })
+
+  it('自动锁定的 targetId 照 attackTarget.id 同一规格校验', () => {
+    const ok = wrap({ type: 'cast', slot: 0, targetId: 'm3' })
+    if (ok?.t === 'input') expect(ok.inputs[0].cmd).toEqual({ type: 'cast', slot: 0, targetId: 'm3' })
+    else throw new Error('应当收下')
+
+    // 不带是合法的（手动锁定那条路不带它），空串 / 超长 / 非字符串一律当没带
+    for (const bad of ['', 'x'.repeat(65), 123, null, {}]) {
+      const m = wrap({ type: 'cast', slot: 0, targetId: bad })
+      if (m?.t !== 'input') throw new Error('cast 本身仍是合法的')
+      expect(m.inputs[0].cmd, JSON.stringify(bad)).toEqual({ type: 'cast', slot: 0 })
+    }
+  })
 })

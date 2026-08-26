@@ -69,8 +69,12 @@ export type Command =
    * 释放技能。`slot` 是技能栏槽位（0 基）。需要落点或方向的招式带 x/y。
    * **slot 来自客户端，是不受信任的输入** —— 协议层做边界检查，
    * 模拟层再查「这一槽学了没有、CD 走完了没有」，那是游戏规则，两层职责不同。
+   *
+   * `targetId` 是**自动锁定**：客户端在没有有效目标时挑一只射程内最近的怪
+   * 一起带过来，模拟层就地把 p.targetId 设成它。拆成「先 attackTarget
+   * 再 cast」两条命令的话必然跨帧 —— 一个子步只带一条命令。
    */
-  | { type: 'cast'; slot: number; x?: number; y?: number }
+  | { type: 'cast'; slot: number; x?: number; y?: number; targetId?: string }
   | { type: 'stop' }
 
 /** 一个子步的输入。seq 与子步严格 1:1，这是预测和解能收敛的前提 */

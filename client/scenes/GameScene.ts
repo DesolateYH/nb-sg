@@ -2,8 +2,9 @@ import Phaser from 'phaser'
 import { CLASSES, attackCdFor, moveOf, skillsOf } from '../../shared/classes'
 import {
   INPUT_SEND_MS, INTERP_DELAY_MS, MOB_R, PICKUP_RANGE,
-  PLAYER_H, PLAYER_W, SIM_DT,
+  PLAYER_H, PLAYER_R, PLAYER_W, SIM_DT,
 } from '../../shared/constants'
+import { inRange, lockRangeOf, nearestLockable, type Lockable } from '../../shared/combat'
 import { itemName } from '../../shared/items'
 import { BAJUN_EAST, pathTo, ringAt, type MapDef } from '../../shared/map'
 import { BOARD, MERCHANT, nearNpc } from '../../shared/npc'
@@ -841,17 +842,56 @@ export class GameScene extends Phaser.Scene {
     if (p.skillCds[slot] > 0) return
     // 需要玩家指方向或指落点的招式先进指示器
     const k = move.spec.kind
-    // targeted 技能没锁定目标时模拟层会直接拒掉（见 shared/sim.ts）。
-    // 这里必须说一声，不然按了没反应，玩家只会觉得「技能是坏的」
-    if (k === 'targeted' && !p.targetId) {
-      this.notice(`${move.name} 要先锁定目标：点一下怪`)
-      return
-    }
     if (k === 'ground_aoe' || k === 'line_aoe' || k === 'arrow_field' || k === 'trap_field') {
       this.aimingSlot = slot
       return
     }
+    // 要锁定的招式（targeted / projectile）：没锁就自动锁一只，
+    // 锁了但够不着就说一声。两种情况都不发命令，所以 CD 一点不烧
+    const lockR = lockRangeOf(move.spec)
+    if (lockR !== null) {
+      // targetPos() 返回 null 就代表「没锁 / 锁的怪死了 / 锁的怪不在视野 /
+      // 锁的玩家不是我的切磋对手」，正是要自动补锁的那几种情况
+      const cur = this.targetPos()
+      if (cur) {
+        // 锁的是切磋对手时半径按玩家算。两个半径只差 2px，但射程边界上
+        // 客户端与结算端用的必须是同一把尺子
+        const curR = p.targetId === this.lastSelf?.duelFoe ? PLAYER_R : MOB_R
+        if (!inRange(p.x, p.y, PLAYER_R, cur.x, cur.y, curR, lockR)) {
+          this.notice(`${move.name} 打不到那么远`)
+          return
+        }
+        this.pendingCmd = { type: 'cast', slot }
+        return
+      }
+      const auto = nearestLockable(this.lockCandidates(), p.x, p.y, PLAYER_R, lockR)
+      if (!auto) {
+        this.notice(`${move.name} 附近没有目标`)
+        return
+      }
+      this.pendingCmd = { type: 'cast', slot, targetId: auto }
+      return
+    }
     this.pendingCmd = { type: 'cast', slot }
+  }
+
+  /**
+   * 自动锁定的候选：视野内的怪，切磋中再加上对手。
+   *
+   * **只有对手算，别的玩家不算** —— 与 pickMob / targetPos 两处同一条规则，
+   * 「不存在偷袭」在第三个地方也得成立。切磋时旁边有野猪的话，
+   * 谁近锁谁：对手一定在 DUEL_RANGE 内，野猪不一定。
+   */
+  private lockCandidates(): Lockable[] {
+    const out: Lockable[] = this.latestMobs.map(
+      (m) => ({ id: m.id, x: m.x, y: m.y, dead: m.dead, r: MOB_R }),
+    )
+    const foeId = this.lastSelf?.duelFoe
+    if (foeId) {
+      const foe = this.latestRemotes.find((e) => e.id === foeId)
+      if (foe) out.push({ id: foe.id, x: foe.x, y: foe.y, dead: foe.dead, r: PLAYER_R })
+    }
+    return out
   }
 
   update(time: number, delta: number): void {
