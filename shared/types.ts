@@ -232,6 +232,15 @@ export interface DropState {
   x: number
   y: number
   ttl: number
+  /**
+   * 谁打死的那只怪掉的。**只有自动拾取看它**：拥有者本人与他的队友走近了
+   * 东西自己进包，别人路过不动。手动按 C 那条路仍然不看归属（谁都能捡），
+   * 所以这不是「锁定归属」，只是「替谁自动捡」。
+   *
+   * null 是无主：DoT 打死时 lastHitBy 可能是空串（见 combatResolve 的说明），
+   * 那种掉落谁都不会自动捡到，手动照旧。
+   */
+  ownerId: string | null
 }
 
 /**

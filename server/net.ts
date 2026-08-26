@@ -14,30 +14,45 @@ import { grantExp } from './combatResolve'
 import { PART_NAME, equipBonus, equipOf, type EquipPart } from '../shared/equip'
 import { parseClientMsg } from '../shared/protocol'
 import type { ServerMsg } from '../shared/protocol'
-import type { PlayerState } from '../shared/types'
+import type { DropState, PlayerState } from '../shared/types'
 import { addItem, consumeSlot } from './inventory'
 import { newPlayer, type Room } from './room'
 
 const INPUT_QUEUE_MAX = 180
+
+/**
+ * 把地上那件东西塞进这个人的包里。**捡取规则只有这一处出处** ——
+ * 手动按 C 与服务端的自动拾取（server/loop.ts）共用它。
+ *
+ * 返回值区分三种结果而不是一个布尔，是因为两个入口对「背包满」的反应不同：
+ * 手动那次要提示，自动那次必须闭嘴（它每 tick 都会重试，提示就是每秒 10 条）。
+ */
+export function grabDrop(
+  room: Room, p: PlayerState, d: DropState,
+): 'ok' | 'full' | 'far' {
+  if (Math.hypot(d.x - p.x, d.y - p.y) > PICKUP_RANGE) return 'far'
+  // 「本职业秘籍直接习得」这条路第 2 轮删掉了：招式改成按等级解锁，
+  // 秘籍不再解锁任何东西，降级成普通材料照常进背包（第 4 轮的商店会收它们）。
+  // learn 事件也随之删除 —— 学到新招现在由客户端从 levelup 事件自己算出来
+  // （skillsOf(cls, level) 与 skillsOf(cls, level - 1) 的差集），不用新协议字段。
+  if (!addItem(p, d.itemId, d.count)) return 'full'
+  room.drops.delete(d.id)
+  room.markDirty(p.id)
+  return 'ok'
+}
 
 export function handlePickup(room: Room, playerId: string, dropId: string): void {
   const p = room.players.get(playerId)
   const d = room.drops.get(dropId)
   if (!p || !d || p.dead) return
 
-  if (Math.hypot(d.x - p.x, d.y - p.y) > PICKUP_RANGE) return
-
-  // 「本职业秘籍直接习得」这条路第 2 轮删掉了：招式改成按等级解锁，
-  // 秘籍不再解锁任何东西，降级成普通材料照常进背包（第 4 轮的商店会收它们）。
-  // learn 事件也随之删除 —— 学到新招现在由客户端从 levelup 事件自己算出来
-  // （skillsOf(cls, level) 与 skillsOf(cls, level - 1) 的差集），不用新协议字段。
-  if (!addItem(p, d.itemId, d.count)) {
+  // 手动拾取**不看归属**：谁都能捡别人的东西，这条规则没变。
+  // ownerId 只决定「替谁自动捡」，见 DropState.ownerId
+  if (grabDrop(room, p, d) === 'full') {
     room.events.push({ type: 'notice', playerId: p.id, text: '背包已满' })
-    return
   }
-  room.drops.delete(dropId)
-  room.markDirty(p.id)
-
+  // 成功时不推 pickup 事件：客户端在按下 C 的那一刻就本地播过音效了
+  // （见 GameScene.tryPickup），两边都推会双响
 }
 
 /**

@@ -534,6 +534,11 @@ export class GameScene extends Phaser.Scene {
         this.notice(`习得招式：${m.name}`)
       }
     }
+    if (ev.type === 'pickup' && ev.playerId === this.myId) {
+      // 自动拾取是服务端替我捡的，本地没有「按下 C」那一刻可以出声。
+      // 音效与手动那条路完全一样，两条路听起来就是同一件事
+      sfx.play(ev.itemId === 'wuzhu' ? 'coin' : 'pickup')
+    }
     if (ev.type === 'notice' && ev.playerId === this.myId) {
       this.notice(ev.text)
       // 买卖成交给「叮」，其余提示一律是「不行」——提示这条通道上

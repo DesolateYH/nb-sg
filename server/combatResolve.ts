@@ -188,10 +188,13 @@ export function killMob(
 
   const rolled = rollDrops(m.type, rand, m.elite)
   const spots = scatterAround(room.map, m.x, m.y, rolled.length, rand)
+  // 归属 = 击杀者，自动拾取只认它（见 DropState.ownerId）。
+  // DoT 打死时 killerId 可能是空串（`m.lastHitBy ?? ''`），那算无主
+  const ownerId = killerId ? killerId : null
   rolled.forEach((d, i) => {
     const { x, y } = spots[i]
     const id = room.nextDropId()
-    room.drops.set(id, { id, itemId: d.itemId, count: d.count, x, y, ttl: DROP_TTL_S })
+    room.drops.set(id, { id, itemId: d.itemId, count: d.count, x, y, ttl: DROP_TTL_S, ownerId })
     room.events.push({ type: 'drop', dropId: id, itemId: d.itemId, x, y })
   })
 }
