@@ -52,10 +52,10 @@ function touchRows(): Hint[][] {
       { keys: '点战场', label: '点怪锁定普攻，点地走过去' },
     ],
     [
-      { keys: '数字圈', label: '技能' },
+      { keys: '数字圈', label: '技能（没锁目标时自动锁最近的）' },
       { keys: '攻', label: '打最近的怪' },
       { keys: '药', label: '金创药' },
-      { keys: '拾', label: '拾取' },
+      { keys: '拾', label: '拾取（自己打的会自动进包）' },
       { keys: '左上一排', label: '人物 / 背包 / 技能 / 商店 / 设置' },
     ],
     [
@@ -76,10 +76,10 @@ export function hintRows(touch = false): Hint[][] {
       { keys: '右键点怪', label: '普攻（锁定必中，会自动走进射程）' },
     ],
     [
-      { keys: slotRange(), label: '技能' },
+      { keys: slotRange(), label: '技能（没锁目标时自动锁最近的）' },
       { keys: keyLabel(KEY.stop), label: '停手' },
       { keys: keyLabel(KEY.useMedicine), label: '金创药' },
-      { keys: keyLabel(KEY.pickup), label: '拾取' },
+      { keys: keyLabel(KEY.pickup), label: '拾取（自己打的会自动进包）' },
       { keys: keyLabel(KEY.shop), label: '和面前的 NPC 打交道（货郎摊 / 悬赏木牌）' },
       { keys: keyLabel(KEY.menu), label: '菜单' },
       { keys: keyLabel(KEY.bag), label: '背包' },

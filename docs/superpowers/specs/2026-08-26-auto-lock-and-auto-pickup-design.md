@@ -1,7 +1,7 @@
 # 自动锁定 + 自动拾取 —— 少按两个键
 
 日期：2026-08-26
-状态：设计已确认，待实现
+状态：已实现（见 §6）
 前置阅读：`shared/sim.ts`（cast 的四道闸）、`server/net.ts:23`（handlePickup）
 
 ---
@@ -34,7 +34,7 @@
 |---|---|
 | 这一招不需要锁定（`self_aoe` / `ground_aoe` / `ally_*` / `dispel` / `*_field` / `line_aoe`） | 原样，不受本轮影响 |
 | 已锁着有效目标，且在**这一招的射程**内 | 原样发 `cast` |
-| 已锁着有效目标，但超出这一招的射程 | 提示「目标太远」，**不发命令、不扣 CD**（见 §1.4） |
+| 已锁着有效目标，但超出这一招的射程 | 提示「打不到那么远」，**不发命令、不扣 CD**（见 §1.4） |
 | 没有有效目标，射程内有活怪 | 自动锁最近那只，发 `cast` 时**带上它** |
 | 没有有效目标，射程内没有活怪 | 提示「附近没有目标」，不发命令、不扣 CD |
 
@@ -57,10 +57,11 @@ lockRangeOf(spec: AttackSpec): number | null
 ```
 
 ```ts
-/** 候选里离 (x, y) 最近、且在 range 内的那个的 id；没有就 null */
+/** 候选里离 (ax, ay) 最近、且在 range 内的那个的 id；没有就 null */
 nearestLockable(
-  cands: { id: string; x: number; y: number; dead: boolean; r: number }[],
-  x: number, y: number, range: number,
+  cands: readonly Lockable[],          // { id, x, y, dead, r }
+  ax: number, ay: number, ar: number,  // 施法者的圆心与半径
+  range: number,
 ): string | null
 ```
 
@@ -120,7 +121,7 @@ if (lockR !== null) {
 
 **(b) 锁着射程外的目标按技能，CD 照扣、伤害为零。** `sim` 那道闸只问
 "有没有目标"，不问"够不着吗"；够不着由结算端 `applyTargeted` 的 `inRange`
-静默丢弃，而 CD 在那之前就扣了。§1.1 表格第三行（「目标太远」）把它挡在客户端。
+静默丢弃，而 CD 在那之前就扣了。§1.1 表格第三行（「打不到那么远」）把它挡在客户端。
 
 **为什么 (b) 只挡在客户端、不进 sim。** `StepCtx.targetPos` 是**调用方在
 调 `stepPlayer` 之前**按 `p.targetId` 解析好的一个坐标，而自动锁定会在这一步
@@ -154,7 +155,7 @@ if (lockR !== null) {
 
 ### 2.2 位置：服务端 loop，不是客户端定时器
 
-`server/loop.ts` 每 tick（10 Hz）扫一遍 `room.drops`：有主的掉落找候选人里
+`server/loop.ts` 每 tick（TICK_RATE = 20 Hz）扫一遍 `room.drops`：有主的掉落找候选人里
 **范围内最近的活人**（并列时取 id 字典序小的，保证与重放/多实例一致），
 交给 §2.3 的 `grabDrop`。规模是 ≤60 件掉落 × 个位数玩家，每 tick 一次，可忽略。
 
@@ -182,7 +183,7 @@ grabDrop(room, p, d): 'ok' | 'full' | 'far'
 | 手动 C（`handlePickup`） | 推 notice「背包已满」（今天的行为） | 客户端**本地已经**播过音效，不推事件 |
 | 自动（loop） | **一声不响**，掉落留在地上 | 推 `pickup` 事件，客户端据此播音效 |
 
-自动路径背包满时故意不提示：它每 tick 都会重试，提示就是每秒 10 条刷屏。
+自动路径背包满时故意不提示：它每 tick 都会重试，提示就是每秒 20 条刷屏。
 掉落还在脚下、图标还在闪，玩家按一下 C 就会看到「背包已满」—— 原因没有丢，
 只是移到了主动查询的那一次。
 
@@ -259,3 +260,27 @@ grabDrop(room, p, d): 'ok' | 'full' | 'far'
 | `server/combatResolve.ts` | 生成掉落时写入 `ownerId` |
 | `server/net.ts` | 抽出 `grabDrop`，`handlePickup` 改为调用它 |
 | `server/loop.ts` | 每 tick 的自动拾取扫描 |
+
+---
+
+## 6. 实现记录（2026-08-26）
+
+按设计实现完毕，与 spec 的三处偏离：
+
+1. `nearestLockable` 多收一个施法者半径 `ar`（见 §1.2 的签名）。射程判定要走
+   `inRange`，而那个函数两侧的半径都要给，写死 `PLAYER_R` 会让这个纯函数
+   偷偷依赖「调用者一定是玩家」。
+2. 提示文案定为「打不到那么远」与「附近没有目标」。
+3. 客户端已锁目标的射程判定按「锁的是不是切磋对手」取半径（`PLAYER_R` / `MOB_R`，
+   差 2px）—— 边界上与结算端用同一把尺子，这是 §1.2 那条要求的延伸。
+
+顺带改到的两处**非产品代码**：
+
+- `scripts/shot.mjs --loot` 截图前抹掉 `ownerId`。不抹的话下一 tick 就被自动
+  收干净，截到的是一块空地。
+- `scripts/smoke-loot.mjs` 重排：击杀时人留在中心村（验「拥有者在范围外不自动捡」），
+  再走到掉落堆里（验自动拾取整堆 + pickup 事件），手动那几条改用无主 / 别人的掉落
+  （那正是 `C` 键剩下的唯一用途）。
+
+`keyHints` 与 README 的操作说明同步更新 —— 说明与实际对不上是这个文件当初
+存在的理由。
