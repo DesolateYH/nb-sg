@@ -18,7 +18,7 @@ import {
   applyMobStatusTick, applyPlayerStatusTick,
   regenAll, resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles, tickDuels,
 } from './combatResolve'
-import { grabDrop } from './net'
+import { grabDrop, markVisitedStations } from './net'
 
 /**
  * 取本子步该用的输入。队列空了**不再沿用上一条**——
@@ -340,6 +340,7 @@ export function buildSelf(room: Room, clientId: string): SelfNet {
     inventory: me.inventory,
     equipped: me.equipped,
     bounty: me.bounty,
+    visited: me.visited,
     stats: me.stats,
     // 没组队时发空数组而不是 [自己]，见 SelfNet.party 的说明
     party: room.inParty(clientId) ? room.partyOf(clientId) : [],
@@ -376,6 +377,7 @@ export function runTick(room: Room): void {
   // stepRegens 没了：再生变成了 PlayerState.statuses 里的一条，
   // 它的跳由 stepPlayer 吐出 statusTick、applyInputs 里结算
   tickDuels(room)
+  markVisitedStations(room)
   regenAll(room)
   expireDrops(room)
   // 在快照之前：这一 tick 捡走的东西不该再出现在这一帧的地面上

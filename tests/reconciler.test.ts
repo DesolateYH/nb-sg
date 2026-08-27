@@ -15,7 +15,7 @@ const MAP = BAJUN_EAST
 function mkPlayer(): PlayerState {
   const c = CLASSES.jianshi
   return {
-    id: 'p1', nickname: '甲', cls: 'jianshi',
+    id: 'p1', nickname: '甲', cls: 'jianshi', visited: ['cun'],
     x: CENTER_X, y: CENTER_Y, vx: 0, vy: 0, facing: 0,
     hp: maxHpFor('jianshi', 1), maxHp: maxHpFor('jianshi', 1), level: 1, exp: 0, wuzhu: 0,
     inventory: [],
@@ -53,7 +53,7 @@ function toNet(p: PlayerState): PlayerNet {
 
 function toSelf(p: PlayerState, over: Partial<SelfNet> = {}): SelfNet {
   return {
-    exp: p.exp, expNext: 100, wuzhu: p.wuzhu,
+    exp: p.exp, expNext: 100, wuzhu: p.wuzhu, visited: p.visited,
     attackCd: p.attackCd, skillCds: [...p.skillCds], castRemain: p.castRemain,
     inventory: p.inventory,
     equipped: { ...p.equipped },

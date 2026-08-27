@@ -8,6 +8,9 @@ import {
 } from '../../shared/equip'
 import { sumAttrs } from '../../shared/attrs'
 import { BOUNTIES, bountyDone, bountyOf, type BountyState } from '../../shared/bounty'
+import {
+  WAYSTATIONS, distFromVillage, type Waystation,
+} from '../../shared/waystation'
 import { MOBS } from '../../shared/mobs'
 import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL } from '../../shared/party'
 import { rankPlayers, type Stats } from '../../shared/stats'
@@ -20,7 +23,7 @@ import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
 
-export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'bounty' | 'party' | 'sys'
+export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'bounty' | 'travel' | 'party' | 'sys'
 
 /** 菜单要显示的一切。全部取自已有状态，**没有一个字段是为菜单新加进协议的** */
 export interface MenuView {
@@ -39,6 +42,10 @@ export interface MenuView {
   bounty: BountyState | null
   /** 站在悬赏木牌前了吗。和 nearMerchant 同一个用法：只决定显示什么 */
   nearBoard: boolean
+  /** 脚下这座驿站，没站在任何一座前是 null。同样只决定显示什么 */
+  atStation: Waystation | null
+  /** 踏勘过的驿站 id。没踏勘过的那几行置灰 */
+  visited: string[]
   /** 自己的 id。组队页要把「我」从名单里区分出来 */
   myId: string
   /** 队友 id（含自己）。空数组 = 没组队 */
@@ -61,7 +68,7 @@ export interface MenuView {
   nearMerchant: boolean
 }
 
-const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop', 'bounty', 'party', 'sys']
+const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop', 'bounty', 'travel', 'party', 'sys']
 
 /** 属性字段名 → 中文。装备加成那一行要用 */
 const ATTR_NAME: Record<string, string> = {
@@ -198,6 +205,11 @@ export class Menu {
         this.send({ t: 'bountyClaim' })
         return
       }
+      const go = el.closest<HTMLButtonElement>('[data-travel]')
+      if (go && !go.disabled) {
+        this.send({ t: 'travel', to: go.dataset.travel as never })
+        return
+      }
       const inv = el.closest<HTMLButtonElement>('[data-invite]')
       if (inv && !inv.disabled) {
         this.send({ t: 'partyInvite', id: inv.dataset.invite as string })
@@ -331,6 +343,7 @@ export class Menu {
       : this.tab === 'bag' ? this.renderBag(v)
         : this.tab === 'shop' ? this.renderShop(v)
           : this.tab === 'bounty' ? this.renderBounty(v)
+            : this.tab === 'travel' ? this.renderTravel(v)
             : this.tab === 'party' ? this.renderParty(v)
               : this.tab === 'sys' ? this.renderSys()
                 : this.renderSkill(v)
@@ -417,6 +430,49 @@ export class Menu {
           + `打不死人，结束后双方回到开打时的血</span></div>`)
       + `<h3 style="margin-top:14px">房间里的人（按等级、同级按击杀排）</h3>${list}`
       + `<div class="note">队伍不进存档：成员是连接级的 id，断线重连后要重新组。</div>`
+  }
+
+  /**
+   * 驿站页。九座一次列全，按离中心村由近到远排 —— 读下来就是「由内往外」。
+   *
+   * **没踏勘过的也列出来，只是点不动**，而且写清楚它在哪个方位。
+   * 藏起来的话玩家不知道世界上还有这几座；列出来它就同时是一张待办清单。
+   * 这和悬赏页「手上有一张就不列全表」的取舍相反，因为两者的失败代价不同：
+   * 点一张接不了的悬赏是白跑一趟，而看见一座没去过的驿站是一条线索。
+   */
+  private renderTravel(v: MenuView): string {
+    const head = `<h3>驿站</h3>`
+    if (!v.atStation) {
+      return head
+        + `<div class="note">要站在驿站碑前才能发车。碑上挑着一面黄幡，`
+        + `中心村东边就有一座，两条地带边界上各有四座。</div>`
+        + this.stationRows(v)
+    }
+    return head
+      + `<p class="sub">脚下：${esc(v.atStation.name)}</p>`
+      + this.stationRows(v)
+      + `<div class="note">走到碑跟前就算踏勘过，此后可从任一驿站直达。`
+      + `车费按目的地所在的地带定档：溪谷 30、古迹 60 五铢。</div>`
+  }
+
+  private stationRows(v: MenuView): string {
+    return [...WAYSTATIONS]
+      .sort((a, b) => distFromVillage(a) - distFromVillage(b))
+      .map((w) => {
+        const here = v.atStation?.id === w.id
+        const known = v.visited.includes(w.id)
+        const afford = v.wuzhu >= w.fee
+        const ok = !!v.atStation && !here && known && afford
+        const why = here ? '你在这儿'
+          : !known ? '还没到过'
+            : !afford ? `五铢不够（要 ${w.fee}）`
+              : w.fee > 0 ? `车费 ${w.fee} 五铢` : '免费'
+        return `<div class="row wide"><span class="k">${esc(w.name)}</span>`
+          + `<span class="v">${Math.round(distFromVillage(w))}</span>`
+          + `<span class="d${known ? '' : ' off'}">${why}`
+          + `<button type="button" class="mini" data-travel="${w.id}"`
+          + `${ok ? '' : ' disabled'}>发车</button></span></div>`
+      }).join('')
   }
 
   /**

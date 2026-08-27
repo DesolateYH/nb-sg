@@ -15,7 +15,7 @@ function mkPlayer(cls: ClassId = 'jianshi', over: Partial<PlayerState> = {}): Pl
   return {
     id: 'p1', nickname: '甲', cls,
     x: CENTER_X, y: CENTER_Y, vx: 0, vy: 0, facing: 0,
-    hp: maxHpFor(cls, 1), maxHp: maxHpFor(cls, 1), level: 1, exp: 0, wuzhu: 0,
+    hp: maxHpFor(cls, 1), maxHp: maxHpFor(cls, 1), level: 1, exp: 0, wuzhu: 0, visited: ['cun'],
     inventory: [],
   equipped: emptyEquipped(),
   bounty: null,

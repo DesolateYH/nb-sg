@@ -9,6 +9,7 @@ import { ITEMS, itemName } from '../shared/items'
 import { BOARD, BUYBACK, MERCHANT, STOCK, nearNpc } from '../shared/npc'
 import { bountyDone, bountyOf, type BountyId } from '../shared/bounty'
 import { DUEL_MAX_S, DUEL_RANGE } from '../shared/duel'
+import { nearWaystation, waystationOf } from '../shared/waystation'
 import { MOBS } from '../shared/mobs'
 import { grantExp } from './combatResolve'
 import { PART_NAME, equipBonus, equipOf, type EquipPart } from '../shared/equip'
@@ -63,8 +64,23 @@ export function handlePickup(room: Room, playerId: string, dropId: string): void
  * 放出一个朝着几百像素外旧落点的技能。
  */
 function recall(room: Room, p: PlayerState): void {
-  p.x = room.map.spawnX
-  p.y = room.map.spawnY
+  teleport(p, room.map.spawnX, room.map.spawnY)
+  room.events.push({
+    type: 'notice', playerId: p.id, text: '回城符生效 —— 已回到中心村',
+  })
+}
+
+/**
+ * 把人挪到 (x, y)，**连同在途的一切一起清掉**。
+ *
+ * 只改 x/y 的话，下一子步 `advance` 照着旧 path 继续往原地走，人到了那边
+ * 又自己走回来；蓄气不清的话读条走完会在新地方放出一个朝着几百像素外
+ * 旧落点的技能。回城符踩过这个坑，驿站走的是同一条路，所以提成一个函数
+ * ——两处各写一遍迟早会漏掉其中一个字段。
+ */
+function teleport(p: PlayerState, x: number, y: number): void {
+  p.x = x
+  p.y = y
   p.vx = 0
   p.vy = 0
   p.path = []
@@ -73,8 +89,73 @@ function recall(room: Room, p: PlayerState): void {
   p.castRemain = 0
   p.castSlot = -1
   p.castTarget = null
+}
+
+/**
+ * 踏勘：走到驿站碑跟前就永久记下。每 tick 查一遍。
+ *
+ * 放在服务端而不是客户端，理由和自动拾取一样 —— 这是世界规则，
+ * 换个客户端、标签页被降频，同一条规则都得照样成立。
+ */
+export function markVisitedStations(room: Room): void {
+  for (const p of room.players.values()) {
+    if (p.dead) continue
+    const w = nearWaystation(p.x, p.y)
+    if (!w || p.visited.includes(w.id)) continue
+    p.visited.push(w.id)
+    room.markDirty(p.id)
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `踏勘了${w.name} —— 以后可以从任一驿站直达这里`,
+    })
+  }
+}
+
+/**
+ * 发车。四道闸，顺序就是玩家最可能撞上的顺序：
+ * 站在驿站前 → 目的地认得出 → 不是脚下这一座 → 踏勘过 → 钱够。
+ *
+ * **每一道都在服务端判。** 客户端那侧只是把按钮置灰，而按钮从来不是权限
+ * ——和 tradeReady 同一条规矩。
+ */
+export function handleTravel(room: Room, playerId: string, to: string): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return
+  const here = nearWaystation(p.x, p.y)
+  if (!here) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: '要站在驿站碑前才能发车',
+    })
+    return
+  }
+  // 认不出的 id 只可能来自伪造的消息（协议层已经收窄过一遍），一声不响地拒掉
+  const dest = waystationOf(to)
+  if (!dest) return
+  if (dest.id === here.id) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `你就在${dest.name}`,
+    })
+    return
+  }
+  if (!p.visited.includes(dest.id)) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `还没到过${dest.name}，得先自己走一趟`,
+    })
+    return
+  }
+  if (p.wuzhu < dest.fee) {
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `五铢不够 —— 去${dest.name}要 ${dest.fee}，你有 ${p.wuzhu}`,
+    })
+    return
+  }
+  p.wuzhu -= dest.fee
+  teleport(p, dest.x, dest.y)
+  room.markDirty(p.id)
   room.events.push({
-    type: 'notice', playerId: p.id, text: '回城符生效 —— 已回到中心村',
+    type: 'notice', playerId: p.id,
+    text: dest.fee > 0 ? `已到${dest.name}（车费 ${dest.fee} 五铢）` : `已到${dest.name}`,
   })
 }
 
@@ -589,6 +670,9 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         break
       case 'bountyClaim':
         handleBountyClaim(room, playerId)
+        break
+      case 'travel':
+        handleTravel(room, playerId, msg.to)
         break
       case 'partyInvite':
         handlePartyInvite(room, playerId, msg.id)

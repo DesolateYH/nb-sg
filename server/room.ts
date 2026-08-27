@@ -3,6 +3,7 @@ import { emptyEquipped } from '../shared/equip'
 import { BAJUN_EAST, type MapDef } from '../shared/map'
 import { ROOM_CAPACITY } from '../shared/constants'
 import { PARTY_MAX } from '../shared/party'
+import { HOME_STATION } from '../shared/waystation'
 import type { DuelState } from '../shared/duel'
 import { STATUSES } from '../shared/status'
 import { emptyStats } from '../shared/stats'
@@ -57,6 +58,8 @@ export function newPlayer(
     inventory: [],
     equipped: emptyEquipped(),
     bounty: null,
+    // 玩家一出生就站在中心村，那一座不用再「走到」
+    visited: [HOME_STATION],
     stats: emptyStats(),
     combat: 0,
     regenAcc: 0,
@@ -248,6 +251,7 @@ export class Room {
         equipped: p.equipped,
         bounty: p.bounty,
         stats: p.stats,
+        visited: p.visited,
       })
     } catch (err) {
       // 写盘失败不中断游戏，内存状态保留，下个周期重试

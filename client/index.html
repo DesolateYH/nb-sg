@@ -200,6 +200,9 @@
       #menu-body .row .d .mini:disabled { color: #4d5364; cursor: default; }
       #menu-body .row .d .mini:not(:disabled):hover { border-color: #e8c86a; color: #e8c86a; }
       #menu-body .row .k { min-width: 4.5em; }
+      /* 驿站页的名字有五个字（溪谷西北驿），4.5em 的那一列会把它折成两行。
+         只加宽这一页，别动别处已经对齐好的三列 */
+      #menu-body .row.wide .k { width: 6em; min-width: 6em; }
       /* 设置页的滑块与勾选。宽度写死是为了三行的控件左缘对齐 */
       #menu-body .row .d input[type="range"] { width: 150px; vertical-align: middle;
         accent-color: #e8c86a; }
@@ -238,6 +241,7 @@
         <button type="button" data-tab="skill">技能</button>
         <button type="button" data-tab="shop">商店</button>
         <button type="button" data-tab="bounty">悬赏</button>
+        <button type="button" data-tab="travel">驿站</button>
         <button type="button" data-tab="party">组队</button>
         <button type="button" data-tab="sys">设置</button>
         <button type="button" id="menu-close">✕</button>
@@ -250,6 +254,7 @@
       <button type="button" data-open="skill">技能</button>
       <button type="button" data-open="shop">商店<span class="key">E</span></button>
       <button type="button" data-open="bounty">悬赏</button>
+      <button type="button" data-open="travel">驿站</button>
       <button type="button" data-open="party">组队</button>
       <button type="button" data-open="sys">设置</button>
     </div>

@@ -418,6 +418,89 @@ for(const sp of spawns){
 for(const o of list){const c=o.shape==='circle'?{x:o.x,y:o.y}:{x:o.x+o.w/2,y:o.y+o.h/2}
   const r=ringAt(c.x,c.y);if(r!==o.want)bad.push(`${o.tag}@(${o.x},${o.y}) 落在 ${r} 应 ${o.want}`)}
 
+// ═══ 驿站 ═══
+// 图放大到 4800 之后横穿全图要 22 秒，「往外走」变成了一段真正的路程。
+// 驿站是给这段路程配的解法：走近过就解锁，之后在任一驿站前花五铢直达。
+//
+// 位置定在**地带边界外侧一点**（× 1.04），读作「谷口」——界碑立在同一条线上，
+// 一块碑加一座驿站是同一个地标的两半。方位挑的是刷怪点让出来的空档。
+//
+// 四条约束，和刷怪点同一套机器验：格子可通行、从中心村可达、离任何刷怪点
+// 的巡逻圆还有余量（不然驿站会被一窝怪守着）、ringAt 与它自称的地带一致。
+const WAY_CLEAR=PATROL+220
+/** 一个坐标能不能立驿站。四条一起看，任何一条不成立就换个位置 */
+function wayOk(x,y,ring){
+  const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL)
+  if(!walkAt(cx,cy)||!f.seen[cy*GRID+cx])return false
+  if(ringAt(x,y)!==ring)return false
+  for(const sp of spawns)if(Math.hypot(x-sp.x,y-sp.y)<WAY_CLEAR)return false
+  // 离障碍留出 PLAYER_R + 40：驿站碑本身不参与碰撞，但**贴着墙的碑走不到跟前**
+  for(const o of list)if(surfDist(o,x,y)<PLAYER_R+40)return false
+  return true
+}
+/**
+ * 在标称方位附近**搜**一个能立碑的位置，而不是写死一个坐标。
+ * 写死的那一版十个里有九个撞刷怪点或贴着残墙 —— 地形是生成出来的，
+ * 手挑的坐标没有理由正好落在空地上。搜索按「离标称方位越近越好」排序，
+ * 所以出来的位置仍然大致在想要的那个方向上。
+ */
+function findStation(id,name,base,nominalDeg,ring){
+  const cands=[]
+  for(let dd=0;dd<=44;dd++)for(const sgn of dd===0?[1]:[1,-1]){
+    const a=(nominalDeg+sgn*dd)*D
+    for(let k=1.02;k<=1.30001;k+=0.01){
+      const x=Math.round(CX+Math.cos(a)*ringR(base,a)*k)
+      const y=Math.round(CY+Math.sin(a)*ringR(base,a)*k)
+      if(wayOk(x,y,ring))cands.push({id,name,x,y,ring,dd,k})
+    }
+    if(cands.length)break   // 同一个偏角上取最靠内的那一档
+  }
+  if(!cands.length){bad.push(`驿站 ${id} 在 ${nominalDeg}° 附近 44° 内找不到能立碑的位置`);return null}
+  cands.sort((p,q)=>p.k-q.k)
+  return cands[0]
+}
+const stations=[]
+{
+  // 中心村驿：出生点周围找一个空位。它就该在村里，不走极坐标那一套
+  let cun=null
+  for(let r=170;r<=320&&!cun;r+=10)for(let deg=0;deg<360&&!cun;deg+=5){
+    const a=deg*D,x=Math.round(CX+Math.cos(a)*r),y=Math.round(CY+Math.sin(a)*r)
+    if(wayOk(x,y,'bamboo'))cun={id:'cun',name:'中心村驿',x,y,ring:'bamboo'}
+  }
+  if(!cun)bad.push('驿站 cun 在中心村周围找不到位置')
+  else stations.push(cun)
+}
+for(const [id,deg] of [['xigu1',-135],['xigu2',-38],['xigu3',62],['xigu4',158]]){
+  const w=findStation(id,'溪谷',RING_INNER,deg,'creek');if(w)stations.push(w)
+}
+for(const [id,deg] of [['guji1',-145],['guji2',-30],['guji3',80],['guji4',165]]){
+  const w=findStation(id,'古迹',RING_MID,deg,'ruins');if(w)stations.push(w)
+}
+/**
+ * 名字里的方位按**最终坐标**算，不按标称方位算。
+ * 搜索会把碑挪出去几十度，写死「溪谷西驿」而它其实在西北，
+ * 玩家照着名字找路会走错 —— 名字是导航信息，不是标签。
+ */
+const DIRS=['东','东南','南','西南','西','西北','北','东北']
+for(const w of stations){
+  if(w.id==='cun')continue
+  const a=Math.atan2(w.y-CY,w.x-CX)
+  const k=Math.round(((a/D)+360)%360/45)%8
+  w.name=`${w.name}${DIRS[k]}驿`
+}
+{
+  const names=new Set()
+  for(const w of stations){
+    if(names.has(w.name))bad.push(`两座驿站重名：${w.name}`)
+    names.add(w.name)
+  }
+}
+// 驿站两两之间也要拉开：两座挨在一起的驿站等于只有一座
+for(let i=0;i<stations.length;i++)for(let j=i+1;j<stations.length;j++){
+  const d=Math.hypot(stations[i].x-stations[j].x,stations[i].y-stations[j].y)
+  if(d<600)bad.push(`驿站 ${stations[i].id} × ${stations[j].id} 只隔 ${Math.round(d)}`)
+}
+
 console.log(`障碍 ${list.length} 个 / 挡 ${GRID*GRID-f.walk} 格（${((GRID*GRID-f.walk)/(GRID*GRID)*100).toFixed(1)}%）`)
 console.log('内环半径 '+[0,90,180,270].map(d=>Math.round(ringR(RING_INNER,d*D))).join('/')+'  中环 '+[0,90,180,270].map(d=>Math.round(ringR(RING_MID,d*D))).join('/'))
 if(bad.length){console.log(`❌ ${bad.length} 处：`);bad.slice(0,20).forEach(b=>console.log('  -',b));process.exit(1)}
@@ -444,3 +527,5 @@ console.log(`\n// 合计 ${list.length} 个障碍`)
 console.log('\n// ── MOB_SPAWNS ──')
 for(const sp of spawns)console.log(`  { id: '${sp.id}', type: '${sp.type}', x: ${sp.x}, y: ${sp.y}${sp.elite?', elite: true':''} },  // 距中心 ${Math.round(Math.hypot(sp.x-CX,sp.y-CY))}`)
 console.log(`\n// MOB_COUNT = ${spawns.length}`)
+console.log('\n// ── WAYSTATIONS ──')
+for(const w of stations)console.log(`  { id: '${w.id}', name: '${w.name}', x: ${w.x}, y: ${w.y} },  // ${w.ring}，距中心 ${Math.round(Math.hypot(w.x-CX,w.y-CY))}`)

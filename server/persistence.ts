@@ -4,6 +4,7 @@ import { ITEMS } from '../shared/items'
 import { EQUIP_PARTS, emptyEquipped, equipOf, type Equipped } from '../shared/equip'
 import { bountyOf, isBountyId, type BountyState } from '../shared/bounty'
 import { parseStats, type Stats } from '../shared/stats'
+import { HOME_STATION, isWaystationId, type WaystationId } from '../shared/waystation'
 import type { ClassId, InventorySlot, ItemId } from '../shared/types'
 
 export interface SavedProfile {
@@ -17,6 +18,8 @@ export interface SavedProfile {
   equipped: Equipped
   bounty: BountyState | null
   stats: Stats
+  /** 踏勘过的驿站。老存档里没这一列，退化成「只有中心村」 */
+  visited: WaystationId[]
 }
 
 interface Row {
@@ -30,6 +33,7 @@ interface Row {
   equipped: string
   bounty: string
   stats: string
+  visited: string
 }
 
 /** 库里读出来的 JSON 也当外部输入校验：损坏就退化成空背包，不让坏数据进游戏 */
@@ -77,6 +81,25 @@ function parseEquipped(raw: string | undefined): Equipped {
     out[part] = def.id
   }
   return out
+}
+
+/**
+ * 踏勘过的驿站。同样当外部输入校验：认不出的 id 丢掉，去重，
+ * 并且**永远保底含中心村那一座** —— 玩家一出生就站在那儿，
+ * 存档里没有它（老存档、或者被改坏了）不该导致「连家都传不回去」。
+ */
+function parseVisited(raw: string | undefined): WaystationId[] {
+  const out = new Set<WaystationId>([HOME_STATION])
+  if (raw !== undefined) {
+    let v: unknown
+    try {
+      v = JSON.parse(raw)
+    } catch {
+      return [...out]
+    }
+    if (Array.isArray(v)) for (const id of v) if (isWaystationId(id)) out.add(id)
+  }
+  return [...out]
 }
 
 /**
@@ -137,15 +160,18 @@ export class Store {
     if (!cols.some((c) => c.name === 'stats')) {
       this.db.exec(`ALTER TABLE players ADD COLUMN stats TEXT NOT NULL DEFAULT '{}'`)
     }
+    if (!cols.some((c) => c.name === 'visited')) {
+      this.db.exec(`ALTER TABLE players ADD COLUMN visited TEXT NOT NULL DEFAULT '[]'`)
+    }
 
     // 全部走 prepared statement，不拼接 SQL
     this.selectStmt = this.db.prepare(
-      'SELECT nickname, class, level, exp, hp, wuzhu, inventory, equipped, bounty, stats'
+      'SELECT nickname, class, level, exp, hp, wuzhu, inventory, equipped, bounty, stats, visited'
       + ' FROM players WHERE id = ?',
     )
     this.upsertStmt = this.db.prepare(`
-      INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, equipped, bounty, stats, updated_at)
-      VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @equipped, @bounty, @stats, @updatedAt)
+      INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, equipped, bounty, stats, visited, updated_at)
+      VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @equipped, @bounty, @stats, @visited, @updatedAt)
       ON CONFLICT(id) DO UPDATE SET
         nickname = excluded.nickname,
         class = excluded.class,
@@ -158,6 +184,7 @@ export class Store {
         equipped = excluded.equipped,
         bounty = excluded.bounty,
         stats = excluded.stats,
+        visited = excluded.visited,
         updated_at = excluded.updated_at
     `)
   }
@@ -177,6 +204,7 @@ export class Store {
       equipped: parseEquipped(row.equipped),
       bounty: parseBounty(row.bounty),
       stats: parseStats(row.stats),
+      visited: parseVisited(row.visited),
     }
   }
 
@@ -197,12 +225,18 @@ export class Store {
       equipped: JSON.stringify(p.equipped),
       bounty: JSON.stringify(p.bounty),
       stats: JSON.stringify(p.stats),
+      visited: JSON.stringify(p.visited),
       updatedAt: Date.now(),
     })
   }
 
   close(): void {
     this.db.close()
+  }
+
+  /** 仅供测试构造损坏数据 */
+  rawSetVisitedForTest(token: string, raw: string): void {
+    this.db.prepare('UPDATE players SET visited = ? WHERE id = ?').run(raw, token)
   }
 
   /** 仅供测试构造损坏数据 */
