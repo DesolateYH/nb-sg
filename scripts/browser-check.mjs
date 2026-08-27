@@ -12,6 +12,22 @@ const CHROME = findChromium()
 const PORT = 9333
 const profile = mkdtempSync(join(tmpdir(), 'nbsg-chrome-'))
 
+// **先构建。** 服务器托管的是 dist/，改了 client/ 不 build 的话这个诊断验的是
+// 上一版产物。shot.mjs 与 perf.mjs 都有这道闸，这里一直没有 —— 而它正好在
+// 「音名从 SFX 表现算」那一改之后咬了一口：node 侧读到 14 个音、页面里只有 10 个，
+// 报出来是一句莫名的 `Ln[e] is not iterable`。
+if (process.argv.includes('--build=off')) console.log('跳过构建')
+else {
+  const { spawnSync } = await import('node:child_process')
+  const t0 = Date.now()
+  const r = spawnSync('npm', ['run', 'build'], { encoding: 'utf8' })
+  if (r.status !== 0) {
+    console.error('构建失败：\n' + (r.stdout || '') + (r.stderr || ''))
+    process.exit(1)
+  }
+  console.log(`已重新构建（${Date.now() - t0}ms）`)
+}
+
 const h = await startServer(3210, ':memory:')
 console.log(`服务器 :${h.port}`)
 
@@ -129,17 +145,28 @@ console.log('canvas 尺寸:', await evaluate('(()=>{const c=document.querySelect
 console.log('房间内玩家数:', h.room.players.size)
 
 console.log('--- 音效 ---')
-console.log(await evaluate(`
-  (async () => {
-    const s = window.__sfx;
-    if (!s) return '未挂载 window.__sfx';
-    s.resume();
-    // resume() 是异步的，同步读 state() 拿到的还是 suspended
-    await new Promise((r) => setTimeout(r, 400));
-    for (const id of ['hit','hurt','cast','die','levelup','pickup','coin','ui','deny','zone']) s.play(id);
-    return 'AudioContext=' + s.state() + '  音量=' + s.getVolume() + '  十个音全部 play() 未抛异常';
-  })()
-`))
+// **音名从 SFX 表现算，不手抄一份清单。** 原来这里写死了十个 id，
+// 而表里后来加到十四个 —— 新加的四个（采集 / 打造 / 发车 / 重击）
+// 一次都没被这个诊断放过，而它存在的全部意义就是「每个音都放得出来」。
+{
+  const { SFX, SFX_THROTTLE_MS } = await import('../client/audio/sfx.ts')
+  const ids = Object.keys(SFX)
+  console.log(await evaluate(`
+    (async () => {
+      const s = window.__sfx;
+      if (!s) return '未挂载 window.__sfx';
+      s.resume();
+      // resume() 是异步的，同步读 state() 拿到的还是 suspended
+      await new Promise((r) => setTimeout(r, 400));
+      const ids = ${JSON.stringify(ids)};
+      // 同名音有 ${SFX_THROTTLE_MS}ms 节流，逐个之间要等一等，
+      // 不然后面几个会被自己的节流吃掉、验不到
+      for (const id of ids) { s.play(id); await new Promise((r) => setTimeout(r, ${SFX_THROTTLE_MS + 10})); }
+      return 'AudioContext=' + s.state() + '  音量=' + s.getVolume()
+        + '  ' + ids.length + ' 个音全部 play() 未抛异常';
+    })()
+  `))
+}
 
 console.log('--- 控制台 ---')
 if (logs.length === 0) console.log('（无输出）')
