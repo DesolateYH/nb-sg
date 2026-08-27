@@ -381,6 +381,26 @@ HUD 会被推出可视区，理由记在 `client/ui/settings.ts` 顶部。
 用当前路径当基准会跳过 waypoint 并发散，这是这次转向里最容易踩的一个坑。
 无丢包时纠偏距离恒为 0，由 `tests/reconciler.test.ts` 连续跑 200 步断言。
 
+插值缓冲的时间戳来自**快照里的 `tick`**，不是到达时刻。tick 是均匀的
+（差 1 就是 `TICK_DT`），而到达时刻不是：主线程一卡或链路一堵，积压的几条
+快照会在同一个宏任务里连续派发，用到达时刻打戳等于把几帧的运动压进一两毫秒，
+插值速度爆掉 —— 那就是玩家看到的瞬移。采样时钟由 `client/net/ServerClock.ts`
+换到同一条轴上（offset 取最近 2 秒窗口内的最大值 = 延迟最低的那个样本）。
+
+`StepCtx` 里唯一两端不同的字段是 **`rangeSlack`**：服务端填 `RANGE_SLACK`，
+客户端填 0。两端跑同一个开火闸，但服务端喂实时怪位置、客户端喂插值出来的
+（旧一个 `INTERP_DELAY_MS`），怪在动时结论会不同 —— 客户端挥了手、出了声，
+服务端却不结算，玩家看到的是"攻击怪，怪不掉血"。让服务端宽一档，
+"客户端认为够得着"就蕴含"服务端也够得着"。**它只进开火闸，不进追击的
+`reach`** —— `reach` 影响位置，两端不一致会拿一个持续的小幅纠偏换掉它。
+
+WS 开 `permessage-deflate` 且**不关上下文接管**。快照是高度重复的 JSON，
+跨消息共用字典之后实测 15 倍：每客户端 90 → 6 KB/s。这一条把"短 id、
+delta 编码、视野裁剪"那一整类字节优化都变成了不必要 —— 它们省的正是
+压缩已经免费拿走的那部分。事件是**一 tick 一条** `{t:'events', evs}`，
+`Room.broadcast` 只序列化一次；原来一条事件一条消息，序列化次数是
+「事件数 × 人数」。
+
 渲染是伪 2.5D：`screen.y = world.y × 0.6 − height`，只有 `client/render/project.ts`
 一处知道这个系数，模拟层完全不认识它，世界坐标永远是方的。
 
@@ -433,6 +453,38 @@ npx tsx scripts/smoke-equip.mjs      # 装备：买 → 穿 → 派生属性变�
 npx tsx scripts/smoke-party.mjs      # 组队：邀请 → 接受 → 一起吃经验 → 退队 / 断线
 npx tsx scripts/smoke-duel.mjs       # 切磋：邀战 → 应战 → 打不死 → 血还原
 ```
+
+### 压测：`scripts/perf.mjs`
+
+联机性能不能靠"感觉快了"验收。这个脚本起 7 个机器人 WS 客户端（真连接、
+60Hz 子步、每 50ms 打包发，行为是锁最近的活怪 —— 服务端会自己寻路追过去，
+一条命令同时压到 A*、射程判定、伤害结算与事件广播）加 1 个无头 Chromium
+当真人，量七项：服务端 tick 频率、快照送达频率、进程 CPU、
+每客户端**线路**入站量与压缩率、快照到达间隔分位数、浏览器帧时间分位数、
+主线程长任务。**产品代码里一个埋点都没有**，七项全部外部可观测。
+
+```bash
+npx tsx scripts/perf.mjs                                  # 本机 8 人，20 秒
+npx tsx scripts/perf.mjs --bots 15 --sec 30               # 压到 16 人
+npx tsx scripts/perf.mjs --no-browser                     # 只量服务端，快得多
+npx tsx scripts/perf.mjs --remote http://example.com/sg/   # 直接压线上那台
+npx tsx scripts/perf.mjs --profile                        # 采一份 CPU profile
+```
+
+退出码有意义，所以它同时是一道回归门。三个坑写在脚本注释里，都踩过：
+
+- **字节数要问 TCP socket**（`_socket.bytesRead`），不能数 `message` 回调收到的
+  payload —— 那是解压后的，而线上排队的是压缩后的字节。两个数差 15 倍。
+- **无头下默认要用真 GPU**（`--use-angle=metal`）。SwiftShader 软件光栅化时
+  CPU profile 里 96% 是 `gl.bufferData`，量到的是驱动成本，帧时间读数比
+  真机差一个数量级，任何 JS 层面的优化在上面都看不出来。
+- **`--disable-gpu-vsync` 不能省**，不然 rAF 间隔被量化成 16.67ms 的整数倍，
+  分辨率比要看的改善幅度还粗。
+
+那台线上机器的公网上行实测只有 **~78 KB/s**（0.6 Mbps）。8 人时每客户端
+7.4 KB/s，占用约 76%；15 人时每客户端 8.2 KB/s，**上行会先于 CPU 撑爆**
+（那台机器两核，容器 CPU 全程 5%）。所以那台的实际人数上限是 9~10，
+不是 `ROOM_CAPACITY` 写的 20 —— 要再上去得先换带宽，不是先优化代码。
 
 `smoke-status.mjs` 的关键手法是**打一下就停手**：之后血还在掉，就只能是状态在扣，
 不可能是后续攻击。它还断言状态确实进了快照（读 `snap.mobs[].statuses`
