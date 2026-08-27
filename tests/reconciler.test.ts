@@ -33,6 +33,7 @@ function mkPlayer(): PlayerState {
 const CTX: StepCtx = {
   dt: SIM_DT, map: MAP, speed: CLASSES.jianshi.speed,
   attackCd: attackCdFor('jianshi', 1), attackRange: attackRangeOf('jianshi'),
+  rangeSlack: 0,
   targetPos: null,
 }
 

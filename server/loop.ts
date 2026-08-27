@@ -1,7 +1,7 @@
 import { CLASSES, attackCdFor, attackRangeOf } from '../shared/classes'
 import {
-  MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, MOB_R, PICKUP_RANGE, SIM_DT, SUBSTEPS_PER_TICK,
-  TICK_DT, TICK_RATE, expToNext,
+  MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, MOB_R, PICKUP_RANGE, RANGE_SLACK, SIM_DT,
+  SUBSTEPS_PER_TICK, TICK_DT, TICK_RATE, expToNext,
 } from '../shared/constants'
 import { stepMob, stepPlayer, type StepCtx } from '../shared/sim'
 import type {
@@ -75,6 +75,10 @@ function applyInputs(room: Room): void {
       attackCd: attackCdFor(p.cls, p.level, equipBonus(p.equipped)),
       // skillCd 与 castTime 不在 ctx 里了：按槽位从 CLASSES 现算
       attackRange: attackRangeOf(p.cls),
+      // **服务端这一侧才有容差**，客户端填 0（见 client/net/Reconciler.ts）。
+      // 客户端判射程用的是插值出来的怪位置，比这边旧一个 INTERP_DELAY_MS，
+      // 不宽这一档就会出现「挥了一下、怪不掉血」。见 constants.ts 的 RANGE_SLACK
+      rangeSlack: RANGE_SLACK,
       targetPos: null,
     }
     for (let i = 0; i < SUBSTEPS_PER_TICK; i++) {
