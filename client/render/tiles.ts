@@ -23,13 +23,20 @@ export interface BakeTile {
 }
 
 /**
- * 一块贴图的边长上限。
+ * 一块贴图的边长。
  *
- * 取 2048 而不是 4096：4096 是**大多数**移动 GPU 的上限，2048 是几乎所有
- * WebGL 实现都保得住的那一档。多切几块的代价是每帧多两三次贴图绘制，
- * 而赌 4096 的代价是某些机器上整张地面不显示 —— 两边不对等。
+ * **上限**由 GPU 定：4096 是大多数移动 GPU 的极限，2048 是几乎所有 WebGL
+ * 实现都保得住的那一档。赌 4096 的代价是某些机器上整张地面不显示。
+ *
+ * 但实际取的是 **800**，比上限小得多，理由是**流式加载的粒度**：
+ * 贴图按需烤、走远了销毁（见 GameScene.streamGroundTiles），而块越大
+ * 「常驻多少」就越粗 —— 2048 那一档下 4800×2880 只切出 6 块，站在图中心
+ * 六块全在视野外扩的范围里，等于没有流式。800 切出 24 块，任何一刻常驻
+ * 八九块（约 18 MB），且**与地图大小无关**：地图再翻一倍还是这几块。
+ *
+ * 代价是每帧多十几次贴图绘制。相对原来那上万条 Graphics 指令仍然可以忽略。
  */
-export const MAX_BAKE_TILE = 2048
+export const MAX_BAKE_TILE = 800
 
 /** 一个轴上的切分点：尽量均匀，长度全是整数，加起来正好是 total */
 function splitAxis(total: number, max: number): { at: number; len: number }[] {
@@ -60,3 +67,26 @@ export function tileGrid(w: number, h: number, max: number): BakeTile[] {
   }
   return tiles
 }
+
+/**
+ * 一块地图贴图**该不该现在存在**：它与「摄像机视野往外扩 margin」相交吗。
+ *
+ * 纯函数，所以「走到哪几块会在」能直接单测。view 是**投影空间**的矩形
+ * （摄像机的 worldView），tile 的坐标也是投影空间 —— 两者同一套坐标。
+ */
+export function tileWanted(
+  t: BakeTile, view: { x: number; y: number; right: number; bottom: number },
+  margin: number,
+): boolean {
+  return t.x < view.right + margin && t.x + t.w > view.x - margin
+    && t.y < view.bottom + margin && t.y + t.h > view.y - margin
+}
+
+/**
+ * 视野外扩多少才烤。
+ *
+ * 400 的位置：块是 800 宽，走 400 px 需要 1.8 秒（剑侍 220 px/s），
+ * 而补一块只要一帧 —— 一屏的余量（900）反而会把常驻块数顶到十六七块，
+ * 那就白流式了。留 400 既来得及补，又把常驻压在八九块。
+ */
+export const TILE_MARGIN = 400

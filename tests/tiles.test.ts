@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { MAX_BAKE_TILE, tileGrid } from '../client/render/tiles'
+import { MAX_BAKE_TILE, TILE_MARGIN, tileGrid, tileWanted } from '../client/render/tiles'
 import { MAP_H, MAP_W } from '../shared/constants'
 import { Y_SCALE } from '../client/render/project'
 
@@ -68,5 +68,40 @@ describe('当前这张图的烤制块数', () => {
       expect(t.w).toBeLessThanOrEqual(MAX_BAKE_TILE)
       expect(t.h).toBeLessThanOrEqual(MAX_BAKE_TILE)
     }
+  })
+})
+
+describe('tileWanted', () => {
+  const t = { x: 100, y: 100, w: 200, h: 200 }
+  const view = (x: number, y: number) => ({ x, y, right: x + 400, bottom: y + 300 })
+
+  it('压在视野里的要', () => {
+    expect(tileWanted(t, view(150, 150), 0)).toBe(true)
+  })
+
+  it('离得远的不要', () => {
+    expect(tileWanted(t, view(5000, 5000), 0)).toBe(false)
+  })
+
+  it('刚好挨着算相交 —— 边上那一块不能等它露出来才烤', () => {
+    // 视野右缘正好落在 tile 左缘上：margin 0 时不算（严格相交），
+    // 给一点 margin 就该算
+    expect(tileWanted(t, view(-300, 100), 0)).toBe(false)
+    expect(tileWanted(t, view(-300, 100), 10)).toBe(true)
+  })
+
+  it('外扩之后覆盖面更大，不会更小', () => {
+    for (let x = -2000; x < 2000; x += 137) {
+      for (const m of [0, 200, 900]) {
+        if (tileWanted(t, view(x, 0), 0)) expect(tileWanted(t, view(x, 0), m)).toBe(true)
+      }
+    }
+  })
+
+  it('外扩一屏时，走满一屏之内的块都已经在了', () => {
+    // 视野 400×300，往右走 400 之后要用到的块，此刻就该已经被判为要
+    const far = { x: 500, y: 100, w: 200, h: 200 }
+    expect(tileWanted(far, view(0, 100), 0)).toBe(false)
+    expect(tileWanted(far, view(0, 100), TILE_MARGIN)).toBe(true)
   })
 })
