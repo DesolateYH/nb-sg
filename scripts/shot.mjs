@@ -92,6 +92,10 @@ const OPT = {
   // 落点标记这类「有寿命的贴地 UI」不点是截不到的，而 --attack 会把怪打死、
   // 选中环随之消失，所以另开一个开关。配 --freeze 用。
   moveto: arg('moveto', null),
+  // 七种弹丸各摆一发在脚边，横着排开。**弹丸在真实战斗里几乎截不到**：
+  // 飞 264 px 只要半秒多，而怪拉到身边之后飞行只剩几十毫秒。
+  // 这个开关直接往 room.projectiles 里塞，速度给 0（原地停住），配 --freeze 用
+  projs: !!arg('projs', false),
   // 在页面里求一个表达式并打印结果。美术类改动经常要先确认「这条路真的走到了」
   // ——比如后处理装上了没、渲染器是 WebGL 还是 Canvas。截图看不出这些，
   // 靠猜就会把「没生效」误判成「效果太淡」，然后一路调大参数。
@@ -375,6 +379,22 @@ if (OPT.notices > 0) {
   console.log(`发了 ${OPT.notices} 条提示`)
   // 提示有寿命，不冻帧的话截图时早过期了
   if (OPT.freeze !== null && !OPT.skill && !OPT.attack) await freeze()
+}
+
+// 弹丸陈列：七种各一发，横着排开，速度 0 停在原地。
+// 拖尾要靠位移才画得出来，所以这一排只验**弹丸本体**的画法
+if (OPT.projs) {
+  const { PROJ_KINDS } = await import('../shared/proj.ts')
+  PROJ_KINDS.forEach((kind, i) => {
+    const id = h.room.nextProjId()
+    h.room.projectiles.set(id, {
+      id, kind, ownerId: p.id, targetId: null,
+      x: p.x - (PROJ_KINDS.length - 1) * 30 + i * 60, y: p.y - 40,
+      vx: 60, vy: 0, radius: 10, damage: 0, applies: [],
+      traveled: 0, maxRange: 99999,
+    })
+  })
+  console.log(`摆了 ${PROJ_KINDS.length} 发弹丸：${PROJ_KINDS.join(' ')}`)
 }
 
 // 掉落物：把整张掉落表掉在脚边。rand 恒 0 让每一项 chance 都过，

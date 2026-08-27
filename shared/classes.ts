@@ -131,8 +131,13 @@ export interface ClassConfig {
  *
  * ## 弹道美术复用
  *
- * 新增的弹道招式复用现有 ProjKind：阴阳士全部 chiyanxi、仙术士 shuipu、
- * 唤灵 lingming、游侠 baiyujian。每招一种画法是美术活，留到以后。
+ * 弹道招式**默认复用职业的普攻画法**：阴阳士 chiyanxi、仙术士 shuipu、
+ * 唤灵 lingming、游侠 baiyujian。每招一种画法是美术活。
+ *
+ * 例外是**名字里点明了形态**的那三招 —— 复用会和名字直接冲突：
+ * 寒冰刺（hanbing）不能画成水滴、金蛇狂舞（jinshe）不能画成火球、
+ * 旋风箭（xuanfeng）不能画成普通白羽箭。配色与「是不是物理弹丸」
+ * 在 shared/proj.ts，与 dmgType 的一致性由 tests/projKinds.test.ts 钉住。
  */
 export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
   jianshi: {
@@ -258,7 +263,7 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         official: { level: 20, range: 280 } },
       // 330 是全游戏法系最远的一档
       { name: '金蛇狂舞', level: 25, cd: 6, castTime: 0.6,
-        spec: { kind: 'projectile', proj: 'chiyanxi', speed: 420, radius: 12,
+        spec: { kind: 'projectile', proj: 'jinshe', speed: 420, radius: 12,
           dmgMul: 1.8, dmgType: 'magic', maxRange: 264 },
         official: { level: 25, range: 330 } },
     ],
@@ -292,7 +297,7 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         official: { level: 10, range: null } },
       // 官方 15 级、260、**「需要较长的蓄气时间」**。这是仙术士唯一要蓄气的招
       { name: '寒冰刺', level: 15, cd: 6, castTime: 0.6,
-        spec: { kind: 'projectile', proj: 'shuipu', speed: 380, radius: 10,
+        spec: { kind: 'projectile', proj: 'hanbing', speed: 380, radius: 10,
           dmgMul: 1.5, dmgType: 'magic', maxRange: 208 },
         official: { level: 15, range: 260 } },
       // 官方「己方单体，回复力 350」。350 ÷ K = 88
@@ -351,7 +356,7 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         official: { level: 1, range: null } },
       // 官方「追魂风箭，最大叠 10 层」。每跳量官方未公布，取 5，demo 自创
       { name: '旋风箭', level: 5, cd: 7, castTime: 0,
-        spec: { kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9,
+        spec: { kind: 'projectile', proj: 'xuanfeng', speed: 520, radius: 9,
           dmgMul: 1.1, dmgType: 'phys', maxRange: 264,
           applies: [{ id: 'zhuihunfengjian', duration: 12, mag: 5 }] },
         official: { level: 5, range: 330 } },
