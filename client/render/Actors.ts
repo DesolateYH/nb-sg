@@ -870,7 +870,7 @@ function rimLight(
 
 // ---------- 怪物 ----------
 
-export type MobShape = 'snake' | 'monkey' | 'marten'
+export type MobShape = 'snake' | 'monkey' | 'marten' | 'boar'
 
 /**
  * 各怪种的视觉高度（像素）。血条与名字挂在这个高度之上。
@@ -881,6 +881,8 @@ export const MOB_TOP: Record<MobShape, number> = {
   snake: 22,
   monkey: 46,
   marten: 34,
+  // 猪比貂矮一点、但肩峰高：从脚下量到肩峰顶
+  boar: 38,
 }
 
 /** 沿朝向排一串椭圆当身体。返回每一节的屏幕坐标，供后续挂腿、挂花纹 */
@@ -1102,6 +1104,106 @@ function martenBody(
   }
 }
 
+/**
+ * 小红猪：粗矮的桶身 + 高耸的肩峰 + 短腿 + 一对獠牙 + 一条小卷尾。
+ *
+ * 辨识度全押在**肩峰**与**獠牙**上：野猪和别的四足兽的分别，
+ * 一是前身明显比后身高一截（那个驼起来的肩），二是嘴角那两颗朝上的牙。
+ * 少了这两样，它就只是一只胖了的貂。
+ *
+ * 身子用 spine 拼，但 wave 给得很小（0.4）—— 猪不像貂那样游动式地扭，
+ * 它是整块往前拱的。躯干宽度按 k 从后往前**递增**，这就是那个肩峰。
+ */
+function boarBody(
+  g: Phaser.GameObjects.Graphics, d: Dir, sx: number, sy: number,
+  tint: number, m: Motion, t: number, seed = 0,
+): void {
+  const dark = shade(tint, 0.58)
+  const pale = mix(tint, 0xe8d6c0, 0.45)
+  const phase = t * (2 + m.run * 6.5)
+  const segs = spine(d, sx, sy - 13, 4, 7, 0.4 + m.run * 0.9, phase)
+  const head = segs[segs.length - 1]
+  const rear = segs[0]
+
+  actorShadow(g, sx, sy, 21, MOB_TOP.boar, 0.3)
+
+  // 小卷尾：一根往上翘的短线加一个小球
+  {
+    const sway = Math.sin(phase - 0.6) * (1.5 + m.run * 2)
+    g.lineStyle(2, dark, 1)
+    g.lineBetween(
+      rear.x - d.dx * 6, rear.y - d.dy * 6 - 2,
+      rear.x - d.dx * 11 + d.px * sway, rear.y - d.dy * 11 - 8,
+    )
+    g.fillStyle(dark, 1)
+    g.fillCircle(rear.x - d.dx * 11 + d.px * sway, rear.y - d.dy * 11 - 8, 2.2)
+  }
+
+  // 四条短腿。**比貂短一截**（len 6 对 8）：猪腿短是它的比例特征
+  const gait = Math.sin(phase) * m.run
+  for (const [i, side] of [[0, -1], [0, 1], [3, -1], [3, 1]] as const) {
+    const sg = segs[i]
+    const ph = (i === 3 ? 1 : -1) * side * gait
+    beastLeg(g, sg.x + d.px * side * 5.5, sg.y + d.py * side * 5.5 + 3, ph, dark, 6)
+  }
+
+  // 躯干：**宽度从尾到肩递增**，那道递增就是肩峰
+  const br = breathe(t, seed) * 0.8 * (1 - m.run)
+  for (const sg of segs) {
+    const r = 9 + sg.k * 3.4 + br
+    g.fillStyle(sg.k > 0.5 ? tint : dark, 1)
+    g.fillEllipse(sg.x, sg.y - sg.k * 3, r * 2.2, r * 1.9)
+  }
+  // 背脊那一道竖起来的硬鬃。野猪的鬃是立着的，不是趴着的
+  g.lineStyle(1.6, mix(dark, 0x000000, 0.3), 0.85)
+  for (const sg of segs) {
+    const h = 4 + sg.k * 4
+    g.lineBetween(sg.x, sg.y - sg.k * 3 - 7, sg.x + d.px * 1.5, sg.y - sg.k * 3 - 7 - h)
+  }
+  // 腹侧浅色
+  g.fillStyle(pale, 0.35)
+  for (const sg of segs) g.fillEllipse(sg.x, sg.y + 5, 17, 6)
+
+  // 头：短脖子、大方脑袋，**直接接在肩上**（猪几乎没有脖子）
+  const hx = head.x + d.dx * 11
+  const hy = head.y + d.dy * 11 - 3
+  g.fillStyle(tint, 1)
+  g.fillEllipse(hx, hy, 17, 15)
+  // 小三角耳，往后倒
+  g.fillStyle(dark, 1)
+  for (const side of [-1, 1]) {
+    g.fillTriangle(
+      hx + d.px * 4 * side - d.dx * 2, hy - 5,
+      hx + d.px * 6.5 * side - d.dx * 5, hy - 11,
+      hx + d.px * 7.5 * side - d.dx * 1, hy - 4,
+    )
+  }
+  // 猪鼻：一个往前伸的圆盘 + 两个鼻孔。这是「猪」最省事的一笔
+  const nx = hx + d.dx * 10
+  const ny = hy + d.dy * 10 + 2
+  g.fillStyle(pale, 1)
+  g.fillEllipse(nx, ny, 11, 9)
+  g.fillStyle(0x2a1c16, 1)
+  g.fillEllipse(nx - d.px * 2.2, ny, 2, 2.6)
+  g.fillEllipse(nx + d.px * 2.2, ny, 2, 2.6)
+  // 獠牙：嘴角朝上的两颗。**要够明显**，这是第二个辨识点
+  g.fillStyle(0xf2ead6, 1)
+  for (const side of [-1, 1]) {
+    const bx = nx + d.px * 4.5 * side - d.dx * 2
+    g.fillTriangle(bx, ny + 2, bx + d.px * 1.6 * side, ny - 8, bx + d.px * 3.4 * side, ny + 1)
+  }
+  // 眼：小而靠上，压扁做眨眼
+  const eye = blinkOpen(t, seed)
+  for (const side of [-1, 1]) {
+    g.fillStyle(0x1a1a1a, 1)
+    g.fillEllipse(hx + d.px * 4.4 * side - d.dx * 1, hy - 3, 3, 3 * eye + 0.5)
+    if (eye > 0.5) {
+      g.fillStyle(0xffffff, 0.65)
+      g.fillEllipse(hx + d.px * 4.4 * side - d.dx * 1.6, hy - 3.8, 1, 1 * eye)
+    }
+  }
+}
+
 /** 小猕猴：蹲踞的身子 + 浅色脸盘 + 圆耳 + 长卷尾 */
 function monkeyBody(
   g: Phaser.GameObjects.Graphics, d: Dir, sx: number, sy: number,
@@ -1203,10 +1305,11 @@ function monkeyBody(
 /**
  * 画一只怪。(sx, sy) 是脚下那个点的屏幕坐标。
  *
- * 三种怪的形体依据的是名字本身（官方没有可机读的怪物外观说明）：
+ * 四种怪的形体依据的是名字本身（官方没有可机读的怪物外观说明）：
  *   竹叶青 —— 蛇。三角头、竖瞳、分叉的舌、背上的菱纹，贴地不立起来
  *   小猕猴 —— 猴。蹲踞、浅色脸盘、圆耳、长卷尾
  *   红貂   —— 貂。细长身子、四条短腿、尖吻、蓬松大尾
+ *   小红猪 —— 野猪。桶身、高肩峰、短腿、猪鼻、一对朝上的獠牙
  * 「竹叶青是绿的」这一点是名字本身就写着的，有 tests/sim.mob.test.ts 按 RGB 断言。
  *
  * 身子一律用「沿朝向排一串椭圆」（spine）拼，而不是一个矩形：
@@ -1226,5 +1329,6 @@ export function drawMob(
   facingPip(g, p.sx, p.sy, d, 9, tint)
   if (shape === 'snake') snakeBody(g, d, p.sx, p.sy, c, m, p.t)
   else if (shape === 'marten') martenBody(g, d, p.sx, p.sy, c, m, p.t, seed)
+  else if (shape === 'boar') boarBody(g, d, p.sx, p.sy, c, m, p.t, seed)
   else monkeyBody(g, d, p.sx, p.sy, c, m, p.t, seed)
 }

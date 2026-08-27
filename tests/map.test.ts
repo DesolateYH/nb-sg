@@ -4,6 +4,7 @@ import {
   ringRadiusAt, walkGrid,
 } from '../shared/map'
 import { MOB_SPAWNS } from '../shared/mobs'
+import type { MobType } from '../shared/types'
 import { walkable, NEIGHBOR_DX, NEIGHBOR_DY } from '../shared/pathfind'
 import {
   CENTER_X, CENTER_Y, GRID_W, GRID_H, MAP_W, MOB_COUNT, MOB_R, PATROL_RADIUS,
@@ -11,11 +12,12 @@ import {
 } from '../shared/constants'
 
 const MAP = BAJUN_EAST
-const WANT_RING = {
+const WANT_RING: Record<MobType, string> = {
   zhuyeqing: 'bamboo',
   xiaomihou: 'creek',
   hongdiao: 'ruins',
-} as const
+  xiaohongzhu: 'scree',
+}
 
 /** 从中心村八向泛洪，返回可达格集合。对角同样禁止斜穿墙角 */
 function floodFromVillage(): Set<number> {

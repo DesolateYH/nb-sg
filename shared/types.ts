@@ -10,7 +10,7 @@ import type { Stats } from './stats'
  * 六个全部实现了。
  */
 export type ClassId = 'jianshi' | 'haojie' | 'yinyangshi' | 'xianshushi' | 'huanling' | 'youxia'
-export type MobType = 'zhuyeqing' | 'xiaomihou' | 'hongdiao'
+export type MobType = 'zhuyeqing' | 'xiaomihou' | 'hongdiao' | 'xiaohongzhu'
 /**
  * 朝向弧度，0 = 正右，顺时针为正（y 轴向下）。
  * 横版时代是 1 | -1。俯视角下**只供渲染**，不参与任何判定——

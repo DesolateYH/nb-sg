@@ -43,6 +43,11 @@ export const BOUNTIES: Record<BountyId, BountyDef> = {
     id: 'hongdiao', mob: 'hongdiao', title: '猎红貂',
     need: 5, level: 5, wuzhu: 260, exp: 200,
   },
+  // 第四带那张。门槛 8 级：乱石岗在古迹带之外，一路走过去要先过得了红貂那关
+  xiaohongzhu: {
+    id: 'xiaohongzhu', mob: 'xiaohongzhu', title: '驱红猪',
+    need: 5, level: 8, wuzhu: 420, exp: 340,
+  },
 }
 
 /** 玩家身上那一张。killed 到 need 就可以交差 */
