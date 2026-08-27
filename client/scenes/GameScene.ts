@@ -49,6 +49,7 @@ import {
   destroyStatusIcons, drawStatusIcons, iconRow, makeStatusTexts,
 } from '../render/statusIcons'
 import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
+import { drawStatusAura } from '../render/statusAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
   drawCastTelegraphs, playCastEffect, playDeathPuff, playFootDust,
@@ -213,6 +214,12 @@ export class GameScene extends Phaser.Scene {
   private myLabel!: Phaser.GameObjects.Text
   private myBar!: Phaser.GameObjects.Graphics
   private myStatusG!: Phaser.GameObjects.Graphics
+  /**
+   * 一屏所有实体的**状态光环**共用这一块 Graphics（见 render/statusAura.ts）。
+   * 一人一块的话同屏几十个实体就是几十个 Graphics；这里每帧 clear 一次、
+   * 逐个实体往里画，对象数恒为一。
+   */
+  private fxAura!: Phaser.GameObjects.Graphics
   private myStatusTexts!: Phaser.GameObjects.Text[]
   private remotes = new Map<string, RemoteView>()
   private mobInterp = new Interpolator<MobNet>()
@@ -314,6 +321,9 @@ export class GameScene extends Phaser.Scene {
     this.myLabel = makeLabel(this, this.nickname, 'self')
     this.myBar = makeHpBar(this, PLAYER_W)
     this.myStatusG = this.add.graphics()
+    // 压在角色之上（角色深度 = 世界 y ≤ 4801）、飘物与提示之下（500000）。
+    // 画在角色上面是对的：毒泡与眩晕星本来就该浮在人前面
+    this.fxAura = this.add.graphics().setDepth(400000)
     this.myStatusTexts = makeStatusTexts(this)
 
     this.hud = new Hud(this, this.cls, this.nickname)
@@ -1038,6 +1048,9 @@ export class GameScene extends Phaser.Scene {
     this.handleTouch(time)
     this.keys.clearPresses()
     this.touch.clearEdges()
+    // 光环层每帧只 clear 一次，后面 renderSelf / renderRemotes / renderMobs
+    // 各自往里加。**顺序要紧**：clear 必须在第一个画的人之前
+    this.fxAura.clear()
     this.renderSelf(delta)
     // 空气层跟着摄像机走。摄像机在投影空间，纵向除回 Y_SCALE 拿世界 y
     const cam = this.cameras.main
@@ -1446,6 +1459,9 @@ export class GameScene extends Phaser.Scene {
       this.myStatusG, this.myStatusTexts,
       x, sy + FIGURE_TOP - 8, iconRow(p.statuses),
     )
+    // 身上那一层。头顶那一个字告诉你「中了什么」，但混战里没人会把视线
+    // 从战场挪到血条上方 11px 的一行去读它
+    drawStatusAura(this.fxAura, x, y, p.statuses, this.time.now)
     this.cameras.main.centerOn(x, sy)
   }
 
@@ -1491,6 +1507,7 @@ export class GameScene extends Phaser.Scene {
         view.statusG, view.statusTexts,
         net.x, sy + FIGURE_TOP - 8, iconRow(net.statuses),
       )
+      drawStatusAura(this.fxAura, net.x, net.y, net.statuses, this.time.now)
     }
 
     for (const [id, view] of this.remotes) {
@@ -1548,6 +1565,7 @@ export class GameScene extends Phaser.Scene {
       view.statusG.setDepth(d + 1)
       for (const t of view.statusTexts) t.setDepth(d + 1)
       drawStatusIcons(view.statusG, view.statusTexts, net.x, top, iconRow(net.statuses))
+      drawStatusAura(this.fxAura, net.x, net.y, net.statuses, this.time.now)
     }
 
     for (const [id, view] of this.mobViews) {

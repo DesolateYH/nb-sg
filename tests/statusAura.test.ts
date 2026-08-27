@@ -1,0 +1,109 @@
+import { describe, it, expect } from 'vitest'
+import { AURA_MAX, auraFor, auraMotes } from '../client/render/statusAura'
+import { STATUSES, type StatusId } from '../shared/status'
+import type { StatusNet } from '../shared/protocol'
+
+const st = (id: StatusId, over: Partial<StatusNet> = {}): StatusNet => ({
+  id, remain: 5, mag: 1, stacks: 1, ...over,
+})
+
+describe('auraFor', () => {
+  it('空列表给空数组', () => {
+    expect(auraFor([])).toEqual([])
+  })
+
+  it('颜色取自状态目录，不在这儿写第二份', () => {
+    expect(auraFor([st('zhongdu')])[0].color).toBe(STATUSES.zhongdu.color)
+    expect(auraFor([st('zaisheng')])[0].color).toBe(STATUSES.zaisheng.color)
+  })
+
+  it('按 effect 分四种画法 —— 目录里已经有的分类，不再造一套', () => {
+    expect(auraFor([st('zhongdu')])[0].kind).toBe('dot')
+    expect(auraFor([st('zaisheng')])[0].kind).toBe('regen')
+    expect(auraFor([st('fuzu')])[0].kind).toBe('slow')
+    expect(auraFor([st('xuanyun')])[0].kind).toBe('block')
+  })
+
+  /**
+   * 身上同时挂四五条是常事（追魂 + 缚足 + 中毒 + 再生）。
+   * 全画出来的话角色被自己的特效糊住，而这一层的用途正是「一眼看出他中了什么」。
+   */
+  it(`最多 ${AURA_MAX} 种，按「能不能动 > 掉血 > 走不动 > 回血」取舍`, () => {
+    const all = auraFor([
+      st('zaisheng'), st('fuzu'), st('zhongdu'), st('xuanyun'), st('zhuihun'),
+    ])
+    expect(all).toHaveLength(AURA_MAX)
+    expect(all.map((a) => a.kind)).toEqual(['block', 'dot'])
+  })
+
+  it('同一种画法只出现一次 —— 三条 DoT 不该画三层一样的泡', () => {
+    const a = auraFor([st('zhongdu'), st('zhuihun'), st('zhisi')])
+    expect(a.filter((x) => x.kind === 'dot')).toHaveLength(1)
+  })
+
+  it('同一种里取最有害的那条的颜色，且与列表顺序无关', () => {
+    const one = auraFor([st('zhongdu'), st('zhuihun')])
+    const two = auraFor([st('zhuihun'), st('zhongdu')])
+    expect(one).toEqual(two)
+  })
+
+  it('叠层进强度：追魂风箭十层的泡比一层多', () => {
+    const one = auraFor([st('zhuihunfengjian', { stacks: 1 })])[0]
+    const ten = auraFor([st('zhuihunfengjian', { stacks: 10 })])[0]
+    expect(ten.intensity).toBeGreaterThan(one.intensity)
+    expect(ten.intensity).toBeLessThanOrEqual(1)
+  })
+
+  it('强度落在 0..1 —— 画法层拿它当比例用', () => {
+    for (const id of Object.keys(STATUSES) as StatusId[]) {
+      for (const stacks of [1, 3, 10, 99]) {
+        const a = auraFor([st(id, { stacks })])[0]
+        expect(a.intensity, `${id} ×${stacks}`).toBeGreaterThan(0)
+        expect(a.intensity, `${id} ×${stacks}`).toBeLessThanOrEqual(1)
+      }
+    }
+  })
+})
+
+describe('auraMotes', () => {
+  const aura = auraFor([st('zhongdu')])[0]
+
+  it('点数随强度增加，但有上限', () => {
+    const weak = auraMotes({ ...aura, intensity: 0.1 }, 0)
+    const strong = auraMotes({ ...aura, intensity: 1 }, 0)
+    expect(strong.length).toBeGreaterThan(weak.length)
+    expect(strong.length).toBeLessThanOrEqual(9)
+  })
+
+  it('同一时刻同一强度算出来逐点相同 —— 不能每帧抖', () => {
+    expect(auraMotes(aura, 1234)).toEqual(auraMotes(aura, 1234))
+  })
+
+  it('时间往前走，点也在动', () => {
+    const a = auraMotes(aura, 0)
+    const b = auraMotes(aura, 400)
+    expect(a).not.toEqual(b)
+  })
+
+  it('点全部落在角色附近的一个小范围里，不会飞出去', () => {
+    for (const kind of ['dot', 'regen', 'slow', 'block'] as const) {
+      for (let t = 0; t < 3000; t += 97) {
+        for (const p of auraMotes({ ...aura, kind }, t)) {
+          expect(Math.abs(p.dx), `${kind}@${t}`).toBeLessThanOrEqual(30)
+          expect(p.dy, `${kind}@${t}`).toBeLessThanOrEqual(12)
+          expect(p.dy, `${kind}@${t}`).toBeGreaterThanOrEqual(-60)
+          expect(p.r).toBeGreaterThan(0)
+          expect(p.alpha).toBeGreaterThanOrEqual(0)
+          expect(p.alpha).toBeLessThanOrEqual(1)
+        }
+      }
+    }
+  })
+
+  it('缚足的点贴着地面（dy 接近 0），再生的点在往上飘', () => {
+    const slow = auraMotes({ ...aura, kind: 'slow' }, 500)
+    const regen = auraMotes({ ...aura, kind: 'regen' }, 500)
+    expect(Math.max(...slow.map((p) => Math.abs(p.dy)))).toBeLessThan(14)
+    expect(Math.min(...regen.map((p) => p.dy))).toBeLessThan(-10)
+  })
+})
