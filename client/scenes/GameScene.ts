@@ -41,6 +41,7 @@ import {
 import { drawDropIcon } from '../render/dropIcon'
 import { Foliage } from '../render/foliage'
 import { Tracks } from '../render/tracks'
+import { SCORCH_DEPTH, Scorch, markForCast, markOfProj } from '../render/scorch'
 import { drawGroundDetail } from '../render/ground'
 import { COARSE, FINE, makeGrainLayer } from '../render/grain'
 import {
@@ -61,7 +62,7 @@ import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/A
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
   playKill, playSlam,
-  playHitSpark, playLevelUp, playProjectileBurst, popDamage,
+  groundAoeLanding, playHitSpark, playLevelUp, playProjectileBurst, popDamage,
   drawProjectile, projColor, projGlow, spawnProjectileTrail, type CasterPose,
 } from '../render/Effects'
 import { Hud } from '../ui/Hud'
@@ -259,6 +260,8 @@ export class GameScene extends Phaser.Scene {
   private foliage!: Foliage
   /** 脚印。一个环形缓冲 + 一块 Graphics，见 render/tracks.ts */
   private tracks!: Tracks
+  /** 地面的元素残留（焦痕 / 霜 / 雷痕）。见 render/scorch.ts */
+  private scorch!: Scorch
   private fxFrame = 0
   private hud!: Hud
   /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
@@ -360,6 +363,8 @@ export class GameScene extends Phaser.Scene {
     // 脚印压在草之下（-7 < -3）也压在云影之下（-7 < -6）：它是印在地面上的，
     // 草长在它上面、云影盖在它上面，都是对的
     this.tracks = new Tracks(this.add.graphics().setDepth(-7))
+    // 元素残留压在脚印**之下**：地被烧焦了，脚印踩在焦土上
+    this.scorch = new Scorch(this.add.graphics().setDepth(SCORCH_DEPTH))
     this.myDetail = this.add.graphics()
     this.myAnim = new ActorAnim(this.myId ?? 'self')
     this.myLabel = makeLabel(this, this.nickname, 'self')
@@ -624,6 +629,18 @@ export class GameScene extends Phaser.Scene {
 
   private showEvent(ev: GameEvent): void {
     if (ev.type === 'cast') {
+      /**
+       * **地面残留走这一条路，自己那一发也走**（在下面那道 self 闸之前）。
+       *
+       * 为什么不走本地预测那条路（playLocalCast）：痕迹要落在**实际结算的
+       * 那个点**上，而那个点是服务端夹出来的 —— 玩家点在射程外时
+       * clampToRange 会把落点拉回射程边上。本地预测手上只有玩家点的原始坐标，
+       * 从那儿留痕，痕就会和真正吃伤害的那个圈错开。
+       *
+       * 另一半理由是**只留一处**：两条路都留的话同一招会叠两层痕，越叠越黑。
+       * 痕迹活 22 秒，晚半个 RTT 落地看不出来，所以统一走权威事件这一条。
+       */
+      if (this.visible(ev.x, ev.y)) this.dropMark(ev)
       // 自己的招在 predict 时就播过了；这里再播一遍会变成双影
       if (ev.playerId === this.myId) return
       // **挥手动作保留**：它只给一个已经存在的 view 写时间戳，成本接近零，
@@ -1163,6 +1180,7 @@ export class GameScene extends Phaser.Scene {
     // 视野的**世界**尺寸：横向就是摄像机宽度，纵向要除回 Y_SCALE
     this.foliage.update(delta, camWx, camWy, cam.width / cam.zoom, cam.height / cam.zoom / Y_SCALE)
     this.tracks.draw(this.time.now, trackFadeMul(weatherAt(this.lastTick)))
+    this.scorch.draw(this.time.now)
     this.renderRemotes()
     this.renderMobs()
     this.renderProjectiles()
@@ -1345,12 +1363,15 @@ export class GameScene extends Phaser.Scene {
     // 否则没打出去的招也会挥一下手
     this.myAnim.strike(this.time.now)
     sfx.play('cast')
-    playCastEffect(this, {
+    const fx = {
       cls: p.cls, slot, facing: p.facing,
       x: p.x + this.offsetX, y: p.y + this.offsetY,
       tx: a.type === 'attack' ? undefined : a.tx,
       ty: a.type === 'attack' ? undefined : a.ty,
-    })
+    }
+    playCastEffect(this, fx)
+    // **这里不留地面残留。** 见 showEvent 的 cast 分支：本地预测的 castDone
+    // 会被和解吃掉，从这里留痕是时有时无的
   }
 
   /** 蓄气中的落点预警圈：本地看 castRemain，远端看公开的 anim */
@@ -1446,6 +1467,15 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.groundPrimed = true
+  }
+
+  /**
+   * 元素招式在地上留的那一处痕。判断全在 render/scorch.ts 的 markForCast 里
+   * （纯函数，逐职业逐格位有单测），这里只负责把结果塞进环形缓冲。
+   */
+  private dropMark(ev: { cls: ClassId; slot: number; x: number; y: number; facing: number; tx?: number; ty?: number }): void {
+    const m = markForCast(ev)
+    if (m) this.scorch.add(this.time.now, m.x, m.y, m.r, m.kind)
   }
 
   private renderTelegraphs(): void {
@@ -1983,6 +2013,11 @@ export class GameScene extends Phaser.Scene {
       if (seen.has(id)) continue
       // core.y 是屏幕坐标，playProjectileBurst 要世界坐标，反算回去
       playProjectileBurst(this, view.lastX, view.lastY, view.kind)
+      // 元素弹丸在**爆点**留一处痕。留在出手的人脚下是错的 ——
+      // 而客户端在出招那一刻还不知道会打到哪，只有弹丸消失的这一刻知道。
+      // 半径给一个小的固定值：弹丸的判定半径只有 9~12，痕比那还小就看不见了
+      const mk = markOfProj(view.kind)
+      if (mk) this.scorch.add(this.time.now, view.lastX, view.lastY, 26, mk)
       view.body.destroy()
       view.glow.destroy()
       this.projViews.delete(id)
