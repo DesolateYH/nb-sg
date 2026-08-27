@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { CLASSES, moveOf, type AttackSpec } from '../../shared/classes'
 import { PLAYER_H, PLAYER_R } from '../../shared/constants'
 import { BAJUN_EAST } from '../../shared/map'
+import { clampToRange } from '../../shared/aim'
 import type { ClassId, ProjKind } from '../../shared/types'
 import { depthOf, screenY, Y_SCALE } from './project'
 
@@ -268,35 +269,18 @@ function selfAoeFx(
 }
 
 /**
- * 狂炎涌的落点。优先用事件里带的 tx/ty（玩家点的那个位置）；
+ * 点地类招式的落点。优先用事件里带的 tx/ty（玩家点的那个位置）；
  * 远端玩家蓄气时拿不到落点（那是私有字段），退化成沿朝向的射程端点。
- * 夹取规则与 combatResolve.applyGroundAoe 逐字一致。
+ *
+ * **规则本体在 shared/aim.ts**，服务端判定用的是同一个函数。原来这里另写了
+ * 一份「与 combatResolve 逐字对应」的实现，靠注释互相提醒 ——
+ * 而「画出来的圈就是判定框本身」是这套特效的验收方式，差一点就是在骗人。
  */
 export function groundAoeLanding(
   fx: { x: number; y: number; facing: number; tx?: number; ty?: number },
   range: number,
 ): { x: number; y: number } {
-  let lx: number
-  let ly: number
-  if (fx.tx === undefined || fx.ty === undefined) {
-    lx = fx.x + Math.cos(fx.facing) * range
-    ly = fx.y + Math.sin(fx.facing) * range
-  } else {
-    const dx = fx.tx - fx.x
-    const dy = fx.ty - fx.y
-    const d = Math.hypot(dx, dy)
-    if (d > range && d > 0.001) {
-      lx = fx.x + (dx / d) * range
-      ly = fx.y + (dy / d) * range
-    } else {
-      lx = fx.tx
-      ly = fx.ty
-    }
-  }
-  return {
-    x: Math.max(0, Math.min(BAJUN_EAST.width, lx)),
-    y: Math.max(0, Math.min(BAJUN_EAST.height, ly)),
-  }
+  return clampToRange(BAJUN_EAST, fx.x, fx.y, fx.facing, range, fx.tx, fx.ty)
 }
 
 /**
@@ -563,6 +547,169 @@ function allyRegenFx(
   }
 }
 
+/**
+ * 己方单体瞬回（回春术 / 续命诀）。
+ *
+ * 这三个原型（ally_heal / dispel / trap_field）**在这之前一个像素都没有**：
+ * playCastEffect 的 switch 里压根没有它们的分支，所以仙术士按下回春术、
+ * 续命诀、太极清灵术，游侠放旋箭阵，画面上什么都不发生 —— 只有血条动一下、
+ * 或者过一会儿有只怪莫名晕了。这是四招、两个职业的手感缺口。
+ *
+ * 回复与增益的区别要画出来：增益（allyRegenFx）是**往上飘的点**，读作
+ * 「接下来一直有」；瞬回是**往内收的环**，读作「这一下补上了」。
+ * 方向相反，一眼分得开。
+ */
+const HEAL_GREEN = 0x7bf5a8
+const HEAL_PALE = 0xdcffe9
+
+function allyHealFx(
+  scene: Phaser.Scene, fx: CastFx,
+  spec: Extract<AttackSpec, { kind: 'ally_heal' }>,
+): void {
+  // 挑目标的射程圈：画出来的就是 applyAllyHeal 用的 spec.range
+  const ring = worldRing(scene, fx.x, fx.y, spec.range, 2, HEAL_GREEN)
+  ring.setDepth(DEPTH_FX_GROUND).setAlpha(0.3)
+  fadeOut(scene, ring, { alpha: 0, duration: 420 })
+
+  // 三道**往内收**的环。从外收到人身上 = 「补上了」
+  for (let i = 0; i < 3; i++) {
+    const r = worldRing(scene, fx.x, fx.y, 46, i === 1 ? 4 : 2.5,
+      i === 1 ? HEAL_PALE : HEAL_GREEN)
+    r.setDepth(DEPTH_FX).setScale(1.9)
+    fadeOut(scene, r, {
+      scale: 0.15, alpha: 0, delay: i * 80, duration: 300, ease: 'Cubic.easeIn',
+    })
+  }
+
+  // 十字光：治疗最直白的那个符号。**很短**，一闪即收
+  const sy = screenY(fx.y, FX_LIFT)
+  const g = scene.add.graphics().setPosition(fx.x, sy).setDepth(DEPTH_FX)
+  g.fillStyle(HEAL_PALE, 0.9)
+  g.fillRect(-4, -16, 8, 32)
+  g.fillRect(-16, -4, 32, 8)
+  g.setScale(0.4)
+  fadeOut(scene, g, { scale: 1, alpha: 0, duration: 300, ease: 'Back.easeOut' })
+
+  // 脚下一圈亮盘，给十字一个落地的根
+  const disc = worldDisc(scene, fx.x, fx.y, 30, HEAL_GREEN, 0.3)
+  disc.setDepth(DEPTH_FX_GROUND).setScale(0.4)
+  fadeOut(scene, disc, { scale: 1.4, alpha: 0, duration: 380, ease: 'Sine.easeOut' })
+}
+
+/**
+ * 清除不利状态（太极清灵术）。官方是「本屏范围内己方」，半径 336 ——
+ * 这是全 demo 最大的一个作用范围，所以表现的主角是**那一圈本身**：
+ * 一道由内往外扫过去的白环，扫到哪儿哪儿的异常被抹掉。
+ *
+ * 颜色用素白偏青，与治疗的绿分开：这一招不回血，画成绿的会让人以为回了。
+ */
+const DISPEL_JADE = 0xbfeaff
+
+function dispelFx(
+  scene: Phaser.Scene, fx: CastFx,
+  spec: Extract<AttackSpec, { kind: 'dispel' }>,
+): void {
+  // 底盘很淡：336 的半径按 0.2 的 alpha 铺下去是大半个屏幕的一片白
+  const disc = worldDisc(scene, fx.x, fx.y, spec.radius, DISPEL_JADE, 0.07)
+  disc.setDepth(DEPTH_FX_GROUND).setScale(0.2)
+  fadeOut(scene, disc, { scale: 1, alpha: 0, duration: 620, ease: 'Cubic.easeOut' })
+
+  // 两道扫出去的环，第二道细一点、慢一点，读作「余波」
+  for (const [delay, w] of [[0, 5], [140, 2.5]] as const) {
+    const ring = worldRing(scene, fx.x, fx.y, spec.radius, w, DISPEL_JADE)
+    ring.setDepth(DEPTH_FX_GROUND).setScale(0.05)
+    fadeOut(scene, ring, {
+      scale: 1, alpha: 0, delay, duration: 620, ease: 'Cubic.easeOut',
+    })
+  }
+
+  // 太极：两个咬合的半圆，转半圈再淡掉。这一招的名字里就写着它。
+  // **浮到头顶之上**（FX_LIFT × 2.2）：挂在身体中段的话整个图案被人形挡住，
+  // 截图里只剩胳膊旁边一小块青色
+  const sy = screenY(fx.y, FX_LIFT * 2.2)
+  const g = scene.add.graphics().setPosition(fx.x, sy).setDepth(DEPTH_FX)
+  const R = 30
+  g.fillStyle(0xf2fbff, 0.85)
+  g.slice(0, 0, R, -Math.PI / 2, Math.PI / 2, false)
+  g.fillPath()
+  g.fillStyle(0x2b3a4a, 0.85)
+  g.slice(0, 0, R, Math.PI / 2, -Math.PI / 2, false)
+  g.fillPath()
+  g.fillStyle(0xf2fbff, 0.85)
+  g.fillCircle(0, -R / 2, R / 2)
+  g.fillStyle(0x2b3a4a, 0.85)
+  g.fillCircle(0, R / 2, R / 2)
+  g.fillStyle(0x2b3a4a, 0.9)
+  g.fillCircle(0, -R / 2, R / 6)
+  g.fillStyle(0xf2fbff, 0.9)
+  g.fillCircle(0, R / 2, R / 6)
+  g.setScale(0.5, 0.5 * Y_SCALE)
+  scene.tweens.add({
+    targets: g, rotation: Math.PI, scaleX: 1.1, scaleY: 1.1 * Y_SCALE,
+    duration: 560, ease: 'Cubic.easeOut',
+  })
+  fadeOut(scene, g, { alpha: 0, delay: 300, duration: 320 })
+
+  // 被抹掉的东西：一圈往上散的白点，落在判定圆的边上
+  for (let i = 0; i < 10; i++) {
+    const a = (Math.PI * 2 * i) / 10 + 0.3
+    const px = fx.x + Math.cos(a) * spec.radius * 0.9
+    const py = fx.y + Math.sin(a) * spec.radius * 0.9
+    const psy = screenY(py)
+    const mote = scene.add.circle(px, psy, 3, DISPEL_JADE, 0.9).setDepth(DEPTH_FX)
+    fadeOut(scene, mote, {
+      y: psy - 40, alpha: 0, delay: 200 + i * 24, duration: 460, ease: 'Sine.easeOut',
+    })
+  }
+}
+
+/**
+ * 陷阱阵法落地（旋箭阵）。
+ *
+ * 与箭阵（arrow_field）**必须画得不一样**：一个是自动炮台，一个是踩上才响的
+ * 绊索，而两者的常驻表现都是地上一个圈。区别做在这一下的落地动画上 ——
+ * 箭阵是「四支箭插下来」（有人驻扎），陷阱是**绷开的绊索 + 收紧的圈**
+ * （布好了，等你踩）。
+ */
+function trapFieldFx(
+  scene: Phaser.Scene, fx: CastFx,
+  spec: Extract<AttackSpec, { kind: 'trap_field' }>,
+  tint: number,
+): void {
+  const land = groundAoeLanding(fx, spec.range)
+
+  // 圈**往内收**：这是「布好了」而不是「炸开了」
+  const ring = worldRing(scene, land.x, land.y, spec.radius, 3, tint)
+  ring.setDepth(DEPTH_FX_GROUND).setScale(1.8)
+  fadeOut(scene, ring, { scale: 1, alpha: 0.55, duration: 340, ease: 'Cubic.easeOut' })
+
+  const disc = worldDisc(scene, land.x, land.y, spec.radius, tint, 0.12)
+  disc.setDepth(DEPTH_FX_GROUND).setScale(0.3)
+  fadeOut(scene, disc, { scale: 1, alpha: 0, duration: 460, ease: 'Cubic.easeOut' })
+
+  // 绊索：三根绷在圈上的弦，两端各钉一个桩
+  const sy = screenY(land.y)
+  const g = scene.add.graphics().setDepth(DEPTH_FX_GROUND + 1)
+  for (let i = 0; i < 3; i++) {
+    const a = (Math.PI * i) / 3 + 0.4
+    const x0 = land.x + Math.cos(a) * spec.radius
+    const y0 = sy + Math.sin(a) * spec.radius * Y_SCALE
+    const x1 = land.x - Math.cos(a) * spec.radius
+    const y1 = sy - Math.sin(a) * spec.radius * Y_SCALE
+    g.lineStyle(1.5, 0xd8cfae, 0.75)
+    g.lineBetween(x0, y0, x1, y1)
+    g.fillStyle(0x6b5a3c, 0.9)
+    g.fillCircle(x0, y0, 3)
+    g.fillCircle(x1, y1, 3)
+  }
+  fadeOut(scene, g, { alpha: 0, delay: 420, duration: 420 })
+
+  // 中心一点微光，让「这儿有东西」在收圈之后还留半秒
+  const core = worldDisc(scene, land.x, land.y, 8, 0xfff3c4, 0.8)
+  core.setDepth(DEPTH_FX)
+  fadeOut(scene, core, { scale: 0.2, alpha: 0, duration: 520 })
+}
+
 /** 出招总入口：按 AttackSpec 的 kind 分派 */
 // ---------- 职业风味层 ----------
 // 判定几何（射程环、AoE 底盘、线形区）由上面那几个原型函数负责，画出来的就是
@@ -697,6 +844,17 @@ export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
     case 'projectile': projectileFx(scene, fx, spec); break
     case 'line_aoe': lineAoeFx(scene, fx, spec, cfg.tint); break
     case 'arrow_field': arrowFieldFx(scene, fx, spec, cfg.tint); break
+    case 'ally_heal': allyHealFx(scene, fx, spec); break
+    case 'dispel': dispelFx(scene, fx, spec); break
+    case 'trap_field': trapFieldFx(scene, fx, spec, cfg.tint); break
+    default: {
+      // **穷尽检查。** 这个 switch 漏过三个分支（ally_heal / dispel /
+      // trap_field），后果是四招放出来一个像素都没有，而且完全没人报错 ——
+      // 加一条 never 断言之后，以后往 AttackSpec 里加原型忘了配特效
+      // 会在 tsc 那一步就红，不用等到有人放了那一招才发现。
+      const never: never = spec
+      void never
+    }
   }
 
   // 风味层的落点：远程原型打自己脚下没意义，各自取该原型真正的作用点

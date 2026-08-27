@@ -191,6 +191,7 @@ function fieldNet(f: FieldState): FieldNet {
     x: Math.round(f.x * 100) / 100,
     y: Math.round(f.y * 100) / 100,
     radius: f.radius,
+    kind: f.kind,
   }
 }
 

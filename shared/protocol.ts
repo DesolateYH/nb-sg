@@ -165,12 +165,19 @@ export interface DropNet {
   y: number
 }
 
-/** 阵法。客户端只需要位置与半径就能把圈画对，伤害与倒计时是服务端的事 */
+/**
+ * 阵法。客户端只需要位置、半径与**种类**就能把圈画对，伤害与倒计时是服务端的事。
+ *
+ * `kind` 是后加的：没有它，箭阵（自动炮台）与旋箭阵（踩上才响的绊索）
+ * 在地上长得一模一样 —— 客户端一律画成「一圈插着的箭」，而那是箭阵的语言。
+ * 两个机制完全不同的东西看起来一样，玩家没法从画面上分辨该不该躲。
+ */
 export interface FieldNet {
   id: string
   x: number
   y: number
   radius: number
+  kind: 'arrow' | 'trap'
 }
 
 export interface ProjNet {
