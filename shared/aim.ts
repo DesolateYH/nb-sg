@@ -1,0 +1,44 @@
+import type { MapDef } from './map'
+
+/**
+ * 「点地」类招式的落点规则。
+ *
+ * 点地圆（狂炎涌）、阵法（箭阵）、陷阱（旋箭阵）三个原型都要把玩家点的那个
+ * 位置夹进射程里再钳进图内。**这条规则以前有两份实现**：
+ * server/combatResolve.ts 的 clampToRange（判定用的那份，权威）与
+ * client/render/Effects.ts 的 groundAoeLanding（画特效用的那份）。
+ *
+ * 两份的问题不是「重复」，是**它们必须逐字相同**：这套特效的验收方式就是
+ * 「画出来的圈就是判定框本身」，差一点就是在骗玩家照着错的范围站位。
+ * 靠注释互相提醒（原来两处各写了一句「与另一处逐字对应」）守不住这种约束。
+ *
+ * 所以提到 shared/。两端调同一个函数，差异从此不可能出现。
+ *
+ * 退化规则：**tx / ty 一起缺**才算没带落点，退化成「沿朝向的射程端点」。
+ * 只给一半是非法输入（协议层已经把它当作不带落点），这里同样当没带。
+ * 远端玩家蓄气时客户端拿不到落点（那是私有字段），走的就是这条退化路径。
+ */
+export function clampToRange(
+  map: Pick<MapDef, 'width' | 'height'>,
+  px: number, py: number, facing: number, range: number,
+  tx?: number, ty?: number,
+): { x: number; y: number } {
+  const has = tx !== undefined && ty !== undefined
+  const wantX = has ? tx : px + Math.cos(facing) * range
+  const wantY = has ? ty : py + Math.sin(facing) * range
+  const dx = wantX - px
+  const dy = wantY - py
+  const d = Math.hypot(dx, dy)
+  let x = wantX
+  let y = wantY
+  // d 极小时不做归一化：那是「点在自己脚下」，除以零会把落点变成 NaN，
+  // 而 NaN 会一路毒到寻路与渲染
+  if (d > range && d > 0.001) {
+    x = px + (dx / d) * range
+    y = py + (dy / d) * range
+  }
+  return {
+    x: Math.max(0, Math.min(map.width, x)),
+    y: Math.max(0, Math.min(map.height, y)),
+  }
+}

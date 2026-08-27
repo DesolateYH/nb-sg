@@ -9,6 +9,7 @@ import {
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import { CLASSES, CLASS_IDS, attackRangeOf, damageOf, maxHpFor, powerFor } from '../shared/classes'
 import { stepMob } from '../shared/sim'
+import { buildWorld } from '../server/loop'
 import { STATUSES, applyStatus, tickStatuses } from '../shared/status'
 import { MOB_R, PLAYER_R, SIM_DT, TICK_DT } from '../shared/constants'
 import type { ClassId, PlayerState } from '../shared/types'
@@ -709,6 +710,16 @@ describe('trap_field（旋箭阵）', () => {
     stepFields(room)
     expect(m.statuses.map((s) => s.id)).toContain('xuanyun')
     expect(room.fields.size).toBe(0)
+  })
+
+  /**
+   * 没有 kind 的话，箭阵（自动炮台）与旋箭阵（绊索）在客户端长得一模一样
+   * —— 两个机制完全不同的东西看起来一样，玩家没法从画面上分辨该不该躲。
+   */
+  it('阵法进快照时带着 kind —— 客户端要靠它区分自动炮台与绊索', () => {
+    const { room, p } = setup('youxia')
+    placeTrapField(room, p, trapSpec, p.x + 100, p.y)
+    expect(buildWorld(room).fields[0].kind).toBe('trap')
   })
 
   it('没人踩就一直等到 duration 走完', () => {

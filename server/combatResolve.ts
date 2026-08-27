@@ -24,6 +24,7 @@ import type {
   FieldState, MobState, MobType, PlayerState, ProjectileState,
 } from '../shared/types'
 import type { Room } from './room'
+import { clampToRange as aimAt } from '../shared/aim'
 
 /**
  * 把一招的 applies 落到目标身上。**招式与状态系统的唯一衔接点**——
@@ -330,21 +331,9 @@ function spawnProjectile(
 function clampToRange(
   room: Room, p: PlayerState, range: number, tx?: number, ty?: number,
 ): { x: number; y: number } {
-  const wantX = tx ?? p.x + Math.cos(p.facing) * range
-  const wantY = ty ?? p.y + Math.sin(p.facing) * range
-  const dx = wantX - p.x
-  const dy = wantY - p.y
-  const d = Math.hypot(dx, dy)
-  let x = wantX
-  let y = wantY
-  if (d > range && d > 0.001) {
-    x = p.x + (dx / d) * range
-    y = p.y + (dy / d) * range
-  }
-  return {
-    x: Math.max(0, Math.min(room.map.width, x)),
-    y: Math.max(0, Math.min(room.map.height, y)),
-  }
+  // 规则本体搬到 shared/aim.ts 了：客户端画特效时要用**逐字相同**的那一份，
+  // 否则画出来的圈和判定框对不上 —— 而「画的就是判定框」正是这套特效的验收方式
+  return aimAt(room.map, p.x, p.y, p.facing, range, tx, ty)
 }
 
 function applyGroundAoe(

@@ -1222,18 +1222,43 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * 阵法的常驻表现。它不是即抛特效——活 duration 秒，所以得每帧重画。
-   * 画的就是判定用的那个圆（半径直接来自快照），加一圈插在地上的箭。
+   * 画的就是判定用的那个圆（半径直接来自快照）。
+   *
+   * **两种阵法画法不同。** 箭阵是自动炮台（按 interval 打最近的一只），
+   * 旋箭阵是踩上才响的绊索（触碰即眩晕、阵法立刻消失）。原来一律画成
+   * 「一圈插着的箭」，于是两个机制完全不同的东西在地上长得一模一样，
+   * 玩家没法从画面上分辨该不该躲。种类走快照里的 FieldNet.kind。
    */
   private renderFields(): void {
     const g = this.fxCursor
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180)
     for (const f of this.latestFields) {
       const sy = screenY(f.y)
-      g.fillStyle(0xcfd8c4, 0.09 + 0.05 * pulse)
+      const trap = f.kind === 'trap'
+      // 绊索那圈更淡：它是**藏着**的东西，太亮就等于替敌人标好了
+      g.fillStyle(0xcfd8c4, (trap ? 0.05 : 0.09) + 0.05 * pulse)
       g.fillEllipse(f.x, sy, f.radius * 2, f.radius * 2 * Y_SCALE)
-      g.lineStyle(2, 0xe8e2d0, 0.45 + 0.3 * pulse)
+      g.lineStyle(trap ? 1.5 : 2, 0xe8e2d0, (trap ? 0.3 : 0.45) + 0.3 * pulse)
       g.strokeEllipse(f.x, sy, f.radius * 2, f.radius * 2 * Y_SCALE)
-      // 圈上插一排箭，读作「这儿驻了一队弓手」
+
+      if (trap) {
+        // 绷在圈上的三根弦 + 六个桩。与落地那一下的动画（Effects.trapFieldFx）
+        // 是同一套几何，所以圈收完之后画面接得上
+        for (let i = 0; i < 3; i++) {
+          const a = (Math.PI * i) / 3 + 0.4
+          const x0 = f.x + Math.cos(a) * f.radius
+          const y0 = sy + Math.sin(a) * f.radius * Y_SCALE
+          const x1 = f.x - Math.cos(a) * f.radius
+          const y1 = sy - Math.sin(a) * f.radius * Y_SCALE
+          g.lineStyle(1.2, 0xd8cfae, 0.5 + 0.25 * pulse)
+          g.lineBetween(x0, y0, x1, y1)
+          g.fillStyle(0x6b5a3c, 0.9)
+          g.fillCircle(x0, y0, 2.5)
+          g.fillCircle(x1, y1, 2.5)
+        }
+        continue
+      }
+      // 箭阵：圈上插一排箭，读作「这儿驻了一队弓手」
       for (let i = 0; i < 8; i++) {
         const a = (Math.PI * 2 * i) / 8
         const ax = f.x + Math.cos(a) * f.radius * 0.82
