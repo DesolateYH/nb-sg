@@ -118,6 +118,11 @@ node scripts/verify-deploy.mjs http://example.com/sg/
 **手机浏览器直接能玩。** 检测到粗指针（或 `?touch=1`）就换成触屏那一套：
 左半屏按住即浮动摇杆、点战场锁怪或走路、右下角一簇「攻 / 药 / 拾」与技能圈。
 要瞄的技能改成两下——先点技能圈出指示圈，再点战场上想打的位置。
+右下角那排任务栏（触屏端挪到左上）第一颗是「用」= 键盘的 `E`、第二颗是
+「图」= 全屏地图：采集、打造、发车、接悬赏、买卖与看地图在手机上全走这两颗。
+**canvas 上那一簇按钮位置已经排满了**（技能沿底边从右往左、普攻那一列往上
+会顶到小地图、左缘那一竖条是任务栏自己），所以这两个动作走 DOM ——
+排版由浏览器算，不用管几何。
 桌面端一个像素都不变（键鼠与触屏共存，不写 `if (isMobile)` 分支）。
 落地与偏离见
 [`docs/superpowers/specs/2026-08-21-mobile-touch-support-design.md`](docs/superpowers/specs/2026-08-21-mobile-touch-support-design.md)

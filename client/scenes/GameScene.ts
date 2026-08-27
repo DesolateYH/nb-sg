@@ -356,6 +356,15 @@ export class GameScene extends Phaser.Scene {
     })
     // 全屏走 Phaser 的 scale 管理器。**只能在用户手势里发起**，
     // 所以它挂在设置页那颗按钮的 click 上，而不是做成一个开局自动生效的设置
+    // 任务栏上「用」与「图」两颗。触屏端 canvas 上那一簇位置全被占满了，
+    // 所以这两个动作走 DOM 任务栏 —— 排版由浏览器算，不用管几何
+    this.menu.onBarAction((a) => {
+      if (a === 'use') this.interactHere()
+      else {
+        this.menu.close()
+        this.worldMap.toggle()
+      }
+    })
     this.menu.onFullscreenToggle(() => {
       if (this.scale.isFullscreen) this.scale.stopFullscreen()
       else this.scale.startFullscreen()
@@ -1049,22 +1058,7 @@ export class GameScene extends Phaser.Scene {
     // 其余情况开商店页。三处共用一个键，因为语义是同一个：
     // 「和面前这个东西打交道」。分流的顺序就是三者的排他性 ——
     // 布局保证了同一个位置不会既在木牌前又在驿站碑前
-    if (this.keys.consumePress(KEY.shop)) {
-      const p = this.recon.local
-      // 采集点排在最前：站在一丛笋跟前按 E 就该是「收」，
-      // 而不是弹一个开在别处的商店页。它也是唯一一个**不开菜单**的分支
-      const node = nearGatherNode(p.x, p.y)
-      if (node) {
-        this.conn.send({ t: 'gather', id: node.id })
-      } else {
-        this.menu.toggle(
-          nearNpc(BOARD, p.x, p.y) ? 'bounty'
-            : nearNpc(SMITH, p.x, p.y) ? 'craft'
-              : nearWaystation(p.x, p.y) ? 'travel'
-                : 'shop',
-        )
-      }
-    }
+    if (this.keys.consumePress(KEY.shop)) this.interactHere()
     // 菜单开着时 Esc 收起它。下面那几个游戏按键在菜单开着时根本到不了这儿——
     // Keys 的 uiActive 闸把它们挡在 window 监听那一层了
     if (this.menu.isOpen && this.keys.consumePress(KEY.cancel)) this.menu.close()
@@ -1323,6 +1317,30 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 蓄气中的落点预警圈：本地看 castRemain，远端看公开的 anim */
+  /**
+   * 「和面前的东西打交道」。键盘的 E 与触屏的「用」**共用这一个函数** ——
+   * 两处各写一遍的话手机端迟早少一个分支（采集就是后加的那一个，
+   * 而它加进来的时候触屏那侧压根还没有这颗按钮）。
+   *
+   * 分流的顺序就是四者的排他性：采集点排在最前，因为站在一丛笋跟前按 E
+   * 就该是「收」，而不是弹一个开在别处的商店页。它也是唯一一个**不开菜单**的分支。
+   */
+  private interactHere(): void {
+    const p = this.recon.local
+    const node = nearGatherNode(p.x, p.y)
+    if (node) {
+      this.conn.send({ t: 'gather', id: node.id })
+      return
+    }
+    this.worldMap.close()
+    this.menu.toggle(
+      nearNpc(BOARD, p.x, p.y) ? 'bounty'
+        : nearNpc(SMITH, p.x, p.y) ? 'craft'
+          : nearWaystation(p.x, p.y) ? 'travel'
+            : 'shop',
+    )
+  }
+
   private renderTelegraphs(): void {
     const poses: CasterPose[] = []
     // 精英重击的起手圈画在同一块 Graphics 上（drawCastTelegraphs 会 clear 它，

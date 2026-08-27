@@ -48,6 +48,11 @@
         flex-wrap: wrap;
         max-width: calc(100vw - 20px - var(--sa-l) - var(--sa-r)); }
       body.touch #taskbar button { padding: 8px 10px; font-size: 12px; }
+      /* 九颗按钮（打造与驿站是后加的）在 390 宽的竖屏上要排三行，
+         那一整块把地图上方三分之一全占了。触屏端把键位提示藏掉、
+         字与内边距各收一档 —— 提示写的是 Tab / F2 / E，手机上按不出来。 */
+      body.touch #taskbar .key { display: none; }
+      body.touch #taskbar button { padding: 6px 8px; font-size: 11px; }
       /* 标签本身绝不折行 —— 折了就是「人物」变成上下两个字 */
       #taskbar button { white-space: nowrap; }
       /* 入场页是每个玩家看到的第一屏，原来是纯 #14161c 一片。
@@ -252,6 +257,11 @@
       <div id="menu-body"></div>
     </div>
     <div id="taskbar" hidden>
+      <!-- 「用」与「图」是**动作**而不是菜单页，所以走 data-act 而不是 data-open。
+           排在最前：触屏端这两颗按得最勤（采集 / 打造 / 发车 / 看地图全靠它们），
+           而任务栏是从左往右读的 -->
+      <button type="button" data-act="use">用<span class="key">E</span></button>
+      <button type="button" data-act="map">图<span class="key">M</span></button>
       <button type="button" data-open="char">人物<span class="key">Tab</span></button>
       <button type="button" data-open="bag">背包<span class="key">F2</span></button>
       <button type="button" data-open="skill">技能</button>

@@ -24,6 +24,9 @@ import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
 
+/** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
+export type BarAction = 'use' | 'map'
+
 export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'craft' | 'bounty' | 'travel' | 'party' | 'sys'
 
 /** 菜单要显示的一切。全部取自已有状态，**没有一个字段是为菜单新加进协议的** */
@@ -137,6 +140,8 @@ export class Menu {
   private onSettings: ((s: Settings) => void) | null = null
   /** 点「全屏」那颗按钮时调。由 GameScene 装，它才拿得到 Phaser 的 scale */
   private onFullscreen: (() => void) | null = null
+  /** 任务栏上「用」/「图」两颗的回调。由 GameScene 装 */
+  private onAct: ((a: BarAction) => void) | null = null
   /** 现在是不是全屏。只影响按钮上那两个字 */
   private isFullscreen = false
 
@@ -152,6 +157,12 @@ export class Menu {
     this.barBtns = [...bar.querySelectorAll<HTMLButtonElement>('[data-open]')]
     for (const b of this.barBtns) {
       b.addEventListener('click', () => this.toggle(b.dataset.open as MenuTab))
+    }
+    // 任务栏上那两颗**不是菜单页**（「用」= 交互、「图」= 全屏地图），
+    // 走 data-act 另接一路。它们是触屏端唯一的入口 —— canvas 上那一簇按钮
+    // 位置全被占满了，见 client/ui/touchLayout.ts 的说明
+    for (const b of bar.querySelectorAll<HTMLButtonElement>('[data-act]')) {
+      b.addEventListener('click', () => this.onAct?.(b.dataset.act as BarAction))
     }
     bar.addEventListener('contextmenu', (e) => e.preventDefault())
 
@@ -273,6 +284,11 @@ export class Menu {
   }
 
   /** 装全屏开关。不支持全屏的环境下这颗按钮根本不会画出来 */
+  /** 装任务栏那两颗动作按钮的回调 */
+  onBarAction(cb: (a: BarAction) => void): void {
+    this.onAct = cb
+  }
+
   onFullscreenToggle(fn: () => void): void {
     this.onFullscreen = fn
   }

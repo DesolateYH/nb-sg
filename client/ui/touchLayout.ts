@@ -105,22 +105,48 @@ export function touchLayout(
 
   buttons.push({ id: 'atk', slot: -1, label: '攻', x: colX, y: bottom - 66 * s, r: atkR })
 
-  // 药与拾默认竖着叠在普攻上方。**矮屏上这一列会顶到右上角的小地图**——
-  // 横屏手机（844×390）实测「拾」正好压掉小地图的下沿。顶得到就改成
-  // 左右并排，两颗都退到普攻那一行的上方，谁都不往上长
+  // 药 / 拾 / 交互 / 地图四颗小按钮。默认在普攻上方竖着叠两层、每层两颗。
+  //
+  // **交互（E）与地图（M）是后加的，而它们在手机上不是「可选」的**：
+  // 采集、打造、发车、接悬赏、买卖全都走那一个键，没有它手机端等于
+  // 这几套玩法都不存在；地图则是四千八的世界里唯一能读出「驿站在哪」的地方。
+  //
+  // **矮屏上这一列会顶到右上角的小地图** —— 横屏手机（844×390）实测
+  // 「拾」正好压掉小地图的下沿。顶得到就把两层都压低一档、横着排，
+  // 谁都不往上长。
   const mm = minimapRect(w, insets)
-  const stackedY = bottom - 218 * s
+  const rowA = bottom - 152 * s
+  const rowB = bottom - 218 * s
   const hitsMinimap = mm !== null
-    && stackedY - smallR < mm.y + mm.h && colX + smallR > mm.x
+    && rowB - smallR < mm.y + mm.h && colX + smallR > mm.x
+  const small = (id: TouchButtonId, label: string, cx: number, cy: number): void => {
+    buttons.push({ id, slot: -1, label, x: cx, y: cy, r: smallR })
+  }
   if (hitsMinimap) {
-    buttons.push({ id: 'med', slot: -1, label: '药', x: colX - 62 * s, y: bottom - 152 * s, r: smallR })
-    buttons.push({ id: 'pick', slot: -1, label: '拾', x: colX, y: bottom - 152 * s, r: smallR })
+    small('med', '药', colX - 62 * s, rowA)
+    small('pick', '拾', colX, rowA)
   } else {
-    buttons.push({ id: 'med', slot: -1, label: '药', x: colX, y: bottom - 152 * s, r: smallR })
-    buttons.push({ id: 'pick', slot: -1, label: '拾', x: colX, y: stackedY, r: smallR })
+    small('med', '药', colX, rowA)
+    small('pick', '拾', colX, rowB)
   }
 
   const stickX = safe.x + safe.w * 0.18
+
+  /**
+   * 交互（E）与全屏地图（M）**不做成 canvas 按钮**，而是加进右下角那排
+   * DOM 任务栏（见 client/index.html 与 client/ui/Menu.ts）。
+   *
+   * 试过三个 canvas 位置，每一个都撞上别的东西：
+   *   - 右下那一簇：技能沿底边从右往左排，右列唯一还空着的 x 是普攻那一列，
+   *     再往左一格就压到技能格上；而普攻那一列往上叠到第三层就顶到小地图
+   *   - 摇杆正上方：横屏手机（844×390）上第二颗压到左上角的 HUD 面板
+   *   - 屏幕左缘、面板下方那一竖条：那一带正好是触屏端 DOM 任务栏所在
+   *     （`body.touch #taskbar` 挪到了 top: 100px），按钮被任务栏盖住
+   *
+   * 而任务栏是 DOM，排版由浏览器算 —— 加两颗不用管几何。它本来就是
+   * 触屏端的主要入口（九页菜单全靠它），多两颗是同一套交互。
+   */
+
   const pitch = 62 * s
   const firstX = right - 140 * s
   // 左边界要给摇杆让开：摇杆中心在安全区的 18% 处，半径 56s，再留一指的余量
