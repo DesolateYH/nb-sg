@@ -6,8 +6,8 @@ import {
 import { MOB_SPAWNS } from '../shared/mobs'
 import { walkable, NEIGHBOR_DX, NEIGHBOR_DY } from '../shared/pathfind'
 import {
-  CENTER_X, CENTER_Y, GRID_W, GRID_H, MOB_COUNT, MOB_R, PATROL_RADIUS, PLAYER_R,
-  RING_INNER, RING_MID,
+  CENTER_X, CENTER_Y, GRID_W, GRID_H, MAP_W, MOB_COUNT, MOB_R, PATROL_RADIUS,
+  PLAYER_R, RING_INNER, RING_MID, RING_OUTER,
 } from '../shared/constants'
 
 const MAP = BAJUN_EAST
@@ -135,16 +135,29 @@ describe('硬约束 3：怪种与所在环对应', () => {
     expect(MOB_SPAWNS).toHaveLength(MOB_COUNT)
   })
 
-  it('竹叶青在内环、小猕猴在中环、红貂在外环', () => {
+  /**
+   * **精英是例外**：它们守在第四带（乱石岗），那是谷壁脚下那一圈碎石。
+   * 精英的怪种仍然是红貂，但位置按「往外走的理由」定，不按怪种定。
+   */
+  it('竹叶青在竹林、小猕猴在溪谷、红貂在古迹；精英在乱石岗', () => {
     for (const s of MOB_SPAWNS) {
-      expect(ringAt(s.x, s.y), `${s.id} ${s.type}`).toBe(WANT_RING[s.type])
+      const want = s.elite ? 'scree' : WANT_RING[s.type]
+      expect(ringAt(s.x, s.y), `${s.id} ${s.type}${s.elite ? '(精英)' : ''}`).toBe(want)
     }
   })
 
-  it('中心村是竹林、图角是古迹', () => {
+  it('中心村是竹林、图角是乱石岗，四带由内到外都走得到', () => {
     expect(ringAt(CENTER_X, CENTER_Y)).toBe('bamboo')
-    // 图角。半对角 2400×√2 ≈ 3394，远在中环 1900×1.26 = 2394 之外
-    expect(ringAt(CENTER_X + 2390, CENTER_Y + 2390)).toBe('ruins')
+    // 图角。半对角 2400×√2 ≈ 3394，远在外环 1950×1.16 = 2262 之外
+    expect(ringAt(CENTER_X + 2390, CENTER_Y + 2390)).toBe('scree')
+    // 沿正东这条线往外走，四带应当按顺序各出现一次 —— 这一条钉住
+    // 「四带是同心的、不会互相穿插」，也钉住每一带都真的有宽度
+    const seen: string[] = []
+    for (let d = 0; d < 2390; d += 8) {
+      const t = ringAt(CENTER_X + d, CENTER_Y)
+      if (seen[seen.length - 1] !== t) seen.push(t)
+    }
+    expect(seen).toEqual(['bamboo', 'creek', 'ruins', 'scree'])
   })
 })
 
@@ -166,14 +179,27 @@ describe('地形不规则度', () => {
     expect(min / RING_INNER).toBeLessThan(0.9)
   })
 
-  it('三条边界永不互相穿插——内环在任何方位都在中环里面', () => {
+  it('四条边界永不互相穿插 —— 由内到外严格递增', () => {
     for (const a of ANGLES) {
       expect(ringRadiusAt(RING_INNER, a)).toBeLessThan(ringRadiusAt(RING_MID, a))
+      expect(ringRadiusAt(RING_MID, a)).toBeLessThan(ringRadiusAt(RING_OUTER, a))
     }
   })
 
+  /**
+   * 最外那条边界的最大半径必须压在半图宽之内，否则最外那一带会在
+   * 正东正西这种轴向上被图边挤没 —— 一整带就成了一条几像素的缝。
+   * 这一条是 constants.ts 上 RING_OUTER 那段推导的可执行版本。
+   */
+  it('最外那条边界不越过图边', () => {
+    const max = Math.max(...ANGLES.map((a) => ringRadiusAt(RING_OUTER, a)))
+    expect(max).toBeLessThan(MAP_W / 2)
+    // 而且要留得下一条真正走得进去的带子，不是一条缝
+    expect(MAP_W / 2 - max).toBeGreaterThan(100)
+  })
+
   it('ringBoundary 的每个点都正好压在地带交界上', () => {
-    for (const base of [RING_INNER, RING_MID]) {
+    for (const base of [RING_INNER, RING_MID, RING_OUTER]) {
       for (const p of ringBoundary(base, 64)) {
         // 往圆心挪 6px 与往外挪 6px，必须落在不同的地带
         const a = Math.atan2(p.y - CENTER_Y, p.x - CENTER_X)

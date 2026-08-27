@@ -113,6 +113,8 @@ const MOTE_TINT: Record<Terrain, number> = {
   bamboo: 0x9dbf62,
   creek: 0xc9b183,
   ruins: 0xb9b4a6,
+  // 乱石岗：崖上掉下来的石粉，最冷最白
+  scree: 0xc6cdcf,
 }
 
 export class Ambient {

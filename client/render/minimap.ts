@@ -1,5 +1,7 @@
 import type Phaser from 'phaser'
-import { CENTER_X, CENTER_Y, MAP_H, MAP_W, RING_INNER, RING_MID } from '../../shared/constants'
+import {
+  CENTER_X, CENTER_Y, MAP_H, MAP_W, RING_INNER, RING_MID, RING_OUTER,
+} from '../../shared/constants'
 import { ringBoundary, type MapDef } from '../../shared/map'
 import { WAYSTATIONS } from '../../shared/waystation'
 import type { Rect } from '../ui/hudLayout'
@@ -26,6 +28,7 @@ export function worldToMini(wx: number, wy: number, size: number): { x: number; 
 
 // 底色比 Backdrop 那一套压暗、去饱和：小地图上要压一层点，
 // 底子太鲜艳的话红点绿点全糊在里面
+const BG_SCREE = 0x33383a
 const BG_RUINS = 0x4b4840
 const BG_CREEK = 0x6b5f43
 const BG_BAMBOO = 0x39542a
@@ -71,8 +74,11 @@ export function bakeMinimap(
   const g = scene.add.graphics()
   const k = size / MAP_W
 
-  g.fillStyle(BG_RUINS, 1)
+  // 最外那一带铺满，里面三带一层层盖上去
+  g.fillStyle(BG_SCREE, 1)
   g.fillRect(0, 0, size, size)
+  g.fillStyle(BG_RUINS, 1)
+  g.fillPoints(poly(ringBoundary(RING_OUTER), size) as never[], true)
   g.fillStyle(BG_CREEK, 1)
   g.fillPoints(poly(ringBoundary(RING_MID), size) as never[], true)
   g.fillStyle(BG_BAMBOO, 1)

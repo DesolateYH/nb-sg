@@ -45,6 +45,7 @@ function strengthAt(x: number, y: number): number {
     case 'bamboo': return 1        // 草地下面是土，最清楚
     case 'creek': return 0.85      // 砂地，边缘会塌，稍浅
     case 'ruins': return 0.45      // 石板与碎料，只留一点灰印
+    default: return 0.25           // 乱石岗：全是碎石，几乎留不下印
   }
 }
 

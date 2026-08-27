@@ -54,15 +54,17 @@ export class ZoneWatch {
   }
 }
 
-/** 三带的名字与副题。副题说清「这一带的怪多强」——分环的意义就是难度递增 */
+/** 四带的名字与副题。副题说清「这一带的怪多强」——分带的意义就是难度递增 */
 export function zoneTitle(t: Terrain): { name: string; sub: string } {
   switch (t) {
     case 'bamboo':
-      return { name: '内环 · 竹林', sub: '中心村的腹地，竹叶青出没' }
+      return { name: '一带 · 竹林', sub: '中心村的腹地，竹叶青出没' }
     case 'creek':
-      return { name: '中环 · 溪谷', sub: '溪水绕行，小猕猴成群' }
+      return { name: '二带 · 溪谷', sub: '溪水绕行，小猕猴成群' }
+    case 'ruins':
+      return { name: '三带 · 古迹', sub: '残墙焦土，红貂最凶' }
     default:
-      return { name: '外环 · 古迹', sub: '残墙焦土，红貂最凶' }
+      return { name: '四带 · 乱石岗', sub: '谷壁脚下的碎石，守关的都在这儿' }
   }
 }
 

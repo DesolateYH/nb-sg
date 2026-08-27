@@ -22,8 +22,12 @@ describe('守关精英的位置', () => {
     expect(elites).toHaveLength(6)
   })
 
-  it('都在古迹带 —— 精英是「往外走的理由」，摆在内环等于把奖励送到家门口', () => {
-    for (const s of elites) expect(ringAt(s.x, s.y)).toBe('ruins')
+  /**
+   * 第四带（乱石岗）是谷壁脚下那一圈碎石。精英守在那儿而不是古迹带里，
+   * 是因为它们是「往外走的理由」—— 得摆在最外面那一带才成立。
+   */
+  it('都在乱石岗 —— 精英是「往外走的理由」，摆在里面等于把奖励送到家门口', () => {
+    for (const s of elites) expect(ringAt(s.x, s.y), s.id).toBe('scree')
   })
 
   it('都贴着谷壁 —— 离图边 210~300，走到看得见崖的地方才撞得上', () => {

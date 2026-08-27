@@ -60,15 +60,15 @@ const FEE_RUINS = 60
  * 距中心的距离写在注释里，方便一眼看出档位对不对。
  */
 export const WAYSTATIONS: Waystation[] = [
-  { id: 'cun', name: '中心村驿', x: 2570, y: 2400, fee: 0 },            // 距中心 170
-  { id: 'xigu1', name: '溪谷西北驿', x: 1657, y: 1657, fee: FEE_CREEK }, // 1051
-  { id: 'xigu2', name: '溪谷东驿', x: 3572, y: 2461, fee: FEE_CREEK },   // 1174
-  { id: 'xigu3', name: '溪谷南驿', x: 2467, y: 3358, fee: FEE_CREEK },   // 960
-  { id: 'xigu4', name: '溪谷西驿', x: 1390, y: 2240, fee: FEE_CREEK },   // 1023
-  { id: 'guji1', name: '古迹西北驿', x: 1016, y: 1431, fee: FEE_RUINS }, // 1690
-  { id: 'guji2', name: '古迹东北驿', x: 3979, y: 1595, fee: FEE_RUINS }, // 1772
-  { id: 'guji3', name: '古迹南驿', x: 1707, y: 4303, fee: FEE_RUINS },   // 2025
-  { id: 'guji4', name: '古迹西驿', x: 447, y: 2887, fee: FEE_RUINS },    // 2013
+  { id: 'cun', name: '中心村驿', x: 2570, y: 2400, fee: 0 },                // 170
+  { id: 'xigu1', name: '溪谷西北驿', x: 1546, y: 1451, fee: FEE_CREEK },     // 1277
+  { id: 'xigu2', name: '溪谷东北驿', x: 3312, y: 1687, fee: FEE_CREEK },     // 1158
+  { id: 'xigu3', name: '溪谷东南驿', x: 3046, y: 3433, fee: FEE_CREEK },     // 1218
+  { id: 'xigu4', name: '溪谷西驿', x: 1122, y: 2767, fee: FEE_CREEK },      // 1330
+  { id: 'guji1', name: '古迹西北驿', x: 899, y: 1462, fee: FEE_RUINS },      // 1770
+  { id: 'guji2', name: '古迹东北驿', x: 3898, y: 1535, fee: FEE_RUINS },     // 1730
+  { id: 'guji3', name: '古迹南驿', x: 2174, y: 4240, fee: FEE_RUINS },      // 1854
+  { id: 'guji4', name: '古迹西驿', x: 535, y: 2900, fee: FEE_RUINS },       // 1931
 ]
 
 const BY_ID = new Map<string, Waystation>(WAYSTATIONS.map((w) => [w.id, w]))

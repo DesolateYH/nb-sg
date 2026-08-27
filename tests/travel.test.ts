@@ -40,7 +40,8 @@ describe('踏勘', () => {
     standAt(p, 'xigu3')
     markVisitedStations(room)
     expect(p.visited).toContain('xigu3')
-    expect(noticed(room, '溪谷南驿')).toBe(true)
+    // 名字从表里取，不写死 —— 驿站的名字按最终坐标的方位算，重跑生成器会变
+    expect(noticed(room, waystationOf('xigu3')!.name)).toBe(true)
   })
 
   it('站着不动不会一秒报十条 —— 记过就不再记', () => {

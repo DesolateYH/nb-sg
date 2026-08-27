@@ -9,7 +9,7 @@ import { drawHouse } from './house'
 import { drawRuinWall } from './ruinwall'
 import { drawCreek } from './water'
 import {
-  RUINS_PROPS, antlerFence, armyTent, brokenStele, hitchingPost,
+  RUINS_PROPS, SCREE_PROPS, antlerFence, armyTent, brokenStele, hitchingPost,
   stoneLantern, strawStack, watchTower, well, type PropFn,
 } from './props'
 
@@ -61,6 +61,7 @@ function heightOf(o: Obstacle): number {
     case 'bamboo': return 60
     case 'creek': return 0
     case 'ruins': return 80
+    default: return 70             // 乱石岗：崩落的巨石，比断墙矮一档
   }
 }
 
@@ -321,8 +322,9 @@ function obstacleItems(map: MapDef, rng: () => number): SceneryItem[] {
             g, o.x, o.y, o.r,
             // 石身要和所在地带的地面色拉开：溪谷带地面偏黄砂，石头压深；
             // 古迹带地面是中灰，石头再压一档，顶面给足亮度才立得起来
-            ring === 'creek' ? 0x5f5949 : 0x4d4a44,
-            ring === 'creek' ? 0x8f8873 : 0x807a6d,
+            // 乱石岗的石头比古迹带更青更冷，和那一带的地面一起偏离暖灰
+            ring === 'creek' ? 0x5f5949 : ring === 'scree' ? 0x3f4547 : 0x4d4a44,
+            ring === 'creek' ? 0x8f8873 : ring === 'scree' ? 0x77807f : 0x807a6d,
             rng,
           )),
       }
@@ -409,6 +411,7 @@ function propItems(map: MapDef, rng: () => number): SceneryItem[] {
     bamboo: [strawStack, hitchingPost, stoneLantern],
     creek: [armyTent, antlerFence, strawStack],
     ruins: RUINS_PROPS,
+    scree: SCREE_PROPS,
   }
   let placed = 0
   for (let tries = 0; tries < 900 && placed < 30; tries++) {

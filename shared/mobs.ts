@@ -159,35 +159,35 @@ export function eliteAtkOf(type: MobType, elite: boolean): number {
  * 它们是「往外走的理由」，缩在带子中间就没有那个理由了。
  */
 export const MOB_SPAWNS: SpawnPoint[] = [
-  { id: 'm1', type: 'zhuyeqing', x: 1501, y: 2591 },  // 距中心 919
-  { id: 'm2', type: 'zhuyeqing', x: 3107, y: 1923 },  // 距中心 853
-  { id: 'm3', type: 'zhuyeqing', x: 2543, y: 3020 },  // 距中心 636
-  { id: 'm4', type: 'zhuyeqing', x: 2295, y: 1546 },  // 距中心 860
-  { id: 'm5', type: 'zhuyeqing', x: 2020, y: 2837 },  // 距中心 579
-  { id: 'm6', type: 'zhuyeqing', x: 2983, y: 2635 },  // 距中心 629
-  { id: 'm7', type: 'zhuyeqing', x: 2081, y: 2271 },  // 距中心 344
-  { id: 'm8', type: 'zhuyeqing', x: 2983, y: 3174 },  // 距中心 969
-  { id: 'm9', type: 'xiaomihou', x: 1594, y: 1290 },  // 距中心 1372
-  { id: 'm10', type: 'xiaomihou', x: 4020, y: 2958 },  // 距中心 1713
-  { id: 'm11', type: 'xiaomihou', x: 1987, y: 4057 },  // 距中心 1708
-  { id: 'm12', type: 'xiaomihou', x: 2866, y: 967 },  // 距中心 1507
-  { id: 'm13', type: 'xiaomihou', x: 987, y: 3183 },  // 距中心 1615
-  { id: 'm14', type: 'xiaomihou', x: 3719, y: 2144 },  // 距中心 1344
-  { id: 'm15', type: 'xiaomihou', x: 2874, y: 3465 },  // 距中心 1166
-  { id: 'm16', type: 'xiaomihou', x: 993, y: 2202 },  // 距中心 1421
-  { id: 'm17', type: 'hongdiao', x: 656, y: 1965 },  // 距中心 1797
+  { id: 'm1', type: 'zhuyeqing', x: 1797, y: 2528 },  // 距中心 616
+  { id: 'm2', type: 'zhuyeqing', x: 2902, y: 2061 },  // 距中心 606
+  { id: 'm3', type: 'zhuyeqing', x: 2507, y: 2863 },  // 距中心 475
+  { id: 'm4', type: 'zhuyeqing', x: 2326, y: 1801 },  // 距中心 604
+  { id: 'm5', type: 'zhuyeqing', x: 2063, y: 2788 },  // 距中心 514
+  { id: 'm6', type: 'zhuyeqing', x: 2893, y: 2599 },  // 距中心 532
+  { id: 'm7', type: 'zhuyeqing', x: 2041, y: 2255 },  // 距中心 387
+  { id: 'm8', type: 'zhuyeqing', x: 2882, y: 2935 },  // 距中心 720
+  { id: 'm9', type: 'xiaomihou', x: 1839, y: 1628 },  // 距中心 954
+  { id: 'm10', type: 'xiaomihou', x: 3499, y: 2778 },  // 距中心 1162
+  { id: 'm11', type: 'xiaomihou', x: 2106, y: 3580 },  // 距中心 1216
+  { id: 'm12', type: 'xiaomihou', x: 2742, y: 1346 },  // 距中心 1108
+  { id: 'm13', type: 'xiaomihou', x: 1412, y: 2948 },  // 距中心 1130
+  { id: 'm14', type: 'xiaomihou', x: 3309, y: 2223 },  // 距中心 926
+  { id: 'm15', type: 'xiaomihou', x: 2762, y: 3214 },  // 距中心 891
+  { id: 'm16', type: 'xiaomihou', x: 1381, y: 2257 },  // 距中心 1029
+  { id: 'm17', type: 'hongdiao', x: 992, y: 2049 },  // 距中心 1451
   { id: 'e1', type: 'hongdiao', x: 210, y: 1236, elite: true },  // 距中心 2480
-  { id: 'm18', type: 'hongdiao', x: 940, y: 1085 },  // 距中心 1965
+  { id: 'm18', type: 'hongdiao', x: 1220, y: 1338 },  // 距中心 1588
   { id: 'e4', type: 'hongdiao', x: 867, y: 210, elite: true },  // 距中心 2673
-  { id: 'm19', type: 'hongdiao', x: 3002, y: 653 },  // 距中心 1848
+  { id: 'm19', type: 'hongdiao', x: 2875, y: 1019 },  // 距中心 1460
   { id: 'e2', type: 'hongdiao', x: 3822, y: 210, elite: true },  // 距中心 2611
-  { id: 'm20', type: 'hongdiao', x: 3833, y: 1063 },  // 距中心 1960
+  { id: 'm20', type: 'hongdiao', x: 3569, y: 1310 },  // 距中心 1598
   { id: 'e6', type: 'hongdiao', x: 4590, y: 1332, elite: true },  // 距中心 2437
-  { id: 'm21', type: 'hongdiao', x: 4078, y: 4020 },  // 距中心 2332
+  { id: 'm21', type: 'hongdiao', x: 3601, y: 3560 },  // 距中心 1670
   { id: 'e3', type: 'hongdiao', x: 3768, y: 4590, elite: true },  // 距中心 2582
-  { id: 'm22', type: 'hongdiao', x: 2891, y: 4006 },  // 距中心 1679
-  { id: 'm25', type: 'hongdiao', x: 2467, y: 4325 },  // 距中心 1926
-  { id: 'm23', type: 'hongdiao', x: 740, y: 4180 },  // 距中心 2434
+  { id: 'm22', type: 'hongdiao', x: 2820, y: 3774 },  // 距中心 1437
+  { id: 'm25', type: 'hongdiao', x: 2458, y: 4048 },  // 距中心 1649
+  { id: 'm23', type: 'hongdiao', x: 1196, y: 3691 },  // 距中心 1765
   { id: 'e5', type: 'hongdiao', x: 210, y: 4173, elite: true },  // 距中心 2818
-  { id: 'm24', type: 'hongdiao', x: 481, y: 3508 },  // 距中心 2216
+  { id: 'm24', type: 'hongdiao', x: 884, y: 3275 },  // 距中心 1750
 ]

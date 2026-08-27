@@ -60,6 +60,8 @@ const MOTTLE: Record<Terrain, readonly [number, number]> = {
   // 那一环的底色是中灰，色斑对比小的话整片读作一块水泥地。
   // 另两环的底色本身有彩度，小对比就够。
   ruins: [0x4e4b44, 0x8f8a78],
+  // 乱石岗：碎石本来就是深浅斑驳的，两档拉到最开
+  scree: [0x3c4143, 0x7c8385],
 }
 
 /**
@@ -71,6 +73,7 @@ const RING_BASE: Record<Terrain, number> = {
   bamboo: 0x466b34,
   creek: 0x8a7a55,
   ruins: 0x6e6a5f,
+  scree: 0x565b5c,
 }
 
 /**
@@ -81,6 +84,7 @@ const PATH_TINT: Record<Terrain, number> = {
   bamboo: 0x87703f,  // 底色是暗绿的草，露出来的土显得亮
   creek: 0xb2a179,   // 底色本来就是砂，得再浅一档半才看得出被踩过
   ruins: 0x9b937e,   // 底色是灰石板，取偏黄的浅灰
+  scree: 0x828a8b,   // 底色是青灰碎石，路是被踩平的那一条浅带
 }
 
 /**
