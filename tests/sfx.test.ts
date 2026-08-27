@@ -31,6 +31,47 @@ describe('音色表', () => {
     }
   })
 
+  /**
+   * **每一个音都得有人在用。** 只在表里存在的音等于不存在，而这一条
+   * 反过来更要紧：后几轮加的四套玩法（采集 / 打造 / 发车 / 精英重击）
+   * 一开始全是**没有声音**的，或者借了一个语义不对的音
+   * （重击借 hit，那一记范围砸和普通挨打一个动静，而它最该听得出来）。
+   *
+   * 判据是「client/ 下有没有 sfx.play('id')」。写死一张清单的话
+   * 迟早和代码对不上。
+   */
+  it('表里每一个音都真的有代码在放 —— 只在表里存在的音等于不存在', async () => {
+    const { readFileSync, readdirSync, statSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
+      const p = join(dir, n)
+      return statSync(p).isDirectory() ? walk(p) : p.endsWith('.ts') ? [p] : []
+    })
+    const src = walk('client').map((p) => readFileSync(p, 'utf8')).join('\n')
+    // 收集所有 sfx.play(...) 的实参里出现的字符串字面量。
+    // **不能只匹配 `sfx.play('id')`**：有的调用点是三元
+    // （`sfx.play(onMe ? 'hurt' : 'hit')`），那样 hurt 会被判成没人放
+    const played = new Set<string>()
+    // **括号要配对地扫**，不能用 /sfx\.play\(([^)]*)\)/：有的调用点实参里
+    // 自己带括号（`sfx.play(/买入|卖出/.test(ev.text) ? 'coin' : 'deny')`），
+    // 非贪婪匹配会停在 `.test(...)` 那个右括号上，'deny' 被切掉，判成没人放
+    for (let i = src.indexOf('sfx.play('); i >= 0; i = src.indexOf('sfx.play(', i + 1)) {
+      let depth = 0
+      let j = i + 'sfx.play'.length
+      for (; j < src.length; j++) {
+        if (src[j] === '(') depth++
+        else if (src[j] === ')' && --depth === 0) break
+      }
+      const args = src.slice(i + 'sfx.play('.length, j)
+      for (const q of args.matchAll(/'([a-z]+)'/g)) played.add(q[1])
+    }
+    for (const id of IDS) expect(played.has(id), `没人放 ${id}`).toBe(true)
+    // **不做反向断言**（「放的每个 id 都在表里」）。实参里的字符串字面量不一定
+    // 是音名 —— 有的调用点是 `sfx.play(x === 'wuzhu' ? 'coin' : 'pickup')`，
+    // 'wuzhu' 是个比较的操作数。要分清得真的解析表达式，而反向那半条本来
+    // 就有 tsc 顶着（SfxId 是联合类型，写错的 id 编译不过）
+  })
+
   it('频率都在人耳范围里', () => {
     for (const id of IDS) {
       for (const v of SFX[id]) {

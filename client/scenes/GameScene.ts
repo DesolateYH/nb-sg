@@ -635,7 +635,7 @@ export class GameScene extends Phaser.Scene {
     if (ev.type === 'slam') {
       if (this.visible(ev.x, ev.y)) {
         playSlam(this, ev.x, ev.y, ev.radius)
-        sfx.play('hit')
+        sfx.play('slam')
       }
       // 震动**只在自己被圈进去时**：站在圈外看别人被砸不该晃镜头。
       // 判据用圈的几何而不是「有没有掉血」—— 掉血那条事件另走一路，
@@ -1348,6 +1348,9 @@ export class GameScene extends Phaser.Scene {
     const node = nearGatherNode(p.x, p.y)
     if (node) {
       this.conn.send({ t: 'gather', id: node.id })
+      // 就地出声。服务端那边可能拒（还没长回来 / 背包满），那时会有一条 notice
+      // —— 和手动拾取同一个取舍：按下去要有反馈，成不成另说
+      sfx.play('gather')
       return
     }
     this.worldMap.close()

@@ -17,6 +17,7 @@ import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL } from '../../shared/part
 import { rankPlayers, type Stats } from '../../shared/stats'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
 import { STATUSES } from '../../shared/status'
+import { sfx } from '../audio/sfx'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { describeSpec } from './skillInfo'
@@ -156,7 +157,10 @@ export class Menu {
     bar.hidden = false
     this.barBtns = [...bar.querySelectorAll<HTMLButtonElement>('[data-open]')]
     for (const b of this.barBtns) {
-      b.addEventListener('click', () => this.toggle(b.dataset.open as MenuTab))
+      b.addEventListener('click', () => {
+        sfx.play('ui')
+        this.toggle(b.dataset.open as MenuTab)
+      })
     }
     // 任务栏上那两颗**不是菜单页**（「用」= 交互、「图」= 全屏地图），
     // 走 data-act 另接一路。它们是触屏端唯一的入口 —— canvas 上那一簇按钮
@@ -167,7 +171,13 @@ export class Menu {
     bar.addEventListener('contextmenu', (e) => e.preventDefault())
 
     for (const b of this.tabBtns) {
-      b.addEventListener('click', () => this.open(b.dataset.tab as MenuTab))
+      b.addEventListener('click', () => {
+        // 'ui' 这个音在表里躺了很久没人放（tests/sfx.test.ts 有一条
+        // 「表里每一个音都真的有代码在放」把它揪出来）。菜单换页正是它的用途：
+        // 一声极短的高音方波，读作「点到了」
+        sfx.play('ui')
+        this.open(b.dataset.tab as MenuTab)
+      })
     }
     const close = document.getElementById('menu-close') as HTMLButtonElement
     close.addEventListener('click', () => this.close())
@@ -222,11 +232,13 @@ export class Menu {
       const go = el.closest<HTMLButtonElement>('[data-travel]')
       if (go && !go.disabled) {
         this.send({ t: 'travel', to: go.dataset.travel as never })
+        sfx.play('travel')
         return
       }
       const forge = el.closest<HTMLButtonElement>('[data-craft]')
       if (forge && !forge.disabled) {
         this.send({ t: 'craft', out: forge.dataset.craft as never })
+        sfx.play('forge')
         return
       }
       const inv = el.closest<HTMLButtonElement>('[data-invite]')
