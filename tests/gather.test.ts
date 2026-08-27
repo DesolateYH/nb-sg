@@ -16,6 +16,7 @@ import { handleGather, tickGatherNodes } from '../server/net'
 import { countOf } from '../server/inventory'
 import { buildWorld } from '../server/loop'
 import { parseClientMsg } from '../shared/protocol'
+import { bountyOf } from '../shared/bounty'
 
 const MAP = BAJUN_EAST
 const WANT_RING: Record<string, string> = {
@@ -217,6 +218,40 @@ describe('采集', () => {
     standAt(p, GATHER_NODES[0].id)
     handleGather(room, 'p1', '__proto__')
     expect(room.events).toHaveLength(0)
+  })
+})
+
+describe('采集推进悬赏', () => {
+  it('收到的件数直接进进度 —— 一次收 3 株就 +3', () => {
+    const { room, p } = setup()
+    p.level = 10
+    p.bounty = { id: 'zhusun', killed: 0 }
+    const n = GATHER_NODES.find((x) => x.item === 'zhusun')!
+    standAt(p, n.id)
+    handleGather(room, 'p1', n.id)
+    expect(p.bounty.killed).toBe(countOf(p, 'zhusun'))
+    expect(p.bounty.killed).toBeGreaterThan(0)
+  })
+
+  it('收的不是这张要的东西，进度不动', () => {
+    const { room, p } = setup()
+    p.level = 10
+    p.bounty = { id: 'chitiekuang', killed: 0 }
+    const n = GATHER_NODES.find((x) => x.item === 'zhusun')!
+    standAt(p, n.id)
+    handleGather(room, 'p1', n.id)
+    expect(p.bounty.killed).toBe(0)
+  })
+
+  it('够数了就不再往上涨 —— 溢出的份数不该记进去', () => {
+    const { room, p } = setup()
+    p.level = 10
+    const need = bountyOf('zhusun')!.need
+    p.bounty = { id: 'zhusun', killed: need }
+    const n = GATHER_NODES.find((x) => x.item === 'zhusun')!
+    standAt(p, n.id)
+    handleGather(room, 'p1', n.id)
+    expect(p.bounty.killed).toBe(need)
   })
 })
 

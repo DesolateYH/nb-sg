@@ -8,14 +8,16 @@ import { CLASSES, maxHpFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
 import { BOARD, BUYBACK, MERCHANT, SMITH, STOCK, nearNpc } from '../shared/npc'
 import { recipeOf } from '../shared/craft'
-import { bountyDone, bountyOf, type BountyId } from '../shared/bounty'
+import {
+  bountyCountsItem, bountyDone, bountyOf, bountyTargetName, type BountyId,
+} from '../shared/bounty'
 import { DUEL_MAX_S, DUEL_RANGE } from '../shared/duel'
 import { nearWaystation, waystationOf } from '../shared/waystation'
 import {
   GATHER_MAX, GATHER_MIN, GATHER_RANGE, GATHER_RESPAWN_S, gatherNodeOf,
 } from '../shared/gather'
 import { MOBS } from '../shared/mobs'
-import { grantExp } from './combatResolve'
+import { bumpBounty, grantExp } from './combatResolve'
 import { PART_NAME, equipBonus, equipOf, type EquipPart } from '../shared/equip'
 import { parseClientMsg } from '../shared/protocol'
 import type { ServerMsg } from '../shared/protocol'
@@ -201,6 +203,12 @@ export function handleGather(room: Room, playerId: string, id: string): void {
     return
   }
   room.gatherCd.set(n.id, GATHER_RESPAWN_S)
+  // 采集类悬赏的进度。**按收到的件数记**，一次收 3 株就 +3 ——
+  // 按「收了几处」记的话「采 8 份」会变成「跑 8 个点」，那是另一件事
+  const bd = p.bounty ? bountyOf(p.bounty.id) : null
+  if (bd && bountyCountsItem(bd, n.item)) {
+    for (let i = 0; i < count; i++) bumpBounty(room, p)
+  }
   room.markDirty(p.id)
   room.events.push({
     type: 'notice', playerId: p.id,
@@ -472,7 +480,7 @@ export function handleBountyTake(room: Room, playerId: string, id: BountyId): vo
   p.bounty = { id, killed: 0 }
   room.events.push({
     type: 'notice', playerId: p.id,
-    text: `接下悬赏：${def.title}（${MOBS[def.mob].name} ×${def.need}）`,
+    text: `接下悬赏：${def.title}（${bountyTargetName(def)} ×${def.need}）`,
   })
   room.markDirty(p.id)
 }

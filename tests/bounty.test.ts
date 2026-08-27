@@ -3,6 +3,8 @@ import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { handleBountyClaim, handleBountyTake } from '../server/net'
 import { spawnAllMobs } from '../server/spawner'
 import { killMob } from '../server/combatResolve'
+import { GATHER_NODES } from '../shared/gather'
+import type { BountyDef } from '../shared/bounty'
 import { BOUNTIES, bountyOf, isBountyId } from '../shared/bounty'
 import { BOARD, NPC_RANGE, nearNpc } from '../shared/npc'
 import { MOBS } from '../shared/mobs'
@@ -46,10 +48,33 @@ function killN(room: Room, playerId: string, type: string, n: number): void {
 
 describe('悬赏表', () => {
   const list = Object.values(BOUNTIES)
+  /** 打怪那几张。等级 / 赏金的递增关系只在同一类里成立 */
+  const mobList = list.filter((b): b is Extract<BountyDef, { kind: 'mob' }> => b.kind === 'mob')
+  const itemList = list.filter((b): b is Extract<BountyDef, { kind: 'item' }> => b.kind === 'item')
 
-  it('三种怪各有一张 —— 少一种的话那种怪就永远没有理由去打', () => {
+  it('每种怪各有一张 —— 少一种的话那种怪就永远没有理由去打', () => {
     for (const t of Object.keys(MOBS)) {
-      expect(list.some((b) => b.mob === t), t).toBe(true)
+      expect(mobList.some((b) => b.mob === t), t).toBe(true)
+    }
+  })
+
+  it('每种采集物各有一张 —— 采集与任务之间原来没有任何连接', () => {
+    for (const item of new Set(GATHER_NODES.map((n) => n.item))) {
+      expect(itemList.some((b) => b.item === item), item).toBe(true)
+    }
+  })
+
+  /**
+   * 采集类要的份数**比打怪那几张多**：采一处不用打架、不用等 CD，
+   * 一趟能连收好几处，所以数量给多一档才配得上同一份赏钱。
+   */
+  it('采集类要得多、赏得少 —— 采集没有风险', () => {
+    expect(Math.min(...itemList.map((b) => b.need)))
+      .toBeGreaterThan(Math.max(...mobList.map((b) => b.need)))
+    for (const it of itemList) {
+      // 同一个等级门槛上，采集那张的赏钱要低于打怪那张
+      const peer = mobList.find((m) => m.level === it.level)
+      if (peer) expect(it.wuzhu, `${it.title} vs ${peer.title}`).toBeLessThan(peer.wuzhu)
     }
   })
 
@@ -61,7 +86,7 @@ describe('悬赏表', () => {
   })
 
   it('越难的怪赏得越多 —— 反过来的话高级悬赏没人接', () => {
-    const sorted = [...list].sort((a, b) => MOBS[a.mob].level - MOBS[b.mob].level)
+    const sorted = [...mobList].sort((a, b) => MOBS[a.mob].level - MOBS[b.mob].level)
     for (let i = 1; i < sorted.length; i++) {
       expect(sorted[i].wuzhu).toBeGreaterThan(sorted[i - 1].wuzhu)
       expect(sorted[i].exp).toBeGreaterThan(sorted[i - 1].exp)
@@ -70,7 +95,7 @@ describe('悬赏表', () => {
 
   it('赏金压得住一趟的期望收益，但不压过它 —— 悬赏是「顺手多拿一份」，'
     + '不是「只做悬赏就够了」', () => {
-    for (const b of list) {
+    for (const b of mobList) {
       // 一只怪保底掉的五铢下限 × 只数，就是不接悬赏也能拿到的那份
       const floor = (MOBS[b.mob].drops.find((d) => d.itemId === 'wuzhu')?.min ?? 0) * b.need
       expect(b.wuzhu).toBeGreaterThan(floor * 0.5)
@@ -78,8 +103,20 @@ describe('悬赏表', () => {
     }
   })
 
-  it('等级门槛跟着怪的等级走', () => {
-    for (const b of list) expect(b.level).toBeGreaterThanOrEqual(MOBS[b.mob].level)
+  it('打怪那几张的等级门槛跟着怪的等级走', () => {
+    for (const b of mobList) expect(b.level).toBeGreaterThanOrEqual(MOBS[b.mob].level)
+  })
+
+  /**
+   * 采集类的门槛跟着**那一带**走：竹林 1 级、溪谷 3 级、古迹 5 级、
+   * 乱石岗 8 级 —— 和同带那张打怪悬赏的门槛一致。
+   * 门槛比那一带的怪低的话，玩家会接一张自己走不到的悬赏。
+   */
+  it('采集那几张的门槛不低于同带打怪那张', () => {
+    const byRing: Record<string, number> = {
+      zhusun: 1, lugen: 3, canyu: 5, chitiekuang: 8,
+    }
+    for (const b of itemList) expect(b.level, b.title).toBe(byRing[b.item])
   })
 
   it('isBountyId 只认表里那几个 —— id 来自客户端，是不受信任的输入', () => {
