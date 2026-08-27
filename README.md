@@ -660,12 +660,13 @@ npx tsx scripts/perf.mjs --profile                        # 采一份 CPU profil
 `ruinwall.ts` 断墙、`props.ts` 场景道具、`Sprites.ts` 摆放与烤贴图、
 `Actors.ts` 角色、`Effects.ts` 技能特效、`dropIcon.ts` 掉落物、
 `hpbar.ts` 血条、`cursor.ts` 光标提示、`foliage.ts` 会摆的草、
-`tracks.ts` 脚印、`postfx.ts` 摄像机后处理。
+`tracks.ts` 脚印、`scorch.ts` 地面的元素残留、`postfx.ts` 摄像机后处理。
 
 深度分层（低→高）：
 
 ```
--100000  地面大贴图（底色 + 颗粒 + 地被物 + 溪水，一次烤好）
+-100000  地面大贴图（底色 + 颗粒 + 地被物 + 溪水，按块流式烤）
+     -8  元素残留（焦痕 / 霜 / 雷裂）← 地被烧焦了，脚印踩在焦土上
      -7  脚印
      -6  云影            ← 压在预警圈之下，云飘过去不该把判定圈压暗
      -5  技能落点预警
@@ -698,6 +699,14 @@ npx tsx scripts/shot.mjs --probe 'game.renderer.type'   # 在页面里求值
 装完摄像机后处理第一次看截图差别极小，差点当成「效果太淡」去调参数，
 探针打出 `webgl:false` 才发现脚本带着 `--disable-gpu`、Phaser 退回了
 Canvas 渲染器，那一层压根没跑。
+
+特效基本都是即抛的（最长 700ms），只有**元素残留**留得住：火烧过的焦痕、
+冰打过的霜、雷落过的裂纹，活 22 秒，一个定长环形缓冲（160 处）+ 一块常驻
+Graphics 每帧重画，不进世界状态也不进协议。哪一招留什么痕、留在哪，
+由 `client/render/scorch.ts` 的 `markForCast` 一处判定（纯函数，逐职业逐格位
+有单测）—— 落点走的是 `shared/aim.ts` 的 `clampToRange`，**和服务端结算、
+和画出来的圈同一个函数**，否则「烧焦的圈」就不是「吃伤害的圈」。
+只有元素招式留痕：刀剑不留是有意的，每一招都留痕的话地面两分钟就糊成一片。
 
 特效的一条铁律：**几何一律从 `CLASSES[cls]` 的 `AttackSpec` 现算，不写死任何
 半径与射程**。改了 `shared/classes.ts` 的数值，射程环、爆炸圈、预警圈会自动跟着变。
