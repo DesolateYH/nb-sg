@@ -10,11 +10,12 @@ import {
   INVENTORY_SLOTS, DROP_TTL_S, PICKUP_RANGE, PLAYER_RESPAWN_S,
 } from '../shared/constants'
 import { blocked } from '../shared/map'
+import type { ServerMsg } from '../shared/protocol'
 import type { ClassId, ItemId, PlayerState } from '../shared/types'
 
 function ctx(id: string): ClientCtx {
   return {
-    id, token: id, send: () => {},
+    id, token: id, send: () => {}, sendRaw: () => {},
     inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
     inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
   }
@@ -221,8 +222,12 @@ describe('自动拾取', () => {
     const { room, p } = setup()
     const id = dropNear(room, p, 10, 'jinchuangyao', 1, p.id)
     const seen: string[] = []
-    room.clients.get(p.id)!.send = (msg) => {
-      if (msg.t === 'event' && msg.ev.type === 'pickup') seen.push(msg.ev.dropId)
+    // 事件走广播，而广播只序列化一次、发的是 sendRaw（见 server/room.ts）
+    room.clients.get(p.id)!.sendRaw = (json) => {
+      const msg = JSON.parse(json) as ServerMsg
+      if (msg.t === 'events') {
+        for (const ev of msg.evs) if (ev.type === 'pickup') seen.push(ev.dropId)
+      }
     }
 
     runTick(room)
@@ -376,8 +381,9 @@ describe('回归：tick 之间产生的事件必须能广播出去', () => {
     expect(room.events.some((e) => e.type === 'notice')).toBe(true)
 
     const broadcast: string[] = []
-    room.clients.get(p.id)!.send = (msg) => {
-      if (msg.t === 'event') broadcast.push(msg.ev.type)
+    room.clients.get(p.id)!.sendRaw = (json) => {
+      const msg = JSON.parse(json) as ServerMsg
+      if (msg.t === 'events') broadcast.push(...msg.evs.map((e) => e.type))
     }
 
     runTick(room)

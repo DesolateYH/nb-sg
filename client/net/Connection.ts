@@ -12,7 +12,7 @@ export interface ConnHandlers {
   onWelcome(msg: Extract<ServerMsg, { t: 'welcome' }>): void
   onSnapshot(msg: Extract<ServerMsg, { t: 'snapshot' }>): void
   onChat(msg: Extract<ServerMsg, { t: 'chat' }>): void
-  onEvent(msg: Extract<ServerMsg, { t: 'event' }>): void
+  onEvents(msg: Extract<ServerMsg, { t: 'events' }>): void
   onError(msg: Extract<ServerMsg, { t: 'error' }>): void
   onReconnecting(attempt: number): void
   onGiveUp(): void
@@ -66,7 +66,7 @@ export class Connection {
         case 'welcome': this.handlers.onWelcome(msg); break
         case 'snapshot': this.handlers.onSnapshot(msg); break
         case 'chat': this.handlers.onChat(msg); break
-        case 'event': this.handlers.onEvent(msg); break
+        case 'events': this.handlers.onEvents(msg); break
         case 'error': this.handlers.onError(msg); break
       }
     })

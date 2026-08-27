@@ -106,7 +106,7 @@ describe('服务器握手', () => {
     for (let i = 0; i < ROOM_CAPACITY; i++) {
       const p = newPlayer(`bot${i}`, `机器人${i}`, 'jianshi', handle.room.map)
       handle.room.addPlayer(p, {
-        id: p.id, token: `t${i}`, send: () => {},
+        id: p.id, token: `t${i}`, send: () => {}, sendRaw: () => {},
         inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
         inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
       })

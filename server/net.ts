@@ -446,8 +446,11 @@ export function handleDuelLeave(room: Room, playerId: string): void {
 export function attachConnection(room: Room, ws: WebSocket): void {
   let playerId: string | null = null
 
+  const sendRaw = (json: string): void => {
+    if (ws.readyState === ws.OPEN) ws.send(json)
+  }
   const send = (msg: ServerMsg): void => {
-    if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg))
+    sendRaw(JSON.stringify(msg))
   }
 
   const reject = (code: string, message: string): void => {
@@ -492,7 +495,7 @@ export function attachConnection(room: Room, ws: WebSocket): void {
       }
 
       room.addPlayer(p, {
-        id, token, send,
+        id, token, send, sendRaw,
         inputQueue: [],
         lastSeqAccepted: -1,
         lastAckSeq: -1,

@@ -9,7 +9,7 @@ import { regenStep, regenTickAmount } from '../shared/regen'
 
 function ctx(id: string): ClientCtx {
   return {
-    id, token: id, send: () => {},
+    id, token: id, send: () => {}, sendRaw: () => {},
     inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
     inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
   }

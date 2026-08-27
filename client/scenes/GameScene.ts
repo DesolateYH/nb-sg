@@ -368,7 +368,7 @@ export class GameScene extends Phaser.Scene {
       },
       onSnapshot: (m) => this.applySnapshot(m),
       onChat: (m) => this.showBubble(m.playerId, m.text),
-      onEvent: (m) => this.showEvent(m.ev),
+      onEvents: (m) => { for (const ev of m.evs) this.showEvent(ev) },
       onError: (m) => this.notice(m.message),
       onReconnecting: (n) => this.notice(`连接中断，正在重连（第 ${n} 次）…`),
       onGiveUp: () => this.notice('连接断开，请刷新页面'),

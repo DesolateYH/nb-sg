@@ -272,10 +272,35 @@ function playerNet(p: PlayerState): PlayerNet {
   }
 }
 
-export function buildSnapshot(room: Room, clientId: string): ServerMsg {
+/**
+ * 快照里**所有人都一样**的那部分。每 tick 算一次。
+ *
+ * 原来这五个数组是在 buildSnapshot 里算的，而 buildSnapshot 每个客户端调一次
+ * —— 八个人就是八遍同样的 map，其中七遍是白干的（O(人数²)）。
+ * 逐客户端不同的只有 `self` 与 `ackSeq`。
+ */
+export function buildWorld(room: Room): {
+  tick: number
+  players: PlayerNet[]
+  mobs: MobNet[]
+  drops: DropNet[]
+  projectiles: ProjNet[]
+  fields: FieldNet[]
+} {
+  return {
+    tick: room.tick,
+    players: [...room.players.values()].map(playerNet),
+    mobs: [...room.mobs.values()].map(mobNet),
+    drops: [...room.drops.values()].map(dropNet),
+    projectiles: [...room.projectiles.values()].map(projNet),
+    fields: [...room.fields.values()].map(fieldNet),
+  }
+}
+
+/** 只发给本人的那部分 */
+export function buildSelf(room: Room, clientId: string): SelfNet {
   const me = room.players.get(clientId)!
-  const c = room.clients.get(clientId)!
-  const self: SelfNet = {
+  return {
     exp: me.exp,
     expNext: expToNext(me.level),
     wuzhu: me.wuzhu,
@@ -294,16 +319,19 @@ export function buildSnapshot(room: Room, clientId: string): ServerMsg {
     targetId: me.targetId,
     moveTarget: me.moveTarget ? { ...me.moveTarget } : null,
   }
+}
+
+/**
+ * 一个客户端的完整快照。**留着是因为 tests 与 scripts 有调用点**；
+ * runTick 走的是 buildWorld + buildSelf 那条（世界那份只算一次）。
+ */
+export function buildSnapshot(room: Room, clientId: string): ServerMsg {
+  const c = room.clients.get(clientId)!
   return {
     t: 'snapshot',
-    tick: room.tick,
     ackSeq: c.lastAckSeq,
-    self,
-    players: [...room.players.values()].map(playerNet),
-    mobs: [...room.mobs.values()].map(mobNet),
-    drops: [...room.drops.values()].map(dropNet),
-    projectiles: [...room.projectiles.values()].map(projNet),
-    fields: [...room.fields.values()].map(fieldNet),
+    self: buildSelf(room, clientId),
+    ...buildWorld(room),
   }
 }
 
@@ -322,13 +350,14 @@ export function runTick(room: Room): void {
   // 在快照之前：这一 tick 捡走的东西不该再出现在这一帧的地面上
   autoPickup(room)
 
+  // 世界那份只算一次，逐客户端只补 self 与 ackSeq
+  const world = buildWorld(room)
   for (const [id, c] of room.clients) {
     if (!room.players.has(id)) continue
-    c.send(buildSnapshot(room, id))
+    c.send({ t: 'snapshot', ackSeq: c.lastAckSeq, self: buildSelf(room, id), ...world })
   }
-  for (const ev of room.events) {
-    room.broadcast({ t: 'event', ev })
-  }
+  // 一 tick 一条，而不是一条事件一条消息 —— 见 protocol.ts 上 `events` 的说明
+  if (room.events.length > 0) room.broadcast({ t: 'events', evs: room.events })
   // 广播之后才清空。放在 tick 开头清会丢掉 WS 回调里产生的事件——
   // handlePickup / handleUseItem 跑在两个 tick 之间，它们 push 的
   // learn / notice 会在广播前就被抹掉。
