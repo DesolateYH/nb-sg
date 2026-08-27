@@ -32,12 +32,23 @@ export interface StepCtx {
   attackRange: number
   /**
    * p.targetId 对应的怪的位置。服务端给权威值，客户端给插值后的值。
-   * 与 stepMob 收 target 是同一个套路。两端差一个 INTERP_DELAY_MS 的怪位移
-   * （最快的红貂 110 px/s × 0.1s ≈ 11 px），只在追击途中存在，
-   * 一进射程就停下、误差归零。射程边界上可能出现一帧本地闪了服务端没结算的
-   * 特效，那是表现层的事，伤害始终以服务端为准。
+   * 与 stepMob 收 target 是同一个套路。两端差一个 INTERP_DELAY_MS 的怪位移，
+   * 只在追击途中存在，一进射程就停下、误差归零。
    */
   targetPos: Waypoint | null
+  /**
+   * 开火判定的额外容差（px）。**服务端填 RANGE_SLACK，客户端填 0。**
+   *
+   * 这是整个 StepCtx 里唯一两端不同的字段，理由见 shared/constants.ts 的
+   * RANGE_SLACK：同一份判定代码、两个时刻的 targetPos，怪在动时会算出不同
+   * 结论，玩家看到的是「挥了一下、怪不掉血」。让服务端宽这一档，
+   * 客户端认为够得着的服务端就一定也够得着。
+   *
+   * **只进开火判定，不进追击的 reach。** reach 决定「追到多近就停下打」，
+   * 它影响位置；两端的 reach 不一样，预测与权威的落点就差一档，
+   * 每个快照都要纠偏一次 —— 修掉一个瞬移，引入一个持续的小抖动。
+   */
+  rangeSlack: number
 }
 
 /** 钳进地图内，并把落在障碍里的位置推到最近可通行处 */
@@ -234,7 +245,11 @@ export function stepPlayer(
   // 普攻：锁定目标进射程即出手，必中，没有几何判定
   if (
     canAct && p.targetId && ctx.targetPos && p.attackCd === 0
-    && inRange(p.x, p.y, PLAYER_R, ctx.targetPos.x, ctx.targetPos.y, MOB_R, ctx.attackRange)
+    && inRange(
+      p.x, p.y, PLAYER_R, ctx.targetPos.x, ctx.targetPos.y, MOB_R,
+      // 只有这一处加 slack，追击的 reach 不加 —— 见 StepCtx.rangeSlack
+      ctx.attackRange + ctx.rangeSlack,
+    )
   ) {
     p.attackCd = ctx.attackCd
     p.facing = Math.atan2(ctx.targetPos.y - p.y, ctx.targetPos.x - p.x)

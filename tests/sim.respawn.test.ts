@@ -13,6 +13,7 @@ const CTX: StepCtx = {
   speed: CLASSES.jianshi.speed,
   attackCd: attackCdFor('jianshi', 1),
       attackRange: attackRangeOf('jianshi'),
+  rangeSlack: 0,
   targetPos: null,
 }
 

@@ -36,7 +36,7 @@ function mkCtx(over: Partial<StepCtx> = {}): StepCtx {
   return {
     dt: SIM_DT, map: MAP, speed: c.speed,
     attackCd: attackCdFor('jianshi', 1),
-    attackRange: attackRangeOf('jianshi'), targetPos: null,
+    attackRange: attackRangeOf('jianshi'), rangeSlack: 0, targetPos: null,
     ...over,
   }
 }

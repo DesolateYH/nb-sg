@@ -5,6 +5,26 @@ export const SIM_DT = 1 / 60           // 模拟子步长，服务器每 tick �
 export const SUBSTEPS_PER_TICK = 3
 export const INPUT_SEND_MS = 50        // 客户端输入打包发送间隔
 export const INTERP_DELAY_MS = 100     // 远端实体渲染延迟
+/**
+ * 一帧最多补几个子步。20 × SIM_DT = 333ms。
+ *
+ * 原来写死 8（133ms）：帧时间一超过 133ms 就把剩下的 `acc` 直接扔掉，
+ * 于是本地预测少走了几步、位置落后于服务端，Reconciler 每个快照都要纠偏一次
+ * ——卡的时候自己会被往前拽，那正是「自己瞬移」。
+ *
+ * **不能随便调大。** 追赶步数上限同时是「单帧最多产生的输入条数」，
+ * 而长帧必然超过 INPUT_SEND_MS、每帧都会 flush 一次 outbox，所以它也是
+ * 单条 input 消息里最多的条数。MAX_INPUTS_PER_MSG 是 60，超了
+ * parseClientMsg 返回 null，服务端会**直接断连**。20 留了三倍余量。
+ */
+export const MAX_CATCHUP_STEPS = 20
+/**
+ * `acc` 攒到这么多就整段丢弃，不再追赶。
+ *
+ * 1 秒的量级只可能是标签页被切走过（rAF 停了）。真追的话人会瞬间冲出去一秒的
+ * 距离，而服务端那边压根没收到这些输入 —— 追不追都会纠偏，丢掉更干净。
+ */
+export const CATCHUP_GIVEUP_S = 1
 
 // 渲染尺寸（碰撞用 PLAYER_R / MOB_R，见下方「圆形实体」）
 export const PLAYER_W = 32
@@ -51,6 +71,25 @@ export const PLAYER_R = 16
 export const MOB_R = 18
 /** 走到离 waypoint 这么近就算到了，直接吸附过去，避免在点上来回抖 */
 export const WAYPOINT_EPS = 4
+/**
+ * 服务端开火判定的额外容差（px）。**只服务端用，客户端填 0。**
+ *
+ * 客户端喂给射程判定的是插值出来的怪位置（落后 INTERP_DELAY_MS），服务端喂的是
+ * 实时位置 —— 同一份判定代码（shared/sim.ts 的开火闸）、两个时刻的输入，
+ * 怪在动时会算出不同结论：客户端挥手、出声、扣本地 CD，服务端却不吐 attack
+ * 动作，于是没有伤害也没有 cast 事件。玩家看到的就是「攻击怪，怪不掉血」。
+ *
+ * 让服务端宽这一档，「客户端认为够得着」就蕴含「服务端一定也够得着」。
+ *
+ * 24 的来处：最快的怪是红貂 110 px/s（shared/mobs.ts）；链路差时插值的有效
+ * 延迟会超过标称的 100ms（renderTime 追过最新帧时 sample 退化成「用最新帧」），
+ * 按 200ms 算 110 × 0.2 = 22px，取 24。
+ *
+ * **玩家看到的射程不变**：客户端仍然只在标称射程处才挥手，这一档只负责让
+ * 服务端别否掉客户端已经承诺过的那一下，所以也不构成外挂面 ——
+ * 想多打 24px 得先让客户端愿意挥手。
+ */
+export const RANGE_SLACK = 24
 
 // 怪物巡逻：绕出生点走定半径圆，角速度写死，无随机
 export const PATROL_RADIUS = 120

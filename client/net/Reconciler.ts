@@ -82,6 +82,10 @@ export class Reconciler {
       speed: cfg.speed,
       attackCd: attackCdFor(p.cls, p.level, equipBonus(p.equipped)),
       attackRange: attackRangeOf(p.cls),
+      // **客户端一律 0。** 服务端那侧填 RANGE_SLACK，比这边宽 ——
+      // 于是「本地认为够得着」蕴含「服务端也够得着」，空挥消失。
+      // 反过来给客户端加 slack 就等于本地射程变长，那才是真的假动作
+      rangeSlack: 0,
       targetPos,
     }
   }

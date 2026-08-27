@@ -35,6 +35,8 @@ function mkCtx(cls: ClassId = 'jianshi', over: Partial<StepCtx> = {}): StepCtx {
     dt: SIM_DT, map: BAJUN_EAST, speed: c.speed,
     attackCd: attackCdFor(cls, 1),
     attackRange: attackRangeOf(cls),
+    // 这些用例走的是客户端那一侧的判定，所以容差是 0（见 StepCtx.rangeSlack）
+    rangeSlack: 0,
     targetPos: null,
     ...over,
   }

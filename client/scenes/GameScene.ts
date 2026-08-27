@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import { CLASSES, attackCdFor, moveOf, skillsOf } from '../../shared/classes'
 import {
-  INPUT_SEND_MS, INTERP_DELAY_MS, MOB_R, PICKUP_RANGE,
+  CATCHUP_GIVEUP_S, INPUT_SEND_MS, INTERP_DELAY_MS, MAX_CATCHUP_STEPS, MOB_R, PICKUP_RANGE,
   PLAYER_H, PLAYER_R, PLAYER_W, SIM_DT,
 } from '../../shared/constants'
 import { inRange, lockRangeOf, nearestLockable, type Lockable } from '../../shared/combat'
@@ -24,6 +24,7 @@ import { ChatBox } from '../ui/ChatBox'
 import { Menu } from '../ui/Menu'
 import { Connection, serverUrl } from '../net/Connection'
 import { Interpolator } from '../net/Interpolator'
+import { ServerClock } from '../net/ServerClock'
 import { Reconciler, driftMode } from '../net/Reconciler'
 import { drawBackdrop } from '../render/Backdrop'
 import { drawRim, rimCameraBounds } from '../render/rim'
@@ -195,6 +196,8 @@ export class GameScene extends Phaser.Scene {
   private myStatusTexts!: Phaser.GameObjects.Text[]
   private remotes = new Map<string, RemoteView>()
   private mobInterp = new Interpolator<MobNet>()
+  /** 服务器 tick → 本地时钟。插值的采样点靠它落在同一条轴上 */
+  private clock = new ServerClock()
   private mobViews = new Map<string, RemoteView>()
   /** 弹丸速度快、生命短，不做插值，直接用最新帧 */
   private latestProjectiles: ProjNet[] = []
@@ -356,6 +359,9 @@ export class GameScene extends Phaser.Scene {
         this.outbox = []
         this.interp.clear()
         this.mobInterp.clear()
+        // 时钟也要清。重连后 offset 是按旧链路的延迟估的，留着会让
+        // 采样点停在过去，画面上是「回到几秒前又追上来」
+        this.clock.clear()
         // needsResync 期间 update 直接 return，这几块得手动擦掉旧的一帧
         this.fxTelegraph.clear()
         this.fxCursor.clear()
@@ -421,8 +427,13 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    this.interp.push(performance.now(), m.players.filter((p) => p.id !== this.myId))
-    this.mobInterp.push(performance.now(), m.mobs)
+    // 时间戳用**服务器 tick 折算出的时刻**，不用到达时刻。到达时刻会在
+    // 主线程卡顿或链路排队时把几帧挤到同一毫秒，插值时间轴一压扁就是瞬移。
+    // 见 client/net/ServerClock.ts 开头那段。
+    const stamp = ServerClock.timeOf(m.tick)
+    this.interp.push(stamp, m.players.filter((p) => p.id !== this.myId))
+    this.mobInterp.push(stamp, m.mobs)
+    this.clock.push(m.tick, performance.now())
     this.lastTick = m.tick
     this.latestProjectiles = m.projectiles
     this.latestFields = m.fields
@@ -924,16 +935,24 @@ export class GameScene extends Phaser.Scene {
 
     // 先采样：下面的子步循环要用 latestMobs 解析追击目标的位置，
     // 采样晚一步就会用上一帧的数据
-    const now = performance.now()
-    this.latestRemotes = this.interp.sample(now - INTERP_DELAY_MS)
-    this.latestMobs = this.mobInterp.sample(now - INTERP_DELAY_MS)
+    // 采样点也要落在服务器时间轴上。时钟还没建立起来（刚进场、刚重连）时
+    // 给 +Infinity，Interpolator 会退化成「用最新一帧」——和换轴之前一样
+    const srvNow = this.clock.now(performance.now())
+    const at = srvNow === null ? Infinity : srvNow - INTERP_DELAY_MS
+    this.latestRemotes = this.interp.sample(at)
+    this.latestMobs = this.mobInterp.sample(at)
 
     this.handleMouse()
 
-    // 固定步长采样：与服务器的 SIM_DT 逐位一致，是预测能收敛的前提
+    // 固定步长采样：与服务器的 SIM_DT 逐位一致，是预测能收敛的前提。
+    //
+    // 攒得太多只有一种可能：标签页被切走过（rAF 停了）。那一段直接丢，
+    // 追的话人会瞬间冲出一秒的距离。**其余情况一律追完**——
+    // 少走的子步会变成位置落后，然后被纠偏拽回去，那就是「自己瞬移」。
     this.acc += delta / 1000
+    if (this.acc > CATCHUP_GIVEUP_S) this.acc = 0
     let guard = 0
-    while (this.acc >= SIM_DT && guard < 8) {
+    while (this.acc >= SIM_DT && guard < MAX_CATCHUP_STEPS) {
       // 一帧的命令只喂给第一个子步，其余子步 cmd 为 null
       const cmd = this.pendingCmd
       this.pendingCmd = null
@@ -946,7 +965,8 @@ export class GameScene extends Phaser.Scene {
       this.acc -= SIM_DT
       guard++
     }
-    if (guard >= 8) this.acc = 0 // 页面切走后回来，丢弃积压而不是暴冲
+    // 撞上上限时**不清 acc**：剩下的留到下一帧继续追。清掉就又变成丢步了，
+    // 而丢步正是上面要修的那件事。GIVEUP 那道闸已经挡住了真正该丢的量级。
 
     if (time - this.lastSendAt >= INPUT_SEND_MS && this.outbox.length > 0) {
       this.conn.send({ t: 'input', inputs: this.outbox })
