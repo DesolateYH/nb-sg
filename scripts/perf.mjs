@@ -13,11 +13,12 @@
 // （前后同样的机器人数），真正的服务端判据是 tick 频率 —— setInterval 不补偿，
 // runTick 一超过 50ms，快照里的 tick 号推进就会掉到 20Hz 以下，藏不住。
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import WebSocket from 'ws'
 import { startServer } from '../server/index.ts'
+import { findChromium } from './lib/chromium.mjs'
 import { CLASS_IDS } from '../shared/classes.ts'
 import { CENTER_X, CENTER_Y, INPUT_SEND_MS, SUBSTEPS_PER_TICK, TICK_RATE } from '../shared/constants.ts'
 
@@ -80,21 +81,6 @@ function pct(sorted, p) {
   return sorted[Math.min(sorted.length - 1, Math.floor(p * (sorted.length - 1)))]
 }
 
-function findChromium() {
-  const cache = join(process.env.HOME, 'Library/Caches/ms-playwright')
-  if (existsSync(cache)) {
-    const dir = readdirSync(cache).filter((d) => d.startsWith('chromium-')).sort().at(-1)
-    if (dir) {
-      const p = join(cache, dir, 'chrome-mac/Chromium.app/Contents/MacOS/Chromium')
-      if (existsSync(p)) return p
-    }
-  }
-  for (const p of [
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Applications/Chromium.app/Contents/MacOS/Chromium',
-  ]) if (existsSync(p)) return p
-  throw new Error('找不到 Chromium/Chrome，装一个或改 findChromium()')
-}
 
 // ---------- 构建 ----------
 // 服务器托管的是 dist/。改了 client/ 不 build，浏览器那一栏量的就是上一版画面。

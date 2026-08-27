@@ -42,6 +42,23 @@ async function idle(st, ticks) {
   }
 }
 
+/**
+ * 空转到 `pred(st.snap)` 成立为止，最多 `maxTicks` 个 tick。
+ *
+ * **不能用「空转固定几拍再断言」**。这个脚本原来一律 `idle(js, 2)`，
+ * 靠的是「50ms × 2 一定够一次 cast 走完一个来回」。房间里的怪从 10 只涨到
+ * 39 只之后，单 tick 的活变多，那个假设开始随机不成立 —— 三次里挂一次，
+ * 而且挂的是「剑荡八荒放不出来」这种看着像功能坏了的断言。
+ * 冒烟脚本挂得随机比不跑还糟：它会让人去改根本没坏的代码。
+ */
+async function until(st, pred, maxTicks = 20) {
+  for (let t = 0; t < maxTicks; t++) {
+    if (st.snap && pred(st.snap)) return true
+    await idle(st, 1)
+  }
+  return st.snap ? pred(st.snap) : false
+}
+
 const js = client('剑侍甲', 'jianshi')
 while (!js.id) await new Promise((r) => setTimeout(r, 20))
 await idle(js, 2)
@@ -58,15 +75,16 @@ check('剑侍 1 级会两招（饮血剑舞 / 回风拂柳，都是官方 1 级�
 
 send(js, { type: 'attackTarget', id: 'm1' })
 await idle(js, 1)
-// slot 2 是剑刃噬心，官方 5 级
+// slot 2 是剑刃噬心，官方 5 级。**这一条只能空转固定拍数**：
+// 它验的是「什么都没发生」，没有可等的条件
 send(js, { type: 'cast', slot: 2 })
-await idle(js, 2)
+await idle(js, 4)
 check('等级不够的槽位放不出来',
   js.snap.self.skillCds[2] === 0,
   `skillCds=${JSON.stringify(js.snap.self.skillCds)}`)
 
 send(js, { type: 'cast', slot: 0 })
-await idle(js, 2)
+await until(js, (s) => s.self.skillCds[0] > 0)
 check('1 级能放 slot 0', js.snap.self.skillCds[0] > 0,
   `slot0 CD=${js.snap.self.skillCds[0]}`)
 check('放 slot 0 不影响 slot 1 的 CD —— 每招各自一个计时器',
@@ -81,7 +99,7 @@ await idle(js, 2)
 check('25 级会七招', skillsOf('jianshi', 25).length === 7)
 
 send(js, { type: 'cast', slot: 6 })
-await idle(js, 2)
+await until(js, (s) => s.self.skillCds[6] > 0)
 check('25 级能放 slot 6（剑荡八荒）', js.snap.self.skillCds[6] > 0)
 check('剑荡八荒的 CD 是档位里的 10 秒',
   Math.abs(js.snap.self.skillCds[6] - CLASSES.jianshi.moves[6].cd) < 1,
@@ -92,7 +110,8 @@ const before = js.snap.self.skillCds.map((c) => c > 0)
 js.ws.send(JSON.stringify({
   t: 'input', inputs: [{ seq: js.seq++, cmd: { type: 'cast', slot: 99 } }],
 }))
-await idle(js, 3)
+// 同样是「什么都没发生」，只能空转；多给几拍留余量
+await idle(js, 5)
 check('越界 slot 不产生任何效果（协议层就拒了整条 input）',
   JSON.stringify(js.snap.self.skillCds.map((c) => c > 0)) === JSON.stringify(before),
   JSON.stringify(js.snap.self.skillCds))
