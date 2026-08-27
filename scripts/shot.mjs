@@ -12,9 +12,10 @@ import { spawn, spawnSync } from 'node:child_process'
 import { startServer } from '../server/index.ts'
 import { maxHpFor } from '../shared/classes.ts'
 import WebSocket from 'ws'
-import { mkdtempSync, rmSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { findChromium } from './lib/chromium.mjs'
 
 // ---------- 参数 ----------
 const argv = process.argv.slice(2)
@@ -98,36 +99,6 @@ const OPT = {
   probe: arg('probe', null),
 }
 
-// ---------- 找 Chromium ----------
-function findChromium() {
-  const cache = join(process.env.HOME, 'Library/Caches/ms-playwright')
-  if (existsSync(cache)) {
-    // 新旧两种目录结构都要认。Playwright 从 chromium-1234 那一版起改成了
-    // chrome-mac-arm64/「Google Chrome for Testing.app」，只认老路径的话
-    // 这里会一路掉到 /Applications/Google Chrome —— 而那个是用户日常在用的
-    // 浏览器，起 headless 实例常常和已经跑着的那个抢 profile，表现是「CDP 连不上」。
-    // 排序按版本号数字，不是字符串：'1124' > '1099' 但 'chromium-99' > 'chromium-1234'
-    const dirs = readdirSync(cache)
-      .filter((d) => /^chromium-\d+$/.test(d))
-      .sort((a, b) => Number(a.slice(9)) - Number(b.slice(9)))
-      .reverse()
-    for (const dir of dirs) {
-      for (const rel of [
-        'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
-        'chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
-        'chrome-mac/Chromium.app/Contents/MacOS/Chromium',
-      ]) {
-        const p = join(cache, dir, rel)
-        if (existsSync(p)) return p
-      }
-    }
-  }
-  for (const p of [
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Applications/Chromium.app/Contents/MacOS/Chromium',
-  ]) if (existsSync(p)) return p
-  throw new Error('找不到 Chromium/Chrome，装一个或改 findChromium()')
-}
 
 const CHROME = findChromium()
 const PORT = 9334

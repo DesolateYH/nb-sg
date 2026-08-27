@@ -6,8 +6,9 @@ import WebSocket from 'ws'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { findChromium } from './lib/chromium.mjs'
 
-const CHROME = '/Users/ws.qiu/Library/Caches/ms-playwright/chromium-1124/chrome-mac/Chromium.app/Contents/MacOS/Chromium'
+const CHROME = findChromium()
 const PORT = 9333
 const profile = mkdtempSync(join(tmpdir(), 'nbsg-chrome-'))
 
