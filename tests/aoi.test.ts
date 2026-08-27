@@ -111,7 +111,7 @@ describe('runTick 发出的快照已经裁过', () => {
 
     // 图角。**不能直接写 p.x + AOI_RADIUS + 300**：那个坐标在图外，
     // stepMob 的 settle 会把它拽回图里，一 tick 之后就不远了
-    const far = newMob({ ...MOB_SPAWNS[1], id: 'faraway', x: 2300, y: 2300 })
+    const far = newMob({ ...MOB_SPAWNS[1], id: 'faraway', x: 600, y: 600 })
     room.mobs.set(far.id, far)
 
     runTick(room)

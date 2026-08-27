@@ -44,10 +44,10 @@ function floodFromVillage(): Set<number> {
 }
 
 describe('地图基本形状', () => {
-  it('巴郡东郊 2400×2400，出生点是中心村且可通行', () => {
+  it('巴郡东郊 4800×4800，出生点是中心村且可通行', () => {
     expect(MAP.id).toBe('bajun_east')
-    expect(MAP.width).toBe(2400)
-    expect(MAP.height).toBe(2400)
+    expect(MAP.width).toBe(4800)
+    expect(MAP.height).toBe(4800)
     expect(MAP.spawnX).toBe(CENTER_X)
     expect(MAP.spawnY).toBe(CENTER_Y)
     expect(blocked(MAP, MAP.spawnX, MAP.spawnY, MOB_R)).toBe(false)
@@ -68,7 +68,7 @@ describe('地图基本形状', () => {
 describe('硬约束 1：从中心村可达全部刷怪点，且没有孤岛', () => {
   const reach = floodFromVillage()
 
-  it('8 个刷怪点全部可达', () => {
+  it('刷怪点全部可达', () => {
     for (const s of MOB_SPAWNS) {
       const c = cellOf(s.x, s.y)
       const g = walkGrid(MAP)
@@ -131,7 +131,7 @@ describe('硬约束 2：巡逻圆全程可通行', () => {
 })
 
 describe('硬约束 3：怪种与所在环对应', () => {
-  it('刷怪点正好 8 个，等于 MOB_COUNT', () => {
+  it('刷怪点数量等于 MOB_COUNT', () => {
     expect(MOB_SPAWNS).toHaveLength(MOB_COUNT)
   })
 
@@ -143,7 +143,8 @@ describe('硬约束 3：怪种与所在环对应', () => {
 
   it('中心村是竹林、图角是古迹', () => {
     expect(ringAt(CENTER_X, CENTER_Y)).toBe('bamboo')
-    expect(ringAt(CENTER_X + 1190, CENTER_Y + 1190)).toBe('ruins')
+    // 图角。半对角 2400×√2 ≈ 3394，远在中环 1900×1.26 = 2394 之外
+    expect(ringAt(CENTER_X + 2390, CENTER_Y + 2390)).toBe('ruins')
   })
 })
 
@@ -201,9 +202,16 @@ describe('地形不规则度', () => {
 
   it('障碍的尺寸有明显的参差，不是一套模板复制的', () => {
     const circles = MAP.obstacles.filter((o) => o.shape === 'circle')
-    const radii = new Set(circles.map((o) => (o as { r: number }).r))
-    // 上一版 6 丛竹子全是 r=44，只有 1 种半径
-    expect(radii.size).toBeGreaterThan(circles.length / 2)
+    const radii = circles.map((o) => (o as { r: number }).r)
+    const kinds = new Set(radii)
+    // 上一版 6 丛竹子全是 r=44，只有 1 种半径。
+    // **不能再写「种数 > 个数的一半」**：半径取的是 24~58 的整数，
+    // 至多 35 种，而图放大之后圆形障碍有一百多个 —— 那条断言从此不可能成立，
+    // 它守的其实是「有没有用模板」。换成两条直接表达这件事的：
+    // 种数够多，且没有哪一种独大
+    expect(kinds.size).toBeGreaterThan(20)
+    const most = Math.max(...[...kinds].map((r) => radii.filter((v) => v === r).length))
+    expect(most / radii.length).toBeLessThan(0.2)
   })
 
   /**

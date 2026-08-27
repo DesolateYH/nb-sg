@@ -145,34 +145,49 @@ export function eliteAtkOf(type: MobType, elite: boolean): number {
 }
 
 /**
- * 8 个固定刷新点，按同心难度铺开：内环竹叶青、中环小猕猴、外环红貂。
+ * 31 个固定刷新点（25 普通 + 6 守关精英），按同心难度铺开：
+ * 内环竹叶青、中环小猕猴、外环红貂。
  * 原作里这三种怪同图共存，分环只是让新手从中心村往外走时难度递增。
  *
- * 坐标与 BAJUN_EAST.obstacles 是**一起验证过**的，三条硬约束见
- * shared/map.ts 上方注释与 tests/map.test.ts。单独挪某一个点很容易
- * 让「巡逻圆全程可通行」那条挂掉——任何障碍表面到这里的距离必须 > 138。
- * 数量必须等于 MOB_COUNT。
+ * **整份是 scripts/genmap.mjs 跑出来的**，连同 BAJUN_EAST.obstacles ——
+ * 两者是一起验证过的，三条硬约束见 shared/map.ts 上方注释与 tests/map.test.ts。
+ * 手动挪某一个点很容易让「巡逻圆全程可通行」那条挂掉（任何障碍表面到这里的
+ * 距离必须 > 190），也很容易和邻近刷怪点的巡逻圆叠上。要改就改生成器里的
+ * SPEC 表再重跑，别直接改这份字面量。数量必须等于 MOB_COUNT。
+ *
+ * 精英一律**顶在 cap 上**，也就是贴着谷壁（离图边正好 210）：
+ * 它们是「往外走的理由」，缩在带子中间就没有那个理由了。
  */
 export const MOB_SPAWNS: SpawnPoint[] = [
-  // 方位角是手挑的（刻意不均匀），到中心的距离则按**各自方位上地带有多宽**
-  // 取比例算出来——地带边界不规则之后，同一个距离在不同方位可能分属两个带，
-  // 写死一圈等距的坐标必然有几个落错带。
-  // 内环 竹林（距中心 459 / 427 / 318）
-  { id: 'm1', type: 'zhuyeqing', x: 751, y: 1296 },
-  { id: 'm2', type: 'zhuyeqing', x: 1554, y: 961 },
-  { id: 'm3', type: 'zhuyeqing', x: 1272, y: 1510 },
-  // 中环 溪谷（距中心 686 / 857 / 854）
-  { id: 'm4', type: 'xiaomihou', x: 797, y: 645 },
-  { id: 'm5', type: 'xiaomihou', x: 2010, y: 1479 },
-  { id: 'm6', type: 'xiaomihou', x: 993, y: 2029 },
-  // 外环 古迹（距中心 898 / 973）——比中环的还近，因为这两个方位的地带
-  // 边界本身就往里凹，光看距离会以为它们在中环
-  { id: 'm7', type: 'hongdiao', x: 456, y: 698 },
-  { id: 'm8', type: 'hongdiao', x: 1851, y: 477 },
-  // 守关精英两只，贴着谷壁。坐标同样是离线搜出来的（脚本按三条硬约束筛：
-  // 在古迹带、巡逻圆全程落在 walkGrid 的可通行格里、从中心村可达），
-  // 再按方位与「离图边 210~300」挑。方位取 150° 与 300° 而不是正对的一对，
-  // 理由和地带边界不做正圆一样：对称的布局俯视下一眼就看得出是摆的
-  { id: 'e1', type: 'hongdiao', x: 240, y: 1524, elite: true },
-  { id: 'e2', type: 'hongdiao', x: 2166, y: 216, elite: true },
+  { id: 'm1', type: 'zhuyeqing', x: 1501, y: 2591 },  // 距中心 919
+  { id: 'm2', type: 'zhuyeqing', x: 3107, y: 1923 },  // 距中心 853
+  { id: 'm3', type: 'zhuyeqing', x: 2543, y: 3020 },  // 距中心 636
+  { id: 'm4', type: 'zhuyeqing', x: 2295, y: 1546 },  // 距中心 860
+  { id: 'm5', type: 'zhuyeqing', x: 2020, y: 2837 },  // 距中心 579
+  { id: 'm6', type: 'zhuyeqing', x: 2983, y: 2635 },  // 距中心 629
+  { id: 'm7', type: 'zhuyeqing', x: 2081, y: 2271 },  // 距中心 344
+  { id: 'm8', type: 'zhuyeqing', x: 2983, y: 3174 },  // 距中心 969
+  { id: 'm9', type: 'xiaomihou', x: 1594, y: 1290 },  // 距中心 1372
+  { id: 'm10', type: 'xiaomihou', x: 4020, y: 2958 },  // 距中心 1713
+  { id: 'm11', type: 'xiaomihou', x: 1987, y: 4057 },  // 距中心 1708
+  { id: 'm12', type: 'xiaomihou', x: 2866, y: 967 },  // 距中心 1507
+  { id: 'm13', type: 'xiaomihou', x: 987, y: 3183 },  // 距中心 1615
+  { id: 'm14', type: 'xiaomihou', x: 3719, y: 2144 },  // 距中心 1344
+  { id: 'm15', type: 'xiaomihou', x: 2874, y: 3465 },  // 距中心 1166
+  { id: 'm16', type: 'xiaomihou', x: 993, y: 2202 },  // 距中心 1421
+  { id: 'm17', type: 'hongdiao', x: 656, y: 1965 },  // 距中心 1797
+  { id: 'e1', type: 'hongdiao', x: 210, y: 1236, elite: true },  // 距中心 2480
+  { id: 'm18', type: 'hongdiao', x: 940, y: 1085 },  // 距中心 1965
+  { id: 'e4', type: 'hongdiao', x: 867, y: 210, elite: true },  // 距中心 2673
+  { id: 'm19', type: 'hongdiao', x: 3002, y: 653 },  // 距中心 1848
+  { id: 'e2', type: 'hongdiao', x: 3822, y: 210, elite: true },  // 距中心 2611
+  { id: 'm20', type: 'hongdiao', x: 3833, y: 1063 },  // 距中心 1960
+  { id: 'e6', type: 'hongdiao', x: 4590, y: 1332, elite: true },  // 距中心 2437
+  { id: 'm21', type: 'hongdiao', x: 4078, y: 4020 },  // 距中心 2332
+  { id: 'e3', type: 'hongdiao', x: 3768, y: 4590, elite: true },  // 距中心 2582
+  { id: 'm22', type: 'hongdiao', x: 2891, y: 4006 },  // 距中心 1679
+  { id: 'm25', type: 'hongdiao', x: 2467, y: 4325 },  // 距中心 1926
+  { id: 'm23', type: 'hongdiao', x: 740, y: 4180 },  // 距中心 2434
+  { id: 'e5', type: 'hongdiao', x: 210, y: 4173, elite: true },  // 距中心 2818
+  { id: 'm24', type: 'hongdiao', x: 481, y: 3508 },  // 距中心 2216
 ]

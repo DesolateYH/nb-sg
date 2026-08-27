@@ -22,12 +22,15 @@ function ctx(id: string): ClientCtx {
 function setup(n = 2) {
   const room = new Room()
   spawnAllMobs(room)
+  const anchor = [...room.mobs.values()].find((x) => x.type === 'zhuyeqing')!
   const ps = Array.from({ length: n }, (_, i) => {
     const p = newPlayer(`p${i + 1}`, `甲乙丙丁戊己`[i], 'jianshi', room.map)
     room.addPlayer(p, ctx(p.id))
-    // 默认都站在一起，测的是分账而不是跑位
-    p.x = 1200
-    p.y = 1200
+    // 默认都站在**第一只竹叶青身上**，测的是分账而不是跑位。
+    // 不能站出生点：分账按队友离击杀点的距离筛（PARTY_SHARE_RANGE），
+    // 而刷怪点离中心村可以有一千多 px —— 站在村里等于所有人都被筛掉
+    p.x = anchor.x
+    p.y = anchor.y
     p.level = 30 // 拉高等级避免升级把 exp 清掉
     return p
   })
@@ -160,7 +163,7 @@ describe('经验分账', () => {
     const { room, ps } = setup()
     handlePartyInvite(room, 'p1', 'p2')
     handlePartyAccept(room, 'p2')
-    ps[1].x = 1200 + PARTY_SHARE_RANGE + 100
+    ps[1].x += PARTY_SHARE_RANGE + 100
     const m = [...room.mobs.values()].find((x) => x.type === 'zhuyeqing')!
     killMob(room, m, 'p1', () => 0.99)
     expect(ps[1].exp).toBe(0)

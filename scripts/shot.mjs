@@ -341,8 +341,8 @@ if (OPT.bots > 0) {
     const { pathTo } = await import('../shared/map.ts')
     all.forEach((q, i) => {
       const a = (i / all.length) * Math.PI * 2
-      const tx = 1200 + Math.cos(a) * 380
-      const ty = 1200 + Math.sin(a) * 380
+      const tx = h.room.map.spawnX + Math.cos(a) * 380
+      const ty = h.room.map.spawnY + Math.sin(a) * 380
       q.moveTarget = { x: tx, y: ty }
       q.path = pathTo(h.room.map, q.x, q.y, tx, ty)
     })

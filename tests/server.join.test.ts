@@ -3,7 +3,7 @@ import WebSocket from 'ws'
 import { startServer, type ServerHandle } from '../server/index'
 import { newPlayer } from '../server/room'
 import type { ServerMsg } from '../shared/protocol'
-import { ROOM_CAPACITY } from '../shared/constants'
+import { CENTER_X, CENTER_Y, ROOM_CAPACITY } from '../shared/constants'
 
 let handle: ServerHandle | null = null
 const sockets: WebSocket[] = []
@@ -138,7 +138,8 @@ describe('权威循环', () => {
     const first = await nextMsg(ws, 'snapshot')
     const x0 = first.t === 'snapshot' ? first.players.find((p) => p.id === myId)!.x : 0
 
-    ws.send(inputBatch(0, 60, { type: 'moveTo', x: 1900, y: 1200 }))
+    // 落点相对出生点取，不写死坐标 —— 写死的那一版在图放大之后成了「往左走」
+    ws.send(inputBatch(0, 60, { type: 'moveTo', x: CENTER_X + 700, y: CENTER_Y }))
     const done = await waitFor(ws, (m) => m.t === 'snapshot' && m.ackSeq >= 59)
     expect(done.t).toBe('snapshot')
     if (done.t === 'snapshot') {

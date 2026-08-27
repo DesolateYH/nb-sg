@@ -28,27 +28,79 @@ const CLEAR = 190
 const ringR = ringRadiusAt
 
 const D=Math.PI/180
+
+/**
+ * 这套布局最初是照着 2400 的图、内环 550 挑的，锚点记的是**绝对坐标**。
+ * 图一放大那些坐标就全部落错带。`polar()` 把它们换算成
+ * 「方位角 + 占该方位地带半径的比例」——换算完就与图的大小完全无关，
+ * 改 MAP_W / RING_* 重跑即可，布局的形状原样跟着放大。
+ */
+const LEGACY_C=1200,LEGACY_INNER=550
+const polar=(x,y)=>{const dx=x-LEGACY_C,dy=y-LEGACY_C,a=Math.atan2(dy,dx)
+  return {a,f:Math.hypot(dx,dy)/ringR(LEGACY_INNER,a)}}
+/** 内环里按比例定位：f=1 正好压在内环边界上 */
+const atInner=(a,f)=>({x:CX+Math.cos(a)*ringR(RING_INNER,a)*f,y:CY+Math.sin(a)*ringR(RING_INNER,a)*f})
+
 // ── 刷怪点：角度手挑（不均匀），距离按各自角度的地带宽度取比例 ──
+// 图放大四倍之后 8 个点在图上稀得看不见，扩到 24 普通 + 6 守关精英。
+// 角度仍然是手挑的、刻意不均匀 —— 均分一圈俯视下一眼就看得出是摆的
 const SPEC=[
+  // 内环 竹林
   ['m1','zhuyeqing',168,0.80],['m2','zhuyeqing',-34,0.86],['m3','zhuyeqing',77,0.72],
-  ['m4','xiaomihou',-126,0.34],['m5','xiaomihou',19,0.58],['m6','xiaomihou',104,0.80],
-  ['m7','hongdiao',214,0.30],['m8','hongdiao',-48,0.55],
+  ['m4','zhuyeqing',-97,0.63],['m5','zhuyeqing',131,0.45],['m6','zhuyeqing',22,0.51],
+  ['m7','zhuyeqing',-158,0.38],['m8','zhuyeqing',53,0.90],
+  // 中环 溪谷
+  ['m9','xiaomihou',-126,0.34],['m10','xiaomihou',19,0.58],['m11','xiaomihou',104,0.80],
+  ['m12','xiaomihou',-72,0.72],['m13','xiaomihou',151,0.62],['m14','xiaomihou',-11,0.28],
+  ['m15','xiaomihou',66,0.44],['m16','xiaomihou',-172,0.55],
+  // 外环 古迹 + 守关精英。
+  //
+  // **方位不能随便挑。** 古迹带在正东正西正南正北这种轴向上被图边挤没了
+  // （半径 1900 × 1.26 = 2394 已经压在半图宽 2400 上），能塞下一个巡逻圆
+  // 的只有四段：约 [-169,-122] / [-74,-21] / [41,90] / [131,151]。
+  // 挑之前先跑一遍「cap/rm」的探针，别拍脑袋 —— 拍出来的十有八九落在缝里，
+  // 生成器会直接抛「这个方位塞不进外环」。
+  // 精英的 f 一律取高档（贴谷壁），普通的取低档，同一段里交错排开
+  ['m17','hongdiao',-166,0.35],['e1','hongdiao',-152,0.92,true],
+  ['m18','hongdiao',-138,0.55],['e4','hongdiao',-125,0.88,true],
+  ['m19','hongdiao',-71,0.30],['e2','hongdiao',-57,0.90,true],
+  ['m20','hongdiao',-43,0.60],['e6','hongdiao',-26,0.86,true],
+  ['m21','hongdiao',44,0.25],['e3','hongdiao',58,0.95,true],
+  ['m22','hongdiao',73,0.50],['m25','hongdiao',88,0.84],
+  ['m23','hongdiao',133,0.40],['e5','hongdiao',141,0.90,true],['m24','hongdiao',150,0.70],
 ]
-const spawns=SPEC.map(([id,type,deg,f])=>{const a=deg*D
+const spawns=SPEC.map(([id,type,deg,f,elite])=>{const a=deg*D
   const ri=ringR(RING_INNER,a),rm=ringR(RING_MID,a)
   let d
   if(type==='zhuyeqing')d=ri*f
   else if(type==='xiaomihou')d=ri+(rm-ri)*f
   else {
-    // 外环：标称在中环外侧一点，但要保证半径 120 的巡逻圆离图边还有余量
+    // 外环：标称在中环外侧一点，但要保证半径 120 的巡逻圆离图边还有余量。
+    // 精英再往外压一档，读作「守在谷口」
     const MARGIN=210
     const cap=Math.min(
       Math.abs(Math.cos(a))<1e-6?Infinity:(Math.cos(a)>0?MAP-MARGIN-CX:MARGIN-CX)/Math.cos(a),
       Math.abs(Math.sin(a))<1e-6?Infinity:(Math.sin(a)>0?MAP-MARGIN-CY:MARGIN-CY)/Math.sin(a))
-    d=Math.min(rm*(1.05+f*0.14),cap)
+    // 精英**顶到 cap**：cap 就是「巡逻圆离图边还剩 MARGIN」的那个半径，
+    // 顶上去等于把它们贴在谷壁上。tests/elite.test.ts 的「离图边 210~300」
+    // 守的正是这条 —— 精英是「往外走的理由」，缩在带子中间就没有那个理由了。
+    // f 在这里不参与，1.8 是个够大的数，保证 cap 那一支一定生效
+    d=Math.min(rm*(elite?1.8:1.05+f*0.14),cap)
     if(d<rm*1.03)throw new Error(`${id} 这个方位塞不进外环：cap=${Math.round(cap)} < 中环 ${Math.round(rm)}，把角度挪向对角线`)
   }
-  return {id,type,x:Math.round(CX+Math.cos(a)*d),y:Math.round(CY+Math.sin(a)*d)}})
+  const sp={id,type,x:Math.round(CX+Math.cos(a)*d),y:Math.round(CY+Math.sin(a)*d)}
+  if(elite)sp.elite=true
+  return sp})
+// 刷怪点之间也要留开：两个巡逻圆叠在一起时两窝怪会一直互相推挤。
+// 一次报全部，不是撞见一对就抛 —— 一对一对地改要重跑十几遍
+{
+  const clash=[]
+  for(let i=0;i<spawns.length;i++)for(let j=i+1;j<spawns.length;j++){
+    const d=Math.hypot(spawns[i].x-spawns[j].x,spawns[i].y-spawns[j].y)
+    if(d<PATROL*2+MOB_R*2)clash.push(`${spawns[i].id} × ${spawns[j].id} 相距 ${Math.round(d)}`)
+  }
+  if(clash.length){console.log('❌ 巡逻圆重叠：');clash.forEach(c=>console.log('  -',c));process.exit(1)}
+}
 
 // ── LCG，确定式 ──
 let s=0x2f6e2b1
@@ -65,6 +117,25 @@ const inMap=o=>o.shape==='circle'
   ? o.x-o.r>150&&o.y-o.r>150&&o.x+o.r<MAP-150&&o.y+o.r<MAP-150
   : o.x>150&&o.y>150&&o.x+o.w<MAP-150&&o.y+o.h<MAP-150
 const move=(o,dx,dy)=>({...o,x:Math.round(o.x+dx),y:Math.round(o.y+dy)})
+
+/**
+ * 出生点四条正方向 300 px 通道的净空。
+ *
+ * 「出生点四个正方向 300px 内在 walkGrid 里没有废格」是 tests/map.test.ts 的
+ * 一条硬约束（一出生就有两个方向贴着墙手感很差，而且「往某个方向走一段」
+ * 那几个用例会直接挂）。中心村的六块是照着这条摆的，但**竹丛是随机撒的**，
+ * 偶尔会有一两株落进通道 —— 上一版靠事后打印一条警告，得手工回去调锚点。
+ *
+ * 余量 70 = PLAYER_R(16) + 格对角(45) 再留一点：walkGrid 认的是整格作废，
+ * 连续判定看着还有十几 px，格子已经废了。
+ */
+const CORRIDOR=300,CORRIDOR_CLEAR=70
+function corridorClear(o){
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])
+    for(let d=0;d<=CORRIDOR;d+=16)
+      if(surfDist(o,CX+dx*d,CY+dy*d)<CORRIDOR_CLEAR)return false
+  return true
+}
 
 /**
  * 摆一个障碍：撞到刷怪点的 190 净空就沿「远离该点」的方向推，推不开才丢。
@@ -84,6 +155,7 @@ function place(o,want,tag){
       if(!inMap(cur))return why('出图边距')
       if(ringAt(c.x,c.y)!==want)return why(`落在 ${ringAt(c.x,c.y)} 应 ${want}，距中心 ${Math.round(Math.hypot(c.x-CX,c.y-CY))} 该角度中环 ${Math.round(ringR(RING_MID,Math.atan2(c.y-CY,c.x-CX)))} 内环 ${Math.round(ringR(RING_INNER,Math.atan2(c.y-CY,c.x-CX)))}`)
       if(surfDist(cur,CX,CY)<60)return why('压到中心村')
+      if(!corridorClear(cur))return why('压到出生点四条正方向通道')
       push(cur,want,tag);return true
     }
     const dx=c.x-worst.x,dy=c.y-worst.y,d=Math.hypot(dx,dy)||1
@@ -94,26 +166,59 @@ function place(o,want,tag){
 }
 
 // ═══ 1. 中心村：不规则院落，缺口开在不整齐的方位 ═══
-for(const o of [
-  {shape:'rect',x:1024,y:1030,w:120,h:74},   // 西北 屋舍
-  {shape:'rect',x:1024,y:1240,w:64,h:130},   // 西 夯土墙（偏长）
-  {shape:'rect',x:1262,y:1016,w:78,h:96},    // 东北 谷仓
-  {shape:'rect',x:1300,y:1240,w:56,h:76},    // 东 短墙
-  {shape:'rect',x:1240,y:1290,w:140,h:58},   // 东南 长屋
-  {shape:'rect',x:1090,y:1300,w:74,h:70},    // 南 灶房
-]) push(o,'bamboo','village')
+// 坐标记的是**相对出生点的偏移**，而且**不随图放大而缩放**：房子该是房子那么大。
+// 图变大之后村子在图上占的比例变小，那本来就是对的 —— 一个村坐在一片大谷地里
+//
+// ⚠ 三个偏移比 2400 那一版各挪开了 16 px（西墙与东短墙的 dy 40→56、
+// 东南长屋的 dx 40→56）。原因是**出生点与寻路格的对齐关系变了**：
+// CENTER = 1200 时 1200/32 = 37.5，出生点落在格心；CENTER = 2400 时
+// 2400/32 = 75 整，出生点落在格角。同一套偏移下，往正东正西正南的射线
+// 因此各自换了一列格子，而 walkGrid 是按 PLAYER_R 膨胀再整格作废的 ——
+// 连续判定看着还有十几 px 余量，格子已经废了。
+// 「出生点四个正方向 300px 内没有废格」是 tests/map.test.ts 的一条硬约束
+for(const [dx,dy,w,h] of [
+  [-176,-170,120,74],   // 西北 屋舍
+  [-176,  56, 64,130],  // 西 夯土墙（偏长）
+  [  62,-184, 78, 96],  // 东北 谷仓
+  [ 100,  56, 56, 76],  // 东 短墙
+  [  56,  90,140, 58],  // 东南 长屋
+  [-110, 100, 74, 70],  // 南 灶房
+]) push({shape:'rect',x:CX+dx,y:CY+dy,w,h},'bamboo','village')
 
 // ═══ 2. 竹林：西南连成一片，其余零散单株 ═══
-// 丛心手挑，不成规律；每个丛心带的株数也不同
-for(const [bx,by,n,sp] of [
+// 丛心手挑，不成规律；每个丛心带的株数也不同。
+// 前十个是 2400 那一版的锚点（绝对坐标，经 polar 换算），后面几个是图放大
+// 之后补的 —— 四倍面积配原来那二十株竹子，走半天看不见一丛
+const BAMBOO_LEGACY=[
   [830,1440,4,80],[960,1520,3,75],[720,1180,3,85],  // 西南 一大片
   [1560,1120,2,70],[1470,860,2,65],                  // 东北 两小簇
   [1180,760,1,0],[1690,1320,1,0],[900,880,1,0],      // 零散单株
   [1350,1560,2,60],[1620,1480,1,0],
-]){
-  for(let k=0;k<n;k++){
+]
+/** [方位角°, 占内环半径的比例, 株数, 撒开半径（占内环半径的比例）] */
+const BAMBOO_EXTRA=[
+  [-70,0.42,4,0.08],[-20,0.74,3,0.07],[8,0.30,2,0.05],
+  [45,0.66,4,0.09],[92,0.52,3,0.06],[118,0.86,3,0.08],
+  [-105,0.78,3,0.07],[-145,0.55,2,0.06],[-175,0.68,3,0.07],
+  [140,0.32,2,0.05],[62,0.22,1,0],[-48,0.20,1,0],
+  [-58,0.88,4,0.08],[-30,0.50,3,0.06],[15,0.86,4,0.09],
+  [30,0.42,2,0.05],[74,0.72,3,0.07],[108,0.34,2,0.06],
+  [126,0.62,4,0.08],[155,0.88,3,0.07],[-120,0.36,2,0.05],
+  [-160,0.86,3,0.08],[-136,0.68,3,0.07],[-88,0.60,3,0.06],
+  [-8,0.62,2,0.05],[52,0.30,1,0],[86,0.90,2,0.06],
+]
+const clumps=[
+  ...BAMBOO_LEGACY.map(([bx,by,n,sp])=>{const p=polar(bx,by)
+    return {a:p.a,f:p.f,n,sp:sp/ringR(LEGACY_INNER,p.a)}}),
+  ...BAMBOO_EXTRA.map(([deg,f,n,sp])=>({a:deg*D,f,n,sp})),
+]
+for(const c of clumps){
+  const base=atInner(c.a,c.f)
+  const spread=c.sp*ringR(RING_INNER,c.a)
+  for(let k=0;k<c.n;k++){
     const o={shape:'circle',
-      x:Math.round(bx+(k?rr(-sp,sp):0)),y:Math.round(by+(k?rr(-sp,sp):0)),
+      x:Math.round(base.x+(k?rr(-spread,spread):0)),
+      y:Math.round(base.y+(k?rr(-spread,spread):0)),
       r:Math.round(rr(28,58))}
     // 推挤之后容易叠成重影，同类之间留一点间距
     const dup=O.some(q=>q.tag==='bamboo'&&Math.hypot(q.x-o.x,q.y-o.y)<(q.r+o.r)*0.65)
@@ -122,28 +227,34 @@ for(const [bx,by,n,sp] of [
 }
 
 // ═══ 3. 主溪：一段弧形水道，中间留浅滩；不成环所以切不断地图 ═══
-for(let i=0;i<13;i++){
-  const t=i/12
+// 段数从 13 加到 24：中环半径翻倍之后同样的角度跨度是两倍弧长，
+// 还按 13 段铺会段段之间断开，读作一串水塘而不是一条溪
+const CREEK_N=24
+for(let i=0;i<CREEK_N;i++){
+  const t=i/(CREEK_N-1)
   const a=(-158+t*128)*D
   const ri=ringR(RING_INNER,a),rm=ringR(RING_MID,a)
   const rad=ri+(rm-ri)*(0.40+0.16*Math.sin(t*7.5+1.1))
   const x=CX+Math.cos(a)*rad,y=CY+Math.sin(a)*rad
-  if(i===5||i===6)continue // 浅滩：过得去的口子
+  if(i===9||i===10||i===11)continue // 浅滩：过得去的口子（段数一多，口子也要跟着宽）
   const horiz=Math.abs(Math.cos(a))>Math.abs(Math.sin(a))
   const w=horiz?Math.round(rr(160,250)):Math.round(rr(34,48))
   const h=horiz?Math.round(rr(34,48)):Math.round(rr(160,250))
   place({shape:'rect',x:Math.round(x-w/2),y:Math.round(y-h/2),w,h},'creek','creek')
 }
-// 支流一小段，方位与主溪无关
-for(const [deg,len] of [[62,190],[96,160],[140,210]]){
+// 支流一小段，方位与主溪无关。三条 → 七条：中环的面积也是四倍
+for(const [deg,len,f] of [
+  [62,190,0.55],[96,160,0.55],[140,210,0.55],
+  [-6,230,0.38],[-88,180,0.66],[176,200,0.44],[28,170,0.78],
+]){
   const a=deg*D,ri=ringR(RING_INNER,a),rm=ringR(RING_MID,a)
-  const rad=ri+(rm-ri)*0.55
+  const rad=ri+(rm-ri)*f
   const horiz=Math.abs(Math.cos(a))>Math.abs(Math.sin(a))
   const w=horiz?len:42,h=horiz?42:len
   place({shape:'rect',x:Math.round(CX+Math.cos(a)*rad-w/2),y:Math.round(CY+Math.sin(a)*rad-h/2),w,h},'creek','creek')
 }
 // 溪边卵石
-for(let i=0;i<10;i++){
+for(let i=0;i<44;i++){
   const a=rr(-Math.PI,Math.PI),ri=ringR(RING_INNER,a),rm=ringR(RING_MID,a)
   const rad=ri+(rm-ri)*rr(0.15,0.85)
   place({shape:'circle',x:Math.round(CX+Math.cos(a)*rad),y:Math.round(CY+Math.sin(a)*rad),r:Math.round(rr(24,42))},'creek','rock')
@@ -194,8 +305,13 @@ for(let i=0;i<10;i++){
     place({shape:'circle',x:Math.round(CX+Math.cos(a)*R),y:Math.round(CY+Math.sin(a)*R),r:38},'ruins','wall')
   }
 }
-// 零散残墙：角度不均，半径夹进图内而不是直接丢
-for(const deg of [10,54,128,161,238,266,301,338,190,80]){
+// 零散残墙：角度不均，半径夹进图内而不是直接丢。10 段 → 22 段
+for(const deg of [
+  10,54,128,161,238,266,301,338,190,80,
+  25,68,96,113,145,176,207,222,251,284,317,352,
+  4,18,33,47,61,89,104,121,137,153,169,183,
+  198,214,229,245,259,274,292,309,325,345,
+]){
   const a=deg*D,rm=ringR(RING_MID,a)
   const cap=Math.min(
     Math.abs(Math.cos(a))<1e-6?Infinity:(Math.cos(a)>0?MAP-260-CX:260-CX)/Math.cos(a),
@@ -207,7 +323,7 @@ for(const deg of [10,54,128,161,238,266,301,338,190,80]){
   place({shape:'rect',x:Math.round(CX+Math.cos(a)*rad-w/2),y:Math.round(CY+Math.sin(a)*rad-h/2),w,h},'ruins','ruin')
 }
 // 外环荒石
-for(let i=0;i<12;i++){
+for(let i=0;i<52;i++){
   const a=rr(-Math.PI,Math.PI),rm=ringR(RING_MID,a)
   const cap=Math.min(
     Math.abs(Math.cos(a))<1e-6?Infinity:(Math.cos(a)>0?MAP-230-CX:230-CX)/Math.cos(a),
@@ -231,7 +347,11 @@ const hits=(o,x0,y0,x1,y1,pad)=>{
   for(const [dx,dy,name] of [[1,0,'正东'],[-1,0,'正西'],[0,-1,'正北'],[0,1,'正南']]){
     for(let d=20;d<=300;d+=16){  // 300 是测试里「往某个方向走一段」用的距离
       const cx=Math.floor((CX+dx*d)/CELL), cy=Math.floor((CY+dy*d)/CELL)
-      if(g0[cy*GRID+cx]===0){console.log(`  ⚠ 出生点${name} ${d}px 处的格子在 walkGrid 里是废格`);break}
+      if(g0[cy*GRID+cx]===0){
+        // 报出**是谁**挡的：只说「有废格」的话得手算一遍格子边界才知道该挪哪个
+        const x0=cx*CELL,y0=cy*CELL
+        const who=O.find(o=>hits(o,x0,y0,x0+CELL,y0+CELL,PLAYER_R))
+        console.log(`  ⚠ 出生点${name} ${d}px 处是废格 —— ${who?`${who.tag}@(${who.x},${who.y})`:'?'}`);break}
     }
   }
 }
@@ -322,4 +442,5 @@ for(const t of order)
   if(byTag[t])console.log(`    // ── ${TITLE[t]} ──\n`+byTag[t].map(fmt).join('\n'))
 console.log(`\n// 合计 ${list.length} 个障碍`)
 console.log('\n// ── MOB_SPAWNS ──')
-for(const sp of spawns)console.log(`  { id: '${sp.id}', type: '${sp.type}', x: ${sp.x}, y: ${sp.y} },  // 距中心 ${Math.round(Math.hypot(sp.x-CX,sp.y-CY))}`)
+for(const sp of spawns)console.log(`  { id: '${sp.id}', type: '${sp.type}', x: ${sp.x}, y: ${sp.y}${sp.elite?', elite: true':''} },  // 距中心 ${Math.round(Math.hypot(sp.x-CX,sp.y-CY))}`)
+console.log(`\n// MOB_COUNT = ${spawns.length}`)

@@ -18,8 +18,8 @@ function ctx(id: string): ClientCtx {
 }
 
 describe('守关精英的位置', () => {
-  it('有两只 —— 一只的话只有一个方位的人见得到', () => {
-    expect(elites).toHaveLength(2)
+  it('有六只 —— 一只的话只有一个方位的人见得到', () => {
+    expect(elites).toHaveLength(6)
   })
 
   it('都在古迹带 —— 精英是「往外走的理由」，摆在内环等于把奖励送到家门口', () => {
@@ -29,14 +29,27 @@ describe('守关精英的位置', () => {
   it('都贴着谷壁 —— 离图边 210~300，走到看得见崖的地方才撞得上', () => {
     for (const s of elites) {
       const d = Math.min(s.x, s.y, MAP_W - s.x, MAP_H - s.y)
-      expect(d).toBeGreaterThanOrEqual(210)
-      expect(d).toBeLessThanOrEqual(300)
+      expect(d, s.id).toBeGreaterThanOrEqual(210)
+      expect(d, s.id).toBeLessThanOrEqual(300)
     }
   })
 
-  it('两只离得远 —— 挨在一起的话另外半张图还是没有理由去', () => {
-    expect(Math.hypot(elites[0].x - elites[1].x, elites[0].y - elites[1].y))
-      .toBeGreaterThan(1500)
+  /**
+   * 原来只有两只，这里断言的是「那一对离得够远」。六只之后要守的还是同一件事：
+   * 挨在一起的话，另外那几个方位仍然没有理由去。所以改成两条 ——
+   * 任意两只不挨着，且方位铺满四个象限。
+   */
+  it('两两不挨着，且方位铺满四个象限', () => {
+    for (let i = 0; i < elites.length; i++) {
+      for (let j = i + 1; j < elites.length; j++) {
+        const d = Math.hypot(elites[i].x - elites[j].x, elites[i].y - elites[j].y)
+        expect(d, `${elites[i].id} × ${elites[j].id}`).toBeGreaterThan(1000)
+      }
+    }
+    const quads = new Set(elites.map(
+      (s) => `${s.x > MAP_W / 2 ? 'E' : 'W'}${s.y > MAP_H / 2 ? 'S' : 'N'}`,
+    ))
+    expect(quads.size).toBe(4)
   })
 
   it('刷怪点总数跟着 MOB_COUNT 走', () => {

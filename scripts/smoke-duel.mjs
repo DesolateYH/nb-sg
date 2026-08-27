@@ -32,8 +32,8 @@ const b = client('张翼德', 'haojie')
 await new Promise((r) => setTimeout(r, 600))
 const pa = room.players.get(a.id)
 const pb = room.players.get(b.id)
-pa.x = 1200; pa.y = 1200
-pb.x = 1240; pb.y = 1200
+pa.x = room.map.spawnX; pa.y = room.map.spawnY
+pb.x = room.map.spawnX + 40; pb.y = room.map.spawnY
 
 // 1. 没切磋时打不到对方
 pa.targetId = pb.id

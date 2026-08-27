@@ -700,6 +700,10 @@ describe('trap_field（旋箭阵）', () => {
 
   it('敌人触碰即眩晕，阵法立刻消失（官方明文）', () => {
     const { room, p, m } = setup('youxia')
+    // 站到怪旁边：放置距离只有 264，而刷怪点离出生点可以有一千多 px，
+    // 隔那么远放会被夹到射程端点上，压根碰不到怪
+    p.x = m.x - 100
+    p.y = m.y
     placeTrapField(room, p, trapSpec, m.x, m.y)
     expect(room.fields.size).toBe(1)
     stepFields(room)
