@@ -49,6 +49,11 @@ const OPT = {
   // 出招后 N 毫秒把画面**冻住**再截图。命中火花只活 190ms、刃光 220ms，
   // 普通截图基本抓不到，只能靠推理"应该有"，这个 flag 就是为了不靠推理。
   freeze: arg('freeze', null),
+  // **蓄气中**冻帧：按下技能键后一直轮询，`castRemain > 0` 的那一刻立刻冻。
+  // 蓄气只有 0.6 秒，而「按键 → CDP 往返 → 左键确认」这一串本身就吃掉大半，
+  // 用 --freeze 定死一个毫秒数基本抓不到读条中的那一帧（试过 0 / 120 / 300，
+  // 三次都是招式已经放完了）。验蓄气表现要用这个。
+  freezeCast: !!arg('freeze-cast', false),
   // 只截**进入游戏前**的那张入场页（昵称 / 选职业 / 操作说明），不进游戏。
   // 操作说明改过之后要能验它排版没炸、和 Keys.ts 对得上。
   joinScreen: !!arg('join-screen', false),
@@ -448,6 +453,42 @@ if (OPT.hud === 'off') {
  * 出招特效之外，**有寿命的 UI 也要靠它**：系统提示只活 2.6s，
  * 而截图前有一段 2s 的帧率测量窗口，不冻帧就只剩最后一条。
  */
+/** 立刻冻住，不等。--freeze-cast 用 */
+async function freezeNow() {
+  await evaluate(`
+    (() => {
+      const s = window.__game.scene.getScene('game');
+      s.tweens.pauseAll();
+      s.time.paused = true;
+      return true;
+    })()
+  `)
+}
+
+/**
+ * 把玩家按在「正在蓄气」的状态上，用来验蓄气表现。
+ *
+ * **不能靠真按键 + 定时冻帧。** 蓄气只有 0.6 秒，而「dispatchKeyEvent →
+ * CDP 往返 → 左键确认落点 → 再一次往返」这一串在 SwiftShader 下本身就超过
+ * 一次读条 —— 试过 --freeze 0 / 120 / 300、node 侧轮询、页面里布 rAF 哨兵，
+ * 抓到的都是「招式已经放完」。
+ *
+ * 也**不能只在页面里按住 castRemain**：客户端每 20Hz 会拿服务端那份和解回来
+ * （Reconciler 的 `base.castRemain = self.castRemain`），按不住。
+ *
+ * 所以按在**服务端**那一侧：这个脚本的服务器是同进程起的，直接改 PlayerState
+ * 即可，和解会把它一路带到客户端。按键仍然要真按 —— castSlot 是纯客户端的
+ * 私有字段，只有真走一遍按键那条路它才会是对的。
+ */
+function pinCasting(p, slot, remain) {
+  p.castSlot = slot
+  const timer = setInterval(() => {
+    p.castRemain = remain
+    p.castSlot = slot
+  }, 20)
+  return () => clearInterval(timer)
+}
+
 async function freeze() {
   const ms = Number(OPT.freeze)
   await new Promise((r) => setTimeout(r, ms))
@@ -523,6 +564,14 @@ if (OPT.skill || OPT.attack) {
     await click(c.x, c.y, 'right')
     console.log(`右键点怪 ${target.id}`)
   } else {
+    let unpin = null
+    if (OPT.freezeCast) {
+      const { castTimeOf } = await import('../shared/classes.ts')
+      const total = castTimeOf(p.cls, OPT.slot - 1)
+      if (total <= 0) console.log(`⚠ ${p.cls} 第 ${OPT.slot} 格不蓄气，--freeze-cast 没意义`)
+      // 停在读了四成的位置：弧画得出来、点已经收进来一截，两样都看得见
+      unpin = pinCasting(p, OPT.slot - 1, total * 0.6)
+    }
     await pressSlot(OPT.slot)
     await new Promise((r) => setTimeout(r, 120))
     // 需要瞄的技能（ground_aoe / line_aoe）进了指示器，左键确认方向/落点；
@@ -530,12 +579,22 @@ if (OPT.skill || OPT.attack) {
     const c = await worldToCss(aim[0], aim[1])
     await click(c.x, c.y, 'left')
     console.log(`按数字键 ${OPT.slot} 并左键确认于世界 (${aim[0]}, ${aim[1]})`)
+    if (unpin) {
+      // 截完再松：松早了客户端下一帧就把预警圈擦掉了
+      process.on('exit', unpin)
+      // castSlot 是**纯客户端**的私有字段（不进协议），本地那次预测读完之后
+      // 它已经归 -1 了。补回去，否则读条弧算不出总时长、按「未知」退化掉
+      await evaluate(
+        `(() => { window.__game.scene.getScene('game').recon.local.castSlot = ${OPT.slot - 1}; return true })()`,
+      )
+      console.log('蓄气已按在服务端那一侧（四成），画面停在读条中')
+    }
   }
 
   if (OPT.freeze !== null) await freeze()
 }
 
-await new Promise((r) => setTimeout(r, OPT.freeze !== null ? 200 : OPT.wait))
+await new Promise((r) => setTimeout(r, OPT.freeze !== null || OPT.freezeCast ? 200 : OPT.wait))
 
 // 升级：走 grantExp，和打怪升级同一条路（会推出 levelup 事件）
 if (OPT.levelup) {
