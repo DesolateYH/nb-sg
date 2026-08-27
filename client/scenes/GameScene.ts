@@ -12,6 +12,7 @@ import { BOARD, MERCHANT, SMITH, nearNpc } from '../../shared/npc'
 import { nearWaystation } from '../../shared/waystation'
 import { nearGatherNode } from '../../shared/gather'
 import { GATHER_DEPTH, drawGatherNodes } from '../render/gatherNodes'
+import { WorldMapView } from '../render/worldMapView'
 import { equipBonus } from '../../shared/equip'
 import { MOBS, SLAM_RADIUS, SLAM_WINDUP_S } from '../../shared/mobs'
 import type {
@@ -289,6 +290,8 @@ export class GameScene extends Phaser.Scene {
   /** 快照里那份「正在冷却」的 id。默认全长着 */
   private gathered = new Set<string>()
   private gatherHint!: Phaser.GameObjects.Text
+  /** 全屏世界地图（M）。见 render/worldMapView.ts */
+  private worldMap!: WorldMapView
   /** 小地图与屏幕震动的开关，来自设置页 */
   private showMinimap = true
   private shakeOn = true
@@ -379,6 +382,7 @@ export class GameScene extends Phaser.Scene {
     this.npcs = new NpcLayer(this)
     this.waystations = new WaystationLayer(this)
     this.gatherG = this.add.graphics().setDepth(GATHER_DEPTH)
+    this.worldMap = new WorldMapView(this, map)
     // 「按 E 收」那句提示。和 NpcLayer / WaystationLayer 一样是**一个**复用的
     // Text，不是每处一个 —— 同一时刻只可能站在一处跟前
     this.gatherHint = this.add
@@ -1030,7 +1034,16 @@ export class GameScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     if (this.needsResync) return
 
-    if (this.keys.consumePress(KEY.menu)) this.menu.toggle('char')
+    // 全屏地图与菜单**互斥**：两块全屏覆盖叠在一起谁都读不清。
+    // 开地图时先把菜单收起来，反之亦然
+    if (this.keys.consumePress(KEY.map)) {
+      this.menu.close()
+      this.worldMap.toggle()
+    }
+    if (this.keys.consumePress(KEY.menu)) {
+      this.worldMap.close()
+      this.menu.toggle('char')
+    }
     if (this.keys.consumePress(KEY.bag)) this.menu.toggle('bag')
     // E 键按**站在谁面前**分流：木牌前开悬赏页、驿站碑前开驿站页，
     // 其余情况开商店页。三处共用一个键，因为语义是同一个：
@@ -1055,6 +1068,7 @@ export class GameScene extends Phaser.Scene {
     // 菜单开着时 Esc 收起它。下面那几个游戏按键在菜单开着时根本到不了这儿——
     // Keys 的 uiActive 闸把它们挡在 window 监听那一层了
     if (this.menu.isOpen && this.keys.consumePress(KEY.cancel)) this.menu.close()
+    if (this.worldMap.isOpen && this.keys.consumePress(KEY.cancel)) this.worldMap.close()
     if (!this.chat.isOpen && !this.menu.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
     if (this.keys.consumePress(KEY.pickup)) this.tryPickup()
     if (this.keys.consumePress(KEY.useMedicine)) this.useMedicine()
@@ -1148,6 +1162,10 @@ export class GameScene extends Phaser.Scene {
       this.gatherHint.setVisible(false)
     }
     this.renderSky()
+    this.worldMap.update(
+      this.scale.width, this.scale.height,
+      this.recon.local.visited, this.recon.local.x, this.recon.local.y,
+    )
 
     if (this.lastSelf) {
       const p = this.recon.local

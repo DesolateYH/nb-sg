@@ -61,6 +61,11 @@ const OPT = {
   // 打开 Tab 菜单的某一页再截图：char | bag | skill。
   // 菜单是 DOM 覆盖层，而 Page.captureScreenshot 拍的是整页，所以拍得到。
   menu: arg('menu', null),
+  // 打开全屏世界地图（按真实的 M 键，走 Keys 那条线）。
+  // 可配 --visited a,b,c 指定哪几座驿站算踏勘过 —— 默认只有中心村那座，
+  // 那样八座全是灰的，验不到「去过 / 没去过」两种画法
+  worldmap: !!arg('worldmap', false),
+  visited: arg('visited', null),
   // 手机视口，形如 390x844。走 CDP 的 Emulation.setDeviceMetricsOverride，
   // 同时打开触摸事件仿真——不打开的话页面里 pointer 事件的 wasTouch 恒为 false，
   // 而整套触屏控件正是靠它判定的
@@ -675,6 +680,21 @@ if (OPT.moveto) {
   await click(c.x, c.y, 'right')
   console.log(`右键点地于世界 (${mx}, ${my})`)
   if (OPT.freeze !== null) await freeze()
+}
+
+// 全屏地图：按真实的 M 键。踏勘状态按在服务端那一侧（和解会带到客户端）
+if (OPT.worldmap) {
+  if (OPT.visited) {
+    const { isWaystationId } = await import('../shared/waystation.ts')
+    const ids = String(OPT.visited).split(',').filter(isWaystationId)
+    p.visited = ['cun', ...ids.filter((i) => i !== 'cun')]
+    console.log(`踏勘过：${p.visited.join(' ')}`)
+    await new Promise((r) => setTimeout(r, 300))
+  }
+  await key('KeyM', 'm', 'keyDown')
+  await key('KeyM', 'm', 'keyUp')
+  await new Promise((r) => setTimeout(r, 400))
+  console.log('按 M 打开全屏地图')
 }
 
 // 菜单：走**真实输入路径**。

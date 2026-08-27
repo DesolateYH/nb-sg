@@ -147,6 +147,14 @@ export class Reconciler {
     // 纠偏距离不再恒为 0 —— 和 moveTarget / targetId 是同一条路
     base.equipped = { ...self.equipped }
     base.bounty = self.bounty ? { ...self.bounty } : null
+    /**
+     * **踏勘过的驿站也要跟着和解。** 漏了这一行的后果是它只在进房那一刻
+     * 从首个快照里读一次：之后走到新的驿站碑前，服务端记下了、也报了那句
+     * 「踏勘了xx驿」，但客户端的 visited 一直是老的 —— 驿站页里那一行仍然
+     * 灰着写「还没到过」，全屏地图上那座碑也一直是暗的。
+     * 这个 bug 是拍全屏地图时发现的：标题写着「驿站 1 / 9」而服务端有 4 座。
+     */
+    base.visited = [...self.visited]
     base.stats = { ...self.stats }
     base.targetId = self.targetId
     base.moveTarget = self.moveTarget ? { ...self.moveTarget } : null

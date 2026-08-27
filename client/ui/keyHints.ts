@@ -83,6 +83,7 @@ export function hintRows(touch = false): Hint[][] {
       { keys: keyLabel(KEY.shop), label: '和面前的东西打交道（货郎 / 铁匠 / 悬赏牌 / 驿站 / 采集点）' },
       { keys: keyLabel(KEY.menu), label: '菜单' },
       { keys: keyLabel(KEY.bag), label: '背包' },
+      { keys: keyLabel(KEY.map), label: '全屏地图（驿站在哪、还有哪没去过）' },
       { keys: keyLabel(KEY.chat), label: '聊天' },
     ],
     [
