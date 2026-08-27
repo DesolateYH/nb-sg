@@ -55,7 +55,8 @@ ssh root@120.48.178.102 'cd /root/nb-sg && docker compose -f deploy/docker-compo
 node scripts/verify-deploy.mjs http://120.48.178.102/sg/
 ```
 
-nginx 那侧只在**第一次**部署时需要配置，之后重新部署不用碰：
+nginx 那侧只在**改过 `deploy/market.conf`** 时才需要重新推（第一次部署、
+或者像这次加 gzip 那样动了配置），平常重新部署不用碰：
 
 ```bash
 scp deploy/market.conf root@120.48.178.102:/root/market/deploy/nginx/conf.d/market.conf
@@ -66,6 +67,18 @@ ssh root@120.48.178.102 'docker exec market-web-1 nginx -t && docker exec market
 market 站不会中断一秒。`/root/market/deploy/nginx/conf.d` 是宿主机 bind mount，
 所以改的是宿主机文件，容器重建也不会丢。
 改之前的原始配置备份在同目录的 `market.conf.bak-before-nbsg`。
+
+**`location /sg/` 里那段 gzip 不能省。** 这台机器的公网上行实测只有
+~78 KB/s（`curl` 拉 1.34MB 的 bundle 要 17~19 秒），不压首屏就慢到像打不开。
+`gzip_proxied any` 与 `gzip_types` 两条都是必需的：nginx 默认既不压反代来的
+响应，也只压 text/html。验证方式：
+
+```bash
+curl -s -o /dev/null -H 'Accept-Encoding: gzip' -w '%{size_download}\n' \
+  http://120.48.178.102/sg/assets/index-*.js
+```
+
+拿到的数远小于 1.34MB 才算生效。
 
 ## 踩过的坑
 
