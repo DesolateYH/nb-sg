@@ -1,3 +1,5 @@
+import { MOBS } from './mobs'
+import { ITEMS } from './items'
 import type { MobType } from './types'
 
 /**
@@ -16,37 +18,89 @@ import type { MobType } from './types'
  * 不是「只做悬赏就够了」。这条由 tests/bounty.test.ts 卡上下界。
  */
 
-/** 悬赏 id 就是它要打的怪。一种怪一张，不需要第二套命名 */
-export type BountyId = MobType
+/**
+ * 悬赏 id。
+ *
+ * 原来就是 `MobType` —— 一种怪一张，不需要第二套命名。加了采集类悬赏之后
+ * 它变成「怪种 ∪ 采集物」：两类的 id 空间天然不重叠（怪叫 zhuyeqing，
+ * 采集物叫 zhusun），所以仍然不需要前缀。
+ */
+export type BountyId = MobType | GatherBountyId
 
-export interface BountyDef {
-  id: BountyId
-  mob: MobType
-  /** 标题。UI 上那一行 */
-  title: string
-  need: number
-  level: number
-  wuzhu: number
-  exp: number
-}
+/** 采集类悬赏的 id = 要采的那样东西 */
+export type GatherBountyId = 'zhusun' | 'lugen' | 'canyu' | 'chitiekuang'
+
+/**
+ * 一张悬赏。
+ *
+ * `kind` 分两类：打怪的（mob）与采集的（item）。加采集类的理由是采集那一轮
+ * 之后，采集与**任务**之间没有任何连接 —— 采回来的东西只能卖或者打造，
+ * 而悬赏是这个 demo 里唯一会说「现在该去做什么」的东西。
+ *
+ * 两类共用 `need` 与进度字段（BountyState.killed），所以交差、进度提示、
+ * UI 那一整套一个字都不用改。字段名仍叫 killed 是知情的：改名要动存档解析
+ * 与协议，而它表达的就是「已经完成几个」—— 换个名字不会让它更准。
+ */
+export type BountyDef =
+  | {
+      kind: 'mob'
+      id: BountyId
+      mob: MobType
+      title: string
+      need: number
+      level: number
+      wuzhu: number
+      exp: number
+    }
+  | {
+      kind: 'item'
+      id: BountyId
+      /** 要采的东西。**只认采集得到的那四样** */
+      item: GatherBountyId
+      title: string
+      need: number
+      level: number
+      wuzhu: number
+      exp: number
+    }
 
 export const BOUNTIES: Record<BountyId, BountyDef> = {
   zhuyeqing: {
-    id: 'zhuyeqing', mob: 'zhuyeqing', title: '清竹林',
+    kind: 'mob', id: 'zhuyeqing', mob: 'zhuyeqing', title: '清竹林',
     need: 5, level: 1, wuzhu: 90, exp: 60,
   },
   xiaomihou: {
-    id: 'xiaomihou', mob: 'xiaomihou', title: '驱猕猴',
+    kind: 'mob', id: 'xiaomihou', mob: 'xiaomihou', title: '驱猕猴',
     need: 5, level: 3, wuzhu: 160, exp: 120,
   },
   hongdiao: {
-    id: 'hongdiao', mob: 'hongdiao', title: '猎红貂',
+    kind: 'mob', id: 'hongdiao', mob: 'hongdiao', title: '猎红貂',
     need: 5, level: 5, wuzhu: 260, exp: 200,
   },
   // 第四带那张。门槛 8 级：乱石岗在古迹带之外，一路走过去要先过得了红貂那关
   xiaohongzhu: {
-    id: 'xiaohongzhu', mob: 'xiaohongzhu', title: '驱红猪',
+    kind: 'mob', id: 'xiaohongzhu', mob: 'xiaohongzhu', title: '驱红猪',
     need: 5, level: 8, wuzhu: 420, exp: 340,
+  },
+
+  // ── 采集类四张。**需求量比打怪那几张大**（8 对 5）：采一处不用打架、
+  // 不用等 CD，一趟能连收好几处，所以数量给多一档才配得上同一份赏钱。
+  // 赏钱压在同带打怪那张之下 —— 和采集物本身的定价同一条理由（没有风险）
+  zhusun: {
+    kind: 'item', id: 'zhusun', item: 'zhusun', title: '采竹笋',
+    need: 8, level: 1, wuzhu: 70, exp: 50,
+  },
+  lugen: {
+    kind: 'item', id: 'lugen', item: 'lugen', title: '采芦根',
+    need: 8, level: 3, wuzhu: 130, exp: 100,
+  },
+  canyu: {
+    kind: 'item', id: 'canyu', item: 'canyu', title: '拾残玉',
+    need: 8, level: 5, wuzhu: 210, exp: 170,
+  },
+  chitiekuang: {
+    kind: 'item', id: 'chitiekuang', item: 'chitiekuang', title: '掘赤铁',
+    need: 8, level: 8, wuzhu: 340, exp: 280,
   },
 }
 
@@ -69,4 +123,26 @@ export function isBountyId(v: unknown): v is BountyId {
 export function bountyDone(b: BountyState): boolean {
   const def = bountyOf(b.id)
   return def !== null && b.killed >= def.need
+}
+
+/**
+ * 这一张要的东西**叫什么**。UI 那一行与提示文本共用 ——
+ * 两处各自 if 一遍 kind 的话，加第三类悬赏时必然漏掉一处。
+ */
+export function bountyTargetName(def: BountyDef): string {
+  return def.kind === 'mob' ? MOBS[def.mob].name : ITEMS[def.item].name
+}
+
+/** 打 / 采一个这样的东西，算不算这张悬赏的进度 */
+export function bountyCountsMob(def: BountyDef, type: MobType): boolean {
+  return def.kind === 'mob' && def.mob === type
+}
+
+export function bountyCountsItem(def: BountyDef, item: string): boolean {
+  return def.kind === 'item' && def.item === item
+}
+
+/** 交差时那句话里的量词。打怪是「只」，采集是「份」 */
+export function bountyUnit(def: BountyDef): string {
+  return def.kind === 'mob' ? '只' : '份'
 }

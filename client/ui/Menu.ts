@@ -8,7 +8,9 @@ import {
   EQUIPS, EQUIP_PARTS, PART_NAME, equipBonus, equipOf, type Equipped,
 } from '../../shared/equip'
 import { sumAttrs } from '../../shared/attrs'
-import { BOUNTIES, bountyDone, bountyOf, type BountyState } from '../../shared/bounty'
+import {
+  BOUNTIES, bountyDone, bountyOf, bountyTargetName, bountyUnit, type BountyState,
+} from '../../shared/bounty'
 import {
   WAYSTATIONS, distFromVillage, type Waystation,
 } from '../../shared/waystation'
@@ -574,9 +576,11 @@ export class Menu {
       return head
         + `<p class="sub">手上这一张：${esc(def.title)}</p>`
         + row(
-          MOBS[def.mob].name,
+          bountyTargetName(def),
           `${v.bounty.killed} / ${def.need}`,
-          done ? '已打够，回木牌前交差' : `还差 ${def.need - v.bounty.killed} 只`,
+          done
+            ? '已够数，回木牌前交差'
+            : `还差 ${def.need - v.bounty.killed} ${bountyUnit(def)}`,
           !done,
         )
         + row('赏', `${def.wuzhu} 五铢`, `另加 ${def.exp} 经验`)
@@ -590,7 +594,7 @@ export class Menu {
       const ok = v.level >= b.level && v.nearBoard
       return `<div class="row"><span class="k">${esc(b.title)}</span>`
         + `<span class="v">${b.wuzhu}</span>`
-        + `<span class="d">${MOBS[b.mob].name} ×${b.need}　${b.level} 级`
+        + `<span class="d">${esc(bountyTargetName(b))} ×${b.need}　${b.level} 级`
         + `<button type="button" class="mini" data-take="${b.id}"${ok ? '' : ' disabled'}>`
         + `接下</button></span></div>`
     }).join('')

@@ -17,7 +17,9 @@ import {
   STATUSES, applyStatus,
   type StatusApply, type StatusInstance, type StatusTick,
 } from '../shared/status'
-import { bountyOf } from '../shared/bounty'
+import {
+  bountyCountsMob, bountyOf, bountyUnit,
+} from '../shared/bounty'
 import { PARTY_SHARE_RANGE, partyShare } from '../shared/party'
 import { regenTickAmount } from '../shared/regen'
 import { duelDamage, duelOver } from '../shared/duel'
@@ -149,14 +151,24 @@ function countBounty(room: Room, killerId: string, type: MobType): void {
   const p = room.players.get(killerId)
   if (!p || p.bounty === null) return
   const def = bountyOf(p.bounty.id)
-  if (!def || def.mob !== type) return
-  if (p.bounty.killed >= def.need) return
+  if (!def || !bountyCountsMob(def, type)) return
+  bumpBounty(room, p)
+}
+
+/**
+ * 悬赏进度 +1，够数了报一句。**打怪与采集共用这一段** ——
+ * 两处各写一遍的话「够数提示」迟早只在一边出现。
+ */
+export function bumpBounty(room: Room, p: PlayerState): void {
+  if (p.bounty === null) return
+  const def = bountyOf(p.bounty.id)
+  if (!def || p.bounty.killed >= def.need) return
   p.bounty.killed += 1
   room.markDirty(p.id)
   if (p.bounty.killed === def.need) {
     room.events.push({
       type: 'notice', playerId: p.id,
-      text: `${def.title} 已打够 ${def.need} 只，回中心村的悬赏木牌交差`,
+      text: `${def.title} 已够 ${def.need} ${bountyUnit(def)}，回中心村的悬赏木牌交差`,
     })
   }
 }
