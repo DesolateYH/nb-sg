@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
-import { CLASSES, attackCdFor, moveOf, skillsOf } from '../../shared/classes'
+import { CLASSES, attackCdFor, castTimeOf, moveOf, skillsOf } from '../../shared/classes'
+import { chargeProgress } from '../render/castCharge'
 import {
   CATCHUP_GIVEUP_S, INPUT_SEND_MS, INTERP_DELAY_MS, MAX_CATCHUP_STEPS, MOB_R, PICKUP_RANGE,
   PLAYER_H, PLAYER_R, PLAYER_W, SIM_DT,
@@ -1222,13 +1223,19 @@ export class GameScene extends Phaser.Scene {
         cls: me.cls, slot: me.castSlot, facing: me.facing,
         x: me.x + this.offsetX, y: me.y + this.offsetY,
         tx: me.castTarget?.x, ty: me.castTarget?.y,
+        // 只有本地玩家算得出读条进度：castRemain 是私有字段
+        progress: chargeProgress(me.castRemain, castTimeOf(me.cls, me.castSlot)),
       })
     }
     // 远端玩家蓄气时拿不到落点（那是私有字段），退化成沿朝向的射程端点
     for (const net of this.latestRemotes) {
       if (net.dead || net.anim !== 'cast') continue
       // 远端拿不到 castSlot（私有字段），-1 表示不画预警圈
-      poses.push({ cls: net.cls, slot: -1, x: net.x, y: net.y, facing: net.facing })
+      // 远端也拿不到 castRemain，progress 传 null —— 退化成不带读条弧的聚气
+      poses.push({
+        cls: net.cls, slot: -1, x: net.x, y: net.y, facing: net.facing,
+        progress: null,
+      })
     }
     drawCastTelegraphs(this.fxTelegraph, poses, performance.now())
   }

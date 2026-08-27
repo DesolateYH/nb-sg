@@ -5,6 +5,7 @@ import { BAJUN_EAST } from '../../shared/map'
 import { clampToRange } from '../../shared/aim'
 import type { ClassId, ProjKind } from '../../shared/types'
 import { depthOf, screenY, Y_SCALE } from './project'
+import { CHARGE_R0, chargeMotes } from './castCharge'
 
 /**
  * 技能特效。与 Sprites.ts 一样属于渲染层，纯 Graphics/Shape + Tween 画，不用任何素材。
@@ -890,6 +891,12 @@ export interface CasterPose {
   /** 本地玩家知道自己点了哪；远端玩家的落点是私有字段，拿不到 */
   tx?: number
   ty?: number
+  /**
+   * 读条进度 0..1。**远端玩家是 null**：castRemain 是私有字段，
+   * 那边只知道 anim === 'cast'。null 时退化成不带弧的聚气 ——
+   * 对手读得出「他在蓄气」，读不出「还差多少」，那正是应有的信息量。
+   */
+  progress?: number | null
 }
 
 /**
@@ -902,8 +909,45 @@ export function drawCastTelegraphs(
 ): void {
   g.clear()
   const pulse = 0.5 + 0.5 * Math.sin(timeMs / 70)
+
+  // ── 每个蓄气中的人都有的那一层：脚下的合拢弧 + 往里收的聚气点 ──
+  // 原来这个函数只处理点地圆，于是另外七条蓄气招按下去之后画面上什么都不发生。
+  // 对手那一侧更糟：一个法系正在蓄气是最该被打断的时刻，而它完全看不出来
   for (const pose of poses) {
-    // 蓄气预警只有点地圆用得上。pose.slot 是正在蓄气的那一槽
+    const tint = CLASSES[pose.cls].tint
+    const sy = screenY(pose.y)
+    const p = pose.progress ?? null
+
+    // 底圈：起手半径那一圈淡环，给聚气一个「从哪儿收进来」的边
+    g.lineStyle(1.5, tint, 0.18 + 0.12 * pulse)
+    g.strokeEllipse(pose.x, sy, CHARGE_R0 * 2, CHARGE_R0 * 2 * Y_SCALE)
+
+    // 合拢弧：**只有本地玩家画得出**，它就是那根读条。从正上方顺时针合拢。
+    // **逐点折线而不是 g.arc**：arc 画的是正圆，而俯视角下世界里的圆在屏幕上
+    // 必须是压过 Y_SCALE 的椭圆（这是本文件开头那条铁律）。Graphics 没有
+    // arcEllipse，所以自己按角度采点
+    if (p !== null && p > 0.001) {
+      const segs = Math.max(2, Math.ceil(28 * p))
+      g.lineStyle(3, 0xfff3c4, 0.9)
+      g.beginPath()
+      for (let i = 0; i <= segs; i++) {
+        const a = -Math.PI / 2 + Math.PI * 2 * p * (i / segs)
+        const px = pose.x + Math.cos(a) * CHARGE_R0
+        const py = sy + Math.sin(a) * CHARGE_R0 * Y_SCALE
+        if (i === 0) g.moveTo(px, py)
+        else g.lineTo(px, py)
+      }
+      g.strokePath()
+    }
+
+    for (const m of chargeMotes(timeMs, p)) {
+      g.fillStyle(tint, m.alpha)
+      g.fillCircle(pose.x + m.dx, sy + m.dy, m.r)
+    }
+  }
+
+  for (const pose of poses) {
+    // 落点预警只有点地圆用得上。pose.slot 是正在蓄气的那一槽
     const spec = moveOf(pose.cls, pose.slot)?.spec
     if (spec?.kind !== 'ground_aoe') continue
     const land = groundAoeLanding(pose, spec.range)
