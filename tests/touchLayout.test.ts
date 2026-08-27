@@ -208,6 +208,24 @@ describe('安全区避让', () => {
     expect(l.stick.x - l.stick.r).toBeGreaterThanOrEqual(land.left)
   })
 
+  /**
+   * PANEL 的坐标是在**安全区里**算的（见 client/ui/Hud.ts），所以按钮的位置
+   * 也必须把 safe.y 加回去。漏了的话刘海手机上左缘那两颗会压在血条那一行上
+   * ——拍 390×844 + insets 47/34 的图时看得很清楚。
+   */
+  it('带安全区时也不压 HUD 面板 —— 面板本身是跟着安全区下移的', () => {
+    const ins = { top: 47, right: 0, bottom: 34, left: 0 }
+    for (const [w, h] of [[390, 844], [844, 390]] as [number, number][]) {
+      const l = touchLayout(w, h, 7, ins)
+      const panel = {
+        x: PANEL.x + ins.left, y: PANEL.y + ins.top, w: PANEL.w, h: PANEL.h,
+      }
+      for (const b of l.buttons) {
+        expect(overlaps(box(b), panel), `${w}×${h} ${b.id}`).toBe(false)
+      }
+    }
+  })
+
   it('避让之后按钮之间仍然不重叠', () => {
     const l = touchLayout(390, 844, 7, NOTCH)
     for (let i = 0; i < l.buttons.length; i++) {
