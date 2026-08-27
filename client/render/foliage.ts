@@ -59,6 +59,8 @@ const STYLE: Record<Terrain, FoliageStyle> = {
   creek: { color: 0x8aa257, h: 13, blades: 3, sway: 1.5 },
   // 古迹：荒草。干枯发脆，摆得最少
   ruins: { color: 0x9a9152, h: 8, blades: 3, sway: 0.5 },
+  // 乱石岗：石缝里挤出来的一点苔与矮草。最矮最少 —— 石头缝里长不出别的
+  scree: { color: 0x6b7358, h: 6, blades: 2, sway: 0.4 },
 }
 
 /** 一格里那一撮草的全部参数。由 hash2 决定，算一次就能一直用 */

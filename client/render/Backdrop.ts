@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { CENTER_X, CENTER_Y, RING_INNER, RING_MID } from '../../shared/constants'
+import { CENTER_X, CENTER_Y, RING_INNER, RING_MID, RING_OUTER } from '../../shared/constants'
 import { ringBoundary, type MapDef, type Terrain } from '../../shared/map'
 import { screenY, Y_SCALE } from './project'
 
@@ -15,11 +15,18 @@ function makeRng(seed: number): () => number {
 const GRASS = 0x466b34
 const SAND = 0x8a7a55
 const RUIN_FLOOR = 0x6e6a5f
+/**
+ * 乱石岗。**比古迹带更冷更暗**：它压在谷壁脚下，那儿是背光的碎石堆。
+ * 古迹带是偏暖的灰（人住过的地方），这一带要偏青灰（没人管的地方）。
+ * 两带挨着，色相不分开的话读作同一片地。
+ */
+const SCREE_FLOOR = 0x565b5c
 
 const RING_FILL: Record<Terrain, number> = {
   bamboo: GRASS,
   creek: SAND,
   ruins: RUIN_FLOOR,
+  scree: SCREE_FLOOR,
 }
 
 /**
@@ -51,16 +58,21 @@ export function drawBackdrop(scene: Phaser.Scene, map: MapDef): Phaser.GameObjec
   const g = scene.add.graphics().setDepth(-100000)
 
   // 从外到内叠三层：外环铺满整图，中环、内环各盖一个不规则多边形上去
-  g.fillStyle(RING_FILL.ruins, 1)
+  // 最外那一带铺满整张图，里面三带一层层盖上去。**顺序即层序**
+  g.fillStyle(RING_FILL.scree, 1)
   g.fillRect(0, screenY(0), map.width, map.height * Y_SCALE)
-  for (const [base, color] of [[RING_MID, RING_FILL.creek], [RING_INNER, RING_FILL.bamboo]] as const) {
+  for (const [base, color] of [
+    [RING_OUTER, RING_FILL.ruins],
+    [RING_MID, RING_FILL.creek],
+    [RING_INNER, RING_FILL.bamboo],
+  ] as const) {
     g.fillStyle(color, 1)
     g.fillPoints(toScreen(ringBoundary(base)), true)
   }
 
   // 地带分界：两道淡色轮廓线，让「越往外越强」看得见
   g.lineStyle(3, 0xffffff, 0.08)
-  for (const base of [RING_INNER, RING_MID]) {
+  for (const base of [RING_INNER, RING_MID, RING_OUTER]) {
     g.strokePoints(toScreen(ringBoundary(base)), true)
   }
 

@@ -1,5 +1,7 @@
 import type Phaser from 'phaser'
-import { CENTER_X, CENTER_Y, MAP_H, MAP_W, RING_INNER, RING_MID } from '../../shared/constants'
+import {
+  CENTER_X, CENTER_Y, MAP_H, MAP_W, RING_INNER, RING_MID, RING_OUTER,
+} from '../../shared/constants'
 import { blocked, ringAt, ringRadiusAt, type MapDef, type Terrain } from '../../shared/map'
 import { zoneTitle } from '../ui/zoneBanner'
 import { litColor, shade } from './light'
@@ -44,6 +46,8 @@ export interface SteleSite {
  */
 const INNER_ANGLES = [-0.35, 1.15, 2.35, 3.55, 4.9]
 const MID_ANGLES = [0.35, 1.75, 2.95, 4.25, 5.6]
+/** 第四带那条边界。角度和另两条也错开 —— 同一条射线上不该串着三块碑 */
+const OUTER_ANGLES = [0.95, 2.05, 3.15, 4.55, 5.95]
 
 function siteAt(map: MapDef, base: number, angle: number): SteleSite | null {
   const r0 = ringRadiusAt(base, angle)
@@ -74,7 +78,7 @@ function siteAt(map: MapDef, base: number, angle: number): SteleSite | null {
 export function steleSites(map: MapDef): SteleSite[] {
   const out: SteleSite[] = []
   for (const [base, angles] of [
-    [RING_INNER, INNER_ANGLES], [RING_MID, MID_ANGLES],
+    [RING_INNER, INNER_ANGLES], [RING_MID, MID_ANGLES], [RING_OUTER, OUTER_ANGLES],
   ] as const) {
     for (const a of angles) {
       const s = siteAt(map, base, a)

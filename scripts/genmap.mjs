@@ -16,7 +16,7 @@
 // 改完记得跑 npm test —— 三条硬约束在 tests/map.test.ts 里。
 import {
   CELL, CENTER_X as CX, CENTER_Y as CY, MAP_W as MAP,
-  MOB_R, PLAYER_R, RING_INNER, RING_MID,
+  MOB_R, PLAYER_R, RING_INNER, RING_MID, RING_OUTER,
 } from '../shared/constants.ts'
 import { ringAt, ringRadiusAt } from '../shared/map.ts'
 
@@ -45,10 +45,11 @@ const atInner=(a,f)=>({x:CX+Math.cos(a)*ringR(RING_INNER,a)*f,y:CY+Math.sin(a)*r
 // 图放大四倍之后 8 个点在图上稀得看不见，扩到 24 普通 + 6 守关精英。
 // 角度仍然是手挑的、刻意不均匀 —— 均分一圈俯视下一眼就看得出是摆的
 const SPEC=[
-  // 内环 竹林
+  // 一带 竹林。**f 不能太小**：内环标称半径从 1100 收到 750（为第四带腾地方）
+  // 之后，f = 0.45 的点离中心只有 340，而巡逻半径 120 会一路撞进中心村的院墙
   ['m1','zhuyeqing',168,0.80],['m2','zhuyeqing',-34,0.86],['m3','zhuyeqing',77,0.72],
-  ['m4','zhuyeqing',-97,0.63],['m5','zhuyeqing',131,0.45],['m6','zhuyeqing',22,0.51],
-  ['m7','zhuyeqing',-158,0.38],['m8','zhuyeqing',53,0.90],
+  ['m4','zhuyeqing',-97,0.70],['m5','zhuyeqing',131,0.62],['m6','zhuyeqing',22,0.66],
+  ['m7','zhuyeqing',-158,0.58],['m8','zhuyeqing',48,0.92],
   // 中环 溪谷
   ['m9','xiaomihou',-126,0.34],['m10','xiaomihou',19,0.58],['m11','xiaomihou',104,0.80],
   ['m12','xiaomihou',-72,0.72],['m13','xiaomihou',151,0.62],['m14','xiaomihou',-11,0.28],
@@ -85,8 +86,12 @@ const spawns=SPEC.map(([id,type,deg,f,elite])=>{const a=deg*D
     // 顶上去等于把它们贴在谷壁上。tests/elite.test.ts 的「离图边 210~300」
     // 守的正是这条 —— 精英是「往外走的理由」，缩在带子中间就没有那个理由了。
     // f 在这里不参与，1.8 是个够大的数，保证 cap 那一支一定生效
-    d=Math.min(rm*(elite?1.8:1.05+f*0.14),cap)
-    if(d<rm*1.03)throw new Error(`${id} 这个方位塞不进外环：cap=${Math.round(cap)} < 中环 ${Math.round(rm)}，把角度挪向对角线`)
+    const ro=ringR(RING_OUTER,a)
+    // 精英**顶到 cap**，也就是贴在谷壁上 —— 那已经是第四带（乱石岗）了。
+    // 普通红貂留在三带（古迹），在中环与外环之间按 f 取比例
+    d=elite?Math.min(ro*1.8,cap):rm+(ro-rm)*(0.15+f*0.7)
+    if(!elite&&d>cap)throw new Error(`${id} 这个方位塞不进古迹带：cap=${Math.round(cap)} < ${Math.round(d)}，把 f 调小或把角度挪向对角线`)
+    if(elite&&d<ro*1.02)throw new Error(`${id} 这个方位没有乱石岗：cap=${Math.round(cap)} < 外环 ${Math.round(ro)}`)
   }
   const sp={id,type,x:Math.round(CX+Math.cos(a)*d),y:Math.round(CY+Math.sin(a)*d)}
   if(elite)sp.elite=true
@@ -154,7 +159,12 @@ function place(o,want,tag){
       const why=r=>{if(process.env.WHY)console.log(`  ✗ ${tag} (${cur.x},${cur.y}) ${r}`);return false}
       if(!inMap(cur))return why('出图边距')
       if(ringAt(c.x,c.y)!==want)return why(`落在 ${ringAt(c.x,c.y)} 应 ${want}，距中心 ${Math.round(Math.hypot(c.x-CX,c.y-CY))} 该角度中环 ${Math.round(ringR(RING_MID,Math.atan2(c.y-CY,c.x-CX)))} 内环 ${Math.round(ringR(RING_INNER,Math.atan2(c.y-CY,c.x-CX)))}`)
-      if(surfDist(cur,CX,CY)<60)return why('压到中心村')
+      // 中心村外围留一圈空场。村子自己那六块是院落（tag=village，只避 60），
+      // 别的东西一律离出生点 400 px 开外 —— 一个村坐在一片林子里，村口该有块空地。
+      // 这条同时保证了「从出生点朝**任意**方向走 300 px 都通」，
+      // 而上面那条四正方向通道只管四条线（斜着走 100 px 撞上自家谷仓是对的，
+      // 那是院落该有的样子）
+      if(surfDist(cur,CX,CY)<(tag==='village'?60:400))return why('压到中心村外围的空场')
       if(!corridorClear(cur))return why('压到出生点四条正方向通道')
       push(cur,want,tag);return true
     }
@@ -333,6 +343,35 @@ for(let i=0;i<52;i++){
   place({shape:'circle',x:Math.round(CX+Math.cos(a)*rad),y:Math.round(CY+Math.sin(a)*rad),r:Math.round(rr(26,54))},'ruins','rock')
 }
 
+// ═══ 5. 乱石岗：谷壁脚下崩落的碎石带 ═══
+// 这一带的语言只有一种：**石头**，而且是成堆的。断墙、竹丛、水一件都不该有
+// ——那些都意味着「有人来过」。石堆按「一大带几小」摆，读作一次崩塌，
+// 而不是均匀撒的圆点
+{
+  const MARGIN=170
+  const capAt=a=>Math.min(
+    Math.abs(Math.cos(a))<1e-6?Infinity:(Math.cos(a)>0?MAP-MARGIN-CX:MARGIN-CX)/Math.cos(a),
+    Math.abs(Math.sin(a))<1e-6?Infinity:(Math.sin(a)>0?MAP-MARGIN-CY:MARGIN-CY)/Math.sin(a))
+  for(let i=0;i<46;i++){
+    const a=rr(-Math.PI,Math.PI)
+    const ro=ringR(RING_OUTER,a),cap=capAt(a)
+    if(cap<ro*1.06)continue      // 这个方位的乱石岗被图边挤没了
+    const rad=ro+(cap-ro)*rr(0.08,0.92)
+    const bx=CX+Math.cos(a)*rad,by=CY+Math.sin(a)*rad
+    // 一大带二到四小
+    const n=1+Math.floor(rr(2,5))
+    for(let k=0;k<n;k++){
+      const R=k===0?Math.round(rr(46,78)):Math.round(rr(20,40))
+      const sp=k===0?0:rr(60,130)
+      const ax=k===0?rr(-Math.PI,Math.PI):0
+      place({shape:'circle',
+        x:Math.round(bx+(k?Math.cos(ax+k*2.1)*sp:0)),
+        y:Math.round(by+(k?Math.sin(ax+k*2.1)*sp:0)),
+        r:R},'scree','scree')
+    }
+  }
+}
+
 // ═══ 校验：泛洪零孤岛 / 巡逻圆 / 环归属 ═══
 const hits=(o,x0,y0,x1,y1,pad)=>{
   if(o.shape==='rect')return x0<o.x+o.w+pad&&x1>o.x-pad&&y0<o.y+o.h+pad&&y1>o.y-pad
@@ -401,12 +440,14 @@ const g=bake(list),f=flood(g)
 const bad=[]
 if(f.reach!==f.walk)bad.push(`孤岛：可达 ${f.reach} / 可通行 ${f.walk}`)
 const walkAt=(cx,cy)=>cx>=0&&cy>=0&&cx<GRID&&cy<GRID&&g[cy*GRID+cx]===1
+// 精英守在谷口，那是第四带；普通怪按种类对应前三带
 const WANT={zhuyeqing:'bamboo',xiaomihou:'creek',hongdiao:'ruins'}
 for(const sp of spawns){
   const c={cx:Math.floor(sp.x/CELL),cy:Math.floor(sp.y/CELL)}
   if(!walkAt(c.cx,c.cy)||!f.seen[c.cy*GRID+c.cx])bad.push(`${sp.id} 不可达`)
   const r=ringAt(sp.x,sp.y)
-  if(r!==WANT[sp.type])bad.push(`${sp.id} ${sp.type} 落在 ${r}`)
+  const want=sp.elite?'scree':WANT[sp.type]
+  if(r!==want)bad.push(`${sp.id} ${sp.type}${sp.elite?'(精英)':''} 落在 ${r} 应 ${want}`)
   for(let i=0;i<720;i++){const a=i/720*Math.PI*2
     const px=sp.x+Math.cos(a)*PATROL,py=sp.y+Math.sin(a)*PATROL
     if(px<MOB_R||py<MOB_R||px>MAP-MOB_R||py>MAP-MOB_R){bad.push(`${sp.id} 巡逻圆出图`);break}
@@ -428,6 +469,8 @@ for(const o of list){const c=o.shape==='circle'?{x:o.x,y:o.y}:{x:o.x+o.w/2,y:o.y
 // 四条约束，和刷怪点同一套机器验：格子可通行、从中心村可达、离任何刷怪点
 // 的巡逻圆还有余量（不然驿站会被一窝怪守着）、ringAt 与它自称的地带一致。
 const WAY_CLEAR=PATROL+220
+/** 两座驿站之间至少隔这么远。挨在一起的两座等于只有一座 */
+const WAY_APART=600
 /** 一个坐标能不能立驿站。四条一起看，任何一条不成立就换个位置 */
 function wayOk(x,y,ring){
   const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL)
@@ -436,6 +479,9 @@ function wayOk(x,y,ring){
   for(const sp of spawns)if(Math.hypot(x-sp.x,y-sp.y)<WAY_CLEAR)return false
   // 离障碍留出 PLAYER_R + 40：驿站碑本身不参与碰撞，但**贴着墙的碑走不到跟前**
   for(const o of list)if(surfDist(o,x,y)<PLAYER_R+40)return false
+  // 离已经立好的碑也要拉开。放在搜索里判而不是事后校验 ——
+  // 事后校验只会告诉你「挤了」，搜索里判会自己挑一个不挤的位置
+  for(const w of stations)if(Math.hypot(x-w.x,y-w.y)<WAY_APART)return false
   return true
 }
 /**
@@ -446,14 +492,23 @@ function wayOk(x,y,ring){
  */
 function findStation(id,name,base,nominalDeg,ring){
   const cands=[]
-  for(let dd=0;dd<=44;dd++)for(const sgn of dd===0?[1]:[1,-1]){
-    const a=(nominalDeg+sgn*dd)*D
-    for(let k=1.02;k<=1.30001;k+=0.01){
-      const x=Math.round(CX+Math.cos(a)*ringR(base,a)*k)
-      const y=Math.round(CY+Math.sin(a)*ringR(base,a)*k)
-      if(wayOk(x,y,ring))cands.push({id,name,x,y,ring,dd,k})
+  // **偏角优先**：先把 dd 从 0 往外扫，一旦这个偏角上有解就停。
+  // 上一版的 break 只跳出了 sgn 那一层，dd 会一直扫到 44°，再按 k 排序 ——
+  // 结果是「最靠内的那一档」赢过「离标称方位最近」，碑被甩出去几十度，
+  // 两座驿站因此挤到 197 px。踩过。
+  outer: for(let dd=0;dd<=44;dd++){
+    for(const sgn of dd===0?[1]:[1,-1]){
+      const a=(nominalDeg+sgn*dd)*D
+      // k 的上界给到 1.75 而不是 1.30：带宽本身由 wayOk 里的 ringAt 守着
+      // （越界会落进下一带，直接判否），所以放宽只是让搜索有更多位置可挑。
+      // 收得太紧的后果是「这个方位 44° 内找不到能立碑的位置」
+      for(let k=1.02;k<=1.75001;k+=0.01){
+        const x=Math.round(CX+Math.cos(a)*ringR(base,a)*k)
+        const y=Math.round(CY+Math.sin(a)*ringR(base,a)*k)
+        if(wayOk(x,y,ring))cands.push({id,name,x,y,ring,dd,k})
+      }
     }
-    if(cands.length)break   // 同一个偏角上取最靠内的那一档
+    if(cands.length)break outer
   }
   if(!cands.length){bad.push(`驿站 ${id} 在 ${nominalDeg}° 附近 44° 内找不到能立碑的位置`);return null}
   cands.sort((p,q)=>p.k-q.k)
@@ -495,10 +550,10 @@ for(const w of stations){
     names.add(w.name)
   }
 }
-// 驿站两两之间也要拉开：两座挨在一起的驿站等于只有一座
+// 兜底校验（搜索里已经判过一次，这里是「万一」）
 for(let i=0;i<stations.length;i++)for(let j=i+1;j<stations.length;j++){
   const d=Math.hypot(stations[i].x-stations[j].x,stations[i].y-stations[j].y)
-  if(d<600)bad.push(`驿站 ${stations[i].id} × ${stations[j].id} 只隔 ${Math.round(d)}`)
+  if(d<WAY_APART)bad.push(`驿站 ${stations[i].id} × ${stations[j].id} 只隔 ${Math.round(d)}`)
 }
 
 console.log(`障碍 ${list.length} 个 / 挡 ${GRID*GRID-f.walk} 格（${((GRID*GRID-f.walk)/(GRID*GRID)*100).toFixed(1)}%）`)
@@ -515,10 +570,11 @@ const fmt=o=>o.shape==='circle'
 const TITLE={village:'中心村：不规则院落，南 / 东北 / 西各留一个口子',
   bamboo:'内环 竹林：西南密、东北疏，丛径 30~58 不等',
   creek:'中环 溪流：西北蜿蜒到东南的一段弧，中间留浅滩',
-  rock:'卵石 / 荒石',ruin:'外环 古迹：西北一隅成群的城角，其余零散'}
+  rock:'卵石 / 荒石',ruin:'三带 古迹：西北一隅成群的城角，其余零散',
+  scree:'四带 乱石岗：谷壁脚下崩落的碎石，一大带几小'}
 TITLE.wall='地标：沿古迹带切向铺开的城墙残段，中间留城门豁口'
 TITLE.fill='填平墙角孤岛的碎石（不填这几格泛洪就不是零孤岛）'
-const order=['village','bamboo','creek','rock','wall','ruin','fill']
+const order=['village','bamboo','creek','rock','wall','ruin','scree','fill']
 const missing=Object.keys(byTag).filter(t=>!order.includes(t))
 if(missing.length)throw new Error('打印漏了 tag: '+missing.join(','))
 for(const t of order)

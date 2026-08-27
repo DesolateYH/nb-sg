@@ -950,6 +950,13 @@ export function noticeBoard(
 /** 外环古迹残垣：荒废、无人管，石作断了、树死了，只有石灯还有人点 */
 export const RUINS_PROPS: PropFn[] = [brokenStele, deadTree, stoneLantern, hitchingPost]
 
+/**
+ * 四带乱石岗：谷壁脚下崩落的碎石带。**只有枯木与断碑**——
+ * 那儿没人住过，井、马桩、石灯这些「有人来往」的东西一件都不该有。
+ * 池子比另三带短是故意的：荒得没东西可摆，正是这一带要说的话。
+ */
+export const SCREE_PROPS: PropFn[] = [deadTree, brokenStele]
+
 /** 中环溪谷：官军驻防的一段，帐子、望楼、封路的鹿角栅、堆着的秸秆 */
 export const CREEK_PROPS: PropFn[] = [armyTent, watchTower, antlerFence, strawStack]
 
