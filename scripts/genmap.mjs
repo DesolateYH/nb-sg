@@ -69,12 +69,28 @@ const SPEC=[
   ['m21','hongdiao',44,0.25],['e3','hongdiao',58,0.95,true],
   ['m22','hongdiao',73,0.50],['m25','hongdiao',88,0.84],
   ['m23','hongdiao',133,0.40],['e5','hongdiao',141,0.90,true],['m24','hongdiao',150,0.70],
+  // 四带 乱石岗。方位受的限制和外环那几个一样（能塞下巡逻圆的只有四段），
+  // 但半径要更靠外 —— 它得落在乱石岗里，不能缩回古迹带
+  ['s1','xiaohongzhu',-160,0.42],['s2','xiaohongzhu',-131,0.55],
+  ['s3','xiaohongzhu',-66,0.48],['s4','xiaohongzhu',-34,0.60],
+  ['s5','xiaohongzhu',50,0.45],['s6','xiaohongzhu',80,0.58],
+  ['s7','xiaohongzhu',137,0.50],['s8','xiaohongzhu',147,0.35],
 ]
 const spawns=SPEC.map(([id,type,deg,f,elite])=>{const a=deg*D
   const ri=ringR(RING_INNER,a),rm=ringR(RING_MID,a)
   let d
   if(type==='zhuyeqing')d=ri*f
   else if(type==='xiaomihou')d=ri+(rm-ri)*f
+  else if(type==='xiaohongzhu'){
+    // 乱石岗：从外环边界往图边之间取比例。cap 是「巡逻圆离图边还剩 MARGIN」
+    const MARGIN=210
+    const ro=ringR(RING_OUTER,a)
+    const cap=Math.min(
+      Math.abs(Math.cos(a))<1e-6?Infinity:(Math.cos(a)>0?MAP-MARGIN-CX:MARGIN-CX)/Math.cos(a),
+      Math.abs(Math.sin(a))<1e-6?Infinity:(Math.sin(a)>0?MAP-MARGIN-CY:MARGIN-CY)/Math.sin(a))
+    if(cap<ro*1.08)throw new Error(`${id} 这个方位的乱石岗太窄：cap=${Math.round(cap)} 外环 ${Math.round(ro)}`)
+    d=ro*1.04+(cap-ro*1.04)*f
+  }
   else {
     // 外环：标称在中环外侧一点，但要保证半径 120 的巡逻圆离图边还有余量。
     // 精英再往外压一档，读作「守在谷口」
@@ -441,7 +457,7 @@ const bad=[]
 if(f.reach!==f.walk)bad.push(`孤岛：可达 ${f.reach} / 可通行 ${f.walk}`)
 const walkAt=(cx,cy)=>cx>=0&&cy>=0&&cx<GRID&&cy<GRID&&g[cy*GRID+cx]===1
 // 精英守在谷口，那是第四带；普通怪按种类对应前三带
-const WANT={zhuyeqing:'bamboo',xiaomihou:'creek',hongdiao:'ruins'}
+const WANT={zhuyeqing:'bamboo',xiaomihou:'creek',hongdiao:'ruins',xiaohongzhu:'scree'}
 for(const sp of spawns){
   const c={cx:Math.floor(sp.x/CELL),cy:Math.floor(sp.y/CELL)}
   if(!walkAt(c.cx,c.cy)||!f.seen[c.cy*GRID+c.cx])bad.push(`${sp.id} 不可达`)

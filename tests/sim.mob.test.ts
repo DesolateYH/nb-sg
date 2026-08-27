@@ -32,10 +32,11 @@ describe('怪物配置', () => {
       .toEqual(['红貂', 3, 80, 9, 110, 50])
   })
 
-  it('刷新点正好 8 个，且三种怪都有', () => {
+  it('刷新点数等于 MOB_COUNT，且四种怪一种不少', () => {
     expect(MOB_SPAWNS).toHaveLength(MOB_COUNT)
     const types = new Set(MOB_SPAWNS.map((s) => s.type))
-    expect(types).toEqual(new Set(['zhuyeqing', 'xiaomihou', 'hongdiao']))
+    // 目录里有的每一种都得真的刷得出来 —— 只在表里存在的怪等于不存在
+    expect(types).toEqual(new Set(Object.keys(MOBS)))
   })
 
   it('每种怪的掉落表里五铢必掉，秘籍概率 5%', () => {
@@ -49,11 +50,26 @@ describe('怪物配置', () => {
     }
   })
 
-  it('三种怪各有自己的颜色与形体，不共用一个红方块', () => {
+  it('每种怪各有自己的颜色与形体，不共用一个红方块', () => {
     const tints = Object.values(MOBS).map((c) => c.tint)
-    expect(new Set(tints).size).toBe(3)
+    expect(new Set(tints).size).toBe(Object.keys(MOBS).length)
     const shapes = Object.values(MOBS).map((c) => c.shape)
-    expect(new Set(shapes)).toEqual(new Set(['snake', 'monkey', 'marten']))
+    expect(new Set(shapes).size).toBe(Object.keys(MOBS).length)
+  })
+
+  /**
+   * 分带递进的全部意思就是「越往外越强」。四种怪按等级排下来，
+   * 血、伤、经验三项都必须同向递增 —— 有一项不涨，那一带就没有去的理由。
+   */
+  it('四种怪按等级递增：血、伤、经验三项都不许倒挂', () => {
+    const byLevel = Object.values(MOBS).sort((a, b) => a.level - b.level)
+    for (let i = 1; i < byLevel.length; i++) {
+      const prev = byLevel[i - 1]
+      const cur = byLevel[i]
+      expect(cur.maxHp, cur.name).toBeGreaterThan(prev.maxHp)
+      expect(cur.atk, cur.name).toBeGreaterThan(prev.atk)
+      expect(cur.exp, cur.name).toBeGreaterThan(prev.exp)
+    }
   })
 
   /**

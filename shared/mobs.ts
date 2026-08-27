@@ -34,14 +34,14 @@ export interface MobConfig {
    * shape 决定画什么细节：蛇是低平的，猴貂是立着的。
    */
   tint: number
-  shape: 'snake' | 'monkey' | 'marten'
+  shape: 'snake' | 'monkey' | 'marten' | 'boar'
   /** 渲染尺寸（宽 × 高）。蛇要矮长，兽类要立起来 */
   rw: number
   rh: number
 }
 
 /**
- * 三种怪与掉落全部取自《QQ三国》巴郡东郊。
+ * 四种怪与掉落取自《QQ三国》。前三种是巴郡东郊本图的，
  * 秘籍的掉落归属是 demo 重排过的（见 spec 第 15 节第 2 条），
  * 其中只有「红貂掉狂炎涌秘籍」与原作一致。
  */
@@ -90,6 +90,34 @@ export const MOBS: Record<MobType, MobConfig> = {
       { itemId: 'jinchuangyao', chance: 0.3 },
       { itemId: 'mj_kuangyanyong', chance: 0.05 },
       { itemId: 'mj_jianzhen', chance: 0.05 },
+    ],
+  },
+  /**
+   * 小红猪 —— 第四带（乱石岗）的住户。
+   *
+   * **名字有出处，数值没有。** 知识库 `docs/kb-qqsg/02-系统攻略/game-economics.md`
+   * 记着「野猪岭 · 刷小红猪，掉回城符」；乱石岗紧挨着谷壁与岭下，
+   * 野猪从岭上下来啃石缝里的草，接得上。名字到此为止。
+   *
+   * ⚠ 血 / 伤 / 速 / 经验 / 掉率**全是 demo 自创**——怪物数值官方缺
+   * （考据文档 §5 第 2 条）。定的量级是：比红貂再上一档，
+   * 「一个 5 级玩家单挑要用掉一瓶药」。速度**故意比红貂慢**：
+   * 它是撞过来的重甲，不是追人的猎手，甩得掉才有得玩。
+   * 掉回城符的高概率是照着知识库那条「野猪岭掉回城符」来的，
+   * 也顺带给第四带一个「跑这么远值得」的理由。
+   */
+  xiaohongzhu: {
+    type: 'xiaohongzhu', name: '小红猪', level: 5,
+    maxHp: 150, atk: 14, speed: 96, exp: 90,
+    senseRange: 230, attackRange: 48, attackCd: 1.6,
+    tint: 0xa8503c, shape: 'boar', rw: 46, rh: 30,
+    drops: [
+      { itemId: 'wuzhu', chance: 1, min: 35, max: 65 },
+      { itemId: 'huichengfu', chance: 0.55 },
+      { itemId: 'dongwupi', chance: 0.5 },
+      { itemId: 'jinchuangyao', chance: 0.35 },
+      { itemId: 'diaopi', chance: 0.15 },
+      { itemId: 'mj_bawangfu', chance: 0.05 },
     ],
   },
 }
@@ -190,4 +218,12 @@ export const MOB_SPAWNS: SpawnPoint[] = [
   { id: 'm23', type: 'hongdiao', x: 1196, y: 3691 },  // 距中心 1765
   { id: 'e5', type: 'hongdiao', x: 210, y: 4173, elite: true },  // 距中心 2818
   { id: 'm24', type: 'hongdiao', x: 884, y: 3275 },  // 距中心 1750
+  { id: 's1', type: 'xiaohongzhu', x: 493, y: 1706 },  // 距中心 2029
+  { id: 's2', type: 'xiaohongzhu', x: 768, y: 523 },  // 距中心 2487
+  { id: 's3', type: 'xiaohongzhu', x: 3262, y: 463 },  // 距中心 2120
+  { id: 's4', type: 'xiaohongzhu', x: 4346, y: 1087 },  // 距中心 2348
+  { id: 's5', type: 'xiaohongzhu', x: 3959, y: 4258 },  // 距中心 2425
+  { id: 's6', type: 'xiaohongzhu', x: 2755, y: 4416 },  // 距中心 2047
+  { id: 's7', type: 'xiaohongzhu', x: 506, y: 4166 },  // 距中心 2590
+  { id: 's8', type: 'xiaohongzhu', x: 506, y: 3630 },  // 距中心 2258
 ]
