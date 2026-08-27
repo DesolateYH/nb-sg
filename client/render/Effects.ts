@@ -970,6 +970,52 @@ export function drawCastTelegraphs(
 }
 
 /**
+ * 打死一只怪的那一下。
+ *
+ * 在这之前，死亡的全部表现是 playDeathPuff（一圈扬尘 + 职业色的余光）——
+ * 那是「倒下去」的表现，不是「你打死了它」的表现。两者的差别在于**收束**：
+ * 一条命结束时画面上该有一个向内收的动作，玩家才读得出「这一下完成了」。
+ *
+ * 三层，全部向内：一圈快速收紧的白环、四道朝中心插进来的短线、一点白芯。
+ * 精英那一下整体放大并多一圈红 —— 它值那个分量。
+ */
+export function playKill(
+  scene: Phaser.Scene, x: number, y: number, elite: boolean,
+): void {
+  const sy = screenY(y)
+  const R = elite ? 62 : 34
+
+  // 收紧的环。**从外往内**是这个效果的全部要点
+  const ring = worldRing(scene, x, y, R, elite ? 4 : 2.5, 0xfff3e0)
+  ring.setDepth(DEPTH_FX).setScale(1)
+  fadeOut(scene, ring, { scale: 0.1, alpha: 0, duration: 260, ease: 'Cubic.easeIn' })
+  if (elite) {
+    const red = worldRing(scene, x, y, R * 1.35, 3, 0xd94f4f)
+    red.setDepth(DEPTH_FX).setScale(1)
+    fadeOut(scene, red, {
+      scale: 0.15, alpha: 0, delay: 70, duration: 300, ease: 'Cubic.easeIn',
+    })
+  }
+
+  // 四道朝中心插进来的短线
+  const g = scene.add.graphics().setPosition(x, sy).setDepth(DEPTH_FX)
+  g.lineStyle(elite ? 3 : 2, 0xfff3e0, 0.9)
+  for (let i = 0; i < 4; i++) {
+    const a = (Math.PI * 2 * i) / 4 + Math.PI / 4
+    g.lineBetween(
+      Math.cos(a) * R, Math.sin(a) * R * Y_SCALE,
+      Math.cos(a) * R * 0.45, Math.sin(a) * R * 0.45 * Y_SCALE,
+    )
+  }
+  fadeOut(scene, g, { scale: 0.2, alpha: 0, duration: 240, ease: 'Cubic.easeIn' })
+
+  // 白芯：最后一下，很短
+  const core = worldDisc(scene, x, y, elite ? 14 : 8, 0xffffff, 0.9)
+  core.setDepth(DEPTH_FX)
+  fadeOut(scene, core, { scale: 0.2, alpha: 0, delay: 160, duration: 160 })
+}
+
+/**
  * 守关精英重击的**起手预警圈**。每帧重画，画进调用方给的那块 Graphics。
  *
  * 与技能的落点预警（drawCastTelegraphs）不同的两点，都为了「这是威胁」：

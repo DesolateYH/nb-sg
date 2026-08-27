@@ -54,10 +54,11 @@ import {
 } from '../render/statusIcons'
 import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import { drawStatusAura } from '../render/statusAura'
+import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
-  playSlam,
+  playKill, playSlam,
   playHitSpark, playLevelUp, playProjectileBurst, popDamage,
   drawProjectile, projColor, projGlow, spawnProjectileTrail, type CasterPose,
 } from '../render/Effects'
@@ -103,6 +104,13 @@ function hashPhase(s: string): number {
 }
 
 /** 闪白强度：结束前线性衰减，比"一开一关"更像被打了一下 */
+/** id → 一个小整数，给「按实体错开相位」用。同一个 id 永远同一个数 */
+function hashId(id: string): number {
+  let h = 0
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997
+  return h
+}
+
 function flashAmount(until: number, now: number): number {
   if (now >= until) return 0
   return Math.min(1, (until - now) / FLASH_MS)
@@ -641,6 +649,16 @@ export class GameScene extends Phaser.Scene {
       this.floatText(ev.x, ev.y, `+${ev.amount}`, '#7bf5a8')
     }
     if (ev.type === 'death') {
+      // 打死的那一下：一个**向内收**的动作。playDeathPuff 画的是「倒下去」，
+      // 这一层画的是「这一下完成了」——两者不是一件事
+      const dying = ev.kind === 'mob'
+        ? this.latestMobs.find((m) => m.id === ev.id)
+        : this.latestRemotes.find((p) => p.id === ev.id)
+      if (dying && this.visible(dying.x, dying.y)) {
+        const elite = ev.kind === 'mob'
+          && (this.latestMobs.find((m) => m.id === ev.id)?.elite ?? false)
+        playKill(this, dying.x, dying.y, elite)
+      }
       // **不能整条跳过**：puffTarget 里把视图从 mobViews 摘掉是状态变更，
       // 不是表现。屏幕外只跳过 tween 与尘土，摘除照做（见 puffTarget 的参数）
       this.puffTarget(ev.kind, ev.id)
@@ -1710,6 +1728,11 @@ export class GameScene extends Phaser.Scene {
       for (const t of view.statusTexts) t.setDepth(d + 1)
       drawStatusIcons(view.statusG, view.statusTexts, net.x, top, iconRow(net.statuses))
       drawStatusAura(this.fxAura, net.x, net.y, net.statuses, this.time.now)
+      // 精英的光环。**站着不动时也该认得出「这只不好惹」** —— 大一圈加两个字
+      // 在混战里读不出来。seed 按 id 哈希，一屏精英不会像在合唱
+      if (net.elite) {
+        drawEliteAura(this.fxAura, net.x, net.y, this.time.now, hashId(net.id))
+      }
     }
 
     for (const [id, view] of this.mobViews) {
