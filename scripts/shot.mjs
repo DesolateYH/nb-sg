@@ -97,10 +97,24 @@ const OPT = {
 function findChromium() {
   const cache = join(process.env.HOME, 'Library/Caches/ms-playwright')
   if (existsSync(cache)) {
-    const dir = readdirSync(cache).filter((d) => d.startsWith('chromium-')).sort().at(-1)
-    if (dir) {
-      const p = join(cache, dir, 'chrome-mac/Chromium.app/Contents/MacOS/Chromium')
-      if (existsSync(p)) return p
+    // 新旧两种目录结构都要认。Playwright 从 chromium-1234 那一版起改成了
+    // chrome-mac-arm64/「Google Chrome for Testing.app」，只认老路径的话
+    // 这里会一路掉到 /Applications/Google Chrome —— 而那个是用户日常在用的
+    // 浏览器，起 headless 实例常常和已经跑着的那个抢 profile，表现是「CDP 连不上」。
+    // 排序按版本号数字，不是字符串：'1124' > '1099' 但 'chromium-99' > 'chromium-1234'
+    const dirs = readdirSync(cache)
+      .filter((d) => /^chromium-\d+$/.test(d))
+      .sort((a, b) => Number(a.slice(9)) - Number(b.slice(9)))
+      .reverse()
+    for (const dir of dirs) {
+      for (const rel of [
+        'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+        'chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+        'chrome-mac/Chromium.app/Contents/MacOS/Chromium',
+      ]) {
+        const p = join(cache, dir, rel)
+        if (existsSync(p)) return p
+      }
     }
   }
   for (const p of [
@@ -268,12 +282,14 @@ await evaluate(`
 // 直接断言房间里有人——机器一忙（比如同时在跑构建或测试），Phaser 启动加
 // WS 握手轻易超过 1800ms，脚本就报「玩家没进房间」，看着像功能坏了。
 const p = await (async () => {
-  for (let i = 0; i < 60; i++) {
+  // 60 秒。SwiftShader 是软件光栅化，冷启动一个 WebGL 上下文在忙的机器上
+  // 要十几秒，原来的 15 秒上限会把一次正常的启动报成「功能坏了」
+  for (let i = 0; i < 240; i++) {
     const first = [...h.room.players.values()][0]
     if (first) return first
     await new Promise((r) => setTimeout(r, 250))
   }
-  throw new Error('玩家没进房间（等了 15 秒）')
+  throw new Error('玩家没进房间（等了 60 秒）')
 })()
 // 进房只说明握手成功，再给一小段让首个快照与本地状态建立起来
 await new Promise((r) => setTimeout(r, 600))
