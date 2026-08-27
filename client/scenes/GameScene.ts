@@ -38,6 +38,7 @@ import { Foliage } from '../render/foliage'
 import { Tracks } from '../render/tracks'
 import { drawGroundDetail } from '../render/ground'
 import { COARSE, FINE, makeGrainLayer } from '../render/grain'
+import { MAX_BAKE_TILE, tileGrid } from '../render/tiles'
 import {
   drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel,
 } from '../render/Sprites'
@@ -1315,12 +1316,17 @@ export class GameScene extends Phaser.Scene {
    * depthOf(0) - 1）。房子不会遮住站在它后面的角色，这是既有的取舍
    * （见 drawScenery 的注释：前后关系靠各自的地面阴影表达），烤贴图不改变它。
    *
-   * 尺寸 2400 × 1440（世界宽 × 世界高 × Y_SCALE），约 13MB 显存，可以接受。
-   * screenY(0) === 0，所以贴图左上角就是 (0, 0)，和 Graphics 的坐标 1:1 对齐。
+   * 尺寸是世界宽 × 世界高 × Y_SCALE。screenY(0) === 0，所以贴图左上角就是
+   * (0, 0)，和 Graphics 的坐标 1:1 对齐。
+   *
+   * **不是一张，是若干张。** 一张覆盖全图的贴图在地图变大之后会撞上 WebGL 的
+   * `MAX_TEXTURE_SIZE`（移动 GPU 上常见 4096，老一档 2048），超限时贴图创建
+   * 直接失败、地面一片漆黑，而且只在部分手机上出现。切法见 render/tiles.ts。
+   * 总像素数一个不多不少，只是每帧多几次贴图绘制。
    */
   private bakeStatic(map: MapDef): void {
     const w = map.width
-    const h = map.height * Y_SCALE
+    const h = Math.round(map.height * Y_SCALE)
     // 有体积的场景元素（房子 / 断墙 / 竹丛 / 道具）**不进这张大贴图**：
     // 它们各自烤成一块带深度的贴图，这样站在屋子背后的角色会被屋顶遮住。
     // 见 render/Sprites.ts 的 drawScenery。
@@ -1335,14 +1341,17 @@ export class GameScene extends Phaser.Scene {
       drawGroundDetail(this, map),
       scenery.flat,
     ]
-    const rt = this.add
-      .renderTexture(0, 0, w, h)
-      .setOrigin(0, 0)
-      .setDepth(-100000)
-    for (const g of layers) {
-      rt.draw(g as Phaser.GameObjects.Graphics)
-      g.destroy()
+    // 每一块都把**同一批** Graphics 画一遍，按块的左上角反向偏移。
+    // 烤制是 create() 里一次性的事，画 N 遍的代价换的是「地图能长多大」不再
+    // 被单张贴图的上限卡住。销毁必须等所有块都画完
+    for (const t of tileGrid(w, h, MAX_BAKE_TILE)) {
+      const rt = this.add
+        .renderTexture(t.x, t.y, t.w, t.h)
+        .setOrigin(0, 0)
+        .setDepth(-100000)
+      for (const g of layers) rt.draw(g as Phaser.GameObjects.Graphics, -t.x, -t.y)
     }
+    for (const g of layers) g.destroy()
     // 谷壁长在图外，进不了这张按图尺寸开的贴图，自己烤一张
     drawRim(this, map)
     // 界碑立在地带边界上，每块自带深度（走到碑后面会被挡住），同样不进大贴图
