@@ -43,7 +43,9 @@ import { Foliage } from '../render/foliage'
 import { Tracks } from '../render/tracks'
 import { drawGroundDetail } from '../render/ground'
 import { COARSE, FINE, makeGrainLayer } from '../render/grain'
-import { MAX_BAKE_TILE, tileGrid } from '../render/tiles'
+import {
+  MAX_BAKE_TILE, TILE_MARGIN, tileGrid, tileWanted, type BakeTile,
+} from '../render/tiles'
 import {
   drawHpBar, drawScenery, makeBody, makeHpBar, makeLabel,
 } from '../render/Sprites'
@@ -306,6 +308,15 @@ export class GameScene extends Phaser.Scene {
   private gatherHint!: Phaser.GameObjects.Text
   /** 全屏世界地图（M）。见 render/worldMapView.ts */
   private worldMap!: WorldMapView
+  /**
+   * 静态地面：烤好的块（下标 → 贴图）、待烤的块表、以及那批用来烤的
+   * 源 Graphics（藏着不渲染）。见 bakeStatic 与 streamGroundTiles
+   */
+  private groundLayers: Phaser.GameObjects.GameObject[] = []
+  private groundTiles: BakeTile[] = []
+  private groundRt = new Map<number, Phaser.GameObjects.RenderTexture>()
+  /** 第一批贴图烤完了吗。第一帧不限量，之后每帧只烤一块 */
+  private groundPrimed = false
   /** 小地图与屏幕震动的开关，来自设置页 */
   private showMinimap = true
   private shakeOn = true
@@ -1181,6 +1192,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.renderSky()
     this.checkAchievements()
+    this.streamGroundTiles()
     this.worldMap.update(
       this.scale.width, this.scale.height,
       this.recon.local.visited, this.recon.local.x, this.recon.local.y,
@@ -1395,6 +1407,47 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * 地面贴图的按需烤制与回收。
+   *
+   * **一帧最多烤一块**：烤一块要把整批 Graphics（底色 + 两层颗粒 + 地被物 +
+   * 平铺场景）画一遍，那是几毫秒的活。一帧连烤三块会看得见一次卡顿，
+   * 而外扩一屏的余量足够让它们分几帧慢慢补上。
+   *
+   * 回收没有这个顾虑（destroy 很便宜），所以走远的一次全清。
+   */
+  private streamGroundTiles(): void {
+    if (this.groundTiles.length === 0) return
+    const view = this.cameras.main.worldView
+    // **第一帧不限量。** 一帧一块的话开局要十几帧才铺满，那十几帧里地面是
+    // 一块一块补上来的，肉眼看得见。之后每帧一块就够 —— 外扩 400 给了
+    // 一秒八的余量。
+    // 用一个显式的 primed 标记而不是「groundRt.size > 0」：后者在第一帧
+    // 烤完第一块之后就变真了，于是第一帧仍然只烤一块
+    let baked = false
+    for (let i = 0; i < this.groundTiles.length; i++) {
+      const t = this.groundTiles[i]
+      const want = tileWanted(t, view, TILE_MARGIN)
+      const have = this.groundRt.get(i)
+      if (want && !have) {
+        if (baked) continue
+        if (this.groundPrimed) baked = true
+        const rt = this.add
+          .renderTexture(t.x, t.y, t.w, t.h)
+          .setOrigin(0, 0)
+          .setDepth(-100000)
+        for (const g of this.groundLayers) {
+          rt.draw(g as Phaser.GameObjects.Graphics, -t.x, -t.y)
+        }
+        this.groundRt.set(i, rt)
+      } else if (!want && have) {
+        have.destroy()
+        this.groundRt.delete(i)
+      }
+    }
+    this.groundPrimed = true
+  }
+
   private renderTelegraphs(): void {
     const poses: CasterPose[] = []
     // 精英重击的起手圈画在同一块 Graphics 上（drawCastTelegraphs 会 clear 它，
@@ -1592,17 +1645,15 @@ export class GameScene extends Phaser.Scene {
       drawGroundDetail(this, map),
       scenery.flat,
     ]
-    // 每一块都把**同一批** Graphics 画一遍，按块的左上角反向偏移。
-    // 烤制是 create() 里一次性的事，画 N 遍的代价换的是「地图能长多大」不再
-    // 被单张贴图的上限卡住。销毁必须等所有块都画完
-    for (const t of tileGrid(w, h, MAX_BAKE_TILE)) {
-      const rt = this.add
-        .renderTexture(t.x, t.y, t.w, t.h)
-        .setOrigin(0, 0)
-        .setDepth(-100000)
-      for (const g of layers) rt.draw(g as Phaser.GameObjects.Graphics, -t.x, -t.y)
-    }
-    for (const g of layers) g.destroy()
+    // **按需烤，不一次全烤。** 4800 × 2880 全烤出来是 55 MB 显存常驻；
+    // 而任何一刻真正看得见的只有两三块。改成「进了视野外扩一屏的范围才烤、
+    // 走远了就销毁」之后，常驻的块数与地图大小无关 —— 地图再翻一倍也是这几块。
+    //
+    // 代价是那批 Graphics 不能销毁了（后面还要拿它们烤新块），改成藏起来。
+    // 它们占的是**内存**不是显存，而 Phaser 对 visible=false 的对象直接跳过渲染。
+    for (const g of layers) (g as Phaser.GameObjects.Graphics).setVisible(false)
+    this.groundLayers = layers
+    this.groundTiles = tileGrid(w, h, MAX_BAKE_TILE)
     // 谷壁长在图外，进不了这张按图尺寸开的贴图，自己烤一张
     drawRim(this, map)
     // 界碑立在地带边界上，每块自带深度（走到碑后面会被挡住），同样不进大贴图
