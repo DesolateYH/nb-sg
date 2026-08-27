@@ -23,7 +23,31 @@ export async function startServer(port = 3000, dbPath = 'sg.db'): Promise<Server
   app.use(express.static(path.resolve(here, '../dist/client')))
 
   const httpServer = http.createServer(app)
-  const wss = new WebSocketServer({ server: httpServer })
+  /**
+   * **必须开 permessage-deflate。** 线上那台 VPS 的公网上行只有 ~78 KB/s
+   * （量过两次：1.34MB 的 bundle 要 17~19 秒），而一个客户端在 20Hz 下的
+   * 快照流就是 86 KB/s —— 一个人就把整条上行占满，人一多快照开始排队，
+   * 于是「世界每秒只更新两次」，插值算出来的运动全是瞬移。
+   *
+   * 快照是高度重复的 JSON（同一批键名、同一批 id 每 50ms 重来一遍），
+   * 而 deflate 默认开着**上下文接管**（跨消息共用字典），所以重复的那部分
+   * 几乎不占字节 —— 这一条比任何手写的字段裁剪都划算，而且协议一个字不用改。
+   *
+   * 参数的取舍：
+   * - `level: 3` —— 压缩比与 CPU 的折中。快照本来就好压，再高的档位换不回什么。
+   * - **不设 `serverNoContextTakeover`**。ws 文档的示例把它设成 true 来省内存，
+   *   但那正好关掉跨消息字典 —— 我们要的收益全在那儿。代价是每条连接约 300KB
+   *   的滑动窗口，20 人满房 6MB，那台机器还剩 800MB。
+   * - `threshold: 256` —— 比这更小的消息（event 批、chat）压了反而更大。
+   * - zlib 走 libuv 线程池，不占事件循环，所以 tick 不会因为压缩而变慢。
+   */
+  const wss = new WebSocketServer({
+    server: httpServer,
+    perMessageDeflate: {
+      zlibDeflateOptions: { level: 3 },
+      threshold: 256,
+    },
+  })
   const room = new Room()
   room.store = new Store(dbPath)
   spawnAllMobs(room)

@@ -15,7 +15,7 @@ function client(nickname, cls) {
     const m = JSON.parse(d.toString())
     if (m.t === 'welcome') st.id = m.playerId
     if (m.t === 'snapshot') st.snaps.push(m)
-    if (m.t === 'event') st.events.push(m.ev)
+    if (m.t === 'events') st.events.push(...m.evs)
   })
   return st
 }

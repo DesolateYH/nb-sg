@@ -16,6 +16,12 @@ export interface ClientCtx {
   id: string
   token: string
   send(msg: ServerMsg): void
+  /**
+   * 发一条**已经序列化好**的消息。广播用：同一条 JSON 发给二十个人，
+   * 没有理由 stringify 二十遍。逐客户端不同的消息（welcome / snapshot / error）
+   * 仍然走 send。
+   */
+  sendRaw(json: string): void
   /** 待应用的输入，按 seq 递增。每子步取一条，seq 与子步 1:1 */
   inputQueue: Input[]
   /** 收下过的最大 seq，用于去重 */
@@ -249,7 +255,9 @@ export class Room {
     }
   }
 
+  /** 全房间同一条消息。**只序列化一次** —— 见 ClientCtx.sendRaw */
   broadcast(msg: ServerMsg): void {
-    for (const c of this.clients.values()) c.send(msg)
+    const json = JSON.stringify(msg)
+    for (const c of this.clients.values()) c.sendRaw(json)
   }
 }

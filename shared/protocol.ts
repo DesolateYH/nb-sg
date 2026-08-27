@@ -225,7 +225,17 @@ export type ServerMsg =
       fields: FieldNet[]
     }
   | { t: 'chat'; playerId: string; nickname: string; text: string }
-  | { t: 'event'; ev: GameEvent }
+  /**
+   * 本 tick 产生的全部事件，**一 tick 一条**。
+   *
+   * 原来是一条事件一条消息（`{ t: 'event'; ev }`），于是序列化与 `ws.send`
+   * 的次数都是「事件数 × 人数」—— 一次八人混战每秒六千多次。批量之后
+   * 序列化降到每 tick 一次（`Room.broadcast` 只 stringify 一遍），
+   * send 降到每 tick 一人一次。
+   *
+   * 空数组不发。客户端按顺序遍历，语义和一条条收到时完全一样。
+   */
+  | { t: 'events'; evs: GameEvent[] }
   | { t: 'error'; code: string; message: string }
 
 // ---------- 校验 ----------

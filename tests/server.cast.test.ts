@@ -28,7 +28,11 @@ const SKILL_LEVEL: Record<ClassId, number> = {
 
 function ctx(id: string, inbox: ServerMsg[]): ClientCtx {
   return {
-    id, token: id, send: (m) => inbox.push(m),
+    id, token: id,
+    send: (m) => inbox.push(m),
+    // 广播现在只序列化一次、走 sendRaw（见 server/room.ts）。
+    // 转回 inbox 才能继续断言广播出去的内容
+    sendRaw: (j) => inbox.push(JSON.parse(j) as ServerMsg),
     inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
     inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
   }
@@ -36,8 +40,8 @@ function ctx(id: string, inbox: ServerMsg[]): ClientCtx {
 
 function casts(inbox: ServerMsg[]): CastEvent[] {
   return inbox
-    .filter((m): m is Extract<ServerMsg, { t: 'event' }> => m.t === 'event')
-    .map((m) => m.ev)
+    .filter((m): m is Extract<ServerMsg, { t: 'events' }> => m.t === 'events')
+    .flatMap((m) => m.evs)
     .filter((ev): ev is CastEvent => ev.type === 'cast')
 }
 

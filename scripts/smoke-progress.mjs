@@ -16,7 +16,7 @@ ws.on('message', (d) => {
   const m = JSON.parse(d.toString())
   if (m.t === 'welcome') st.id = m.playerId
   if (m.t === 'snapshot') st.snaps.push(m)
-  if (m.t === 'event') st.events.push(m.ev)
+  if (m.t === 'events') st.events.push(...m.evs)
 })
 
 /** 发一条命令，占一个子步 */

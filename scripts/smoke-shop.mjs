@@ -14,7 +14,7 @@ ws.on('open', () => ws.send(JSON.stringify({ t: 'join', nickname: '赵子龙', c
 ws.on('message', (d) => {
   const m = JSON.parse(d.toString())
   if (m.t === 'welcome') st.id = m.playerId
-  if (m.t === 'event') st.events.push(m.ev)
+  if (m.t === 'events') st.events.push(...m.evs)
 })
 ws.on('close', () => { st.closed = true })
 
