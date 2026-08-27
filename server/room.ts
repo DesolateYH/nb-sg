@@ -81,6 +81,12 @@ export function newPlayer(
 
 export class Room {
   readonly map: MapDef = BAJUN_EAST
+  /**
+   * 正在冷却的采集点：id → 还剩几秒长回来。
+   * **只记冷却中的那几处**，长着的一处都不记 —— 四十四处里绝大多数时候都长着，
+   * 记「长着的」等于把一张静态表抄进运行时状态
+   */
+  readonly gatherCd = new Map<string, number>()
   tick = 0
   players = new Map<string, PlayerState>()
   clients = new Map<string, ClientCtx>()

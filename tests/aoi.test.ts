@@ -6,6 +6,7 @@ import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { newMob } from '../server/spawner'
 import { MOB_SPAWNS } from '../shared/mobs'
 import type { ServerMsg } from '../shared/protocol'
+import { GATHER_NODES } from '../shared/gather'
 
 function ctx(id: string, sink: ServerMsg[] = []): ClientCtx {
   return {
@@ -69,6 +70,8 @@ describe('cullWorld', () => {
       drops: [{ id: 'd-far', x: far, y: 0 }],
       projectiles: [{ id: 'pr-near', x: 0, y: 50 }],
       fields: [{ id: 'f-far', x: 0, y: far }],
+      // 采集点按 id 裁（坐标查静态表），这里给一处真实的 id
+      gathered: [GATHER_NODES[0].id],
     // 结构与 buildWorld 的返回值同形；这里只关心 x/y，字段少写不影响裁剪
     } as unknown as ReturnType<typeof buildWorld>
   }
@@ -94,6 +97,16 @@ describe('cullWorld', () => {
 
   it('tick 原样带过去', () => {
     expect(cullWorld(world(), 0, 0).tick).toBe(7)
+  })
+
+  /**
+   * 采集点在快照里只有 id，坐标要回静态表查 —— 这是它和另外四类的区别，
+   * 也是唯一一处「裁的东西和被裁的字段不是同一个」的地方。
+   */
+  it('采集点按它自己的坐标裁，不是按 id 裁', () => {
+    const n = GATHER_NODES[0]
+    expect(cullWorld(world(), n.x, n.y).gathered).toEqual([n.id])
+    expect(cullWorld(world(), 0, 0).gathered).toEqual([])
   })
 })
 

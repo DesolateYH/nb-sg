@@ -10,6 +10,9 @@ import { BOARD, BUYBACK, MERCHANT, STOCK, nearNpc } from '../shared/npc'
 import { bountyDone, bountyOf, type BountyId } from '../shared/bounty'
 import { DUEL_MAX_S, DUEL_RANGE } from '../shared/duel'
 import { nearWaystation, waystationOf } from '../shared/waystation'
+import {
+  GATHER_MAX, GATHER_MIN, GATHER_RANGE, GATHER_RESPAWN_S, gatherNodeOf,
+} from '../shared/gather'
 import { MOBS } from '../shared/mobs'
 import { grantExp } from './combatResolve'
 import { PART_NAME, equipBonus, equipOf, type EquipPart } from '../shared/equip'
@@ -156,6 +159,51 @@ export function handleTravel(room: Room, playerId: string, to: string): void {
   room.events.push({
     type: 'notice', playerId: p.id,
     text: dest.fee > 0 ? `已到${dest.name}（车费 ${dest.fee} 五铢）` : `已到${dest.name}`,
+  })
+}
+
+/**
+ * 采集点的冷却。每 tick 走一次；到 0 就从表里删掉（= 长回来了）。
+ * 和掉落物的 TTL 是同一套写法。
+ */
+export function tickGatherNodes(room: Room): void {
+  for (const [id, left] of [...room.gatherCd]) {
+    const next = left - 1 / TICK_RATE
+    if (next <= 0) room.gatherCd.delete(id)
+    else room.gatherCd.set(id, next)
+  }
+}
+
+/**
+ * 收一处采集点。三道闸：活着、这一处认得出、站得够近且没在冷却。
+ *
+ * **按 id 判而不是按「离他最近的那一处」判。** 后者在两处挨着时会收错，
+ * 而客户端那边玩家点的是他看见的那一丛。id 已经在协议层收窄过。
+ */
+export function handleGather(room: Room, playerId: string, id: string): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return
+  const n = gatherNodeOf(id)
+  if (!n) return
+  if (Math.hypot(p.x - n.x, p.y - n.y) > GATHER_RANGE) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '离得太远了' })
+    return
+  }
+  if (room.gatherCd.has(n.id)) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '这一处还没长回来' })
+    return
+  }
+  const count = GATHER_MIN + Math.floor(Math.random() * (GATHER_MAX - GATHER_MIN + 1))
+  // **先放包再进冷却**：反过来的话背包满时这一处白白消失了
+  if (!addItem(p, n.item, count)) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '背包已满，放不下' })
+    return
+  }
+  room.gatherCd.set(n.id, GATHER_RESPAWN_S)
+  room.markDirty(p.id)
+  room.events.push({
+    type: 'notice', playerId: p.id,
+    text: `收得 ${itemName(n.item)} ×${count}`,
   })
 }
 
@@ -673,6 +721,9 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         break
       case 'travel':
         handleTravel(room, playerId, msg.to)
+        break
+      case 'gather':
+        handleGather(room, playerId, msg.id)
         break
       case 'partyInvite':
         handlePartyInvite(room, playerId, msg.id)

@@ -110,7 +110,17 @@ export const BUYBACK: Partial<Record<ItemId, number>> & {
   dongwupi: number
   qingshedan: number
   xiaoducang: number
+  zhusun: number
+  lugen: number
+  canyu: number
+  chitiekuang: number
 } = {
+  // 采集物：按所在地带由内到外递增。**比同带掉落的材料略低**——
+  // 采集不用打架、没有风险，收益就该低一档，不然打怪的理由会被它顶掉
+  zhusun: 10,
+  lugen: 20,
+  canyu: 34,
+  chitiekuang: 55,
   // 材料：按怪的稀有度递增。竹叶青最常见的小毒囊最便宜
   xiaoducang: 12,
   dongwupi: 15,

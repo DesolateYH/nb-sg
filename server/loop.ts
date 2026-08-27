@@ -12,13 +12,14 @@ import type {
   DropState, FieldState, Input, MobState, PlayerState, ProjectileState, Waypoint,
 } from '../shared/types'
 import { equipBonus } from '../shared/equip'
-import { cullAoi } from '../shared/aoi'
+import { cullAoi, withinAoi } from '../shared/aoi'
+import { gatherNodeOf } from '../shared/gather'
 import type { ClientCtx, Room } from './room'
 import {
   applyMobStatusTick, applyPlayerStatusTick,
   regenAll, resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles, tickDuels,
 } from './combatResolve'
-import { grabDrop, markVisitedStations } from './net'
+import { grabDrop, markVisitedStations, tickGatherNodes } from './net'
 
 /**
  * 取本子步该用的输入。队列空了**不再沿用上一条**——
@@ -292,6 +293,7 @@ export function buildWorld(room: Room): {
   drops: DropNet[]
   projectiles: ProjNet[]
   fields: FieldNet[]
+  gathered: string[]
 } {
   return {
     tick: room.tick,
@@ -300,6 +302,8 @@ export function buildWorld(room: Room): {
     drops: [...room.drops.values()].map(dropNet),
     projectiles: [...room.projectiles.values()].map(projNet),
     fields: [...room.fields.values()].map(fieldNet),
+    // 只发**冷却中**的那几处，见 protocol.ts 上 gathered 的说明
+    gathered: [...room.gatherCd.keys()],
   }
 }
 
@@ -325,6 +329,11 @@ export function cullWorld(world: World, px: number, py: number): World {
     drops: cullAoi(world.drops, px, py),
     projectiles: cullAoi(world.projectiles, px, py),
     fields: cullAoi(world.fields, px, py),
+    // 采集点是静态的，裁的时候按它自己的坐标查表 —— 快照里只有 id
+    gathered: world.gathered.filter((id) => {
+      const n = gatherNodeOf(id)
+      return n !== null && withinAoi(px, py, n.x, n.y)
+    }),
   }
 }
 
@@ -379,6 +388,7 @@ export function runTick(room: Room): void {
   // 它的跳由 stepPlayer 吐出 statusTick、applyInputs 里结算
   tickDuels(room)
   markVisitedStations(room)
+  tickGatherNodes(room)
   regenAll(room)
   expireDrops(room)
   // 在快照之前：这一 tick 捡走的东西不该再出现在这一帧的地面上

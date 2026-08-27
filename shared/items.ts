@@ -38,6 +38,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   qingshedan: { id: 'qingshedan', name: '青蛇胆', kind: 'material', stackable: true },
   dongwupi: { id: 'dongwupi', name: '动物皮', kind: 'material', stackable: true },
   diaopi: { id: 'diaopi', name: '貂皮', kind: 'material', stackable: true },
+  // ── 采集物。四带各一样，采集点见 shared/gather.ts。
+  // 和掉落材料一样，去处是货郎 —— 一件只能拿不能用的东西是背包里的死物 ──
+  zhusun: { id: 'zhusun', name: '竹笋', kind: 'material', stackable: true },
+  lugen: { id: 'lugen', name: '芦根', kind: 'material', stackable: true },
+  canyu: { id: 'canyu', name: '残玉', kind: 'material', stackable: true },
+  chitiekuang: { id: 'chitiekuang', name: '赤铁矿', kind: 'material', stackable: true },
   // 回城符原来挂在 material 下，掉了也用不了 —— 一张名字里就写着用途的符
   // 躺在背包里当杂物，是这张表最刺眼的一条
   huichengfu: {
