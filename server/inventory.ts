@@ -39,3 +39,26 @@ export function consumeSlot(p: PlayerState, slot: number, n = 1): boolean {
   if (s.count === 0) p.inventory.splice(slot, 1)
   return true
 }
+
+/**
+ * 按 **itemId** 扣掉 n 个，可以跨多个格子。返回是否扣够了。
+ *
+ * 与 consumeSlot 的区别：那个认「第几格」（背包页点的是格子），
+ * 这个认「哪一样东西」（打造的配方写的是 itemId，不知道它在第几格）。
+ *
+ * **不够就一个都不扣。** 先数够了再动手 —— 扣到一半发现不够的话，
+ * 玩家的材料会凭空少掉一截而什么都没造出来。
+ */
+export function consumeItem(p: PlayerState, itemId: ItemId, n: number): boolean {
+  if (countOf(p, itemId) < n) return false
+  let left = n
+  for (let i = p.inventory.length - 1; i >= 0 && left > 0; i--) {
+    const s = p.inventory[i]
+    if (s.itemId !== itemId) continue
+    const take = Math.min(s.count, left)
+    s.count -= take
+    left -= take
+    if (s.count === 0) p.inventory.splice(i, 1)
+  }
+  return true
+}

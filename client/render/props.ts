@@ -962,3 +962,83 @@ export const CREEK_PROPS: PropFn[] = [armyTent, watchTower, antlerFence, strawSt
 
 /** 内环竹林（靠中心村）：生活气——井、草垛、马桩、道旁石灯 */
 export const BAMBOO_PROPS: PropFn[] = [well, strawStack, hitchingPost, stoneLantern]
+
+/**
+ * 铁匠铺 —— 一座石砌的炉、一个铁砧、一把靠着的锤。
+ *
+ * 和货郎摊的分别做在**三样东西**上：没有篷布（炉子要出烟，篷布会着）、
+ * 主色是石与铁而不是红布、炉膛里有一团火。远远看过去一红一灰，
+ * 不会认错成第二个摊子。
+ *
+ * 火是**静态的**：这块几何和别的道具一样烤成贴图，跳动的火焰要每帧重画，
+ * 不值得为一个背景物件破例。所以火画成「炉口透出来的一片橙」，
+ * 那读起来是有火，而不是「火不动」。
+ */
+export function smithForge(
+  g: Phaser.GameObjects.Graphics, sx: number, groundSy: number, rng: () => number,
+): void {
+  groundShadow(g, sx, groundSy, 34, 20, 0.3)
+
+  // 1. 炉身：一座上窄下宽的石台
+  const top = groundSy - 40
+  g.fillStyle(STONE_DARK, 1)
+  g.fillPoints([
+    P(sx - 22, groundSy), P(sx + 22, groundSy),
+    P(sx + 17, top), P(sx - 17, top),
+  ], true)
+  g.fillStyle(STONE, 1)
+  g.fillPoints([
+    P(sx - 22, groundSy), P(sx - 6, groundSy),
+    P(sx - 4, top), P(sx - 17, top),
+  ], true)
+  // 石缝：三道横线，让它读作砌起来的而不是一整块
+  g.lineStyle(1, 0x3f3a33, 0.5)
+  for (let i = 1; i <= 3; i++) {
+    const y = groundSy - i * 10
+    g.lineBetween(sx - 21 + i, y, sx + 21 - i, y)
+  }
+
+  // 2. 炉膛：一个透着火的口。**这是「铁匠」最省事的一笔**
+  const mx = sx + 2
+  const my = groundSy - 22
+  g.fillStyle(0x1c1512, 1)
+  g.fillEllipse(mx, my, 20, 15)
+  g.fillStyle(0xc23a12, 1)
+  g.fillEllipse(mx, my + 1, 15, 10)
+  g.fillStyle(0xff7a2f, 1)
+  g.fillEllipse(mx, my + 2, 10, 7)
+  g.fillStyle(0xffd98a, 1)
+  g.fillEllipse(mx, my + 2.5, 5, 4)
+  // 炉口上方被熏黑的一片
+  g.fillStyle(0x1c1512, 0.45)
+  g.fillPoints([P(mx - 9, my - 7), P(mx + 9, my - 7), P(mx + 5, top + 2), P(mx - 5, top + 2)], true)
+
+  // 3. 烟囱：一根斜出去的短管，顶上一缕静态的烟
+  g.fillStyle(STONE_DARK, 1)
+  g.fillRect(sx + 12, groundSy - 58, 7, 20)
+  g.fillStyle(0x9aa0a4, 0.28)
+  for (let i = 0; i < 3; i++) {
+    g.fillEllipse(sx + 16 + i * 3, groundSy - 62 - i * 9, 10 + i * 4, 7 + i * 3)
+  }
+
+  // 4. 铁砧：炉子左前方一块。上窄下宽再加一个尖角，那个侧影就是铁砧
+  const ax = sx - 32
+  const ay = groundSy - 2
+  groundShadow(g, ax, ay + 2, 16, 9, 0.26)
+  g.fillStyle(0x3d4247, 1)
+  g.fillRect(ax - 5, ay - 10, 10, 10)
+  g.fillPoints([
+    P(ax - 11, ay - 18), P(ax + 9, ay - 18),
+    P(ax + 7, ay - 11), P(ax - 8, ay - 11),
+  ], true)
+  g.fillPoints([P(ax + 9, ay - 17), P(ax + 17, ay - 14.5), P(ax + 9, ay - 12)], true)
+  g.fillStyle(0x6b7278, 1)
+  g.fillRect(ax - 11, ay - 18, 20, 2)
+
+  // 5. 靠在砧边的锤，柄的角度走 rng
+  const lean = 0.5 + rng() * 0.35
+  g.lineStyle(2.5, WOOD, 1)
+  g.lineBetween(ax + 4, ay, ax + 4 + Math.cos(lean) * 20, ay - Math.sin(lean) * 20)
+  g.fillStyle(0x3d4247, 1)
+  g.fillRect(ax + 2 + Math.cos(lean) * 20, ay - 6 - Math.sin(lean) * 20, 9, 6)
+}

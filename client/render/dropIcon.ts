@@ -53,6 +53,10 @@ export const ICON_OF: Record<ItemId, IconKind> = {
   xuanyuzhang: 'blade',
   bujia: 'armor',
   pijia: 'armor',
+  // 打造出来的三件。形跟着部位走，色号另给（同形的几件必须分色）
+  chitiezhongjian: 'blade',
+  canyufuzhang: 'blade',
+  xuanshihuxin: 'armor',
   yupei: 'trinket',
   huyufu: 'trinket',
   mj_zhenyuanruti: 'scroll',
@@ -91,6 +95,9 @@ const TINT_OF: Partial<Record<ItemId, number>> = {
   mj_jianzhen: 0x9fd06a,
   // 装备：同形的几件靠色号分开，与秘籍那一组同一个理由。
   // 四把兵器共用刀形、两件甲共用甲形、两件配饰共用玉形，每件都要有自己的色
+  chitiezhongjian: 0xb0523a, // 赤铁重剑：赤铁的红棕，一眼看出不是商店那两把
+  canyufuzhang: 0x7fa89a,    // 残玉浮杖：玉青
+  xuanshihuxin: 0x6f7a86,    // 玄石护心镜：玄青石
   tiejian: 0xb9c0cc,        // 铁剑：素钢
   jingtiedao: 0xdfe6f2,     // 精铁长刀：更亮的钢，一眼看得出是更好的那把
   taomuzhang: 0x8a6a45,     // 桃木杖：木色

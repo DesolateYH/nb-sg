@@ -5,6 +5,7 @@ import { isEquipPart, type EquipPart, type Equipped } from './equip'
 import { isBountyId, type BountyId, type BountyState } from './bounty'
 import { isWaystationId, type WaystationId } from './waystation'
 import { isGatherId } from './gather'
+import { isRecipeId } from './craft'
 import type { Stats } from './stats'
 import type { StatusId } from './status'
 import type {
@@ -52,6 +53,8 @@ export type ClientMsg =
   | { t: 'travel'; to: WaystationId }
   /** 收脚下这一处采集点 */
   | { t: 'gather'; id: string }
+  /** 在铁匠面前打造一件。out 是配方 id（= 造出来那件东西的 itemId） */
+  | { t: 'craft'; out: ItemId }
   /** 邀请某人组队 */
   | { t: 'partyInvite'; id: string }
   /** 接受收到的那封邀请 */
@@ -443,6 +446,10 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case 'gather': {
       if (!isGatherId(o.id)) return null
       return { t: 'gather', id: o.id }
+    }
+    case 'craft': {
+      if (!isRecipeId(o.out)) return null
+      return { t: 'craft', out: o.out }
     }
     case 'partyInvite': {
       if (typeof o.id !== 'string' || o.id.length === 0 || o.id.length > 64) return null

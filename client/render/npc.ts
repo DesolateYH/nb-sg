@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import { NPCS, NPC_RANGE, nearNpc, type NpcDef } from '../../shared/npc'
-import { merchantStall, noticeBoard } from './props'
+import { merchantStall, noticeBoard, smithForge } from './props'
 import { depthOf, screenY } from './project'
 
 /**
@@ -44,7 +44,9 @@ export class NpcLayer {
     for (const def of NPCS) {
       const sy = screenY(def.y)
       pad.clear()
-      const draw = def.kind === 'board' ? noticeBoard : merchantStall
+      const draw = def.kind === 'board' ? noticeBoard
+        : def.kind === 'smith' ? smithForge
+          : merchantStall
       draw(pad, def.x, sy, makeRng(0x9e3779b9))
       const x = def.x + BOUNDS.left
       const y = sy + BOUNDS.top

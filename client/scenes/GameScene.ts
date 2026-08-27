@@ -8,7 +8,7 @@ import {
 import { inRange, lockRangeOf, nearestLockable, type Lockable } from '../../shared/combat'
 import { itemName } from '../../shared/items'
 import { BAJUN_EAST, pathTo, ringAt, type MapDef } from '../../shared/map'
-import { BOARD, MERCHANT, nearNpc } from '../../shared/npc'
+import { BOARD, MERCHANT, SMITH, nearNpc } from '../../shared/npc'
 import { nearWaystation } from '../../shared/waystation'
 import { nearGatherNode } from '../../shared/gather'
 import { GATHER_DEPTH, drawGatherNodes } from '../render/gatherNodes'
@@ -1032,8 +1032,9 @@ export class GameScene extends Phaser.Scene {
       } else {
         this.menu.toggle(
           nearNpc(BOARD, p.x, p.y) ? 'bounty'
-            : nearWaystation(p.x, p.y) ? 'travel'
-              : 'shop',
+            : nearNpc(SMITH, p.x, p.y) ? 'craft'
+              : nearWaystation(p.x, p.y) ? 'travel'
+                : 'shop',
         )
       }
     }
@@ -1163,6 +1164,7 @@ export class GameScene extends Phaser.Scene {
         // 用本地预测位置判：菜单每帧重画，等快照的话走到摊前还要等半个 RTT
         // 按钮才亮。真正的闸在服务端
         nearMerchant: nearNpc(MERCHANT, p.x, p.y),
+        nearSmith: nearNpc(SMITH, p.x, p.y),
         bounty: p.bounty,
         nearBoard: nearNpc(BOARD, p.x, p.y),
         atStation: nearWaystation(p.x, p.y),

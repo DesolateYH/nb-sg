@@ -60,6 +60,10 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   pijia: { id: 'pijia', name: '皮甲', kind: 'equip', stackable: false },
   yupei: { id: 'yupei', name: '玉佩', kind: 'equip', stackable: false },
   huyufu: { id: 'huyufu', name: '护玉符', kind: 'equip', stackable: false },
+  // 打造出来的三件。货郎不卖，只能在铁匠那儿造，见 shared/craft.ts
+  chitiezhongjian: { id: 'chitiezhongjian', name: '赤铁重剑', kind: 'equip', stackable: false },
+  canyufuzhang: { id: 'canyufuzhang', name: '残玉浮杖', kind: 'equip', stackable: false },
+  xuanshihuxin: { id: 'xuanshihuxin', name: '玄石护心镜', kind: 'equip', stackable: false },
 
   // 秘籍在第 2 轮降级成普通材料：招式改成按等级解锁，秘籍不再解锁任何东西。
   // 掉落表里保留，第 4 轮的 NPC 商店会收它们。老玩家背包里已有的秘籍

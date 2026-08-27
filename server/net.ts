@@ -6,7 +6,8 @@ import {
 } from '../shared/constants'
 import { CLASSES, maxHpFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
-import { BOARD, BUYBACK, MERCHANT, STOCK, nearNpc } from '../shared/npc'
+import { BOARD, BUYBACK, MERCHANT, SMITH, STOCK, nearNpc } from '../shared/npc'
+import { recipeOf } from '../shared/craft'
 import { bountyDone, bountyOf, type BountyId } from '../shared/bounty'
 import { DUEL_MAX_S, DUEL_RANGE } from '../shared/duel'
 import { nearWaystation, waystationOf } from '../shared/waystation'
@@ -19,7 +20,7 @@ import { PART_NAME, equipBonus, equipOf, type EquipPart } from '../shared/equip'
 import { parseClientMsg } from '../shared/protocol'
 import type { ServerMsg } from '../shared/protocol'
 import type { DropState, PlayerState } from '../shared/types'
-import { addItem, consumeSlot } from './inventory'
+import { addItem, consumeItem, consumeSlot, countOf } from './inventory'
 import { newPlayer, type Room } from './room'
 
 const INPUT_QUEUE_MAX = 180
@@ -204,6 +205,59 @@ export function handleGather(room: Room, playerId: string, id: string): void {
   room.events.push({
     type: 'notice', playerId: p.id,
     text: `收得 ${itemName(n.item)} ×${count}`,
+  })
+}
+
+/**
+ * 打造。五道闸，顺序就是玩家最可能撞上的顺序：
+ * 活着 → 站在铁匠前 → 这个方子认得出 → 等级够 → 材料与钱都齐。
+ *
+ * **材料与钱一起验、一起扣**，中间任何一步不成立就整笔不做。
+ * 分两步扣的话「材料够、钱不够」会先把材料吃掉。
+ */
+export function handleCraft(room: Room, playerId: string, out: string): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return
+  if (!nearNpc(SMITH, p.x, p.y)) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `离${SMITH.name}太远了`,
+    })
+    return
+  }
+  const r = recipeOf(out)
+  if (!r) return
+  if (p.level < r.level) {
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `${itemName(r.out)}要 ${r.level} 级才造得出`,
+    })
+    return
+  }
+  const missing = r.costs.find((c) => countOf(p, c.itemId) < c.count)
+  if (missing) {
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `${itemName(missing.itemId)}不够，还差 ${missing.count - countOf(p, missing.itemId)}`,
+    })
+    return
+  }
+  if (p.wuzhu < r.wuzhu) {
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `五铢不够，还差 ${r.wuzhu - p.wuzhu}`,
+    })
+    return
+  }
+  // **先放包再扣**：造物不可堆叠，背包满时先扣了材料就白扣一笔
+  if (!addItem(p, r.out, 1)) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '背包已满，放不下' })
+    return
+  }
+  for (const c of r.costs) consumeItem(p, c.itemId, c.count)
+  p.wuzhu -= r.wuzhu
+  room.markDirty(p.id)
+  room.events.push({
+    type: 'notice', playerId: p.id, text: `${SMITH.name}打造出了${itemName(r.out)}`,
   })
 }
 
@@ -724,6 +778,9 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         break
       case 'gather':
         handleGather(room, playerId, msg.id)
+        break
+      case 'craft':
+        handleCraft(room, playerId, msg.out)
         break
       case 'partyInvite':
         handlePartyInvite(room, playerId, msg.id)
