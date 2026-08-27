@@ -119,7 +119,7 @@ describe('战绩存档', () => {
     store.save('t', {
       nickname: '甲', cls: 'jianshi', level: 3, exp: 0, hp: 10, wuzhu: 0,
       inventory: [], equipped: { weapon: null, armor: null, accessory: null },
-      bounty: null, stats,
+      bounty: null, stats, visited: ['cun'],
     })
     expect(store.load('t')!.stats).toEqual(stats)
     store.close()

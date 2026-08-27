@@ -9,6 +9,7 @@ afterEach(() => {
 })
 
 const PROFILE: SavedProfile = {
+  visited: ['cun', 'xigu2'],
   nickname: '赵子龙',
   cls: 'jianshi',
   level: 3,

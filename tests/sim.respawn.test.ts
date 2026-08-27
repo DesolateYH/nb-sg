@@ -20,7 +20,7 @@ const CTX: StepCtx = {
 function mkDead(): PlayerState {
   const c = CLASSES.jianshi
   return {
-    id: 'p1', nickname: '甲', cls: 'jianshi',
+    id: 'p1', nickname: '甲', cls: 'jianshi', visited: ['cun'],
     x: 1500, y: 300, vx: 0, vy: 0, facing: 0,
     hp: 0, maxHp: maxHpFor('jianshi', 1), level: 1, exp: 40, wuzhu: 300,
     inventory: [{ itemId: 'jinchuangyao', count: 2 }],

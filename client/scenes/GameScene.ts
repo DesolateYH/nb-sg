@@ -8,6 +8,7 @@ import { inRange, lockRangeOf, nearestLockable, type Lockable } from '../../shar
 import { itemName } from '../../shared/items'
 import { BAJUN_EAST, pathTo, ringAt, type MapDef } from '../../shared/map'
 import { BOARD, MERCHANT, nearNpc } from '../../shared/npc'
+import { nearWaystation } from '../../shared/waystation'
 import { equipBonus } from '../../shared/equip'
 import { MOBS } from '../../shared/mobs'
 import type {
@@ -59,6 +60,7 @@ import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { TouchControls } from '../render/touchControls'
 import { NpcLayer } from '../render/npc'
+import { WaystationLayer } from '../render/waystation'
 import { EdgeWatch, ZoneBanner, ZoneWatch, atMapEdge } from '../ui/zoneBanner'
 import { NO_INSETS, readInsets, type Insets } from '../ui/safeArea'
 import { fullscreenSupported } from '../ui/settings'
@@ -262,6 +264,8 @@ export class GameScene extends Phaser.Scene {
   private lastTick = 0
   /** 中心村的 NPC（摊子贴图 + 名字牌 + 走近时的提示），见 render/npc.ts */
   private npcs!: NpcLayer
+  /** 九座驿站的桩 + 幡 + 名字牌，见 render/waystation.ts */
+  private waystations!: WaystationLayer
   /** 小地图与屏幕震动的开关，来自设置页 */
   private showMinimap = true
   private shakeOn = true
@@ -347,6 +351,7 @@ export class GameScene extends Phaser.Scene {
     this.miniBlips = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 1)
     this.banner = new ZoneBanner(this)
     this.npcs = new NpcLayer(this)
+    this.waystations = new WaystationLayer(this)
     this.skyVeil = this.add
       .rectangle(0, 0, 10, 10, 0x000000, 0)
       .setOrigin(0, 0)
@@ -683,6 +688,7 @@ export class GameScene extends Phaser.Scene {
       facing: net.facing,
       hp: net.hp, maxHp: net.maxHp,
       level: net.level, exp: self.exp, wuzhu: self.wuzhu,
+      visited: self.visited,
       inventory: self.inventory,
       equipped: { ...self.equipped },
       bounty: self.bounty ? { ...self.bounty } : null,
@@ -964,11 +970,17 @@ export class GameScene extends Phaser.Scene {
 
     if (this.keys.consumePress(KEY.menu)) this.menu.toggle('char')
     if (this.keys.consumePress(KEY.bag)) this.menu.toggle('bag')
-    // E 键按**站在谁面前**分流：木牌前开悬赏页，其余情况开商店页。
-    // 两个 NPC 共用一个键，因为它们的语义是同一个：「和面前这个东西打交道」
+    // E 键按**站在谁面前**分流：木牌前开悬赏页、驿站碑前开驿站页，
+    // 其余情况开商店页。三处共用一个键，因为语义是同一个：
+    // 「和面前这个东西打交道」。分流的顺序就是三者的排他性 ——
+    // 布局保证了同一个位置不会既在木牌前又在驿站碑前
     if (this.keys.consumePress(KEY.shop)) {
       const p = this.recon.local
-      this.menu.toggle(nearNpc(BOARD, p.x, p.y) ? 'bounty' : 'shop')
+      this.menu.toggle(
+        nearNpc(BOARD, p.x, p.y) ? 'bounty'
+          : nearWaystation(p.x, p.y) ? 'travel'
+            : 'shop',
+      )
     }
     // 菜单开着时 Esc 收起它。下面那几个游戏按键在菜单开着时根本到不了这儿——
     // Keys 的 uiActive 闸把它们挡在 window 监听那一层了
@@ -1045,6 +1057,7 @@ export class GameScene extends Phaser.Scene {
     this.renderMinimap()
     this.renderZone(delta)
     this.npcs.update(this.recon.local.x, this.recon.local.y)
+    this.waystations.update(this.recon.local.x, this.recon.local.y)
     this.renderSky()
 
     if (this.lastSelf) {
@@ -1078,6 +1091,8 @@ export class GameScene extends Phaser.Scene {
         nearMerchant: nearNpc(MERCHANT, p.x, p.y),
         bounty: p.bounty,
         nearBoard: nearNpc(BOARD, p.x, p.y),
+        atStation: nearWaystation(p.x, p.y),
+        visited: p.visited,
         myId: this.myId,
         party: this.lastSelf.party,
         invitedBy: this.lastSelf.invitedBy,

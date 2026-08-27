@@ -3,6 +3,7 @@ import { isClassId } from './classes'
 import { STOCK, isStockItem } from './npc'
 import { isEquipPart, type EquipPart, type Equipped } from './equip'
 import { isBountyId, type BountyId, type BountyState } from './bounty'
+import { isWaystationId, type WaystationId } from './waystation'
 import type { Stats } from './stats'
 import type { StatusId } from './status'
 import type {
@@ -46,6 +47,8 @@ export type ClientMsg =
   | { t: 'bountyTake'; id: BountyId }
   /** 在悬赏牌前交差 */
   | { t: 'bountyClaim' }
+  /** 从脚下这座驿站发车去另一座。to 必须是**踏勘过**的那几座之一 */
+  | { t: 'travel'; to: WaystationId }
   /** 邀请某人组队 */
   | { t: 'partyInvite'; id: string }
   /** 接受收到的那封邀请 */
@@ -107,6 +110,11 @@ export interface SelfNet {
   equipped: Equipped
   /** 手上那一张悬赏。**服务端的账**，客户端推不出来，所以要发 */
   bounty: BountyState | null
+  /**
+   * 踏勘过的驿站 id。同样是服务端的账（存档里的一列），推不出来。
+   * 只发 id：名字、坐标、车费全在 WAYSTATIONS 那张静态表里，两端都有
+   */
+  visited: WaystationId[]
   /** 自己的完整战绩。榜上只要击杀数，那一项另走 PlayerNet */
   stats: Stats
   /**
@@ -410,6 +418,12 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     }
     case 'bountyClaim':
       return { t: 'bountyClaim' }
+    case 'travel': {
+      // to 是不受信任的字符串。**先收窄再查表**，否则 '__proto__' 这类取值
+      // 会拿到一个非 undefined 的东西 —— 和 shopBuy 的 itemId 同一个坑
+      if (!isWaystationId(o.to)) return null
+      return { t: 'travel', to: o.to }
+    }
     case 'partyInvite': {
       if (typeof o.id !== 'string' || o.id.length === 0 || o.id.length > 64) return null
       return { t: 'partyInvite', id: o.id }

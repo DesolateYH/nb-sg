@@ -1,6 +1,7 @@
 import type { StatusApply, StatusId, StatusInstance } from './status'
 import type { Equipped } from './equip'
 import type { BountyState } from './bounty'
+import type { WaystationId } from './waystation'
 import type { Stats } from './stats'
 
 /**
@@ -136,6 +137,12 @@ export interface PlayerState {
    * 两张同时进行的话进度要分别记，见 shared/bounty.ts。
    */
   bounty: BountyState | null
+  /**
+   * 踏勘过的驿站。**只增不减**，开局只有中心村那一座。
+   * 「必须先走到过才能传过去」是驿站全部的设计重量：没有它，
+   * 传送页开局就点满，探索这件事直接消失。见 shared/waystation.ts
+   */
+  visited: WaystationId[]
   /** 累计战绩。**进存档**，也有一部分（击杀数）进协议给榜用 */
   stats: Stats
   /**

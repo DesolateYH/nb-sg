@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import { CENTER_X, CENTER_Y, MAP_H, MAP_W, RING_INNER, RING_MID } from '../../shared/constants'
 import { ringBoundary, type MapDef } from '../../shared/map'
+import { WAYSTATIONS } from '../../shared/waystation'
 import type { Rect } from '../ui/hudLayout'
 
 /**
@@ -43,6 +44,8 @@ const MATE = 0x7bf5a8
 const MOB = 0xe0563c
 const DROP = 0xf0c860
 const VILLAGE = 0xe8e2d0
+/** 驿站。用幡的那个暖黄，和世界里那面幡是同一个色 —— 两处对得上才认得出 */
+const STATION = 0xe0a53c
 
 /** 一个要画在小地图上的点 */
 export interface MiniBlip {
@@ -90,6 +93,23 @@ export function bakeMinimap(
   const c = worldToMini(CENTER_X, CENTER_Y, size)
   g.fillStyle(VILLAGE, 0.9)
   g.fillRect(c.x - 3, c.y - 3, 6, 6)
+
+  // 驿站：九个小菱形。**进静态层**——它们一步都不会动，没有理由每帧重画。
+  // 画成菱形而不是圆点，是为了和每帧那层的怪 / 队友圆点分得开：
+  // 小地图上颜色能区分的档位很少，形状是另一条通道
+  for (const w of WAYSTATIONS) {
+    const p = worldToMini(w.x, w.y, size)
+    g.fillStyle(0x000000, 0.5)
+    g.fillPoints([
+      { x: p.x, y: p.y - 4 }, { x: p.x + 4, y: p.y },
+      { x: p.x, y: p.y + 4 }, { x: p.x - 4, y: p.y },
+    ] as never[], true)
+    g.fillStyle(STATION, 1)
+    g.fillPoints([
+      { x: p.x, y: p.y - 2.6 }, { x: p.x + 2.6, y: p.y },
+      { x: p.x, y: p.y + 2.6 }, { x: p.x - 2.6, y: p.y },
+    ] as never[], true)
+  }
 
   // 边框。外层暗、内层亮，两层才压得住底下的地形色
   g.lineStyle(3, FRAME_DARK, 0.9)
