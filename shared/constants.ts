@@ -45,6 +45,19 @@ export const DAY_LENGTH_S = 480
 export const ROOM_CAPACITY = 20
 export const VIEW_W = 1280
 export const VIEW_H = 720
+/**
+ * 视野裁剪半径（世界 px）。**离得比这远的怪 / 掉落 / 弹丸 / 阵法不进快照**，
+ * 见 shared/aoi.ts。
+ *
+ * 1500 的来处：视口 1280×720，纵向被 Y_SCALE = 0.6 压过，所以屏幕上那 720
+ * 对应世界里的 1200 —— 可见区域是 1280×1200，半对角 ≈ 877。乘上一档余量给
+ * 大屏（浏览器窗口比 1280×720 大时 Phaser 会把可视区一起放大）与插值延迟里
+ * 走出去的那几十 px，取 1500。
+ *
+ * **玩家不受这条约束**（cullWorld 只裁四类实体）：队友栏与战绩榜都建立在
+ * 「同一个房间的人全在快照里」这条上，而人数本来就有 ROOM_CAPACITY 顶着。
+ */
+export const AOI_RADIUS = 1500
 
 // 俯视角网格
 export const CELL = 32                 // 寻路格边长，正好一个玩家直径

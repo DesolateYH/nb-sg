@@ -12,6 +12,7 @@ import type {
   DropState, FieldState, Input, MobState, PlayerState, ProjectileState, Waypoint,
 } from '../shared/types'
 import { equipBonus } from '../shared/equip'
+import { cullAoi } from '../shared/aoi'
 import type { ClientCtx, Room } from './room'
 import {
   applyMobStatusTick, applyPlayerStatusTick,
@@ -301,6 +302,31 @@ export function buildWorld(room: Room): {
   }
 }
 
+/** buildWorld 的返回值。cullWorld 进出都是它 */
+export type World = ReturnType<typeof buildWorld>
+
+/**
+ * 把世界那份裁到某个人看得见的范围。
+ *
+ * **players 整份带过去，不裁。** SelfNet.party 只发队友 id、昵称要回 players
+ * 里查，战绩榜同样遍历 players —— 两处都建立在「同一个房间的玩家全在快照里」
+ * 这条上（见 protocol.ts 上 party 的说明）。裁掉远处的人会让队友栏出现空名字、
+ * 榜上少人，而人数本来就有 ROOM_CAPACITY = 20 顶着，省不出多少字节。
+ *
+ * 另四类实体是纯粹的场景内容，看不见就没有任何用途，全部按 AOI_RADIUS 裁。
+ * 顺带的效果是小地图上只标得出附近的怪 —— 那本来也更像小地图该有的样子。
+ */
+export function cullWorld(world: World, px: number, py: number): World {
+  return {
+    tick: world.tick,
+    players: world.players,
+    mobs: cullAoi(world.mobs, px, py),
+    drops: cullAoi(world.drops, px, py),
+    projectiles: cullAoi(world.projectiles, px, py),
+    fields: cullAoi(world.fields, px, py),
+  }
+}
+
 /** 只发给本人的那部分 */
 export function buildSelf(room: Room, clientId: string): SelfNet {
   const me = room.players.get(clientId)!
@@ -331,11 +357,12 @@ export function buildSelf(room: Room, clientId: string): SelfNet {
  */
 export function buildSnapshot(room: Room, clientId: string): ServerMsg {
   const c = room.clients.get(clientId)!
+  const me = room.players.get(clientId)!
   return {
     t: 'snapshot',
     ackSeq: c.lastAckSeq,
     self: buildSelf(room, clientId),
-    ...buildWorld(room),
+    ...cullWorld(buildWorld(room), me.x, me.y),
   }
 }
 
@@ -354,11 +381,16 @@ export function runTick(room: Room): void {
   // 在快照之前：这一 tick 捡走的东西不该再出现在这一帧的地面上
   autoPickup(room)
 
-  // 世界那份只算一次，逐客户端只补 self 与 ackSeq
+  // 世界那份只算一次；逐客户端补 self / ackSeq，再按各自的位置裁一遍视野。
+  // 裁剪是 O(人数 × 实体数) 的距离比较，比重新 map 一遍便宜一个量级
   const world = buildWorld(room)
   for (const [id, c] of room.clients) {
-    if (!room.players.has(id)) continue
-    c.send({ t: 'snapshot', ackSeq: c.lastAckSeq, self: buildSelf(room, id), ...world })
+    const me = room.players.get(id)
+    if (!me) continue
+    c.send({
+      t: 'snapshot', ackSeq: c.lastAckSeq, self: buildSelf(room, id),
+      ...cullWorld(world, me.x, me.y),
+    })
   }
   // 一 tick 一条，而不是一条事件一条消息 —— 见 protocol.ts 上 `events` 的说明
   if (room.events.length > 0) room.broadcast({ t: 'events', evs: room.events })
