@@ -27,6 +27,29 @@ export function depthOf(worldY: number): number {
 }
 
 /**
+ * 世界坐标在不在摄像机视野内。`margin` 给特效的外扩留余量（爆炸圈会长出去）。
+ *
+ * 放这个文件是因为世界→屏幕的换算全在这儿：视野判定必须用同一套换算，
+ * 分开写迟早对不上。
+ *
+ * 用途是「屏幕外的表现一律不建对象」。地图 2400×2400、视口 1280×720，
+ * 八个人散开时房间里绝大多数伤害事件都发生在屏幕外，而每一条原来都要
+ * new 一个 Text（Phaser 的 Text 每次新建都要建一张 canvas 纹理并上传）、
+ * 一个 Graphics、一个 tween，还播一次音效。
+ *
+ * 摄像机的 worldView 已经是**投影空间**的矩形，所以纵向要拿 screenY 换算过去比，
+ * 不能直接拿世界 y 去比。
+ */
+export function inView(
+  cam: Phaser.Cameras.Scene2D.Camera, x: number, y: number, margin = 0,
+): boolean {
+  const v = cam.worldView
+  const sy = screenY(y)
+  return x >= v.x - margin && x <= v.right + margin
+    && sy >= v.y - margin && sy <= v.bottom + margin
+}
+
+/**
  * 世界里的圆在屏幕上是椭圆。技能范围、阴影、选中环全走这两个函数——
  * 画成正圆会与判定范围对不上，而「画的就是判定框本身」是这套特效的验收方式。
  */

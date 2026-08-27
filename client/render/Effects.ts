@@ -42,6 +42,76 @@ export interface CastFx {
   ty?: number
 }
 
+/**
+ * 高频特效的对象池。
+ *
+ * 为什么只有飘字和火花进池：混战里每 tick 好几条伤害，而 Phaser 的 `Text`
+ * 每次新建都要建一张 canvas 纹理并上传到 GPU —— 这是整个客户端里单次成本
+ * 最高的一个动作。`Graphics` 便宜一些，但火花和飘字是一比一出现的。
+ *
+ * 技能特效（playCastEffect 那一族）**不进池**：每种几何都不同，池化等于
+ * 给每种效果各开一个池，复杂度换不回收益 —— 出招频率比挨打低一个量级。
+ *
+ * 池空时**直接跳过这一条**，不新建。一屏 24 个飘字之外的那几条本来也读不清，
+ * 而「最多 24 个」是一个守得住的上界，「需要多少建多少」不是。
+ *
+ * 池按场景存：切场景后旧对象已经销毁，不能跨场景复用。
+ */
+const POOL_TEXTS = 24
+const POOL_GRAPHICS = 16
+
+interface FxPool {
+  texts: Phaser.GameObjects.Text[]
+  graphics: Phaser.GameObjects.Graphics[]
+}
+const pools = new WeakMap<Phaser.Scene, FxPool>()
+
+function poolOf(scene: Phaser.Scene): FxPool {
+  let p = pools.get(scene)
+  if (!p) {
+    p = { texts: [], graphics: [] }
+    pools.set(scene, p)
+  }
+  return p
+}
+
+/** 借一个 Text。池空（同屏已经有 24 个飘字）时返回 null —— 调用方跳过这一条 */
+function borrowText(scene: Phaser.Scene): Phaser.GameObjects.Text | null {
+  const p = poolOf(scene)
+  const t = p.texts.pop()
+  if (t) return t.setVisible(true).setActive(true)
+  // 池是**惰性**建的：这里数的是「已经借出去多少」。用一个自增计数比
+  // 预先建 24 个更省 —— 大多数会话根本到不了上限
+  const live = (scene.data?.get('fxTextLive') as number | undefined) ?? 0
+  if (live >= POOL_TEXTS) return null
+  scene.data?.set('fxTextLive', live + 1)
+  return scene.add.text(0, 0, '', {}).setDepth(1000000)
+}
+
+function returnText(scene: Phaser.Scene, t: Phaser.GameObjects.Text): void {
+  scene.tweens.killTweensOf(t)
+  t.setVisible(false).setActive(false).setAlpha(1).setScale(1).setAngle(0)
+  poolOf(scene).texts.push(t)
+}
+
+/** 借一个 Graphics。语义与 borrowText 一致 */
+function borrowGraphics(scene: Phaser.Scene): Phaser.GameObjects.Graphics | null {
+  const p = poolOf(scene)
+  const g = p.graphics.pop()
+  if (g) return g.setVisible(true).setActive(true)
+  const live = (scene.data?.get('fxGfxLive') as number | undefined) ?? 0
+  if (live >= POOL_GRAPHICS) return null
+  scene.data?.set('fxGfxLive', live + 1)
+  return scene.add.graphics()
+}
+
+function returnGraphics(scene: Phaser.Scene, g: Phaser.GameObjects.Graphics): void {
+  scene.tweens.killTweensOf(g)
+  g.clear()
+  g.setVisible(false).setActive(false).setAlpha(1).setScale(1).setPosition(0, 0)
+  poolOf(scene).graphics.push(g)
+}
+
 /** 弹丸配色，renderProjectiles 与枪口特效共用一处 */
 export function projColor(kind: ProjKind): number {
   if (kind === 'chiyanxi') return 0xff8a3d   // 炽炎袭 火
@@ -830,8 +900,13 @@ export function playProjectileBurst(
 export function playHitSpark(
   scene: Phaser.Scene, x: number, y: number, color: number, heavy: boolean,
 ): void {
+  const g = borrowGraphics(scene)
+  if (!g) return
   const sy = screenY(y)
-  const g = scene.add.graphics().setPosition(x, sy).setDepth(depthOf(y) + 2)
+  // 还池的对象带着上一次的几何，要先擦。重画 6~9 条线仍远比新建
+  // 一个 Graphics + 它的 WebGL 资源便宜
+  g.clear()
+  g.setPosition(x, sy).setDepth(depthOf(y) + 2).setAlpha(1).setScale(1)
   const n = heavy ? 9 : 6
   const len = heavy ? 15 : 10
   g.lineStyle(heavy ? 3 : 2, color, 0.95)
@@ -853,7 +928,7 @@ export function playHitSpark(
     alpha: 0,
     duration: heavy ? 260 : 190,
     ease: 'Cubic.easeOut',
-    onComplete: () => g.destroy(),
+    onComplete: () => returnGraphics(scene, g),
   })
 }
 
@@ -868,12 +943,15 @@ export function popDamage(
   scene: Phaser.Scene, x: number, y: number, amount: number,
   color: string, heavy: boolean,
 ): void {
+  // 走对象池，池空就跳过这一条 —— 见文件上方 borrowText 的说明
+  const t = borrowText(scene)
+  if (!t) return
   const sy = screenY(y) - 44
   // 往两侧随机撒开：连击时数字叠在一条竖线上会互相盖住，看不清打了几下
   const drift = (Math.random() - 0.5) * 34
   const size = heavy ? 21 : Math.min(19, 13 + Math.floor(amount / 12))
-  const t = scene.add
-    .text(x, sy, `${amount}`, {
+  t.setText(`${amount}`)
+    .setStyle({
       fontSize: `${size}px`, color,
       // 描边按字号缩放：13px 的字配 3px 描边会被描边吃掉，看着是一团黑
       stroke: '#1a1a1a', strokeThickness: size >= 18 ? 3 : 2,
@@ -881,6 +959,8 @@ export function popDamage(
     })
     .setOrigin(0.5, 1)
     .setDepth(1000000)
+    .setPosition(x, sy)
+    .setAlpha(1)
     .setScale(1.7)
   scene.tweens.add({ targets: t, scale: 1, duration: 80, ease: 'Back.easeOut' })
   scene.tweens.add({
@@ -891,7 +971,7 @@ export function popDamage(
     onComplete: () => {
       scene.tweens.add({
         targets: t, y: sy - 8, alpha: 0, duration: 340, ease: 'Sine.easeIn',
-        onComplete: () => t.destroy(),
+        onComplete: () => returnText(scene, t),
       })
     },
   })

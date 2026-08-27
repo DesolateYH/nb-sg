@@ -310,6 +310,15 @@ export class Menu {
     }
   }
 
+  /**
+   * 菜单第一次打开之前从没喂过数据。调用方现在是 10Hz 节流的
+   * （见 GameScene 的 MENU_INTERVAL_MS），所以第一帧打开时得有一条
+   * 「必须立刻喂」的通道，否则会闪一下空面板再填上。
+   */
+  get hasData(): boolean {
+    return this.last !== null
+  }
+
   update(v: MenuView): void {
     this.last = v
     if (this.isOpen) this.render()
