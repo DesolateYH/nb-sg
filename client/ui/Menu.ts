@@ -15,6 +15,7 @@ import {
 import { MOBS } from '../../shared/mobs'
 import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL } from '../../shared/party'
 import { rankPlayers, type Stats } from '../../shared/stats'
+import { ACHIEVEMENTS, achieveCount } from '../../shared/achievement'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
 import { STATUSES } from '../../shared/status'
 import { sfx } from '../audio/sfx'
@@ -715,9 +716,30 @@ export class Menu {
       + row('击杀', v.stats.kills, `其中守关精英 ${v.stats.elites} 只`)
       + row('阵亡', v.stats.deaths, v.stats.deaths === 0 ? '一次都没倒下' : '', true)
       + row('悬赏', v.stats.bounties, '张已交差')
+      + this.renderAchievements(v)
       + `<div class="note">移速 ${c.speed}　普攻射程 ${attackRangeOf(v.cls)}`
       + `　—— 这两项来自职业，不由属性驱动<br />`
       + `属性由系统按职业固定分配，不能加点（照官方《人物属性》页的规则）</div>`
+  }
+
+  /**
+   * 成就。挂在人物页战绩那一块下面，**不另开一页**：它读的就是战绩那四个数
+   * 加等级与踏勘，和那一块是同一件事的两种读法（一个是流量，一个是节点）。
+   *
+   * **未达成的也列出来，而且带进度**：藏起来的话玩家不知道还有什么可做，
+   * 而「差多少」比「有没有」有用得多 —— 这和驿站页、全屏地图的取舍一致。
+   */
+  private renderAchievements(v: MenuView): string {
+    const inp = { level: v.level, stats: v.stats, visited: v.visited }
+    const c = achieveCount(inp)
+    const rows = ACHIEVEMENTS.map((a) => {
+      const p = a.progress(inp)
+      const done = p.got >= p.need
+      return `<div class="row"><span class="k">${done ? '✓' : '　'} ${esc(a.name)}</span>`
+        + `<span class="v">${Math.min(p.got, p.need)} / ${p.need}</span>`
+        + `<span class="d${done ? '' : ' off'}">${esc(a.desc)}</span></div>`
+    }).join('')
+    return `<h3 style="margin-top:14px">成就　${c.got} / ${c.all}</h3>${rows}`
   }
 
   /** 三个部位一行一个。空着的也列出来 —— 位置固定才看得出「还缺什么」 */
