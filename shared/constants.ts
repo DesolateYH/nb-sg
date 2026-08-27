@@ -61,22 +61,38 @@ export const AOI_RADIUS = 1500
 
 // 俯视角网格
 export const CELL = 32                 // 寻路格边长，正好一个玩家直径
-export const MAP_W = 2400
-export const MAP_H = 2400
-export const GRID_W = MAP_W / CELL     // 75
-export const GRID_H = MAP_H / CELL     // 75
+/**
+ * 图边长。**2400 → 4800**（面积四倍）。
+ *
+ * 为什么能放大：三样原本会被图大小顶住的东西都先垫平了 ——
+ *   1. 快照按 AOI_RADIUS 裁（shared/aoi.ts），上行不随图变大而涨
+ *   2. 静态地面分块烤（client/render/tiles.ts），不再撞 WebGL 的贴图上限
+ *   3. 布局是生成器算出来的（scripts/genmap.mjs），坐标全部相对中心与环半径，
+ *      改这一个数重跑就能得到一整套新的、仍然满足三条硬约束的坐标
+ *
+ * 代价是横穿全图要 22 秒（剑侍 220 px/s）。这是知情的：三环递增本来就要求
+ * 「往外走」是一段路程，而回城符与驿站是给这段路程配的解法。
+ */
+export const MAP_W = 4800
+export const MAP_H = 4800
+export const GRID_W = MAP_W / CELL     // 150
+export const GRID_H = MAP_H / CELL     // 150
 export const CENTER_X = MAP_W / 2      // 中心村
 export const CENTER_Y = MAP_H / 2
 /**
  * 分环的**标称**半径。内环竹林、中环溪谷、外环古迹，越外的怪越强。
  * 实际边界是不规则的，见 map.ts 的 ringRadiusAt —— 这里的数只是振幅的基准。
  *
- * RING_MID 从 1050 降到 950 的原因：叠加的正弦最大能把半径顶高 26%，
- * 1050 × 1.26 = 1323 已经超过半图宽 1200，正东正西这种轴向上古迹带会被
- * 图边挤成一条几十 px 的缝，连一段残墙都摆不下。
+ * 图从 2400 放大到 4800 时这两个数**等比翻倍**（550→1100、950→1900）：
+ * ringRadiusAt 对 base 是线性的，翻倍等于把整套地带边界原样放大一倍，
+ * 「内环在任何方位都在中环里面」这条性质不受影响。
+ *
+ * 上界仍然由那 26% 的振幅顶着：1900 × 1.26 = 2394，刚好压在半图宽 2400 之内。
+ * 再调大古迹带就会在正东正西这种轴向上被图边挤成一条几十 px 的缝，
+ * 连一段残墙都摆不下 —— 2400 那一版把 RING_MID 从 1050 降到 950 就是这个原因。
  */
-export const RING_INNER = 550
-export const RING_MID = 950
+export const RING_INNER = 1100
+export const RING_MID = 1900
 
 // 圆形实体
 // x/y 是圆心（横版时代是 AABB 左上角）。PLAYER_W/H 与 MOB_W/H 降级为渲染尺寸。
@@ -110,8 +126,9 @@ export const PATROL_RADIUS = 120
 export const PATROL_OMEGA = 0.4
 
 // 玩法
-// 8 只普通 + 2 只守关精英。MOB_SPAWNS 的长度必须等于它，由 map.test 断言
-export const MOB_COUNT = 10
+// 25 只普通 + 6 只守关精英。MOB_SPAWNS 的长度必须等于它，由 map.test 断言。
+// 图放大四倍之后原来那 8 + 2 在图上稀得走十几秒看不见一只
+export const MOB_COUNT = 31
 export const MOB_RESPAWN_S = 10
 export const DROP_TTL_S = 40           // 原作：掉宝 40 秒后消失
 export const PICKUP_RANGE = 60
