@@ -54,6 +54,11 @@ export type ItemId =
   | 'yupei'              // 玉佩（配饰）
   | 'huyufu'             // 护玉符（配饰）
   | 'huichengfu'         // 回城符
+  // ── 采集物。四带各一样，见 shared/gather.ts ──
+  | 'zhusun'             // 竹笋（一带 竹林）
+  | 'lugen'              // 芦根（二带 溪谷）
+  | 'canyu'              // 残玉（三带 古迹）
+  | 'chitiekuang'        // 赤铁矿（四带 乱石岗）
   | 'mj_zhenyuanruti'    // 真元入体秘籍
   | 'mj_jiandangbahuang' // 剑荡八荒秘籍
   | 'mj_bawangfu'        // 霸王斧秘籍

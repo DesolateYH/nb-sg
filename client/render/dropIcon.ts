@@ -23,7 +23,7 @@ import { softShadow } from './shadow'
 
 /** 图标的分类。决定形状 */
 export type IconKind = 'coin' | 'gourd' | 'pill' | 'hide' | 'charm' | 'scroll'
-  | 'blade' | 'armor' | 'trinket'
+  | 'blade' | 'armor' | 'trinket' | 'herb' | 'ore'
 
 /**
  * itemId → 形状。
@@ -40,6 +40,13 @@ export const ICON_OF: Record<ItemId, IconKind> = {
   dongwupi: 'hide',
   diaopi: 'hide',
   huichengfu: 'charm',
+  // 采集物：笋与芦根是「一把植物」，残玉是玉、赤铁矿是石头。
+  // **不都塞 pill**：四样全长成一颗丹丸，地上就分不出捡到了什么。
+  // 残玉也**不能是 scroll** —— 「只有秘籍是卷轴」是这张表的一条既有断言
+  zhusun: 'herb',
+  lugen: 'herb',
+  canyu: 'trinket',
+  chitiekuang: 'ore',
   tiejian: 'blade',
   taomuzhang: 'blade',
   jingtiedao: 'blade',
@@ -67,6 +74,11 @@ export const ICON_OF: Record<ItemId, IconKind> = {
  * 没列进来的走各自形状的默认色。
  */
 const TINT_OF: Partial<Record<ItemId, number>> = {
+  // 采集物。同形的两件（笋 / 芦根）必须分色；残玉与另两件玉器也要分开
+  zhusun: 0xc8d47a,         // 竹笋：嫩黄绿
+  lugen: 0xd9e0c8,          // 芦根：灰白，比笋淡得多
+  canyu: 0x8fa89a,          // 残玉：暗青玉，比玉佩的翠色旧一档
+  chitiekuang: 0xa55b40,    // 赤铁矿：赤褐，名字里就是赤的
   xiaoducang: 0x8f6fa8,     // 小毒囊：紫，读作毒
   qingshedan: 0x7fc8a0,     // 青蛇胆：青，名字里就有
   dongwupi: 0x9a7448,       // 动物皮：土褐
@@ -115,6 +127,9 @@ const CLAY = 0xb08556
 const HIDE = 0x9a7448
 const PAPER = 0xefe3c4
 const CINNABAR = 0xb8382c
+/** 采集物两色。草药偏黄绿、矿石偏赤褐 —— 赤铁矿字面就是赤的 */
+const HERB = 0x8fbf5a
+const ORE = 0xa55b40
 const STEEL = 0xb9c0cc
 const CLOTH = 0x8a7f66
 
@@ -272,18 +287,64 @@ function trinket(g: Phaser.GameObjects.Graphics, x: number, y: number, tint = JA
   for (let i = -1; i <= 1; i++) g.lineBetween(x + i * 2, cy + 6, x + i * 2.4, y)
 }
 
+/**
+ * 草药：一束带叶的茎。竹笋与芦根共用 —— 两者都是「从地里拔出来的一把」，
+ * 形上分不开也不必分，色号已经分开了（笋偏黄绿、芦根偏灰白）
+ */
+function herb(g: Phaser.GameObjects.Graphics, x: number, y: number, tint = HERB): void {
+  const cy = y - 10
+  // 三根茎，中间那根最高
+  g.lineStyle(1.6, shade(tint, 0.7), 1)
+  for (const [dx, h] of [[-3.5, 9], [0, 14], [3.5, 10]] as const) {
+    g.lineBetween(x + dx, cy + 6, x + dx * 1.6, cy + 6 - h)
+  }
+  // 叶：每根茎两片，左右错开
+  g.fillStyle(tint, 1)
+  for (const [dx, h] of [[-3.5, 9], [0, 14], [3.5, 10]] as const) {
+    const tx = x + dx * 1.6
+    const ty = cy + 6 - h
+    g.fillTriangle(tx, ty, tx - 5, ty + 3, tx - 1, ty + 6)
+    g.fillTriangle(tx, ty + 3, tx + 5, ty + 6, tx + 1, ty + 8)
+  }
+  // 根部扎起来的一道
+  g.lineStyle(1.4, CINNABAR, 0.8)
+  g.lineBetween(x - 4, cy + 5, x + 4, cy + 5)
+}
+
+/** 矿石：一块带棱面的石头。棱是它和丹丸（圆的）的分界 */
+function ore(g: Phaser.GameObjects.Graphics, x: number, y: number, tint = ORE): void {
+  const cy = y - 9
+  g.fillStyle(shade(tint, 0.6), 1)
+  g.fillPoints([
+    { x: x - 9, y: cy + 4 }, { x: x - 5, y: cy - 6 }, { x: x + 4, y: cy - 8 },
+    { x: x + 9, y: cy + 1 }, { x: x + 5, y: cy + 7 }, { x: x - 5, y: cy + 7 },
+  ] as never[], true)
+  // 受光的那两个面
+  g.fillStyle(tint, 1)
+  g.fillPoints([
+    { x: x - 5, y: cy - 6 }, { x: x + 4, y: cy - 8 }, { x: x + 2, y: cy + 1 },
+    { x: x - 6, y: cy + 1 },
+  ] as never[], true)
+  g.fillStyle(mix(tint, 0xffffff, 0.35), 1)
+  g.fillTriangle(x - 5, cy - 6, x - 1, cy - 7, x - 4, cy - 1)
+  // 矿脉：两道亮线
+  g.lineStyle(1, mix(tint, 0xffe08a, 0.6), 0.9)
+  g.lineBetween(x - 3, cy + 4, x + 3, cy - 2)
+  g.lineBetween(x + 1, cy + 6, x + 6, cy + 1)
+}
+
 type ShapeFn = (
   g: Phaser.GameObjects.Graphics, x: number, y: number, tint?: number,
 ) => void
 
 const DRAW: Record<IconKind, ShapeFn> = {
-  coin, gourd, pill, hide, charm, scroll, blade, armor, trinket,
+  coin, gourd, pill, hide, charm, scroll, blade, armor, trinket, herb, ore,
 }
 
 /** 每种形的默认色。TINT_OF 里没列的物品用它 */
 const DEFAULT_TINT: Record<IconKind, number> = {
   coin: GOLD, gourd: CLAY, pill: JADE, hide: HIDE, charm: PAPER, scroll: CINNABAR,
-  blade: STEEL, armor: CLOTH, trinket: JADE,
+  blade: STEEL, armor: CLOTH, trinket: JADE, herb: HERB, ore: ORE,
 }
 
 /**

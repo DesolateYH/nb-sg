@@ -572,6 +572,38 @@ for(let i=0;i<stations.length;i++)for(let j=i+1;j<stations.length;j++){
   if(d<WAY_APART)bad.push(`驿站 ${stations[i].id} × ${stations[j].id} 只隔 ${Math.round(d)}`)
 }
 
+// ═══ 采集点 ═══
+// 四带各一样东西，各 11 处。约束比驿站松（它们只是地上的一丛草 / 一块矿）：
+// 格子可通行、从中心村可达、地带对得上、别落在刷怪点的巡逻圆里、
+// 也别贴着驿站碑（那儿本来就有人站着）
+const NODE_KIND = { bamboo: 'zhusun', creek: 'lugen', ruins: 'canyu', scree: 'chitiekuang' }
+const NODE_CLEAR = PATROL + 60
+const nodes = []
+{
+  const okAt = (x, y, ring) => {
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL)
+    if (!walkAt(cx, cy) || !f.seen[cy * GRID + cx]) return false
+    if (ringAt(x, y) !== ring) return false
+    if (Math.hypot(x - CX, y - CY) < 260) return false        // 村里不长笋
+    for (const sp of spawns) if (Math.hypot(x - sp.x, y - sp.y) < NODE_CLEAR) return false
+    for (const w of stations) if (Math.hypot(x - w.x, y - w.y) < 150) return false
+    for (const o of list) if (surfDist(o, x, y) < PLAYER_R + 26) return false
+    for (const n of nodes) if (Math.hypot(x - n.x, y - n.y) < 260) return false
+    return true
+  }
+  for (const ring of ['bamboo', 'creek', 'ruins', 'scree']) {
+    let made = 0
+    for (let tries = 0; tries < 6000 && made < 11; tries++) {
+      const x = Math.round(rr(140, MAP - 140))
+      const y = Math.round(rr(140, MAP - 140))
+      if (!okAt(x, y, ring)) continue
+      nodes.push({ id: `${NODE_KIND[ring]}${made + 1}`, item: NODE_KIND[ring], x, y, ring })
+      made++
+    }
+    if (made < 11) bad.push(`${ring} 带只摆下 ${made} 个采集点（要 11）`)
+  }
+}
+
 console.log(`障碍 ${list.length} 个 / 挡 ${GRID*GRID-f.walk} 格（${((GRID*GRID-f.walk)/(GRID*GRID)*100).toFixed(1)}%）`)
 console.log('内环半径 '+[0,90,180,270].map(d=>Math.round(ringR(RING_INNER,d*D))).join('/')+'  中环 '+[0,90,180,270].map(d=>Math.round(ringR(RING_MID,d*D))).join('/'))
 if(bad.length){console.log(`❌ ${bad.length} 处：`);bad.slice(0,20).forEach(b=>console.log('  -',b));process.exit(1)}
@@ -599,5 +631,7 @@ console.log(`\n// 合计 ${list.length} 个障碍`)
 console.log('\n// ── MOB_SPAWNS ──')
 for(const sp of spawns)console.log(`  { id: '${sp.id}', type: '${sp.type}', x: ${sp.x}, y: ${sp.y}${sp.elite?', elite: true':''} },  // 距中心 ${Math.round(Math.hypot(sp.x-CX,sp.y-CY))}`)
 console.log(`\n// MOB_COUNT = ${spawns.length}`)
+console.log('\n// ── GATHER_NODES ──')
+for (const n of nodes) console.log(`  { id: '${n.id}', item: '${n.item}', x: ${n.x}, y: ${n.y} },  // ${n.ring}`)
 console.log('\n// ── WAYSTATIONS ──')
 for(const w of stations)console.log(`  { id: '${w.id}', name: '${w.name}', x: ${w.x}, y: ${w.y} },  // ${w.ring}，距中心 ${Math.round(Math.hypot(w.x-CX,w.y-CY))}`)

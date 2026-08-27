@@ -4,6 +4,7 @@ import { STOCK, isStockItem } from './npc'
 import { isEquipPart, type EquipPart, type Equipped } from './equip'
 import { isBountyId, type BountyId, type BountyState } from './bounty'
 import { isWaystationId, type WaystationId } from './waystation'
+import { isGatherId } from './gather'
 import type { Stats } from './stats'
 import type { StatusId } from './status'
 import type {
@@ -49,6 +50,8 @@ export type ClientMsg =
   | { t: 'bountyClaim' }
   /** 从脚下这座驿站发车去另一座。to 必须是**踏勘过**的那几座之一 */
   | { t: 'travel'; to: WaystationId }
+  /** 收脚下这一处采集点 */
+  | { t: 'gather'; id: string }
   /** 邀请某人组队 */
   | { t: 'partyInvite'; id: string }
   /** 接受收到的那封邀请 */
@@ -238,6 +241,12 @@ export type ServerMsg =
       drops: DropNet[]
       projectiles: ProjNet[]
       fields: FieldNet[]
+      /**
+       * **正在冷却**的采集点 id。只发这几个 ——
+       * 四十四处里绝大多数时候都长着，发「长着的」等于每 tick 重复一份静态表。
+       * 客户端默认全长着，收到谁在冷却就把谁画成空的。同样按视野裁。
+       */
+      gathered: string[]
     }
   | { t: 'chat'; playerId: string; nickname: string; text: string }
   /**
@@ -430,6 +439,10 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       // 会拿到一个非 undefined 的东西 —— 和 shopBuy 的 itemId 同一个坑
       if (!isWaystationId(o.to)) return null
       return { t: 'travel', to: o.to }
+    }
+    case 'gather': {
+      if (!isGatherId(o.id)) return null
+      return { t: 'gather', id: o.id }
     }
     case 'partyInvite': {
       if (typeof o.id !== 'string' || o.id.length === 0 || o.id.length > 64) return null
