@@ -23,6 +23,8 @@ export function newMob(sp: SpawnPoint): MobState {
     attackCd: 0,
     statuses: [],
     hitstop: 0,
+    windup: 0,
+    attackCount: 0,
     respawn: 0,
     dead: false,
     anim: 'idle',

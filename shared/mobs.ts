@@ -163,6 +163,28 @@ export interface SpawnPoint {
  */
 export const ELITE = { hp: 4, atk: 1.8, exp: 3.5, wuzhu: 3 } as const
 
+/**
+ * 守关精英的**重击**。
+ *
+ * 在这之前，精英与普通怪的差别**只有数字**：血 ×4、伤 ×1.8、名字前面多两个字。
+ * 打起来是同一件事，只是久一点 —— 而「守关」这个词该意味着这一架不一样。
+ *
+ * 重击是那个不一样：每第 SLAM_EVERY 次出手换成一记范围砸，砸之前有
+ * SLAM_WINDUP_S 秒的起手，地上亮一个圈。**看得出、躲得开**是它存在的
+ * 全部理由 —— 没有起手的话它和普通那一下在画面上一模一样，
+ * 玩家没有任何机会躲，那就只是又一个乘数。
+ *
+ * ⚠ 三个数都是 demo 自创（怪物数值官方缺，考据文档 §5 第 2 条）。
+ * 定的量级是：起手 1.1 秒（人看得清、走两步就出得去）、
+ * 半径 130（比普通攻击范围 44 大三倍，所以「走出去」是真的要走）、
+ * 倍率 2.2（挨上一记 = 挨三下普通的，但不至于秒杀一个够格来打它的人）。
+ */
+export const SLAM_WINDUP_S = 1.1
+export const SLAM_RADIUS = 130
+export const SLAM_MUL = 2.2
+/** 每几次出手来一记重击。**不是随机的** —— 玩家数得出来，才谈得上预判 */
+export const SLAM_EVERY = 4
+
 /** 精英的血上限。**取整**：半点血在血条上读不出来，也让「打了几下」算不准 */
 export function eliteHpOf(type: MobType, elite: boolean): number {
   return elite ? Math.round(MOBS[type].maxHp * ELITE.hp) : MOBS[type].maxHp

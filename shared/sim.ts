@@ -5,7 +5,7 @@ import {
 import { moveOf } from './classes'
 import { clampToWalkable, pathTo, type MapDef } from './map'
 import { inRange, lockRangeOf } from './combat'
-import { MOBS } from './mobs'
+import { MOBS, SLAM_EVERY, SLAM_WINDUP_S } from './mobs'
 import {
   actionBlockedOf, cloneStatuses, moveMulOf, tickStatuses, type StatusId,
 } from './status'
@@ -291,6 +291,11 @@ export function clonePlayer(p: PlayerState): PlayerState {
 
 export type MobAction =
   | { type: 'attack' }
+  /**
+   * 守关精英的范围重击。**起手走完那一刻才吐**，不是按下去就吐 ——
+   * 起手期间玩家该有机会走出圈去。见 shared/mobs.ts 的 SLAM_* 三个常量
+   */
+  | { type: 'slam' }
   /** 怪身上的 DoT 跳。和玩家那边同一个套路：sim 吐动作、服务端结算 */
   | { type: 'statusTick'; id: StatusId; effect: 'dot' | 'regen'; amount: number }
 
@@ -319,12 +324,15 @@ export function stepMob(
     m.vx = 0
     m.vy = 0
     m.anim = 'dead'
+    // 尸体不该在读条
+    m.windup = 0
     if (m.respawn === 0) {
       m.dead = false
       m.hp = m.maxHp
       m.statuses.length = 0
       m.hitstop = 0
       m.patrolPhase = 0
+      m.attackCount = 0
       // 相位 0 在圆心正右方，与 newMob 的初始位置一致
       m.x = m.spawnX + PATROL_RADIUS
       m.y = m.spawnY
@@ -353,6 +361,23 @@ export function stepMob(
     return actions
   }
 
+  /**
+   * 起手中：站着不动，读条走完就砸。
+   *
+   * **在追击 / 巡逻那一大段之前**处理，因为起手期间这只怪什么别的都不做 ——
+   * 也因此**目标跑开了照样砸**：砸的是地方，不是人。那正是「躲得开」的意思。
+   *
+   * 硬直与昏迷那一段在更前面，所以定住的时候起手不推进 —— 定住就是定住。
+   */
+  if (m.windup > 0) {
+    m.vx = 0
+    m.vy = 0
+    m.anim = 'cast'
+    m.windup = tickDown(m.windup, dt)
+    if (m.windup === 0) actions.push({ type: 'slam' })
+    return actions
+  }
+
   const dist = target ? Math.hypot(target.x - m.x, target.y - m.y) : Infinity
 
   if (target && dist <= cfg.senseRange) {
@@ -363,8 +388,16 @@ export function stepMob(
       m.anim = 'idle'
       if (m.attackCd === 0) {
         m.attackCd = cfg.attackCd
-        m.anim = 'attack'
-        actions.push({ type: 'attack' })
+        m.attackCount++
+        // 每第 SLAM_EVERY 次换成重击。**只有精英**，而且不是随机的 ——
+        // 玩家数得出来，才谈得上预判
+        if (m.elite && m.attackCount % SLAM_EVERY === 0) {
+          m.windup = SLAM_WINDUP_S
+          m.anim = 'cast'
+        } else {
+          m.anim = 'attack'
+          actions.push({ type: 'attack' })
+        }
       }
     } else {
       const ux = (target.x - m.x) / dist

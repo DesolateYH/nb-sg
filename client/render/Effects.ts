@@ -969,6 +969,92 @@ export function drawCastTelegraphs(
   }
 }
 
+/**
+ * 守关精英重击的**起手预警圈**。每帧重画，画进调用方给的那块 Graphics。
+ *
+ * 与技能的落点预警（drawCastTelegraphs）不同的两点，都为了「这是威胁」：
+ *   1. 颜色是**危险的红**，不是施法者的职业色
+ *   2. 圈**由外往内收**，收到中心那一刻正好砸下来 —— 那是一个倒计时，
+ *      玩家读的是「还剩多少」而不是「他在干什么」
+ *
+ * `left` 是起手剩余秒数，`total` 是起手总时长（shared/mobs.ts 的 SLAM_WINDUP_S）。
+ */
+export function drawSlamTelegraph(
+  g: Phaser.GameObjects.Graphics,
+  x: number, y: number, radius: number, left: number, total: number, timeMs: number,
+): void {
+  if (left <= 0 || total <= 0) return
+  const k = Math.max(0, Math.min(1, left / total))
+  const sy = screenY(y)
+  const pulse = 0.5 + 0.5 * Math.sin(timeMs / 60)
+
+  // 判定范围：一整圈**不动的**红底 + 描边。它说的是「会打到这儿」
+  g.fillStyle(0xd94f4f, 0.1 + 0.06 * pulse)
+  g.fillEllipse(x, sy, radius * 2, radius * 2 * Y_SCALE)
+  g.lineStyle(2.5, 0xff8a7a, 0.55 + 0.35 * pulse)
+  g.strokeEllipse(x, sy, radius * 2, radius * 2 * Y_SCALE)
+
+  // 收缩环：这才是倒计时。收到中心那一刻砸下来
+  const rr = radius * k
+  g.lineStyle(4, 0xffd2c4, 0.9)
+  g.strokeEllipse(x, sy, rr * 2, rr * 2 * Y_SCALE)
+
+  // 四道从圈边指向中心的短线，读作「往这儿聚」
+  for (let i = 0; i < 4; i++) {
+    const a = (Math.PI * 2 * i) / 4 + Math.PI / 4
+    g.lineStyle(2, 0xff8a7a, 0.5)
+    g.lineBetween(
+      x + Math.cos(a) * radius, sy + Math.sin(a) * radius * Y_SCALE,
+      x + Math.cos(a) * rr, sy + Math.sin(a) * rr * Y_SCALE,
+    )
+  }
+}
+
+/**
+ * 重击落地。半径由事件带过来 —— 画出来的就是刚才那个预警圈，一个像素不差。
+ *
+ * 起手是「收进来」，落地就必须是「炸出去」：两个方向相反，
+ * 玩家才读得出「预警结束了」而不是「预警还在继续」。
+ */
+export function playSlam(
+  scene: Phaser.Scene, x: number, y: number, radius: number,
+): void {
+  const sy = screenY(y)
+
+  // 地上的坑：留得最久
+  const scorch = worldDisc(scene, x, y, radius * 0.75, 0x4a3428, 0.4)
+  scorch.setDepth(DEPTH_FX_GROUND).setScale(0.6)
+  fadeOut(scene, scorch, { scale: 1, alpha: 0, duration: 700, ease: 'Sine.easeOut' })
+
+  // 两道往外炸的环，第二道慢半拍
+  for (const [delay, w, color] of [[0, 6, 0xffd2c4], [90, 3, 0xd94f4f]] as const) {
+    const ring = worldRing(scene, x, y, radius, w, color)
+    ring.setDepth(DEPTH_FX_GROUND).setScale(0.15)
+    fadeOut(scene, ring, {
+      scale: 1, alpha: 0, delay, duration: 380, ease: 'Cubic.easeOut',
+    })
+  }
+
+  // 掀起来的一圈土块：贴地飞出去，落点正好在判定边缘上
+  for (let i = 0; i < 14; i++) {
+    const a = (Math.PI * 2 * i) / 14 + 0.2
+    const d = scene.add
+      .ellipse(x, sy, 10, 10 * Y_SCALE, 0x6b5a42, 0.7)
+      .setDepth(DEPTH_FX_GROUND + 1)
+    fadeOut(scene, d, {
+      x: x + Math.cos(a) * radius * 0.95,
+      y: sy + Math.sin(a) * radius * 0.95 * Y_SCALE,
+      scale: 0.3, alpha: 0,
+      duration: 420, ease: 'Cubic.easeOut',
+    })
+  }
+
+  // 中心那一下白：很短，读作「砸实了」
+  const core = worldDisc(scene, x, y, radius * 0.22, 0xfff3e0, 0.85)
+  core.setDepth(DEPTH_FX)
+  fadeOut(scene, core, { scale: 0.2, alpha: 0, duration: 200 })
+}
+
 // ---------- 零碎表现 ----------
 
 /** 弹丸拖尾的一颗残影。x/y 是世界坐标 */

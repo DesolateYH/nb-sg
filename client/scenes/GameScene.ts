@@ -13,7 +13,7 @@ import { nearWaystation } from '../../shared/waystation'
 import { nearGatherNode } from '../../shared/gather'
 import { GATHER_DEPTH, drawGatherNodes } from '../render/gatherNodes'
 import { equipBonus } from '../../shared/equip'
-import { MOBS } from '../../shared/mobs'
+import { MOBS, SLAM_RADIUS, SLAM_WINDUP_S } from '../../shared/mobs'
 import type {
   DropNet, FieldNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
 } from '../../shared/protocol'
@@ -55,7 +55,8 @@ import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import { drawStatusAura } from '../render/statusAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
-  drawCastTelegraphs, playCastEffect, playDeathPuff, playFootDust,
+  drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
+  playSlam,
   playHitSpark, playLevelUp, playProjectileBurst, popDamage,
   drawProjectile, projColor, projGlow, spawnProjectileTrail, type CasterPose,
 } from '../render/Effects'
@@ -609,6 +610,19 @@ export class GameScene extends Phaser.Scene {
       }
       // 屏幕震动**只在自己被打时**触发。每次打中怪都震会立刻晕
       if (onMe && this.shakeOn) this.cameras.main.shake(heavy ? 150 : 90, heavy ? 0.006 : 0.003)
+    }
+    if (ev.type === 'slam') {
+      if (this.visible(ev.x, ev.y)) {
+        playSlam(this, ev.x, ev.y, ev.radius)
+        sfx.play('hit')
+      }
+      // 震动**只在自己被圈进去时**：站在圈外看别人被砸不该晃镜头。
+      // 判据用圈的几何而不是「有没有掉血」—— 掉血那条事件另走一路，
+      // 而空砸（人躲开了）同样该有那一下地动的感觉，只是别晃到没被砸的人
+      const me = this.recon.local
+      if (this.shakeOn && Math.hypot(me.x - ev.x, me.y - ev.y) <= ev.radius + PLAYER_R) {
+        this.cameras.main.shake(220, 0.009)
+      }
     }
     if (ev.type === 'heal' && ev.amount > 0 && this.visible(ev.x, ev.y)) {
       this.floatText(ev.x, ev.y, `+${ev.amount}`, '#7bf5a8')
@@ -1293,6 +1307,11 @@ export class GameScene extends Phaser.Scene {
   /** 蓄气中的落点预警圈：本地看 castRemain，远端看公开的 anim */
   private renderTelegraphs(): void {
     const poses: CasterPose[] = []
+    // 精英重击的起手圈画在同一块 Graphics 上（drawCastTelegraphs 会 clear 它，
+    // 所以必须画在**它之后**）。这里先把要画的怪挑出来
+    const winding = this.latestMobs.filter(
+      (m) => !m.dead && m.windup > 0 && this.visible(m.x, m.y),
+    )
     const me = this.recon.local
     if (!me.dead && me.castRemain > 0) {
       poses.push({
@@ -1314,6 +1333,12 @@ export class GameScene extends Phaser.Scene {
       })
     }
     drawCastTelegraphs(this.fxTelegraph, poses, performance.now())
+    for (const m of winding) {
+      drawSlamTelegraph(
+        this.fxTelegraph, m.x, m.y, SLAM_RADIUS, m.windup, SLAM_WINDUP_S,
+        performance.now(),
+      )
+    }
   }
 
   /**

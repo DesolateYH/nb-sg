@@ -100,6 +100,10 @@ const OPT = {
   // 飞 264 px 只要半秒多，而怪拉到身边之后飞行只剩几十毫秒。
   // 这个开关直接往 room.projectiles 里塞，速度给 0（原地停住），配 --freeze 用
   projs: !!arg('projs', false),
+  // 把一只守关精英拉到身边、并把它的重击起手**按住**，用来验起手预警圈。
+  // 给 0 就只拉过来不按（那样能拍到落地的冲击波）。
+  // 起手只有 1.1 秒，而按键 + CDP 往返抓不到 —— 和 --freeze-cast 同一个道理
+  eliteWindup: arg('elite-windup', null),
   // 在页面里求一个表达式并打印结果。美术类改动经常要先确认「这条路真的走到了」
   // ——比如后处理装上了没、渲染器是 WebGL 还是 Canvas。截图看不出这些，
   // 靠猜就会把「没生效」误判成「效果太淡」，然后一路调大参数。
@@ -422,6 +426,41 @@ if (OPT.projs) {
     })
   })
   console.log(`摆了 ${PROJ_KINDS.length} 发弹丸：${PROJ_KINDS.join(' ')}`)
+}
+
+// 守关精英：拉到身边，并按住它的重击起手。
+// 按在**服务端**那一侧（这个脚本的服务器是同进程起的），和解会把 windup
+// 一路带到客户端 —— 客户端对怪只做插值，不会把它算回去
+if (OPT.eliteWindup !== null) {
+  const { SLAM_WINDUP_S } = await import('../shared/mobs.ts')
+  const m = [...h.room.mobs.values()].find((x) => x.elite)
+  if (!m) {
+    console.log('⚠ 房间里没有守关精英')
+  } else {
+    m.dead = false
+    m.hp = m.maxHp
+    m.x = p.x + 120
+    m.y = p.y + 20
+    const left = OPT.eliteWindup === true ? SLAM_WINDUP_S * 0.55 : Number(OPT.eliteWindup)
+    if (left > 0 && left <= 0.1) {
+      // 很小的值 = 「让它马上砸下来」。**只设一次**，不按住 ——
+      // 按住的话每 20ms 会重新触发一次，画面上会叠十几个冲击波
+      m.windup = left
+      m.anim = 'cast'
+      console.log(`精英 ${m.id} 拉到身边，${left}s 后砸下来`)
+    } else if (left > 0) {
+      const timer = setInterval(() => {
+        m.windup = left
+        m.anim = 'cast'
+        m.x = p.x + 120
+        m.y = p.y + 20
+      }, 20)
+      process.on('exit', () => clearInterval(timer))
+      console.log(`精英 ${m.id} 拉到身边，起手按在 ${left.toFixed(2)}s`)
+    } else {
+      console.log(`精英 ${m.id} 拉到身边（不按起手）`)
+    }
+  }
 }
 
 // 掉落物：把整张掉落表掉在脚边。rand 恒 0 让每一项 chance 都过，
