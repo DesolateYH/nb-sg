@@ -217,6 +217,20 @@ describe('Reconciler 和解', () => {
     expect(r.local.path.length).toBeGreaterThan(0)
   })
 
+  /**
+   * 漏掉这一行的后果是 visited 只在进房那一刻从首个快照里读一次：
+   * 之后走到新的驿站碑前，服务端记下了、也报了那句「踏勘了xx驿」，
+   * 但驿站页里那一行仍然灰着写「还没到过」，全屏地图上那座碑也一直是暗的。
+   * 拍全屏地图时发现的（标题写着「驿站 1 / 9」而服务端有 4 座）。
+   */
+  it('踏勘过的驿站跟着快照更新 —— 不然走到新碑前客户端一直不知道', () => {
+    expect(r.local.visited).toEqual(['cun'])
+    const srv = clonePlayer(start)
+    srv.visited = ['cun', 'xigu2']
+    r.reconcile(toNet(srv), toSelf(srv), 0, MAP, null)
+    expect(r.local.visited).toEqual(['cun', 'xigu2'])
+  })
+
   it('服务器把玩家拉回时，本地立刻跟随服务器位置', () => {
     for (let seq = 0; seq < 5; seq++) {
       r.predict(mkInput(seq, seq === 0 ? FAR : null), MAP, null)

@@ -27,6 +27,11 @@ export const KEY = {
   menu: 'Tab',
   chat: 'Enter',
   cancel: 'Escape',
+  /**
+   * 全屏世界地图。M = map，而 M 在这套键位里完全空着。
+   * 小地图那张只有 168 px，四千八的世界读不出「哪座驿站在哪」。
+   */
+  map: 'KeyM',
 } as const
 
 /**
@@ -53,7 +58,9 @@ export const PREVENT = new Set<string>([
 const PREVENT_IN_INPUT = new Set<string>(['Tab', 'F2'])
 
 /** UI 挡着时仍然放行的键：开关 UI 自己的那几个 */
-const UI_ALLOWED = new Set<string>([KEY.chat, KEY.cancel, KEY.menu, KEY.bag, KEY.shop])
+const UI_ALLOWED = new Set<string>([
+  KEY.chat, KEY.cancel, KEY.menu, KEY.bag, KEY.shop, KEY.map,
+])
 
 function isEditable(target: unknown): boolean {
   if (target === null || typeof target !== 'object') return false
