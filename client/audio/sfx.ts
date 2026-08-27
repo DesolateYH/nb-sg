@@ -18,6 +18,10 @@ export const SFX_THROTTLE_MS = 60
 export type SfxId =
   | 'hit' | 'cast' | 'die' | 'levelup' | 'pickup' | 'coin'
   | 'ui' | 'deny' | 'hurt' | 'zone'
+  // ── 后几轮新加的四套玩法各自的音。**都不能借用现成的**：
+  // 采集借 pickup 的话「收了一把笋」和「捡起地上的东西」听着一样；
+  // 重击借 hit 的话那一记范围砸和普通挨打一个动静，而它是最该听出来的一下
+  | 'gather' | 'forge' | 'travel' | 'slam'
 
 /** 一层声音。tone 是有音高的振荡器，noise 是白噪声过一个带通 */
 export interface Voice {
@@ -88,6 +92,42 @@ export const SFX: Record<SfxId, Voice[]> = {
   zone: [
     { type: 'tone', freq: 196, dur: 0.55, gain: 0.16, attack: 0.02, wave: 'sine' },
     { type: 'tone', freq: 294, delay: 0.02, dur: 0.45, gain: 0.08, attack: 0.02, wave: 'sine' },
+  ],
+  /**
+   * 采集。**一层短噪声（掐断 / 刨开）+ 一个往上收的小音**（拿到手了）。
+   * 和 pickup 的分别：那个是纯高音「叮」，这个前面有一下摩擦声 ——
+   * 收一把笋是「从地里拔出来」，不是「捡起来」。
+   */
+  gather: [
+    { type: 'noise', freq: 2600, dur: 0.07, gain: 0.2, attack: 0.002, q: 0.6 },
+    { type: 'tone', freq: 480, freqTo: 720, delay: 0.03, dur: 0.11, gain: 0.14, attack: 0.004, wave: 'triangle' },
+  ],
+  /**
+   * 打造。**两记锤声**：一层金属噪声 + 一记短促的低音，第二记稍轻 ——
+   * 铁匠打铁从来不是一下。第二记比第一记高一点，读作「成了」。
+   */
+  forge: [
+    { type: 'noise', freq: 3200, dur: 0.06, gain: 0.26, attack: 0.001, q: 2.2 },
+    { type: 'tone', freq: 220, freqTo: 90, dur: 0.1, gain: 0.24, attack: 0.001, wave: 'triangle' },
+    { type: 'noise', freq: 3600, delay: 0.14, dur: 0.05, gain: 0.2, attack: 0.001, q: 2.4 },
+    { type: 'tone', freq: 260, freqTo: 110, delay: 0.14, dur: 0.09, gain: 0.18, attack: 0.001, wave: 'triangle' },
+  ],
+  /**
+   * 发车。一记上滑加一层风声 —— 读作「走了」。
+   * 和 zone（远处的钟）分开：那个是「你到了另一带」，这个是「你被送走了」。
+   */
+  travel: [
+    { type: 'tone', freq: 300, freqTo: 900, dur: 0.3, gain: 0.2, attack: 0.02, wave: 'sine' },
+    { type: 'noise', freq: 1200, dur: 0.34, gain: 0.12, attack: 0.06, q: 0.4 },
+  ],
+  /**
+   * 精英重击落地。**全表最低最重的一记**：一层很低的下滑（地动）+ 一层
+   * 大 Q 的低频噪声（土石）。它要能从混战的一片 hit 里立刻分出来。
+   */
+  slam: [
+    { type: 'tone', freq: 130, freqTo: 42, dur: 0.34, gain: 0.4, attack: 0.002, wave: 'triangle' },
+    { type: 'noise', freq: 260, dur: 0.3, gain: 0.28, attack: 0.004, q: 0.35 },
+    { type: 'noise', freq: 1600, dur: 0.1, gain: 0.14, attack: 0.002, q: 1 },
   ],
 }
 
