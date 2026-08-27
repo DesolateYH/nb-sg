@@ -3,6 +3,7 @@ import { CLASSES, moveOf, type AttackSpec } from '../../shared/classes'
 import { PLAYER_H, PLAYER_R } from '../../shared/constants'
 import { BAJUN_EAST } from '../../shared/map'
 import { clampToRange } from '../../shared/aim'
+import { projColorOf, projPhysicalOf } from '../../shared/proj'
 import type { ClassId, ProjKind } from '../../shared/types'
 import { depthOf, screenY, Y_SCALE } from './project'
 import { CHARGE_R0, chargeMotes } from './castCharge'
@@ -114,12 +115,13 @@ function returnGraphics(scene: Phaser.Scene, g: Phaser.GameObjects.Graphics): vo
   poolOf(scene).graphics.push(g)
 }
 
-/** 弹丸配色，renderProjectiles 与枪口特效共用一处 */
+/**
+ * 弹丸配色，renderProjectiles 与枪口特效共用一处。
+ * **表在 shared/proj.ts** —— 配色与「是不是物理弹丸」是招式表的性质，
+ * 放在那边才能由测试和 dmgType 钉在一起。
+ */
 export function projColor(kind: ProjKind): number {
-  if (kind === 'chiyanxi') return 0xff8a3d   // 炽炎袭 火
-  if (kind === 'lingming') return 0xf5d874   // 铃鸣 金（官方技能诗「流金四海焕辉光」）
-  if (kind === 'baiyujian') return 0xf2f0e6  // 白羽箭 素白
-  return 0x5fb4e8                            // 水瀑 水蓝
+  return projColorOf(kind)
 }
 
 /** 播完自毁。所有特效都从这里退场，避免漏 destroy */
@@ -981,7 +983,7 @@ export function drawCastTelegraphs(
  * 正常播放时像一次白闪，看不出是个大白盘。
  */
 export function projPhysical(kind: ProjKind): boolean {
-  return kind === 'baiyujian'
+  return projPhysicalOf(kind)
 }
 
 /** 弹丸辉光的透明度。物理弹丸不发光 */
@@ -1043,6 +1045,69 @@ export function drawProjectile(
       g.fillStyle(c, 0.6)
       g.fillCircle(-9, -5 + Math.sin(phase * 15) * 2, 2)
       g.fillCircle(-12, 5 - Math.sin(phase * 15) * 2, 1.6)
+      break
+    }
+    case 'hanbing': {
+      // 寒冰刺：一根**六棱的冰锥**。棱是它和水滴的分界 —— 水是圆的，冰是有面的。
+      // 棱面一亮一暗交替，读作转着飞
+      const spin = Math.sin(phase * 9)
+      g.fillStyle(0x5aa8c8, 0.9)
+      g.fillTriangle(16, 0, -8, -7, -8, 7)
+      g.fillStyle(c, 1)
+      g.fillTriangle(16, 0, -8, -4.5 + spin, -8, 4.5 + spin)
+      g.fillStyle(0xffffff, 0.85)
+      g.fillTriangle(15, 0, -4, -1.8 + spin * 0.6, -4, 1.8 + spin * 0.6)
+      // 尾部碎冰：两片跟着走的小三角
+      g.fillStyle(c, 0.6)
+      g.fillTriangle(-10, -3, -18, -7 + spin, -12, 0)
+      g.fillTriangle(-10, 3, -17, 8 - spin, -12, 1)
+      break
+    }
+    case 'jinshe': {
+      // 金蛇狂舞：一条**折线**而不是一颗球。雷电的辨识度全在那几个折角上，
+      // 画成圆点就只是一颗黄珠子。折点按 phase 抖，读作在窜
+      const zig = (i: number) => Math.sin(phase * 26 + i * 2.1) * 4
+      g.lineStyle(4.5, 0xfff8c0, 0.55)
+      g.beginPath()
+      g.moveTo(14, 0)
+      for (let i = 1; i <= 4; i++) g.lineTo(14 - i * 8, zig(i))
+      g.strokePath()
+      g.lineStyle(2, c, 1)
+      g.beginPath()
+      g.moveTo(14, 0)
+      for (let i = 1; i <= 4; i++) g.lineTo(14 - i * 8, zig(i))
+      g.strokePath()
+      // 蛇头：一个尖三角，朝着飞行方向
+      g.fillStyle(0xfffbe0, 1)
+      g.fillTriangle(18, 0, 9, -4, 9, 4)
+      // 分叉的舌 —— 「蛇」这个字在名字里
+      g.lineStyle(1.2, 0xff6a4d, 0.9)
+      g.lineBetween(18, 0, 23, -2.5)
+      g.lineBetween(18, 0, 23, 2.5)
+      break
+    }
+    case 'xuanfeng': {
+      // 旋风箭：白羽箭的杆 + **绕着它转的一圈风**。风是两段弧，
+      // 相位相反，看着像螺旋。箭本身画得比白羽箭素一点，主角是那阵风
+      g.lineStyle(3, 0x6b5a3c, 1)
+      g.lineBetween(-12, 0, 7, 0)
+      g.fillStyle(0xdfe6f2, 1)
+      g.fillTriangle(14, 0, 5, -3, 5, 3)
+      g.fillStyle(0xffffff, 0.9)
+      g.fillTriangle(-12, 0, -6, -4, -4, 0)
+      for (const [i, sign] of [[0, 1], [1, -1]] as const) {
+        const p2 = phase * 16 + i * Math.PI
+        g.lineStyle(1.8, c, 0.75 - i * 0.2)
+        g.beginPath()
+        for (let k = 0; k <= 10; k++) {
+          const t = k / 10
+          const x = -14 + t * 26
+          const y = Math.sin(p2 + t * 6.5) * 6 * sign
+          if (k === 0) g.moveTo(x, y)
+          else g.lineTo(x, y)
+        }
+        g.strokePath()
+      }
       break
     }
     default: {

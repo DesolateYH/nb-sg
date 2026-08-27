@@ -25,7 +25,11 @@ export type AnimName = 'idle' | 'run' | 'jump' | 'attack' | 'cast' | 'dead'
  * 所以删掉。寒冰刺是**真实存在的官方招式**（见 reference 文档第 3.6 节），
  * 只是当前没实现；真要实现时把它加回来、并把冰棱的画法从 git 历史里取回即可。
  */
-export type ProjKind = 'chiyanxi' | 'lingming' | 'baiyujian' | 'shuipu'
+export type ProjKind =
+  | 'chiyanxi' | 'lingming' | 'baiyujian' | 'shuipu'
+  // 名字里点明了形态的三招，各有自己的画法。复用别的画法时它们与自己的名字
+  // 直接冲突：寒冰刺画成水滴、金蛇狂舞画成火球、旋风箭画成普通白羽箭
+  | 'hanbing' | 'jinshe' | 'xuanfeng'
 
 /** 地面平面上的一个点。路径点、移动目标、技能落点共用 */
 export interface Waypoint {

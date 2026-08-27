@@ -1,0 +1,47 @@
+import type { ProjKind } from './types'
+
+/**
+ * 弹丸的**分类信息**：配色与「是不是物理弹丸」。
+ *
+ * 为什么放在 shared/ 而不是留在 client/render/Effects.ts：这两样是**招式表的
+ * 性质**，不是画法的性质 —— 物理弹丸不带辉光、不画出膛闪光（弓不会闪），
+ * 而「这一发是不是物理的」由招式的 dmgType 决定。放在 shared/ 之后
+ * tests/projKinds.test.ts 才能把两边钉在一起：
+ * **projPhysicalOf(kind) 必须等于「用这个 kind 的招式 dmgType === 'phys'」**。
+ *
+ * 分错的后果实际发生过：白羽箭曾经套着比它本体还大的光晕，箭被自己的光吃掉，
+ * 读起来只剩一条白线。那次是靠冻帧截图发现的，现在有断言守着。
+ */
+
+/** 全部弹丸种类。加成员时这里与 PROJ_COLOR 一起改，测试会盯着两边对齐 */
+export const PROJ_KINDS: ProjKind[] = [
+  'chiyanxi', 'lingming', 'baiyujian', 'shuipu', 'hanbing', 'jinshe', 'xuanfeng',
+]
+
+/**
+ * 配色。**每一种一个色**，由测试断言不重复 —— 混战里「那一发是谁的」
+ * 是要读出来的信息，两种弹丸同色就读不出来。
+ */
+export const PROJ_COLOR: Record<ProjKind, number> = {
+  chiyanxi: 0xff8a3d,   // 炽炎袭 火
+  lingming: 0xf5d874,   // 铃鸣 金（官方技能诗「流金四海焕辉光」）
+  baiyujian: 0xf2f0e6,  // 白羽箭 素白
+  shuipu: 0x5fb4e8,     // 水瀑 水蓝
+  hanbing: 0xa8e6ff,    // 寒冰刺 冰。比水瀑更淡更冷 —— 水与冰要分得开
+  jinshe: 0xffe14d,     // 金蛇狂舞 electric 金。比铃鸣的金更亮更黄
+  xuanfeng: 0xcfe8d8,   // 旋风箭 带风的青白，和素白的白羽箭差半档
+}
+
+/**
+ * 这一发是**物理**弹丸还是法术弹丸。
+ *
+ * 物理弹丸有两个不一样：不带辉光，也没有出膛闪光。
+ * 与招式的 dmgType 必须一致，由 tests/projKinds.test.ts 钉住。
+ */
+export function projPhysicalOf(kind: ProjKind): boolean {
+  return kind === 'baiyujian' || kind === 'xuanfeng'
+}
+
+export function projColorOf(kind: ProjKind): number {
+  return PROJ_COLOR[kind]
+}
