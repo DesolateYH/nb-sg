@@ -67,6 +67,8 @@ import { EdgeWatch, ZoneBanner, ZoneWatch, atMapEdge } from '../ui/zoneBanner'
 import { NO_INSETS, readInsets, type Insets } from '../ui/safeArea'
 import { fullscreenSupported } from '../ui/settings'
 import { DayWatch, PHASE_TEXT, dayTimeOf, skyOf } from '../render/sky'
+import { drawWeather, trackFadeMul, weatherAt, weatherVeil } from '../render/weather'
+import { weatherName } from '../../shared/weather'
 import { sfx } from '../audio/sfx'
 
 interface SceneData {
@@ -267,6 +269,11 @@ export class GameScene extends Phaser.Scene {
    * 天色该盖住场景，但不该把血条也染蓝
    */
   private skyVeil!: Phaser.GameObjects.Rectangle
+  /** 天气：一层全屏色罩 + 一块画雨丝 / 雾团 / 沙粒的 Graphics */
+  private weatherVeilRect!: Phaser.GameObjects.Rectangle
+  private weatherFx!: Phaser.GameObjects.Graphics
+  /** 上一帧的天气名，用来只在**换天**时报一句 */
+  private lastWeather = ''
   private dayWatch = new DayWatch()
   /** 最近一次快照的 tick。天色从它现算，不进协议 */
   private lastTick = 0
@@ -368,6 +375,16 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setScrollFactor(0)
       .setDepth(800000)
+    // 天气两层，都活在**屏幕空间**（scrollFactor 0）：雨与雾是镜头与世界之间
+    // 的那层空气，不是世界里的物件 —— 世界空间画的话 4800×4800 要铺满全图。
+    // 色罩压在天色之下（799998 < 800000）：天色是「几点了」，天气是
+    // 「这会儿什么天」，反过来会把黄昏的暖橙洗掉
+    this.weatherVeilRect = this.add
+      .rectangle(0, 0, 10, 10, 0x000000, 0)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(799998)
+    this.weatherFx = this.add.graphics().setScrollFactor(0).setDepth(799999)
 
     this.keys.attach()
     this.mouse.attach(this)
@@ -1060,7 +1077,7 @@ export class GameScene extends Phaser.Scene {
     this.ambient.update(delta, camWx, camWy)
     // 视野的**世界**尺寸：横向就是摄像机宽度，纵向要除回 Y_SCALE
     this.foliage.update(delta, camWx, camWy, cam.width / cam.zoom, cam.height / cam.zoom / Y_SCALE)
-    this.tracks.draw(this.time.now)
+    this.tracks.draw(this.time.now, trackFadeMul(weatherAt(this.lastTick)))
     this.renderRemotes()
     this.renderMobs()
     this.renderProjectiles()
@@ -1133,6 +1150,20 @@ export class GameScene extends Phaser.Scene {
       .setFillStyle(sky.color, sky.alpha)
     const changed = this.dayWatch.step(t)
     if (changed) this.notice(PHASE_TEXT[changed])
+
+    // 天气。和天色同一套论证：从 tick 现算，不进协议
+    const w = weatherAt(this.lastTick)
+    const veil = weatherVeil(w)
+    this.weatherVeilRect
+      .setSize(this.scale.width, this.scale.height)
+      .setFillStyle(veil.color, veil.alpha)
+    drawWeather(this.weatherFx, w, this.time.now, this.scale.width, this.scale.height)
+    // 只在**换天**时报一句。每帧比一次 id 就够 —— 强度是连续的，id 不是
+    if (w.id !== this.lastWeather) {
+      // 开局那一次不报：玩家刚进来，第一条提示该是别的
+      if (this.lastWeather !== '') this.notice(`天色变了 —— ${weatherName(w.id)}`)
+      this.lastWeather = w.id
+    }
   }
 
   /**

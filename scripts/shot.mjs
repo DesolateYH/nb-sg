@@ -82,6 +82,10 @@ const OPT = {
   // （见 client/render/sky.ts），所以拨 tick 就等于拨天色。
   // 不给的话开服即正午，永远截不到夜景
   daytime: arg('daytime', null),
+  // 把世界时钟拨到某种天气**最浓**的那一刻：rain | fog | dust | clear。
+  // 天气和天色一样是从 room.tick 现算的，所以拨 tick 就等于点天气。
+  // 与 --daytime 一起给时，天气优先（两者写的是同一个 tick）
+  weather: arg('weather', null),
   // 菜单从哪条路打开：key = 按 Tab（默认），click = 点右下角任务栏。
   // 两条路都要能验——任务栏是玩家唯一看得见的入口。
   via: arg('via', 'key'),
@@ -285,6 +289,29 @@ if (OPT.daytime !== null) {
   console.log(`世界时钟拨到 ${t}（tick ${h.room.tick}）`)
 }
 
+// 天气：找到该种天气强度最高的那个 tick 再拨过去。
+// 一场 150 秒，梯形包络的中段才是满强度，随便拨一个 tick 大概率赶上晴天
+if (OPT.weather !== null) {
+  const { TICK_RATE } = await import('../shared/constants.ts')
+  const { WEATHER_SPELL_S, weatherAt } = await import('../shared/weather.ts')
+  const span = Math.round(TICK_RATE * WEATHER_SPELL_S * 12)
+  let best = 0
+  let bestS = -1
+  for (let t = 0; t < span; t += 5) {
+    const w = weatherAt(t)
+    if (w.id !== OPT.weather) continue
+    const s = OPT.weather === 'clear' ? 1 : w.strength
+    if (s > bestS) { bestS = s; best = t }
+  }
+  if (bestS < 0) {
+    console.log(`⚠ 没有名为 ${OPT.weather} 的天气`)
+  } else {
+    h.room.tick = best
+    await new Promise((r) => setTimeout(r, 400))
+    console.log(`天气拨到 ${OPT.weather}（tick ${best}，强度 ${bestS.toFixed(2)}）`)
+  }
+}
+
 // 摆位
 if (OPT.at) {
   const [x, y] = String(OPT.at).split(',').map(Number)
@@ -425,10 +452,17 @@ if (OPT.menu === 'bag') {
 }
 
 if (OPT.hud === 'off') {
+  // **只藏 HUD，不藏大气层。** 判据原来是「scrollFactor 为 0」，那把天色色罩
+  // 与天气（雨丝 / 雾团 / 沙粒）一起藏掉了 —— 它们同样跟着摄像机走，
+  // 但它们不是 HUD，是镜头与世界之间的那层空气。
+  // 拍夜景与拍雨天时这条会让人以为「效果没生效」，然后一路调大参数。
+  // 改判 DEPTH_UI（client/ui/hudLayout.ts = 900000）：大气层在它之下
   await evaluate(`
     (() => {
       const s = window.__game.scene.getScene('game');
-      for (const o of s.children.list) if (o.scrollFactorX === 0) o.setVisible(false);
+      for (const o of s.children.list) {
+        if (o.scrollFactorX === 0 && o.depth >= 900000) o.setVisible(false);
+      }
       return 1;
     })()
   `)

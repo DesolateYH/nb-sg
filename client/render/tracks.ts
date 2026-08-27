@@ -67,8 +67,14 @@ export class Tracks {
     }
   }
 
-  /** 每帧一次。过期的自然淡到 0，不需要单独清理 */
-  draw(nowMs: number): void {
+  /**
+   * 每帧一次。过期的自然淡到 0，不需要单独清理。
+   *
+   * `fadeMul` 是天气给的褪色倍率：雨天冲得快、扬尘埋得快（见 render/weather.ts）。
+   * 乘在**剩余寿命**上而不是改 LIFE_MS —— 已经存在的脚印也要跟着一起褪，
+   * 而 until 是落脚那一刻就算死的
+   */
+  draw(nowMs: number, fadeMul = 1): void {
     const g = this.g
     g.clear()
     for (const t of this.buf) {
@@ -76,7 +82,7 @@ export class Tracks {
       if (left <= 0) continue
       // 前四分之一寿命保持满浓度再开始淡：一出现就开始淡的话，
       // 最新那个脚印和三秒前那个看起来一样浅，读不出方向
-      const k = Math.min(1, (left / LIFE_MS) * 1.35)
+      const k = Math.min(1, (left / LIFE_MS) * 1.35 / fadeMul)
       // 浓度按截图调过一次：0.3 在草地上几乎看不出来（拍过一张，1350 条绘制
       // 指令都在，就是看不见）。脚印是**要能看见**的痕迹，不是一层脏
       const a = k * 0.5 * t.strength

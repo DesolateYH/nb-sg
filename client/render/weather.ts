@@ -1,0 +1,138 @@
+import type Phaser from 'phaser'
+import { weatherAt, type Weather, type WeatherId } from '../../shared/weather'
+import { Y_SCALE } from './project'
+
+/**
+ * 天气的画法。
+ *
+ * 三条约束：
+ *   1. **画在屏幕空间**，跟着摄像机走（scrollFactor 0）。雨与雾是「镜头与
+ *      世界之间的那层空气」，不是世界里的物件 —— 世界空间画的话地图放大到
+ *      4800 之后要铺满全图，白铺一百倍的面积
+ *   2. **不建对象**。三种天气共用一块常驻 Graphics + 一层色罩，每帧 clear
+ *      重画。雨丝几十根、雾几团，都是纯几何
+ *   3. **不挡该看清的东西**。最浓时也要看得见脚边有没有怪 —— 这和 sky.ts
+ *      把夜色封顶在 0.46 是同一条理由
+ *
+ * 「画多少、画多浓」由 shared/weather.ts 的纯函数给，这里只管怎么画。
+ */
+
+/** 雨丝几根（最浓时）。太多会糊住整个屏幕 */
+const RAIN_MAX = 70
+/** 雾团几块 */
+const FOG_MAX = 14
+/** 扬尘的沙粒几颗 */
+const DUST_MAX = 46
+
+/** 各种天气的全屏色罩：色 + 最浓时的 alpha */
+const VEIL: Record<WeatherId, { color: number; alpha: number }> = {
+  clear: { color: 0x000000, alpha: 0 },
+  // 雨：压暗、去饱和，往冷蓝走
+  rain: { color: 0x415a72, alpha: 0.2 },
+  // 雾：提亮、往灰白走。雾是**亮**的，压暗就成了阴天
+  fog: { color: 0xc8d2d6, alpha: 0.28 },
+  // 扬尘：往土黄走，最浓那一档比雨还重 —— 沙尘本来就该看不清
+  dust: { color: 0xb99a63, alpha: 0.3 },
+}
+
+/** 确定式伪随机，和 statusAura / castCharge 同一套 */
+function hash(i: number): number {
+  const s = Math.sin(i * 41.13 + 7.31) * 43758.5453
+  return s - Math.floor(s)
+}
+
+/**
+ * 画一帧天气。`w` 由 weatherAt(tick) 给，`timeMs` 用来驱动运动。
+ * (vw, vh) 是屏幕尺寸 —— 这一层活在屏幕空间。
+ *
+ * **调用方负责把 g 与 veil 的 scrollFactor 设成 0。**
+ */
+export function drawWeather(
+  g: Phaser.GameObjects.Graphics,
+  w: Weather, timeMs: number, vw: number, vh: number,
+): void {
+  g.clear()
+  if (w.strength <= 0.001) return
+  switch (w.id) {
+    case 'rain': {
+      // 雨丝：斜向下的短线。**倾角固定**，风向不变才读得出是同一场雨。
+      // 纵向速度远大于横向，所以画出来是「细而长」的线，不是雪
+      const n = Math.round(RAIN_MAX * w.strength)
+      for (let i = 0; i < n; i++) {
+        const sx = hash(i * 2 + 1)
+        const sp = 900 + hash(i * 2 + 2) * 700
+        const y = ((timeMs / 1000) * sp + sx * vh * 3) % (vh + 80) - 40
+        const x = (sx * vw + y * 0.28) % vw
+        const len = 12 + hash(i + 91) * 16
+        g.lineStyle(1.2, 0xdfe9f2, 0.18 + 0.3 * w.strength)
+        g.lineBetween(x, y, x - len * 0.28, y + len)
+      }
+      // 地上的溅点：贴地的小横线，让雨「落到了地上」而不是穿过地面
+      const splashes = Math.round(14 * w.strength)
+      for (let i = 0; i < splashes; i++) {
+        const t = ((timeMs / 520) + hash(i + 301)) % 1
+        const x = hash(i * 3 + 7) * vw
+        const y = hash(i * 3 + 8) * vh
+        const r = 2 + t * 7
+        g.lineStyle(1, 0xdfe9f2, (1 - t) * 0.35 * w.strength)
+        g.strokeEllipse(x, y, r * 2, r * 2 * Y_SCALE)
+      }
+      break
+    }
+    case 'fog': {
+      // 雾：几团横向漂移的大椭圆。**很淡、很大、很慢** —— 小而快的团
+      // 读作烟，不是雾
+      const n = Math.round(FOG_MAX * w.strength)
+      for (let i = 0; i < n; i++) {
+        const sp = 12 + hash(i + 11) * 18
+        const x = ((timeMs / 1000) * sp + hash(i * 2 + 3) * vw * 2) % (vw + 600) - 300
+        const y = hash(i * 2 + 4) * vh
+        const rw = 180 + hash(i + 55) * 220
+        g.fillStyle(0xe6eef0, 0.05 + 0.06 * w.strength)
+        g.fillEllipse(x, y, rw, rw * 0.32)
+      }
+      break
+    }
+    case 'dust': {
+      // 扬尘：横着刮过去的沙粒 + 几道长条的风纹。横向速度远大于纵向 ——
+      // 那是它和雨最大的分别
+      const n = Math.round(DUST_MAX * w.strength)
+      for (let i = 0; i < n; i++) {
+        const sp = 260 + hash(i + 5) * 420
+        const x = ((timeMs / 1000) * sp + hash(i * 2 + 9) * vw * 2) % (vw + 60) - 30
+        const y = (hash(i * 2 + 10) * vh + Math.sin(timeMs / 700 + i) * 12) % vh
+        g.fillStyle(0xd9c08a, 0.25 + 0.35 * w.strength)
+        g.fillCircle(x, y, 1 + hash(i + 77) * 1.8)
+      }
+      const streaks = Math.round(7 * w.strength)
+      for (let i = 0; i < streaks; i++) {
+        const sp = 520 + hash(i + 21) * 300
+        const x = ((timeMs / 1000) * sp + hash(i + 33) * vw * 2) % (vw + 200) - 100
+        const y = hash(i + 44) * vh
+        g.lineStyle(1.4, 0xc9ab74, 0.12 + 0.2 * w.strength)
+        g.lineBetween(x, y, x + 60 + hash(i + 66) * 70, y + 3)
+      }
+      break
+    }
+    default:
+      break
+  }
+}
+
+/** 这一刻的全屏色罩。与 sky 那层叠在一起 —— 两层各说一件事：天色与天气 */
+export function weatherVeil(w: Weather): { color: number; alpha: number } {
+  const v = VEIL[w.id]
+  return { color: v.color, alpha: v.alpha * w.strength }
+}
+
+/**
+ * 脚印的褪色倍率。雨天冲得快、扬尘埋得快，雾天没影响。
+ * 这是天气**唯一**碰到的玩法之外的东西，而脚印本来就是纯客户端的表现。
+ */
+export function trackFadeMul(w: Weather): number {
+  if (w.id === 'rain') return 1 + 1.6 * w.strength
+  if (w.id === 'dust') return 1 + 1.1 * w.strength
+  return 1
+}
+
+export { weatherAt }
