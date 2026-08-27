@@ -74,6 +74,7 @@ import { fullscreenSupported } from '../ui/settings'
 import { DayWatch, PHASE_TEXT, dayTimeOf, skyOf } from '../render/sky'
 import { drawWeather, trackFadeMul, weatherAt, weatherVeil } from '../render/weather'
 import { weatherName } from '../../shared/weather'
+import { ACHIEVEMENTS, achievedIds } from '../../shared/achievement'
 import { sfx } from '../audio/sfx'
 
 interface SceneData {
@@ -286,6 +287,11 @@ export class GameScene extends Phaser.Scene {
   private weatherFx!: Phaser.GameObjects.Graphics
   /** 上一帧的天气名，用来只在**换天**时报一句 */
   private lastWeather = ''
+  /**
+   * 已经知道的成就。**null = 还没记过**，用来区分「第一帧」与「后来新拿到」——
+   * 第一帧算出来的是这个角色已经攒下的全部，全报一遍等于一进游戏就刷一屏
+   */
+  private knownAchievements: Set<string> | null = null
   private dayWatch = new DayWatch()
   /** 最近一次快照的 tick。天色从它现算，不进协议 */
   private lastTick = 0
@@ -1174,6 +1180,7 @@ export class GameScene extends Phaser.Scene {
       this.gatherHint.setVisible(false)
     }
     this.renderSky()
+    this.checkAchievements()
     this.worldMap.update(
       this.scale.width, this.scale.height,
       this.recon.local.visited, this.recon.local.x, this.recon.local.y,
@@ -1360,6 +1367,32 @@ export class GameScene extends Phaser.Scene {
           : nearWaystation(p.x, p.y) ? 'travel'
             : 'shop',
     )
+  }
+
+  /**
+   * 「刚拿到一条成就」的提示。
+   *
+   * 成就是**纯派生**的（见 shared/achievement.ts）：服务端不知道谁什么时候
+   * 拿到了哪一条，所以「刚拿到」只能由客户端自己 diff。
+   *
+   * 第一帧**只记不报**：那一帧算出来的是这个角色已经攒下的全部成就，
+   * 全报一遍等于一进游戏就刷一屏。
+   */
+  private checkAchievements(): void {
+    if (!this.lastSelf) return
+    const p = this.recon.local
+    const now = achievedIds({ level: p.level, stats: this.lastSelf.stats, visited: p.visited })
+    if (this.knownAchievements === null) {
+      this.knownAchievements = new Set(now)
+      return
+    }
+    for (const id of now) {
+      if (this.knownAchievements.has(id)) continue
+      this.knownAchievements.add(id)
+      const a = ACHIEVEMENTS.find((x) => x.id === id)
+      if (a) this.notice(`成就达成 —— ${a.name}`)
+      sfx.play('levelup')
+    }
   }
 
   private renderTelegraphs(): void {
