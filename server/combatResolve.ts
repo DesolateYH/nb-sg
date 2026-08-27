@@ -10,7 +10,8 @@ import { rollDrops } from './spawner'
 import { circlesOverlap, inLine, inRange } from '../shared/combat'
 import { equipBonus } from '../shared/equip'
 import { blocked, type MapDef } from '../shared/map'
-import { ELITE, MOBS, eliteAtkOf } from '../shared/mobs'
+import { ELITE, MOBS, eliteAtkOf, SLAM_MUL, SLAM_RADIUS,
+} from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
 import {
   STATUSES, applyStatus,
@@ -753,4 +754,28 @@ export function resolveMobAttack(room: Room, m: MobState): void {
     applyAll(p, cfg.applies)
     hurtPlayer(room, p, atk)
   }
+}
+
+/**
+ * 守关精英的范围重击落地。
+ *
+ * 与 resolveMobAttack 的三处不同，每一处都是「它为什么值得单独存在」：
+ *   1. 打的是**以自己为心的圆**（SLAM_RADIUS），不是普通攻击那个够不够得着
+ *   2. 伤害吃 SLAM_MUL
+ *   3. **不挂 cfg.applies**。竹叶青咬中上毒是「咬」这个动作的性质，
+ *      砸地不是咬 —— 而且重击本身已经够疼了
+ *
+ * 起手期间玩家该有机会走出圈去，所以判定发生在**这一刻**（起手走完），
+ * 用的是玩家此刻的位置。
+ */
+export function resolveMobSlam(room: Room, m: MobState): void {
+  if (m.dead) return
+  const atk = Math.round(eliteAtkOf(m.type, m.elite) * SLAM_MUL)
+  for (const p of room.players.values()) {
+    if (p.dead) continue
+    if (!circlesOverlap(m.x, m.y, SLAM_RADIUS, p.x, p.y, PLAYER_R)) continue
+    hurtPlayer(room, p, atk)
+  }
+  // 让客户端知道砸下来了。位置发怪的圆心 —— 冲击波是以它为心扩的
+  room.events.push({ type: 'slam', mobId: m.id, x: m.x, y: m.y, radius: SLAM_RADIUS })
 }

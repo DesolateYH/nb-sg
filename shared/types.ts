@@ -225,6 +225,20 @@ export interface MobState {
    * **不进协议**——客户端不预测怪，用不上它。
    */
   hitstop: number
+  /**
+   * 重击的起手剩余秒数。0 = 没在起手。**只有守关精英会大于 0**。
+   *
+   * 和 hitstop 一样**不是状态**：它是这只怪自己的动作阶段，不该被
+   * 太极清灵术那类「清除异常」碰到，也不需要图标与倒计时那一套。
+   * 但它**要进协议**（MobNet.windup）—— 客户端得靠它画地上那个预警圈，
+   * 而「看得出」正是这一招存在的理由。
+   */
+  windup: number
+  /**
+   * 已经出过几次手。用来数「每第 SLAM_EVERY 次换成重击」。
+   * 不用随机：玩家数得出来，才谈得上预判。
+   */
+  attackCount: number
   /** 巡逻圆的圆心 */
   spawnX: number
   spawnY: number

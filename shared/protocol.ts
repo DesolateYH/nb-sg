@@ -161,6 +161,11 @@ export interface MobNet {
   statuses: StatusNet[]
   /** 守关精英。客户端据此加前缀、画大一圈，见 render/Actors.ts */
   elite: boolean
+  /**
+   * 重击的起手剩余秒数，没在起手是 0。**只有守关精英会大于 0**。
+   * 客户端靠它画地上那个预警圈 —— 而「看得出、躲得开」正是这一招的全部理由。
+   */
+  windup: number
 }
 
 export interface DropNet {
@@ -230,6 +235,13 @@ export type GameEvent =
    * 两边都发就是双响。
    */
   | { type: 'pickup'; playerId: string; dropId: string; itemId: ItemId }
+  /**
+   * 守关精英的重击落地。客户端据此播冲击波。
+   * 带上半径而不是让客户端查常量：这一条和 CastEvent 的取舍不同 ——
+   * 那边的几何由 CLASSES 现算（招式表两端都有），而重击的半径只有一个数，
+   * 发过来比在两处各写一份 import 干净。
+   */
+  | { type: 'slam'; mobId: string; x: number; y: number; radius: number }
   | CastEvent
 
 export type ServerMsg =

@@ -17,7 +17,8 @@ import { gatherNodeOf } from '../shared/gather'
 import type { ClientCtx, Room } from './room'
 import {
   applyMobStatusTick, applyPlayerStatusTick,
-  regenAll, resolveMobAttack, resolvePlayerAction, stepFields, stepProjectiles, tickDuels,
+  regenAll, resolveMobAttack, resolveMobSlam, resolvePlayerAction,
+  stepFields, stepProjectiles, tickDuels,
 } from './combatResolve'
 import { grabDrop, markVisitedStations, tickGatherNodes } from './net'
 
@@ -160,6 +161,7 @@ function stepMobs(room: Room): void {
     for (let i = 0; i < SUBSTEPS_PER_TICK; i++) {
       for (const a of stepMob(m, SIM_DT, room.map, target)) {
         if (a.type === 'statusTick') applyMobStatusTick(room, m, a)
+        else if (a.type === 'slam') resolveMobSlam(room, m)
         else resolveMobAttack(room, m)
       }
     }
@@ -176,6 +178,8 @@ function mobNet(m: MobState): MobNet {
     facing: Math.round(m.facing * 1000) / 1000,
     hp: m.hp, maxHp: m.maxHp,
     elite: m.elite,
+    // 起手只有精英会大于 0；取两位小数就够画那个圈
+    windup: Math.round(m.windup * 100) / 100,
     anim: m.anim, dead: m.dead,
     statuses: m.statuses.map(statusNet),
   }
