@@ -44,6 +44,9 @@ const OPT = {
   // 每客户端线路入站上限。线上那台的公网上行实测 ~78 KB/s，8 个人分摊
   // 就是不到 10 KB/s 一个人 —— 这一栏是**唯一直接对着线上瓶颈的闸**
   kbMax: Number(arg('kb-max', 10)),
+  // 快照到达间隔的 p95。标称 50ms，150 已经是「三帧才来一次」——
+  // 再高客户端手里的位置就旧得连 RANGE_SLACK 都盖不住了
+  gapP95Max: Number(arg('gap-p95-max', 150)),
   // 采一份 CPU profile，打印自身耗时前 20 的函数。诊断用 ——
   // 「主线程被占住 1000ms/s」只说明堵了，不说明堵在哪，而没有这一栏就只能靠猜
   profile: !!arg('profile', false),
@@ -379,6 +382,10 @@ if (OPT.browser) {
     await cdpSend('Profiler.start')
   }
 }
+// 本机模式下直接读 room.tick：那是**服务端真实的**推进速度，不掺投递抖动。
+// 远端模式读不到 room，只能退回「机器人收到的 tick 号 ÷ 墙钟」——
+// 那个数在链路排队时会偏低，但线上恰恰就是要看这个（收不到就是收不到）
+const roomTick0 = h ? h.room.tick : null
 for (const b of bots) {
   b.counting = true
   // 线上排队的是**压缩后**的字节。ws 交给回调的 payload 已经解压过了，
@@ -393,19 +400,22 @@ console.log(`测量 ${OPT.seconds}s...`)
 await sleep(OPT.seconds * 1000)
 
 const wallMs = performance.now() - wall0
+const roomTick1 = h ? h.room.tick : null
 const cpu = process.cpuUsage(cpu0)
 for (const b of bots) {
   b.counting = false
   b.wire = Math.max(0, wireBytes(b) - b.wire0)
 }
 
-// 服务端实际 tick 频率：拿机器人看到的 tick 号推进除墙钟。
-// 取所有机器人的中位数，个别机器人的调度抖动不该定结论。
+// 服务端实际 tick 频率。取所有机器人的中位数，个别机器人的调度抖动不该定结论
 const hzs = bots
   .filter((b) => b.firstTick !== null && b.lastTick > b.firstTick)
   .map((b) => ((b.lastTick - b.firstTick) * 1000) / (b.lastAt - b.firstAt))
   .sort((a, b) => a - b)
-const tickHz = pct(hzs, 0.5)
+const deliveredHz = pct(hzs, 0.5)
+const tickHz = roomTick0 !== null && roomTick1 !== null
+  ? ((roomTick1 - roomTick0) * 1000) / wallMs
+  : deliveredHz
 
 const live = bots.filter((b) => b.id !== null)
 const msgsPerSec = live.reduce((s, b) => s + b.msgs, 0) / live.length / (wallMs / 1000)
@@ -448,13 +458,18 @@ if (OPT.browser) {
 // ---------- 报表 ----------
 const rows = [
   ['服务端 tick 频率', `${tickHz.toFixed(2)} Hz`, `≥ ${OPT.tickHzMin}`, tickHz >= OPT.tickHzMin],
+  ['快照送达频率', `${deliveredHz.toFixed(2)} Hz`, `≥ ${OPT.tickHzMin}`, deliveredHz >= OPT.tickHzMin],
   ['进程 CPU（含机器人）', `${cpuPct.toFixed(0)} %`, '仅趋势', true],
   ['每客户端入站（线路）', `${msgsPerSec.toFixed(0)} 条/s  ${kbPerSec.toFixed(1)} KB/s`,
     `≤ ${OPT.kbMax} KB/s`, kbPerSec <= OPT.kbMax],
   ['解压后 / 压缩率', `${rawKbPerSec.toFixed(1)} KB/s  ${ratio.toFixed(1)}×`, '仅趋势', true],
-  ['快照到达间隔 p50/p95', `${gap.p50.toFixed(0)} / ${gap.p95.toFixed(0)} ms`, '标称 50', true],
-  ['到达间隔 max / 挤在一起', `${gap.max.toFixed(0)} ms / ${gap.bunched} 次`, '挤 ≤ 1%',
-    gap.bunched <= gap.n * 0.01],
+  ['快照到达间隔 p50/p95', `${gap.p50.toFixed(0)} / ${gap.p95.toFixed(0)} ms`,
+    `p95 ≤ ${OPT.gapP95Max}`, gap.p95 <= OPT.gapP95Max],
+  // 「挤在一起」自从插值时间轴换成服务器 tick（spec §3.1）之后**不再造成瞬移**，
+  // 所以它降级成诊断项。留着是因为它仍然说明客户端在成批地收到旧数据 ——
+  // 那会影响射程判定的新鲜度（RANGE_SLACK 就是为它留的余量）。
+  // 开压缩本身也会带来一些：zlib 走线程池，两个 tick 的快照可能被连着写出去。
+  ['到达间隔 max / 挤在一起', `${gap.max.toFixed(0)} ms / ${gap.bunched} 次`, '仅趋势', true],
 ]
 if (OPT.browser) {
   rows.push(

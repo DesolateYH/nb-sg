@@ -46,7 +46,7 @@ import { installGrade } from '../render/postfx'
 import {
   destroyStatusIcons, drawStatusIcons, iconRow, makeStatusTexts,
 } from '../render/statusIcons'
-import { depthOf, screenY, Y_SCALE } from '../render/project'
+import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
   drawCastTelegraphs, playCastEffect, playDeathPuff, playFootDust,
@@ -70,6 +70,15 @@ interface SceneData {
 }
 
 /** 受击闪白持续多久。70ms 太短，人形整体闪白时看不清，拉到 110 */
+/**
+ * 视野判定给特效留的外扩余量（px）。
+ *
+ * 事件坐标是命中点，而表现会长出去一截：飘字往上飘 34px、爆炸圈半径几十、
+ * 命中火花扩到 2.4 倍。给 120 是让「贴着屏幕边打的那一下」照样看得见，
+ * 而不是在边界上突然消失。
+ */
+const FX_VIEW_MARGIN = 120
+
 const FLASH_MS = 110
 
 /**
@@ -129,6 +138,12 @@ const CLICK_MARK_MS = 480
  */
 const ELITE_SCALE = 1.35
 
+/**
+ * 菜单重排的最低间隔（ms）。菜单里的数字 10Hz 刷完全够读，而它每次都要
+ * 整块 innerHTML 重排 —— 60Hz 下那是每秒 60 次 DOM 重建。
+ */
+const MENU_INTERVAL_MS = 100
+
 const SMOOTH_MS = 100
 
 /** 系统提示：第一条的屏幕 y、每条之间的行距、活多久、末尾淡出多久、最多同时几条 */
@@ -173,6 +188,8 @@ export class GameScene extends Phaser.Scene {
   private lastSendAt = 0
   /** true 表示本地状态尚未建立（首次进入或刚重连），下一个快照用来重建 */
   private needsResync = true
+  /** 上次刷菜单的时刻。菜单是 10Hz，不跟着渲染帧走 —— 见 MENU_INTERVAL_MS */
+  private lastMenuAt = 0
 
   private offsetX = 0
   private offsetY = 0
@@ -499,12 +516,27 @@ export class GameScene extends Phaser.Scene {
     this.notices.forEach((t, i) => t.setPosition(cx, NOTICE_Y + i * NOTICE_STEP))
   }
 
+  /**
+   * 事件坐标在不在视野内。屏幕外的**表现**一律不做 —— 见 render/project.ts
+   * 的 inView：地图 2400×2400、视口 1280×720，八个人散开时房间里绝大多数
+   * 伤害事件都在屏幕外，而每一条原来都要 new 一个 Text（Phaser 的 Text
+   * 每次新建都要建 canvas 纹理并上传）、一个 Graphics、一个 tween 加一次音效。
+   *
+   * 余量给 FX_VIEW_MARGIN：爆炸圈、飘字会长出事件坐标之外一截，
+   * 贴着屏幕边的那一下不该突然消失。
+   */
+  private visible(x: number, y: number): boolean {
+    return inView(this.cameras.main, x, y, FX_VIEW_MARGIN)
+  }
+
   private showEvent(ev: GameEvent): void {
     if (ev.type === 'cast') {
       // 自己的招在 predict 时就播过了；这里再播一遍会变成双影
       if (ev.playerId === this.myId) return
+      // **挥手动作保留**：它只给一个已经存在的 view 写时间戳，成本接近零，
+      // 而且是位置无关的表现 —— 镜头转回去时那个人还在挥手才是对的
       this.remotes.get(ev.playerId)?.anim.strike(this.time.now)
-      playCastEffect(this, ev)
+      if (this.visible(ev.x, ev.y)) playCastEffect(this, ev)
       return
     }
     if (ev.type === 'damage') {
@@ -512,18 +544,24 @@ export class GameScene extends Phaser.Scene {
       // 「打实了」的门槛按等级无关的绝对值定：25 以上算重击。
       // 低级普攻十几点，技能几十点，这条线正好把两者分开。
       const heavy = ev.amount >= 25
-      popDamage(this, ev.x, ev.y, ev.amount, onMe ? '#ff6b6b' : '#ffe27a', heavy)
-      playHitSpark(this, ev.x, ev.y, onMe ? 0xff6b6b : 0xfff0b0, heavy)
+      // **闪白保留**，理由同 cast 的挥手：只是给已有的 view 打个时间戳
       this.flashTarget(ev.targetKind, ev.targetId)
-      // 挨打和打人是两个音。同一个音的话，混战里分不出「我在挨打」
-      sfx.play(onMe ? 'hurt' : 'hit')
+      // 打在自己身上的一律不裁 —— 自己永远在屏幕正中
+      if (onMe || this.visible(ev.x, ev.y)) {
+        popDamage(this, ev.x, ev.y, ev.amount, onMe ? '#ff6b6b' : '#ffe27a', heavy)
+        playHitSpark(this, ev.x, ev.y, onMe ? 0xff6b6b : 0xfff0b0, heavy)
+        // 挨打和打人是两个音。同一个音的话，混战里分不出「我在挨打」
+        sfx.play(onMe ? 'hurt' : 'hit')
+      }
       // 屏幕震动**只在自己被打时**触发。每次打中怪都震会立刻晕
       if (onMe && this.shakeOn) this.cameras.main.shake(heavy ? 150 : 90, heavy ? 0.006 : 0.003)
     }
-    if (ev.type === 'heal' && ev.amount > 0) {
+    if (ev.type === 'heal' && ev.amount > 0 && this.visible(ev.x, ev.y)) {
       this.floatText(ev.x, ev.y, `+${ev.amount}`, '#7bf5a8')
     }
     if (ev.type === 'death') {
+      // **不能整条跳过**：puffTarget 里把视图从 mobViews 摘掉是状态变更，
+      // 不是表现。屏幕外只跳过 tween 与尘土，摘除照做（见 puffTarget 的参数）
       this.puffTarget(ev.kind, ev.id)
       sfx.play('die')
     }
@@ -533,7 +571,9 @@ export class GameScene extends Phaser.Scene {
       const at = ev.playerId === this.myId
         ? { x: this.recon.local.x, y: this.recon.local.y }
         : this.latestRemotes.find((e) => e.id === ev.playerId)
-      if (at) playLevelUp(this, at.x, at.y)
+      if (at && (ev.playerId === this.myId || this.visible(at.x, at.y))) {
+        playLevelUp(this, at.x, at.y)
+      }
       if (ev.playerId === this.myId) sfx.play('levelup')
     }
     if (ev.type === 'levelup' && ev.playerId === this.myId) {
@@ -586,11 +626,17 @@ export class GameScene extends Phaser.Scene {
       // 能这么做的前提是几何画在局部坐标、缩放绕自身原点——见 renderMobs 的注释。
       const v = this.mobViews.get(id)
       if (v) {
+        // **摘除与销毁不受视野影响**：这是状态变更，不是表现。
+        // 屏幕外跳掉的话这块视图就没人管了（renderMobs 只看 latestMobs）
         this.mobViews.delete(id)
         v.label.destroy()
         v.bar.destroy()
         // 状态图标跟着血条一起走：尸体上留着「毒」字很怪
         destroyStatusIcons(v.statusG, v.statusTexts)
+        if (!this.visible(net.x, net.y)) {
+          v.detail.destroy()
+          return
+        }
         this.tweens.add({
           targets: v.detail,
           scaleY: 0.3, scaleX: 1.15, alpha: 0,
@@ -611,7 +657,9 @@ export class GameScene extends Phaser.Scene {
     }
     const net = this.latestRemotes.find((e) => e.id === id)
     const v = this.remotes.get(id)
-    if (net && v) playDeathPuff(this, net.x, net.y, PLAYER_W, PLAYER_H, v.tint)
+    if (net && v && this.visible(net.x, net.y)) {
+      playDeathPuff(this, net.x, net.y, PLAYER_W, PLAYER_H, v.tint)
+    }
   }
 
   private floatText(x: number, y: number, text: string, color: string): void {
@@ -1007,7 +1055,15 @@ export class GameScene extends Phaser.Scene {
         attackCd: p.attackCd, skillCds: p.skillCds,
         castRemain: p.castRemain, castSlot: p.castSlot,
       })
-      this.menu.update({
+      // 菜单降到 MENU_HZ。它每次 update 都要整块 innerHTML 重排，而
+      // hp / exp / attackCd 每帧都在动，所以浅比较救不了「角色页开着」。
+      // 节流放在**调用点**而不是 Menu 内部：这样菜单关着时连 MenuView 都不构造
+      // （光那个 others 数组就是每帧一次 map）。
+      // HUD 保持 60Hz —— CD 圈要转，10Hz 的转圈看得出来是一格一格的。
+      if (this.menu.isOpen
+        && (time - this.lastMenuAt >= MENU_INTERVAL_MS || !this.menu.hasData)) {
+        this.lastMenuAt = time
+        this.menu.update({
         cls: p.cls, nickname: this.nickname, level: p.level,
         hp: p.hp, maxHp: p.maxHp,
         exp: this.lastSelf.exp, expNext: this.lastSelf.expNext,
@@ -1030,7 +1086,8 @@ export class GameScene extends Phaser.Scene {
           id: r.id, nickname: r.nickname, cls: r.cls, level: r.level, kills: r.kills,
         })),
         stats: this.lastSelf.stats,
-      })
+        })
+      }
     }
   }
 
