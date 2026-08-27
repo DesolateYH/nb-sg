@@ -5,6 +5,7 @@ import { addItem, countOf } from '../server/inventory'
 import { attackCdOf, attrsOf, maxHpOf, sumAttrs, ZERO_ATTRS } from '../shared/attrs'
 import { ITEMS } from '../shared/items'
 import { EQUIPS, EQUIP_PARTS, emptyEquipped, equipBonus, equipOf } from '../shared/equip'
+import { isCrafted } from '../shared/craft'
 import { STOCK } from '../shared/npc'
 import { INVENTORY_SLOTS, expToNext } from '../shared/constants'
 import { grantExp, resolvePlayerAction } from '../server/combatResolve'
@@ -64,16 +65,40 @@ describe('装备表', () => {
     expect(weapons.some((e) => (e.bonus.zhili ?? 0) > 0)).toBe(true)
   })
 
-  it('货郎每件都卖 —— 掉落表里没有装备，买不到就等于没有', () => {
-    for (const e of list) expect(STOCK[e.id]).toBeGreaterThan(0)
+  /**
+   * 装备有**两条来路**：货郎卖的、铁匠造的。
+   * 每一件必须恰好属于其中一条 —— 造物也能买的话打造这条路就没有理由走，
+   * 而两条都不通的装备等于不存在（掉落表里没有装备）。
+   */
+  it('每件装备恰好有一条来路：要么货郎卖，要么铁匠造', () => {
+    for (const e of list) {
+      const buyable = (STOCK[e.id] ?? 0) > 0
+      expect(buyable !== isCrafted(e.id), `${e.id}`).toBe(true)
+    }
   })
 
-  it('等级要求越高的越贵 —— 反过来的话高级货没人买', () => {
-    const w = list.filter((e) => e.part === 'weapon').sort((a, b) => a.level - b.level)
+  it('货郎卖的那几件里，等级要求越高的越贵 —— 反过来的话高级货没人买', () => {
+    const w = list
+      .filter((e) => e.part === 'weapon' && !isCrafted(e.id))
+      .sort((a, b) => a.level - b.level)
     for (let i = 1; i < w.length; i++) {
       if (w[i].level === w[i - 1].level) continue
       expect(STOCK[w[i].id]!).toBeGreaterThan(STOCK[w[i - 1].id]!)
     }
+  })
+
+  /**
+   * 造物必须**强过**商店最好的同部位那件，否则跑几带采材料这一趟没有理由。
+   * 判据取「同部位、同属性方向上加得最多的那件」。
+   */
+  it('造物比货郎那档强 —— 不然跑那一趟没有理由', () => {
+    const best = (part: string, attr: 'wuli' | 'zhili' | 'tizhi') => Math.max(
+      ...list.filter((e) => e.part === part && !isCrafted(e.id))
+        .map((e) => e.bonus[attr] ?? 0),
+    )
+    expect(EQUIPS.chitiezhongjian!.bonus.wuli!).toBeGreaterThan(best('weapon', 'wuli'))
+    expect(EQUIPS.canyufuzhang!.bonus.zhili!).toBeGreaterThan(best('weapon', 'zhili'))
+    expect(EQUIPS.xuanshihuxin!.bonus.tizhi!).toBeGreaterThan(best('armor', 'tizhi'))
   })
 })
 

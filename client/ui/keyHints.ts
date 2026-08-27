@@ -80,7 +80,7 @@ export function hintRows(touch = false): Hint[][] {
       { keys: keyLabel(KEY.stop), label: '停手' },
       { keys: keyLabel(KEY.useMedicine), label: '金创药' },
       { keys: keyLabel(KEY.pickup), label: '拾取（自己打的会自动进包）' },
-      { keys: keyLabel(KEY.shop), label: '和面前的东西打交道（货郎 / 悬赏牌 / 驿站碑 / 采集点）' },
+      { keys: keyLabel(KEY.shop), label: '和面前的东西打交道（货郎 / 铁匠 / 悬赏牌 / 驿站 / 采集点）' },
       { keys: keyLabel(KEY.menu), label: '菜单' },
       { keys: keyLabel(KEY.bag), label: '背包' },
       { keys: keyLabel(KEY.chat), label: '聊天' },

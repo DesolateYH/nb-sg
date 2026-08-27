@@ -2,9 +2,10 @@ import { attrsOf, attackCdOf, mainAttrOf, maxHpOf, type Attrs } from '../../shar
 import { CLASSES, attackRangeOf, type MoveDef } from '../../shared/classes'
 import { INVENTORY_SLOTS } from '../../shared/constants'
 import { ITEMS, itemName } from '../../shared/items'
-import { BUYBACK, MERCHANT, STOCK } from '../../shared/npc'
+import { BUYBACK, MERCHANT, SMITH, STOCK } from '../../shared/npc'
+import { RECIPES } from '../../shared/craft'
 import {
-  EQUIP_PARTS, PART_NAME, equipBonus, equipOf, type Equipped,
+  EQUIPS, EQUIP_PARTS, PART_NAME, equipBonus, equipOf, type Equipped,
 } from '../../shared/equip'
 import { sumAttrs } from '../../shared/attrs'
 import { BOUNTIES, bountyDone, bountyOf, type BountyState } from '../../shared/bounty'
@@ -23,7 +24,7 @@ import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
 
-export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'bounty' | 'travel' | 'party' | 'sys'
+export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'craft' | 'bounty' | 'travel' | 'party' | 'sys'
 
 /** 菜单要显示的一切。全部取自已有状态，**没有一个字段是为菜单新加进协议的** */
 export interface MenuView {
@@ -44,6 +45,8 @@ export interface MenuView {
   nearBoard: boolean
   /** 脚下这座驿站，没站在任何一座前是 null。同样只决定显示什么 */
   atStation: Waystation | null
+  /** 站在铁匠炉前了吗。和 nearMerchant 同一个用法 */
+  nearSmith: boolean
   /** 踏勘过的驿站 id。没踏勘过的那几行置灰 */
   visited: string[]
   /** 自己的 id。组队页要把「我」从名单里区分出来 */
@@ -68,7 +71,7 @@ export interface MenuView {
   nearMerchant: boolean
 }
 
-const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop', 'bounty', 'travel', 'party', 'sys']
+const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop', 'craft', 'bounty', 'travel', 'party', 'sys']
 
 /** 属性字段名 → 中文。装备加成那一行要用 */
 const ATTR_NAME: Record<string, string> = {
@@ -210,6 +213,11 @@ export class Menu {
         this.send({ t: 'travel', to: go.dataset.travel as never })
         return
       }
+      const forge = el.closest<HTMLButtonElement>('[data-craft]')
+      if (forge && !forge.disabled) {
+        this.send({ t: 'craft', out: forge.dataset.craft as never })
+        return
+      }
       const inv = el.closest<HTMLButtonElement>('[data-invite]')
       if (inv && !inv.disabled) {
         this.send({ t: 'partyInvite', id: inv.dataset.invite as string })
@@ -344,6 +352,7 @@ export class Menu {
         : this.tab === 'shop' ? this.renderShop(v)
           : this.tab === 'bounty' ? this.renderBounty(v)
             : this.tab === 'travel' ? this.renderTravel(v)
+              : this.tab === 'craft' ? this.renderCraft(v)
             : this.tab === 'party' ? this.renderParty(v)
               : this.tab === 'sys' ? this.renderSys()
                 : this.renderSkill(v)
@@ -430,6 +439,53 @@ export class Menu {
           + `打不死人，结束后双方回到开打时的血</span></div>`)
       + `<h3 style="margin-top:14px">房间里的人（按等级、同级按击杀排）</h3>${list}`
       + `<div class="note">队伍不进存档：成员是连接级的 id，断线重连后要重新组。</div>`
+  }
+
+  /**
+   * 打造页。三个方子一次列全，**缺什么就把缺的那一项标红**——
+   * 只写一句「材料不够」的话玩家得自己去背包一样一样数。
+   */
+  private renderCraft(v: MenuView): string {
+    const head = `<h3>打造</h3>`
+    const have = (id: string): number => v.inventory
+      .filter((s) => s.itemId === id)
+      .reduce((n, s) => n + s.count, 0)
+
+    const rows = RECIPES.map((r) => {
+      const def = EQUIPS[r.out]!
+      const lvOk = v.level >= r.level
+      const costs = r.costs.map((c) => {
+        const n = have(c.itemId)
+        const ok = n >= c.count
+        return `<span class="${ok ? '' : 'lack'}">${esc(itemName(c.itemId))}`
+          + ` ${n}/${c.count}</span>`
+      }).join('　')
+      const moneyOk = v.wuzhu >= r.wuzhu
+      const ok = lvOk && moneyOk && r.costs.every((c) => have(c.itemId) >= c.count)
+      const bonus = Object.entries(def.bonus)
+        .map(([k, n]) => `${ATTR_NAME[k] ?? k} +${n as number}`).join('　')
+      return `<div class="card">`
+        + `<div class="name${lvOk ? '' : ' locked'}">${esc(itemName(r.out))}`
+        + `<span class="lv">　${r.level} 级 · ${PART_NAME[def.part]}</span></div>`
+        + `<div class="row"><span class="k">加成</span><span class="v"></span>`
+        + `<span class="d">${bonus}</span></div>`
+        + `<div class="row"><span class="k">材料</span><span class="v"></span>`
+        + `<span class="d">${costs}</span></div>`
+        + `<div class="row"><span class="k">工钱</span>`
+        + `<span class="v">${r.wuzhu}</span>`
+        + `<span class="d${moneyOk ? '' : ' lack'}">你有 ${v.wuzhu}`
+        + `<button type="button" class="mini" data-craft="${r.out}"`
+        + `${ok && v.nearSmith ? '' : ' disabled'}>打造</button></span></div>`
+        + `</div>`
+    }).join('')
+
+    return head
+      + (v.nearSmith
+        ? `<p class="sub">${esc(SMITH.title)} · ${esc(SMITH.name)}</p>`
+        : `<div class="note">要走到中心村东南的铁匠炉前才能打造。</div>`)
+      + rows
+      + `<div class="note">造物货郎不卖也不收：材料从外面几带采回来、`
+      + `钱从打怪来，换一件买不到的东西。每个方子都要第四带的赤铁矿。</div>`
   }
 
   /**

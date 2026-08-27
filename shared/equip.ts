@@ -50,6 +50,26 @@ export const EQUIPS: Partial<Record<ItemId, EquipDef>> = {
   // 收益最陡的一条（每点敏捷 −0.05 秒），给多了会直接压过武器
   yupei: { id: 'yupei', part: 'accessory', level: 3, bonus: { minjie: 2 } },
   huyufu: { id: 'huyufu', part: 'accessory', level: 6, bonus: { minjie: 3, tizhi: 4 } },
+
+  // ── 打造出来的三件（见 shared/craft.ts）。**比货郎那档高一档，且只能造** ──
+  //
+  // 为什么要有比商店更好的一档：到 6 级那档穿满之后，五铢就只剩买药一个去处，
+  // 而采集来的材料除了卖给货郎什么都做不了。打造把两者接起来——
+  // 材料从外面几带采回来，钱从打怪来，换一件商店买不到的东西。
+  //
+  // 量级压在「一件 6 级装备的一倍半」：12 级的赤铁重剑 +14 武力对 精铁长刀 +9。
+  // 不给两倍：装备是第二条通道，不该盖过等级那条。
+  chitiezhongjian: {
+    id: 'chitiezhongjian', part: 'weapon', level: 12, bonus: { wuli: 14 },
+  },
+  canyufuzhang: {
+    id: 'canyufuzhang', part: 'weapon', level: 12, bonus: { zhili: 14 },
+  },
+  // 护心镜走「甲」这个部位，但**同时加一点敏捷** —— 三件造物里它最贵，
+  // 也该是唯一一件跨两条属性的
+  xuanshihuxin: {
+    id: 'xuanshihuxin', part: 'armor', level: 12, bonus: { tizhi: 20, minjie: 1 },
+  },
 }
 
 /** 认不出就是 null。itemId 可能来自存档或协议，都是外部输入 */

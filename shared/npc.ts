@@ -28,7 +28,7 @@ export interface NpcDef {
   /** 朝向，弧度。屏幕右为 0 */
   facing: number
   /** 画成什么。渲染层据此挑绘制函数，见 client/render/npc.ts */
-  kind: 'merchant' | 'board'
+  kind: 'merchant' | 'board' | 'smith'
   /** 走近时那句提示 */
   hint: string
 }
@@ -77,7 +77,31 @@ export const BOARD: NpcDef = {
   hint: '按 E 看悬赏',
 }
 
-export const NPCS: NpcDef[] = [MERCHANT, BOARD]
+/**
+ * 铁匠。摆在出生点**正南** 160 px —— 货郎在正北、悬赏牌在西偏北，
+ * 三个可交互的东西分在三个方向上，一出生朝哪边走都会先撞上一个。
+ *
+ * 选址踩过一次，和另外两位是同一个坑：第一版摆在 (+106, +106)，
+ * 那个坐标正落在**东南长屋的地基里**（x 2456..2596 / y 2490..2548），
+ * 炉子整个埋进了屋子，只剩一行名字浮在屋顶上。中心村的空地不多，
+ * 坐标只能一处一处试。
+ *
+ * 正南这条线是安全的：那是「出生点四条正方向通道」之一，生成器保证
+ * 300 px 内没有任何障碍。离出生点 160 px 又大于 NPC_RANGE(90)，
+ * 所以一复活不会自动开着打造页。
+ */
+export const SMITH: NpcDef = {
+  id: 'tiejiang',
+  name: '樊铁',
+  title: '铁匠',
+  x: CENTER_X,
+  y: CENTER_Y + 160,
+  facing: -Math.PI / 2,
+  kind: 'smith',
+  hint: '按 E 打造',
+}
+
+export const NPCS: NpcDef[] = [MERCHANT, BOARD, SMITH]
 
 /** 货郎卖给玩家的东西与单价。**只卖消耗品**——卖材料给玩家没有意义 */
 export const STOCK: Partial<Record<ItemId, number>> & {

@@ -59,6 +59,10 @@ export type ItemId =
   | 'lugen'              // 芦根（二带 溪谷）
   | 'canyu'              // 残玉（三带 古迹）
   | 'chitiekuang'        // 赤铁矿（四带 乱石岗）
+  // ── 打造出来的三件。只能造，货郎不卖，见 shared/craft.ts ──
+  | 'chitiezhongjian'    // 赤铁重剑
+  | 'canyufuzhang'       // 残玉浮杖
+  | 'xuanshihuxin'       // 玄石护心镜
   | 'mj_zhenyuanruti'    // 真元入体秘籍
   | 'mj_jiandangbahuang' // 剑荡八荒秘籍
   | 'mj_bawangfu'        // 霸王斧秘籍

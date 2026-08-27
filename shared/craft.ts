@@ -1,0 +1,97 @@
+import type { ItemId } from './types'
+
+/**
+ * 打造。
+ *
+ * 采集那一轮之后，四带各产一样材料，而材料**唯一的去处是卖给货郎** ——
+ * 那和掉落材料完全一样，等于采集只是「另一种刷钱」。同时，装备到 6 级那档
+ * 穿满之后，五铢也只剩买药一个去处。
+ *
+ * 打造把两头接起来：材料从外面几带采回来、钱从打怪来，换一件**货郎不卖**的
+ * 东西。三件造物比商店最好的那档高一档（+14 对 +9），门槛 12 级。
+ *
+ * 三条规矩：
+ *   1. 造物**只能造**，货郎不卖也不收 —— 能买到的话打造这条路就没有理由走
+ *   2. 配方吃的材料**跨带**：每一件都要外面几带的东西，所以「往外走」
+ *      同时是打造的前置
+ *   3. 五铢那一份压得比商店那档轻 —— 打造的主成本是**跑那一趟**，不是钱
+ */
+
+export interface CraftCost {
+  itemId: ItemId
+  count: number
+}
+
+export interface Recipe {
+  /** 造出来是什么。同时也是配方 id —— 一件东西只有一个方子 */
+  out: ItemId
+  /** 要几级才能造。与装备本身的穿戴门槛一致，省得「造得出穿不上」 */
+  level: number
+  /** 吃的材料 */
+  costs: CraftCost[]
+  /** 另收多少五铢 */
+  wuzhu: number
+}
+
+/**
+ * 站多近能打造。和 NPC_RANGE 一样 90 ——
+ * 玩家没有理由记住「货郎要走到这么近、铁匠要走到那么近」两个距离。
+ */
+export const CRAFT_RANGE = 90
+
+/**
+ * 三个方子。
+ *
+ * ⚠ 数值 demo 自创（装备表本来就没有官方出处，见 shared/equip.ts）。
+ * 量级：一件造物 ≈ 采满两带的材料 + 打二十来只怪的钱。
+ * 赤铁矿只在第四带出，所以三件都要它 —— 那一带是这条路的门槛。
+ */
+export const RECIPES: Recipe[] = [
+  {
+    out: 'chitiezhongjian',
+    level: 12,
+    costs: [
+      { itemId: 'chitiekuang', count: 6 },
+      { itemId: 'dongwupi', count: 3 },
+      { itemId: 'canyu', count: 2 },
+    ],
+    wuzhu: 260,
+  },
+  {
+    out: 'canyufuzhang',
+    level: 12,
+    costs: [
+      { itemId: 'canyu', count: 6 },
+      { itemId: 'lugen', count: 4 },
+      { itemId: 'chitiekuang', count: 2 },
+    ],
+    wuzhu: 260,
+  },
+  {
+    // 最贵的一件：它是三件里唯一跨两条属性的
+    out: 'xuanshihuxin',
+    level: 12,
+    costs: [
+      { itemId: 'chitiekuang', count: 8 },
+      { itemId: 'canyu', count: 4 },
+      { itemId: 'zhusun', count: 4 },
+    ],
+    wuzhu: 340,
+  },
+]
+
+const BY_OUT = new Map<string, Recipe>(RECIPES.map((r) => [r.out, r]))
+
+/** out 是不受信任的输入，先收窄再查表 */
+export function isRecipeId(v: unknown): v is ItemId {
+  return typeof v === 'string' && BY_OUT.has(v)
+}
+
+export function recipeOf(out: string): Recipe | null {
+  return BY_OUT.get(out) ?? null
+}
+
+/** 这件东西是不是打造出来的。装备表与商店表都靠它区分两条来路 */
+export function isCrafted(id: ItemId): boolean {
+  return BY_OUT.has(id)
+}
