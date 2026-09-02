@@ -4,13 +4,14 @@ import { handleEquip, handleUnequip } from '../server/net'
 import { addItem, countOf } from '../server/inventory'
 import { attackCdOf, attrsOf, maxHpOf, sumAttrs, ZERO_ATTRS } from '../shared/attrs'
 import { ITEMS } from '../shared/items'
-import { EQUIPS, EQUIP_PARTS, emptyEquipped, equipBonus, equipOf } from '../shared/equip'
+import { EQUIPS, EQUIP_PARTS, emptyEquipped, equipBonus, equipOf, isEquipPart } from '../shared/equip'
 import { isCrafted } from '../shared/craft'
 import { STOCK } from '../shared/npc'
 import { INVENTORY_SLOTS, expToNext } from '../shared/constants'
 import { grantExp, resolvePlayerAction } from '../server/combatResolve'
 import { spawnAllMobs } from '../server/spawner'
 import { attackCdFor } from '../shared/classes'
+import { parseClientMsg } from '../shared/protocol'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -271,5 +272,35 @@ describe('装备与派生属性', () => {
   it('equipOf 认得每一件，认不出的返回 null', () => {
     expect(equipOf('tiejian')?.part).toBe('weapon')
     expect(equipOf('jinchuangyao')).toBeNull()
+  })
+})
+
+describe('isEquipPart —— part 来自客户端，是不受信任的输入', () => {
+  it('三个部位名都认得', () => {
+    for (const part of EQUIP_PARTS) expect(isEquipPart(part)).toBe(true)
+  })
+
+  it('不是这三个之一一律拒，包括同名字符串攻击那一类', () => {
+    expect(isEquipPart('__proto__')).toBe(false)
+    expect(isEquipPart('toString')).toBe(false)
+    expect(isEquipPart('weaponx')).toBe(false)
+    expect(isEquipPart(42)).toBe(false)
+    expect(isEquipPart(null)).toBe(false)
+  })
+})
+
+describe('协议校验 —— unequip', () => {
+  const parse = (o: unknown) => parseClientMsg(JSON.stringify(o))
+
+  it('收正常的卸装备', () => {
+    expect(parse({ t: 'unequip', part: 'weapon' }))
+      .toEqual({ t: 'unequip', part: 'weapon' })
+  })
+
+  it('不认识的部位名一律拒，这条从加 unequip 起就没有测试覆盖', () => {
+    expect(parse({ t: 'unequip', part: '__proto__' })).toBeNull()
+    expect(parse({ t: 'unequip', part: 'helmet' })).toBeNull()
+    expect(parse({ t: 'unequip', part: 7 })).toBeNull()
+    expect(parse({ t: 'unequip' })).toBeNull()
   })
 })
