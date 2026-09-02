@@ -44,3 +44,4 @@
 | 29 | `server/inventory.ts`（countOf / addItem / consumeSlot / consumeItem）补直接单测 | 四条纯函数一直只被 craft / equip / shop / drops 的 handler 测试间接跑到——钉住的是「handler 用对了」，钉不住 consumeItem 跨多格时到底扣的是哪几格这类函数自身的边界 | `npm test` 89/1277（新增 14 条）；`tsc` 干净 |
 | 30 | `isEquipPart` 直接单测 + `unequip` 协议校验补测 | 全仓搜了一遍导出函数与测试文件的交叉引用，`unequip` 是唯一一个连协议层校验测试都没有的消息类型——`shopBuy`/`bountyTake`/`travel` 等不认识的枚举值都有 `__proto__` 类的拒绝测试，`unequip` 一条都没有 | `npm test` 89/1281（新增 4 条）；`tsc` 干净 |
 | 31 | `inBounds` 补越界坐标测试，钉住负坐标不会折算读到别的格子 | `cells` 是摊平的一维数组，cx 为负时 `cy*w+cx` 完全可能折回数组合法下标（比如 (-1,1) 落回 (1,0) 的下标）——inBounds 若漏判，walkable 会悄悄读到隔壁那格而不是判越界，寻路会在地图边缘认错可通行性；这条判断此前只被间接跑到，没人直接钉过负坐标 | `npm test` 89/1283（新增 2 条）；`tsc` 干净 |
+| 32 | `buildSelf`（房间状态→SelfNet 协议）补直接测试 | party / duel 的测试钉的都是 Room 内部状态本身，没有一处钉过「发给客户端的那份 JSON 对不对」；SelfNet.party 的说明写着「没组队时发空数组而不是 [自己]」，这条协议约定此前完全没有测试覆盖 | `npm test` 90/1290（新增 7 条）；`tsc` 干净 |
