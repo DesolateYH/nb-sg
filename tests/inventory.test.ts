@@ -1,0 +1,124 @@
+import { describe, it, expect } from 'vitest'
+import { newPlayer, Room } from '../server/room'
+import { addItem, consumeItem, consumeSlot, countOf } from '../server/inventory'
+import { INVENTORY_SLOTS } from '../shared/constants'
+
+/**
+ * 这几条纯函数一直只被各个 handler 的测试间接跑到（craft / equip / shop /
+ * drops），没有一处直接对着 PlayerState.inventory 断言过它们自己的行为。
+ * 间接测试钉住的是「handler 用对了」，钉不住「函数本身在边界上做对了」——
+ * 比如 consumeItem 跨多格时到底扣的是哪几格。
+ */
+function player() {
+  const room = new Room()
+  return newPlayer('p1', '甲', 'jianshi', room.map)
+}
+
+describe('countOf', () => {
+  it('同一样东西分散在多个格子里，加总', () => {
+    const p = player()
+    p.inventory = [{ itemId: 'zhusun', count: 3 }, { itemId: 'zhusun', count: 2 }]
+    expect(countOf(p, 'zhusun')).toBe(5)
+  })
+
+  it('背包里没有就是 0', () => {
+    const p = player()
+    expect(countOf(p, 'zhusun')).toBe(0)
+  })
+})
+
+describe('addItem', () => {
+  it('五铢直接进钱袋，不占格子', () => {
+    const p = player()
+    expect(addItem(p, 'wuzhu', 50)).toBe(true)
+    expect(p.wuzhu).toBe(50)
+    expect(p.inventory).toHaveLength(0)
+  })
+
+  it('可堆叠的东西已有一格时往上加，不新开格子', () => {
+    const p = player()
+    p.inventory = [{ itemId: 'zhusun', count: 3 }]
+    expect(addItem(p, 'zhusun', 2)).toBe(true)
+    expect(p.inventory).toEqual([{ itemId: 'zhusun', count: 5 }])
+  })
+
+  it('不可堆叠的东西即使同名也各占一格', () => {
+    const p = player()
+    expect(addItem(p, 'tiejian', 1)).toBe(true)
+    expect(addItem(p, 'tiejian', 1)).toBe(true)
+    expect(p.inventory).toEqual([{ itemId: 'tiejian', count: 1 }, { itemId: 'tiejian', count: 1 }])
+  })
+
+  it('格子满了塞不进新种类，返回 false 且背包不变', () => {
+    const p = player()
+    for (let i = 0; i < INVENTORY_SLOTS; i++) addItem(p, 'tiejian', 1)
+    const before = p.inventory.length
+    expect(addItem(p, 'taomuzhang', 1)).toBe(false)
+    expect(p.inventory).toHaveLength(before)
+  })
+
+  it('格子满了但加的是已有的可堆叠种类，仍然加得进去', () => {
+    const p = player()
+    p.inventory = [{ itemId: 'zhusun', count: 1 }]
+    for (let i = 1; i < INVENTORY_SLOTS; i++) addItem(p, 'tiejian', 1)
+    expect(p.inventory).toHaveLength(INVENTORY_SLOTS)
+    expect(addItem(p, 'zhusun', 4)).toBe(true)
+    expect(countOf(p, 'zhusun')).toBe(5)
+  })
+})
+
+describe('consumeSlot', () => {
+  it('够扣就扣，格子没空就留着', () => {
+    const p = player()
+    p.inventory = [{ itemId: 'zhusun', count: 5 }]
+    expect(consumeSlot(p, 0, 2)).toBe(true)
+    expect(p.inventory).toEqual([{ itemId: 'zhusun', count: 3 }])
+  })
+
+  it('扣到 0 就把格子整个移除', () => {
+    const p = player()
+    p.inventory = [{ itemId: 'zhusun', count: 2 }]
+    expect(consumeSlot(p, 0, 2)).toBe(true)
+    expect(p.inventory).toHaveLength(0)
+  })
+
+  it('数量不够就整笔不扣，返回 false', () => {
+    const p = player()
+    p.inventory = [{ itemId: 'zhusun', count: 1 }]
+    expect(consumeSlot(p, 0, 2)).toBe(false)
+    expect(p.inventory).toEqual([{ itemId: 'zhusun', count: 1 }])
+  })
+
+  it('格子本来就是空的，返回 false', () => {
+    const p = player()
+    expect(consumeSlot(p, 0, 1)).toBe(false)
+  })
+})
+
+describe('consumeItem —— 按 itemId 跨格扣', () => {
+  it('不够就一个都不扣 —— 造物不可堆叠，扣到一半材料会凭空少一截', () => {
+    const p = player()
+    p.inventory = [{ itemId: 'zhusun', count: 2 }]
+    expect(consumeItem(p, 'zhusun', 5)).toBe(false)
+    expect(p.inventory).toEqual([{ itemId: 'zhusun', count: 2 }])
+  })
+
+  it('够了就跨多个格子扣，扣完的格子被移除', () => {
+    const p = player()
+    p.inventory = [
+      { itemId: 'zhusun', count: 2 },
+      { itemId: 'lugen', count: 9 },
+      { itemId: 'zhusun', count: 3 },
+    ]
+    expect(consumeItem(p, 'zhusun', 4)).toBe(true)
+    expect(countOf(p, 'zhusun')).toBe(1)
+    expect(countOf(p, 'lugen')).toBe(9)
+  })
+
+  it('刚好扣光的格子会消失，其他格子不受影响', () => {
+    const p = player()
+    p.inventory = [{ itemId: 'lugen', count: 1 }, { itemId: 'zhusun', count: 3 }]
+    expect(consumeItem(p, 'zhusun', 3)).toBe(true)
+    expect(p.inventory).toEqual([{ itemId: 'lugen', count: 1 }])
+  })
+})
