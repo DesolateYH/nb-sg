@@ -40,3 +40,4 @@
 | 25 | join 时同一个 token 已有活连接就拒绝新连接（`ALREADY_JOINED`），不再悄悄建第二个玩家 | 两个标签页拿同一份存档登录，原来会各自建一个独立玩家、各自计时存档；断线时后存的覆盖先存的，静默丢掉先断那一边的进度，且两边同时在线等于凭一份存档打出双份经验/掉落 | `npm test` 87/1255（新增 1 条；FakeWebSocket 抽成 `tests/net.testkit.ts` 供两个 net 测试文件共用）；`tsc` 干净 |
 | 26 | `drawProjectile` 的 switch 补 `never` 穷尽检查（灵鸣从隐式 default 改显式 case） | 六个显式 case 之外原来靠 default 兜底，往 ProjKind 添第 8 种弹丸而忘了配画法会静默复用灵鸣的音环——和 round 5 给 AttackSpec 加的那道闸是同一类漏洞，弹丸这条 switch 一直没补 | `npm test` 87/1255（行为不变，未新增用例）；`tsc` 干净 |
 | 27 | `strengthAt`（脚印深浅按地带软硬走）导出并钉住四个环的顺序与取值范围 | 这条纯函数从加脚印那一轮起就没有测试；四个环的深浅关系（竹林 > 溪谷 > 古迹 > 乱石岗）只靠代码读得出来，没有任何东西会在改错顺序时报错 | `npm test` 88/1258（新增 3 条，采样点先钉住落在预期环里再钉顺序与范围）；`tsc` 干净 |
+| 28 | `shared/bounty.ts` 五个纯函数（bountyDone / bountyTargetName / bountyCountsMob / bountyCountsItem / bountyUnit）补直接单测 | 悬赏表本身测得很细，但这五条纯函数只被 handler 间接跑到——从没被直接断言过返回值，交叉调用（拿采集类的 def 去查打怪类的字段）这种边界也没人钉过 | `npm test` 88/1263（新增 5 条）；`tsc` 干净 |

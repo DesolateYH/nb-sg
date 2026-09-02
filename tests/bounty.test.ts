@@ -5,9 +5,13 @@ import { spawnAllMobs } from '../server/spawner'
 import { killMob } from '../server/combatResolve'
 import { GATHER_NODES } from '../shared/gather'
 import type { BountyDef } from '../shared/bounty'
-import { BOUNTIES, bountyOf, isBountyId } from '../shared/bounty'
+import {
+  BOUNTIES, bountyCountsItem, bountyCountsMob, bountyDone, bountyOf, bountyTargetName,
+  bountyUnit, isBountyId,
+} from '../shared/bounty'
 import { BOARD, NPC_RANGE, nearNpc } from '../shared/npc'
 import { MOBS } from '../shared/mobs'
+import { ITEMS } from '../shared/items'
 import { BAJUN_EAST, blocked } from '../shared/map'
 import { PLAYER_R } from '../shared/constants'
 import { parseClientMsg } from '../shared/protocol'
@@ -123,6 +127,39 @@ describe('悬赏表', () => {
     expect(isBountyId('zhuyeqing')).toBe(true)
     expect(isBountyId('__proto__')).toBe(false)
     expect(isBountyId(42)).toBe(false)
+  })
+})
+
+describe('悬赏纯函数', () => {
+  const mobDef = bountyOf('zhuyeqing')! as Extract<BountyDef, { kind: 'mob' }>
+  const itemDef = bountyOf('zhusun')! as Extract<BountyDef, { kind: 'item' }>
+
+  it('bountyDone —— 打够 need 才算完成，差一个都不算', () => {
+    expect(bountyDone({ id: 'zhuyeqing', killed: mobDef.need })).toBe(true)
+    expect(bountyDone({ id: 'zhuyeqing', killed: mobDef.need - 1 })).toBe(false)
+    expect(bountyDone({ id: 'zhuyeqing', killed: mobDef.need + 1 })).toBe(true)
+  })
+
+  it('bountyTargetName —— 打怪类取怪名，采集类取物品名', () => {
+    expect(bountyTargetName(mobDef)).toBe(MOBS[mobDef.mob].name)
+    expect(bountyTargetName(itemDef)).toBe(ITEMS[itemDef.item].name)
+  })
+
+  it('bountyCountsMob —— 只认同一种怪，采集类悬赏永远不算', () => {
+    expect(bountyCountsMob(mobDef, mobDef.mob)).toBe(true)
+    expect(bountyCountsMob(mobDef, 'xiaomihou')).toBe(false)
+    expect(bountyCountsMob(itemDef, mobDef.mob)).toBe(false)
+  })
+
+  it('bountyCountsItem —— 只认同一样东西，打怪类悬赏永远不算', () => {
+    expect(bountyCountsItem(itemDef, itemDef.item)).toBe(true)
+    expect(bountyCountsItem(itemDef, 'lugen')).toBe(false)
+    expect(bountyCountsItem(mobDef, itemDef.item)).toBe(false)
+  })
+
+  it('bountyUnit —— 打怪用「只」，采集用「份」', () => {
+    expect(bountyUnit(mobDef)).toBe('只')
+    expect(bountyUnit(itemDef)).toBe('份')
   })
 })
 
