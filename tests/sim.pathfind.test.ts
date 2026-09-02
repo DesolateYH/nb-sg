@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  aStar, lineOfSight, nearestWalkable, walkable, type Grid,
+  aStar, inBounds, lineOfSight, nearestWalkable, walkable, type Grid,
 } from '../shared/pathfind'
 
 /** 用 ASCII 画网格：'#' 是障碍，其余可通行。行等长 */
@@ -49,6 +49,31 @@ describe('aStar 确定性', () => {
     }
     // 别让 continue 把整条测试掏空
     expect(compared).toBeGreaterThan(100)
+  })
+})
+
+describe('inBounds / walkable —— 越界坐标', () => {
+  /**
+   * cells 是摊平的一维数组（cy * w + cx）。cx 为负时，`cy * w + cx` 完全
+   * 可能落回数组的合法下标范围（比如 cx=-1, cy=1 算出 w-1，恰好是上一行
+   * 最后一格的下标）——如果 inBounds 漏判，walkable 会悄悄读到「隔壁那格」
+   * 而不是报错或返回 false，寻路会在地图边缘认错可通行性。
+   */
+  it('负坐标与超出 w/h 一律判越界，且不会折返读到别的格子', () => {
+    const g = mkGrid(['..', '.#'])
+    expect(inBounds(g, -1, 0)).toBe(false)
+    expect(inBounds(g, 0, -1)).toBe(false)
+    expect(inBounds(g, g.w, 0)).toBe(false)
+    expect(inBounds(g, 0, g.h)).toBe(false)
+    // (-1, 1) 折算的下标是 1*2-1=1，那正是 (1,0) 的下标、是可通行的一格；
+    // 越界判断必须在读数组之前短路，不能读出这一格的 true
+    expect(walkable(g, -1, 1)).toBe(false)
+  })
+
+  it('网格四角与最后一行/列的合法坐标判在界内', () => {
+    const g = mkGrid(['..', '.#'])
+    expect(inBounds(g, 0, 0)).toBe(true)
+    expect(inBounds(g, g.w - 1, g.h - 1)).toBe(true)
   })
 })
 
