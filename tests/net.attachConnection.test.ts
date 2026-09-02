@@ -1,43 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { Room } from '../server/room'
 import { attachConnection } from '../server/net'
-
-/**
- * 最小的 ws.WebSocket 替身：只实现 attachConnection 用到的那四个面
- * （on / send / close / readyState+OPEN），不连真网络。
- */
-class FakeWebSocket {
-  readonly OPEN = 1
-  readyState = 1
-  closed = false
-  private listeners: Record<string, Array<(...args: unknown[]) => void>> = {}
-  private sent: string[] = []
-
-  on(event: string, cb: (...args: unknown[]) => void): void {
-    ;(this.listeners[event] ??= []).push(cb)
-  }
-
-  send(json: string): void {
-    this.sent.push(json)
-  }
-
-  close(): void {
-    this.closed = true
-    this.readyState = 3
-  }
-
-  emit(event: string, ...args: unknown[]): void {
-    for (const cb of this.listeners[event] ?? []) cb(...args)
-  }
-
-  lastSent(): unknown {
-    return JSON.parse(this.sent[this.sent.length - 1])
-  }
-}
-
-function join(ws: FakeWebSocket): void {
-  ws.emit('message', JSON.stringify({ t: 'join', nickname: '甲', cls: 'jianshi' }))
-}
+import { FakeWebSocket, join, sendMsg } from './net.testkit'
 
 describe('attachConnection 对处理器内部抛出的异常', () => {
   it('不会穿透到 message 监听器之外——一条消息触发的 bug 不该拖垮整个进程', () => {
@@ -54,7 +18,7 @@ describe('attachConnection 对处理器内部抛出的异常', () => {
     }
 
     expect(() => {
-      ws.emit('message', JSON.stringify({ t: 'chat', text: '你好' }))
+      sendMsg(ws, { t: 'chat', text: '你好' })
     }).not.toThrow()
   })
 
@@ -68,7 +32,7 @@ describe('attachConnection 对处理器内部抛出的异常', () => {
     room.broadcast = () => {
       throw new Error('模拟处理器内部异常')
     }
-    ws.emit('message', JSON.stringify({ t: 'chat', text: '你好' }))
+    sendMsg(ws, { t: 'chat', text: '你好' })
 
     expect(ws.closed).toBe(true)
   })

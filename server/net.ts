@@ -674,6 +674,12 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         reject('ROOM_FULL', '房间已满，最多 20 人')
         return
       }
+      // 同一个 token 不能同时有两条活连接：两个标签页用同一份存档登录会
+      // 各自建一个新玩家，断线时各自存一份档，后存的覆盖先存的，静默丢进度
+      if (msg.token && [...room.clients.values()].some((c) => c.token === msg.token)) {
+        reject('ALREADY_JOINED', '这个角色已经在别处登录了')
+        return
+      }
       const token = msg.token ?? randomUUID()
       const saved = msg.token && room.store ? room.store.load(msg.token) : null
 
