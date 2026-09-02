@@ -1242,8 +1242,8 @@ export function drawProjectile(
       }
       break
     }
-    default: {
-      // 灵鸣（lingming）：核心 + 两道往后散的音环，读作「铃声在传」
+    case 'lingming': {
+      // 灵鸣：核心 + 两道往后散的音环，读作「铃声在传」
       g.fillStyle(c, 0.95)
       g.fillCircle(0, 0, 5)
       g.fillStyle(0xffffff, 0.8)
@@ -1255,6 +1255,13 @@ export function drawProjectile(
         g.strokePath()
       }
       break
+    }
+    default: {
+      // 穷尽检查。原来 lingming 落在这个 default 里，是六个显式 case 之外
+      // 唯一的兜底——往 ProjKind 添第 8 种弹丸而忘了配画法，会静默复用
+      // lingming 的音环，而不是在 tsc 那一步就红
+      const never: never = kind
+      void never
     }
   }
 }
