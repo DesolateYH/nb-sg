@@ -650,7 +650,19 @@ export function attachConnection(room: Room, ws: WebSocket): void {
   }
 
   ws.on('message', (data) => {
-    const msg = parseClientMsg(data.toString())
+    try {
+      handleMessage(data)
+    } catch (err) {
+      // 任何一个 handle* 里的意外异常都不能穿透到这里往上抛——ws 库会把它
+      // 同步冒泡到 emit('message') 的调用方，而那边没人接，会直接崩掉整个
+      // Node 进程、踢光所有在线玩家。一条消息坏了只该断这一条连接。
+      console.error('[net] 处理消息时抛出异常，已断开该连接：', err)
+      reject('INTERNAL_ERROR', '服务器内部错误')
+    }
+  })
+
+  function handleMessage(data: unknown): void {
+    const msg = parseClientMsg(String(data))
     if (!msg) {
       reject('BAD_MESSAGE', '消息格式非法')
       return
@@ -809,7 +821,7 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         handleDuelLeave(room, playerId)
         break
     }
-  })
+  }
 
   ws.on('close', () => {
     if (playerId) room.removePlayer(playerId)
