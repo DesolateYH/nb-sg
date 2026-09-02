@@ -3,6 +3,7 @@ import {
   WEATHER_IDS, WEATHER_SPELL_S, weatherAt, weatherName,
 } from '../shared/weather'
 import { TICK_RATE } from '../shared/constants'
+import { trackFadeMul } from '../client/render/weather'
 
 const tickOf = (sec: number) => Math.round(sec * TICK_RATE)
 
@@ -96,5 +97,24 @@ describe('weatherName', () => {
     const names = WEATHER_IDS.map(weatherName)
     expect(names.every((n) => n.length > 0)).toBe(true)
     expect(new Set(names).size).toBe(WEATHER_IDS.length)
+  })
+})
+
+describe('trackFadeMul —— 脚印的褪色倍率', () => {
+  it('晴天与雾天不影响脚印，倍率恒为 1', () => {
+    expect(trackFadeMul({ id: 'clear', strength: 1 })).toBe(1)
+    expect(trackFadeMul({ id: 'fog', strength: 1 })).toBe(1)
+  })
+
+  it('雨天冲得最快，扬尘其次，且都随强度线性变陡', () => {
+    expect(trackFadeMul({ id: 'rain', strength: 0 })).toBe(1)
+    expect(trackFadeMul({ id: 'rain', strength: 1 })).toBeCloseTo(2.6, 5)
+    expect(trackFadeMul({ id: 'dust', strength: 0 })).toBe(1)
+    expect(trackFadeMul({ id: 'dust', strength: 1 })).toBeCloseTo(2.1, 5)
+  })
+
+  it('同样的强度下雨比扬尘冲得更快', () => {
+    expect(trackFadeMul({ id: 'rain', strength: 0.6 }))
+      .toBeGreaterThan(trackFadeMul({ id: 'dust', strength: 0.6 }))
   })
 })
