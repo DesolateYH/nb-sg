@@ -40,7 +40,7 @@ const LIFE_MS = 3600
 const CAP = 160
 
 /** 各环的地面软硬。石板与湿泥留不下清楚的脚印 */
-function strengthAt(x: number, y: number): number {
+export function strengthAt(x: number, y: number): number {
   switch (ringAt(x, y)) {
     case 'bamboo': return 1        // 草地下面是土，最清楚
     case 'creek': return 0.85      // 砂地，边缘会塌，稍浅
