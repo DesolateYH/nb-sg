@@ -41,3 +41,4 @@
 | 26 | `drawProjectile` 的 switch 补 `never` 穷尽检查（灵鸣从隐式 default 改显式 case） | 六个显式 case 之外原来靠 default 兜底，往 ProjKind 添第 8 种弹丸而忘了配画法会静默复用灵鸣的音环——和 round 5 给 AttackSpec 加的那道闸是同一类漏洞，弹丸这条 switch 一直没补 | `npm test` 87/1255（行为不变，未新增用例）；`tsc` 干净 |
 | 27 | `strengthAt`（脚印深浅按地带软硬走）导出并钉住四个环的顺序与取值范围 | 这条纯函数从加脚印那一轮起就没有测试；四个环的深浅关系（竹林 > 溪谷 > 古迹 > 乱石岗）只靠代码读得出来，没有任何东西会在改错顺序时报错 | `npm test` 88/1258（新增 3 条，采样点先钉住落在预期环里再钉顺序与范围）；`tsc` 干净 |
 | 28 | `shared/bounty.ts` 五个纯函数（bountyDone / bountyTargetName / bountyCountsMob / bountyCountsItem / bountyUnit）补直接单测 | 悬赏表本身测得很细，但这五条纯函数只被 handler 间接跑到——从没被直接断言过返回值，交叉调用（拿采集类的 def 去查打怪类的字段）这种边界也没人钉过 | `npm test` 88/1263（新增 5 条）；`tsc` 干净 |
+| 29 | `server/inventory.ts`（countOf / addItem / consumeSlot / consumeItem）补直接单测 | 四条纯函数一直只被 craft / equip / shop / drops 的 handler 测试间接跑到——钉住的是「handler 用对了」，钉不住 consumeItem 跨多格时到底扣的是哪几格这类函数自身的边界 | `npm test` 89/1277（新增 14 条）；`tsc` 干净 |
