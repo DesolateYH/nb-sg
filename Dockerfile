@@ -43,5 +43,13 @@ RUN mkdir -p /data
 VOLUME ["/data"]
 EXPOSE 3000
 
-# 服务端直接用 tsx 跑 TypeScript，所以 tsx 是生产依赖而非 devDependency
-CMD ["npx", "tsx", "server/index.ts"]
+# 服务端直接用 tsx 跑 TypeScript，所以 tsx 是生产依赖而非 devDependency。
+#
+# **必须让 node 自己当 PID 1，不能写成 `npx tsx server/index.ts`。**
+# 那样 PID 1 是 npx，它再起 `sh -c 'tsx' server/index.ts`，node 成了孙子进程；
+# `docker stop` 的 SIGTERM 只发给 PID 1，npx 不把它往下传，于是 server/index.ts
+# 里注册的停机流程（结束切磋 → 收存档 → 截止时间内重试落盘）一次都不会跑。
+# 线上实测过这个坑：容器退出码 1、日志里只有 `npm error signal SIGTERM`，
+# 没有「收到 SIGTERM，开始停机」那两行 —— 最近一个落盘周期内的进度全靠运气。
+# 写成 `node --import tsx` 之后 PID 1 就是我们自己的进程，退出码 0、日志齐全。
+CMD ["node", "--import", "tsx", "server/index.ts"]
