@@ -33,9 +33,19 @@ const check = (label, pass, detail) => {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** 起一个真正的服务端进程，等它自己报「已开服」才返回 */
+/**
+ * 起一个真正的服务端进程，等它自己报「已开服」才返回。
+ *
+ * **命令必须和 Dockerfile 的 CMD 逐字一致。** 这里原来写的是
+ * `npx tsx server/index.ts`，而那条路让 node 成了 npx 的孙子进程：
+ * SIGTERM 发给 npx，它不往下传，停机流程一次都不跑。本地这个脚本当时却是
+ * 通过的（信号发给了整组），于是线上容器退出码 1、日志里只有
+ * `npm error signal SIGTERM`，而这个脚本还在报「全部通过」——
+ * 一个只在生产才会发作的坑，正好被验收脚本的这点差异盖住了。
+ * 两边写成同一条命令，这个脚本才真的在验线上那条路。
+ */
 function startChild({ dbPath = DB, port = PORT, deadlineMs } = {}) {
-  const child = spawn('npx', ['tsx', 'server/index.ts'], {
+  const child = spawn('node', ['--import', 'tsx', 'server/index.ts'], {
     cwd: ROOT,
     env: {
       ...process.env,
