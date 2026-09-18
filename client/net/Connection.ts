@@ -1,11 +1,43 @@
 import { RECONNECT_DELAYS_MS } from '../../shared/constants'
+import {
+  CLOSE_SERVER_CLOSING, PROTOCOL_VERSION, errorRetry,
+} from '../../shared/protocol'
 import type { ClassId } from '../../shared/types'
 import type { ClientMsg, ServerMsg } from '../../shared/protocol'
+import { IDLE_CHECK_MS, idleCheck } from './idleWatch'
 
 export interface JoinArgs {
   nickname: string
   cls: ClassId
   token?: string
+}
+
+/**
+ * 连接走到哪一步了。**「WebSocket 通了」和「角色恢复好了」是两件事**，
+ * 这个类型存在的全部理由就是把它们分开：原来的实现一打开 socket 就把重试
+ * 次数清零，于是「每次都握手成功、每次都入场失败」这种循环永远停不下来 ——
+ * 次数在每一轮开头都被清回 0。
+ *
+ * 六个取值与方案第 4 节第 2 轮那张状态表一一对应：
+ * - `dial`：连接中（socket 还没 open）
+ * - `welcome`：已发 `join`，等 `welcome`
+ * - `first`：已入场，等当前角色的第一个快照（首帧）
+ * - `online`：在线
+ * - `retry`：重试等待（退避计时中）
+ * - `stopped`：终止（次数耗尽、不可重试的错误、或主动退出）
+ */
+export type ConnPhase = 'dial' | 'welcome' | 'first' | 'online' | 'retry' | 'stopped'
+
+export interface ConnState {
+  phase: ConnPhase
+  /** 已经用掉的重试次数。**只有收到首帧才清零** */
+  attempt: number
+  /** 退避序列的长度，也就是最多重试几次 */
+  maxAttempt: number
+  /** 终止在哪个错误码上；不是因为服务端报错而停的就是 null */
+  code: string | null
+  /** 给玩家看的一句话（服务端的 `error.message` 或关闭原因），没有就是 null */
+  message: string | null
 }
 
 export interface ConnHandlers {
@@ -14,8 +46,37 @@ export interface ConnHandlers {
   onChat(msg: Extract<ServerMsg, { t: 'chat' }>): void
   onEvents(msg: Extract<ServerMsg, { t: 'events' }>): void
   onError(msg: Extract<ServerMsg, { t: 'error' }>): void
-  onReconnecting(attempt: number): void
-  onGiveUp(): void
+  /** 状态变了。遮罩、提示、能不能操作全部从这一条派生，不另存一份 */
+  onState(state: ConnState): void
+}
+
+/**
+ * Connection 用到的 WebSocket 的那一小块面。**收窄成接口是为了能注入假时钟
+ * 和假 socket 做单测** —— 状态机里全是「几秒之后、第几次、旧的那条」，
+ * 拿真 WebSocket 和真定时器测的话，一条用例要跑几十秒还不稳定。
+ */
+export interface SocketLike {
+  readonly readyState: number
+  send(data: string): void
+  close(code?: number, reason?: string): void
+  addEventListener(type: string, cb: (ev: unknown) => void): void
+}
+
+/** `WebSocket.OPEN`。写成常量省得为一个数把 DOM 全局拖进单测 */
+const SOCKET_OPEN = 1
+
+export interface ConnDeps {
+  now(): number
+  setTimer(fn: () => void, ms: number): number
+  clearTimer(id: number): void
+  open(url: string): SocketLike
+}
+
+const BROWSER_DEPS: ConnDeps = {
+  now: () => Date.now(),
+  setTimer: (fn, ms) => window.setTimeout(fn, ms),
+  clearTimer: (id) => window.clearTimeout(id),
+  open: (url) => new WebSocket(url),
 }
 
 export function serverUrl(): string {
@@ -27,78 +88,308 @@ export function serverUrl(): string {
   return `${proto}://${location.host}${import.meta.env.BASE_URL}`
 }
 
+/** 重连时的凭据：优先用本机存着的那份，没有就用入场时带进来的 */
+function credential(join: JoinArgs): string | undefined {
+  const ls = (globalThis as { localStorage?: Storage }).localStorage
+  return ls?.getItem('sg_token') ?? join.token
+}
+
 export class Connection {
-  private ws: WebSocket | null = null
+  /**
+   * 当前这条 socket。**是 public 的**：scripts/guide-check.mjs 直接
+   * `conn.ws.close()` 造断线，那是浏览器里唯一能在不动服务端的前提下
+   * 制造一次真实断线的办法。
+   */
+  ws: SocketLike | null = null
+
   private join: JoinArgs | null = null
+  private phase: ConnPhase = 'stopped'
   private attempt = 0
-  private closedByUs = false
+  private code: string | null = null
+  private message: string | null = null
+  /**
+   * 本地代次。**每建一条连接、每拆一条连接都 +1**，所有回调都捕获自己那一代
+   * 并在开头比一次。
+   *
+   * 反过来写（回调里直接用 `this`）会坏在这里：一条已经被我们拆掉的旧 socket，
+   * 它的 `close` 事件是**异步**来的，可能落在新连接已经建好、甚至已经在线之后。
+   * 那条闭包里的 `this.ws = null` + `scheduleRetry()` 会把刚刚活过来的新连接
+   * 当场拆掉，然后再排一次重连 —— 表现是「网一抖就再也连不上，重试次数还一直涨」。
+   * 迟到的消息和迟到的定时器是同一个问题。
+   */
+  private gen = 0
   private retryTimer: number | null = null
+  private idleTimer: number | null = null
+  /** 上一条服务器消息（或建连那一刻）的时刻 */
+  private lastMsgAt = 0
+  /** 下一次失活检查预定在什么时候。用来算「这一轮自己迟到了多少」 */
+  private idleDue = 0
+  /** welcome 给的角色 id。首帧判定要看快照里有没有它 */
+  private selfId = ''
+  /**
+   * 观测到的两条服务器消息之间的最大间隔（ms）。
+   * 不参与任何判断，只给 scripts/reconnect-check.mjs 在**真浏览器里**复核
+   * MSG_IDLE_MS 的取值 —— 期限是按本机回环量的，得有办法看看真页面上是多少。
+   */
+  maxGapMs = 0
 
-  constructor(private url: string, private handlers: ConnHandlers) {}
+  constructor(
+    private url: string,
+    private handlers: ConnHandlers,
+    private deps: ConnDeps = BROWSER_DEPS,
+  ) {}
 
+  /** 在线才算数：菜单、技能、拾取全部按它决定要不要理 */
+  get online(): boolean {
+    return this.phase === 'online'
+  }
+
+  get state(): ConnState {
+    return {
+      phase: this.phase,
+      attempt: this.attempt,
+      maxAttempt: RECONNECT_DELAYS_MS.length,
+      code: this.code,
+      message: this.message,
+    }
+  }
+
+  /** 第一次入场。手动重试走 retry()，两者的区别只有「次数要不要清零」 */
   open(join: JoinArgs): void {
     this.join = join
-    this.closedByUs = false
+    this.attempt = 0
     this.dial()
   }
 
-  private dial(): void {
-    const ws = new WebSocket(this.url)
-    this.ws = ws
-
-    ws.addEventListener('open', () => {
-      this.attempt = 0
-      const j = this.join
-      if (!j) return
-      // 重连时带上 token，服务端据此恢复同一角色
-      const token = localStorage.getItem('sg_token') ?? j.token
-      this.send({ t: 'join', nickname: j.nickname, cls: j.cls, ...(token ? { token } : {}) })
-    })
-
-    ws.addEventListener('message', (e) => {
-      let msg: ServerMsg
-      try {
-        msg = JSON.parse(String(e.data)) as ServerMsg
-      } catch {
-        return
-      }
-      switch (msg.t) {
-        case 'welcome': this.handlers.onWelcome(msg); break
-        case 'snapshot': this.handlers.onSnapshot(msg); break
-        case 'chat': this.handlers.onChat(msg); break
-        case 'events': this.handlers.onEvents(msg); break
-        case 'error': this.handlers.onError(msg); break
-      }
-    })
-
-    ws.addEventListener('close', () => {
-      this.ws = null
-      if (this.closedByUs) return
-      this.scheduleRetry()
-    })
+  /**
+   * 玩家点了「重试」。**只有手动操作才开启新一轮连接** —— 终止之后自动重试
+   * 一次都不再发生（方案第 4 节第 2 轮那张表的最后一行）。
+   * 次数清零：这是玩家重新起的一轮，不该只剩上一轮的残量。
+   */
+  retry(): void {
+    if (this.phase !== 'stopped' || this.join === null) return
+    this.attempt = 0
+    this.code = null
+    this.message = null
+    this.dial()
   }
 
-  private scheduleRetry(): void {
+  /**
+   * 只发得出在线时的消息。**这道闸是「不重放断线期间的操作」的第一层**：
+   * socket 打开到收到首帧之间有一段时间是通的，这期间放任菜单把买卖发出去，
+   * 服务端会回一句 `NOT_JOINED` —— 而那是个不可重试的码，客户端会当场停掉
+   * 自动重连。一次手滑点在重连的空档上，代价是整局都连不回去。
+   */
+  send(msg: ClientMsg): void {
+    if (this.phase !== 'online') return
+    this.sendRaw(msg)
+  }
+
+  /**
+   * 主动退出。**可以重复调用**，清掉的是全部定时器而不只是重试那一个 ——
+   * 漏掉失活检查那个的话，场景已经拆了它还在跑，回调里摸的是死对象。
+   */
+  close(): void {
+    this.phase = 'stopped'
+    this.clearRetry()
+    this.teardown()
+    // 不发 onState：这条路径上界面正在拆（场景 SHUTDOWN），
+    // 这时候再画一层遮罩只会闪一下
+  }
+
+  // ---------- 状态迁移 ----------
+
+  private dial(): void {
+    this.gen++
+    const gen = this.gen
+    this.selfId = ''
+    this.setPhase('dial')
+    this.lastMsgAt = this.deps.now()
+    const ws = this.deps.open(this.url)
+    this.ws = ws
+    ws.addEventListener('open', () => {
+      if (gen !== this.gen) return
+      this.onOpen()
+    })
+    ws.addEventListener('message', (ev) => {
+      if (gen !== this.gen) return
+      this.onMessage(ev)
+    })
+    ws.addEventListener('close', (ev) => {
+      if (gen !== this.gen) return
+      this.onClose(ev)
+    })
+    // 'error' 不单独接：浏览器在 error 之后一定还会派发 close，
+    // 两边都接就是同一次断开排两次重连
+    this.armIdle(gen)
+  }
+
+  /** 表第一行：WebSocket 打开 → 发 join、等 welcome，**不清零重试次数** */
+  private onOpen(): void {
+    const j = this.join
+    if (j === null) return
+    this.lastMsgAt = this.deps.now()
+    const token = credential(j)
+    this.sendRaw({
+      t: 'join', nickname: j.nickname, cls: j.cls, ver: PROTOCOL_VERSION,
+      ...(token ? { token } : {}),
+    })
+    this.setPhase('welcome')
+  }
+
+  private onMessage(ev: unknown): void {
+    const now = this.deps.now()
+    const gap = now - this.lastMsgAt
+    if (gap > this.maxGapMs) this.maxGapMs = gap
+    this.lastMsgAt = now
+
+    let msg: ServerMsg
+    try {
+      msg = JSON.parse(String((ev as { data?: unknown }).data)) as ServerMsg
+    } catch {
+      return
+    }
+    switch (msg.t) {
+      case 'welcome':
+        // 表第二行：收到**合法** welcome 才往下走。形状不对就当没收到 ——
+        // 少了 playerId 的话首帧判定永远不会成立，停在等待里比假装入场好
+        if (this.phase !== 'welcome') return
+        if (typeof msg.playerId !== 'string' || msg.playerId.length === 0) return
+        if (typeof msg.token !== 'string' || msg.token.length === 0) return
+        this.selfId = msg.playerId
+        this.setPhase('first')
+        // 清旧输入、插值与时钟在 GameScene 那一侧，见它的 onWelcome
+        this.handlers.onWelcome(msg)
+        return
+      case 'snapshot':
+        if (this.phase !== 'first' && this.phase !== 'online') return
+        // 表第三行：收到**当前角色**的快照才算进入在线。只看「收到快照」是不够的——
+        // 刚建连那几帧里服务端可能还没把我加进世界，那时候的快照里没有我，
+        // 本地预测没有可对齐的权威位置，恢复输入就是让人在原地凭空走
+        if (this.phase === 'first' && msg.players.some((p) => p.id === this.selfId)) {
+          this.attempt = 0
+          this.setPhase('online')
+        }
+        this.handlers.onSnapshot(msg)
+        return
+      case 'chat':
+        // 聊天与事件都要等首帧：它们要按 myId 分「是不是我」、要按本地预测的
+        // 位置画飘字，而那两样在首帧之前还没建立起来
+        if (this.phase === 'online') this.handlers.onChat(msg)
+        return
+      case 'events':
+        if (this.phase === 'online') this.handlers.onEvents(msg)
+        return
+      case 'error':
+        this.handlers.onError(msg)
+        // **重试分类只认 shared/protocol.ts 的 errorRetry**，客户端不再抄一份
+        // 码表 —— 抄一份就一定会在加新码时漏掉一处
+        if (errorRetry(msg.code) === 'stop') this.stop(msg.code, msg.message)
+        else this.lostConnection(msg.message)
+        return
+    }
+  }
+
+  /** 表第四行的一支：连接被关了（临时断网、服务端重启、服务端拒绝后断开） */
+  private onClose(ev: unknown): void {
+    const code = (ev as { code?: number }).code
+    this.lostConnection(
+      code === CLOSE_SERVER_CLOSING ? '服务器正在重启，稍后自动接回' : null,
+    )
+  }
+
+  /** 表第四行：清理本次连接，按退避序列有限重试 */
+  private lostConnection(message: string | null): void {
+    if (this.phase === 'stopped') return
+    this.teardown()
+    this.scheduleRetry(message)
+  }
+
+  /** 表第五行：不可重试的错误 —— 终止自动重试，把原因交给界面 */
+  private stop(code: string | null, message: string | null): void {
+    this.teardown()
+    this.code = code
+    this.message = message
+    this.setPhase('stopped')
+  }
+
+  private scheduleRetry(message: string | null): void {
+    this.message = message
     if (this.attempt >= RECONNECT_DELAYS_MS.length) {
-      this.handlers.onGiveUp()
+      // 表第六行：次数耗尽 → 终止。**角色凭据一个字都不动**，
+      // 玩家点「重试」还是同一个角色
+      this.code = null
+      this.setPhase('stopped')
       return
     }
     const delay = RECONNECT_DELAYS_MS[this.attempt]
-    this.attempt += 1
-    this.handlers.onReconnecting(this.attempt)
-    this.retryTimer = window.setTimeout(() => this.dial(), delay)
+    this.attempt++
+    this.setPhase('retry')
+    const gen = this.gen
+    this.retryTimer = this.deps.setTimer(() => {
+      this.retryTimer = null
+      if (gen !== this.gen) return
+      this.dial()
+    }, delay)
   }
 
-  send(msg: ClientMsg): void {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(msg))
+  // ---------- 失活 ----------
+
+  private armIdle(gen: number): void {
+    this.idleDue = this.deps.now() + IDLE_CHECK_MS
+    this.idleTimer = this.deps.setTimer(() => {
+      this.idleTimer = null
+      if (gen !== this.gen) return
+      this.checkIdle(gen)
+    }, IDLE_CHECK_MS)
+  }
+
+  private checkIdle(gen: number): void {
+    const now = this.deps.now()
+    const verdict = idleCheck({
+      sinceLastMsgMs: now - this.lastMsgAt,
+      lateMs: now - this.idleDue,
+    })
+    if (verdict === 'inactive') {
+      this.lostConnection('连接没有反应')
+      return
     }
+    // 自己被节流 / 冻住过：这一段不作数，计时从现在重新起
+    if (verdict === 'recount') this.lastMsgAt = now
+    this.armIdle(gen)
   }
 
-  close(): void {
-    this.closedByUs = true
-    if (this.retryTimer !== null) window.clearTimeout(this.retryTimer)
-    this.ws?.close()
+  // ---------- 内部 ----------
+
+  private sendRaw(msg: ClientMsg): void {
+    const ws = this.ws
+    if (ws && ws.readyState === SOCKET_OPEN) ws.send(JSON.stringify(msg))
+  }
+
+  /** 把本次连接拆干净：作废这一代、停掉它的计时器、关掉 socket */
+  private teardown(): void {
+    this.gen++
+    if (this.idleTimer !== null) {
+      this.deps.clearTimer(this.idleTimer)
+      this.idleTimer = null
+    }
+    const ws = this.ws
     this.ws = null
+    ws?.close()
+  }
+
+  private clearRetry(): void {
+    if (this.retryTimer === null) return
+    this.deps.clearTimer(this.retryTimer)
+    this.retryTimer = null
+  }
+
+  private setPhase(phase: ConnPhase): void {
+    this.phase = phase
+    if (phase === 'online') {
+      this.code = null
+      this.message = null
+    }
+    this.handlers.onState(this.state)
   }
 }

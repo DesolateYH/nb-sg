@@ -73,6 +73,15 @@ const OPT = {
   // 在屏幕坐标 (x,y) 上点一下**真的触摸事件**（Input.dispatchTouchEvent），
   // 形如 --tap 320,700。可给多组，用分号隔开
   tap: arg('tap', null),
+  // 按 CSS 选择器**真触摸**点一个 DOM 元素的正中，形如 --tap-sel '#quest-spots'。
+  // 和 --tap 的区别是不用先算坐标 —— 悬赏追踪条是排出来的（位置随视口、
+  // 安全区、触屏控件一起变），写死坐标的话换个视口就点空了
+  tapSel: arg('tap-sel', null),
+  // 往角色手上按一张悬赏，形如 --bounty zhuyeqing --bounty-killed 3。
+  // 追踪条与地图高亮都从 SelfNet.bounty 派生，不接一张就一个字都截不到；
+  // 而真去打五只怪在无头浏览器里要好几分钟
+  bounty: arg('bounty', null),
+  bountyKilled: Number(arg('bounty-killed', 0)),
   // 在 (x0,y0)→(x1,y1) 之间按住拖一下，模拟推摇杆。形如 --drag 70,700,140,700
   drag: arg('drag', null),
   // 在屏幕坐标上点一下**真实鼠标事件**（Input.dispatchMouseEvent），
@@ -682,6 +691,24 @@ if (OPT.moveto) {
   if (OPT.freeze !== null) await freeze()
 }
 
+// 悬赏：按在**服务端**那一侧（这个脚本的服务器是同进程起的），快照会把它带到
+// 客户端。客户端只从 SelfNet.bounty 派生追踪条，不存第二份进度，所以这样按
+// 出来的画面和真打五只怪一模一样
+if (OPT.bounty) {
+  const { isBountyId, bountyOf } = await import('../shared/bounty.ts')
+  if (!isBountyId(OPT.bounty)) throw new Error(`没有名为 ${OPT.bounty} 的悬赏`)
+  const def = bountyOf(OPT.bounty)
+  p.bounty = { id: OPT.bounty, killed: Math.min(OPT.bountyKilled, def.need) }
+  // 门槛等级不够的悬赏正常接不下来，等级一起顶上去，免得截出一个不可能的状态
+  if (p.level < def.level) {
+    p.level = def.level
+    p.maxHp = maxHpFor(p.cls, p.level)
+    p.hp = p.maxHp
+  }
+  await new Promise((r) => setTimeout(r, 400))
+  console.log(`手上按了悬赏 ${def.title}（${p.bounty.killed}/${def.need}）`)
+}
+
 // 全屏地图：按真实的 M 键。踏勘状态按在服务端那一侧（和解会带到客户端）
 if (OPT.worldmap) {
   if (OPT.visited) {
@@ -800,6 +827,25 @@ if (OPT.tap) {
     await new Promise((r) => setTimeout(r, 150))
     console.log(`轻点 (${x}, ${y})`)
   }
+}
+if (OPT.tapSel) {
+  const box = await evaluate(`
+    (() => {
+      const el = document.querySelector(${JSON.stringify(OPT.tapSel)});
+      if (!el) return 'no-el';
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return 'hidden';
+      return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    })()
+  `)
+  if (box === 'no-el') throw new Error(`页面上没有 ${OPT.tapSel}`)
+  if (box === 'hidden') throw new Error(`${OPT.tapSel} 在页面上没有尺寸（藏着的？）`)
+  const c = JSON.parse(box)
+  await touchAt(c.x, c.y, 'touchStart')
+  await new Promise((r) => setTimeout(r, 80))
+  await touchAt(c.x, c.y, 'touchEnd')
+  await new Promise((r) => setTimeout(r, 300))
+  console.log(`真触摸点了 ${OPT.tapSel}（${Math.round(c.x)}, ${Math.round(c.y)}）`)
 }
 if (OPT.drag) {
   const [x0, y0, x1, y1] = String(OPT.drag).split(',').map(Number)

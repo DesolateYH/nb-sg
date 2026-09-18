@@ -1,0 +1,80 @@
+/**
+ * 按键计数的频率闸。第 2 轮用它挡两件事：
+ * 按可信来源地址限建连，以及解析 `join` 之后按角色凭据限入场尝试。
+ *
+ * **用令牌桶而不是「N 秒内 M 次」的固定窗口。** 固定窗口在窗口边界上会放过
+ * 两倍的量（窗口末尾 M 次、下一个窗口开头又 M 次），而这里最怕的恰恰是
+ * 一批人同时重连那种成串的请求；桶的容量与回充速率正好分开表达
+ * 「一次能来多少」和「平均每秒能来多少」这两件不同的事。
+ *
+ * 阈值本身不在这里定，见 shared/constants.ts 的 CONNECT_BURST 一段 ——
+ * 那里写了「同一出口地址下的合法玩家」是怎么算出来的。
+ */
+export interface AttemptLimiterArgs {
+  /** 桶容量：一次最多放过多少 */
+  burst: number
+  /** 每秒回充多少 */
+  perSec: number
+  /** 取当前时刻（毫秒）。单测注入假时钟，不给就用 Date.now */
+  now?: () => number
+}
+
+interface Bucket {
+  tokens: number
+  at: number
+}
+
+export class AttemptLimiter {
+  private readonly burst: number
+  private readonly perSec: number
+  private readonly now: () => number
+  private readonly buckets = new Map<string, Bucket>()
+
+  constructor(args: AttemptLimiterArgs) {
+    this.burst = args.burst
+    this.perSec = args.perSec
+    this.now = args.now ?? Date.now
+  }
+
+  /** 放行返回 true 并扣掉一个令牌；超限返回 false（不扣，也不惩罚性延长） */
+  take(key: string): boolean {
+    const t = this.now()
+    const b = this.buckets.get(key)
+    if (!b) {
+      this.buckets.set(key, { tokens: this.burst - 1, at: t })
+      return true
+    }
+    b.tokens = Math.min(this.burst, b.tokens + ((t - b.at) / 1000) * this.perSec)
+    b.at = t
+    if (b.tokens < 1) return false
+    b.tokens -= 1
+    return true
+  }
+
+  /**
+   * 扔掉已经回满的桶。**必须定期调用**：不清的话这张表每见过一个新地址就多
+   * 一条，跑上几个月就是一张再也不会被查到的地址表在吃内存。
+   * 回满的桶和一条没见过的键行为完全一样，所以删掉不改变任何判定。
+   */
+  prune(): void {
+    const t = this.now()
+    for (const [key, b] of this.buckets) {
+      if (b.tokens + ((t - b.at) / 1000) * this.perSec >= this.burst) {
+        this.buckets.delete(key)
+      }
+    }
+  }
+
+  /** 表里还有多少个键。给单测断言 prune 真的清掉了东西 */
+  get size(): number {
+    return this.buckets.size
+  }
+}
+
+/** 第 2 轮的两道闸。分开两个桶：一个人的建连行为不该吃掉同一出口下别人的入场配额 */
+export interface ConnectionLimits {
+  /** 按可信来源地址限建连 */
+  connects: AttemptLimiter
+  /** 按角色凭据限入场尝试 */
+  joins: AttemptLimiter
+}

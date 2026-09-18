@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import {
-  legendItems, mapMarks, toMap, visitedCount, worldMapLayout, NODE_COLOR,
+  legendItems, mapMarks, spotCircle, toMap, visitedCount, worldMapLayout,
+  NODE_COLOR, NPC_COLOR,
 } from '../client/ui/worldMap'
 import { GATHER_NODES } from '../shared/gather'
+import { BOARD, MERCHANT, NPCS, SMITH } from '../shared/npc'
 import { WAYSTATIONS } from '../shared/waystation'
-import { MAP_H, MAP_W, CENTER_X, CENTER_Y } from '../shared/constants'
+import { MAP_H, MAP_W, CENTER_X, CENTER_Y, PATROL_RADIUS } from '../shared/constants'
 
 describe('worldMapLayout', () => {
   const sizes: [number, number][] = [
@@ -46,6 +48,20 @@ describe('worldMapLayout', () => {
     for (const [w, h] of sizes) {
       const l = worldMapLayout(w, h)
       expect(h - (l.y + l.size), `${w}×${h}`).toBeGreaterThan(0)
+    }
+  })
+
+  /**
+   * 地图下方那两行说明（中心村三位在哪、当前悬赏圈出的是什么）。
+   * 探出屏幕底边的话它们一个字都读不到，而「圈出的是刷新点不是实时位置」
+   * 这一句正是这一轮最不能漏的一条。
+   */
+  it('两行说明都在地图下方，也没探出屏幕', () => {
+    for (const [w, h] of sizes) {
+      const l = worldMapLayout(w, h)
+      expect(l.footY, `${w}×${h}`).toBeGreaterThanOrEqual(l.y + l.size)
+      expect(l.foot2Y, `${w}×${h}`).toBeGreaterThan(l.footY)
+      expect(l.foot2Y + 12, `${w}×${h}`).toBeLessThanOrEqual(h)
     }
   })
 
@@ -119,6 +135,76 @@ describe('mapMarks', () => {
   it('自己那个点排在最后，画的时候压在最上层', () => {
     const marks = mapMarks([], 123, 456)
     expect(marks[marks.length - 1]).toEqual({ x: 123, y: 456, label: '', kind: 'self' })
+  })
+
+  /**
+   * 木牌 / 货郎 / 铁匠。接悬赏、买药、打造三件事全在中心村那一带，
+   * 而在这之前图上唯一被标出来的中心村设施是驿站碑。
+   */
+  it('中心村三位都在图上，坐标就是 shared/npc.ts 里那三个', () => {
+    const marks = mapMarks([], 0, 0)
+    for (const npc of NPCS) {
+      const m = marks.find((e) => e.kind === npc.kind)
+      expect(m, npc.name).toBeDefined()
+      expect(m!.x).toBe(npc.x)
+      expect(m!.y).toBe(npc.y)
+    }
+    expect(marks.filter((m) => ['board', 'merchant', 'smith'].includes(m.kind)))
+      .toHaveLength(3)
+  })
+
+  it('三位都不写字 —— 三个名字挤在中心村那十几像素里必然叠成一团', () => {
+    for (const m of mapMarks([], 0, 0)) {
+      if (['board', 'merchant', 'smith'].includes(m.kind)) expect(m.label).toBe('')
+    }
+  })
+
+  it('NPC 画在驿站之后、自己之前 —— 压得住中心村驿的菱形，又压不住自己', () => {
+    const marks = mapMarks([], 0, 0)
+    const lastStation = marks.map((m) => m.kind.startsWith('station')).lastIndexOf(true)
+    const firstNpc = marks.findIndex((m) => m.kind === 'merchant')
+    expect(firstNpc).toBeGreaterThan(lastStation)
+    expect(marks[marks.length - 1].kind).toBe('self')
+  })
+
+  it('三位的色号两两不同 —— 图上只有三个小三角，颜色是唯一分得开它们的东西', () => {
+    const colors = [NPC_COLOR.board, NPC_COLOR.merchant, NPC_COLOR.smith]
+    expect(new Set(colors).size).toBe(3)
+    // 也不能和采集点的四色撞上：撞了就读成「又一处采集点」
+    for (const c of colors) {
+      expect(Object.values(NODE_COLOR)).not.toContain(c)
+    }
+  })
+})
+
+describe('spotCircle', () => {
+  const l = worldMapLayout(1280, 720)
+
+  it('圆心落在目标的世界坐标上', () => {
+    const c = spotCircle({ x: CENTER_X, y: CENTER_Y, radius: PATROL_RADIUS }, l)
+    expect(c.x).toBeCloseTo(l.x + l.size / 2, 6)
+    expect(c.y).toBeCloseTo(l.y + l.size / 2, 6)
+  })
+
+  it('半径按地图比例缩', () => {
+    const big = spotCircle({ x: 0, y: 0, radius: 1200 }, l)
+    expect(big.r).toBeCloseTo((1200 / MAP_W) * l.size, 6)
+  })
+
+  /**
+   * 一处采集点的 70 px 在 562 的图上只剩 8 px，再小就读不出是个圈、只是个点，
+   * 而「这是一片地方，不是一只怪站在这儿」正是这个圈要表达的东西。
+   */
+  it('小目标也给得出一个看得见的圈', () => {
+    for (const [w, h] of [[1280, 720], [390, 844], [320, 240]] as [number, number][]) {
+      const c = spotCircle({ x: BOARD.x, y: BOARD.y, radius: 70 }, worldMapLayout(w, h))
+      expect(c.r, `${w}×${h}`).toBeGreaterThanOrEqual(7)
+    }
+  })
+
+  it('三位的位置互不相同 —— 各自在出生点的三个方向上', () => {
+    expect(new Set([BOARD.x, MERCHANT.x, SMITH.x]).size).toBeGreaterThan(1)
+    expect(new Set([BOARD.y, MERCHANT.y, SMITH.y]).size).toBeGreaterThan(1)
   })
 })
 

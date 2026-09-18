@@ -1,0 +1,80 @@
+import { CAST, SKILL_BAR_BOTTOM, type Rect } from './hudLayout'
+import { SLOT_H } from '../render/skillBar'
+import { NO_INSETS, type Insets } from './safeArea'
+
+/**
+ * 悬赏追踪条与引导提示的**排版**。纯数据、不碰 DOM，所以「有没有压在技能栏或
+ * 血条上」能直接单测 —— 和 hudLayout.ts、touchLayout.ts 同一条规矩，
+ * 判据也直接复用那两处（PANEL / CAST / SKILL_BAR_BOTTOM / touchLayout 的按钮）。
+ *
+ * 为什么必须算，不能随手写个坐标：屏幕四个角已经全被占了 ——
+ * 左上是 HUD 面板与蓄气条、右上是小地图、底部正中是技能栏、右下（触屏下挪到
+ * 左上）是 DOM 任务栏、触屏还要再加摇杆与两三行技能按钮。追踪条是**常驻**的，
+ * 它压住任何一样都是实打实的功能损失：压住血条看不见自己还剩多少，
+ * 压住技能格按下去是追踪条而不是招式。
+ *
+ * 落位规则一句话：**贴在上方那块东西的下沿，但绝不越过底部控件的上沿。**
+ * 上方那块在桌面端是蓄气条，触屏端是任务栏（它被 CSS 挪到了左上，见
+ * client/index.html 的 `body.touch #taskbar`）；底部控件在桌面端是技能栏，
+ * 触屏端是最高那颗按钮或摇杆。两者冲突时让上方 —— 盖住任务栏只是难看，
+ * 盖住技能格是按不出招。
+ */
+
+/** 宽度上限。再宽会顶到小地图；窄屏按安全区实际宽度收 */
+export const QUEST_W = 288
+/** 一行多高。要放得下一颗按钮（26px）并留出上下各 2px */
+export const QUEST_ROW_H = 30
+/** 上下内缘留白 */
+export const QUEST_PAD = 8
+/** 离屏幕左缘、以及离上下两块东西的间距 */
+export const QUEST_MARGIN = 10
+
+export interface QuestRectArgs {
+  viewW: number
+  viewH: number
+  insets: Insets
+  /**
+   * 上方那块东西的下沿。桌面端给蓄气条底边（见 defaultBlockedTop），
+   * 触屏端给 DOM 任务栏的底边 —— 它会换行，行数只有浏览器算得出来，
+   * 所以由调用方量出来传进来，这里不猜。
+   */
+  blockedTop: number
+  /**
+   * 触屏控件占掉的屏幕底部高度（GameScene 的 bottomUsed）。
+   * **桌面端给 null**：那时底下只有技能栏，位置由 SKILL_BAR_BOTTOM 算得出来。
+   */
+  bottomUsed: number | null
+  /** 几行。1 = 收起 */
+  rows: number
+}
+
+/** 桌面端的上沿：蓄气条底边。追踪条接在它下面，和血条、经验条同一列读下来 */
+export function defaultBlockedTop(insets: Insets = NO_INSETS): number {
+  return insets.top + CAST.y + CAST.h
+}
+
+/** 底部控件的上沿。触屏按量出来的那一块算，桌面按技能栏算 */
+export function controlsTopOf(a: {
+  viewH: number; insets: Insets; bottomUsed: number | null
+}): number {
+  return a.bottomUsed === null
+    ? a.viewH - a.insets.bottom - SKILL_BAR_BOTTOM - SLOT_H
+    : a.viewH - a.bottomUsed
+}
+
+export function questRect(a: QuestRectArgs): Rect {
+  const safeW = a.viewW - a.insets.left - a.insets.right
+  const w = Math.max(120, Math.min(QUEST_W, safeW - QUEST_MARGIN * 2))
+  const h = Math.max(1, a.rows) * QUEST_ROW_H + QUEST_PAD * 2
+  const controlsTop = controlsTopOf(a)
+  // 两个候选取小的：贴上方那块的下沿，但不许越过底部控件的上沿。
+  // 屏幕极矮时（两者已经交叠）取后者 —— 见文件头那条取舍
+  const y = Math.min(a.blockedTop + QUEST_MARGIN, controlsTop - QUEST_MARGIN - h)
+  return {
+    x: a.insets.left + QUEST_MARGIN,
+    // 再兜一道上边界：blockedTop 是量出来的，量到 0 或负数时不该钻进刘海
+    y: Math.max(a.insets.top + QUEST_MARGIN, y),
+    w,
+    h,
+  }
+}

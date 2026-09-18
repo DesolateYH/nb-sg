@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import {
-  CHAT_COOLDOWN_S,
+  CHAT_COOLDOWN_S, MAX_CLIENT_MSG_BYTES,
   MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, PICKUP_RANGE, TICK_RATE,
 } from '../shared/constants'
 import { CLASSES, maxHpFor } from '../shared/classes'
@@ -18,12 +18,15 @@ import {
 } from '../shared/gather'
 import { MOBS } from '../shared/mobs'
 import { bumpBounty, grantExp } from './combatResolve'
+import { restoreProfile } from '../shared/domain/player/profile'
 import { PART_NAME, equipBonus, equipOf, type EquipPart } from '../shared/equip'
-import { parseClientMsg } from '../shared/protocol'
-import type { ServerMsg } from '../shared/protocol'
+import { MIN_CLIENT_VERSION, PROTOCOL_VERSION, parseClientMsg } from '../shared/protocol'
+import type { ErrorCode, ServerMsg } from '../shared/protocol'
 import type { DropState, PlayerState } from '../shared/types'
 import { addItem, consumeItem, consumeSlot, countOf } from './inventory'
 import { newPlayer, type Room } from './room'
+import type { ConnectionLimits } from './infrastructure/attemptLimiter'
+import type { ConnectionWatch } from './infrastructure/connectionWatch'
 
 const INPUT_QUEUE_MAX = 180
 
@@ -634,7 +637,31 @@ export function handleDuelLeave(room: Room, playerId: string): void {
   }
 }
 
-export function attachConnection(room: Room, ws: WebSocket): void {
+/**
+ * 一条消息在线路上占多少字节。**先看字节数再解码**：一条超大消息不该先被
+ * 拼成字符串再丢掉，那正是它想让服务器付的代价。
+ */
+function rawByteLength(data: unknown): number {
+  if (typeof data === 'string') return Buffer.byteLength(data)
+  if (Buffer.isBuffer(data)) return data.length
+  if (Array.isArray(data)) return data.reduce((n: number, b) => n + rawByteLength(b), 0)
+  if (data instanceof ArrayBuffer) return data.byteLength
+  return Buffer.byteLength(String(data))
+}
+
+export interface AttachArgs {
+  /**
+   * 可信来源地址，见 infrastructure/clientAddress.ts。
+   * 不给就按空串算 —— 那等于「所有连接共用一个桶」，只有单测会走这条
+   */
+  address?: string
+  /** 建连与入场频率闸。不给 = 这个房间不限流 */
+  limits?: ConnectionLimits
+  /** 入场、失活、慢连接三条期限的计时。不给 = 不计时 */
+  watch?: ConnectionWatch
+}
+
+export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {}): void {
   let playerId: string | null = null
 
   const sendRaw = (json: string): void => {
@@ -644,9 +671,50 @@ export function attachConnection(room: Room, ws: WebSocket): void {
     sendRaw(JSON.stringify(msg))
   }
 
-  const reject = (code: string, message: string): void => {
+  const reject = (code: ErrorCode, message: string): void => {
     send({ t: 'error', code, message })
     ws.close()
+  }
+
+  args.watch?.add(ws, {
+    onExpire: (reason) => {
+      if (reason === 'slow') {
+        // 可重试（见 protocol.ts 的 errorRetry）：线路一时堵住不是客户端的错，
+        // 让它按退避重连一次，回来拿一份权威首帧，比继续往堵住的队列里塞快
+        reject('SLOW_CONNECTION', '发送缓冲一直清不空，先断开，请重新连接')
+      } else {
+        reject('NOT_JOINED', '连上之后一直没有入场')
+      }
+    },
+  })
+  // ws 的 pong 是**连接级**事件，和房间里的玩家不是一一对应 ——
+  // 还没入场的连接没有玩家，所以这一条只能挂在连接上，不能挂进 tick
+  ws.on('pong', () => args.watch?.markAlive(ws))
+
+  // 这两条是**释放资源的唯一出口**：期限到点、慢连接、限流拒绝、对端掉线，
+  // 最后都落到同一个 close 上。所以计时表的清理也只挂在这里，
+  // 不必在每条判定分支里各删一次（漏一处就是一条永远被扫的死连接）
+  ws.on('close', () => {
+    args.watch?.drop(ws)
+    if (playerId) room.removePlayer(playerId)
+  })
+
+  ws.on('error', () => {
+    args.watch?.drop(ws)
+    if (playerId) room.removePlayer(playerId)
+  })
+
+  // 建连频率闸。**在装消息处理器之前**：被挡下的连接不该还有机会解析消息、
+  // 查存档、占房间名额。挡下之后仍然回一条可读的 error 再关 ——
+  // 换成在 upgrade 阶段回 429 的话，浏览器那侧只拿得到一个没有原因的
+  // close 事件，玩家看到的是「连不上」而不是「太频繁了，等一下再试」。
+  //
+  // **登记计时在这一步之前**：`close()` 只是把关闭帧排进队列，对面不理会的话
+  // ws 自己要等 30 秒才销毁 socket。被拒的连接照样走入场期限那条路，
+  // 十秒出头就被强关 —— 不然一波打不进来的连接能在这台机器上挂半分钟。
+  if (args.limits && !args.limits.connects.take(args.address ?? '')) {
+    reject('TOO_MANY_ATTEMPTS', '建连太频繁了，请等几秒再手动重试')
+    return
   }
 
   ws.on('message', (data) => {
@@ -662,6 +730,12 @@ export function attachConnection(room: Room, ws: WebSocket): void {
   })
 
   function handleMessage(data: unknown): void {
+    // 帧层还有一道更高的硬顶（WS_MAX_PAYLOAD_BYTES），那一道由 ws 自己
+    // close(1009)，回不出这句话；两道之间的那一段就是为了让客户端读得到原因
+    if (rawByteLength(data) > MAX_CLIENT_MSG_BYTES) {
+      reject('BAD_MESSAGE', '消息超出长度上限')
+      return
+    }
     const msg = parseClientMsg(String(data))
     if (!msg) {
       reject('BAD_MESSAGE', '消息格式非法')
@@ -670,6 +744,22 @@ export function attachConnection(room: Room, ws: WebSocket): void {
 
     if (msg.t === 'join') {
       if (playerId) return
+      // 版本握手放在所有闸的最前面：版本对不上的页面听不懂后面任何一句话，
+      // 告诉它「房间满了」只会让它按可重试的分类一直回来。
+      // 缺省视为 1（引入 ver 之前的页面不会带它），见 protocol.ts
+      const ver = msg.ver ?? 1
+      if (ver < MIN_CLIENT_VERSION) {
+        reject('VERSION_MISMATCH',
+          '这个页面还是旧版本，服务器已经更新 —— 请刷新页面（Ctrl+Shift+R，Mac 上是 ⌘+Shift+R）后重新进入')
+        return
+      }
+      // 同凭据的入场尝试闸。**带 token 的才算**：新角色没有凭据可数，
+      // 它那一侧由建连频率闸管。放在这里而不是更后面，是因为下面每一步
+      // （查待保存记录、读库、建角色）都比「建一条连接」贵得多
+      if (msg.token && args.limits && !args.limits.joins.take(msg.token)) {
+        reject('TOO_MANY_ATTEMPTS', '这个角色的入场尝试太频繁了，请等几秒再手动重试')
+        return
+      }
       if (room.isFull()) {
         reject('ROOM_FULL', '房间已满，最多 20 人')
         return
@@ -680,28 +770,29 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         reject('ALREADY_JOINED', '这个角色已经在别处登录了')
         return
       }
+      // 库长期不可写时离线待保存会一直堆着，堆到上限就不再放人进来：
+      // 放进来意味着又多一个退场时要落盘的角色，而那份数据同样存不下去。
+      // 与其让这张表无限长、把还没保住的进度越攒越多，不如在门口就把故障说清楚。
+      // 复用 INTERNAL_ERROR 而不是新造一个码 —— 这是服务器侧的临时故障，
+      // 运维把库修好就能进，客户端对它的重试分类与其他内部错误一致
+      if (room.saves.offlineFull()) {
+        console.error(`[存档] 离线待保存已达上限（${room.saves.pendingCount()} 条），拒绝新入场`)
+        reject('INTERNAL_ERROR', '存档暂时无法写入，请稍后再试')
+        return
+      }
       const token = msg.token ?? randomUUID()
-      const saved = msg.token && room.store ? room.store.load(msg.token) : null
+      // **待保存那一份优先于库里那一份。** 上一次断线的存档没写进去时库里是
+      // 旧进度，直接读库等于让玩家回退：打完一张悬赏、断线、马上重登，悬赏白打
+      const rec = msg.token ? room.saves.recover(msg.token) : null
 
       // 快照里的 id 每次连接重新生成；token 是凭据，绝不进快照
       const id = randomUUID()
-      const p = newPlayer(id, msg.nickname, saved?.cls ?? msg.cls, room.map)
-      if (saved) {
-        p.level = saved.level
-        p.exp = saved.exp
-        // 属性不进存档也不进协议：存了 level 就够，四条属性由它现算
-        p.maxHp = maxHpFor(p.cls, saved.level)
-        p.hp = Math.min(saved.hp, p.maxHp)
-        p.wuzhu = saved.wuzhu
-        p.inventory = saved.inventory
-        p.equipped = saved.equipped
-        p.bounty = saved.bounty
-        p.stats = saved.stats
-        // maxHp 要在装备恢复**之后**再算一次：先算的话会少掉护甲那份体质，
-        // 存档里的 hp 会被夹到一个偏低的上限上
-        p.maxHp = maxHpFor(p.cls, saved.level, equipBonus(p.equipped))
-        if (p.hp <= 0) p.hp = p.maxHp
-      }
+      // 职业以存档为准：restoreProfile 不动 cls，因为 skillCds 的长度是按
+      // 职业的招式数建的，得在建角色这一步就用对
+      const p = newPlayer(id, msg.nickname, rec?.profile.cls ?? msg.cls, room.map)
+      // 恢复顺序（解析 → 状态 → 含装备的生命上限 → 夹血）全在这一个纯函数里，
+      // 见 shared/domain/player/profile.ts
+      if (rec) restoreProfile(p, rec.profile)
 
       room.addPlayer(p, {
         id, token, send, sendRaw,
@@ -714,12 +805,22 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         chatCooldown: 0,
       })
       playerId = id
-      send({ t: 'welcome', playerId: id, token, mapId: room.map.id, tickRate: TICK_RATE })
+      // 入场成功，入场期限不再适用。**必须在这里标**：漏了的话一个正在玩的人
+      // 会在入场期限到点时被当成「连上来什么都没说」关掉
+      args.watch?.markJoined(ws)
+      // 那条离线记录已经被 recover 摘走，这份还没保住的数据现在由这条在线
+      // 连接负责重试。不登记的话它就没人管了：下一个落盘周期看不到它，
+      // 要等玩家再做一件会 markDirty 的事才有机会写进库
+      if (rec?.unsaved) room.markDirty(id)
+      send({
+        t: 'welcome', playerId: id, token, mapId: room.map.id,
+        tickRate: TICK_RATE, ver: PROTOCOL_VERSION,
+      })
 
-      if (saved && saved.cls !== msg.cls) {
+      if (rec && rec.profile.cls !== msg.cls) {
         room.events.push({
           type: 'notice', playerId: id,
-          text: `已恢复原有角色：${CLASSES[saved.cls].name}`,
+          text: `已恢复原有角色：${CLASSES[rec.profile.cls].name}`,
         })
       }
       return
@@ -828,12 +929,4 @@ export function attachConnection(room: Room, ws: WebSocket): void {
         break
     }
   }
-
-  ws.on('close', () => {
-    if (playerId) room.removePlayer(playerId)
-  })
-
-  ws.on('error', () => {
-    if (playerId) room.removePlayer(playerId)
-  })
 }

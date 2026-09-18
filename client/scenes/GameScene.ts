@@ -15,6 +15,7 @@ import { GATHER_DEPTH, drawGatherNodes } from '../render/gatherNodes'
 import { WorldMapView } from '../render/worldMapView'
 import { equipBonus } from '../../shared/equip'
 import { MOBS, SLAM_RADIUS, SLAM_WINDUP_S } from '../../shared/mobs'
+import { PROTOCOL_VERSION } from '../../shared/protocol'
 import type {
   DropNet, FieldNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
 } from '../../shared/protocol'
@@ -28,6 +29,7 @@ import { wantsTouchUi } from '../ui/touchLayout'
 import { ChatBox } from '../ui/ChatBox'
 import { Menu } from '../ui/Menu'
 import { Connection, serverUrl } from '../net/Connection'
+import { ConnMask } from '../ui/connMask'
 import { Interpolator } from '../net/Interpolator'
 import { ServerClock } from '../net/ServerClock'
 import { Reconciler, driftMode } from '../net/Reconciler'
@@ -66,6 +68,9 @@ import {
   drawProjectile, projColor, projGlow, spawnProjectileTrail, type CasterPose,
 } from '../render/Effects'
 import { Hud } from '../ui/Hud'
+import { QuestBar } from '../ui/questBar'
+import { Guide, bagPageOpen } from '../ui/guide'
+import { trackOf } from '../ui/targetSpots'
 import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { TouchControls } from '../render/touchControls'
@@ -202,6 +207,11 @@ export class GameScene extends Phaser.Scene {
   /** 设备判定的结果。与「真的收到过触点」取或——插了触摸屏的桌面两条都算 */
   private touchWanted = false
   private conn!: Connection
+  /**
+   * 断线重连时那层遮罩。**状态不存在这里**：它每次都从 Connection 吐出来的
+   * ConnState 现算（见 ui/connMask.ts 的 maskView），这一行只是装配
+   */
+  private connMask!: ConnMask
   private recon = new Reconciler()
   private interp = new Interpolator<PlayerNet>()
 
@@ -311,6 +321,13 @@ export class GameScene extends Phaser.Scene {
   private gatherHint!: Phaser.GameObjects.Text
   /** 全屏世界地图（M）。见 render/worldMapView.ts */
   private worldMap!: WorldMapView
+  /**
+   * 悬赏追踪条 + 新手提示。两块都是 DOM 覆盖层，见 ui/questBar.ts。
+   * **状态不存在这里**：追踪从 `SelfNet.bounty` 现算，引导进度在 Guide 里
+   * （按角色存 localStorage），这一行只是装配。
+   */
+  private quest!: QuestBar
+  private guide = new Guide()
   /**
    * 静态地面：烤好的块（下标 → 贴图）、待烤的块表、以及那批用来烤的
    * 源 Graphics（藏着不渲染）。见 bakeStatic 与 streamGroundTiles
@@ -422,6 +439,17 @@ export class GameScene extends Phaser.Scene {
     this.waystations = new WaystationLayer(this)
     this.gatherG = this.add.graphics().setDepth(GATHER_DEPTH)
     this.worldMap = new WorldMapView(this, map)
+    // 追踪条那颗「查看位置」= 开全屏地图并圈出目标。**不做自动跑图 / 自动接交**：
+    // 这一轮只答「在哪」，走过去仍然是玩家自己的事
+    this.quest = new QuestBar({
+      onSpots: () => {
+        // 和按 M 同一条规矩：两块全屏覆盖叠在一起谁都读不清
+        this.menu.close()
+        this.worldMap.open()
+      },
+      onSkip: () => this.guide.skip(),
+      onReplay: () => this.guide.restart(),
+    })
     // 「按 E 收」那句提示。和 NpcLayer / WaystationLayer 一样是**一个**复用的
     // Text，不是每处一个 —— 同一时刻只可能站在一处跟前
     this.gatherHint = this.add
@@ -461,10 +489,24 @@ export class GameScene extends Phaser.Scene {
     })
     this.chat = new ChatBox((text) => this.conn.send({ t: 'chat', text }), this.keys)
 
+    // 遮罩要在 Connection 之前建：第一条状态回调在 conn.open() 里就会发出来
+    this.connMask = new ConnMask({
+      onRetry: () => this.conn.retry(),
+      // 「返回」= 重新加载页面回到入场页。**角色凭据留在 localStorage 里**，
+      // 所以回去重新进来还是同一个角色（方案：终止时保留角色凭据）
+      onBack: () => location.reload(),
+    })
+
     this.conn = new Connection(serverUrl(), {
       onWelcome: (m) => {
         this.myId = m.playerId
+        // 服务端比自己新：它肯收（MIN_CLIENT_VERSION 还容得下这一版），
+        // 但新的槽位与目标字段这一版解释不了，所以说一句而不是闷头画
+        if (m.ver !== PROTOCOL_VERSION) this.notice('服务器已更新，刷新页面用新版本')
         localStorage.setItem('sg_token', m.token)
+        // 引导记录按**角色凭据**分。装在这里而不是 create()：凭据要等
+        // welcome 才知道，而重连换不了角色，所以重连再装一次是对的
+        this.guide.bind(m.token)
         // 重连后本地状态与插值缓冲全部作废，由下一个快照重建。
         // seq 也要归零：新连接的服务端去重游标是 -1。
         this.needsResync = true
@@ -489,8 +531,9 @@ export class GameScene extends Phaser.Scene {
       onChat: (m) => this.showBubble(m.playerId, m.text),
       onEvents: (m) => { for (const ev of m.evs) this.showEvent(ev) },
       onError: (m) => this.notice(m.message),
-      onReconnecting: (n) => this.notice(`连接中断，正在重连（第 ${n} 次）…`),
-      onGiveUp: () => this.notice('连接断开，请刷新页面'),
+      // 建连、入场、首帧、重试、终止全部在这一条上；场景只转发给遮罩，
+      // 不自己再记一份「现在算不算在线」
+      onState: (s) => this.connMask.update(s),
     })
 
     const token = localStorage.getItem('sg_token') ?? undefined
@@ -510,6 +553,9 @@ export class GameScene extends Phaser.Scene {
       this.mouse.detach(this)
       this.touch.detach(this)
       this.conn.close()
+      // DOM 覆盖层不跟着场景销毁，得自己摘 —— 不摘的话重进游戏会摆出第二条
+      this.quest.destroy()
+      this.connMask.destroy()
     })
   }
 
@@ -1093,6 +1139,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    // **不在线就整帧不动。** 画面停在断线前的最后一帧（遮罩半透明，那一帧
+    // 仍然看得见），同时战斗、交易与物品操作全部落空：这里不跑，按键就不会
+    // 变成命令，也不会往 outbox 里攒 —— 攒下来的那些在恢复之后会一次性补发，
+    // 而那正是方案要防的「重放断线期间的经济操作」。
+    // 按键仍要清掉，不然断线十秒攒下的十几次按键会在接回的那一帧一起放出来。
+    if (!this.conn.online) {
+      this.keys.clearPresses()
+      this.touch.clearEdges()
+      // 鼠标同理：遮罩把点击挡在外面，但断线前最后一下按下可能还留在队列里
+      this.mouse.consume()
+      return
+    }
     if (this.needsResync) return
 
     // 全屏地图与菜单**互斥**：两块全屏覆盖叠在一起谁都读不清。
@@ -1211,10 +1269,14 @@ export class GameScene extends Phaser.Scene {
     this.renderSky()
     this.checkAchievements()
     this.streamGroundTiles()
-    this.worldMap.update(
-      this.scale.width, this.scale.height,
-      this.recon.local.visited, this.recon.local.x, this.recon.local.y,
-    )
+    this.worldMap.update({
+      viewW: this.scale.width,
+      viewH: this.scale.height,
+      visited: this.recon.local.visited,
+      selfX: this.recon.local.x,
+      selfY: this.recon.local.y,
+      bounty: this.lastSelf?.bounty ?? null,
+    })
 
     if (this.lastSelf) {
       const p = this.recon.local
@@ -1261,7 +1323,47 @@ export class GameScene extends Phaser.Scene {
         stats: this.lastSelf.stats,
         })
       }
+      // **必须排在 menu.update 之后。** 追踪条那一块会往设置页里补挂一行
+      // 「新手引导 / 重看」，而 Menu.render() 整块重写 innerHTML —— 排在前面的话
+      // 补挂的那一行会被同一帧冲掉。拍图验过：设置页上一行都看不到，
+      // 而按键那条路又能偶尔碰上「这一帧菜单没重画」（它只有 10Hz），
+      // 于是表现成时好时坏
+      this.syncQuest(this.lastSelf, p)
     }
+  }
+
+  /**
+   * 悬赏追踪条与新手提示。**只做装配与转发**，规则在 shared/domain/guide.ts
+   * 与 shared/domain/targetSpots.ts，显示在 ui/questBar.ts。
+   *
+   * 引导**按已经做到的状态推进，不按按过哪个键**：按了键被服务端拒掉的那一下
+   * 不算做到（「太远了」「还没学会招式」都会被拒），而玩家会觉得「我明明按了」。
+   * 所以五条的判据取的都是一个正在发生的状态 —— 在走路、锁着目标、背包页
+   * 开着、手上有悬赏、交差数大于零。这也是为什么引导不需要第二份进度记录：
+   * 除了「本机做过哪几条」这一点偏好，其余全是从快照与本地预测现读的。
+   */
+  private syncQuest(self: SelfNet, p: PlayerState): void {
+    // 老角色判定要等第一份快照（等级与战绩在里面）。bind 之后只生效一次
+    this.guide.seed({
+      level: p.level, kills: self.stats.kills, bounties: self.stats.bounties,
+    })
+    if (p.path.length > 0) this.guide.record('move')
+    if (p.targetId !== null) this.guide.record('attack')
+    if (bagPageOpen()) this.guide.record('bag')
+    if (self.bounty !== null) this.guide.record('bounty')
+    if (self.stats.bounties > 0) this.guide.record('claim')
+    this.quest.update({
+      guide: this.guide.hint(this.touchSeen),
+      // 追踪条的内容从 `SelfNet.bounty` 现算，不存第二份任务进度 ——
+      // 存了就会出现「追踪条说 4/5、悬赏页说 3/5」，而两者谁对得看快照
+      track: trackOf(self.bounty),
+      guideState: this.guide.statusText,
+      viewW: this.scale.width,
+      viewH: this.scale.height,
+      insets: this.insets,
+      bottomUsed: this.bottomUsed ?? null,
+      touch: this.touchSeen,
+    })
   }
 
   /**

@@ -1,0 +1,182 @@
+import {
+  JOIN_DEADLINE_MS, PING_INTERVAL_MS, PONG_TIMEOUT_MS,
+  SEND_BUFFER_MAX_BYTES, SLOW_CONNECTION_GRACE_MS,
+} from '../../shared/constants'
+
+/**
+ * 连接的三条期限：入场、失活、慢连接。
+ *
+ * **只管计时，不认识房间也不认识协议。** 要发一句可读的话时回调上层
+ * （`onExpire`），要释放的资源由上层原有的 `close` 回调去释放 —— 这一条让
+ * 「怎么算失活」与「失活之后谁被移出房间」互不牵扯，也让这个类能用一个假
+ * 时钟 + 假 socket 直接测。
+ *
+ * 为什么不挂在游戏 tick 上：tick 是 20Hz 的世界推进，探活跟着它走等于每秒
+ * 给每个人发 20 次 ping；而且 ws 的 `pong` 是**连接级**事件 —— 还没入场的
+ * 连接压根没有玩家，正在被移除的玩家可能还有一条连接，两边不是一一对应。
+ */
+
+/** WebSocket 的四个 readyState。这里只关心「还开着吗」 */
+const OPEN = 1
+const CLOSED = 3
+
+/** 这个类用得上的那几个面。单测喂一个假的进来，不连真网络 */
+export interface WatchedSocket {
+  readonly readyState: number
+  /** 还没写出去的字节。ws 的定义 = socket 写缓冲 + 还没压完的队列 */
+  readonly bufferedAmount: number
+  ping(): void
+  close(): void
+  terminate(): void
+}
+
+/** 期限到了。'join' = 入场期限，'slow' = 发送缓冲持续超上限 */
+export type ExpireReason = 'join' | 'slow'
+
+export interface WatchHooks {
+  /**
+   * 判定成立，连接马上会被关。上层在这里回一条可读的 `error`（慢连接那条
+   * 是 `SLOW_CONNECTION`，客户端据此走有限重连）。失活不走这个回调 ——
+   * 对面已经不回话了，再发什么都到不了。
+   */
+  onExpire(reason: ExpireReason): void
+}
+
+interface Entry {
+  ws: WatchedSocket
+  hooks: WatchHooks
+  openedAt: number
+  joined: boolean
+  lastPingAt: number
+  /** 最近一次收到 pong（或刚建连）的时刻 */
+  lastPongAt: number
+  /** 发送缓冲从什么时候起一直在上限之上；没超是 null */
+  overSince: number | null
+  /** 已经 close 过了，到这个时刻还没真的关掉就 terminate。没在关是 null */
+  killAt: number | null
+}
+
+export interface ConnectionWatchArgs {
+  pingIntervalMs?: number
+  pongTimeoutMs?: number
+  joinDeadlineMs?: number
+  sendBufferMax?: number
+  slowGraceMs?: number
+  /**
+   * `close()` 之后等多久就强关。
+   *
+   * 非要有这一条，是因为 `close()` 只是把关闭帧**排进同一条已经堵住的队列**
+   * ——对慢连接来说那条队列正是问题本身。ws 自己的兜底是 30 秒
+   * （closeTimeout），而这 30 秒里这条连接还占着房间名额和那个 token，
+   * 玩家重连过来只会收到 `ALREADY_JOINED`。给一个扫描周期让关闭帧有机会
+   * 发出去，然后不再等。
+   */
+  closeGraceMs?: number
+  /** 取当前时刻（毫秒）。单测注入假时钟 */
+  now?: () => number
+}
+
+export class ConnectionWatch {
+  private readonly pingIntervalMs: number
+  private readonly pongTimeoutMs: number
+  private readonly joinDeadlineMs: number
+  private readonly sendBufferMax: number
+  private readonly slowGraceMs: number
+  private readonly closeGraceMs: number
+  private readonly now: () => number
+  private readonly entries = new Map<WatchedSocket, Entry>()
+
+  constructor(args: ConnectionWatchArgs = {}) {
+    this.pingIntervalMs = args.pingIntervalMs ?? PING_INTERVAL_MS
+    this.pongTimeoutMs = args.pongTimeoutMs ?? PONG_TIMEOUT_MS
+    this.joinDeadlineMs = args.joinDeadlineMs ?? JOIN_DEADLINE_MS
+    this.sendBufferMax = args.sendBufferMax ?? SEND_BUFFER_MAX_BYTES
+    this.slowGraceMs = args.slowGraceMs ?? SLOW_CONNECTION_GRACE_MS
+    this.closeGraceMs = args.closeGraceMs ?? 1_000
+    this.now = args.now ?? Date.now
+  }
+
+  add(ws: WatchedSocket, hooks: WatchHooks): void {
+    const t = this.now()
+    this.entries.set(ws, {
+      ws, hooks, openedAt: t, joined: false,
+      // 建连那一刻当作刚回过 pong：第一次 ping 要等一个间隔之后才发，
+      // 从 0 起算的话每条新连接一上来就先挨一次 ping
+      lastPingAt: t, lastPongAt: t,
+      overSince: null, killAt: null,
+    })
+  }
+
+  /** 收到 pong。上层在 `ws.on('pong')` 里调 */
+  markAlive(ws: WatchedSocket): void {
+    const e = this.entries.get(ws)
+    if (e) e.lastPongAt = this.now()
+  }
+
+  /** 入场成功。之后不再看入场期限 */
+  markJoined(ws: WatchedSocket): void {
+    const e = this.entries.get(ws)
+    if (e) e.joined = true
+  }
+
+  /** 连接关了，别再扫它。上层在 `ws.on('close')` 里调 */
+  drop(ws: WatchedSocket): void {
+    this.entries.delete(ws)
+  }
+
+  get size(): number {
+    return this.entries.size
+  }
+
+  /**
+   * 扫一遍。顺序有讲究：
+   * 已经在关的先了结（别再给它发 ping），失活比心跳先判（不然刚发出去的
+   * ping 会把 lastPingAt 推后、看起来像是刚联系过），慢连接最后判
+   * （它是唯一一条还想跟对面说句话的）。
+   */
+  sweep(): void {
+    const t = this.now()
+    for (const e of [...this.entries.values()]) {
+      if (e.ws.readyState === CLOSED) {
+        this.entries.delete(e.ws)
+        continue
+      }
+      if (e.killAt !== null) {
+        if (t >= e.killAt) {
+          e.ws.terminate()
+          this.entries.delete(e.ws)
+        }
+        continue
+      }
+      if (t - e.lastPongAt >= this.pongTimeoutMs) {
+        // 失活走 terminate 而不是 close：对面已经不回话了，close 要等一个
+        // 永远不会来的关闭帧，那条连接会在表里再挂 30 秒
+        e.ws.terminate()
+        this.entries.delete(e.ws)
+        continue
+      }
+      if (!e.joined && t - e.openedAt >= this.joinDeadlineMs) {
+        this.expire(e, 'join', t)
+        continue
+      }
+      if (t - e.lastPingAt >= this.pingIntervalMs) {
+        e.lastPingAt = t
+        if (e.ws.readyState === OPEN) e.ws.ping()
+      }
+      if (e.ws.bufferedAmount > this.sendBufferMax) {
+        e.overSince ??= t
+        if (t - e.overSince >= this.slowGraceMs) this.expire(e, 'slow', t)
+      } else {
+        // 掉回上限之下就重新计时。**必须清掉**，否则一条偶尔冒尖的连接
+        // 攒够时间之后会被当成一直在堵
+        e.overSince = null
+      }
+    }
+  }
+
+  private expire(e: Entry, reason: ExpireReason, t: number): void {
+    e.hooks.onExpire(reason)
+    e.ws.close()
+    e.killAt = t + this.closeGraceMs
+  }
+}

@@ -1,0 +1,107 @@
+import {
+  bountyDone, bountyOf, bountyTargetName, type BountyState,
+} from '../../shared/bounty'
+import { BOARD, MERCHANT, SMITH } from '../../shared/npc'
+import {
+  bearingFromVillage, type TargetSpot, type TargetSpots,
+} from '../../shared/domain/targetSpots'
+
+/**
+ * 「目标位置」与悬赏追踪条的**文案**。规则在 shared/domain/targetSpots.ts
+ * （该去哪儿），这里只管那句话怎么写。
+ *
+ * 分开的理由和 hudLayout / Hud 那一对一样：坐标与文案都能直接单测，而
+ * 「圈出来的是刷新点还是实时位置」这句话读起来对不对，正是这一轮最容易写错
+ * 的一条 —— 写成「竹叶青在这儿」的话玩家跑过去发现空地，会当成 bug。
+ */
+
+/** 追踪条上那一行。全部从 `SelfNet.bounty` 现算，不存第二份任务进度 */
+export interface TrackView {
+  /** 悬赏名，例如「清竹林」 */
+  title: string
+  /** 「竹叶青 3 / 5」——要什么、到第几个了 */
+  progress: string
+  /**
+   * 那颗按钮上的字。没够数是「查看位置」，**够数了变成「回木牌交差」** ——
+   * 够数之后再说「查看位置」是误导：他要的不是位置，是知道该回去了。
+   * 按钮的动作两种情况下是同一个（开地图并圈出目标），
+   * 而够数时圈出来的正是木牌，所以文案换了、动作不用换。
+   */
+  action: string
+  done: boolean
+}
+
+export function trackOf(b: BountyState | null): TrackView | null {
+  if (b === null) return null
+  const def = bountyOf(b.id)
+  // 悬赏表里没有这一张（撤掉之后老存档里还留着 id）—— 追踪条整条不显示，
+  // 比显示一条读不懂的空进度好
+  if (def === null) return null
+  const done = bountyDone(b)
+  return {
+    title: def.title,
+    progress: `${bountyTargetName(def)} ${b.killed} / ${def.need}`,
+    action: done ? '回木牌交差' : '查看位置',
+    done,
+  }
+}
+
+/**
+ * 地图底下常驻那一行：中心村的三位在哪。
+ *
+ * 木牌 / 货郎 / 铁匠在图上只有三个小三角，而中心村那一簇在图上只占十几个像素，
+ * 三个名字写上去必然叠在一起（小窗口下更是）。所以名字写在这一行里，
+ * 方位直接用 shared/npc.ts 给各自选址时写下的那三个方向。
+ */
+export function villageFoot(): string {
+  return `中心村　${BOARD.name}在正西　${MERCHANT.title}在正北　${SMITH.title}在正南`
+}
+
+/**
+ * 目标那两行：圈出来的是什么（what），以及该往哪走（where）。
+ *
+ * **分成两行而不是一句**：地图下方只放得下两行（窗口矮到 240 时地图底下只剩
+ * 三十几像素），而一句连写的话在 390 宽的竖屏上右边会被裁掉 —— 拍图验过，
+ * 裁掉的正好是方位那一截。追踪着悬赏时这两行全给目标：玩家开地图就是为了
+ * 找它；没在追踪时第一行让给中心村那三个三角（见 villageFoot）。
+ *
+ * **必须点明「刷新点」而不是位置。** 怪的坐标取自 MOB_SPAWNS（固定刷新点），
+ * 不是快照里那几只的实时位置 —— 快照按视野裁过，视野外的怪客户端根本没有。
+ * 不写这一句的话，玩家会把图上的圈读成「怪现在就在那儿」。
+ *
+ * 方位挑**离玩家最近的那一处**，但按**中心村**报：玩家自己在哪一直在变，
+ * 中心村不会动，而「中心村在图正中」是他打开地图第一眼就知道的事。
+ */
+export function spotsFoot(
+  s: TargetSpots, selfX: number, selfY: number,
+): { what: string; where: string } {
+  const what = s.kind === 'board'
+    ? `够数了 —— 回中心村的${s.targetName}交差`
+    : s.kind === 'spawn'
+      ? `圈出的是${s.targetName}刷新点与活动区域 —— 不是它现在的位置`
+      : `圈出的是${s.targetName}的采集点`
+  const near = nearestSpot(s.spots, selfX, selfY)
+  if (near === null) return { what, where: '' }
+  const b = bearingFromVillage(near.x, near.y)
+  return {
+    what,
+    where: s.kind === 'board'
+      ? `${s.targetName}在中心村${b.dir} ${b.dist}`
+      : `离你最近的那一处在中心村${b.dir} ${b.dist}`,
+  }
+}
+
+/** 离玩家最近的那一处。spots 为空时返回 null —— 怪种被删空时不该崩 */
+export function nearestSpot(
+  spots: readonly TargetSpot[], x: number, y: number,
+): TargetSpot | null {
+  let best: TargetSpot | null = null
+  let bestD = Infinity
+  for (const s of spots) {
+    const d = Math.hypot(s.x - x, s.y - y)
+    if (d >= bestD) continue
+    bestD = d
+    best = s
+  }
+  return best
+}

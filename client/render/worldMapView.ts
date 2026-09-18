@@ -2,10 +2,13 @@ import type Phaser from 'phaser'
 import { bakeMinimap } from './minimap'
 import type { MapDef } from '../../shared/map'
 import { GATHER_NODES } from '../../shared/gather'
+import type { BountyState } from '../../shared/bounty'
+import { bountySpots } from '../../shared/domain/targetSpots'
 import {
-  NODE_COLOR, legendItems, mapMarks, toMap, visitedCount, worldMapLayout,
-  type MapLayout,
+  NODE_COLOR, NPC_COLOR, legendItems, mapMarks, spotCircle, toMap, visitedCount,
+  worldMapLayout, type MapLayout, type NpcMarkKind,
 } from '../ui/worldMap'
+import { spotsFoot, villageFoot } from '../ui/targetSpots'
 import { DEPTH_UI } from '../ui/hudLayout'
 
 /**
@@ -23,13 +26,42 @@ import { DEPTH_UI } from '../ui/hudLayout'
 /** 压在 HUD 之上 —— 它是全屏覆盖，开着的时候就该盖住别的 */
 const DEPTH = DEPTH_UI + 100
 
+/** 目标高亮的暖色。和系统提示、驿站名同一族金黄 —— 玩家已经认得这个色是「要紧」 */
+const TARGET_COLOR = 0xffd479
+
+/** 朝上的等腰三角，中心村那三位用它。r 是外接半径 */
+function triangle(x: number, y: number, r: number): { x: number; y: number }[] {
+  return [
+    { x, y: y - r },
+    { x: x + r * 0.9, y: y + r * 0.7 },
+    { x: x - r * 0.9, y: y + r * 0.7 },
+  ]
+}
+
+export interface WorldMapUpdate {
+  viewW: number
+  viewH: number
+  visited: readonly string[]
+  selfX: number
+  selfY: number
+  /**
+   * 手上那张悬赏。**传状态而不是传算好的位置**：这块 UI 关着的时候一条指令都
+   * 不该发，算目标位置也一样（每帧筛一遍 MOB_SPAWNS 是白花的）。
+   * 所以在 update 的提前返回之后才现算。
+   */
+  bounty: BountyState | null
+}
+
 export class WorldMapView {
-  private open = false
+  /** 开着吗。**字段不叫 open**：那个名字要留给下面那个方法（`查看位置` 要用） */
+  private shown = false
   private dim: Phaser.GameObjects.Rectangle
   private base: Phaser.GameObjects.RenderTexture | null = null
   private g: Phaser.GameObjects.Graphics
   private texts: Phaser.GameObjects.Text[] = []
   private title: Phaser.GameObjects.Text
+  /** 地图下方那两行说明。常驻一行 + 追踪时一行，见 MapLayout.footY */
+  private foot: Phaser.GameObjects.Text[] = []
   /** 上一次烤底图用的边长。窗口变了要重烤 —— 拉伸一张小图会糊 */
   private bakedSize = 0
   /**
@@ -55,20 +87,43 @@ export class WorldMapView {
       .setScrollFactor(0)
       .setDepth(DEPTH + 3)
       .setVisible(false)
+    // 两行说明各一个常驻 Text（不走 next() 那个池子：它们的位置与字号固定，
+    // 而池子里那些每帧被 drawMarks / drawLegend 重新指派）
+    for (let i = 0; i < 2; i++) {
+      this.foot.push(scene.add
+        .text(0, 0, '', {
+          fontSize: '12px', color: '#cbd3e6', stroke: '#05070b', strokeThickness: 3,
+        })
+        // 左对齐，靠屏幕左缘。理由见 MapLayout.footX —— 右下角那一排任务栏
+        // 是 DOM，暗罩盖不住它，跟着地图居中的话这两行会被它压掉一半
+        .setOrigin(0, 0)
+        .setScrollFactor(0)
+        .setDepth(DEPTH + 3)
+        .setVisible(false))
+    }
   }
 
   get isOpen(): boolean {
-    return this.open
+    return this.shown
   }
 
   toggle(): void {
-    this.open = !this.open
-    if (!this.open) this.hide()
+    this.shown = !this.shown
+    if (!this.shown) this.hide()
+  }
+
+  /**
+   * 打开（已经开着就保持开着）。追踪条上那颗「查看位置」走这条 ——
+   * 不能复用 toggle：地图已经开着的时候再点一次会把它关掉，
+   * 而玩家点「查看位置」的意思从来不是「关掉地图」。
+   */
+  open(): void {
+    this.shown = true
   }
 
   close(): void {
-    if (!this.open) return
-    this.open = false
+    if (!this.shown) return
+    this.shown = false
     this.hide()
   }
 
@@ -78,11 +133,13 @@ export class WorldMapView {
     this.base?.setVisible(false)
     this.title.setVisible(false)
     for (const t of this.texts) t.setVisible(false)
+    for (const t of this.foot) t.setVisible(false)
   }
 
   /** 每帧一次。关着的时候立刻返回，一条指令都不发 */
-  update(vw: number, vh: number, visited: readonly string[], sx: number, sy: number): void {
-    if (!this.open) return
+  update(v: WorldMapUpdate): void {
+    if (!this.shown) return
+    const { viewW: vw, viewH: vh, visited, selfX: sx, selfY: sy } = v
     const l = worldMapLayout(vw, vh)
     this.dim.setSize(vw, vh).setVisible(true)
 
@@ -109,6 +166,46 @@ export class WorldMapView {
     this.drawLegend(l)
     // 这一帧没用上的全藏起来。**放在两个 draw 之后**：它们共用同一个计数
     for (let i = this.used; i < this.texts.length; i++) this.texts[i].setVisible(false)
+
+    // 目标高亮**画在最后**：它压在采集点与驿站之上。圈里那几个小方点照样看得见
+    // （圈是描边的），而反过来把圈压在下面，四十四个点里被圈住的那几个就找不出来
+    const target = bountySpots(v.bounty)
+    if (target === null) {
+      // 没在追踪时第一行让给中心村那三个三角 —— 图上只有三个小三角，
+      // 名字挤不进去（见 client/ui/worldMap.ts 的 mapMarks）
+      this.foot[0].setText(villageFoot()).setColor('#cbd3e6')
+        .setPosition(l.footX, l.footY).setVisible(true)
+      this.foot[1].setVisible(false)
+      return
+    }
+    this.drawTarget(target.spots.map((s) => spotCircle(s, l)))
+    const foot = spotsFoot(target, sx, sy)
+    this.foot[0].setText(foot.what).setColor('#ffe6a8')
+      .setPosition(l.footX, l.footY).setVisible(true)
+    this.foot[1].setText(foot.where).setColor('#ffe6a8')
+      .setPosition(l.footX, l.foot2Y).setVisible(true)
+  }
+
+  /**
+   * 当前悬赏要去的那几处。**一律画成圈，不画成点**：怪的坐标是刷新点
+   * （它在半径 PATROL_RADIUS 的巡逻圆上转），圈出来的是一片活动区域；
+   * 画成一个点的话玩家会读成「它此刻站在这儿」，跑过去看见空地会当成 bug。
+   * 那一整句话写在地图下方第二行，见 client/ui/targetSpots.ts 的 spotsFoot。
+   */
+  private drawTarget(circles: { x: number; y: number; r: number }[]): void {
+    const g = this.g
+    for (const c of circles) {
+      // 先一道黑描边再一道暖色：底图上有砂地也有暗竹林，单色的圈在其中一种上
+      // 必然看不清 —— 和 HUD 一律给文字描边是同一条理由
+      g.lineStyle(3, 0x05070b, 0.75)
+      g.strokeCircle(c.x, c.y, c.r)
+      g.lineStyle(1.5, TARGET_COLOR, 0.95)
+      g.strokeCircle(c.x, c.y, c.r)
+      // 圆心一个小十字：圈大到十几像素时，圈本身读不出「中心在哪」
+      g.lineStyle(1, TARGET_COLOR, 0.8)
+      g.lineBetween(c.x - 3, c.y, c.x + 3, c.y)
+      g.lineBetween(c.x, c.y - 3, c.x, c.y + 3)
+    }
   }
 
   private drawMarks(
@@ -131,6 +228,16 @@ export class WorldMapView {
         g.fillCircle(p.x, p.y, 6)
         g.fillStyle(0xffe97a, 1)
         g.fillCircle(p.x, p.y, 4.5)
+        continue
+      }
+      if (m.kind === 'board' || m.kind === 'merchant' || m.kind === 'smith') {
+        // 中心村那三位：朝上的小三角，色按各自的形体分（见 NPC_COLOR）。
+        // **形状要和采集点的方块、驿站的菱形都不一样** —— 三位全挤在中心村
+        // 那十几个像素里，只靠颜色分的话它们会读成「又三处采集点」
+        g.fillStyle(0x000000, 0.55)
+        g.fillPoints(triangle(p.x, p.y, 6) as never[], true)
+        g.fillStyle(NPC_COLOR[m.kind as NpcMarkKind], 1)
+        g.fillPoints(triangle(p.x, p.y, 4) as never[], true)
         continue
       }
       // 驿站：菱形 + 名字。没踏勘过的整体压暗，但**照样画** ——
