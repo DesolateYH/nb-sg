@@ -342,6 +342,59 @@ npx tsx scripts/browser-check.mjs     → EXIT=0
 
 ---
 
+## 部署
+
+按 `deploy/README.md` 的步骤部署到 http://example.com/sg/ 。
+
+### 写入前的存档备份（方案第 5 节末段要求）
+
+线上 `sg.db` 主库只有 4KB，而 `sg.db-wal` 有 2.2MB —— **绝大部分存档在 WAL 里**，
+所以方案里那句「不能运行中只复制主数据库文件而遗漏 WAL」在这台机器上不是假设。
+用 better-sqlite3 的 backup API 做了一致性备份（会把 WAL 并进去），
+存到 `/root/nb-sg-backups/backup-20260918-155518.db`，并**验证过可以读回**：
+121 行、最高等级 26、能查出最近更新的那条记录。
+
+### 部署时发现并修掉的一处生产缺陷
+
+`docker stop` 之后容器**退出码 1**，日志里只有 `npm error signal SIGTERM`，
+**没有**「收到 SIGTERM，开始停机」那两行 —— 也就是说第 1 轮加的整条停机流程
+在容器里一次都没跑过。
+
+原因：`Dockerfile` 的 `CMD` 是 `npx tsx server/index.ts`，于是 PID 1 是 npx，
+它再起 `sh -c 'tsx' server/index.ts`，node 成了孙子进程。`docker stop` 的 SIGTERM
+只发给 PID 1，npx 不往下传。
+
+**这个坑被验收脚本的一点差异盖住了**：`scripts/smoke-shutdown.mjs` 里
+spawn 的也是 `npx tsx server/index.ts`，但它把信号发给了整组，所以本地一直报
+「全部通过」。改成两边都用 `node --import tsx server/index.ts`（让 node 自己当
+PID 1）之后，线上复测：**退出码 0、两行停机日志齐全、124 条存档完整**。
+
+这条记在这里是因为它说明了一件事：**本地的进程级验收脚本不等于容器里的那条路**，
+凡是靠信号、PID、入口命令的行为，验收脚本必须和 `Dockerfile` 的 `CMD` 逐字一致。
+
+### 部署后的验证
+
+```
+node scripts/verify-deploy.mjs http://example.com/sg/   → 13 项全部通过
+```
+覆盖页面可访问、子路径前缀、JS 产物可下载、WS 握手经反代透传、welcome、快照、
+输入被应用、ackSeq 推进、怪物刷出、两个客户端互相可见。
+
+另外单独确认：
+- **旧存档照常读得出**：部署前 121 行 → 部署后 124 行（多的几条是验证脚本建的测试角色），
+  最高等级仍是 26，其中 10 条带有 `visited` 列的数据。
+- **握手拿到的是新协议版本**：线上 `welcome.ver = 2`；不带 `ver` 的旧页面仍然进得来。
+- **静态产物的 gzip 仍然生效**：1.38MB 的 JS 压到 404,557 字节。
+
+### 部署相关的未完成项
+
+- **`TRUSTED_PROXIES` 没有配**，所以第 2 轮的建连限流按 nginx 容器那一个地址算，
+  全服玩家共用一个桶（burst 40 / 2 per sec）。按线上实际人数上限（约 9~10 人）估算有余量，
+  但**没有在线上实测过**。要配得先给 nginx 容器固定 IP，那要改 market 项目的 compose。
+- 部署后**没有做真人实玩验证**，只跑了脚本。浏览器交互与触屏的验证都是在本机做的。
+
+---
+
 ## 本次到此为止
 
 用户指示「做完这轮就结束，然后部署并提交代码」。**第 3、5、6、7、9、10 轮没有开工**，
