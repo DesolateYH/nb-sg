@@ -3,24 +3,16 @@ import { isClassId } from '../shared/classes'
 import { ITEMS } from '../shared/items'
 import { EQUIP_PARTS, emptyEquipped, equipOf, type Equipped } from '../shared/equip'
 import { bountyOf, isBountyId, type BountyState } from '../shared/bounty'
-import { parseStats, type Stats } from '../shared/stats'
+import { parseStats } from '../shared/stats'
 import { HOME_STATION, isWaystationId, type WaystationId } from '../shared/waystation'
-import type { ClassId, InventorySlot, ItemId } from '../shared/types'
+import type { InventorySlot, ItemId } from '../shared/types'
+import type { SavedProfile } from '../shared/domain/player/profile'
+import type { ProfileRepository } from './domain/profileRepository'
 
-export interface SavedProfile {
-  nickname: string
-  cls: ClassId
-  level: number
-  exp: number
-  hp: number
-  wuzhu: number
-  inventory: InventorySlot[]
-  equipped: Equipped
-  bounty: BountyState | null
-  stats: Stats
-  /** 踏勘过的驿站。老存档里没这一列，退化成「只有中心村」 */
-  visited: WaystationId[]
-}
+// 「存档里有什么」是玩家规则，定义搬到了 shared/domain/player/profile.ts。
+// 这里继续转导出：它原来就在这个模块里，旧的 import 路径（tests、其他服务端
+// 模块）没有理由为了一次搬家全改一遍
+export type { SavedProfile }
 
 interface Row {
   nickname: string
@@ -124,7 +116,12 @@ function parseBounty(raw: string | undefined): BountyState | null {
   return { id: o.id, killed: Math.min(o.killed as number, def.need) }
 }
 
-export class Store {
+/**
+ * 存档的 SQLite 适配。**职责只到「把 SavedProfile 搬进搬出这张表」为止** ——
+ * 什么时候存、存失败怎么办、离线的人存在哪，都在保存协调那边
+ * （server/application/saveCoordinator.ts）。
+ */
+export class Store implements ProfileRepository {
   private db: Database.Database
   private selectStmt: Database.Statement
   private upsertStmt: Database.Statement
@@ -132,6 +129,24 @@ export class Store {
   constructor(path: string) {
     this.db = new Database(path)
     this.db.pragma('journal_mode = WAL')
+    /**
+     * 写锁被别人占着时最多等多久（毫秒）。**默认值 5000 在这里是个陷阱。**
+     *
+     * `save` 是同步调用，而批量保存跑在 20Hz 的 tick 里（server/loop.ts）。
+     * 库一旦被别的写者占住，默认值意味着**每一条**存档都让整个世界停 5 秒
+     * ——满房 20 条就是 100 秒，所有人的画面一起冻住，而真正的代价只是
+     * 「这一轮存档没写上」。
+     *
+     * 200ms 的来处是量出来的：这张表一条 upsert 实测 0.0095ms、满房 20 条
+     * 一轮约 1ms（存档 JSON 约 636 字节）。200ms 是它的两万倍，足够骑过
+     * 一次外部短事务（备份、手动 sqlite3 查一下）；而正常情况下这个数
+     * 永远碰不到。写失败也不再等于数据丢了 —— 记录留在保存协调里下一个
+     * 周期重试，见 server/application/saveCoordinator.ts。
+     *
+     * 生产上其实只有这一个进程在写（单容器、WAL 下同时只允许一个写者），
+     * 所以长时间等待换不回任何东西。
+     */
+    this.db.pragma('busy_timeout = 200')
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS players (
         id          TEXT PRIMARY KEY,

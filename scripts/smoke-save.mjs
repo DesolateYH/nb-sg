@@ -4,6 +4,7 @@ import { startServer } from '../server/index.ts'
 import WebSocket from 'ws'
 import { unlinkSync, existsSync } from 'node:fs'
 import { CLASSES, maxHpFor } from '../shared/classes.ts'
+import { equipBonus } from '../shared/equip.ts'
 
 const DB = '/tmp/nb-sg-smoke-save.db'
 for (const f of [DB, DB + '-wal', DB + '-shm']) if (existsSync(f)) unlinkSync(f)
@@ -99,6 +100,51 @@ check('带 token 选别的职业时保留存档里的职业并提示',
   sp.cls === 'jianshi' && notice,
   `实际职业 ${CLASSES[sp.cls].name}，收到提示=${notice}`)
 
+// ---- 另一个角色：装备、生命、驿站、悬赏、战绩一起往返 ----
+// 上面那一段只看 maxHp，测不出两件事：恢复时先按**无装备**的上限夹一次血，
+// 会把穿着布甲存的 190 夹成 160；而踏勘过的驿站曾经整列没有恢复。
+const d = connect(h.port, { nickname: '关云长', cls: 'jianshi' })
+await settle()
+const dToken = d.token
+const dp = h.room.players.get(d.id)
+dp.level = 3
+dp.exp = 120
+dp.equipped.armor = 'bujia'
+dp.maxHp = maxHpFor(dp.cls, dp.level, equipBonus(dp.equipped))
+dp.hp = dp.maxHp
+dp.visited.push('xigu2')
+dp.bounty = { id: 'zhuyeqing', killed: 2 }
+dp.stats.kills = 9
+h.room.markDirty(d.id)
+const fullHp = dp.maxHp
+check('3 级剑侍穿上布甲满血是 190（不穿是 160）',
+  fullHp === 190 && maxHpFor(dp.cls, dp.level) === 160, `${dp.hp}/${dp.maxHp}`)
+
+d.ws.close()
+await settle()
+const e = connect(h.port, { nickname: '关云长', cls: 'jianshi', token: dToken })
+await settle()
+const ep = h.room.players.get(e.id)
+check('重登生命上限含装备那份', ep.maxHp === fullHp, `${ep.hp}/${ep.maxHp}`)
+check('重登仍是满血 —— 先按无装备的上限夹一次血会只剩 160', ep.hp === fullHp, `${ep.hp}`)
+check('装备恢复', ep.equipped.armor === 'bujia', JSON.stringify(ep.equipped))
+check('踏勘过的驿站恢复',
+  JSON.stringify(ep.visited) === JSON.stringify(['cun', 'xigu2']), ep.visited.join(','))
+check('悬赏进度恢复', ep.bounty?.id === 'zhuyeqing' && ep.bounty.killed === 2,
+  JSON.stringify(ep.bounty))
+check('战绩恢复', ep.stats.kills === 9, JSON.stringify(ep.stats))
+
+// 受伤那一档单独验一次：190/190 测不出「带着伤进来」会不会被顺手治好
+ep.hp = 77
+h.room.markDirty(e.id)
+e.ws.close()
+await settle()
+const g = connect(h.port, { nickname: '关云长', cls: 'jianshi', token: dToken })
+await settle()
+const hurt = h.room.players.get(g.id)
+check('受伤的角色重登带着伤', hurt.hp === 77 && hurt.maxHp === fullHp, `${hurt.hp}/${hurt.maxHp}`)
+
+g.ws.close()
 switcher.ws.close()
 fresh.ws.close()
 await h.close()

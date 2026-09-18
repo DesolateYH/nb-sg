@@ -1,0 +1,187 @@
+import { describe, it, expect } from 'vitest'
+import { Room, newPlayer } from '../server/room'
+import { attachConnection } from '../server/net'
+import { Store, type SavedProfile } from '../server/persistence'
+import { profileOf, restoreProfile } from '../shared/domain/player/profile'
+import { maxHpFor } from '../shared/classes'
+import { equipBonus } from '../shared/equip'
+import { FakeWebSocket, join } from './net.testkit'
+
+const MAP = new Room().map
+
+/** 一个练过的 3 级剑侍：装备、背包、悬赏、战绩、驿站都有内容 */
+const TRAINED: SavedProfile = {
+  nickname: '赵子龙',
+  cls: 'jianshi',
+  level: 3,
+  exp: 120,
+  hp: 190,
+  wuzhu: 456,
+  inventory: [
+    { itemId: 'jinchuangyao', count: 2 },
+    { itemId: 'dongwupi', count: 7 },
+  ],
+  equipped: { weapon: 'tiejian', armor: 'bujia', accessory: null },
+  bounty: { id: 'zhuyeqing', killed: 3 },
+  stats: { kills: 12, elites: 1, deaths: 2, bounties: 3 },
+  visited: ['cun', 'xigu2'],
+}
+
+function fresh(cls = TRAINED.cls) {
+  return newPlayer('p1', '赵子龙', cls, MAP)
+}
+
+describe('restoreProfile 的恢复顺序', () => {
+  it('穿着布甲、存档记着 190/190 的 3 级剑侍重登还是 190/190', () => {
+    // 先按 maxHpFor(cls, level) 夹一次血、再补装备那份上限的写法会只剩 160：
+    // 布甲那 6 点体质换来的 30 点上限在夹血那一刻还不存在
+    expect(maxHpFor('jianshi', 3)).toBe(160)
+    const p = fresh()
+    restoreProfile(p, TRAINED)
+    expect(p.maxHp).toBe(190)
+    expect(p.hp).toBe(190)
+  })
+
+  it('受伤的角色带着伤进来，不会被顺手治好也不会被夹低', () => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, hp: 77 })
+    expect(p.hp).toBe(77)
+    expect(p.maxHp).toBe(190)
+  })
+
+  it('存档的血超过当前上限时夹到上限 —— 穿着甲存 190、脱了甲再登的情形', () => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, equipped: { weapon: null, armor: null, accessory: null } })
+    expect(p.maxHp).toBe(160)
+    expect(p.hp).toBe(160)
+  })
+
+  it('死着断线的角色重登回满，不是一进来就倒在原地', () => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, hp: 0 })
+    expect(p.hp).toBe(190)
+  })
+
+  it('踏勘过的驿站要恢复 —— 丢了没有任何补回来的途径', () => {
+    const p = fresh()
+    restoreProfile(p, TRAINED)
+    expect(p.visited).toEqual(['cun', 'xigu2'])
+  })
+
+  it('恢复出来的角色不和那份存档共用容器', () => {
+    const saved: SavedProfile = { ...TRAINED, inventory: [{ itemId: 'jinchuangyao', count: 2 }] }
+    const p = fresh()
+    restoreProfile(p, saved)
+    p.inventory.push({ itemId: 'dongwupi', count: 1 })
+    p.visited.push('guji1')
+    p.equipped.accessory = 'yupei'
+    p.stats.kills += 1
+    // 共用的话，玩家进游戏后捡的每一件东西都会倒灌回那份还躺在待保存表里的旧快照
+    expect(saved.inventory).toHaveLength(1)
+    expect(saved.visited).toEqual(['cun', 'xigu2'])
+    expect(saved.equipped.accessory).toBeNull()
+    expect(saved.stats.kills).toBe(12)
+  })
+})
+
+describe('profileOf 取下来的存档', () => {
+  it('不和活着的角色共用容器 —— 断线那一刻取的「最终存档」不能跟着后面的操作变', () => {
+    const p = fresh()
+    restoreProfile(p, TRAINED)
+    const snap = profileOf(p)
+    p.inventory.push({ itemId: 'wuzhu', count: 9 })
+    p.bounty = null
+    p.visited.push('guji1')
+    expect(snap.inventory).toHaveLength(2)
+    expect(snap.bounty).toEqual({ id: 'zhuyeqing', killed: 3 })
+    expect(snap.visited).toEqual(['cun', 'xigu2'])
+  })
+
+  it('和 restoreProfile 是一对 —— 存下去再恢复回来，进存档的字段一个不差', () => {
+    const a = fresh()
+    restoreProfile(a, TRAINED)
+    const b = fresh()
+    restoreProfile(b, profileOf(a))
+    expect(profileOf(b)).toEqual(TRAINED)
+  })
+})
+
+/**
+ * 走真实的 join 分支跑一遍完整往返。只看 maxHp 不够 ——
+ * 方案第 2.1 节复现出来的两个缺口（visited 全丢、血被夹低）都在 maxHp 之外。
+ */
+describe('断线重登的完整往返', () => {
+  it('装备、生命、背包、悬赏、战绩、驿站都回来了', () => {
+    const store = new Store(':memory:')
+    const room = new Room({ repo: store })
+
+    const first = new FakeWebSocket()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    attachConnection(room, first as any)
+    join(first, { nickname: '赵子龙' })
+    const token = (first.last() as { token: string }).token
+    const id = (first.last() as { playerId: string }).playerId
+
+    const p = room.players.get(id)!
+    p.level = TRAINED.level
+    p.exp = TRAINED.exp
+    p.wuzhu = TRAINED.wuzhu
+    p.inventory = TRAINED.inventory.map((s) => ({ ...s }))
+    p.equipped = { ...TRAINED.equipped }
+    p.bounty = { ...TRAINED.bounty! }
+    p.stats = { ...TRAINED.stats }
+    p.visited = [...TRAINED.visited]
+    p.maxHp = maxHpFor(p.cls, p.level, equipBonus(p.equipped))
+    p.hp = p.maxHp
+    expect(p.hp).toBe(190)
+
+    first.emit('close')
+    expect(room.players.size).toBe(0)
+
+    const again = new FakeWebSocket()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    attachConnection(room, again as any)
+    join(again, { nickname: '赵子龙', token })
+    const back = room.players.get((again.last() as { playerId: string }).playerId)!
+
+    expect(back.level).toBe(3)
+    expect(back.exp).toBe(120)
+    expect(back.wuzhu).toBe(456)
+    expect(back.equipped).toEqual(TRAINED.equipped)
+    expect(back.hp).toBe(190)
+    expect(back.maxHp).toBe(190)
+    expect(back.inventory).toEqual(TRAINED.inventory)
+    expect(back.bounty).toEqual(TRAINED.bounty)
+    expect(back.stats).toEqual(TRAINED.stats)
+    expect(back.visited).toEqual(TRAINED.visited)
+    // 连接期的 id 每次重新生成，而库里那一列存的是凭据 —— 两个语义不能混
+    expect(back.id).not.toBe(token)
+    store.close()
+  })
+
+  it('受伤的角色重登带着伤 —— 190/190 那一条测不出「血被夹低」之外的问题', () => {
+    const store = new Store(':memory:')
+    const room = new Room({ repo: store })
+
+    const first = new FakeWebSocket()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    attachConnection(room, first as any)
+    join(first, { nickname: '赵子龙' })
+    const token = (first.last() as { token: string }).token
+    const p = room.players.get((first.last() as { playerId: string }).playerId)!
+    p.level = 3
+    p.equipped = { weapon: null, armor: 'bujia', accessory: null }
+    p.maxHp = maxHpFor(p.cls, p.level, equipBonus(p.equipped))
+    p.hp = 77
+    first.emit('close')
+
+    const again = new FakeWebSocket()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    attachConnection(room, again as any)
+    join(again, { nickname: '赵子龙', token })
+    const back = room.players.get((again.last() as { playerId: string }).playerId)!
+    expect(back.hp).toBe(77)
+    expect(back.maxHp).toBe(190)
+    store.close()
+  })
+})

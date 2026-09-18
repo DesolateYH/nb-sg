@@ -7,11 +7,13 @@ import { HOME_STATION } from '../shared/waystation'
 import type { DuelState } from '../shared/duel'
 import { STATUSES } from '../shared/status'
 import { emptyStats } from '../shared/stats'
+import { profileOf } from '../shared/domain/player/profile'
 import type { GameEvent, ServerMsg } from '../shared/protocol'
 import type {
   ClassId, DropState, FieldState, Input, MobState, PlayerState, ProjectileState,
 } from '../shared/types'
-import type { Store } from './persistence'
+import type { ProfileRepository } from './domain/profileRepository'
+import { SaveCoordinator } from './application/saveCoordinator'
 
 export interface ClientCtx {
   id: string
@@ -79,6 +81,13 @@ export function newPlayer(
   }
 }
 
+export interface RoomArgs {
+  /** 角色存档仓储。不给就是「这个房间不存档」—— 单测里的 Room 都走这条 */
+  repo?: ProfileRepository | null
+  /** 离线待保存条数上限，见 SaveCoordinator 的 OFFLINE_PENDING_MAX */
+  offlinePendingMax?: number
+}
+
 export class Room {
   readonly map: MapDef = BAJUN_EAST
   /**
@@ -122,13 +131,31 @@ export class Room {
   /** 待处理的切磋请求：被请求者 id → 发起者 id */
   duelInvites = new Map<string, string>()
 
-  store: Store | null = null
-  /** 存档内容有变化、等待落盘的玩家 */
-  dirty = new Set<string>()
+  /**
+   * 保存协调：在线与离线的待保存记录都归它。
+   *
+   * 房间持有它而不是反过来，是为了让 `markDirty` 的调用点（combatResolve
+   * 里那四处）保持原样 —— 它们只知道「这个人的存档变了」，不该知道协调者。
+   * 方案第 10 轮会把待保存队列整个移出房间领域对象，那是一次单独的迁移。
+   */
+  readonly saves: SaveCoordinator
 
   private projSeq = 0
   private dropSeq = 0
   private fieldSeq = 0
+
+  constructor(args: RoomArgs = {}) {
+    this.saves = new SaveCoordinator({
+      repo: args.repo ?? null,
+      offlinePendingMax: args.offlinePendingMax,
+      // 现取而不是先存一份：落盘要的是落盘那一刻的状态，见 OnlineProfileLookup
+      online: (playerId) => {
+        const p = this.players.get(playerId)
+        const c = this.clients.get(playerId)
+        return p && c ? { token: c.token, profile: profileOf(p) } : null
+      },
+    })
+  }
 
   /** 某人的队伍成员（含自己）。没组队时返回只有自己那一个 */
   partyOf(playerId: string): string[] {
@@ -230,39 +257,28 @@ export class Room {
   }
 
   markDirty(playerId: string): void {
-    this.dirty.add(playerId)
+    this.saves.markDirty(playerId)
   }
 
+  /**
+   * 人离场。**顺序就是这个方法的全部内容。**
+   *
+   * 先结束切磋、再取存档：反过来的话，一场被打到 3 血的切磋中途断线，
+   * 存进档的就是那个 3 —— 而切磋的规矩是「打不死人，结束后回到开打时的血」，
+   * 那 3 血从来不是他真正的血量。队伍同理，断的人不退队的话经验会一直
+   * 分给一个已经不在的人。
+   *
+   * 取档放在从 `players` 里删掉**之前**：retire 要按 playerId 去查
+   * 这个人的凭据与当前状态，删了就查不到了。
+   */
   removePlayer(id: string): void {
-    this.flushPlayer(id)
-    // 断线的人自动退队。不退的话经验会一直分给一个已经不在的人
+    this.endDuel(id)
     this.leaveParty(id)
     this.invites.delete(id)
-    // 切磋同理：一方断线，另一方要能走掉
-    this.endDuel(id)
     this.duelInvites.delete(id)
+    this.saves.retire(id)
     this.players.delete(id)
     this.clients.delete(id)
-    this.dirty.delete(id)
-  }
-
-  flushPlayer(id: string): void {
-    const p = this.players.get(id)
-    const c = this.clients.get(id)
-    if (!p || !c || !this.store) return
-    try {
-      this.store.save(c.token, {
-        nickname: p.nickname, cls: p.cls, level: p.level, exp: p.exp,
-        hp: p.hp, wuzhu: p.wuzhu, inventory: p.inventory,
-        equipped: p.equipped,
-        bounty: p.bounty,
-        stats: p.stats,
-        visited: p.visited,
-      })
-    } catch (err) {
-      // 写盘失败不中断游戏，内存状态保留，下个周期重试
-      console.error('存档写入失败', err)
-    }
   }
 
   /** 全房间同一条消息。**只序列化一次** —— 见 ClientCtx.sendRaw */

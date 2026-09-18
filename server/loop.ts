@@ -210,10 +210,27 @@ function projNet(pr: ProjectileState): ProjNet {
 
 const SAVE_EVERY_TICKS = 10 * TICK_RATE // 每 10 秒批量落盘一次
 
+/**
+ * 这一轮批量落盘最多花多久（毫秒）。
+ *
+ * 落盘是同步的，就跑在这个 tick 里 —— 花掉多久，整个世界就停多久。
+ * 健康时一轮满房 20 条实测约 1ms，所以这个预算平时碰不到；它防的是
+ * 库被锁住那种情况：不设预算的话一轮要等 20 次 busy 超时，世界跟着卡住，
+ * 而代价本来只是「这一轮少写几条」。取 500ms —— 落盘周期是 10 秒，
+ * 最坏也只占其中 5%，而失败的记录留着下一轮接着写。
+ */
+const SAVE_BUDGET_MS = 500
+
+/**
+ * 到点就把待保存的都试一遍。**清理由协调者按每条的成败决定**，这里不碰。
+ *
+ * 原来这儿是「逐个 flush 之后无条件 dirty.clear()」，于是磁盘满了一次
+ * 那一批人的进度就永久消失了：集合被清空，就算磁盘下一秒恢复，
+ * 没有新操作就不会再试第二次。现在失败的记录留着，下一个周期照样在。
+ */
 function flushDirty(room: Room): void {
   if (room.tick % SAVE_EVERY_TICKS !== 0) return
-  for (const id of room.dirty) room.flushPlayer(id)
-  room.dirty.clear()
+  room.saves.flush({ budgetMs: SAVE_BUDGET_MS })
 }
 
 function expireDrops(room: Room): void {

@@ -2,21 +2,90 @@ import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import express from 'express'
-import { WebSocketServer } from 'ws'
-import { TICK_DT } from '../shared/constants'
+import { WebSocketServer, type WebSocket } from 'ws'
+import {
+  CONNECTION_SWEEP_MS, CONNECT_BURST, CONNECT_PER_SEC,
+  JOIN_ATTEMPT_BURST, JOIN_ATTEMPT_PER_SEC, TICK_DT, WS_MAX_PAYLOAD_BYTES,
+} from '../shared/constants'
 import { runTick } from './loop'
 import { attachConnection } from './net'
 import { Store } from './persistence'
 import { Room } from './room'
 import { spawnAllMobs } from './spawner'
+import type { ProfileRepository } from './domain/profileRepository'
+import {
+  AttemptLimiter, type AttemptLimiterArgs, type ConnectionLimits,
+} from './infrastructure/attemptLimiter'
+import { ConnectionWatch, type ConnectionWatchArgs } from './infrastructure/connectionWatch'
+import { clientAddress, parseTrustedProxies } from './infrastructure/clientAddress'
+
+/** 连接期限加上扫描周期。后者单独一项：它不是期限，是「多久看一眼」 */
+export interface ConnectionOptions extends ConnectionWatchArgs {
+  sweepMs?: number
+}
+
+/** 停机的结果。`ok` 为假意味着有存档没能写进库，数量在 `unsaved` 里 */
+export interface ShutdownResult {
+  ok: boolean
+  unsaved: number
+}
 
 export interface ServerHandle {
   port: number
   room: Room
-  close(): Promise<void>
+  close(): Promise<ShutdownResult>
 }
 
-export async function startServer(port = 3000, dbPath = 'sg.db'): Promise<ServerHandle> {
+/**
+ * 停机时留给保存的时间。
+ *
+ * 上限是部署那侧定的：deploy/docker-compose.yml 没有写 stop_grace_period，
+ * 走 Compose 的默认值 10 秒 —— `docker stop` 先发 SIGTERM，10 秒后无条件
+ * SIGKILL，而 SIGKILL 落下时进程没有任何收尾机会。所以这个数必须明显小于
+ * 10 秒，还要留出关连接、关库的时间。取 7 秒：按 500ms 一轮算，磁盘临时
+ * 不可写（别的进程占着锁之类）能重试十几次，又不会拖到被强杀。
+ * 哪天在 compose 里写了 stop_grace_period，这个数要跟着改，
+ * 否则宽限期的后半段白等。
+ */
+const SAVE_DEADLINE_MS = 7_000
+/** 两次重试之间等多久。写一条存档是微秒级，这个间隔纯粹是给外部故障留恢复时间 */
+const SAVE_RETRY_MS = 500
+
+export interface StartOptions {
+  /**
+   * 存档仓储。不给就按 `dbPath` 开 SQLite。
+   * 只有测试会传 —— 注入一个「save 永远抛异常」的替身，才验得出
+   * 「失败之后下一周期还会再试」和「持续失败的停机返回失败结果」。
+   */
+  repo?: ProfileRepository
+  saveDeadlineMs?: number
+  offlinePendingMax?: number
+  /**
+   * 连接期限（入场、失活、慢连接）与扫描周期。只有测试会传 ——
+   * 真实期限是十秒到半分钟级，一条用例等不起那么久。默认值见 shared/constants.ts。
+   */
+  connection?: ConnectionOptions
+  /**
+   * 两道频率闸的阈值。同样只有测试会传：默认桶是按「同一出口地址下 20 个
+   * 合法玩家」定的，要验「超限之后回 TOO_MANY_ATTEMPTS」得先把桶调小，
+   * 否则一条用例要真的建四十条连接
+   */
+  connectLimit?: AttemptLimiterArgs
+  joinLimit?: AttemptLimiterArgs
+  /**
+   * 前置代理的地址清单，逗号分隔。**默认空 = 谁都不信**，也就是按 socket
+   * 那一端的直连地址限流。只有直连地址落在这份清单里，才会去读
+   * `X-Real-IP` / `X-Forwarded-For` —— 理由见 infrastructure/clientAddress.ts。
+   *
+   * 线上要填 nginx 容器在 market_default 网络里的地址（见 deploy/market.conf）。
+   * 不填也能跑，代价是所有玩家共用同一个建连桶。
+   */
+  trustedProxies?: string
+}
+
+export async function startServer(
+  port = 3000, dbPath = 'sg.db', opts: StartOptions = {},
+): Promise<ServerHandle> {
   const app = express()
   const here = path.dirname(fileURLToPath(import.meta.url))
   // Vite 产物；未 build 时该目录不存在，express.static 会直接 404，不影响 WS
@@ -47,43 +116,139 @@ export async function startServer(port = 3000, dbPath = 'sg.db'): Promise<Server
       zlibDeflateOptions: { level: 3 },
       threshold: 256,
     },
+    // 帧层的硬顶。ws 的默认值是 100MB —— 一条那么大的帧会先在内存里拼完整
+    // 再被丢掉，而这台机器只剩 800MB。见 shared/constants.ts 那一段
+    maxPayload: WS_MAX_PAYLOAD_BYTES,
   })
-  const room = new Room()
-  room.store = new Store(dbPath)
+  // 仓储先建出来：Room 要在构造时就拿到它，协调者里没有「事后换一个仓储」
+  // 这条路——停机时的 detach 是单向的
+  const store = opts.repo ? null : new Store(dbPath)
+  const room = new Room({
+    repo: opts.repo ?? store,
+    offlinePendingMax: opts.offlinePendingMax,
+  })
   spawnAllMobs(room)
 
-  wss.on('connection', (ws) => attachConnection(room, ws))
+  const trustedProxies = parseTrustedProxies(opts.trustedProxies)
+  const limits: ConnectionLimits = {
+    connects: new AttemptLimiter(
+      opts.connectLimit ?? { burst: CONNECT_BURST, perSec: CONNECT_PER_SEC },
+    ),
+    joins: new AttemptLimiter(
+      opts.joinLimit ?? { burst: JOIN_ATTEMPT_BURST, perSec: JOIN_ATTEMPT_PER_SEC },
+    ),
+  }
+  const watch = new ConnectionWatch(opts.connection)
+
+  // 具名而不是内联箭头：停机第一步要把它摘下来，摘不掉就没法「停止接受新入场」
+  const onConnection = (ws: WebSocket, req: http.IncomingMessage): void => {
+    // 地址在这一步定下来。**只有这里拿得到那次升级请求的头**，
+    // 而信不信那些头取决于直连地址是不是已配置的代理
+    attachConnection(room, ws, {
+      address: clientAddress({
+        socketAddress: req.socket.remoteAddress, headers: req.headers, trustedProxies,
+      }),
+      limits,
+      watch,
+    })
+  }
+  wss.on('connection', onConnection)
 
   const timer = setInterval(() => runTick(room), TICK_DT * 1000)
+  /**
+   * 连接扫描。**和游戏 tick 分开的第二个定时器**：tick 是 20Hz 的世界推进，
+   * 把探活挂进去等于每秒给每个人发 20 次 ping，而 ws 的 pong 是连接级事件，
+   * 和房间里的玩家本来就不是一一对应。
+   *
+   * 限流表的清理也挂在这里 —— 那张表每见过一个新地址就多一条，
+   * 不清的话它只增不减。
+   */
+  const sweepTimer = setInterval(() => {
+    watch.sweep()
+    limits.connects.prune()
+    limits.joins.prune()
+  }, opts.connection?.sweepMs ?? CONNECTION_SWEEP_MS)
 
   await new Promise<void>((res) => httpServer.listen(port, res))
   const addr = httpServer.address()
   const actualPort = typeof addr === 'object' && addr !== null ? addr.port : port
 
+  const deadlineMs = opts.saveDeadlineMs ?? SAVE_DEADLINE_MS
+
+  /**
+   * 幂等停机流程。SIGTERM、SIGINT 与主动 `close()` 全走这一条，
+   * 五步的顺序每一步都有它防的事故：
+   *
+   * 1. 停止接受新操作。摘掉 connection 监听（不再有人能入场），并把已连上的
+   *    连接**暂停收包** —— 少了后者，第 3 步取下存档到第 4 步真正写进库之间
+   *    的那些 await 里还会有人买东西、接悬赏，写进去的是一份已经过期的快照。
+   * 2. 停 tick。
+   * 3. 完成切磋清理并收集存档。走的就是断线那条路（removePlayer 先结束切磋
+   *    再取档），所以停服时存下的是切磋前的血，不是场上那个临时值。
+   * 4. 在截止时间内反复试。
+   * 5. 关连接与库。**先把仓储从协调者上摘掉**：socket 的 close 事件是异步
+   *    派发的，那些迟到的回调会走 removePlayer → retire，撞上一个已经关闭的
+   *    数据库连接。摘掉之后它们变成 no-op。
+   */
+  const runShutdown = async (): Promise<ShutdownResult> => {
+    wss.off('connection', onConnection)
+    // 这个窗口里新握上来的连接不会被 attachConnection 接管，等第 5 步一起 terminate
+    for (const client of wss.clients) client.pause()
+
+    clearInterval(timer)
+    // **停机时新加的定时器也必须停。** 少了这一行，`close()` 之后
+    // setInterval 还挂在事件循环上，进程退不出去；而且它还会继续给正在
+    // 被关的连接发 ping、把已经 pause 掉的连接判成失活
+    clearInterval(sweepTimer)
+
+    // 截止时间在**任何一次写库之前**就定下来，而且请人出房间之前先把协调者
+    // 切到「只收档」—— 两条都是为了让 deadlineMs 真的管得住整个窗口。
+    // 少了后者，removePlayer 会为每个在线玩家立刻写一次库，库不可写时
+    // 每次等满 better-sqlite3 的 busy 超时（默认 5 秒），满房 20 人 100 秒，
+    // 期限还没开始算就已经超出部署那边 10 秒的宽限期了
+    const deadline = Date.now() + deadlineMs
+    room.saves.beginShutdown()
+    for (const id of [...room.players.keys()]) room.removePlayer(id)
+
+    // 每一轮都把「到期限还剩多久」当预算交给 flush：一轮里的 save 是同步的，
+    // 不给预算的话单独一轮就能把整个期限花光甚至超出去（20 条 × busy 超时）
+    let res = room.saves.flush({ budgetMs: deadline - Date.now() })
+    while (!res.ok && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, SAVE_RETRY_MS))
+      res = room.saves.flush({ budgetMs: deadline - Date.now() })
+    }
+    if (!res.ok) {
+      console.error(`[停机] 截止时间到，仍有 ${res.pending} 条存档没能写进库`)
+    }
+
+    room.saves.detach()
+    for (const client of wss.clients) client.terminate()
+    wss.close()
+    // **必须先掐断空闲的 keep-alive 连接。** `httpServer.close()` 只是停止
+    // 接受新连接，已建立的连接要等对端关或者超时——而 scripts/smoke.mjs 里
+    // 那两次 fetch 留下的 keep-alive socket 一直空闲着，于是 close() 的回调
+    // 永远不来，脚本挂到被 timeout 杀掉（退出码 124）。生产上收到 SIGTERM
+    // 时同理：不掐断就得干等一个 keep-alive 周期才退得出去。
+    httpServer.closeAllConnections()
+    await new Promise<void>((done) => httpServer.close(() => done()))
+    store?.close()
+    return { ok: res.ok, unsaved: res.pending }
+  }
+
+  /**
+   * 只跑一次，之后重复调用拿到同一个 Promise。
+   * 关库是不可重入的：第二次 `close()` 真的再跑一遍会撞上
+   * 「The database connection is not open」。收到 SIGTERM 之后紧接着
+   * 又 Ctrl-C 一下就是这个场景。
+   */
+  let shutdown: Promise<ShutdownResult> | null = null
+
   return {
     port: actualPort,
     room,
-    async close() {
-      clearInterval(timer)
-
-      // 顺序要紧：socket 的 close 事件是异步派发的，会触发 removePlayer → flushPlayer。
-      // 若先关库再拆连接，那些迟到的回调会撞上一个已关闭的数据库连接，
-      // 那一刻的存档就丢了。所以先把在线玩家全部落盘，再把 store 摘掉
-      // （之后到达的 flushPlayer 变成 no-op），最后才真正关库。
-      for (const id of [...room.players.keys()]) room.flushPlayer(id)
-      const store = room.store
-      room.store = null
-
-      for (const client of wss.clients) client.terminate()
-      wss.close()
-      // **必须先掐断空闲的 keep-alive 连接。** `httpServer.close()` 只是停止
-      // 接受新连接，已建立的连接要等对端关或者超时——而 scripts/smoke.mjs 里
-      // 那两次 fetch 留下的 keep-alive socket 一直空闲着，于是 close() 的回调
-      // 永远不来，脚本挂到被 timeout 杀掉（退出码 124）。生产上收到 SIGTERM
-      // 时同理：不掐断就得干等一个 keep-alive 周期才退得出去。
-      httpServer.closeAllConnections()
-      await new Promise<void>((res) => httpServer.close(() => res()))
-      store?.close()
+    close() {
+      shutdown ??= runShutdown()
+      return shutdown
     },
   }
 }
@@ -91,10 +256,40 @@ export async function startServer(port = 3000, dbPath = 'sg.db'): Promise<Server
 const invokedDirectly =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href
 
+/** 环境变量里的正整数。没给、或者给了个不是正整数的值，就用实现里的默认值 */
+function envInt(name: string): number | undefined {
+  const raw = process.env[name]
+  if (raw === undefined) return undefined
+  const n = Number(raw)
+  return Number.isInteger(n) && n > 0 ? n : undefined
+}
+
 if (invokedDirectly) {
   const port = Number(process.env.PORT ?? 3000)
   const dbPath = process.env.DB_PATH ?? 'sg.db'
-  startServer(port, dbPath).then((h) => {
+  startServer(port, dbPath, {
+    saveDeadlineMs: envInt('SAVE_DEADLINE_MS'),
+    offlinePendingMax: envInt('OFFLINE_PENDING_MAX'),
+    trustedProxies: process.env.TRUSTED_PROXIES,
+  }).then((h) => {
     console.log(`巴郡东郊已开服：http://localhost:${h.port}`)
+    /**
+     * 没有这两个处理器的话，`docker stop` 的 SIGTERM 走 Node 的默认行为
+     * ——进程立刻死掉，10 秒宽限期一秒没用上，最近一个落盘周期内所有人的
+     * 进度（刚交的悬赏、刚买的装备）连一次写盘机会都没有。
+     *
+     * `once`：第二个信号不该再开一条流程。close() 本身也是幂等的，
+     * 两道一起兜住「SIGTERM 之后手动 Ctrl-C」。
+     * 退出码是唯一能让编排系统看见「这次停机没存完」的信号。
+     */
+    for (const sig of ['SIGTERM', 'SIGINT'] as const) {
+      process.once(sig, () => {
+        console.log(`收到 ${sig}，开始停机`)
+        h.close().then((r) => {
+          console.log(r.ok ? '停机完成，存档已全部落盘' : `停机结束，${r.unsaved} 条存档未落盘`)
+          process.exit(r.ok ? 0 : 1)
+        })
+      })
+    }
   })
 }

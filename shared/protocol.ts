@@ -14,6 +14,76 @@ import type {
 } from './types'
 
 /**
+ * 协议版本。`join` 带上它，`welcome` 回一份。
+ *
+ * 为什么现在就要有：第 3、6、7 轮会改变客户端**解释**快照的方式（新的目标
+ * 字段、新的槽位、新的怪物阶段）。而部署一份新的静态文件**不会**替换掉已经
+ * 打开的旧页面 —— 那个页面会带着旧的理解一直重连上来，把新槽位当成老招式画。
+ * 版本对不上时明确提示刷新，比让它静默地画错要好。
+ *
+ * 1 = 引入这个字段之前的那一版，缺省就按它算。
+ * 2 = 加入版本握手的这一版；**此刻还没有任何破坏性改动**，所以两版都收。
+ * 真正发布新的目标规则或新招式时，这个数和 `MIN_CLIENT_VERSION` 一起往上抬。
+ */
+export const PROTOCOL_VERSION = 2
+
+/**
+ * 还肯接待的最老客户端版本。比它更老的收到一句可读的刷新提示然后断开。
+ *
+ * 现在是 1：版本握手本身不改变任何行为，旧页面照样玩得下去，
+ * 这一轮不该把正在玩的人踢下线。
+ */
+export const MIN_CLIENT_VERSION = 1
+
+/**
+ * 服务器主动关闭时用的 WebSocket 关闭码。
+ *
+ * 1000（正常关闭）区分不出「服务器重启」和「这个客户端被拒了」，而两者
+ * 该有完全不同的反应：前者要继续重试等服务器回来，后者要停下。
+ * 4000~4999 是留给应用自己定义的区间。
+ */
+export const CLOSE_SERVER_CLOSING = 4001
+
+/**
+ * 服务端会发出的错误码。**收窄成联合类型而不是裸字符串**，
+ * 这样下面那张重试分类表漏掉一个码时类型检查就会报出来。
+ */
+export type ErrorCode =
+  | 'ROOM_FULL'
+  | 'ALREADY_JOINED'
+  | 'BAD_MESSAGE'
+  | 'NOT_JOINED'
+  | 'INTERNAL_ERROR'
+  | 'VERSION_MISMATCH'
+  | 'TOO_MANY_ATTEMPTS'
+  | 'SLOW_CONNECTION'
+
+/**
+ * 这个错误值不值得自动重试。**分类只有这一处出处** ——
+ * 客户端照着它决定是继续退避重连还是停下来等玩家操作。
+ *
+ * 判据是「等一会儿再来有没有可能成功」：
+ *   - 房间满了、服务器内部故障、连接太慢被断：等一会儿有戏 → 重试
+ *   - 重复登录、消息不合法、没加入就发指令、版本对不上：再来一百次也一样，
+ *     而且前三种说明客户端自己有问题，重试只会把服务器当沙包 → 停下
+ *   - 建连太频繁被限流：这是**为了挡住停不下来的旧页面**才有的闸
+ *     （见第 2 轮的协议兼容一节），自动重试正好是它要挡的行为 → 停下
+ *
+ * 认不出的码当作不可重试：新服务端加了个码、老客户端不认识，
+ * 停下来让玩家看见提示，比闷头重连一个永远不会成功的连接好。
+ */
+export function errorRetry(code: string): 'retry' | 'stop' {
+  switch (code) {
+    case 'ROOM_FULL':
+    case 'INTERNAL_ERROR':
+    case 'SLOW_CONNECTION':
+      return 'retry'
+    default:
+      return 'stop'
+  }
+}
+
+/**
  * 状态在协议里的形态。`acc`（距下一跳的累积秒数）**不发**——
  * 客户端不预测伤害，它只需要 remain 画倒计时、mag 备用。见 shared/status.ts。
  */
@@ -32,7 +102,8 @@ export interface StatusNet {
 // ---------- 客户端 → 服务器 ----------
 
 export type ClientMsg =
-  | { t: 'join'; token?: string; nickname: string; cls: ClassId }
+  /** `ver` 缺省视为 1 —— 引入版本握手之前的客户端不会带它。见 PROTOCOL_VERSION */
+  | { t: 'join'; token?: string; nickname: string; cls: ClassId; ver?: number }
   | { t: 'input'; inputs: Input[] }
   | { t: 'chat'; text: string }
   | { t: 'pickup'; dropId: string }
@@ -245,7 +316,11 @@ export type GameEvent =
   | CastEvent
 
 export type ServerMsg =
-  | { t: 'welcome'; playerId: string; token: string; mapId: string; tickRate: number }
+  /**
+   * `ver` 是**服务端**的协议版本。客户端据此判断自己是不是比服务端老一截，
+   * 并在提示里说得出「刷新一下」而不是只报一个数字。
+   */
+  | { t: 'welcome'; playerId: string; token: string; mapId: string; tickRate: number; ver: number }
   | {
       t: 'snapshot'
       tick: number
@@ -383,7 +458,15 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case 'join': {
       if (!validNickname(o.nickname)) return null
       if (!isClassId(o.cls)) return null
-      const msg: ClientMsg = { t: 'join', nickname: o.nickname, cls: o.cls }
+      // ver 是不受信任的输入。**不合法当作没带**（= 版本 1）而不是拒掉整条
+      // join —— 与下面 cast 里 targetId 的处理同一个态度：一个说不清的可选
+      // 字段不该让一个本来合法的入场请求变成「消息格式非法」
+      const ver = Number.isInteger(o.ver) && (o.ver as number) > 0
+        ? (o.ver as number)
+        : undefined
+      const msg: ClientMsg = {
+        t: 'join', nickname: o.nickname, cls: o.cls, ...(ver !== undefined ? { ver } : {}),
+      }
       if (typeof o.token === 'string' && o.token.length > 0 && o.token.length <= 64) {
         return { ...msg, token: o.token }
       }

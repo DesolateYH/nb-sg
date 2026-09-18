@@ -1,8 +1,10 @@
 import { MAP_H, MAP_W } from '../../shared/constants'
 import { GATHER_NODES } from '../../shared/gather'
+import { NPCS } from '../../shared/npc'
 import { WAYSTATIONS, type WaystationId } from '../../shared/waystation'
 import { ITEMS } from '../../shared/items'
 import type { ItemId } from '../../shared/types'
+import type { TargetSpot } from '../../shared/domain/targetSpots'
 
 /**
  * 全屏世界地图的**排版**。和 hudLayout.ts 同一条规矩：纯数据，不碰 Phaser，
@@ -39,6 +41,25 @@ export interface MapLayout {
    * 那一整条是空的（HUD 的面板在左上，标题居中，两者不冲突）。
    */
   legendY: number
+  /**
+   * 地图下方两行说明的基线。
+   *
+   * 第一行常驻，写中心村那三位在哪（木牌 / 货郎 / 铁匠在图上只有三个小三角，
+   * 而中心村那一簇在图上只占十几个像素，三个名字写上去必然叠在一起）；
+   * 第二行只在追踪着悬赏时出现，说清圈出来的是刷新点还是采集点。
+   *
+   * 放在**地图下方**不再有当初图例那个问题：全屏地图开着的时候整块屏幕
+   * 压着一层 0.82 的暗罩，技能栏已经被盖住了，那一带是空的。
+   */
+  footY: number
+  foot2Y: number
+  /**
+   * 两行说明的**左**缘。地图是居中的，这两行却靠屏幕左缘 —— 因为屏幕右下角
+   * 那一排 DOM 任务栏（十一颗按钮，宽度接近半屏）是覆盖在 canvas 上的，
+   * 暗罩盖不住它。跟着地图居中的话这两行正好被它压掉一半：拍图验过。
+   * 触屏下任务栏被挪到左上，底部左缘同样是空的。
+   */
+  footX: number
 }
 
 /**
@@ -58,6 +79,11 @@ export function worldMapLayout(vw: number, vh: number): MapLayout {
     y: top + HEAD_H,
     titleY: top + 12,
     legendY: top + HEAD_H - 10,
+    // 贴着地图底边下方 8 px。**留白只能给这么多**：窗口矮到 240 时地图本身
+    // 已经顶着 size 的下限（120），底下只剩三十几像素放这两行
+    footY: top + HEAD_H + size + 8,
+    foot2Y: top + HEAD_H + size + 24,
+    footX: 12,
   }
 }
 
@@ -71,7 +97,24 @@ export interface MapMark {
   y: number
   /** 显示的文字。空串 = 只画点不写字 */
   label: string
-  kind: 'station' | 'station-unknown' | 'node' | 'self'
+  kind: 'station' | 'station-unknown' | 'node' | 'self' | NpcMarkKind
+}
+
+/**
+ * 中心村那三位。kind 直接沿用 `NpcDef.kind`（merchant / board / smith），
+ * 不另起一套名字 —— 图上那三个标记和地面上那三个摊子是同一批东西。
+ */
+export type NpcMarkKind = 'merchant' | 'board' | 'smith'
+
+/**
+ * 三位各自的色号。**按各自的形体取色**：木牌是茅顶木板、货郎是红篷子
+ * （见 index.html 里商店页那句「红篷子那个」）、铁匠是炉火旁的铁。
+ * 图上只有三个小三角，颜色是唯一分得开它们的东西。
+ */
+export const NPC_COLOR: Record<NpcMarkKind, number> = {
+  board: 0xd8b06a,
+  merchant: 0xd8604c,
+  smith: 0x8f9bb0,
 }
 
 /**
@@ -82,6 +125,12 @@ export interface MapMark {
  *
  * 采集点**只画点、不写字**：四十四处，全写上名字整张图会糊成一片。
  * 点的颜色按产什么分，图例里说清哪个色是什么。
+ *
+ * 中心村的木牌、货郎、铁匠**新加的三个三角**同理不写字：三位都挤在离中心
+ * 一百多像素的范围内，在图上是十几个像素，名字必然叠成一团（小窗口下更糟）。
+ * 名字改由地图下方那一行常驻说明给出，见 MapLayout.footY。
+ * 加它们的理由：接悬赏、买药、打造这三件事全在这一带，而在这之前，
+ * 一张四千八的图上唯一被标出来的中心村设施是驿站碑。
  */
 export function mapMarks(visited: readonly string[], selfX: number, selfY: number): MapMark[] {
   const out: MapMark[] = []
@@ -95,6 +144,11 @@ export function mapMarks(visited: readonly string[], selfX: number, selfY: numbe
       label: w.name,
       kind: visited.includes(w.id as WaystationId) ? 'station' : 'station-unknown',
     })
+  }
+  // NPC 画在驿站**之后**：中心村驿的菱形和这三个三角离得只有十几像素，
+  // 后画的压在上面 —— 而「木牌在哪」是新玩家要找的，驿站碑他已经站在跟前了
+  for (const n of NPCS) {
+    out.push({ x: n.x, y: n.y, label: '', kind: n.kind })
   }
   // 自己画在**最后**：地图上点会挤在一起，被一座驿站盖住自己的位置
   // 是这块 UI 唯一不能出的错（和小地图同一条规矩）
@@ -114,6 +168,18 @@ export const NODE_COLOR: Partial<Record<ItemId, number>> = {
 export function legendItems(): { color: number; text: string }[] {
   return (Object.keys(NODE_COLOR) as ItemId[])
     .map((id) => ({ color: NODE_COLOR[id]!, text: ITEMS[id].name }))
+}
+
+/**
+ * 目标位置 → 图上那个圈。
+ *
+ * 半径跟着地图比例缩，但**有下限**：一处采集点的 70 px 在 562 的图上只剩
+ * 8 px，再小就读不出是个圈、只是个点，而「一片地方」正是这个圈要表达的东西
+ * （尤其对怪 —— 它在巡逻圆上转，不在圆心站着）。
+ */
+export function spotCircle(s: TargetSpot, l: MapLayout): { x: number; y: number; r: number } {
+  const p = toMap(s.x, s.y, l)
+  return { x: p.x, y: p.y, r: Math.max(7, (s.radius / MAP_W) * l.size) }
 }
 
 /** 已踏勘 / 未踏勘的驿站各几座。标题那一行要报「9 座里去过几座」 */
