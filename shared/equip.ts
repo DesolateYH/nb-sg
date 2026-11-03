@@ -74,6 +74,9 @@ export const EQUIPS: Partial<Record<ItemId, EquipDef>> = {
 
 /** 认不出就是 null。itemId 可能来自存档或协议，都是外部输入 */
 export function equipOf(id: ItemId): EquipDef | null {
+  // 必须查自有属性：EQUIPS 是普通对象，'toString' / '__proto__' 这类原型键
+  // 取出来是函数或对象，`?? null` 拦不住
+  if (!Object.prototype.hasOwnProperty.call(EQUIPS, id)) return null
   return EQUIPS[id] ?? null
 }
 
@@ -88,8 +91,11 @@ export function equipBonus(e: Equipped): Attrs {
   for (const part of EQUIP_PARTS) {
     const id = e[part]
     if (id === null) continue
+    if (!Object.prototype.hasOwnProperty.call(EQUIPS, id)) continue
     const def = EQUIPS[id]
     if (!def) continue
+    // 部位也要对得上：weapon 里塞一件甲，不该白拿甲的那份体质
+    if (def.part !== part) continue
     out.wuli += def.bonus.wuli ?? 0
     out.zhili += def.bonus.zhili ?? 0
     out.tizhi += def.bonus.tizhi ?? 0
