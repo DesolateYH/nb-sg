@@ -78,6 +78,22 @@ describe('applyStatus', () => {
     applyStatus(list, 'zhuihun', 20, 5)   // 新的更弱但更长
     expect(list[0].remain).toBe(20)
   })
+
+  it('移速状态漏传 mag 时按 1 算 —— 不能把人钉在原地', () => {
+    // 原来的默认值是 0，而 moveMulOf 把任何 < 1 的 mag 都当减速，
+    // 于是漏传 mag 的减速状态把移速乘成 0，人物再也动不了。
+    const list: StatusInstance[] = []
+    applyStatus(list, 'jiansu', 2)
+    expect(moveMulOf(list)).toBe(1)
+  })
+
+  it('DoT 漏传 mag 时仍然是 0 —— 另一条默认值不变', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhongdu', 3)
+    const ticks = tickStatuses(list, 3)
+    expect(ticks).toHaveLength(1)
+    expect(ticks[0].amount).toBe(0)
+  })
 })
 
 describe('tickStatuses', () => {

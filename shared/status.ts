@@ -164,17 +164,20 @@ const EPS = 1e-6
  * 一个长的弱状态，讲不清也测不顺。
  */
 export function applyStatus(
-  list: StatusInstance[], id: StatusId, duration: number, mag = 0,
+  list: StatusInstance[], id: StatusId, duration: number, mag?: number,
 ): void {
+  // 缺省幅度按效果解释：移速状态缺省是「原速」（1），其余（dot/regen/actionBlock）是 0。
+  // 一律缺省 0 会把漏传 mag 的减速当成 mag = 0，moveMulOf 算出来就是原地不动。
+  const m = mag ?? (STATUSES[id].effect === 'moveMul' ? 1 : 0)
   const cur = list.find((s) => s.id === id)
   if (cur) {
-    cur.mag = mag
+    cur.mag = m
     cur.remain = Math.max(cur.remain, duration)
     // 叠层：涨到上限就不再涨。不可叠的状态 maxStacks 缺省 1，所以恒为 1
     cur.stacks = Math.min(cur.stacks + 1, STATUSES[id].maxStacks ?? 1)
     return
   }
-  list.push({ id, remain: duration, mag, acc: 0, stacks: 1 })
+  list.push({ id, remain: duration, mag: m, acc: 0, stacks: 1 })
 }
 
 /**
