@@ -54,6 +54,18 @@ describe('tileGrid', () => {
       expect(t.h).toBeGreaterThan(0)
     }
   })
+
+  it('max 不是有限值时退化成整张图 —— NaN 不能切出零块', () => {
+    expect(tileGrid(10, 10, NaN)).toEqual([{ x: 0, y: 0, w: 10, h: 10 }])
+  })
+
+  it('max 为 0 时退化成整张图 —— 否则 n 是 Infinity，循环永远停不下来', () => {
+    expect(tileGrid(100, 100, 0)).toEqual([{ x: 0, y: 0, w: 100, h: 100 }])
+  })
+
+  it('max 为负时退化成整张图', () => {
+    expect(tileGrid(10, 10, -5)).toEqual([{ x: 0, y: 0, w: 10, h: 10 }])
+  })
 })
 
 describe('当前这张图的烤制块数', () => {

@@ -59,6 +59,10 @@ function splitAxis(total: number, max: number): { at: number; len: number }[] {
  * 块之间不重叠、不留缝，并集正好是整张图。
  */
 export function tileGrid(w: number, h: number, max: number): BakeTile[] {
+  // max 非法时没有「块上限」可言，整张图当一块返回。
+  // 不能退回 1：0 会让 `total / max` 变成 Infinity、循环永远停不下来，
+  // 而 1 会切出一堆 1px 的碎块 —— 两者都不是「退化成整张图」该有的样子
+  if (!Number.isFinite(max) || max < 1) return [{ x: 0, y: 0, w, h }]
   const tiles: BakeTile[] = []
   for (const row of splitAxis(h, max)) {
     for (const col of splitAxis(w, max)) {
