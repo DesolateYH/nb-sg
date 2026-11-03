@@ -662,13 +662,20 @@ export function stepProjectiles(room: Room): void {
     let alive = true
     for (let i = 0; i < SUBSTEPS_PER_TICK && alive; i++) {
       const t = pr.targetId ? room.mobs.get(pr.targetId) : undefined
-      const targetPos = t && !t.dead ? { x: t.x, y: t.y } : null
+      const owner = room.players.get(pr.ownerId)
+      const foe = owner ? duelFoe(room, owner) : null
+      // 打怪时追怪。打切磋对手时 mobs 里查不到，要改追对手本人——
+      // 否则弹丸只会沿着出膛方向直线飞，对手横走两步就躲开了。
+      // 只在双方还在同一场切磋里时才追：切磋结束或换人后不再拐弯
+      const targetPos = t && !t.dead
+        ? { x: t.x, y: t.y }
+        : foe && pr.targetId === foe.id
+          ? { x: foe.x, y: foe.y }
+          : null
       alive = stepProjectile(pr, SIM_DT, room.map, targetPos)
       if (!alive) break
       // 弹丸也能打到切磋对手。**先判它**：不判的话游侠与仙术士的普攻
       // （都是弹丸）在切磋里完全无效，那两个职业就没法切磋
-      const owner = room.players.get(pr.ownerId)
-      const foe = owner ? duelFoe(room, owner) : null
       if (foe && circlesOverlap(pr.x, pr.y, pr.radius, foe.x, foe.y, PLAYER_R)) {
         applyAll(foe, pr.applies)
         hurtDuel(room, foe, pr.damage)

@@ -130,6 +130,26 @@ describe('对打', () => {
     expect(b.hp).toBeLessThan(before)
   })
 
+  // 弹丸不只是「出膛」就算数：切磋对手会走位，直线飞行的话
+  // 200px 外横着走两步就躲开了，弹丸只会白白超程消失
+  it('弹丸要追着切磋对手转向 —— 直线飞行的话会让对手走位躲掉', () => {
+    const { room, a, b } = setup('youxia')
+    start(room)
+    a.x = 1200; a.y = 1200
+    b.x = 1400; b.y = 1200
+    a.targetId = 'p2'
+    const before = b.hp
+    resolvePlayerAction(room, a, -1)
+    expect(room.projectiles.size).toBe(1)
+    // 对手横向匀速走开（210 px/s，和玩家移速同档），弹丸速度 520 追得上
+    for (let i = 0; i < 200 && room.projectiles.size > 0; i++) {
+      b.y += 210 * TICK_DT
+      stepProjectiles(room)
+    }
+    expect(room.projectiles.size).toBe(0)
+    expect(b.hp).toBeLessThan(before)
+  })
+
   it('**打不死**：血最低到 1，然后判结束、双方还原', () => {
     const { room, a, b } = setup()
     a.hp = 90
