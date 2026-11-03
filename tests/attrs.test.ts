@@ -75,4 +75,17 @@ describe('四属性派生', () => {
     expect(attrsOf('jianshi', 0)).toEqual(attrsOf('jianshi', 1))
     expect(attrsOf('jianshi', -5)).toEqual(attrsOf('jianshi', 1))
   })
+
+  it('非有限等级退化成 1 级，不把整张属性表变成 NaN', () => {
+    // Math.floor(NaN) 还是 NaN，原来的 Math.max(0, NaN) 也是 NaN，
+    // 于是四条属性一起变成 NaN。存档被改坏或调用方算错时不该这么烂。
+    const one = attrsOf('jianshi', 1)
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      const a = attrsOf('jianshi', bad)
+      expect(a, String(bad)).toEqual(one)
+      for (const key of ['wuli', 'zhili', 'tizhi', 'minjie'] as const) {
+        expect(Number.isFinite(a[key]), `${bad} ${key}`).toBe(true)
+      }
+    }
+  })
 })

@@ -127,7 +127,10 @@ export function attrsOf(cls: ClassId, level: number): Attrs {
   const b = ATTRS_BASE[cls]
   const g = ATTRS_GROWTH[cls]
   // 1 级是起点，更低的等级（存档被改坏、或调用方算错）夹回 1 级而不是负成长
-  const n = Math.max(0, Math.floor(level) - 1)
+  // 非有限等级（NaN / ±Infinity）同样退回 1 级：Math.floor(NaN) 是 NaN，
+  // 不做这一步的话 Math.max(0, NaN) 还是 NaN，四条属性会一起烂掉
+  const lv = Number.isFinite(level) ? level : 1
+  const n = Math.max(0, Math.floor(lv) - 1)
   return {
     wuli: b.wuli + g.wuli * n,
     zhili: b.zhili + g.zhili * n,
