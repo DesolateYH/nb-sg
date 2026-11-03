@@ -54,6 +54,29 @@ describe('auraFor', () => {
     expect(ten.intensity).toBeLessThanOrEqual(1)
   })
 
+  /**
+   * `slice(0, max)` 在 max 为负时是从**尾部**截，不是「一个都不要」。
+   * 两条以上时就会留下前面几条 —— 调用方把配额算成负数（例如
+   * 「本帧预算已用完」）时，本该静默的光效反而还在画。
+   */
+  it('max 为负时返回空，而不是从尾部截断', () => {
+    expect(auraFor([st('zhongdu')], -1)).toEqual([])
+    expect(auraFor([st('zhongdu'), st('zaisheng')], -1)).toEqual([])
+    expect(auraFor([
+      st('zhongdu'), st('zaisheng'), st('fuzu'), st('xuanyun'),
+    ], -1)).toEqual([])
+  })
+
+  it('max 为 0 时返回空', () => {
+    expect(auraFor([st('zhongdu')], 0)).toEqual([])
+  })
+
+  it('正数上限照常工作 —— 修负数是收窄，不是改语义', () => {
+    expect(auraFor([st('zhongdu')], 1)).toHaveLength(1)
+    expect(auraFor([st('zhongdu'), st('zaisheng')], 1)).toHaveLength(1)
+    expect(auraFor([st('zhongdu'), st('zaisheng')])).toHaveLength(2)
+  })
+
   it('强度落在 0..1 —— 画法层拿它当比例用', () => {
     for (const id of Object.keys(STATUSES) as StatusId[]) {
       for (const stacks of [1, 3, 10, 99]) {
