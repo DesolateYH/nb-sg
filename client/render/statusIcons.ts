@@ -30,13 +30,17 @@ export interface StatusIcon {
  * 同类按 id 定序，所以顺序与入参顺序无关——否则快照顺序一变图标就跳。
  */
 export function iconRow(list: StatusNet[], max = ICON_MAX): StatusIcon[] {
+  // slice 的第二个参数为负时是「从尾部数」，会把「一个都不显示」变成
+  // 「少显示最后一个」；NaN / Infinity 也不是能直接交给 slice 的上限。
+  // 统一收成 [0, ...] 的整数，非有限数按 0 处理。
+  const limit = Number.isFinite(max) ? Math.max(0, Math.floor(max)) : 0
   const sorted = [...list].sort((a, b) => {
     const ha = STATUSES[a.id].harmful ? 0 : 1
     const hb = STATUSES[b.id].harmful ? 0 : 1
     if (ha !== hb) return ha - hb
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
   })
-  return sorted.slice(0, max).map((s) => {
+  return sorted.slice(0, limit).map((s) => {
     const def = STATUSES[s.id]
     return {
       glyph: def.glyph,

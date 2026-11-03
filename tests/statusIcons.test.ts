@@ -57,4 +57,27 @@ describe('iconRow', () => {
     iconRow(list)
     expect(list.map((s) => s.id)).toEqual(snapshot)
   })
+
+  /**
+   * 负的 max 传给 slice 会被当成「从尾部数」：两个图标时 slice(0,-1)
+   * 留下的是第一个，正好是「全显示但少最后一个」—— 该显示 0 个却显示了 1 个。
+   * 单个元素时它碰巧也是空数组，所以必须用两个元素才能暴露。
+   */
+  it('max 为 0 或负数时一个都不显示', () => {
+    const one: StatusNet[] = [{ id: 'zhongdu', remain: 1, mag: 0, stacks: 1 }]
+    const two: StatusNet[] = [
+      { id: 'zhongdu', remain: 1, mag: 0, stacks: 1 },
+      { id: 'zaisheng', remain: 1, mag: 0, stacks: 1 },
+    ]
+    expect(iconRow(one, -1)).toEqual([])
+    expect(iconRow(one, 0)).toEqual([])
+    expect(iconRow(two, -1)).toEqual([])
+    expect(iconRow(two, -5)).toEqual([])
+  })
+
+  it('max 不是有限数时按 0 处理 —— 不把 Infinity 当「全显示」', () => {
+    const one: StatusNet[] = [{ id: 'zhongdu', remain: 1, mag: 0, stacks: 1 }]
+    expect(iconRow(one, Number.NaN)).toEqual([])
+    expect(iconRow(one, Number.POSITIVE_INFINITY)).toEqual([])
+  })
 })
