@@ -789,20 +789,22 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
         reject('ALREADY_JOINED', '这个角色已经在别处登录了')
         return
       }
-      // 库长期不可写时离线待保存会一直堆着，堆到上限就不再放人进来：
-      // 放进来意味着又多一个退场时要落盘的角色，而那份数据同样存不下去。
-      // 与其让这张表无限长、把还没保住的进度越攒越多，不如在门口就把故障说清楚。
-      // 复用 INTERNAL_ERROR 而不是新造一个码 —— 这是服务器侧的临时故障，
-      // 运维把库修好就能进，客户端对它的重试分类与其他内部错误一致
-      if (room.saves.offlineFull()) {
-        console.error(`[存档] 离线待保存已达上限（${room.saves.pendingCount()} 条），拒绝新入场`)
-        reject('INTERNAL_ERROR', '存档暂时无法写入，请稍后再试')
-        return
-      }
       const token = msg.token ?? randomUUID()
       // **待保存那一份优先于库里那一份。** 上一次断线的存档没写进去时库里是
       // 旧进度，直接读库等于让玩家回退：打完一张悬赏、断线、马上重登，悬赏白打
       const rec = msg.token ? room.saves.recover(msg.token) : null
+      // 库长期不可写时离线待保存会一直堆着，堆到上限就不再放人进来：
+      // 放进来意味着又多一个退场时要落盘的角色，而那份数据同样存不下去。
+      // 但**先认领本人那一份再判满**：这张表可能正是被他自己的待保存记录占满的，
+      // 先拒的话他永远没法把自己那条摘走，唯一的收缩路径就被堵死了。
+      // 只有在 recover 也没找到（这个凭据不拥有表里的任何一条）时才拒。
+      // 复用 INTERNAL_ERROR 而不是新造一个码 —— 这是服务器侧的临时故障，
+      // 运维把库修好就能进，客户端对它的重试分类与其他内部错误一致
+      if (!rec && room.saves.offlineFull()) {
+        console.error(`[存档] 离线待保存已达上限（${room.saves.pendingCount()} 条），拒绝新入场`)
+        reject('INTERNAL_ERROR', '存档暂时无法写入，请稍后再试')
+        return
+      }
 
       // 快照里的 id 每次连接重新生成；token 是凭据，绝不进快照
       const id = randomUUID()
