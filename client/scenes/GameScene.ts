@@ -1423,7 +1423,9 @@ export class GameScene extends Phaser.Scene {
    * 并重画上面那几个点。窗口窄到放不下时两层一起隐藏，见 minimapRect。
    */
   private renderMinimap(): void {
-    const rect = this.showMinimap ? minimapRect(this.scale.width, this.insets) : null
+    const rect = this.showMinimap
+      ? minimapRect(this.scale.width, this.insets, this.scale.height)
+      : null
     if (!rect) {
       this.miniBase.setVisible(false)
       this.miniBlips.setVisible(false).clear()

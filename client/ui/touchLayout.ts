@@ -114,7 +114,7 @@ export function touchLayout(
   // **矮屏上这一列会顶到右上角的小地图** —— 横屏手机（844×390）实测
   // 「拾」正好压掉小地图的下沿。顶得到就把两层都压低一档、横着排，
   // 谁都不往上长。
-  const mm = minimapRect(w, insets)
+  const mm = minimapRect(w, insets, h)
   const rowA = bottom - 152 * s
   const rowB = bottom - 218 * s
   const hitsMinimap = mm !== null
