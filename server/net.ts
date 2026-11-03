@@ -431,8 +431,14 @@ export function handleEquip(room: Room, playerId: string, slot: number): void {
   // 回滚认的是格子对象 s 而不是下标：consumeSlot 可能把这一格 splice 掉，
   // 那时按对象把它插回原位置；格子还在就只把扣掉的那一件加回去。
   if (old !== null && !addItem(p, old, 1)) {
-    if (s.count === 0) p.inventory.splice(slot, 0, s)
-    else s.count += 1
+    if (s.count === 0) {
+      // 这一格是被 consumeSlot 整格摘掉的（原来只有一件），插回去之前
+      // 必须把扣掉的那一件补回来，否则背包里会留下一个 0 个的格子
+      s.count = 1
+      p.inventory.splice(slot, 0, s)
+    } else {
+      s.count += 1
+    }
     p.equipped[def.part] = old
     room.events.push({
       type: 'notice', playerId: p.id, text: '背包已满，放不下换下来的装备',

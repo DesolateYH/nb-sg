@@ -206,6 +206,33 @@ describe('穿脱', () => {
     expect(noticed(room, '背包')).toBe(true)
   })
 
+  it('回滚补回的是被扣掉的那一件，不能插回一个 0 个的格子', () => {
+    const { room, p } = setup()
+    p.level = 20
+    p.equipped.weapon = 'tiejian'
+    // 损坏/超容量的存档：9 格，第 0 格只有一把精铁刀。
+    // 扣掉它之后背包仍有 8 格，旧铁剑还是放不进去，必须整笔回滚
+    p.inventory = [
+      { itemId: 'jingtiedao', count: 1 },
+      { itemId: 'mj_zhenyuanruti', count: 1 },
+      { itemId: 'mj_jiandangbahuang', count: 1 },
+      { itemId: 'mj_bawangfu', count: 1 },
+      { itemId: 'mj_kuangyanyong', count: 1 },
+      { itemId: 'mj_lingmaijieluo', count: 1 },
+      { itemId: 'mj_jianzhen', count: 1 },
+      { itemId: 'xiaoducang', count: 1 },
+      { itemId: 'dongwupi', count: 1 },
+    ]
+    expect(p.inventory).toHaveLength(INVENTORY_SLOTS + 1)
+
+    handleEquip(room, 'p1', 0)
+
+    expect(p.equipped.weapon).toBe('tiejian')
+    expect(countOf(p, 'jingtiedao')).toBe(1)
+    expect(p.inventory.some((s) => s.count === 0)).toBe(false)
+    expect(noticed(room, '背包')).toBe(true)
+  })
+
   it('等级不够穿不上，也不消耗', () => {
     const { room, p } = setup()
     addItem(p, 'jingtiedao', 1)
