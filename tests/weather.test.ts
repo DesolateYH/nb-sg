@@ -90,6 +90,16 @@ describe('weatherAt', () => {
     expect(WEATHER_IDS).toContain(w.id)
     expect(w.strength).toBeGreaterThanOrEqual(0)
   })
+
+  it('负的有限 tick 行为不变 —— -500 仍然落在原来那一场里', () => {
+    expect(weatherAt(-500)).toEqual({ id: 'clear', strength: 0 })
+  })
+
+  it('非有限 tick 退化成晴天 —— 否则取模得到 NaN，id 会是 undefined', () => {
+    expect(weatherAt(NaN)).toEqual({ id: 'clear', strength: 0 })
+    expect(weatherAt(Infinity)).toEqual({ id: 'clear', strength: 0 })
+    expect(weatherAt(-Infinity)).toEqual({ id: 'clear', strength: 0 })
+  })
 })
 
 describe('weatherName', () => {
