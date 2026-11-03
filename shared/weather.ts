@@ -60,6 +60,9 @@ export interface Weather {
  * 换场只发生在两边强度都是 0 的那一刻，由 tests/weather.test.ts 钉住。
  */
 export function weatherAt(tick: number): Weather {
+  // 非有限 tick 取模还是 NaN，查表拿到 undefined。tick 只增，但数字坏了
+  // 也必须有确定的天气 —— 退化成晴天比把 undefined 漏进渲染层安全
+  if (!Number.isFinite(tick)) return { id: 'clear', strength: 0 }
   const period = TICK_RATE * WEATHER_SPELL_S
   // tick 只增，但别让负数算出负强度
   const total = Math.floor(((tick % (period * CYCLE.length)) + period * CYCLE.length)
