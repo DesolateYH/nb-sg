@@ -97,10 +97,11 @@ export class EdgeWatch {
  * 得多**——技能按钮在窄屏上会换到三四行，用默认值的话横幅正好压在第三行上。
  *
  * 下界 140 是给极矮窗口兜底：算出来比它还小的话横幅会压到角色身上，
- * 那还不如让它和系统提示挤在一起。
+ * 那还不如让它和系统提示挤在一起。但下界不能把横幅顶出屏幕 —— 120/150 px
+ * 高的窗口里 140 已经越过底边，再钳一道「副题留得下」的上界。
  */
 export function bannerY(viewH: number, bottomUsed = SKILL_BAR_BOTTOM + 52): number {
-  return Math.max(140, viewH - bottomUsed - 66)
+  return Math.max(1, Math.min(Math.max(140, viewH - bottomUsed - 66), viewH - 28))
 }
 
 /** 横幅的不透明度。两头各占 22% 淡进淡出，硬切的横幅读作弹窗 */
