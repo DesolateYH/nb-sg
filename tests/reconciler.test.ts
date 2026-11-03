@@ -4,9 +4,9 @@ import { BAJUN_EAST } from '../shared/map'
 import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, maxHpFor } from '../shared/classes'
 import { CENTER_X, CENTER_Y, SIM_DT } from '../shared/constants'
 import { clonePlayer, stepPlayer, type StepCtx } from '../shared/sim'
-import { applyStatus } from '../shared/status'
+import { applyStatus, type StatusInstance } from '../shared/status'
 import type { Command, Input, PlayerState } from '../shared/types'
-import type { PlayerNet, SelfNet } from '../shared/protocol'
+import type { PlayerNet, SelfNet, StatusNet } from '../shared/protocol'
 import { emptyEquipped } from '../shared/equip'
 import { emptyStats } from '../shared/stats'
 
@@ -284,6 +284,62 @@ describe('状态的和解', () => {
     expect(r.local.statuses).toEqual([
       { id: 'zhongdu', remain: 4.5, mag: 3, acc: 0, stacks: 1 },
     ])
+  })
+
+  /**
+   * 滚动发布时新服务端会下发旧客户端不认识的 id。状态表是「本地已知 id」
+   * 的封闭集合，未知 id 一旦进了 recon.local.statuses，下一帧
+   * predict -> stepPlayer -> tickStatuses 就会读 STATUSES[id].interval 抛错；
+   * 打开人物页也会在 Menu.renderStatuses 里抛。所以在快照入口处滤掉。
+   */
+  it('快照里的未知状态 id 不进本地状态表，下一步预测也不抛错', () => {
+    const r = new Reconciler()
+    const p = mkPlayer()
+    r.init(p)
+    const net = toNet(p)
+    net.statuses = [{ id: '__nope__', remain: 1, mag: 0, stacks: 1 } as unknown as StatusNet]
+    r.reconcile(net, toSelf(p), 0, MAP, null)
+    expect(r.local.statuses).toEqual([])
+    expect(() => r.predict(mkInput(1), MAP, null)).not.toThrow()
+  })
+
+  it('未知状态不会让下一帧 predict 在 tickStatuses 里抛错', () => {
+    const r = new Reconciler()
+    const p = mkPlayer()
+    r.init(p)
+    const net = toNet(p)
+    net.statuses = [{ id: '__nope__', remain: 1, mag: 0, stacks: 1 } as unknown as StatusNet]
+    r.reconcile(net, toSelf(p), 0, MAP, null)
+    expect(() => r.predict(mkInput(1), MAP, null)).not.toThrow()
+  })
+
+  it('已知状态与未知状态混在一起时只保留已知的，并继续正常计时', () => {
+    const r = new Reconciler()
+    const p = mkPlayer()
+    r.init(p)
+    const net = toNet(p)
+    net.statuses = [
+      { id: '__nope__', remain: 1, mag: 0, stacks: 1 } as unknown as StatusNet,
+      { id: 'jiansu', remain: 2, mag: 0.5, stacks: 1 },
+    ]
+    r.reconcile(net, toSelf(p), 0, MAP, null)
+    expect(r.local.statuses).toEqual([
+      { id: 'jiansu', remain: 2, mag: 0.5, acc: 0, stacks: 1 },
+    ])
+    expect(() => r.predict(mkInput(1), MAP, null)).not.toThrow()
+    expect(r.local.statuses[0].remain).toBeLessThan(2)
+  })
+
+  it('init 时就滤掉未知状态 —— 首个快照同样可能来自更新的服务端', () => {
+    const r = new Reconciler()
+    const p = mkPlayer()
+    applyStatus(p.statuses, 'zhongdu', 2)
+    p.statuses.push({
+      id: '__nope__', remain: 1, mag: 0, acc: 0, stacks: 1,
+    } as unknown as StatusInstance)
+    r.init(p)
+    expect(r.local.statuses.map((s) => s.id)).toEqual(['zhongdu'])
+    expect(() => r.predict(mkInput(1), MAP, null)).not.toThrow()
   })
 
   it('本地会预测状态的 remain 递减 —— 图标倒计时才不会卡住', () => {

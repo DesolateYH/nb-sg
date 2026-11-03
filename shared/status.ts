@@ -101,6 +101,18 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   xuanyun: { name: '眩晕', glyph: '眩', color: 0xe8a13a, harmful: true, effect: 'actionBlock' },
 }
 
+/**
+ * 过滤掉本地状态目录里没有的 id。
+ *
+ * 滚动发布时新服务端可能下发旧客户端不认识的 id。STATUSES 在类型上是
+ * `Record<StatusId, …>`，但运行时快照不受类型约束 —— 未知 id 一旦进了
+ * tickStatuses / moveMulOf / actionBlockedOf，读 `STATUSES[id]` 就是
+ * undefined，整帧预测直接抛错。所有从网络/存档进来的状态列表都先过这里。
+ */
+export function knownStatuses<T extends { id: string }>(list: readonly T[]): T[] {
+  return list.filter((s) => Object.prototype.hasOwnProperty.call(STATUSES, s.id))
+}
+
 export interface StatusInstance {
   id: StatusId
   /** 剩余秒数 */
