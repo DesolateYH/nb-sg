@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3'
+import { INVENTORY_SLOTS } from '../shared/constants'
 import { isClassId } from '../shared/classes'
 import { ITEMS } from '../shared/items'
 import { EQUIP_PARTS, emptyEquipped, equipOf, type Equipped } from '../shared/equip'
@@ -39,11 +40,20 @@ function parseInventory(raw: string): InventorySlot[] {
   if (!Array.isArray(v)) return []
   const out: InventorySlot[] = []
   for (const item of v) {
+    // 背包只有 INVENTORY_SLOTS 格。存档里多出来的条目直接不认：
+    // 协议里的 slot 最远只到 INVENTORY_SLOTS - 1，多出来的格子玩家永远点不到
+    if (out.length >= INVENTORY_SLOTS) break
     if (typeof item !== 'object' || item === null) continue
     const o = item as Record<string, unknown>
-    if (typeof o.itemId !== 'string' || !(o.itemId in ITEMS)) continue
+    // 必须查自己的键：`'constructor' in ITEMS`、`'__proto__' in ITEMS` 都是 true，
+    // 原型链上的名字会被当成道具放进背包。之后卖店取价拿到的是函数，
+    // `p.wuzhu += price * count` 直接算出 NaN
+    if (typeof o.itemId !== 'string' || !Object.prototype.hasOwnProperty.call(ITEMS, o.itemId)) continue
     if (!Number.isInteger(o.count) || (o.count as number) <= 0) continue
-    out.push({ itemId: o.itemId as ItemId, count: o.count as number })
+    // 不可堆叠的东西一格只能一个。存档里写 count: 99 时夹回 1 而不是整条丢掉：
+    // 丢掉等于把玩家的装备弄没，夹回至少还他一件
+    const count = ITEMS[o.itemId as ItemId].stackable ? (o.count as number) : 1
+    out.push({ itemId: o.itemId as ItemId, count })
   }
   return out
 }

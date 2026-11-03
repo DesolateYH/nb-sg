@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { Store, type SavedProfile } from '../server/persistence'
+import { INVENTORY_SLOTS } from '../shared/constants'
 
 let store: Store | null = null
 
@@ -73,6 +74,32 @@ describe('Store', () => {
     // 转职职业名不是可创建的基础职业。以前这里写 'youxia'，游侠实现之后它合法了
     store.rawSetClassForTest('bad2', 'tianweihuanling')
     expect(store.load('bad2')).toBeNull()
+  })
+})
+
+describe('背包存档校验', () => {
+  it('原型链上的名字不是道具 —— constructor 这类键不该变成背包里的东西', () => {
+    store = new Store(':memory:')
+    store.save('p', PROFILE)
+    // `'constructor' in ITEMS` 是 true，真按 in 判断就会让它混进背包，
+    // 之后卖店时 BUYBACK['constructor'] 拿到的是函数，五铢直接变成 NaN
+    store.rawSetInventoryForTest('p', '[{"itemId":"constructor","count":1}]')
+    expect(store.load('p')!.inventory).toEqual([])
+  })
+
+  it('最多只认 INVENTORY_SLOTS 格 —— 多出来的条目直接丢掉', () => {
+    store = new Store(':memory:')
+    store.save('p', PROFILE)
+    const nine = Array.from({ length: INVENTORY_SLOTS + 1 }, () => ({ itemId: 'zhusun', count: 1 }))
+    store.rawSetInventoryForTest('p', JSON.stringify(nine))
+    expect(store.load('p')!.inventory).toHaveLength(INVENTORY_SLOTS)
+  })
+
+  it('不可堆叠的东西一格只能一个 —— 存档里写 count: 99 要夹回 1', () => {
+    store = new Store(':memory:')
+    store.save('p', PROFILE)
+    store.rawSetInventoryForTest('p', '[{"itemId":"tiejian","count":99}]')
+    expect(store.load('p')!.inventory).toEqual([{ itemId: 'tiejian', count: 1 }])
   })
 })
 
