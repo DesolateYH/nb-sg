@@ -36,6 +36,14 @@ export interface AchieveInput {
 const at = (got: number, need: number) => ({ got, need })
 
 /**
+ * 踏勘过的**真驿站**数。与客户端顶部的 visitedCount 同一条判据：
+ * 对着 WAYSTATIONS 过滤，而不是数 v.visited.length —— 后者会把重复 id
+ * 与未知 id 都算成一座驿站。
+ */
+const stationCount = (v: AchieveInput) =>
+  WAYSTATIONS.filter((w) => v.visited.includes(w.id)).length
+
+/**
  * 十一条。按「等级 / 战斗 / 探索 / 一条硬的」四组排，读下来是一条路线。
  *
  * ⚠ 门槛全是 demo 自创。挑的量级：每一条都对应「玩了多久」的一个自然节点
@@ -52,12 +60,12 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'elite10', name: '镇关', desc: '打死 10 只守关精英', progress: (v) => at(v.stats.elites, 10) },
 
   { id: 'bounty5', name: '跑腿', desc: '交差 5 张悬赏', progress: (v) => at(v.stats.bounties, 5) },
-  { id: 'visit5', name: '踏勘', desc: '走到过 5 座驿站', progress: (v) => at(v.visited.length, 5) },
+  { id: 'visit5', name: '踏勘', desc: '走到过 5 座驿站', progress: (v) => at(stationCount(v), 5) },
   {
     id: 'visitAll',
     name: '走遍巴郡',
     desc: `走到过全部 ${WAYSTATIONS.length} 座驿站`,
-    progress: (v) => at(v.visited.length, WAYSTATIONS.length),
+    progress: (v) => at(stationCount(v), WAYSTATIONS.length),
   },
 
   /**
