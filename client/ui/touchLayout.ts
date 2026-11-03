@@ -129,15 +129,18 @@ export function touchLayout(
   const rowB = Math.max(safe.y + smallR, bottom - 218 * s)
   const hitsMinimap = mm !== null
     && rowB - smallR < mm.y + mm.h && colX + smallR > mm.x
-  // 竖向连三条半径都排不下时，两层竖排本身就会互相压住。
-  // 并成一排两颗（与上面「顶到小地图」同一种排法）：宁可压到别的东西，
-  // 也要保证「药」「拾」都完整在屏幕上、手指够得到。
-  const packed = rowB < safe.y + smallR * 3
+  // 两行挨得比两个直径还近才真的排不下，竖排会互相压住。
+  // 只按「窗口矮」判的话，390×220 这种明明排得下的高度也会被硬挤成一排 ——
+  // 「药」随即压到右上角的技能格上。判据只看两行的实际间距。
+  const packed = rowA - rowB < smallR * 2
   const small = (id: TouchButtonId, label: string, cx: number, cy: number): void => {
     buttons.push({ id, slot: -1, label, x: cx, y: cy, r: smallR })
   }
   if (hitsMinimap || packed) {
-    small('med', '药', colX - 62 * s, rowA)
+    // 并排时「药」往左让开「拾」，但不能让出安全区：左右刘海很宽时
+    // `colX - 62s` 会整颗落到左缘外，那一片按下去不是游戏。
+    const medX = Math.min(right - smallR, Math.max(safe.x + smallR, colX - 62 * s))
+    small('med', '药', medX, rowA)
     small('pick', '拾', colX, rowA)
   } else {
     small('med', '药', colX, rowA)

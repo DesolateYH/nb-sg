@@ -149,6 +149,56 @@ describe('极矮视口', () => {
   }
 })
 
+describe('矮但两行排得下的视口', () => {
+  /**
+   * 390×220：rowA=90.8、rowB=34.7，两行相距 56.1px，比两颗小按钮的
+   * 直径和（42.5px）还宽 —— 完全排得下。硬并成一排会把「药」塞到
+   * x=281.2，压住右上角那两格技能按钮。判据必须是「两行真的挤不下」，
+   * 而不是「窗口矮」。
+   */
+  const SHORT = touchLayout(390, 220, 7)
+
+  it('两行排得下时按钮两两不重叠', () => {
+    for (let i = 0; i < SHORT.buttons.length; i++) {
+      for (let k = i + 1; k < SHORT.buttons.length; k++) {
+        const a = SHORT.buttons[i]
+        const b = SHORT.buttons[k]
+        expect(
+          Math.hypot(a.x - b.x, a.y - b.y),
+          `${a.id} 与 ${b.id} 叠在一起`,
+        ).toBeGreaterThan(a.r + b.r)
+      }
+    }
+  })
+
+  it('药与拾取都完整在视口里', () => {
+    for (const id of ['med', 'pick'] as const) {
+      const b = SHORT.buttons.find((x) => x.id === id)!
+      expect(b.x - b.r, `${id} 左缘出界`).toBeGreaterThanOrEqual(0)
+      expect(b.x + b.r, `${id} 右缘出界`).toBeLessThanOrEqual(390)
+      expect(b.y - b.r, `${id} 上缘出界`).toBeGreaterThanOrEqual(0)
+      expect(b.y + b.r, `${id} 下缘出界`).toBeLessThanOrEqual(220)
+    }
+  })
+
+  /**
+   * 左右各 156 的安全区只剩 78px 宽。挤成一排时「药」若按
+   * `colX - 62s` 硬算会落到 x=134.75，整颗在安全区左缘之外 ——
+   * 那一片按下去是系统手势/黑边，不是游戏。
+   */
+  it('左右安全区很窄时药与拾取的中心仍在安全区内', () => {
+    const insets = { top: 0, right: 156, bottom: 0, left: 156 }
+    const l = touchLayout(390, 220, 7, insets)
+    const left = insets.left
+    const right = 390 - insets.right
+    for (const id of ['med', 'pick'] as const) {
+      const b = l.buttons.find((x) => x.id === id)!
+      expect(b.x, `${id} 跑出安全区左缘`).toBeGreaterThanOrEqual(left + b.r)
+      expect(b.x, `${id} 跑出安全区右缘`).toBeLessThanOrEqual(right - b.r)
+    }
+  })
+})
+
 describe('hitButton', () => {
   it('点在按钮中心就是那一颗', () => {
     const b = PORTRAIT.buttons[0]
