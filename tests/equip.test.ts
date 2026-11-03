@@ -182,6 +182,27 @@ describe('穿脱', () => {
     expect(countOf(p, 'tiejian')).toBe(1)
   })
 
+  it('背包满时旧装备放不回去，整笔换装都不做 —— 不能把旧的吞掉', () => {
+    const { room, p } = setup()
+    p.level = 20
+    p.equipped.weapon = 'tiejian'
+    // 第 0 格两把精铁刀：扣掉一把之后格子还在，背包仍然是满的
+    addItem(p, 'jingtiedao', 2)
+    for (const id of [
+      'mj_zhenyuanruti', 'mj_jiandangbahuang', 'mj_bawangfu',
+      'mj_kuangyanyong', 'mj_lingmaijieluo', 'mj_jianzhen',
+      'xiaoducang',
+    ] as const) addItem(p, id, 1)
+    expect(p.inventory).toHaveLength(INVENTORY_SLOTS)
+
+    handleEquip(room, 'p1', 0)
+
+    expect(p.equipped.weapon).toBe('tiejian')
+    expect(p.inventory[0]).toEqual({ itemId: 'jingtiedao', count: 2 })
+    expect(p.inventory).toHaveLength(INVENTORY_SLOTS)
+    expect(noticed(room, '背包')).toBe(true)
+  })
+
   it('等级不够穿不上，也不消耗', () => {
     const { room, p } = setup()
     addItem(p, 'jingtiedao', 1)
