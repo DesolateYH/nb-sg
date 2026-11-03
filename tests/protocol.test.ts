@@ -167,6 +167,15 @@ describe('parseClientMsg 的 input 命令校验', () => {
     expect(parseClientMsg(wrap([{ seq: 1.5, cmd: null }]))).toBeNull()
   })
 
+  it('seq 超过安全整数一律拒 —— 收下会把 lastSeqAccepted 顶死，之后永久丢输入', () => {
+    expect(parseClientMsg(wrap([{ seq: 1e308, cmd: null }]))).toBeNull()
+    // 正常 seq 与 0 仍然要收
+    expect(parseClientMsg(wrap([{ seq: 0, cmd: null }])))
+      .toEqual({ t: 'input', inputs: [{ seq: 0, cmd: null }] })
+    expect(parseClientMsg(wrap([{ seq: 1e6, cmd: null }])))
+      .toEqual({ t: 'input', inputs: [{ seq: 1e6, cmd: null }] })
+  })
+
   it('单条消息里的输入条数上限仍然生效', () => {
     const many = Array.from({ length: 61 }, (_, i) => ({ seq: i, cmd: null }))
     expect(parseClientMsg(wrap(many))).toBeNull()
