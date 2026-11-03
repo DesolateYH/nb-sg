@@ -267,4 +267,19 @@ describe('安全区避让', () => {
       expect(b.r * 2).toBeGreaterThanOrEqual(MIN_HIT)
     }
   })
+
+  /**
+   * `?insets=0,999,0,999` 会被夹到左右各 156，390 宽上只剩 78 的可用区。
+   * 这时「互不重叠」已经不可能，优先级变成**先保证按得到**：所有控件
+   * 都必须落在安全区里，不能缩到刘海或系统手势区底下。
+   */
+  it('极端刘海下摇杆与按钮都不越出安全区 —— 上屏比互不重叠更重要', () => {
+    const l = touchLayout(390, 844, 7, { top: 0, right: 156, bottom: 0, left: 156 })
+    for (const b of l.buttons) {
+      expect(b.x - b.r, `${b.id} 左边越出安全区`).toBeGreaterThanOrEqual(156)
+      expect(b.x + b.r, `${b.id} 右边越出安全区`).toBeLessThanOrEqual(234)
+    }
+    expect(l.stick.x - l.stick.r, '摇杆左边越出安全区').toBeGreaterThanOrEqual(156)
+    expect(l.stick.x + l.stick.r, '摇杆右边越出安全区').toBeLessThanOrEqual(234)
+  })
 })
