@@ -276,6 +276,14 @@ export class Room {
     this.leaveParty(id)
     this.invites.delete(id)
     this.duelInvites.delete(id)
+    // 自己发出去、还没被接受的邀请也要收掉。只删 key 的话，被邀请者那边
+    // 还留着一封指向已经离场的人 —— 界面上是个幽灵，点接受又静默失败。
+    for (const [targetId, hostId] of this.invites) {
+      if (hostId === id) this.invites.delete(targetId)
+    }
+    for (const [targetId, fromId] of this.duelInvites) {
+      if (fromId === id) this.duelInvites.delete(targetId)
+    }
     this.saves.retire(id)
     this.players.delete(id)
     this.clients.delete(id)

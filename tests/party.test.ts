@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import {
-  handlePartyAccept, handlePartyInvite, handlePartyLeave,
+  handleDuelRequest, handlePartyAccept, handlePartyInvite, handlePartyLeave,
 } from '../server/net'
 import { grantExp, killMob } from '../server/combatResolve'
 import { spawnAllMobs } from '../server/spawner'
@@ -141,6 +141,24 @@ describe('组队', () => {
     handlePartyAccept(room, 'p2')
     room.removePlayer('p2')
     expect(room.partyOf('p1')).toEqual(['p1'])
+  })
+})
+
+describe('断线清理待处理的邀请', () => {
+  it('邀请人断线后，指向他的组队邀请一并清掉 —— 留着的话被邀请者会看到幽灵', () => {
+    const { room } = setup()
+    handlePartyInvite(room, 'p1', 'p2')
+    expect(room.invites.get('p2')).toBe('p1')
+    room.removePlayer('p1')
+    expect(room.invites.has('p2')).toBe(false)
+  })
+
+  it('发起切磋的人断线后，指向他的切磋邀请也一并清掉', () => {
+    const { room } = setup()
+    handleDuelRequest(room, 'p1', 'p2')
+    expect(room.duelInvites.get('p2')).toBe('p1')
+    room.removePlayer('p1')
+    expect(room.duelInvites.has('p2')).toBe(false)
   })
 })
 
