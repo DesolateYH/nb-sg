@@ -64,7 +64,7 @@ export function controlsTopOf(a: {
 
 export function questRect(a: QuestRectArgs): Rect {
   const safeW = a.viewW - a.insets.left - a.insets.right
-  const w = Math.max(120, Math.min(QUEST_W, safeW - QUEST_MARGIN * 2))
+  const w = Math.max(1, Math.min(QUEST_W, safeW - QUEST_MARGIN * 2))
   const h = Math.max(1, a.rows) * QUEST_ROW_H + QUEST_PAD * 2
   const controlsTop = controlsTopOf(a)
   // 两个候选取小的：贴上方那块的下沿，但不许越过底部控件的上沿。
