@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { PANEL, minimapRect, overlaps } from '../client/ui/hudLayout'
 import {
-  MIN_HIT, hitButton, stickVector, touchLayout, uiScaleOf, wantsTouchUi,
+  MIN_HIT, hitButton, stickKnob, stickVector, touchLayout, uiScaleOf, wantsTouchUi,
 } from '../client/ui/touchLayout'
 import { NO_INSETS } from '../client/ui/safeArea'
 
@@ -132,6 +132,13 @@ describe('hitButton', () => {
     const b = PORTRAIT.buttons.find((x) => x.id === 'atk')!
     expect(hitButton(PORTRAIT, b.x + b.r + 4, b.y)?.id).toBe('atk')
   })
+
+  it('非有限的触点是 null —— 每个距离比较都是 false，'
+    + '会被当成命中了最后一颗按钮', () => {
+    expect(hitButton(touchLayout(390, 844, 7), NaN, NaN)).toBeNull()
+    expect(hitButton(PORTRAIT, Infinity, 0)).toBeNull()
+    expect(hitButton(PORTRAIT, 0, -Infinity)).toBeNull()
+  })
 })
 
 describe('stickVector', () => {
@@ -156,6 +163,23 @@ describe('stickVector', () => {
   it('方向对得上八个方位', () => {
     expect(stickVector(O, 100, 700 - 60)!.uy).toBeCloseTo(-1)
     expect(stickVector(O, 100 - 60, 700)!.ux).toBeCloseTo(-1)
+  })
+
+  it('非有限的触点不产生方向 —— 否则会发出 NaN 的移动命令', () => {
+    expect(stickVector({ x: 0, y: 0 }, NaN, 0)).toBeNull()
+    expect(stickVector({ x: 0, y: 0 }, 0, Infinity)).toBeNull()
+  })
+})
+
+describe('stickKnob', () => {
+  it('非有限的触点把摇杆帽留在原点 —— 不能算出 NaN 的偏移', () => {
+    expect(stickKnob({ x: 0, y: 0 }, NaN, 0)).toEqual({ dx: 0, dy: 0 })
+    expect(stickKnob({ x: 0, y: 0 }, 0, Infinity)).toEqual({ dx: 0, dy: 0 })
+  })
+
+  it('正常触点下满偏停在圈上', () => {
+    const k = stickKnob({ x: 100, y: 700 }, 100 + 900, 700 + 900)
+    expect(Math.hypot(k.dx, k.dy)).toBeCloseTo(46, 5)
   })
 })
 
