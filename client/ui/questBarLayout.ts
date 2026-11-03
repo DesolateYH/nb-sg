@@ -29,6 +29,23 @@ export const QUEST_PAD = 8
 /** 离屏幕左缘、以及离上下两块东西的间距 */
 export const QUEST_MARGIN = 10
 
+/** 横向内边距上限。窄到放不下时按可用宽度收，见 questInnerPad */
+const QUEST_PAD_X = 10
+
+/**
+ * 追踪条根节点的横向内边距。
+ *
+ * `place()` 用 border-box，并且左右各有 1px 边框；固定 10px 横向内边距会让
+ * 根节点至少 22px 宽 —— 安全区极窄时算出来的 rect 只有 4px，根节点自己就
+ * 撑破右缘，`overflow:hidden` 也救不了（它只裁子内容，裁不了自己的 padding
+ * 与边框）。所以先扣掉左右边框 2px，剩下的每边能分多少分多少。
+ *
+ * 正常宽度（>= 22px）恒为 10px，桌面与手机的排版一个像素都不变。
+ */
+export function questInnerPad(w: number): number {
+  return Math.max(0, Math.min(QUEST_PAD_X, Math.floor((w - 2) / 2)))
+}
+
 export interface QuestRectArgs {
   viewW: number
   viewH: number

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  QUEST_MARGIN, QUEST_PAD, QUEST_ROW_H, controlsTopOf, defaultBlockedTop, questRect,
+  QUEST_MARGIN, QUEST_PAD, QUEST_ROW_H, controlsTopOf, defaultBlockedTop, questInnerPad, questRect,
 } from '../client/ui/questBarLayout'
 import {
   CAST, HP, PANEL, SKILL_BAR_BOTTOM, contains, minimapRect, overlaps, type Rect,
@@ -233,5 +233,25 @@ describe('controlsTopOf', () => {
 
   it('触屏端按量出来的那一块算', () => {
     expect(controlsTopOf({ viewH: 844, insets: NO_INSETS, bottomUsed: 300 })).toBe(544)
+  })
+})
+
+/**
+ * place() 是 border-box，左右各 1px 边框；固定 10px 横向内边距会让根节点
+ * 至少 22px 宽。安全区极窄时 rect 只有 4px，根节点自己就撑破右缘，
+ * overflow:hidden 也救不了 —— 内边距必须跟着可用宽度收。
+ */
+describe('questInnerPad', () => {
+  it('正常宽度保持 10px —— 桌面与手机的排版不变', () => {
+    expect(questInnerPad(288)).toBe(10)
+    expect(questInnerPad(120)).toBe(10)
+    expect(questInnerPad(22)).toBe(10)
+  })
+
+  it('极窄矩形扣掉左右 1px 边框后再分内边距', () => {
+    expect(questInnerPad(4)).toBe(1)
+    expect(questInnerPad(3)).toBe(0)
+    expect(questInnerPad(2)).toBe(0)
+    expect(questInnerPad(1)).toBe(0)
   })
 })

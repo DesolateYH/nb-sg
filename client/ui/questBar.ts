@@ -1,5 +1,5 @@
 import {
-  QUEST_PAD, QUEST_ROW_H, defaultBlockedTop, questRect,
+  QUEST_PAD, QUEST_ROW_H, defaultBlockedTop, questInnerPad, questRect,
 } from './questBarLayout'
 import type { Rect } from './hudLayout'
 import type { Insets } from './safeArea'
@@ -234,11 +234,14 @@ export class QuestBar {
   private place(r: Rect): void {
     // overflow:hidden：极窄屏下按钮是固定宽度，行内空间不够时会画出 rect
     // 的右缘。排版已经把 rect 收进安全区，再让 DOM 自己裁掉溢出。
+    // 横向 padding 跟着实际宽度收：border-box 下固定 10px 会让根节点
+    // 最窄也有 22px，rect 只有 4px 时根节点自己就撑破安全区。
+    const padX = questInnerPad(r.w)
     const css = [
       'position:fixed', 'z-index:24', 'pointer-events:none',
       `left:${Math.round(r.x)}px`, `top:${Math.round(r.y)}px`,
       `width:${Math.round(r.w)}px`, `height:${Math.round(r.h)}px`,
-      `padding:${QUEST_PAD}px 10px`, 'box-sizing:border-box',
+      `padding:${QUEST_PAD}px ${padX}px`, 'box-sizing:border-box',
       'display:block', 'overflow:hidden', CSS_PANEL,
     ].join(';')
     if (this.last.css === css) return
