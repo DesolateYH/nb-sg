@@ -70,7 +70,13 @@ export interface MapLayout {
  * 所以边长取「短边减去留白」，再在长边方向上居中。
  */
 export function worldMapLayout(vw: number, vh: number): MapLayout {
-  const size = Math.max(1, Math.min(vw, vh) - MARGIN * 2 - HEAD_H)
+  // 120 px 是常态下的下限（320×240 正好用它），但不能大过屏幕的硬边界：
+  // 先按老公式取 preferred，再用 Math.min(vw, vh - HEAD_H) 收进屏幕，
+  // 最后兜一道 1。这样 320×240 及以上的布局一个像素都不变，
+  // 只有 120 px 真的放不下时才缩。
+  const preferred = Math.max(120, Math.min(vw, vh) - MARGIN * 2 - HEAD_H)
+  const available = Math.min(vw, vh - HEAD_H)
+  const size = Math.max(1, Math.min(preferred, available))
   // 极矮窗口（1×1 这种，连标题那一条都放不下）里，标题带只能分到剩余高度。
   // 正常尺寸下 vh - size 远大于 HEAD_H，head 恒为 HEAD_H，排版一个像素都不变。
   const head = Math.min(HEAD_H, Math.max(0, vh - size))
@@ -80,9 +86,8 @@ export function worldMapLayout(vw: number, vh: number): MapLayout {
   const footY = y + size + 8
   const foot2Y = y + size + 24
   // 两行说明也要留在屏幕里：第二行顶到 vh-12，第一行再压在它上面 16 px。
-  // 屏幕矮到连第二行都放不下时（1×1），第二行只能落到屏幕外，
-  // 但第一行仍钳在 0 以上 —— 不出现负坐标。
-  const clampedFoot2Y = Math.min(foot2Y, vh - 12)
+  // 再兜一道 0：1×1 里连第二行都放不下，坐标也不能变成负数。
+  const clampedFoot2Y = Math.max(0, Math.min(foot2Y, vh - 12))
   return {
     size,
     x: Math.round((vw - size) / 2),

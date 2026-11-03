@@ -71,11 +71,28 @@ describe('worldMapLayout', () => {
   })
 
   /**
+   * 320×240 是 120 px 下限真正生效的那一档：老的四个值必须一个像素都不动。
+   * 只看「size > 0」会把「为了极小心口把常见小窗也缩小」这种回归放过去。
+   */
+  it('320×240 仍用原来的 120 px 地图，位置一个像素都不动', () => {
+    expect(worldMapLayout(320, 240)).toEqual({
+      size: 120,
+      x: 100,
+      y: 83,
+      titleY: 49,
+      legendY: 73,
+      footY: 211,
+      foot2Y: 227,
+      footX: 12,
+    })
+  })
+
+  /**
    * 极小窗口（浏览器缩到 100×80、甚至 1×1）下，120 px 的边长地板会把地图
    * 顶到左缘外面、两行说明也掉到屏幕底下。地图可以小到读不清，但整块必须
    * 还在屏幕里 —— 否则玩家连「有这张地图」都看不到。
    */
-  it('极小窗口下地图与两行说明都留在屏幕里', () => {
+  it('极小窗口下地图留在屏幕里，两行说明不出现负坐标', () => {
     for (const [w, h] of [[100, 80], [1, 1]] as [number, number][]) {
       const l = worldMapLayout(w, h)
       expect(l.size, `${w}×${h}`).toBeGreaterThan(0)
@@ -85,9 +102,12 @@ describe('worldMapLayout', () => {
       expect(l.y + l.size, `${w}×${h}`).toBeLessThanOrEqual(h)
       expect(l.titleY, `${w}×${h}`).toBeGreaterThanOrEqual(0)
       expect(l.footY, `${w}×${h}`).toBeGreaterThanOrEqual(0)
-      expect(l.foot2Y + 12, `${w}×${h}`).toBeLessThanOrEqual(h)
+      expect(l.foot2Y, `${w}×${h}`).toBeGreaterThanOrEqual(0)
       expect(l.legendY, `${w}×${h}`).toBeLessThan(l.y)
     }
+    // 100×80 还有余地，第二行必须完整留在屏幕里；1×1 连一行都放不下，
+    // 只能要求坐标不为负 —— 在那里断言 foot2Y+12<=h 是永远成立的空话。
+    expect(worldMapLayout(100, 80).foot2Y + 12).toBeLessThanOrEqual(80)
   })
 })
 
