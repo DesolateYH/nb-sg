@@ -232,12 +232,14 @@ export class QuestBar {
   }
 
   private place(r: Rect): void {
+    // overflow:hidden：极窄屏下按钮是固定宽度，行内空间不够时会画出 rect
+    // 的右缘。排版已经把 rect 收进安全区，再让 DOM 自己裁掉溢出。
     const css = [
       'position:fixed', 'z-index:24', 'pointer-events:none',
       `left:${Math.round(r.x)}px`, `top:${Math.round(r.y)}px`,
       `width:${Math.round(r.w)}px`, `height:${Math.round(r.h)}px`,
       `padding:${QUEST_PAD}px 10px`, 'box-sizing:border-box',
-      'display:block', CSS_PANEL,
+      'display:block', 'overflow:hidden', CSS_PANEL,
     ].join(';')
     if (this.last.css === css) return
     this.last.css = css
