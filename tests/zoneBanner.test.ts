@@ -7,10 +7,12 @@ import { SKILL_BAR_BOTTOM } from '../client/ui/hudLayout'
  * 140 的下界会把主标题顶到屏幕外，副题更是整个掉下去 —— 播报等于没播。
  */
 describe('bannerY', () => {
-  it('极矮窗口下两行横幅都留在屏幕里', () => {
+  it('极矮窗口下两行横幅的字形都留在屏幕里', () => {
     for (const viewH of [120, 150]) {
       expect(bannerY(viewH), `${viewH}px`).toBeGreaterThanOrEqual(0)
-      expect(bannerY(viewH) + 26, `${viewH}px`).toBeLessThanOrEqual(viewH)
+      // 副标题 15px 高、以 bannerY+26 为中心，字形底边还要再往下 7.5px ——
+      // 只验中心会漏掉被裁掉的那半个字，这里按 8px 留余量。
+      expect(bannerY(viewH) + 26 + 8, `${viewH}px`).toBeLessThanOrEqual(viewH)
     }
   })
 
