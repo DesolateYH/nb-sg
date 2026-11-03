@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { CLASSES, CLASS_IDS, attackRangeOf, castTimeOf, isClassId } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
-import type { ClassId } from '../shared/types'
+import type { ClassId, ItemId } from '../shared/types'
 
 /**
  * 招式相关的断言全部搬到 tests/moves.test.ts 了 —— 第 2 轮之后招式在
@@ -22,6 +22,12 @@ describe('物品表', () => {
   it('五铢与金创药用的是原作名称', () => {
     expect(ITEMS.wuzhu.name).toBe('五铢')
     expect(ITEMS.jinchuangyao.name).toBe('金创药')
+  })
+
+  it('查不到的 id 返回中文兜底，不抛错 —— id 可能来自存档或协议', () => {
+    expect(itemName('toString' as ItemId)).toBe('未知物品')
+    expect(itemName('nope' as ItemId)).toBe('未知物品')
+    expect(itemName('tiejian')).toBe('铁剑')
   })
 
   it('金创药是消耗品，材料不是', () => {

@@ -76,6 +76,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   mj_jianzhen: { id: 'mj_jianzhen', name: '箭阵秘籍', kind: 'material', stackable: false },
 }
 
+/**
+ * 查名字。id 可能来自存档或协议，认不出时给一句中文兜底而不是抛错：
+ * 一个坏 id 不该让整条提示 / 整页背包崩掉。原型链上的名字同样不算数。
+ */
 export function itemName(id: ItemId): string {
+  if (!Object.prototype.hasOwnProperty.call(ITEMS, id)) return '未知物品'
   return ITEMS[id].name
 }
