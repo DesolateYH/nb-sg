@@ -4,7 +4,7 @@ import { handleBountyClaim, handleBountyTake } from '../server/net'
 import { spawnAllMobs } from '../server/spawner'
 import { killMob } from '../server/combatResolve'
 import { GATHER_NODES } from '../shared/gather'
-import type { BountyDef } from '../shared/bounty'
+import type { BountyDef, BountyId } from '../shared/bounty'
 import {
   BOUNTIES, bountyCountsItem, bountyCountsMob, bountyDone, bountyOf, bountyTargetName,
   bountyUnit, isBountyId,
@@ -133,6 +133,14 @@ describe('悬赏表', () => {
 describe('悬赏纯函数', () => {
   const mobDef = bountyOf('zhuyeqing')! as Extract<BountyDef, { kind: 'mob' }>
   const itemDef = bountyOf('zhusun')! as Extract<BountyDef, { kind: 'item' }>
+
+  it('bountyOf 认表里那几个，原型链上的名字一律返回 null —— '
+    + 'BOUNTIES 是普通对象，toString / __proto__ 取出来都是真值', () => {
+    expect(bountyOf('zhuyeqing')).toBe(BOUNTIES.zhuyeqing)
+    expect(bountyOf('zhusun')).toBe(BOUNTIES.zhusun)
+    expect(bountyOf('toString' as BountyId)).toBeNull()
+    expect(bountyOf('__proto__' as BountyId)).toBeNull()
+  })
 
   it('bountyDone —— 打够 need 才算完成，差一个都不算', () => {
     expect(bountyDone({ id: 'zhuyeqing', killed: mobDef.need })).toBe(true)

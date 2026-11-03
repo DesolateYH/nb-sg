@@ -111,6 +111,9 @@ export interface BountyState {
 }
 
 export function bountyOf(id: BountyId): BountyDef | null {
+  // 必须查自有属性：BOUNTIES 是普通对象，'toString' / '__proto__' 这类原型键
+  // 取出来是函数或对象，`?? null` 拦不住；下游 bountyTargetName 会读到 undefined.name
+  if (!Object.prototype.hasOwnProperty.call(BOUNTIES, id)) return null
   return BOUNTIES[id] ?? null
 }
 
