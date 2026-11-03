@@ -53,6 +53,10 @@ export function drawWeather(
 ): void {
   g.clear()
   if (w.strength <= 0.001) return
+  // 画布被隐藏、或容器在布局中还没量出尺寸的那一帧，视口会是 0。
+  // 下面的 `% vw` / `% vh` 会得到 NaN，之后每一根雨丝、每一颗沙粒都带着
+  // NaN 坐标进 Graphics —— 不抛错，只静默画出一层垃圾。整层跳过才对。
+  if (!Number.isFinite(vw) || !Number.isFinite(vh) || vw <= 0 || vh <= 0) return
   switch (w.id) {
     case 'rain': {
       // 雨丝：斜向下的短线。**倾角固定**，风向不变才读得出是同一场雨。
