@@ -49,6 +49,28 @@ describe('addItem', () => {
     expect(p.inventory).toEqual([{ itemId: 'tiejian', count: 1 }, { itemId: 'tiejian', count: 1 }])
   })
 
+  it('不可堆叠的东西一次买两件，分成两格各一件', () => {
+    const p = player()
+    expect(addItem(p, 'tiejian', 2)).toBe(true)
+    expect(p.inventory).toEqual([
+      { itemId: 'tiejian', count: 1 },
+      { itemId: 'tiejian', count: 1 },
+    ])
+  })
+
+  it('格子不够放下全部时一件都不塞 —— 塞一半等于吞了玩家的钱', () => {
+    const p = player()
+    for (let i = 0; i < INVENTORY_SLOTS - 1; i++) addItem(p, 'tiejian', 1)
+    expect(addItem(p, 'tiejian', 2)).toBe(false)
+    expect(p.inventory).toHaveLength(INVENTORY_SLOTS - 1)
+  })
+
+  it('数量不是正数时什么都不加', () => {
+    const p = player()
+    expect(addItem(p, 'tiejian', 0)).toBe(false)
+    expect(p.inventory).toHaveLength(0)
+  })
+
   it('格子满了塞不进新种类，返回 false 且背包不变', () => {
     const p = player()
     for (let i = 0; i < INVENTORY_SLOTS; i++) addItem(p, 'tiejian', 1)
