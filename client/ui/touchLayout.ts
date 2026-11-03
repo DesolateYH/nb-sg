@@ -98,12 +98,14 @@ export function touchLayout(
 
   const right = safe.x + safe.w
   const bottom = safe.y + safe.h
-  const atkR = 37 * s
-  const smallR = 25 * s
-  const skillR = 24 * s
-  // 极端左右刘海下安全区可能比摇杆直径还窄。半径先让到安全区的一半，
-  // 否则中心放哪儿都会有一边压进刘海 —— 这一档里「按得到」优先于「够大」
-  const stickR = Math.min(56 * s, safe.w / 2)
+  // 安全区比控件直径还窄时，先把半径让到 safe.w/2。只夹中心没用：
+  // `safe.x + r > right - r` 时夹取区间是空的，按钮会被推到一侧、仍然压进刘海。
+  // 正常屏上 safe.w/2 远大于这些半径，min 全是恒等变换
+  const halfW = safe.w / 2
+  const atkR = Math.min(37 * s, halfW)
+  const smallR = Math.min(25 * s, halfW)
+  const skillR = Math.min(24 * s, halfW)
+  const stickR = Math.min(56 * s, halfW)
   // 按钮列与摇杆都夹回安全区。正常安全区下这几个 min/max 全是恒等变换，
   // 只有可用区退化时才会真的挪动
   const colX = Math.min(right - atkR, Math.max(safe.x + atkR, right - 66 * s))
