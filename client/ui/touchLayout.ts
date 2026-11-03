@@ -120,14 +120,21 @@ export function touchLayout(
   // 「拾」正好压掉小地图的下沿。顶得到就把两层都压低一档、横着排，
   // 谁都不往上长。
   const mm = minimapRect(w, insets, h)
-  const rowA = bottom - 152 * s
-  const rowB = bottom - 218 * s
+  // 两行先夹回安全区：矮窗口里 `bottom - 218s` 会把「拾」推到屏幕外
+  // （1280×150 时 y=-35.3），那颗按钮就永远按不到了 —— 而它在手机上
+  // 是采集、打造、发车、接悬赏的唯一入口。夹到上缘之后至少还看得见。
+  const rowA = Math.max(safe.y + smallR, bottom - 152 * s)
+  const rowB = Math.max(safe.y + smallR, bottom - 218 * s)
   const hitsMinimap = mm !== null
     && rowB - smallR < mm.y + mm.h && colX + smallR > mm.x
+  // 竖向连三条半径都排不下时，两层竖排本身就会互相压住。
+  // 并成一排两颗（与上面「顶到小地图」同一种排法）：宁可压到别的东西，
+  // 也要保证「药」「拾」都完整在屏幕上、手指够得到。
+  const packed = rowB < safe.y + smallR * 3
   const small = (id: TouchButtonId, label: string, cx: number, cy: number): void => {
     buttons.push({ id, slot: -1, label, x: cx, y: cy, r: smallR })
   }
-  if (hitsMinimap) {
+  if (hitsMinimap || packed) {
     small('med', '药', colX - 62 * s, rowA)
     small('pick', '拾', colX, rowA)
   } else {

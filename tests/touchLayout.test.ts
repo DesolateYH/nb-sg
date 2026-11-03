@@ -118,6 +118,37 @@ describe('touchLayout', () => {
   })
 })
 
+describe('极矮视口', () => {
+  /**
+   * 1280×150（桌面拖出的横条、手机分屏）高度只够 HUD 面板那一行。
+   * 按原来的 `bottom - 218s`，「拾」落在 y=-35.3：整颗在屏幕外，
+   * 于是 hitButton 永远命中不到它 —— 采集、打造、发车、接悬赏
+   * 在手机端全部消失。矮到放不下两层时应并成一排，而不是往上叠。
+   */
+  const CASES: [number, number][] = [[1280, 150], [844, 180]]
+
+  for (const [w, h] of CASES) {
+    it(`${w}×${h} 的每颗按钮都完整在视口里`, () => {
+      const l = touchLayout(w, h, 7)
+      for (const b of l.buttons) {
+        expect(b.x - b.r, `${b.id} 左缘出界`).toBeGreaterThanOrEqual(0)
+        expect(b.y - b.r, `${b.id} 上缘出界`).toBeGreaterThanOrEqual(0)
+        expect(b.x + b.r, `${b.id} 右缘出界`).toBeLessThanOrEqual(w)
+        expect(b.y + b.r, `${b.id} 下缘出界`).toBeLessThanOrEqual(h)
+      }
+    })
+
+    it(`${w}×${h} 的「拾」仍然按得到`, () => {
+      const l = touchLayout(w, h, 7)
+      const pick = l.buttons.find((b) => b.id === 'pick')!
+      // 中心必须在屏幕内，否则「按得到」只是坐标上算得出来
+      expect(pick.y).toBeGreaterThanOrEqual(pick.r)
+      expect(pick.y).toBeLessThanOrEqual(h - pick.r)
+      expect(hitButton(l, pick.x, pick.y)?.id).toBe('pick')
+    })
+  }
+})
+
 describe('hitButton', () => {
   it('点在按钮中心就是那一颗', () => {
     const b = PORTRAIT.buttons[0]
