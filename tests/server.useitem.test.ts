@@ -30,6 +30,17 @@ describe('使用金创药', () => {
     expect(room.events.some((e) => e.type === 'heal' && e.targetId === 'p1')).toBe(true)
   })
 
+  it('满血时喝金创药不消耗，也不推 0 点回血', () => {
+    const { room, p } = setup()
+    addItem(p, 'jinchuangyao', 1)
+    p.hp = p.maxHp
+    handleUseItem(room, 'p1', 0)
+    expect(countOf(p, 'jinchuangyao')).toBe(1)
+    expect(p.hp).toBe(p.maxHp)
+    expect(room.events.some((e) => e.type === 'notice' && e.text.includes('血量已满'))).toBe(true)
+    expect(room.events.some((e) => e.type === 'heal')).toBe(false)
+  })
+
   it('回血不超过上限', () => {
     const { room, p } = setup()
     addItem(p, 'jinchuangyao', 1)

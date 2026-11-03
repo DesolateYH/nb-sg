@@ -289,6 +289,13 @@ export function handleUseItem(room: Room, playerId: string, slot: number): void 
     return
   }
 
+  // 满血时这瓶药没有任何效果，**先判再扣**。扣了才发现回 0 点的话，
+  // 玩家白白少一瓶药，而服务端还会推一条 amount 为 0 的回血事件
+  if (use.kind === 'heal' && p.hp >= p.maxHp) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '血量已满，不用喝药' })
+    return
+  }
+
   if (!consumeSlot(p, slot, 1)) return
 
   switch (use.kind) {
