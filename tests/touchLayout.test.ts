@@ -313,4 +313,20 @@ describe('安全区避让', () => {
     expect(l.stick.x - l.stick.r, '摇杆左边越出安全区').toBeGreaterThanOrEqual(156)
     expect(l.stick.x + l.stick.r, '摇杆右边越出安全区').toBeLessThanOrEqual(234)
   })
+
+  /**
+   * 300 宽、左右各 120（40% 夹取上限）时安全区只剩 60，比普攻直径还窄。
+   * 只夹中心的话 min/max 区间是空的：按钮会被右对齐，左边反而压回刘海。
+   * 必须先按安全区把半径缩下来，再算位置。
+   */
+  it('安全区比按钮还窄时先缩半径 —— 普攻不能压回左边', () => {
+    const l = touchLayout(300, 653, 7, { top: 0, right: 120, bottom: 0, left: 120 })
+    for (const b of l.buttons) {
+      expect(b.x - b.r, `${b.id} 左边越出安全区`).toBeGreaterThanOrEqual(120)
+      expect(b.x + b.r, `${b.id} 右边越出安全区`).toBeLessThanOrEqual(180)
+    }
+    expect(l.stick.x - l.stick.r, '摇杆左边越出安全区').toBeGreaterThanOrEqual(120)
+    expect(l.stick.x + l.stick.r, '摇杆右边越出安全区').toBeLessThanOrEqual(180)
+    expect(l.buttons.find((b) => b.id === 'atk')!.r).toBeCloseTo(30)
+  })
 })
