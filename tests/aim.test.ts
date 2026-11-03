@@ -58,6 +58,25 @@ describe('clampToRange', () => {
     expect(Number.isFinite(p.y)).toBe(true)
   })
 
+  /**
+   * 协议接受任意有限坐标。|dx| / |dy| 接近 1e308 时，Math.hypot(dx, dy)
+   * 会溢出成 Infinity，dx/d 变成 0，落点塌回施法者脚下再被钳进图内。
+   * 注意 1e308 单独还不会溢出（hypot ≈ 1.414e308），1.5e308 起才会 ——
+   * 所以这里从 1e308 一直测到协议上限 1.7e308 附近。
+   */
+  it('超大坐标不因 hypot 溢出把落点塌回脚下', () => {
+    for (const v of [1e308, 1.5e308, 1.7e308]) {
+      const p = at(v, v)
+      expect(Number.isFinite(p.x), `${v} x`).toBe(true)
+      expect(Number.isFinite(p.y), `${v} y`).toBe(true)
+      expect(Math.hypot(p.x - CENTER_X, p.y - CENTER_Y), String(v)).toBeCloseTo(200, 6)
+      expect(p.x).toBeGreaterThanOrEqual(0)
+      expect(p.y).toBeGreaterThanOrEqual(0)
+      expect(p.x).toBeLessThanOrEqual(MAP.width)
+      expect(p.y).toBeLessThanOrEqual(MAP.height)
+    }
+  })
+
   it('是纯函数：同样的入参两次结果逐字相同', () => {
     expect(at(CENTER_X + 900, CENTER_Y - 400)).toEqual(at(CENTER_X + 900, CENTER_Y - 400))
   })

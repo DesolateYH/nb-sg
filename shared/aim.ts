@@ -28,14 +28,23 @@ export function clampToRange(
   const wantY = has ? ty : py + Math.sin(facing) * range
   const dx = wantX - px
   const dy = wantY - py
-  const d = Math.hypot(dx, dy)
   let x = wantX
   let y = wantY
-  // d 极小时不做归一化：那是「点在自己脚下」，除以零会把落点变成 NaN，
-  // 而 NaN 会一路毒到寻路与渲染
-  if (d > range && d > 0.001) {
-    x = px + (dx / d) * range
-    y = py + (dy / d) * range
+  // 不能直接 Math.hypot(dx, dy)：dx / dy 接近 1e308 时平方和会溢出成 Infinity，
+  // 归一化系数 dx/d 随之变成 0，落点就塌回施法者脚下。先按最大分量缩到 1 附近
+  // 再求长度，任意有限坐标都不会溢出。
+  const s = Math.max(Math.abs(dx), Math.abs(dy))
+  if (s > 0) {
+    const n = Math.hypot(dx / s, dy / s)
+    // 真实距离 = s × n。它可能溢出成 Infinity，但「是否超出射程」的结论仍然正确。
+    // 这里仍然用真实距离而不是 s 判定：斜向时 s 可能小于射程而 d 已经超了。
+    const d = s * n
+    // d 极小时不做归一化：那是「点在自己脚下」，除以零会把落点变成 NaN，
+    // 而 NaN 会一路毒到寻路与渲染
+    if (d > range && d > 0.001) {
+      x = px + (dx / s / n) * range
+      y = py + (dy / s / n) * range
+    }
   }
   return {
     x: Math.max(0, Math.min(map.width, x)),
