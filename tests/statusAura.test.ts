@@ -47,6 +47,29 @@ describe('auraFor', () => {
     expect(one).toEqual(two)
   })
 
+  /**
+   * 滚动发布时，旧客户端的快照里可能出现新服务端加的状态 id。
+   * `STATUSES[s.id]` 是 undefined，再读 `.effect` 会整层渲染抛错 ——
+   * 一个不认识的字段不该让屏幕上所有人的光效一起消失。
+   */
+  it('未知状态 id 跳过而不是抛错', () => {
+    const unknown = {
+      id: '__nope__', remain: 1, mag: 0, stacks: 1,
+    } as unknown as StatusNet
+    expect(() => auraFor([unknown])).not.toThrow()
+    expect(auraFor([unknown])).toEqual([])
+  })
+
+  it('已知与未知混在一起时只画已知的那条', () => {
+    const unknown = {
+      id: '__nope__', remain: 1, mag: 0, stacks: 1,
+    } as unknown as StatusNet
+    const a = auraFor([unknown, st('zhongdu')])
+    expect(a).toHaveLength(1)
+    expect(a[0].kind).toBe('dot')
+    expect(a[0].color).toBe(STATUSES.zhongdu.color)
+  })
+
   it('叠层进强度：追魂风箭十层的泡比一层多', () => {
     const one = auraFor([st('zhuihunfengjian', { stacks: 1 })])[0]
     const ten = auraFor([st('zhuihunfengjian', { stacks: 10 })])[0]

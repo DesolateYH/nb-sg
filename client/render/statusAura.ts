@@ -66,6 +66,9 @@ const BASE_INTENSITY = 0.55
 export function auraFor(list: StatusNet[], max = AURA_MAX): Aura[] {
   const best = new Map<AuraKind, Aura>()
   for (const s of list) {
+    // 滚动发布时，旧客户端的快照里可能有新服务端加的状态 id。
+    // 不认识就跳过：一个字段不该让整层状态光效跟着抛错消失。
+    if (!Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
     const def = STATUSES[s.id]
     const kind = KIND_OF[def.effect]
     const maxStacks = def.maxStacks ?? 1
