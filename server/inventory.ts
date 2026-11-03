@@ -18,16 +18,24 @@ export function addItem(p: PlayerState, itemId: ItemId, count: number): boolean 
     return true
   }
 
+  if (count <= 0) return false
+
   if (ITEMS[itemId].stackable) {
     const slot = p.inventory.find((s) => s.itemId === itemId)
     if (slot) {
       slot.count += count
       return true
     }
+    if (p.inventory.length >= INVENTORY_SLOTS) return false
+    p.inventory.push({ itemId, count })
+    return true
   }
 
-  if (p.inventory.length >= INVENTORY_SLOTS) return false
-  p.inventory.push({ itemId, count })
+  // 不可堆叠：一件一格。**先确认全部塞得下再动手** —— 商店一次买多件时
+  // 只塞一半却当成功，剩下的就凭空没了；直接塞成一格则违反「同名各占一格」，
+  // 后面的扣减 / 穿戴也会按错格子数。
+  if (p.inventory.length + count > INVENTORY_SLOTS) return false
+  for (let i = 0; i < count; i++) p.inventory.push({ itemId, count: 1 })
   return true
 }
 
