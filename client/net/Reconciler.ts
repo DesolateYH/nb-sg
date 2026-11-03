@@ -4,6 +4,7 @@ import { equipBonus } from '../../shared/equip'
 import { pathTo, type MapDef } from '../../shared/map'
 import type { PlayerNet, SelfNet } from '../../shared/protocol'
 import { clonePlayer, stepPlayer, type StepCtx } from '../../shared/sim'
+import { knownStatuses } from '../../shared/status'
 import type { Input, PlayerState, SimAction, Waypoint } from '../../shared/types'
 
 /**
@@ -60,6 +61,9 @@ export class Reconciler {
   private marks: PathMark[] = []
 
   init(p: PlayerState): void {
+    // 首个快照/存档也可能来自比客户端新的服务端：未知 id 在入口就滤掉，
+    // 否则下一帧 predict -> stepPlayer -> tickStatuses 会读 undefined 抛错。
+    p.statuses = knownStatuses(p.statuses)
     this.state = p
     this.pending = []
     this.marks = []
@@ -132,8 +136,10 @@ export class Reconciler {
     base.maxHp = net.maxHp
     base.level = net.level
     // acc 补 0：客户端每次和解都会重置它，所以客户端实际上永远跳不到
-    // ——正合意，伤害一律不预测（HP 只走快照）
-    base.statuses = net.statuses.map((s) => ({ ...s, acc: 0 }))
+    // ——正合意，伤害一律不预测（HP 只走快照）。
+    // knownStatuses：快照可能带着本客户端不认识的 id（滚动发布），
+    // 它们不能进本地预测与人物页；远处玩家仍由 iconRow / auraFor 自行过滤。
+    base.statuses = knownStatuses(net.statuses).map((s) => ({ ...s, acc: 0 }))
     base.dead = net.dead
     base.respawn = net.respawn
     base.exp = self.exp
