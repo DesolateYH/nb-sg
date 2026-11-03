@@ -3,13 +3,16 @@ import { Room, newPlayer, type ClientCtx } from '../server/room'
 import {
   handleDuelAccept, handleDuelLeave, handleDuelRequest,
 } from '../server/net'
-import { resolvePlayerAction, tickDuels } from '../server/combatResolve'
+import {
+  resolvePlayerAction, stepProjectiles, tickDuels,
+} from '../server/combatResolve'
 import { spawnAllMobs } from '../server/spawner'
 import {
   DUEL_MAX_S, DUEL_MIN_HP, DUEL_RANGE, duelDamage, duelOver,
 } from '../shared/duel'
 import { TICK_DT } from '../shared/constants'
 import { parseClientMsg } from '../shared/protocol'
+import type { ClassId } from '../shared/types'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -19,10 +22,10 @@ function ctx(id: string): ClientCtx {
   }
 }
 
-function setup() {
+function setup(p1Cls: ClassId = 'jianshi') {
   const room = new Room()
   spawnAllMobs(room)
-  const a = newPlayer('p1', '甲', 'jianshi', room.map)
+  const a = newPlayer('p1', '甲', p1Cls, room.map)
   const b = newPlayer('p2', '乙', 'haojie', room.map)
   room.addPlayer(a, ctx('p1'))
   room.addPlayer(b, ctx('p2'))
@@ -108,6 +111,22 @@ describe('对打', () => {
     const before = b.hp
     room.players.get('p1')!.targetId = 'p2'
     resolvePlayerAction(room, room.players.get('p1')!, -1)
+    expect(b.hp).toBeLessThan(before)
+  })
+
+  // 游侠/阴阳士/仙术士/唤灵的普攻都是弹丸，锁定的却是玩家 id ——
+  // 只在 room.mobs 里找目标的话，出招动画与 CD 都走了，弹丸却不出膛
+  it('弹丸职业的普攻也能打到切磋对手 —— 锁定玩家 id 时弹丸要出膛', () => {
+    const { room, a, b } = setup('youxia')
+    start(room)
+    a.x = 1200; a.y = 1200
+    b.x = 1240; b.y = 1200
+    a.targetId = 'p2'
+    const before = b.hp
+    resolvePlayerAction(room, a, -1)
+    expect(room.projectiles.size).toBe(1)
+    for (let i = 0; i < 200 && room.projectiles.size > 0; i++) stepProjectiles(room)
+    expect(room.projectiles.size).toBe(0)
     expect(b.hp).toBeLessThan(before)
   })
 

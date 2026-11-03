@@ -307,16 +307,22 @@ function spawnProjectile(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'projectile' }>,
 ): void {
   if (!p.targetId) return
+  // 锁定的可能是切磋对手。**只认对手本人**——锁定别的玩家什么都不该发生。
+  // 游侠/阴阳士/仙术士/唤灵的普攻都是弹丸，这里只查 room.mobs 的话，
+  // 那几个职业在切磋里出招动画与 CD 照走，弹丸却永远不出膛
   const m = room.mobs.get(p.targetId)
-  if (!m || m.dead) return
-  const dx = m.x - p.x
-  const dy = m.y - p.y
+  const foe = duelFoe(room, p)
+  const target = m && !m.dead ? m : foe && p.targetId === foe.id ? foe : null
+  if (!target) return
+  const dx = target.x - p.x
+  const dy = target.y - p.y
   const d = Math.hypot(dx, dy) || 1
   const pr: ProjectileState = {
     id: room.nextProjId(),
     kind: spec.proj,
     ownerId: p.id,
-    targetId: m.id,
+    // 打怪时 stepProjectiles 靠它追踪；打对手时 mobs 里查不到，弹丸走直线
+    targetId: target.id,
     // 从身体边缘出膛，别从圆心冒出来
     x: p.x + (dx / d) * (PLAYER_R + 6),
     y: p.y + (dy / d) * (PLAYER_R + 6),
