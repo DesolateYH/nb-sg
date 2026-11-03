@@ -797,10 +797,12 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
       // 放进来意味着又多一个退场时要落盘的角色，而那份数据同样存不下去。
       // 但**先认领本人那一份再判满**：这张表可能正是被他自己的待保存记录占满的，
       // 先拒的话他永远没法把自己那条摘走，唯一的收缩路径就被堵死了。
-      // 只有在 recover 也没找到（这个凭据不拥有表里的任何一条）时才拒。
+      // 只放行 `unsaved` 的那一份 —— 它才是从待保存表里认领出来的。recover 找不到
+      // 表里的记录时会回退去读库，读到的是一份早就落过库的旧档，这个人入场后
+      // 离场又要占一条新的待保存记录；表满时放他进来，这个上限就形同虚设了。
       // 复用 INTERNAL_ERROR 而不是新造一个码 —— 这是服务器侧的临时故障，
       // 运维把库修好就能进，客户端对它的重试分类与其他内部错误一致
-      if (!rec && room.saves.offlineFull()) {
+      if (rec?.unsaved !== true && room.saves.offlineFull()) {
         console.error(`[存档] 离线待保存已达上限（${room.saves.pendingCount()} 条），拒绝新入场`)
         reject('INTERNAL_ERROR', '存档暂时无法写入，请稍后再试')
         return
