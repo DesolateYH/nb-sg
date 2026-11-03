@@ -1,5 +1,5 @@
 import {
-  QUEST_PAD, QUEST_ROW_H, defaultBlockedTop, questInnerPad, questRect,
+  QUEST_PAD, QUEST_ROW_H, defaultBlockedTop, questFits, questInnerPad, questRect,
 } from './questBarLayout'
 import type { Rect } from './hudLayout'
 import type { Insets } from './safeArea'
@@ -232,6 +232,12 @@ export class QuestBar {
   }
 
   private place(r: Rect): void {
+    // 1~21px 连左右边框都放不下，怎么收 padding 都会越过安全区右缘；
+    // 这时整条隐藏。hide() 会清掉 CSS 缓存，窗口变宽后下一帧自然重新出现。
+    if (!questFits(r.w)) {
+      this.hide()
+      return
+    }
     // overflow:hidden：极窄屏下按钮是固定宽度，行内空间不够时会画出 rect
     // 的右缘。排版已经把 rect 收进安全区，再让 DOM 自己裁掉溢出。
     // 横向 padding 跟着实际宽度收：border-box 下固定 10px 会让根节点
