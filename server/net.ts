@@ -419,7 +419,19 @@ export function handleEquip(room: Room, playerId: string, slot: number): void {
   const old = p.equipped[def.part]
   if (!consumeSlot(p, slot, 1)) return
   p.equipped[def.part] = def.id
-  if (old !== null) addItem(p, old, 1)
+  // **换装是一笔账，旧装备放不回背包就整笔不做。** 只判 addItem 的返回值
+  // 而不管它失败的话，背包满（或这一格还剩下几件）时旧装备会被直接吞掉。
+  // 回滚认的是格子对象 s 而不是下标：consumeSlot 可能把这一格 splice 掉，
+  // 那时按对象把它插回原位置；格子还在就只把扣掉的那一件加回去。
+  if (old !== null && !addItem(p, old, 1)) {
+    if (s.count === 0) p.inventory.splice(slot, 0, s)
+    else s.count += 1
+    p.equipped[def.part] = old
+    room.events.push({
+      type: 'notice', playerId: p.id, text: '背包已满，放不下换下来的装备',
+    })
+    return
+  }
   refreshDerived(p)
   room.events.push({
     type: 'notice', playerId: p.id,
