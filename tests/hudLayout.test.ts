@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { VIEW_H, VIEW_W } from '../shared/constants'
 import { BAJUN_EAST } from '../shared/map'
+import { NO_INSETS } from '../client/ui/safeArea'
 import {
-  ATTACK, CAST, DEPTH_UI, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
-  PANEL_BARS, SKILL_BAR_BOTTOM, TITLE, WUZHU,
-  contains, overlaps, type Rect,
+  ATTACK, CAST, DEPTH_UI, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT,
+  MINIMAP_MARGIN, MINIMAP_SIZE, PANEL, PANEL_BARS, SKILL_BAR_BOTTOM, TITLE, WUZHU,
+  contains, minimapRect, overlaps, type Rect,
 } from '../client/ui/hudLayout'
 
 /** 文字锚点当成一个小方块看，判它落在哪儿 */
@@ -100,6 +101,31 @@ describe('overlaps / contains', () => {
     expect(contains(outer, { x: 0, y: 0, w: 100, h: 100 })).toBe(true)
     expect(contains(outer, { x: 0, y: 0, w: 101, h: 100 })).toBe(false)
     expect(contains(outer, { x: -1, y: 0, w: 10, h: 10 })).toBe(false)
+  })
+})
+
+describe('minimapRect 的纵向放不下', () => {
+  /**
+   * 1280×150 这类矮窗口（桌面端拖出来的横条、手机上分屏）里，
+   * 按宽度算小地图放得下，但 168px 的方块会从 y=10 画到 178 ——
+   * 整块落在屏幕外，调用方却仍每帧摆位置。和宽度那一侧一样：
+   * 放不下就返回 null，让调用方隐藏。
+   */
+  it('1280×150 放不下就不画', () => {
+    expect(minimapRect(1280, NO_INSETS, 150)).toBeNull()
+  })
+
+  it('1280×720 放得下，位置与从前逐像素相同', () => {
+    const r = minimapRect(1280, NO_INSETS, 720)
+    expect(r).not.toBeNull()
+    expect(r).toEqual(minimapRect(1280))
+    expect(r!.y).toBe(MINIMAP_MARGIN)
+  })
+
+  it('刚好放得下高度时出现，少一像素就隐藏', () => {
+    const need = MINIMAP_MARGIN + MINIMAP_SIZE + MINIMAP_MARGIN
+    expect(minimapRect(1280, NO_INSETS, need)).not.toBeNull()
+    expect(minimapRect(1280, NO_INSETS, need - 1)).toBeNull()
   })
 })
 
