@@ -80,4 +80,26 @@ describe('iconRow', () => {
     expect(iconRow(one, Number.NaN)).toEqual([])
     expect(iconRow(one, Number.POSITIVE_INFINITY)).toEqual([])
   })
+
+  /**
+   * 滚动发布时客户端可能比服务端旧，快照里会出现本地状态表没有的 id。
+   * 这时整帧渲染不能因为读不到 STATUSES[id] 就抛错 —— 未知状态静默跳过，
+   * 已知的照常显示。
+   */
+  it('快照里出现未知状态时静默跳过，不抛错', () => {
+    const unknown = { id: '__nope__', remain: 1, mag: 0, stacks: 1 } as unknown as StatusNet
+    expect(() => iconRow([unknown])).not.toThrow()
+    expect(iconRow([unknown])).toEqual([])
+  })
+
+  it('已知与未知混在一起时只显示已知的', () => {
+    const unknown = { id: '__nope__', remain: 1, mag: 0, stacks: 1 } as unknown as StatusNet
+    const known: StatusNet = { id: 'zhongdu', remain: ICON_FULL_S / 2, mag: 0, stacks: 1 }
+    expect(iconRow([unknown, known])).toEqual([{
+      glyph: STATUSES.zhongdu.glyph,
+      color: STATUSES.zhongdu.color,
+      ratio: 0.5,
+    }])
+    expect(iconRow([known, unknown], 1)).toHaveLength(1)
+  })
 })
