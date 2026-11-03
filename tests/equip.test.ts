@@ -12,6 +12,7 @@ import { grantExp, resolvePlayerAction } from '../server/combatResolve'
 import { spawnAllMobs } from '../server/spawner'
 import { attackCdFor } from '../shared/classes'
 import { parseClientMsg } from '../shared/protocol'
+import type { ItemId } from '../shared/types'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -121,6 +122,18 @@ describe('equipBonus', () => {
     const e = emptyEquipped()
     ;(e as Record<string, unknown>).weapon = '不存在的剑'
     expect(equipBonus(e)).toEqual(ZERO_ATTRS)
+  })
+
+  it('原型链上的名字当没穿，而不是读到函数上崩掉 —— '
+    + 'EQUIPS 是普通对象，toString / __proto__ 都是真值', () => {
+    expect(() => equipBonus({ ...emptyEquipped(), weapon: 'toString' as ItemId }))
+      .not.toThrow()
+    expect(equipBonus({ ...emptyEquipped(), weapon: 'toString' as ItemId }))
+      .toEqual(ZERO_ATTRS)
+  })
+
+  it('部位对不上的装备一条都不加 —— weapon 里塞一件甲不该白拿体质', () => {
+    expect(equipBonus({ ...emptyEquipped(), weapon: 'bujia' })).toEqual(ZERO_ATTRS)
   })
 })
 
@@ -272,6 +285,11 @@ describe('装备与派生属性', () => {
   it('equipOf 认得每一件，认不出的返回 null', () => {
     expect(equipOf('tiejian')?.part).toBe('weapon')
     expect(equipOf('jinchuangyao')).toBeNull()
+  })
+
+  it('equipOf 不把原型链上的名字当装备 —— toString / __proto__ 都是真值', () => {
+    expect(equipOf('toString' as ItemId)).toBeNull()
+    expect(equipOf('__proto__' as ItemId)).toBeNull()
   })
 })
 
