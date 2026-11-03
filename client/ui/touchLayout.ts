@@ -101,7 +101,12 @@ export function touchLayout(
   const atkR = 37 * s
   const smallR = 25 * s
   const skillR = 24 * s
-  const colX = right - 66 * s
+  // 极端左右刘海下安全区可能比摇杆直径还窄。半径先让到安全区的一半，
+  // 否则中心放哪儿都会有一边压进刘海 —— 这一档里「按得到」优先于「够大」
+  const stickR = Math.min(56 * s, safe.w / 2)
+  // 按钮列与摇杆都夹回安全区。正常安全区下这几个 min/max 全是恒等变换，
+  // 只有可用区退化时才会真的挪动
+  const colX = Math.min(right - atkR, Math.max(safe.x + atkR, right - 66 * s))
 
   buttons.push({ id: 'atk', slot: -1, label: '攻', x: colX, y: bottom - 66 * s, r: atkR })
 
@@ -130,7 +135,10 @@ export function touchLayout(
     small('pick', '拾', colX, rowB)
   }
 
-  const stickX = safe.x + safe.w * 0.18
+  const stickX = Math.min(
+    safe.x + safe.w - stickR,
+    Math.max(safe.x + stickR, safe.x + safe.w * 0.18),
+  )
 
   /**
    * 交互（E）与全屏地图（M）**不做成 canvas 按钮**，而是加进右下角那排
@@ -148,7 +156,10 @@ export function touchLayout(
    */
 
   const pitch = 62 * s
-  const firstX = right - 140 * s
+  const firstX = Math.min(
+    right - skillR,
+    Math.max(safe.x + skillR, right - 140 * s),
+  )
   // 左边界要给摇杆让开：摇杆中心在安全区的 18% 处，半径 56s，再留一指的余量
   const leftLimit = stickX + 56 * s + 22 * s
   const perRow = Math.max(1, Math.floor((firstX - leftLimit) / pitch) + 1)
@@ -166,7 +177,7 @@ export function touchLayout(
   }
 
   return {
-    stick: { x: stickX, y: bottom - 130 * s, r: 56 * s },
+    stick: { x: stickX, y: bottom - 130 * s, r: stickR },
     buttons,
   }
 }
