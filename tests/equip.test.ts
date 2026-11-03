@@ -186,13 +186,16 @@ describe('穿脱', () => {
     const { room, p } = setup()
     p.level = 20
     p.equipped.weapon = 'tiejian'
-    // 第 0 格两把精铁刀：扣掉一把之后格子还在，背包仍然是满的
-    addItem(p, 'jingtiedao', 2)
-    for (const id of [
-      'mj_zhenyuanruti', 'mj_jiandangbahuang', 'mj_bawangfu',
-      'mj_kuangyanyong', 'mj_lingmaijieluo', 'mj_jianzhen',
-      'xiaoducang',
-    ] as const) addItem(p, id, 1)
+    // 直接构造损坏存档里那种「一格两把」的堆叠：addItem 已经不会
+    // 再制造它（不可堆叠物品一件一格），但这个场景仍要能从坏存档里恢复
+    p.inventory = [
+      { itemId: 'jingtiedao', count: 2 },
+      ...([
+        'mj_zhenyuanruti', 'mj_jiandangbahuang', 'mj_bawangfu',
+        'mj_kuangyanyong', 'mj_lingmaijieluo', 'mj_jianzhen',
+        'xiaoducang',
+      ] as const).map((itemId) => ({ itemId, count: 1 })),
+    ]
     expect(p.inventory).toHaveLength(INVENTORY_SLOTS)
 
     handleEquip(room, 'p1', 0)
