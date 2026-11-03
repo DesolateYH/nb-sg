@@ -206,6 +206,23 @@ describe('落位规则', () => {
     const r = questRect({ ...base, viewW: 320, insets: i, blockedTop: 100 })
     expect(r.x + r.w).toBeLessThanOrEqual(320 - i.right)
   })
+
+  /**
+   * 120 px 的宽度地板会盖过安全区：极窄屏上 x+120 直接越过右缘，
+   * 追踪条被屏幕裁掉一截。宽度地板只能保证正数，绝不能大于安全区宽度。
+   */
+  it('极窄屏与左右大安全区下都不越过安全区右缘', () => {
+    const narrow = questRect({
+      viewW: 120, viewH: 700, insets: NO_INSETS, blockedTop: 100, bottomUsed: null, rows: 1,
+    })
+    expect(narrow.x + narrow.w).toBeLessThanOrEqual(120)
+
+    const inset = { top: 0, left: 40, right: 40, bottom: 0 }
+    const wide = questRect({
+      viewW: 200, viewH: 700, insets: inset, blockedTop: 100, bottomUsed: null, rows: 1,
+    })
+    expect(wide.x + wide.w).toBeLessThanOrEqual(160)
+  })
 })
 
 describe('controlsTopOf', () => {
