@@ -169,7 +169,47 @@ export async function startServer(
     limits.joins.prune()
   }, opts.connection?.sweepMs ?? CONNECTION_SWEEP_MS)
 
-  await new Promise<void>((res) => httpServer.listen(port, res))
+  /**
+   * listen 失败（最典型的是端口已经被上一个实例占着）**必须让 Promise 落地**。
+   * 旧写法只等 `listening`：`error` 事件没人接，Node 把它当未捕获异常直接
+   * 抛出进程，而 Promise 永远不 settle —— 调用方既拿不到错误，listen 之前
+   * 建好的库和两个定时器也没人回收。两个事件都接，谁先来算谁。
+   */
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const onError = (err: Error): void => {
+        httpServer.off('listening', onListening)
+        httpServer.off('error', onError)
+        wss.off('error', onError)
+        reject(err)
+      }
+      const onListening = (): void => {
+        httpServer.off('error', onError)
+        wss.off('error', onError)
+        resolve()
+      }
+      httpServer.once('error', onError)
+      /**
+       * **`wss` 上也得接一个。** new WebSocketServer({ server }) 会把 httpServer
+       * 的 'error' 原样再 emit 到自己身上（见 ws 的 addListeners），而它自己
+       * 没有监听者时 Node 照样当未捕获异常抛出 —— 那个监听器先于我们的执行，
+       * 只接 httpServer 根本轮不到 reject。
+       */
+      wss.once('error', onError)
+      httpServer.once('listening', onListening)
+      httpServer.listen(port)
+    })
+  } catch (err) {
+    // 这次调用在 listen 之前建的东西全在这里回收：定时器不清会把进程钉在
+    // 事件循环上，库不关则一直占着文件。`store` 只在本调用自己开库时才非空，
+    // 注入的 `opts.repo` 归调用方管，不能在这里关
+    clearInterval(timer)
+    clearInterval(sweepTimer)
+    wss.close()
+    store?.close()
+    httpServer.close()
+    throw err
+  }
   const addr = httpServer.address()
   const actualPort = typeof addr === 'object' && addr !== null ? addr.port : port
 
