@@ -10,9 +10,9 @@ import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import { CLASSES, CLASS_IDS, attackRangeOf, damageOf, maxHpFor, powerFor } from '../shared/classes'
 import { stepMob } from '../shared/sim'
 import { buildWorld } from '../server/loop'
-import { STATUSES, applyStatus, tickStatuses } from '../shared/status'
+import { STATUSES, applyStatus, moveMulOf, tickStatuses } from '../shared/status'
 import { MOB_R, PLAYER_R, SIM_DT, TICK_DT } from '../shared/constants'
-import type { ClassId, PlayerState } from '../shared/types'
+import type { ClassId, PlayerState, ProjectileState } from '../shared/types'
 
 /**
  * 第 2 轮之前每职业只有一招，测试里写的是 CLASSES[x].skill。
@@ -205,6 +205,38 @@ describe('仙术士 水瀑（projectile）', () => {
     expect(m.hp).toBeLessThan(m.maxHp)
     // 官方没给水瀑挂任何异常
     expect(m.statuses).toEqual([])
+  })
+})
+
+describe('招式 applies 漏传 mag（生产桥梁）', () => {
+  it('弹丸命中挂减速但不填 mag 时，移速仍是 1 而不是 0', () => {
+    // StatusApply.mag 是可选的，而 combatResolve 的 applyAll 是招式与状态系统
+    // 唯一的生产衔接点。它曾经写成 `a.mag ?? 0`，把 applyStatus 的效果感知
+    // 缺省整个绕过去：moveMul 状态拿到 mag = 0，moveMulOf 返回 0，
+    // 中招的人被钉在原地 —— 正是上一轮声称修掉的那个 bug。
+    const { room, m } = setup('yinyangshi')
+    const pr: ProjectileState = {
+      id: 'pr-mag-test',
+      kind: 'hanbing',
+      ownerId: 'p1',
+      targetId: null,
+      x: m.x,
+      y: m.y,
+      vx: 0,
+      vy: 0,
+      radius: 6,
+      damage: 1,
+      applies: [{ id: 'jiansu', duration: 2 }],
+      traveled: 0,
+      maxRange: 100,
+    }
+    room.projectiles.set(pr.id, pr)
+
+    stepProjectiles(room)
+
+    expect(room.projectiles.size).toBe(0)
+    expect(m.statuses.map((s) => s.id)).toEqual(['jiansu'])
+    expect(moveMulOf(m.statuses)).toBe(1)
   })
 })
 

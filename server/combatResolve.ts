@@ -37,7 +37,9 @@ function applyAll(
   target: { statuses: StatusInstance[] }, list: StatusApply[] | undefined,
 ): void {
   if (!list) return
-  for (const a of list) applyStatus(target.statuses, a.id, a.duration, a.mag ?? 0)
+  // mag 原样透传（可能是 undefined），让 applyStatus 按 effect 决定缺省：
+  // 在这里补 `?? 0` 会把 moveMul 的缺省 1 覆盖成 0，中招的人直接被钉在原地。
+  for (const a of list) applyStatus(target.statuses, a.id, a.duration, a.mag)
 }
 
 /** 判落点能不能放东西时给的半径。掉落物没有碰撞体，取那个 14px 方块的半宽 */
