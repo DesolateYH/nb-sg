@@ -32,3 +32,18 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 
 新克隆仓库后知识库是空目录，跑 `git submodule update --init` 拉下来
 （私有仓库，需要有权限的 SSH key）。
+
+## 验证与并行迭代（2026-11-03 自我迭代沉淀）
+
+- 单文件验证先跑 `npx vitest run tests/<name>.test.ts`：首次启动约 10 秒，
+  热缓存后不到 1 秒。全量 `npx vitest run` 首次约 5 分钟、热缓存约 20 秒。
+- 类型检查 `npm run typecheck`（`tsc --noEmit`），根目录 `vite.config.ts` 也在
+  `include` 里，改客户端入口后必跑。
+- 测试环境是 **node，不是 jsdom**：只有纯函数能直接单测。DOM / Phaser 层要靠
+  `client/ui/*Layout.ts`、`client/render/*` 里的纯数据函数承载断言，画法本身
+  只能靠代码审查与截图脚本 `scripts/shot.mjs`。
+- 并行 worktree 里跑测试要把主仓库的 `node_modules` 软链进去（worktree 不共享）；
+  端口类用例一律用 `startServer(0, ':memory:')`，不要碰仓库根的 `sg.db`。
+- 全量并行跑时偶发 1–2 个与改动无关的失败（例如 `tests/sfx.test.ts` 在扫描源码
+  时撞上并行 IO）。判定前先单文件复跑；单文件全绿且第二次全量全绿就不算回归。
+- 提交信息用中文，格式 `type(scope): 一句话说清为什么`；一个提交只做一件事。
