@@ -198,7 +198,10 @@ export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
     const inst = list[i]
     const def = STATUSES[inst.id]
     if (def.interval !== undefined) {
-      inst.acc += dt
+      // 只累积状态「还活着」的那一段。dt 里超过 remain 的部分状态已经到期了，
+      // 全额累进 acc 会让存活时间短于跳间隔的状态在到期前多跳一次。
+      const active = Math.max(0, Math.min(dt, inst.remain))
+      inst.acc += active
       while (inst.acc >= def.interval - EPS) {
         inst.acc -= def.interval
         ticks.push({

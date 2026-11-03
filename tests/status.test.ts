@@ -139,6 +139,15 @@ describe('tickStatuses', () => {
     applyStatus(list, 'jiansu', 10, 0.5)
     expect(run(list, 9)).toEqual([])
   })
+
+  it('存活时间短于跳间隔的状态不跳 —— 1 秒的毒不该在第 3 秒补一跳', () => {
+    // 原来先把整段 dt 累进 acc 再判到期：1 秒的毒在 tickStatuses(l, 3)
+    // 里会先跳一次再被移除。可它只活了 1 秒，一跳都不该有。
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhongdu', 1, 3)
+    expect(tickStatuses(list, 3)).toEqual([])
+    expect(list).toHaveLength(0)
+  })
 })
 
 describe('派生函数', () => {
