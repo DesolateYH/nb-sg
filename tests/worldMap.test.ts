@@ -70,9 +70,23 @@ describe('worldMapLayout', () => {
     expect(l.x + l.size / 2).toBeCloseTo(640, 0)
   })
 
-  it('屏幕再小也给一块能看的地图，不会算出负边长', () => {
+  /**
+   * 极小窗口（浏览器缩到 100×80、甚至 1×1）下，120 px 的边长地板会把地图
+   * 顶到左缘外面、两行说明也掉到屏幕底下。地图可以小到读不清，但整块必须
+   * 还在屏幕里 —— 否则玩家连「有这张地图」都看不到。
+   */
+  it('极小窗口下地图与两行说明都留在屏幕里', () => {
     for (const [w, h] of [[100, 80], [1, 1]] as [number, number][]) {
-      expect(worldMapLayout(w, h).size).toBeGreaterThan(0)
+      const l = worldMapLayout(w, h)
+      expect(l.size, `${w}×${h}`).toBeGreaterThan(0)
+      expect(l.x, `${w}×${h}`).toBeGreaterThanOrEqual(0)
+      expect(l.x + l.size, `${w}×${h}`).toBeLessThanOrEqual(w)
+      expect(l.y, `${w}×${h}`).toBeGreaterThanOrEqual(0)
+      expect(l.y + l.size, `${w}×${h}`).toBeLessThanOrEqual(h)
+      expect(l.titleY, `${w}×${h}`).toBeGreaterThanOrEqual(0)
+      expect(l.footY, `${w}×${h}`).toBeGreaterThanOrEqual(0)
+      expect(l.foot2Y + 12, `${w}×${h}`).toBeLessThanOrEqual(h)
+      expect(l.legendY, `${w}×${h}`).toBeLessThan(l.y)
     }
   })
 })

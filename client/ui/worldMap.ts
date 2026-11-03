@@ -70,19 +70,29 @@ export interface MapLayout {
  * 所以边长取「短边减去留白」，再在长边方向上居中。
  */
 export function worldMapLayout(vw: number, vh: number): MapLayout {
-  const size = Math.max(120, Math.min(vw, vh) - MARGIN * 2 - HEAD_H)
+  const size = Math.max(1, Math.min(vw, vh) - MARGIN * 2 - HEAD_H)
+  // 极矮窗口（1×1 这种，连标题那一条都放不下）里，标题带只能分到剩余高度。
+  // 正常尺寸下 vh - size 远大于 HEAD_H，head 恒为 HEAD_H，排版一个像素都不变。
+  const head = Math.min(HEAD_H, Math.max(0, vh - size))
   // 整块（标题 + 图例 + 地图）垂直居中，地图本体在下面
-  const top = Math.round((vh - size - HEAD_H) / 2)
+  const top = Math.round((vh - size - head) / 2)
+  const y = top + head
+  const footY = y + size + 8
+  const foot2Y = y + size + 24
+  // 两行说明也要留在屏幕里：第二行顶到 vh-12，第一行再压在它上面 16 px。
+  // 屏幕矮到连第二行都放不下时（1×1），第二行只能落到屏幕外，
+  // 但第一行仍钳在 0 以上 —— 不出现负坐标。
+  const clampedFoot2Y = Math.min(foot2Y, vh - 12)
   return {
     size,
     x: Math.round((vw - size) / 2),
-    y: top + HEAD_H,
-    titleY: top + 12,
-    legendY: top + HEAD_H - 10,
+    y,
+    titleY: Math.max(0, top + Math.min(12, head)),
+    legendY: Math.min(top + head - 10, y - 1),
     // 贴着地图底边下方 8 px。**留白只能给这么多**：窗口矮到 240 时地图本身
-    // 已经顶着 size 的下限（120），底下只剩三十几像素放这两行
-    footY: top + HEAD_H + size + 8,
-    foot2Y: top + HEAD_H + size + 24,
+    // 已经贴着下界，底下只剩三十几像素放这两行
+    footY: Math.max(0, Math.min(footY, clampedFoot2Y - 16)),
+    foot2Y: clampedFoot2Y,
     footX: 12,
   }
 }
