@@ -173,6 +173,8 @@ export function touchLayout(
 
 /** 触点落在哪颗按钮上。落在空处返回 null —— 那一下要漏给战场 */
 export function hitButton(l: TouchLayout, x: number, y: number): TouchButton | null {
+  // 非有限值下每个距离比较都是 false，会让 best 停在最后一颗按钮上
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
   let best: TouchButton | null = null
   let bestD = Infinity
   for (const b of l.buttons) {
@@ -194,6 +196,8 @@ export function hitButton(l: TouchLayout, x: number, y: number): TouchButton | n
 export function stickVector(
   origin: { x: number; y: number }, x: number, y: number,
 ): { ux: number; uy: number } | null {
+  // NaN 会穿过死区判断并算出 NaN 的方向，最后变成一条 NaN 的移动命令
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
   const dx = x - origin.x
   const dy = y - origin.y
   const d = Math.hypot(dx, dy)
@@ -205,6 +209,8 @@ export function stickVector(
 export function stickKnob(
   origin: { x: number; y: number }, x: number, y: number,
 ): { dx: number; dy: number } {
+  // 非有限触点没有可画的位置，摇杆帽就留在原点
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return { dx: 0, dy: 0 }
   const dx = x - origin.x
   const dy = y - origin.y
   const d = Math.hypot(dx, dy)
