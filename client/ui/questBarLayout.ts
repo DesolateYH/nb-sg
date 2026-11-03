@@ -33,6 +33,18 @@ export const QUEST_MARGIN = 10
 const QUEST_PAD_X = 10
 
 /**
+ * 能渲染成一块可用面板的最小宽度：左右各 10px 内边距 + 左右各 1px 边框。
+ * 比它窄的 rect 连边框都放不下，收 padding 也救不了 —— 只能整条隐藏，
+ * 否则 border-box 根节点仍会越过安全区右缘。
+ */
+export const QUEST_MIN_RENDER_W = QUEST_PAD_X * 2 + 2
+
+/** rect 宽度够不够画成一块可用面板。不够时调用方应整条隐藏 */
+export function questFits(w: number): boolean {
+  return w >= QUEST_MIN_RENDER_W
+}
+
+/**
  * 追踪条根节点的横向内边距。
  *
  * `place()` 用 border-box，并且左右各有 1px 边框；固定 10px 横向内边距会让

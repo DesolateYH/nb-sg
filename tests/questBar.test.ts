@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  QUEST_MARGIN, QUEST_PAD, QUEST_ROW_H, controlsTopOf, defaultBlockedTop, questInnerPad, questRect,
+  QUEST_MARGIN, QUEST_MIN_RENDER_W, QUEST_PAD, QUEST_ROW_H,
+  controlsTopOf, defaultBlockedTop, questFits, questInnerPad, questRect,
 } from '../client/ui/questBarLayout'
 import {
   CAST, HP, PANEL, SKILL_BAR_BOTTOM, contains, minimapRect, overlaps, type Rect,
@@ -253,5 +254,21 @@ describe('questInnerPad', () => {
     expect(questInnerPad(3)).toBe(0)
     expect(questInnerPad(2)).toBe(0)
     expect(questInnerPad(1)).toBe(0)
+  })
+})
+
+/**
+ * 1~21px 连「左右各 1px 边框 + 各 10px 内边距」都放不下，怎么调 padding
+ * 都不可能渲染成一块能读的面板；唯一不越过安全区的做法是整条不显示。
+ * 22px 正好是这条线，正常宽度全部通过。
+ */
+describe('questFits', () => {
+  it('窄到放不下一个面板时返回 false', () => {
+    expect(QUEST_MIN_RENDER_W).toBe(22)
+    for (const w of [1, 4, 21]) expect(questFits(w), `${w}px`).toBe(false)
+  })
+
+  it('正常宽度可以渲染', () => {
+    for (const w of [22, 288]) expect(questFits(w), `${w}px`).toBe(true)
   })
 })
