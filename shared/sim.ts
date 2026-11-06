@@ -219,6 +219,12 @@ export function stepPlayer(
 
   const canAct = !actionBlockedOf(p.statuses)
   if (cmd && canAct) actions.push(...applyCommand(p, cmd, ctx))
+  // 新起手的这一子步也要锁住移动与普攻；路径保留到蓄气结束后继续。
+  if (p.castRemain > 0) {
+    p.vx = 0
+    p.vy = 0
+    return actions
+  }
 
   // 追击：目标超出射程就朝它走。目标挪出一格才重算路径——
   // 每子步重算等于每秒 60 次 A*，白烧 CPU 而且路径会抖。
@@ -261,9 +267,7 @@ export function stepPlayer(
   }
 
   // 本步出过招的话 anim 已经由出招分支设好，别覆盖。
-  // castRemain > 0 是「本步刚开始蓄气」——applyCommand 已经设了 'cast'，
-  // 这里不排除掉就会被下面的 idle 冲掉（后续子步走的是上面的提前返回，轮不到这里）。
-  if (actions.length === 0 && p.castRemain === 0) {
+  if (actions.length === 0) {
     if (p.path.length > 0) p.anim = 'run'
     else if (p.attackCd === 0) p.anim = 'idle'
   }
