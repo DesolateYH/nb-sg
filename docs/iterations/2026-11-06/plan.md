@@ -1,0 +1,34 @@
+# 20 个 subtask × 每项 3 轮自我迭代
+
+目标：在既有游戏玩法上修复实际缺陷、改善体验和技术可靠性，完成 20 个独立子任务，每项连续迭代 3 轮。
+
+基线：`master` 的 `e046a71`；`npm test` 为 112 个文件、1668 个用例通过。本地分支 `iterate/2026-11-06-20x3`。已有未跟踪文件 `docs/superpowers/plans/2026-11-02-onebot-chime-followup.md` 不属于本次工作。
+
+方法：最多三个子 agent 同时执行，各自拥有互不重叠的文件。每轮查找一个有实际依据的问题或改进，先复现测试失败，再修复并运行定向测试；单个红绿重构循环不算三轮。每项写独立日志，父 agent 检查差异并进行全量测试、类型检查和构建。没有安全改动的候选要明确记录放弃原因，不能以无意义改动填数。
+
+约束：遵循用户 DDD、参数与资源 ID 命名要求；遵循项目官方数值出处约定。不改平衡数值、生成地形、部署或生产数据；不新增重型依赖；只保留本地提交。
+
+| 编号 | 范围 | 主要实现边界 | 状态 |
+|---|---|---|---|
+| 01 | 背包物品事务 | server/inventory.ts | 执行中 |
+| 02 | 角色存档恢复 | persistence、domain/player/profile | 执行中 |
+| 03 | 服务端联机边界 | net、infrastructure | 执行中 |
+| 04 | 保存协调与停机收尾 | application/saveCoordinator、index | 待执行 |
+| 05 | 客户端连接生命周期 | Connection、idleWatch | 待执行 |
+| 06 | 插值与服务器时钟 | Interpolator、ServerClock | 待执行 |
+| 07 | 移动预测和解 | Reconciler | 待执行 |
+| 08 | 桌面输入 | Keys、Mouse、guard | 待执行 |
+| 09 | 触屏输入 | Touch、touchLayout | 待执行 |
+| 10 | 设置与音频 | settings、sfx | 待执行 |
+| 11 | 战斗命中和弹道 | combatResolve、proj、aim | 待执行 |
+| 12 | 房间应用命令 | room | 待执行 |
+| 13 | 世界循环与刷怪 | loop、spawner | 待执行 |
+| 14 | 共享运动模拟 | sim | 待执行 |
+| 15 | 寻路和视野 | pathfind、aoi | 待执行 |
+| 16 | 状态与恢复 | status、regen、combat | 待执行 |
+| 17 | 装备与属性 | equip、attrs、classes | 待执行 |
+| 18 | 采集与成长活动 | gather、craft、bounty、npc、waystation | 待执行 |
+| 19 | 目标引导与成就 | guide、targetSpots、achievement、stats | 待执行 |
+| 20 | 界面展示与布局 | UI 展示、布局与场景集成 | 待执行 |
+
+每个 `subtask-NN.md` 是对应三轮的执行记录，包含实际修改、验证命令和输出摘要。实施中按证据收窄或调整具体候选，保持文件所有权清晰。
