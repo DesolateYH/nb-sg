@@ -18,6 +18,7 @@ import {
 
 /** WebSocket 的四个 readyState。这里只关心「还开着吗」 */
 const OPEN = 1
+const CLOSING = 2
 const CLOSED = 3
 
 /** 这个类用得上的那几个面。单测喂一个假的进来，不连真网络 */
@@ -141,6 +142,9 @@ export class ConnectionWatch {
         this.entries.delete(e.ws)
         continue
       }
+      // 协议拒绝、限流等上层 close 也必须走同一条短期限。已入场的连接
+      // 没有入场期限兜底，继续回 pong 的对端甚至能一直拖住关闭握手。
+      if (e.ws.readyState === CLOSING) e.killAt ??= t + this.closeGraceMs
       if (e.killAt !== null) {
         if (t >= e.killAt) {
           e.ws.terminate()

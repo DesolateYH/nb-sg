@@ -58,6 +58,19 @@ describe('建连频率闸不误伤同一网络下的合法玩家', () => {
 })
 
 describe('建连频率闸', () => {
+  it('建连容量为零时第一条连接也被拒绝', () => {
+    const room = new Room()
+    const limits: ConnectionLimits = {
+      connects: new AttemptLimiter({ burst: 0, perSec: 0 }),
+      joins: new AttemptLimiter({ burst: 10, perSec: 1 }),
+    }
+
+    const blocked = connect(room, limits, '203.0.113.7')
+
+    expect(blocked.last()).toMatchObject({ t: 'error', code: 'TOO_MANY_ATTEMPTS' })
+    expect(room.players.size).toBe(0)
+  })
+
   it('超出桶容量之后回 TOO_MANY_ATTEMPTS 并断开', () => {
     const room = new Room()
     const limits: ConnectionLimits = {
@@ -100,6 +113,19 @@ describe('建连频率闸', () => {
 })
 
 describe('同凭据的入场尝试闸', () => {
+  it('入场容量为零时首次携带凭据的尝试也被拒绝', () => {
+    const room = new Room()
+    const limits: ConnectionLimits = {
+      connects: new AttemptLimiter({ burst: 10, perSec: 1 }),
+      joins: new AttemptLimiter({ burst: 0, perSec: 0 }),
+    }
+
+    const blocked = connect(room, limits, '203.0.113.7', { token: 'tok-甲' })
+
+    expect(blocked.last()).toMatchObject({ t: 'error', code: 'TOO_MANY_ATTEMPTS' })
+    expect(room.players.size).toBe(0)
+  })
+
   it('同一份凭据反复来试，用光之后被拒', () => {
     const room = new Room()
     const limits: ConnectionLimits = {

@@ -37,3 +37,48 @@ describe('attachConnection 对处理器内部抛出的异常', () => {
     expect(ws.closed).toBe(true)
   })
 })
+
+describe('attachConnection 的终止边界', () => {
+  it('拒绝未入场消息后，不再允许同一条连接入场', () => {
+    const room = new Room()
+    const ws = new FakeWebSocket()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    attachConnection(room, ws as any)
+
+    sendMsg(ws, { t: 'chat', text: '尚未入场' })
+    expect(ws.last()).toMatchObject({ t: 'error', code: 'NOT_JOINED' })
+    join(ws)
+
+    expect(room.players.size).toBe(0)
+    expect(room.clients.size).toBe(0)
+  })
+
+  it('已入场连接被拒后，不执行已经排到 message 的后续命令', () => {
+    const room = new Room()
+    const ws = new FakeWebSocket()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    attachConnection(room, ws as any)
+    join(ws)
+    const player = [...room.players.values()][0]
+
+    ws.emit('message', '非法 JSON')
+    expect(ws.last()).toMatchObject({ t: 'error', code: 'BAD_MESSAGE' })
+    // close 事件还没到，玩家仍在房间；排队中的后续命令不能再改角色。
+    sendMsg(ws, { t: 'chat', text: '连接已经关闭' })
+
+    expect(room.clients.get(player.id)?.chatCooldown).toBe(0)
+  })
+
+  it('error 清理完连接后，即使 socket 还未更新 readyState 也不能重新入场', () => {
+    const room = new Room()
+    const ws = new FakeWebSocket()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    attachConnection(room, ws as any)
+
+    ws.emit('error', new Error('连接写入失败'))
+    join(ws)
+
+    expect(room.players.size).toBe(0)
+    expect(room.clients.size).toBe(0)
+  })
+})

@@ -688,6 +688,7 @@ export interface AttachArgs {
 
 export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {}): void {
   let playerId: string | null = null
+  let ended = false
 
   const sendRaw = (json: string): void => {
     if (ws.readyState === ws.OPEN) ws.send(json)
@@ -697,6 +698,7 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
   }
 
   const reject = (code: ErrorCode, message: string): void => {
+    ended = true
     send({ t: 'error', code, message })
     ws.close()
   }
@@ -720,11 +722,13 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
   // 最后都落到同一个 close 上。所以计时表的清理也只挂在这里，
   // 不必在每条判定分支里各删一次（漏一处就是一条永远被扫的死连接）
   ws.on('close', () => {
+    ended = true
     args.watch?.drop(ws)
     if (playerId) room.removePlayer(playerId)
   })
 
   ws.on('error', () => {
+    ended = true
     args.watch?.drop(ws)
     if (playerId) room.removePlayer(playerId)
   })
@@ -743,6 +747,9 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
   }
 
   ws.on('message', (data) => {
+    // close 握手期间可能还有已解码的消息排队；error 发生时 readyState 也未必
+    // 已更新。终止后的连接不能重新入场或继续修改尚未被 close 清理的角色。
+    if (ended || ws.readyState !== ws.OPEN) return
     try {
       handleMessage(data)
     } catch (err) {
