@@ -181,6 +181,9 @@ export function stepPlayer(
     p.moveTarget = null
     p.targetId = null
     p.castTarget = null
+    // 死亡中断蓄气，复活后不能续放死亡前的技能。
+    p.castRemain = 0
+    p.castSlot = -1
     if (p.respawn === 0) {
       // 复活：回中心村满血。不掉经验、不掉五铢、不掉背包（spec 第 8 节）
       p.dead = false
