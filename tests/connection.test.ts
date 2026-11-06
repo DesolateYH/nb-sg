@@ -260,6 +260,65 @@ describe('等待 welcome → 收到合法 welcome', () => {
   })
 })
 
+describe('当前会话的凭据不依赖本机持久化', () => {
+  it.each(['missing', 'read-denied', 'access-denied'] as const)(
+    '首次无 token 入场后，存储 %s 仍用 welcome 凭据重连', (storageMode) => {
+      if (storageMode === 'read-denied') {
+        Object.defineProperty(globalThis, 'localStorage', {
+          configurable: true,
+          value: { getItem: () => { throw new Error('storage read failed') } },
+        })
+      } else if (storageMode === 'access-denied') {
+        Object.defineProperty(globalThis, 'localStorage', {
+          configurable: true,
+          get: () => { throw new Error('storage access denied') },
+        })
+      }
+      const h = harness()
+      goOnline(h)
+      expect(h.live().parsed(0).token).toBeUndefined()
+      dropAndWait(h)
+      h.live().fireOpen()
+      expect(h.live().parsed(0).token).toBe('tok-1')
+    },
+  )
+
+  it('持久化仍为旧值时，重连优先当前会话确认过的 welcome 凭据', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true, value: { getItem: () => 'stale-token' },
+    })
+    const h = harness()
+    goOnline(h)
+    expect(h.live().parsed(0).token).toBe('stale-token')
+    dropAndWait(h)
+    h.live().fireOpen()
+    expect(h.live().parsed(0).token).toBe('tok-1')
+  })
+
+  it('显式 open 新角色时不继承上一会话的 welcome 凭据', () => {
+    const h = harness()
+    goOnline(h)
+    h.conn.open({ nickname: '乙', cls: 'youxia' })
+    h.live().fireOpen()
+    expect(h.live().parsed(0)).toMatchObject({ nickname: '乙', cls: 'youxia' })
+    expect(h.live().parsed(0).token).toBeUndefined()
+  })
+
+  it('旧代次迟到的 welcome 不能覆盖新角色的会话凭据', () => {
+    const h = harness()
+    goOnline(h)
+    const old = h.live()
+    h.conn.open({ nickname: '乙', cls: 'youxia' })
+    h.live().fireOpen()
+    h.live().fireMessage({ t: 'welcome', playerId: 'p2', token: 'tok-2' })
+    h.live().fireMessage(snapshotMsg(['p2']))
+    old.fireMessage(welcomeMsg())
+    dropAndWait(h)
+    h.live().fireOpen()
+    expect(h.live().parsed(0).token).toBe('tok-2')
+  })
+})
+
 describe('等待首帧 → 收到当前角色的快照', () => {
   it('进入在线并重置失败次数', () => {
     const h = harness()

@@ -503,7 +503,11 @@ export class GameScene extends Phaser.Scene {
         // 服务端比自己新：它肯收（MIN_CLIENT_VERSION 还容得下这一版），
         // 但新的槽位与目标字段这一版解释不了，所以说一句而不是闷头画
         if (m.ver !== PROTOCOL_VERSION) this.notice('服务器已更新，刷新页面用新版本')
-        localStorage.setItem('sg_token', m.token)
+        try {
+          localStorage.setItem('sg_token', m.token)
+        } catch {
+          // 禁用存储或配额耗尽时，不能拦住引导绑定和连接状态重建。
+        }
         // 引导记录按**角色凭据**分。装在这里而不是 create()：凭据要等
         // welcome 才知道，而重连换不了角色，所以重连再装一次是对的
         this.guide.bind(m.token)
@@ -536,7 +540,12 @@ export class GameScene extends Phaser.Scene {
       onState: (s) => this.connMask.update(s),
     })
 
-    const token = localStorage.getItem('sg_token') ?? undefined
+    let token: string | undefined
+    try {
+      token = localStorage.getItem('sg_token') ?? undefined
+    } catch {
+      // 与 Connection 的重连入口一致：本地凭据读不到仍允许入场。
+    }
     this.conn.open({ nickname: this.nickname, cls: this.cls, token })
 
     // 窗口尺寸变了要重排屏幕空间的 UI。HUD 与技能栏每帧按当前尺寸重画，
