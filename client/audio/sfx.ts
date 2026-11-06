@@ -260,6 +260,12 @@ export class Sfx {
       bp.Q.value = v.q ?? 1
       src.connect(bp)
       bp.connect(env)
+      // 每层结束后只释放自己的连接，主音量节点继续供其它声部使用。
+      src.onended = () => {
+        src.disconnect()
+        bp.disconnect()
+        env.disconnect()
+      }
       src.start(t0, Math.random() * 0.5, v.dur)
       src.stop(t0 + v.dur)
       return
@@ -272,6 +278,10 @@ export class Sfx {
       osc.frequency.exponentialRampToValueAtTime(v.freqTo, t0 + v.dur)
     }
     osc.connect(env)
+    osc.onended = () => {
+      osc.disconnect()
+      env.disconnect()
+    }
     osc.start(t0)
     osc.stop(t0 + v.dur)
   }
