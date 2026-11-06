@@ -102,6 +102,8 @@ export class Touch {
       return
     }
     if (role.kind === 'stick') {
+      // 摇杆归第一根按住的手指；额外左区触点不能重置原点或抢走控制权。
+      if (this.stickId !== null) return
       this.stickId = p.id
       this.origin = { x: p.x, y: p.y }
       this.at = { x: p.x, y: p.y }
