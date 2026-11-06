@@ -37,6 +37,8 @@ export class Mouse {
     // 触点归 Touch.ts 管。两边都收的话，手指按在技能按钮上会同时产生一次
     // 「右键点地移动」——角色会往按钮那个方向跑
     if (p.wasTouch) return
+    // 中键和侧键没有游戏绑定，不能当作左键确认技能落点。
+    if (p.button !== 0 && p.button !== 2) return
     const w = clampToMap(p.worldX, worldYOf(p.worldY))
     this.presses.push({
       // button: 0 左键 / 2 右键
