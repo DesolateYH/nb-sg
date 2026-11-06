@@ -171,9 +171,10 @@ export class Room {
 
   /**
    * 把 joiner 拉进 host 的队。host 没队就现建一个。
-   * 返回 false 表示满员——上限判在这里，调用方只管报提示。
+   * 返回 false 表示自身入队、joiner 已有队伍或满员；拒绝时不改变现有队伍。
    */
   joinParty(hostId: string, joinerId: string): boolean {
+    if (hostId === joinerId || this.partyIdOf.has(joinerId)) return false
     let pid = this.partyIdOf.get(hostId)
     if (pid === undefined) {
       this.partySeq += 1
