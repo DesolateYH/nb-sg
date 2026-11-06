@@ -95,7 +95,11 @@ function applyInputs(room: Room): void {
       ctx.targetPos = t && !t.dead ? { x: t.x, y: t.y } : null
 
       const input = nextInput(c)
-      for (const a of stepPlayer(p, input.cmd, ctx)) {
+      const wasDead = p.dead
+      const actions = stepPlayer(p, input.cmd, ctx)
+      // 模拟可能在本步复活；死亡期间产生的旧状态跳不能结算到新生命。
+      if (wasDead) continue
+      for (const a of actions) {
         // DoT / 再生的一跳。走在出招分支之前 —— 它不是一次出招，
         // 不该进 which / pushCastEvent 那条路
         if (a.type === 'statusTick') {
@@ -160,7 +164,11 @@ function stepMobs(room: Room): void {
     for (let i = 0; i < SUBSTEPS_PER_TICK; i++) {
       // 前一子步的攻击可能杀死目标；下一步必须重新选活人，不能追着尸体。
       const target = nearestPlayer(room, m)
-      for (const a of stepMob(m, SIM_DT, room.map, target)) {
+      const wasDead = m.dead
+      const actions = stepMob(m, SIM_DT, room.map, target)
+      // 与玩家一样，复活子步吐出的尸体旧状态跳不属于复活后的怪。
+      if (wasDead) continue
+      for (const a of actions) {
         if (a.type === 'statusTick') applyMobStatusTick(room, m, a)
         else if (a.type === 'slam') resolveMobSlam(room, m)
         else resolveMobAttack(room, m)
