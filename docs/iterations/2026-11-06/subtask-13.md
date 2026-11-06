@@ -26,6 +26,8 @@
 
 - 负责人复核：逐行检查最小差异和两个真实状态场景；复跑同一三文件命令，退出码 0，3 文件、43 用例通过（4.28s）。`git diff --check` 通过后本地提交本轮。
 
+- 第 1 轮本地提交：`f20f33226b85ff9053b5430123acb269f1f865cc`。
+
 ## 第 2 轮
 
 - 子任务：原生 `round2`，独立审计与修复，未提交；父任务负责复核提交。
@@ -40,13 +42,44 @@
 - 文件：`server/loop.ts`、`tests/worldIteration.test.ts`、本日志。
 - 风险与边界：只改变子步开始时已经死亡的实体所返回动作的结算，现有模拟在此分支仅返回旧状态跳；若以后模拟新增需要结算的复活动作，应重新审查该边界。正常活体状态、致死 DoT 和前轮目标生命周期均已定向覆盖；不以此代替协调会话的全量验证。
 
-## 第 3 轮
-
-- 第 1 轮本地提交：`f20f33226b85ff9053b5430123acb269f1f865cc`。
 - 第 2 轮负责人复核：检查模拟复活与动作结算的边界，未改领域模拟规则，确认正常活体状态结算与致死后出招的守卫仍有覆盖；复跑上述六文件命令，退出码 0，6 文件、102 用例通过（8.54s），`git diff --check` 通过，随后本地提交。
 
-待第 2 轮提交后执行。
+- 第 2 轮本地提交：`4afee219c69844bc62be140dfe9be77daaa6fb9f`。
+
+## 第 3 轮
+
+- 子任务：原生 `round3`，独立审计与场景测试强化，未提交；父任务负责最终复核提交。
+- 结论：**审计/测试强化，未修复产品代码**。本轮 6 个新增场景首次运行全部通过，未发现需要修改世界推进/刷怪产品代码的安全缺陷，不制造失败来凑修复。
+- 前轮审查：独立检查 `f20f33226b85ff9053b5430123acb269f1f865cc`、`4afee219c69844bc62be140dfe9be77daaa6fb9f` 的差异和 `stepPlayer/stepMob`、状态伤害结算调用链，未发现阻塞问题。`wasDead` 只拦截死亡分支已经生成的旧动作，模拟与输入消费仍执行；本轮额外确认跨 tick 复活后剩余存活子步能恢复巡逻。前两轮 8 个场景继续通过。
+- 调用依据：`server/index.ts` 在初始化时调用 `spawnAllMobs`，随后无条件按 `TICK_DT` 定时调用 `runTick`；`nextInput` 空队列返回 `cmd:null` 且保留最后确认序号，`stepPlayer` 继续沿 `path` 前进。`runTick` 在没有客户端时仍调用 `stepMobs`、`tickGatherNodes` 和 `expireDrops`，并在自动拾取之前清除到期掉落；快照取的是推进后的世界状态。
+- 刷怪审计：运行时 `spawnAllMobs` 仅在服务启动初始化处调用，每个刷怪点由 `newMob` 创建独立状态；复活由现有 `stepMob` 推进，无需重新初始化全房怪物。`rollDrops` 继续在 `killMob` 里按现有表结算，未改官方数值、概率或明确玩法。
+- 新增 6 个真实 `runTick` 场景：单次移动命令耗尽后空输入仍走到目的地、所有快照的 `ackSeq` 不虚增；空房掉落寿命按 tick 递减并从世界快照消失；空房采集 CD 到期后从冷却快照消失；实际 `spawnAllMobs` 生成的怪跨 tick 复活并继续剩余子步，保持实体和数量；有主掉落恰在本 tick 到期时不被自动拾取，以及仍有效时只拾取一次的控制场景。
+- 红/绿说明：没有产品缺陷红灯；新增场景首次即绿。`npx vitest run --maxWorkers=1 tests/worldIteration.test.ts`，退出码 0，`Test Files 1 passed (1)`、`Tests 14 passed (14)`，耗时 2.17s；本文件由 8 例增至 14 例。
+- 关联验证：`npx vitest run --maxWorkers=1 tests/worldIteration.test.ts tests/server.drops.test.ts tests/gather.test.ts tests/sim.mob.test.ts tests/elite.test.ts`，退出码 0，`Test Files 5 passed (5)`、`Tests 119 passed (119)`，耗时 14.71s。
+- 差异检查：`git diff --check` 无输出、退出码 0；`git diff -- server/loop.ts server/spawner.ts` 无输出，确认本轮没有修改产品代码。
+- 文件：仅扩展 `tests/worldIteration.test.ts` 并更新本日志；保留负责人已追加的提交 SHA 与复核记录。
+- 风险与边界：本轮是确定性世界循环场景验证，不覆盖真实 WebSocket/系统定时器调度，也不替代协调会话全量验证；前轮目标扫描次数与未来新增复活动作的边界仍按各轮记录保留。
 
 ## 最终验证与交付
 
-待三轮结束后填写。
+- 3 个原生子任务 `/root/round1` → `/root/round2` → `/root/round3` 已严格串行完成，各轮执行期间没有其他子任务运行；子任务均未提交，负责人逐轮审查、运行验证并本地提交。第 2 轮独立复核第 1 轮，第 3 轮独立复核前两轮，均未发现阻塞问题。
+- 实际交付：2 轮产品缺陷修复 + 1 轮审计/测试强化；新增 `tests/worldIteration.test.ts` 共 14 个用例（2 + 6 + 6）。没有新增/修改生产方法签名，没有修改资源 ID 接口、数据库、数值表、地形、其他任务文件或依赖版本；`server/spawner.ts` 只读审计。
+- 负责人最终定向验证（当前三轮工作区，退出码 0）：
+
+```sh
+npx vitest run --maxWorkers=1 tests/worldIteration.test.ts tests/sim.mob.test.ts tests/sim.respawn.test.ts tests/server.combat.test.ts tests/server.cast.test.ts tests/server.drops.test.ts tests/server.skills.test.ts tests/status.test.ts tests/eliteSlam.test.ts tests/elite.test.ts tests/aoi.test.ts tests/gather.test.ts tests/regen.test.ts
+```
+
+```text
+Test Files  13 passed (13)
+     Tests  279 passed (279)
+  Start at  18:25:58
+  Duration  12.67s
+```
+
+- `npm run typecheck`：退出码 0，实际输出 `> nb-sg@1.0.0 typecheck` / `> tsc --noEmit`，无错误。
+- `git diff --check` 与 `git diff 9971457 --check`：均无输出、退出码 0，覆盖未提交变更及本任务全部差异；文档整理后提交前再次检查。
+- 负责人最终审查：本轮新增的快照断言只读取当时的原始值，覆盖一次输入消费后持续移动、无客户端时自然时钟推进、到期顺序与恰好一次拾取；产品差异仍限于前两轮的应用编排，正常状态规则继续由已有共享模拟/战斗结算实现。
+- 变更文件：`server/loop.ts`、`tests/worldIteration.test.ts`、`docs/iterations/2026-11-06/subtask-13.md`。环境项：按授权创建忽略的 `node_modules` 软链，不进入提交。
+- 本地提交：第 1 轮 `f20f33226b85ff9053b5430123acb269f1f865cc`；第 2 轮 `4afee219c69844bc62be140dfe9be77daaa6fb9f`；第 3 轮为本日志与最终测试所在提交 `test(世界循环): 锁定无输入与空房间的生命周期推进`（完整 SHA 随完成回报提供）。
+- 遗留边界：未跑全量（由协调会话集中验证），未验证真实网络/系统定时器调度，未做性能基准；逐子步选目标的距离扫描最多增至每 tick 3 次，未来模拟若增加需要结算的复活动作需复核 `wasDead` 边界。无已知的本分支类型回归或本任务阻塞项；没有远端访问、推送、部署或生产操作。
