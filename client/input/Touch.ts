@@ -141,5 +141,11 @@ export class Touch {
     scene.input.off('pointerup', this.onUp)
     scene.input.off('pointerupoutside', this.onUp)
     this.scene = null
+    // 场景关闭时不会逐根派发抬起；重进后不能沿用旧摇杆或未消费的动作。
+    this.roles.clear()
+    this.stickId = null
+    this.edges.clear()
+    this.taps = []
+    this.layout = null
   }
 }

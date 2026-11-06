@@ -17,12 +17,20 @@
 - 绿：同命令退出 0，**1 文件、5 测试通过**；子任务 `git diff --check` 退出 0。
 - 负责人复核：审查产品差异仅一条归属守卫与注释，审查全部 5 个输入测试；`npx vitest run --maxWorkers=1 tests/touchInput.test.ts tests/touchLayout.test.ts` 退出 0，**2 文件、48 测试通过**，`git diff --check` 退出 0。
 - 变更文件：`client/input/Touch.ts`、`tests/touchInput.test.ts`、本日志。
+- 本地提交：`78cce00ccd57985ee55a6f6f083b17627a3cadf6`，`fix(touch): 防止多指抢占正在使用的摇杆`。
 
 ## 第 2 轮：场景输入生命周期
 
-待第 1 轮审查与提交后启动。
+- 子任务：第 1 轮审查并提交后串行启动原生 `touch_round_2`，子任务未提交。
+- 调用依据：`GameScene.create` 中 `touch.attach(this)`，场景 `SHUTDOWN` 中 `touch.detach(this)`；旧 `detach` 只解绑事件，未清理已按住摇杆、队列及上一场景排版。
+- 实际修改：`detach` 清空 `roles`、`stickId`、`edges`、`taps` 与 `layout`；`seen` 表示已经识别到触屏设备，按原语义保留。输入编排仍由 `GameScene` 消费，不引入玩法规则。
+- 新增 5 个生命周期回归：场景退出后方向与姿态归零、未消费按钮清空、轻点队列清空、旧排版失效、旧场景解绑与同一实例重进恢复正常输入。
+- 红：`npx vitest run --maxWorkers=1 tests/touchInput.test.ts`，退出 1，**5 failed / 5 passed**；依次捕获旧移动向量、旧攻击边沿、旧战场落点、旧排版命中和重进残留方向。
+- 绿：同命令退出 0，**1 文件、10 测试通过**；子任务 `git diff --check` 退出 0。
+- 负责人复核：已审查全部差异及同一实例重进路径；`npx vitest run --maxWorkers=1 tests/touchInput.test.ts tests/touchLayout.test.ts` 退出 0，**2 文件、53 测试通过**，`git diff --check` 退出 0。
+- 变更文件：`client/input/Touch.ts`、`tests/touchInput.test.ts`、本日志。
 
-## 第 3 轮：有效安全区与取消触点审计
+## 第 3 轮：静止摇杆的垂直安全区
 
 待第 2 轮审查与提交后启动。
 
