@@ -28,9 +28,22 @@
 
 ## 第 2 轮
 
-待第 1 轮提交后执行。
+- 子任务：原生 `round2`，独立审计与修复，未提交；父任务负责复核提交。
+- 前轮审查：复核 `f20f33226b85ff9053b5430123acb269f1f865cc` 的逐子步选目标差异与两个真实击杀场景，未发现阻塞问题；本轮定向验证继续覆盖这两个场景。
+- 结论：产品缺陷修复，玩家与怪物复活的子步不再结算死亡期间生成的旧状态动作。
+- 调用依据：`runTick → applyInputs/stepMobs → stepPlayer/stepMob → tickStatuses → applyPlayerStatusTick/applyMobStatusTick`。模拟先生成状态跳，再进入死亡分支递减复活倒计时；同一子步复活时会把 `dead` 改为 `false`、清空状态并回满血，但此前生成的状态动作仍返回世界循环。结算端仅检查结算时的 `dead`，于是旧中毒伤到新生命，怪物的旧追魂还会经 `hurtMob` 将刚清空的 `lastHitBy` 写回空串。
+- 真实边界：无输入的 `runTick` 中，实体已经死亡，复活倒计时与旧 DoT 下一跳都在本子步到期；回归同时检查复活、满血、状态清空，怪物还检查归属清空与无掉落。另保留正常活体的玩家中毒/再生、怪物追魂，以及活体先被 DoT 杀死后同子步攻击无效的控制场景，防止修复吞掉合法状态结算。
+- 红：`npx vitest run --maxWorkers=1 tests/worldIteration.test.ts`，退出码 1；`Test Files 1 failed (1)`、`Tests 2 failed | 6 passed (8)`。玩家断言满血 120，实得 117；怪物断言 `lastHitBy` 为 `null`，实得空串，均为预期业务断言失败，非测试环境错误。
+- 最小修复：`server/loop.ts` 在玩家和怪物的每个子步开始时捕获 `wasDead`，照常调用既有模拟推进死亡/复活，仅丢弃该死亡子步返回的旧动作；后续存活子步与本来活着的实体照常结算。领域状态和复活规则继续使用已有实现，不改共享模拟、状态目录、数值或签名。
+- 绿：`npx vitest run --maxWorkers=1 tests/worldIteration.test.ts tests/sim.respawn.test.ts tests/sim.mob.test.ts tests/server.combat.test.ts tests/server.cast.test.ts tests/status.test.ts`，退出码 0；`Test Files 6 passed (6)`、`Tests 102 passed (102)`，耗时 3.76s；独立世界循环测试由 2 例增至 8 例。
+- 差异检查：`git diff --check` 无输出、退出码 0。
+- 文件：`server/loop.ts`、`tests/worldIteration.test.ts`、本日志。
+- 风险与边界：只改变子步开始时已经死亡的实体所返回动作的结算，现有模拟在此分支仅返回旧状态跳；若以后模拟新增需要结算的复活动作，应重新审查该边界。正常活体状态、致死 DoT 和前轮目标生命周期均已定向覆盖；不以此代替协调会话的全量验证。
 
 ## 第 3 轮
+
+- 第 1 轮本地提交：`f20f33226b85ff9053b5430123acb269f1f865cc`。
+- 第 2 轮负责人复核：检查模拟复活与动作结算的边界，未改领域模拟规则，确认正常活体状态结算与致死后出招的守卫仍有覆盖；复跑上述六文件命令，退出码 0，6 文件、102 用例通过（8.54s），`git diff --check` 通过，随后本地提交。
 
 待第 2 轮提交后执行。
 
