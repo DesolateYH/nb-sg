@@ -39,3 +39,8 @@
 - 20：`GameScene.ts` 直接读写 `localStorage` 的凭据入口缺少异常边界，可能绕过 Connection 的容错；检查隐私/禁用存储场景。
 
 执行方式变更（用户追加指令）：07–20 各建一个独立 Orca 会话与 child worktree，每会话显式串行派出3个subtask。协调 Run：`run_e670246f86ee`。各会话按 assignments/NN.md 执行并回报，本会话收到完成通知后审查和汇总。06 三轮属于测试强化审计，未发现安全的生产代码修复，不计为3个产品缺陷。
+
+协调补充授权：
+
+- 15：已独立复现 `pathTo(BAJUN_EAST,1345,159,1409,191)` 返回穿过阻塞格(42,5)的直线（128等分中58个样本阻塞）。授权扩展到 `shared/map.ts` 的运行时寻路函数与专用测试；禁止修改生成地形。回复原消息 `msg_3a04cd6a69b0`，要求覆盖直连、拉直和精确末点，保持确定性。
+- 20：存储不可写时，首次welcome token未保留在Connection内存会让后续重连创建新角色。05已结束，授权20扩展到 `client/net/Connection.ts` 和 `tests/connection.test.ts`，仅处理该凭据链路；要求新角色open与旧代次隔离。回复原消息 `msg_31405694d6e3`。
