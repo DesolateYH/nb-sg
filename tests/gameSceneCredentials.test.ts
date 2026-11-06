@@ -7,6 +7,8 @@ const connection = vi.hoisted(() => ({
   open: vi.fn<(join: JoinArgs) => void>(),
 }))
 
+const lifecycle = vi.hoisted(() => ({ menuDestroy: vi.fn(), chatDestroy: vi.fn() }))
+
 vi.mock('phaser', () => ({
   default: {
     Scene: class {},
@@ -22,6 +24,7 @@ vi.mock('../client/net/Connection', () => ({
   Connection: class {
     constructor(_url: string, handlers: ConnHandlers) { connection.handlers = handlers }
     open = connection.open
+    close() {}
   },
 }))
 vi.mock('../client/ui/Hud', () => ({ Hud: class {} }))
@@ -29,10 +32,11 @@ vi.mock('../client/ui/Menu', () => ({ Menu: class {
   onSettingsChange() {}
   onBarAction() {}
   onFullscreenToggle() {}
+  destroy = lifecycle.menuDestroy
 } }))
-vi.mock('../client/ui/ChatBox', () => ({ ChatBox: class {} }))
-vi.mock('../client/ui/connMask', () => ({ ConnMask: class {} }))
-vi.mock('../client/ui/questBar', () => ({ QuestBar: class {} }))
+vi.mock('../client/ui/ChatBox', () => ({ ChatBox: class { destroy = lifecycle.chatDestroy } }))
+vi.mock('../client/ui/connMask', () => ({ ConnMask: class { destroy() {} } }))
+vi.mock('../client/ui/questBar', () => ({ QuestBar: class { destroy() {} } }))
 vi.mock('../client/render/ambient', () => ({ Ambient: class {} }))
 vi.mock('../client/render/foliage', () => ({ Foliage: class {} }))
 vi.mock('../client/render/npc', () => ({ NpcLayer: class {} }))
@@ -71,6 +75,8 @@ describe('GameScene 在存储不可用时仍完成入场', () => {
   beforeEach(() => {
     connection.open.mockClear()
     connection.handlers = null
+    lifecycle.menuDestroy.mockClear()
+    lifecycle.chatDestroy.mockClear()
     vi.stubGlobal('window', { location: { search: '' } })
     vi.stubGlobal('navigator', { maxTouchPoints: 0 })
   })
@@ -150,4 +156,25 @@ describe('GameScene 在存储不可用时仍完成入场', () => {
       mapId: 'bajun-east', tickRate: 20,
     })).not.toThrow()
   })
+
+  it('场景 shutdown 回收持久 DOM 的菜单和聊天监听', () => {
+    vi.stubGlobal('localStorage', { getItem: () => null })
+    const scene = sceneForJoin()
+    let shutdown: (() => void) | undefined
+    Object.assign(scene, { events: { once: (_event: string, fn: () => void) => { shutdown = fn } } })
+    const input = scene as unknown as {
+      keys: { detach(): void }; mouse: { detach(): void }; touch: { detach(): void }
+    }
+    vi.spyOn(input.keys, 'detach').mockImplementation(() => {})
+    vi.spyOn(input.mouse, 'detach').mockImplementation(() => {})
+    vi.spyOn(input.touch, 'detach').mockImplementation(() => {})
+    scene.create()
+
+    expect(shutdown).toBeDefined()
+    shutdown!()
+
+    expect(lifecycle.menuDestroy).toHaveBeenCalledOnce()
+    expect(lifecycle.chatDestroy).toHaveBeenCalledOnce()
+  })
+
 })

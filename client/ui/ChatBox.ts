@@ -6,6 +6,7 @@ import type { Keys } from '../input/Keys'
  */
 export class ChatBox {
   private el: HTMLInputElement
+  private listeners = new AbortController()
 
   constructor(private onSend: (text: string) => void, private keys: Keys) {
     this.el = document.getElementById('chat-input') as HTMLInputElement
@@ -20,7 +21,7 @@ export class ChatBox {
       } else if (e.key === 'Escape') {
         this.close()
       }
-    })
+    }, { signal: this.listeners.signal })
   }
 
   get isOpen(): boolean {
@@ -39,5 +40,12 @@ export class ChatBox {
     this.el.value = ''
     this.el.blur()
     this.keys.uiActive = false
+  }
+
+  /** 输入框属于页面，场景结束时只关闭并摘掉本实例的监听。 */
+  destroy(): void {
+    if (this.listeners.signal.aborted) return
+    this.listeners.abort()
+    this.close()
   }
 }

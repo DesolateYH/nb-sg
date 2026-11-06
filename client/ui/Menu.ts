@@ -126,6 +126,8 @@ function row(k: string, v: string | number, d: string, off = false): string {
 export class Menu {
   private root: HTMLDivElement
   private body: HTMLDivElement
+  private bar: HTMLDivElement
+  private listeners = new AbortController()
   private tabBtns: HTMLButtonElement[]
   /**
    * 右下角常驻的那排按钮。菜单键位只写在入场页说明里的话，一进游戏就没人知道
@@ -154,7 +156,7 @@ export class Menu {
     this.body = document.getElementById('menu-body') as HTMLDivElement
     this.tabBtns = [...this.root.querySelectorAll<HTMLButtonElement>('[data-tab]')]
 
-    const bar = document.getElementById('taskbar') as HTMLDivElement
+    const bar = this.bar = document.getElementById('taskbar') as HTMLDivElement
     // 入场页是一层 z-index 10 的全屏覆盖，任务栏比它高，所以先藏着，
     // 进了游戏（Menu 被 GameScene.create 构造）才露出来
     bar.hidden = false
@@ -163,15 +165,17 @@ export class Menu {
       b.addEventListener('click', () => {
         sfx.play('ui')
         this.toggle(b.dataset.open as MenuTab)
-      })
+      }, { signal: this.listeners.signal })
     }
     // 任务栏上那两颗**不是菜单页**（「用」= 交互、「图」= 全屏地图），
     // 走 data-act 另接一路。它们是触屏端唯一的入口 —— canvas 上那一簇按钮
     // 位置全被占满了，见 client/ui/touchLayout.ts 的说明
     for (const b of bar.querySelectorAll<HTMLButtonElement>('[data-act]')) {
-      b.addEventListener('click', () => this.onAct?.(b.dataset.act as BarAction))
+      b.addEventListener('click', () => this.onAct?.(b.dataset.act as BarAction), {
+        signal: this.listeners.signal,
+      })
     }
-    bar.addEventListener('contextmenu', (e) => e.preventDefault())
+    bar.addEventListener('contextmenu', (e) => e.preventDefault(), { signal: this.listeners.signal })
 
     for (const b of this.tabBtns) {
       b.addEventListener('click', () => {
@@ -180,10 +184,10 @@ export class Menu {
         // 一声极短的高音方波，读作「点到了」
         sfx.play('ui')
         this.open(b.dataset.tab as MenuTab)
-      })
+      }, { signal: this.listeners.signal })
     }
     const close = document.getElementById('menu-close') as HTMLButtonElement
-    close.addEventListener('click', () => this.close())
+    close.addEventListener('click', () => this.close(), { signal: this.listeners.signal })
 
     // 背包格子是事件委托：格子每次重绘都是新元素，逐个挂监听会漏
     this.body.addEventListener('click', (e) => {
@@ -275,21 +279,21 @@ export class Menu {
       if (el.closest<HTMLButtonElement>('[data-duel-leave]')) {
         this.send({ t: 'duelLeave' })
       }
-    })
+    }, { signal: this.listeners.signal })
 
     // 滑块要听 input 而不是 click：拖动过程中就要能听见 / 看见变化
     this.body.addEventListener('input', (e) => {
       const el = e.target as HTMLInputElement
       if (el.dataset.set === 'volume') this.patch({ volume: Number(el.value) / 100 })
-    })
+    }, { signal: this.listeners.signal })
     this.body.addEventListener('change', (e) => {
       const el = e.target as HTMLInputElement
       if (el.dataset.set === 'minimap') this.patch({ minimap: el.checked })
       if (el.dataset.set === 'shake') this.patch({ shake: el.checked })
-    })
+    }, { signal: this.listeners.signal })
 
     // 右键落在菜单上不该弹浏览器菜单
-    this.root.addEventListener('contextmenu', (e) => e.preventDefault())
+    this.root.addEventListener('contextmenu', (e) => e.preventDefault(), { signal: this.listeners.signal })
   }
 
   /** 装设置的接收方，并立刻回调一次当前值 —— 开局就要按存下来的设置生效 */
@@ -349,6 +353,14 @@ export class Menu {
     this.root.hidden = true
     this.keys.uiActive = false
     this.markActive()
+  }
+
+  /** 页面节点会留给下一次入场，旧实例不能继续处理其操作。 */
+  destroy(): void {
+    if (this.listeners.signal.aborted) return
+    this.listeners.abort()
+    this.close()
+    this.bar.hidden = true
   }
 
   /** 标签页与任务栏共用一套高亮：任务栏那颗亮着，就说明菜单正停在那一页 */
