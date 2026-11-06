@@ -28,6 +28,7 @@ import type {
 } from '../shared/types'
 import type { Room } from './room'
 import { clampToRange as aimAt } from '../shared/aim'
+import { projectileCanHit } from '../shared/proj'
 
 /**
  * 把一招的 applies 落到目标身上。**招式与状态系统的唯一衔接点**——
@@ -678,7 +679,8 @@ export function stepProjectiles(room: Room): void {
       if (!alive) break
       // 弹丸也能打到切磋对手。**先判它**：不判的话游侠与仙术士的普攻
       // （都是弹丸）在切磋里完全无效，那两个职业就没法切磋
-      if (foe && circlesOverlap(pr.x, pr.y, pr.radius, foe.x, foe.y, PLAYER_R)) {
+      if (foe && projectileCanHit(pr, foe.id)
+        && circlesOverlap(pr.x, pr.y, pr.radius, foe.x, foe.y, PLAYER_R)) {
         applyAll(foe, pr.applies)
         hurtDuel(room, foe, pr.damage)
         alive = false
@@ -686,6 +688,7 @@ export function stepProjectiles(room: Room): void {
       }
       for (const m of room.mobs.values()) {
         if (m.dead) continue
+        if (!projectileCanHit(pr, m.id)) continue
         if (!circlesOverlap(pr.x, pr.y, pr.radius, m.x, m.y, MOB_R)) continue
         applyAll(m, pr.applies)
         hurtMob(room, m, pr.damage, pr.ownerId)
