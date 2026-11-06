@@ -211,6 +211,14 @@ export class Room {
     return this.duels.get(playerId) ?? null
   }
 
+  /** 入场或离线时撤掉此人收到、发出的邀战，旧请求不能在下一场继续使用 */
+  clearDuelInvites(playerId: string): void {
+    this.duelInvites.delete(playerId)
+    for (const [targetId, fromId] of this.duelInvites) {
+      if (fromId === playerId) this.duelInvites.delete(targetId)
+    }
+  }
+
   /**
    * 结束一场切磋，**把双方的血还原到开打那一刻**。
    *
@@ -276,14 +284,11 @@ export class Room {
     this.endDuel(id)
     this.leaveParty(id)
     this.invites.delete(id)
-    this.duelInvites.delete(id)
+    this.clearDuelInvites(id)
     // 自己发出去、还没被接受的邀请也要收掉。只删 key 的话，被邀请者那边
     // 还留着一封指向已经离场的人 —— 界面上是个幽灵，点接受又静默失败。
     for (const [targetId, hostId] of this.invites) {
       if (hostId === id) this.invites.delete(targetId)
-    }
-    for (const [targetId, fromId] of this.duelInvites) {
-      if (fromId === id) this.duelInvites.delete(targetId)
     }
     this.saves.retire(id)
     this.players.delete(id)

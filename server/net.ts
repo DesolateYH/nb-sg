@@ -641,6 +641,8 @@ export function handleDuelAccept(room: Room, playerId: string): void {
     room.events.push({ type: 'notice', playerId, text: '离得太远了' })
     return
   }
+  room.clearDuelInvites(playerId)
+  room.clearDuelInvites(fromId)
   // **两边各存一份**，各自记下自己开打那一刻的血
   room.duels.set(playerId, { foeId: fromId, hp0: me.hp, remain: DUEL_MAX_S })
   room.duels.set(fromId, { foeId: playerId, hp0: foe.hp, remain: DUEL_MAX_S })
