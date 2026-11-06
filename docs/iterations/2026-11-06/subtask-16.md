@@ -43,7 +43,37 @@
 
 ## 第 2 轮
 
-待执行。
+### 子任务与审计结论
+
+- 子任务：`round2_regen`，在第 1 轮提交 `6deca5fc2b7f6b3f7ed4e236949c49d9f57fd570` 后串行启动；只修改 `tests/regen.test.ts` 和本节，不提交。
+- 结论：**审计/测试强化，未修复产品代码**。`shared/regen.ts` 的百分比和整跳取整符合已有规则；实际生命上限来自职业/怪物属性、时间来自正值固定 tick，没有调用依据支持添加无效输入补救或改变最小恢复量。本轮没有真实红结果，不记作产品缺陷修复。
+- 调用依据：`server/loop.ts` 的 `applyInputs`/`stepMobs` 先结算状态跳，`runTick` 随后调用 `regenAll`。`server/combatResolve.ts` 的 `applyPlayerStatusTick`/`applyMobStatusTick` 将 DoT 分派到 `hurtPlayer`/`hurtMob`，每跳都把目标的 `combat` 置回 `OUT_OF_COMBAT_S`。`regenAll` 在战斗中清零 `regenAcc`，对死亡实体清零 `combat` 与 `regenAcc`；玩家回血按实际 HP 增量发事件并封顶。
+- 当前这些流程已正确；没有修改其他任务所有权的 `server/combatResolve.ts`、`server/loop.ts`、共享类型或测试基建。
+
+### 实际改动
+
+新增 5 个执行用例（其中死亡场景参数化为玩家、怪物 2 个用例）：
+
+1. 真实蛇咬上毒后移除攻击源，用 `runTick` 推进遗留中毒：后续两跳持续阻止脱战恢复，最后一跳后重新等待脱战，随后恢复。
+2. 同样用真实世界 tick 推进怪物的追魂：攻击源离开后，后续 DoT 仍刷新怪的战斗状态，到期并等待脱战后恢复。
+3. 玩家死亡时清空战斗倒计时与接近整跳的恢复零头，不回血或发治疗事件。
+4. 怪物死亡时遵循相同清零行为。
+5. 距满血仅差 1 点时，最后一跳只发实际 `amount: 1`，后续整跳不发空治疗事件。
+
+两条状态场景通过公开 `runTick` 运行原有的模拟/结算/恢复顺序；移除无关攻击源，避免 AI 继续攻击干扰恢复结论。房间不带持久化仓储、不启动网络服务、不接触数据库。
+
+### 真实验证与前轮复核
+
+命令均为 `npx vitest run --maxWorkers=1 tests/regen.test.ts`：
+
+| 阶段 | 退出码 | 真实输出摘要 |
+| --- | --- | --- |
+| 修改前基线，18:15:55 | 0 | `Test Files 1 passed (1)`；`Tests 15 passed (15)` |
+| 新增 5 个审计用例，18:18:06 | 0 | `Test Files 1 passed (1)`；`Tests 20 passed (20)` |
+
+`git diff --check` 无输出，退出码 0。只读复核第 1 轮提交及测试：5 条场景分别保护刷新节奏、最新叠层强度、相邻状态同时到期、已有零头跨期及重新施加；不要求不同状态跳的顺序，没有改变现有玩法。未发现第 1 轮需要修正之处。
+
+负责人逐项审查差异，确认运行真实世界 tick 的两条场景没有额外攻击源、数据库或网络副作用；独立复跑同一命令（18:19:19）得到 `Test Files 1 passed (1)`、`Tests 20 passed (20)`，退出码 0；`git diff --check` 无输出、退出码 0。
 
 ## 第 3 轮
 
