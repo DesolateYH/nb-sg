@@ -115,12 +115,14 @@ export class Keys {
   }
 
   private onUp = (e: KeyboardEvent): void => {
-    if (!this.guard(e)) return
+    // 按下后聊天框可能获焦；即使释放落在输入框上，也不能留下 held 卡住下一次按键。
+    this.guard(e)
     this.held.delete(e.code)
   }
 
   private onBlur = (): void => {
     this.held.clear()
+    this.pressed.clear()
   }
 
   attach(target: EventTarget = window): void {
