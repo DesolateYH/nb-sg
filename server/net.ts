@@ -259,12 +259,14 @@ export function handleCraft(room: Room, playerId: string, out: string): void {
     })
     return
   }
-  // **先放包再扣**：造物不可堆叠，背包满时先扣了材料就白扣一笔
-  if (!addItem(p, r.out, 1)) {
+  // 在独立背包上先扣材料再放成品：耗尽材料能腾格，失败也不会改到原槽位。
+  const crafted = { ...p, inventory: p.inventory.map((s) => ({ ...s })) }
+  for (const c of r.costs) consumeItem(crafted, c.itemId, c.count)
+  if (!addItem(crafted, r.out, 1)) {
     room.events.push({ type: 'notice', playerId: p.id, text: '背包已满，放不下' })
     return
   }
-  for (const c of r.costs) consumeItem(p, c.itemId, c.count)
+  p.inventory = crafted.inventory
   p.wuzhu -= r.wuzhu
   room.markDirty(p.id)
   room.events.push({
