@@ -9,16 +9,16 @@ export function countOf(p: PlayerState, itemId: ItemId): number {
 }
 
 /**
- * 往背包塞东西。返回 false 表示背包满、没塞进去。
+ * 往背包塞正整数件东西。返回 false 表示数量无效或背包满，整笔不做。
  * 五铢是货币，不占格子。
  */
 export function addItem(p: PlayerState, itemId: ItemId, count: number): boolean {
+  if (!Number.isInteger(count) || count <= 0) return false
+
   if (itemId === 'wuzhu') {
     p.wuzhu += count
     return true
   }
-
-  if (count <= 0) return false
 
   if (ITEMS[itemId].stackable) {
     const slot = p.inventory.find((s) => s.itemId === itemId)
@@ -39,8 +39,9 @@ export function addItem(p: PlayerState, itemId: ItemId, count: number): boolean 
   return true
 }
 
-/** 从指定格子扣掉 n 个，格子空了就移除。返回是否扣成功 */
+/** 从指定格子扣掉正整数 n 个，格子空了就移除。返回是否扣成功 */
 export function consumeSlot(p: PlayerState, slot: number, n = 1): boolean {
+  if (!Number.isInteger(n) || n <= 0) return false
   const s = p.inventory[slot]
   if (!s || s.count < n) return false
   s.count -= n
@@ -49,7 +50,7 @@ export function consumeSlot(p: PlayerState, slot: number, n = 1): boolean {
 }
 
 /**
- * 按 **itemId** 扣掉 n 个，可以跨多个格子。返回是否扣够了。
+ * 按 **itemId** 扣掉正整数 n 个，可以跨多个格子。返回是否扣够了。
  *
  * 与 consumeSlot 的区别：那个认「第几格」（背包页点的是格子），
  * 这个认「哪一样东西」（打造的配方写的是 itemId，不知道它在第几格）。
@@ -58,6 +59,7 @@ export function consumeSlot(p: PlayerState, slot: number, n = 1): boolean {
  * 玩家的材料会凭空少掉一截而什么都没造出来。
  */
 export function consumeItem(p: PlayerState, itemId: ItemId, n: number): boolean {
+  if (!Number.isInteger(n) || n <= 0) return false
   if (countOf(p, itemId) < n) return false
   let left = n
   for (let i = p.inventory.length - 1; i >= 0 && left > 0; i--) {
