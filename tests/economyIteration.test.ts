@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { INVENTORY_SLOTS } from '../shared/constants'
+import { BOUNTIES, type BountyDef } from '../shared/bounty'
 import { RECIPES, type Recipe } from '../shared/craft'
-import { SMITH } from '../shared/npc'
+import { BOARD, SMITH } from '../shared/npc'
 import { addItem, countOf } from '../server/inventory'
-import { handleCraft } from '../server/net'
+import { handleBountyClaim, handleBountyTake, handleCraft } from '../server/net'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 
 function craftReady(recipe: Recipe, remaining: number[]) {
@@ -69,5 +70,51 @@ describe('第18项第1轮：满包打造事务', () => {
       expect(slot).toEqual(before[i])
     })
     expect(room.events).toContainEqual(expect.objectContaining({ type: 'notice', text: '背包已满，放不下' }))
+  })
+})
+
+function bountyReady(def: BountyDef) {
+  const room = new Room()
+  const p = newPlayer('p1', '甲', 'jianshi', room.map)
+  const ctx: ClientCtx = {
+    id: p.id, token: p.id, send: () => {}, sendRaw: () => {},
+    inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
+    inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
+  }
+  room.addPlayer(p, ctx)
+  p.x = BOARD.x
+  p.y = BOARD.y
+  p.level = def.level
+  p.wuzhu = 17
+  p.exp = 3
+  p.stats.bounties = 2
+  handleBountyTake(room, p.id, def.id)
+  room.events = []
+  return { room, p }
+}
+
+describe('第18项第2轮：未完成交差的悬赏提示', () => {
+  describe.each(Object.values(BOUNTIES))('$id：$title', (def) => {
+    it.each([0, def.need - 1])('进度 %i 时按类别提示剩余数量且不结算', (killed) => {
+      const { room, p } = bountyReady(def)
+      p.bounty!.killed = killed
+      const bounty = p.bounty
+      const before = {
+        bounty: { ...bounty! }, wuzhu: p.wuzhu,
+        exp: p.exp, bounties: p.stats.bounties,
+      }
+
+      handleBountyClaim(room, p.id)
+
+      expect(room.events).toEqual([{
+        type: 'notice', playerId: p.id,
+        text: `${def.title} 还差 ${def.need - killed} ${def.kind === 'item' ? '份' : '只'}`,
+      }])
+      expect(p.bounty).toBe(bounty)
+      expect({
+        bounty: p.bounty, wuzhu: p.wuzhu,
+        exp: p.exp, bounties: p.stats.bounties,
+      }).toEqual(before)
+    })
   })
 })

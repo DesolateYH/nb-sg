@@ -9,7 +9,7 @@ import { ITEMS, itemName } from '../shared/items'
 import { BOARD, BUYBACK, MERCHANT, SMITH, STOCK, nearNpc } from '../shared/npc'
 import { recipeOf } from '../shared/craft'
 import {
-  bountyCountsItem, bountyDone, bountyOf, bountyTargetName, type BountyId,
+  bountyCountsItem, bountyDone, bountyOf, bountyTargetName, bountyUnit, type BountyId,
 } from '../shared/bounty'
 import { DUEL_MAX_S, DUEL_RANGE } from '../shared/duel'
 import { nearWaystation, waystationOf } from '../shared/waystation'
@@ -527,7 +527,7 @@ export function handleBountyClaim(room: Room, playerId: string): void {
   if (!bountyDone(p.bounty)) {
     room.events.push({
       type: 'notice', playerId: p.id,
-      text: `${def.title} 还差 ${def.need - p.bounty.killed} 只`,
+      text: `${def.title} 还差 ${def.need - p.bounty.killed} ${bountyUnit(def)}`,
     })
     return
   }
