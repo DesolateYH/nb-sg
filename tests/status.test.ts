@@ -79,6 +79,19 @@ describe('applyStatus', () => {
     expect(list[0].remain).toBe(20)
   })
 
+  it('临近跳点刷新只更新强度与时长，不推迟已经累计的下一跳', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihun', 9, 5)
+    expect(tickStatuses(list, 2.5)).toEqual([])
+
+    applyStatus(list, 'zhuihun', 9, 38)
+    expect(list).toHaveLength(1)
+    expect(list[0].remain).toBe(9)
+    expect(tickStatuses(list, 0.5)).toEqual([
+      { id: 'zhuihun', effect: 'dot', amount: 38 },
+    ])
+  })
+
   it('移速状态漏传 mag 时按 1 算 —— 不能把人钉在原地', () => {
     // 原来的默认值是 0，而 moveMulOf 把任何 < 1 的 mag 都当减速，
     // 于是漏传 mag 的减速状态把移速乘成 0，人物再也动不了。
@@ -147,6 +160,38 @@ describe('tickStatuses', () => {
     applyStatus(list, 'zhongdu', 1, 3)
     expect(tickStatuses(list, 3)).toEqual([])
     expect(list).toHaveLength(0)
+  })
+
+  it('同一步多状态到期分别按有效时长结算，不因移除相邻项漏跳', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhongdu', 1, 3)
+    applyStatus(list, 'zhuihun', 3, 5)
+    applyStatus(list, 'zaisheng', 6, 18)
+    applyStatus(list, 'hunmi', 2)
+
+    const ticks = tickStatuses(list, 9)
+    expect(ticks).toHaveLength(3)
+    expect(ticks.filter((t) => t.id === 'zhuihun')).toEqual([
+      { id: 'zhuihun', effect: 'dot', amount: 5 },
+    ])
+    expect(ticks.filter((t) => t.id === 'zaisheng')).toEqual([
+      { id: 'zaisheng', effect: 'regen', amount: 18 },
+      { id: 'zaisheng', effect: 'regen', amount: 18 },
+    ])
+    expect(list).toEqual([])
+    expect(actionBlockedOf(list)).toBe(false)
+  })
+
+  it('已有累计时间时跨过到期点也只结算存活期间的跳', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihun', 4, 5)
+    expect(tickStatuses(list, 2.5)).toEqual([])
+    expect(list[0].remain).toBe(1.5)
+
+    expect(tickStatuses(list, 9)).toEqual([
+      { id: 'zhuihun', effect: 'dot', amount: 5 },
+    ])
+    expect(list).toEqual([])
   })
 })
 
@@ -273,12 +318,45 @@ describe('叠层', () => {
     expect(ticks[0].amount).toBe(15)
   })
 
+  it('临近跳点叠层保留节奏，下一跳使用新强度乘当前层数', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihunfengjian', 12, 5)
+    expect(tickStatuses(list, 2.5)).toEqual([])
+
+    applyStatus(list, 'zhuihunfengjian', 12, 7)
+    expect(tickStatuses(list, 0.5)).toEqual([
+      { id: 'zhuihunfengjian', effect: 'dot', amount: 14 },
+    ])
+    expect(list).toHaveLength(1)
+    expect(list[0].stacks).toBe(2)
+    expect(list[0].remain).toBeCloseTo(11.5, 6)
+  })
+
   it('到期整条移除，不逐层衰减 —— 官方没写逐层掉，简单规则优先', () => {
     const list: StatusInstance[] = []
     applyStatus(list, 'zhuihunfengjian', 3, 5)
     applyStatus(list, 'zhuihunfengjian', 3, 5)
     tickStatuses(list, 3)
     expect(list).toHaveLength(0)
+  })
+
+  it('到期后重新施加从一层与零累计时间开始，不继承旧状态', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihunfengjian', 4, 5)
+    applyStatus(list, 'zhuihunfengjian', 4, 5)
+    expect(tickStatuses(list, 4)).toEqual([
+      { id: 'zhuihunfengjian', effect: 'dot', amount: 10 },
+    ])
+    expect(list).toEqual([])
+
+    applyStatus(list, 'zhuihunfengjian', 12, 7)
+    expect(list).toEqual([
+      { id: 'zhuihunfengjian', remain: 12, mag: 7, acc: 0, stacks: 1 },
+    ])
+    expect(tickStatuses(list, 2.5)).toEqual([])
+    expect(tickStatuses(list, 0.5)).toEqual([
+      { id: 'zhuihunfengjian', effect: 'dot', amount: 7 },
+    ])
   })
 })
 
