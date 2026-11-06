@@ -77,8 +77,80 @@
 
 ## 第 3 轮
 
-待执行。
+### 子任务与审计结论
+
+- 子任务：`round3_combat`，在第 2 轮提交 `1f61360997260707c28f5f1c64485aa0efccb4a9` 后串行启动；只修改 `tests/combat.test.ts` 和本节，不提交。
+- 结论：**审计/测试强化，未修复产品代码**。实际调用使用正值半径和技能规格；`inRange` 的严格外切规则、`inLine` 的前后/双侧范围均有明确实现与注释。未发现有真实调用依据的低风险产品缺陷；本轮无真实红结果，不将新增审计用例计作缺陷修复。
+- 调用依据：`client/scenes/GameScene.ts` 的 `pressSlot` 使用 `lockRangeOf`，对怪/切磋对手分别传 `MOB_R`/`PLAYER_R` 给 `inRange`；无目标时由 `nearestLockable` 使用相同射程和候选半径。`server/combatResolve.ts` 的 `applyTargeted` 对这两种目标传相同半径给 `inRange`；`applyLineAoe` 由点击相对坐标的 `atan2` 取得朝向，再调用 `inLine`。`shared/sim.ts` 也从 `lockRangeOf` 读取需锁定的原型。
+- `docs/superpowers/specs/2026-08-26-auto-lock-and-auto-pickup-design.md` §1.2 规定自动锁定与结算共享射程判定；既有 `tests/lockTarget.test.ts` 已覆盖合成候选的基础锁定规则。本轮聚焦真实规格、世界坐标与方向，未改旧签名或已有规则。
+
+### 实际改动
+
+新增 6 个执行用例：
+
+1. 剑侍实际 `targeted` 普攻对怪的锁定/命中，在世界出生点左侧的内侧、恰好外切、外侧判定一致。
+2. 相同实际招式对切磋玩家使用 `PLAYER_R`，核验同一组边界。
+3. 向右施放实际灵脉结络规格时，世界出生点下的前后、双侧及端点范围正确。
+4. 向下朝向遵循相同范围。
+5. 向左朝向遵循相同范围。
+6. 向上（负角度）朝向遵循相同范围。
+
+线形用例用四向整数轴放置目标，不复用被测函数的三角投影作为期望；在每条边内外留 1px，避免将浮点边界或未明确的角落几何取舍固化为新规则。射程、宽度、半径和世界坐标均引用现有数据，没有新增或修改平衡参数。
+
+### 真实验证与前轮复核
+
+命令均为 `npx vitest run --maxWorkers=1 tests/combat.test.ts`：
+
+| 阶段 | 退出码 | 真实输出摘要 |
+| --- | --- | --- |
+| 修改前基线，18:20:10 | 0 | `Test Files 1 passed (1)`；`Tests 23 passed (23)` |
+| 新增 6 个审计用例，18:23:09 | 0 | `Test Files 1 passed (1)`；`Tests 29 passed (29)` |
+
+`git diff --check` 无输出，退出码 0。只读复核前两轮：第 1 轮约束刷新/叠层/有效时长交界，不要求状态间顺序；第 2 轮使用真实 `runTick`，移除额外攻击源后验证遗留 DoT 与恢复、死亡清零及治疗实际金额。未发现需要修正之处。
+
+本轮只验证共享领域几何与调用契约，未启动 Phaser、网络或数据库，也未做真实客户端操作验证；最终联跑、类型检查和本地提交由负责人执行。
 
 ## 最终验证与交付
 
-待执行。
+负责人审查三个子任务全部差异，确认没有修改 `shared/status.ts`、`shared/regen.ts`、`shared/combat.ts` 或其他产品代码；没有改签名、官方数值、平衡参数、地形或 schema，也没有修改其他任务目录。三个子任务均已完成并退出，没有派出第 4 个子任务。
+
+| 顺序 | 原生子任务 | 新增用例 | 单文件结果 | 本轮性质 |
+| --- | --- | --- | --- | --- |
+| 1 | `/root/round1_status` | 5 | 39 → 44，通过 | 审计/测试强化，未修复产品代码 |
+| 2 | `/root/round2_regen` | 5 | 15 → 20，通过 | 审计/测试强化，未修复产品代码 |
+| 3 | `/root/round3_combat` | 6 | 23 → 29，通过 | 审计/测试强化，未修复产品代码 |
+
+三轮合计新增 16 个执行用例。没有可复现且具有安全修复空间的产品缺陷，因此没有真实红阶段；未制造失败、未将这些用例标为缺陷修复。
+
+最终负责人验证（第三轮完成后，18:25:06）：
+
+```text
+$ npx vitest run --maxWorkers=1 tests/status.test.ts tests/regen.test.ts tests/combat.test.ts tests/lockTarget.test.ts
+Test Files  4 passed (4)
+     Tests  104 passed (104)
+Duration  3.70s
+exit 0
+
+$ npm run typecheck
+> nb-sg@1.0.0 typecheck
+> tsc --noEmit
+exit 0
+
+$ git diff --check
+无输出，exit 0
+$ git diff 9971457 --check
+无输出，exit 0
+```
+
+其中 104 个用例为状态 44、恢复 20、战斗几何 29、既有锁定契约 11。最终联跑同时作为负责人对第三轮 6 条回归的独立验证；新增几何断言使用整数坐标轴构造实际场景，不复用实现计算期望。
+
+变更文件仅有：
+
+- `tests/status.test.ts`
+- `tests/regen.test.ts`
+- `tests/combat.test.ts`
+- `docs/iterations/2026-11-06/subtask-16.md`
+
+每轮均由负责人验证后本地提交，子任务均未提交。第 1 轮：`6deca5fc2b7f6b3f7ed4e236949c49d9f57fd570`；第 2 轮：`1f61360997260707c28f5f1c64485aa0efccb4a9`；第 3 轮提交包含本节最终验证记录，可由 `git log -3 --oneline` 精确核对，完整 SHA 随 Orca 完成回报提供。
+
+遗留风险/边界：没有已知阻塞；本任务未发现可安全修复的产品缺陷。按任务要求未运行全量，交由协调会话集中执行；未进行 Phaser/真实客户端操作或联网 e2e，未访问远端、生产或部署。未定义跨状态同时跳的结算优先级，也未将没有调用依据的非法数值防御扩为本轮改动。
