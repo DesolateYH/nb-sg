@@ -16,20 +16,20 @@
 | 04 | 保存协调与停机收尾 | application/saveCoordinator、index | 已完成（3/3） |
 | 05 | 客户端连接生命周期 | Connection、idleWatch | 已完成（3/3） |
 | 06 | 插值与服务器时钟 | Interpolator、ServerClock | 已完成（3/3） |
-| 07 | 移动预测和解 | Reconciler | 待执行 |
-| 08 | 桌面输入 | Keys、Mouse、guard | 待执行 |
-| 09 | 触屏输入 | Touch、touchLayout | 待执行 |
-| 10 | 设置与音频 | settings、sfx | 待执行 |
-| 11 | 战斗命中和弹道 | combatResolve、proj、aim | 待执行 |
-| 12 | 房间应用命令 | room | 待执行 |
-| 13 | 世界循环与刷怪 | loop、spawner | 待执行 |
-| 14 | 共享运动模拟 | sim | 待执行 |
-| 15 | 寻路和视野 | pathfind、aoi | 待执行 |
-| 16 | 状态与恢复 | status、regen、combat | 待执行 |
-| 17 | 装备与属性 | equip、attrs、classes | 待执行 |
-| 18 | 采集与成长活动 | gather、craft、bounty、npc、waystation | 待执行 |
-| 19 | 目标引导与成就 | guide、targetSpots、achievement、stats | 待执行 |
-| 20 | 界面展示与布局 | UI 展示、布局与场景集成 | 待执行 |
+| 07 | 移动预测和解 | Reconciler | 独立会话执行中 |
+| 08 | 桌面输入 | Keys、Mouse、guard | 独立会话执行中 |
+| 09 | 触屏输入 | Touch、touchLayout | 独立会话执行中 |
+| 10 | 设置与音频 | settings、sfx | 独立会话执行中 |
+| 11 | 战斗命中和弹道 | combatResolve、proj、aim | 独立会话执行中 |
+| 12 | 房间应用命令 | room | 独立会话执行中 |
+| 13 | 世界循环与刷怪 | loop、spawner | 独立会话执行中 |
+| 14 | 共享运动模拟 | sim | 独立会话执行中 |
+| 15 | 寻路和视野 | pathfind、aoi | 独立会话执行中 |
+| 16 | 状态与恢复 | status、regen、combat | 独立会话执行中 |
+| 17 | 装备与属性 | equip、attrs、classes | 独立会话执行中 |
+| 18 | 采集与成长活动 | gather、craft、bounty、npc、waystation | 独立会话执行中 |
+| 19 | 目标引导与成就 | guide、targetSpots、achievement、stats | 独立会话执行中 |
+| 20 | 界面展示与布局 | UI 展示、布局与场景集成 | 独立会话执行中 |
 
 每个 `subtask-NN.md` 是对应三轮的执行记录，包含实际修改、验证命令和输出摘要。实施中按证据收窄或调整具体候选，保持文件所有权清晰。
 
