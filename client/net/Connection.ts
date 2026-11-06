@@ -108,6 +108,8 @@ export class Connection {
   ws: SocketLike | null = null
 
   private join: JoinArgs | null = null
+  /** welcome 确认过的本次会话凭据；本机存储写不进去也要能重连原角色。 */
+  private sessionToken: string | undefined
   private phase: ConnPhase = 'stopped'
   private attempt = 0
   private code: string | null = null
@@ -164,6 +166,7 @@ export class Connection {
     this.clearRetry()
     this.teardown()
     this.join = join
+    this.sessionToken = undefined
     this.attempt = 0
     this.code = null
     this.message = null
@@ -238,7 +241,7 @@ export class Connection {
     const j = this.join
     if (j === null) return
     this.lastMsgAt = this.deps.now()
-    const token = credential(j)
+    const token = this.sessionToken ?? credential(j)
     const sent = this.sendRaw({
       t: 'join', nickname: j.nickname, cls: j.cls, ver: PROTOCOL_VERSION,
       ...(token ? { token } : {}),
@@ -265,6 +268,7 @@ export class Connection {
         if (this.phase !== 'welcome') return
         if (typeof msg.playerId !== 'string' || msg.playerId.length === 0) return
         if (typeof msg.token !== 'string' || msg.token.length === 0) return
+        this.sessionToken = msg.token
         this.selfId = msg.playerId
         this.setPhase('first')
         // 清旧输入、插值与时钟在 GameScene 那一侧，见它的 onWelcome
