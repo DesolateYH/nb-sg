@@ -105,7 +105,8 @@ export function touchLayout(
   const atkR = Math.min(37 * s, halfW)
   const smallR = Math.min(25 * s, halfW)
   const skillR = Math.min(24 * s, halfW)
-  const stickR = Math.min(56 * s, halfW)
+  // 软键盘或分屏把有效高度压窄时，静止摇杆也要先缩到安全区放得下。
+  const stickR = Math.min(56 * s, halfW, safe.h / 2)
   // 按钮列与摇杆都夹回安全区。正常安全区下这几个 min/max 全是恒等变换，
   // 只有可用区退化时才会真的挪动
   const colX = Math.min(right - atkR, Math.max(safe.x + atkR, right - 66 * s))
@@ -151,6 +152,10 @@ export function touchLayout(
     safe.x + safe.w - stickR,
     Math.max(safe.x + stickR, safe.x + safe.w * 0.18),
   )
+  const stickY = Math.min(
+    bottom - stickR,
+    Math.max(safe.y + stickR, bottom - 130 * s),
+  )
 
   /**
    * 交互（E）与全屏地图（M）**不做成 canvas 按钮**，而是加进右下角那排
@@ -189,7 +194,7 @@ export function touchLayout(
   }
 
   return {
-    stick: { x: stickX, y: bottom - 130 * s, r: stickR },
+    stick: { x: stickX, y: stickY, r: stickR },
     buttons,
   }
 }

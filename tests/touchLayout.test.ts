@@ -3,7 +3,7 @@ import { PANEL, minimapRect, overlaps } from '../client/ui/hudLayout'
 import {
   MIN_HIT, hitButton, stickKnob, stickVector, touchLayout, uiScaleOf, wantsTouchUi,
 } from '../client/ui/touchLayout'
-import { NO_INSETS } from '../client/ui/safeArea'
+import { NO_INSETS, insetRect } from '../client/ui/safeArea'
 
 const PORTRAIT = touchLayout(390, 844, 7)
 const LANDSCAPE = touchLayout(844, 390, 7)
@@ -147,6 +147,42 @@ describe('极矮视口', () => {
       expect(hitButton(l, pick.x, pick.y)?.id).toBe('pick')
     })
   }
+})
+
+describe('静止摇杆的垂直安全区', () => {
+  const CASES = [
+    { name: '分屏横条', w: 844, h: 150, insets: NO_INSETS },
+    { name: '带上下安全区的矮屏', w: 844, h: 180, insets: NOTCH },
+    {
+      name: '安全区高度小于摇杆直径', w: 844, h: 150,
+      insets: { top: 60, right: 0, bottom: 60, left: 0 },
+    },
+  ]
+
+  for (const { name, w, h, insets } of CASES) {
+    it(`${name}时摇杆完整留在有效安全区内`, () => {
+      const safe = insetRect(w, h, insets)
+      const { stick } = touchLayout(w, h, 7, insets)
+      expect(stick.y, '摇杆上缘越出安全区').toBeGreaterThanOrEqual(safe.y + stick.r)
+      expect(stick.y, '摇杆下缘越出安全区').toBeLessThanOrEqual(safe.y + safe.h - stick.r)
+      expect(stick.x, '摇杆左缘越出安全区').toBeGreaterThanOrEqual(safe.x + stick.r)
+      expect(stick.x, '摇杆右缘越出安全区').toBeLessThanOrEqual(safe.x + safe.w - stick.r)
+    })
+  }
+
+  it('普通手机和平板的摇杆位置与尺寸保持既有排版', () => {
+    const fixtures = [
+      { w: 390, h: 844, x: 70.2, y: 723.285714, r: 52 },
+      { w: 844, h: 390, x: 151.92, y: 269.285714, r: 52 },
+      { w: 820, h: 1180, x: 147.6, y: 998, r: 78.4 },
+    ]
+    for (const { w, h, x, y, r } of fixtures) {
+      const { stick } = touchLayout(w, h, 7)
+      expect(stick.x).toBeCloseTo(x, 5)
+      expect(stick.y).toBeCloseTo(y, 5)
+      expect(stick.r).toBeCloseTo(r, 5)
+    }
+  })
 })
 
 describe('矮但两行排得下的视口', () => {

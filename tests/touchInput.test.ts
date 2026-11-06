@@ -9,6 +9,7 @@ interface PointerArgs {
   x: number
   y: number
   wasTouch?: boolean
+  wasCanceled?: boolean
 }
 
 function pointer(args: PointerArgs): Phaser.Input.Pointer {
@@ -172,5 +173,37 @@ describe('Touch 场景生命周期', () => {
     input.emit('pointerdown', pointer({ id: 1, x: 100, y: 400 }))
     input.emit('pointermove', pointer({ id: 1, x: 40, y: 400 }))
     expect(touch.moveVec).toEqual({ ux: -1, uy: 0 })
+  })
+})
+
+// 审计/测试强化：Phaser 把 touchcancel 转成这两种抬起事件，无需新增输入事件。
+describe('Touch 取消触点', () => {
+  it.each(['pointerup', 'pointerupoutside'])('%s 会释放被系统取消的主摇杆', (event) => {
+    const { input, touch } = setup()
+    input.emit('pointerdown', pointer({ id: 1, x: 80, y: 500 }))
+    input.emit('pointermove', pointer({ id: 1, x: 140, y: 500 }))
+    expect(touch.moveVec).toEqual({ ux: 1, uy: 0 })
+
+    input.emit(event, pointer({ id: 1, x: 140, y: 500, wasCanceled: true }))
+    expect(touch.moveVec).toBeNull()
+    expect(touch.stickPose).toBeNull()
+    input.emit('pointermove', pointer({ id: 1, x: 140, y: 440 }))
+    expect(touch.moveVec).toBeNull()
+
+    input.emit('pointerdown', pointer({ id: 2, x: 100, y: 400 }))
+    input.emit('pointermove', pointer({ id: 2, x: 40, y: 400 }))
+    expect(touch.moveVec).toEqual({ ux: -1, uy: 0 })
+  })
+
+  it('取消额外左区触点不打断主手继续推摇杆', () => {
+    const { input, touch } = setup()
+    input.emit('pointerdown', pointer({ id: 1, x: 80, y: 500 }))
+    input.emit('pointermove', pointer({ id: 1, x: 140, y: 500 }))
+    input.emit('pointerdown', pointer({ id: 2, x: 100, y: 400 }))
+    input.emit('pointerupoutside', pointer({ id: 2, x: 100, y: 400, wasCanceled: true }))
+    expect(touch.moveVec).toEqual({ ux: 1, uy: 0 })
+
+    input.emit('pointermove', pointer({ id: 1, x: 80, y: 440 }))
+    expect(touch.moveVec).toEqual({ ux: 0, uy: -1 })
   })
 })
