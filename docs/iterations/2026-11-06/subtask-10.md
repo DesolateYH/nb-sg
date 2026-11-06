@@ -24,3 +24,24 @@
 - 第 1 轮复核：初始化完成后才缓存资源，失败路径会尝试关闭 context，并同时处理 close/resume 的同步异常与异步拒绝；未发现需扩展本轮范围的实质风险。第 1 轮拒绝用例采用 catch 注册断言，验证边界属于适配异常处理，没有替代真实设备授权测试。
 - 验证边界：Node 替身只验证连接、调度和 ended 回调效果；真实浏览器 ended 事件投递、GC 与内存占用、设备播放和听感未验证。
 - 负责人复核：检查结束回调逐层断开、master 与其它声部保留、声部延迟/停止调度不变；重跑 `npx vitest run --maxWorkers=1 tests/sfxLifecycle.test.ts tests/sfxRuntime.test.ts tests/sfx.test.ts tests/settings.test.ts`，4 文件、33 用例通过；`git diff --check` 退出码 0。
+
+## 第 3 轮：设置存储故障场景审计与测试强化
+
+- 执行子任务：`round3_settings_resilience`；本轮明确为**审计/测试强化，未修复产品代码**。审计未发现有安全修复空间的设置存储缺陷，不制造失败或调整既有行为。
+- 调用与审计依据：`client/main.ts` 入场前通过 `loadSettings().volume` 设置音量；`client/ui/Menu.ts` 在实例字段初始化时读取设置，`patch()` 先更新内存设置再调用 `saveSettings()`、通知设置接收方并刷新界面。设置存储适配函数的完整 `try/catch` 已覆盖 localStorage 对象访问、getItem/setItem 和序列化；`parseSettings()` 已逐字段处理坏档与旧档，所以存储失败不会从这两个适配函数向入场或菜单操作传播。
+- 新增 13 个场景回归：localStorage 不可用、访问对象的 getter 抛 SecurityError、getItem 抛错、setItem 抛 QuotaExceededError/SecurityError 且原存档保留、失败后重新保存、静音与两个关闭选项正常存取、坏 JSON/缺震动字段旧档/错误字段类型/非有限音量，以及默认返回对象隔离。测试只使用 Node 内存存储替身与全局属性替身，逐用例恢复全局状态，没有引入 DOM 模拟或依赖。
+- 真实首次结果（没有红阶段）：保持 `client/ui/settings.ts` 不变，运行 `npx vitest run --maxWorkers=1 tests/settings.test.ts`，退出码 0：`Test Files 1 passed (1)`、`Tests 22 passed (22)`；原 9 个用例加新增 13 个用例均通过，确认候选行为已经正确。
+- 联合验证：`npx vitest run --maxWorkers=1 tests/settings.test.ts tests/sfxRuntime.test.ts tests/sfxLifecycle.test.ts tests/sfx.test.ts`，退出码 0：`Test Files 4 passed (4)`、`Tests 46 passed (46)`。`npm run typecheck` 与 `git diff --check` 均退出码 0。
+- 本轮文件：`tests/settings.test.ts`、本日志；产品文件及共享测试基建未修改，子任务未提交。
+- 前两轮只读复核：初始化成功后才发布缓存，失败清理与 resume 拒绝均有异常边界；结束回调按声部断开连接，不触碰 master 或其它声部。结合现有回归未发现实质回归风险；拒绝处理用例验证 catch 注册，结束用例主动投递替身事件，均不等同真实设备授权或浏览器事件集成验证。
+- 验证边界：确认设置适配函数对故障的行为与状态隔离，未启动 Phaser/真实菜单 DOM 或浏览器隐私模式，未验证真实 localStorage 配额、浏览器权限和音频设备播放。
+- 负责人复核：逐项检查存储故障注入、原档保留、恢复后重试及全局状态还原；确认本轮仅补测试，没有伪造红阶段或修改设置产品代码。
+
+## 最终验证与交付
+
+- 恰好串行派出并完成三个子任务：`round1_audio_availability` → `round2_audio_cleanup` → `round3_settings_resilience`，每轮由负责人审查并本地提交；没有第四个子任务。
+- 共新增 24 个用例：音频异常 8 个、声部收尾 3 个、设置存储审计 13 个。第 1 轮提交 `e44bd4e3e2abb8f677c4a7369a728269581d06c5`；第 2 轮提交 `acefcf11d8a5cd3cf947d138e4f6d1415949a1b0`；第 3 轮与本节一并提交，完整 SHA 在 worker_done 回报中提供。
+- 负责人最终运行 `npx vitest run --maxWorkers=1 tests/settings.test.ts tests/sfx.test.ts tests/sfxRuntime.test.ts tests/sfxLifecycle.test.ts`，退出码 0：`Test Files 4 passed (4)`、`Tests 46 passed (46)`，耗时 24.32s。并行运行的 `npm run typecheck` 与 `git diff --check` 均退出码 0；本日志补齐后再次执行 `git diff --check`。
+- 最终变更文件：`client/audio/sfx.ts`、`tests/settings.test.ts`、`tests/sfxRuntime.test.ts`、`tests/sfxLifecycle.test.ts`、`docs/iterations/2026-11-06/subtask-10.md`。`client/ui/settings.ts` 保持不变；无共享基建、类型、依赖清单或其它任务模块修改。
+- 交付工作区：`/Users/ws.qiu/orca/workspaces/nb-sg/iterate-10-20261106`；分支保持 `DesolateYH/iterate-10-20261106`。只使用本地提交，未访问远端、生产或部署；依赖仅通过被 Git 忽略的 `node_modules` 软链复用。
+- 遗留验证边界：真实浏览器隐私/权限/配额策略、音频设备、ended 事件投递、GC/内存与听感未验证；本任务未跑全量测试，由协调会话集中运行。无已知本分支类型回归或范围外阻塞。
