@@ -1,4 +1,9 @@
-import type { ProjKind } from './types'
+import type { ProjectileState, ProjKind } from './types'
+
+/** 锁定弹只能命中出膛时的目标；未锁定的弹丸沿用碰撞命中规则。 */
+export function projectileCanHit(pr: Pick<ProjectileState, 'targetId'>, targetId: string): boolean {
+  return pr.targetId === null || pr.targetId === targetId
+}
 
 /**
  * 弹丸的**分类信息**：配色与「是不是物理弹丸」。
