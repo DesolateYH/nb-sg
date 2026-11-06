@@ -1,0 +1,282 @@
+[
+  {
+    "number": 7,
+    "title": "移动预测和解",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_3a9702c01d9a",
+        "taskId": "task_295521b0795f",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_7471e5e3-593c-46b2-9488-c6930e34ae43",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-07-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 8,
+    "title": "桌面输入",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_2430730a957a",
+        "taskId": "task_fc294a93a6ac",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_2e20f63d-c1ec-439e-8a34-d28c7a2bfd3f",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-08-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 9,
+    "title": "触屏输入",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_b0b77cd81f5c",
+        "taskId": "task_b65094a7c8b3",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_948cfc78-b1f8-4823-aeaf-aeefcd546917",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-09-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 10,
+    "title": "设置与音频",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_2e74ebf706fc",
+        "taskId": "task_39e8919b3ba8",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_039a78f1-1f46-4d3e-a381-f506f9420f48",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-10-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 11,
+    "title": "战斗命中和弹道",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_dabb70d1330b",
+        "taskId": "task_2d17222beea1",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_547726a2-e1dd-40ac-9c01-88d92a54557d",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-11-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 12,
+    "title": "房间社交命令",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_2977ff7ed5ba",
+        "taskId": "task_aa52bc68fd58",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_5ae88cda-a3a4-4213-ab5b-f495ce6160f9",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-12-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 13,
+    "title": "世界循环与刷怪",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_360353b0ff9b",
+        "taskId": "task_f4537fee3b09",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_9b3bfaf4-df64-4d6f-9e1e-e66f97cb5c2f",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-13-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 14,
+    "title": "共享运动模拟",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_8a21607227ba",
+        "taskId": "task_8d0c68569c49",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_332c288e-b2f7-4aff-807e-ea5fb4444f2a",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-14-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 15,
+    "title": "寻路和视野",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_b3c6f6b21127",
+        "taskId": "task_9d105b9e0513",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_79cf4994-4537-4e11-93ef-7281f7ef2dd2",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-15-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 16,
+    "title": "状态与恢复",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_6f5a7b8d3263",
+        "taskId": "task_aa40e78d896e",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_7b529d32-8e4e-4efd-bdca-1b9bf6f71d8e",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-16-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 17,
+    "title": "装备与属性",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_4ada6fbadd51",
+        "taskId": "task_7a509578270e",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_ee3ee903-6bd7-4dfc-bba4-889d4b28cdf1",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-17-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 18,
+    "title": "采集与成长活动",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_36ceccaf7297",
+        "taskId": "task_7bd83cf5b944",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_cbaf73df-614c-4b0d-a946-b27d47ef454b",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-18-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 19,
+    "title": "目标引导与成就",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_569660ec40f9",
+        "taskId": "task_5f899e3ddfa9",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_8e576cc2-2d2a-4bee-8c6d-295c110f2123",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-19-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  },
+  {
+    "number": 20,
+    "title": "界面展示与布局",
+    "exitCode": 0,
+    "receipt": {
+      "ok": true,
+      "result": {
+        "dispatchId": "ctx_049cdd299a7e",
+        "taskId": "task_8b9964e61450",
+        "runId": "run_e670246f86ee",
+        "state": "ready",
+        "agent": "codex",
+        "mode": "structured",
+        "terminal": "structworker_d631cd15-706c-45a5-b56c-01512da5fab2",
+        "workspace": "d296ed2c-6db8-4138-9fad-f5cd53a8b412::/Users/ws.qiu/orca/workspaces/nb-sg/iterate-20-20261106",
+        "keptOpen": true,
+        "next": "Orca wakes you when workers report; end your turn when you're done."
+      }
+    }
+  }
+]
