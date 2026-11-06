@@ -113,6 +113,74 @@ describe('周期保存的失败与重试', () => {
   })
 })
 
+describe('预算内轮转保存', () => {
+  it.each(['在线', '离线'] as const)('失败首条耗完预算后，下一轮仍会尝试后面的%s存档', (kind) => {
+    const repo = new FakeRepo()
+    const saves = new SaveCoordinator({
+      repo,
+      online: onlineTable({
+        a: { token: 'tok-a', profile: PROFILE },
+        b: { token: 'tok-b', profile: { ...PROFILE, level: 8 } },
+      }),
+    })
+    if (kind === '在线') {
+      saves.markDirty('a')
+      saves.markDirty('b')
+    } else {
+      saves.beginShutdown()
+      saves.retire('a')
+      saves.retire('b')
+    }
+    let now = 0
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const attempted: string[] = []
+    repo.save = (token, profile) => {
+      now += 1
+      attempted.push(token)
+      if (token === 'tok-a') throw new Error('这一条持续不可写')
+      repo.rows.set(token, profile)
+    }
+
+    try {
+      expect(saves.flush({ budgetMs: 1 })).toEqual({ ok: false, saved: 0, pending: 2 })
+      expect(saves.flush({ budgetMs: 1 })).toEqual({ ok: false, saved: 1, pending: 1 })
+      expect(attempted).toEqual(['tok-a', 'tok-b'])
+      expect(repo.rows.get('tok-b')).toEqual({ ...PROFILE, level: 8 })
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('在线玩家每轮都有新进度时，离线存档也能在下一轮获得预算', () => {
+    const repo = new FakeRepo()
+    const saves = new SaveCoordinator({
+      repo,
+      online: onlineTable({
+        a: { token: 'tok-a', profile: PROFILE },
+        b: { token: 'tok-b', profile: { ...PROFILE, level: 8 } },
+      }),
+    })
+    saves.markDirty('a')
+    saves.beginShutdown()
+    saves.retire('b')
+    let now = 0
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    repo.save = (token, profile) => {
+      now += 1
+      repo.rows.set(token, profile)
+    }
+
+    try {
+      expect(saves.flush({ budgetMs: 1 })).toEqual({ ok: false, saved: 1, pending: 1 })
+      saves.markDirty('a')
+      expect(saves.flush({ budgetMs: 1 })).toEqual({ ok: false, saved: 1, pending: 1 })
+      expect(repo.rows.get('tok-b')).toEqual({ ...PROFILE, level: 8 })
+    } finally {
+      clock.mockRestore()
+    }
+  })
+})
+
 describe('离场与离线待保存', () => {
   it('离场立刻试写一次，成功就不留记录', () => {
     const repo = new FakeRepo()
