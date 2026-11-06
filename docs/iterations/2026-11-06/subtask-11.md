@@ -20,7 +20,14 @@
 
 ## 第 2 轮
 
-待执行。
+- 子任务：`round_2`，先复核第 1 轮提交 `825aba3232da9344c7c136ec7811bd6c1f7e9dee` 的锁定/无锁定分支，再独立审计命中后的战斗计时；未提交，交负责人复核。
+- 依据：`tests/regen.test.ts` 已明确“打人也算进战斗”，`hurtMob` 会刷新攻击方与目标双方的 `combat`；但 `applyTargeted`、`applySelfAoe`、`applyGroundAoe`、`applyLineAoe` 和 `stepProjectiles` 的切磋命中统一走 `hurtDuel`，原实现只刷新受击方，未挨打的输出者仍可由 `regenAll` 脱战回血。
+- 实际修复：在 `hurtDuel` 命中编排里复用 `duelFoe(room, target)` 解析当前攻击方，刷新其战斗计时，与既有打怪语义一致。仅增加 3 行（含注释），未改签名、计时常量、伤害、治疗数值、认输还血或无命中路径；没有把发射弹丸当作命中。
+- 新增 `tests/combatIterationDuel.test.ts` 共 6 条：近战/弹丸真实命中后输出者不再被动回血，三种范围攻击都刷新双方计时，以及未命中时继续正常脱战回血的阴性对照；角色等级与生命由现有职业规则派生，未伪造技能定义。
+- 红：`npx vitest run --maxWorkers=1 tests/combatIterationDuel.test.ts`，退出码 1，`Test Files 1 failed (1)`、`Tests 5 failed | 1 passed (6)`。近战输出者 HP 实得 65、期望 60；弹丸输出者实得 51、期望 47；三种范围攻击输出者 `combat` 实得 0、期望 6；未命中阴性对照通过，失败均为目标行为回归。
+- 绿：`npx vitest run --maxWorkers=1 tests/combatIterationDuel.test.ts tests/combatIteration.test.ts tests/regen.test.ts tests/duel.test.ts tests/server.skills.test.ts tests/server.combat.test.ts`，退出码 0，`Test Files 6 passed (6)`、`Tests 112 passed (112)`；既有认输还血、场外打怪、脱战恢复及第 1 轮追踪弹回归均通过。`git diff --check` 退出码 0。
+- 边界：本轮只修复实际命中后漏记攻击方参战；未变更辅助范围、阵法攻击对象、持续伤害来源或切磋场次标识，前轮记录的跨场次旧弹和状态来源风险仍未处理。
+- 负责人复核：已检查 `hurtDuel` 所有近战、弹丸、范围命中入口及无命中阴性对照；独立复跑上述 6 文件命令，退出码 0，`Test Files 6 passed (6)`、`Tests 112 passed (112)`；`git diff --check` 退出码 0。提交信息：`fix(切磋): 命中时记录输出方参战以停止脱战回血`。
 
 ## 第 3 轮
 
