@@ -27,3 +27,15 @@
 - 补充检查：`git diff --check` 退出码 0；差异仅含 `client/input/Keys.ts` 与 `tests/keys.test.ts`（以及本日志）。未改动签名、共享测试基建、官方数值或其他任务文件。
 - 验证边界：测试在 node 环境用现有事件目标替身驱动真实 Keys 监听器，验证状态和事件守卫；未运行浏览器/Phaser 端到端验证。窗口恢复后的系统自动 repeat 事件策略未在本轮扩展，生命周期隔离交第 3 轮审计。
 - 负责人审查：核对 GameScene → ChatBox 获焦调用链及 Keys 差异，保持 editable 放行与捕获监听策略；独立复跑同一定向命令，退出码 0、15/15 通过（18:14:16，864ms），`git diff --check` 退出码 0。本轮提交主题：`fix(键盘): 防止焦点切换卡键和失焦补发操作`。
+
+## 第 2 轮：过滤未绑定的鼠标按钮
+
+- 执行子任务：`round2_mouse_buttons`；类型：产品缺陷修复；基于第 1 轮提交 `3d51a690f83cad1a4973e7b49b6776dbf6aaedc7` 串行执行，子任务未提交。
+- 审计依据：`Mouse.onDown` 原先将 `p.button === 2` 之外的所有鼠标输入归为 `left`；`GameScene.handleMouse()` 在瞄准状态收到 `left` 就提交 `cast`，所以中键与侧键会误确认施法。本地 Phaser `Pointer.down()` 直接赋值 `this.button = event.button`，`MouseManager.onMouseDown()` 会将有效 mouse down 送至输入管理器；因此应在输入适配层按本次事件的按钮过滤，不在 GameScene 新增游戏语义规则，也不修改页面 `mousedown` 守卫。
+- 回归场景：按钮 1（中键）、3/4（侧键）均不得入队；同时覆盖左右键按顺序输出、世界坐标反投影、图外落点钳回地图、消费后清空，以及触摸仍交 Touch 处理。新增 5 个测试实例，测试用 node EventEmitter 调用 attach 注册的真实 Mouse 监听器，Phaser 仅作类型导入。
+- 红阶段命令：`npx vitest run --maxWorkers=1 tests/mouse.test.ts`，退出码 1，`Test Files 1 failed (1)`、`Tests 3 failed | 4 passed (7)`。三个拒绝按钮用例预期 `[]`，实际均收到 `[{ button: 'left', wx: 1200, wy: 800 }]`，为预期行为断言失败；原有钳图及新增正常输入场景通过。运行输出时间 18:15:38，Duration 623ms。
+- 最小修复：在 `Mouse.onDown` 原有触摸排除之后，仅放行 `button === 0` 或 `button === 2`；其余按钮直接返回。未改变左右键分类、投影/钳图、队列与消费方式，未修改 attach/detach 生命周期或公共签名。
+- 绿阶段命令：`npx vitest run --maxWorkers=1 tests/mouse.test.ts`，退出码 0，`Test Files 1 passed (1)`、`Tests 7 passed (7)`，运行输出时间 18:15:49，Duration 1.20s；随后 `git diff --check` 退出码 0。
+- 修改文件：`client/input/Mouse.ts`、`tests/mouse.test.ts`、本日志；未修改其他任务、共享测试基建、官方数值或依赖。
+- 验证边界：未启动浏览器或 Phaser 场景，测试验证输入适配层的真实监听器与可消费输出；操作系统按钮映射及浏览器扩展抢占输入的行为未作端到端验证，重复注册与卸载隔离交第 3 轮审计。
+- 负责人审查：核对本地 Phaser 按钮赋值、GameScene 瞄准分流及两行过滤差异；独立运行 `npx vitest run --maxWorkers=1 tests/mouse.test.ts tests/keys.test.ts tests/inputGuard.test.ts`，退出码 0、3 文件 31/31 通过（18:16:41，956ms），`git diff --check` 退出码 0。本轮提交主题：`fix(鼠标): 避免中键和侧键误确认施法`。
