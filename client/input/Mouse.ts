@@ -32,6 +32,7 @@ export function clampToMap(wx: number, wy: number): { x: number; y: number } {
  */
 export class Mouse {
   private presses: MousePress[] = []
+  private scene: Phaser.Scene | null = null
 
   private onDown = (p: Phaser.Input.Pointer): void => {
     // 触点归 Touch.ts 管。两边都收的话，手指按在技能按钮上会同时产生一次
@@ -49,13 +50,20 @@ export class Mouse {
   }
 
   attach(scene: Phaser.Scene): void {
+    if (this.scene === scene) return
+    if (this.scene) this.detach(this.scene)
+    this.scene = scene
     // 不关掉的话右键会弹出浏览器菜单，整个操作方式就没法用
     scene.input.mouse?.disableContextMenu()
     scene.input.on('pointerdown', this.onDown)
   }
 
   detach(scene: Phaser.Scene): void {
+    // 旧场景的延迟收尾不能卸掉当前场景或清空它的新输入。
+    if (this.scene !== scene) return
     scene.input.off('pointerdown', this.onDown)
+    this.scene = null
+    this.presses = []
   }
 
   /** 取走本帧攒下的所有按下事件 */
