@@ -355,6 +355,28 @@ describe('Reconciler 和解', () => {
     expect(r.local.x).toBeCloseTo(CENTER_X, 6)
   })
 
+  it('被配额抹掉的移动纠偏后，后续 ack 沿重放重建的路径继续前进', () => {
+    const inputs = Array.from({ length: 51 }, (_, seq) => mkInput(seq,
+      seq === 0 ? FAR
+        : seq === 41 ? { type: 'moveTo', x: CENTER_X, y: CENTER_Y - 500 }
+          : null,
+    ))
+    for (const input of inputs) r.predict(input, MAP, null)
+    // cmdBudget 不足会只抹掉第 0 步命令、保留子步；之后配额恢复，接受第 41 步移动。
+    const serverInputs = inputs.map((input) => input.seq === 0 ? mkInput(0) : input)
+    const serverFull = authoritative(start, serverInputs)
+
+    // 按顺序处理延迟到达的快照；第 41 步寻路应从纠偏后的中心村位置开始。
+    for (let ackSeq = 20; ackSeq <= 44; ackSeq += 3) {
+      const serverAck = authoritative(start, serverInputs.slice(0, ackSeq + 1))
+      r.reconcile(toNet(serverAck), toSelf(serverAck), ackSeq, MAP, null)
+      expect(r.pendingCount).toBe(50 - ackSeq)
+      expect(r.local.x, `ack ${ackSeq}`).toBeCloseTo(serverFull.x, 6)
+      expect(r.local.y, `ack ${ackSeq}`).toBeCloseTo(serverFull.y, 6)
+      expect(r.local.path, `ack ${ackSeq}`).toEqual(serverFull.path)
+    }
+  })
+
   it('服务端下发一个本地没有的 moveTarget 时，从服务端位置重算路径', () => {
     r.predict(mkInput(0), MAP, null)
     const srv = clonePlayer(start)

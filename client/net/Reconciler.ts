@@ -178,7 +178,17 @@ export class Reconciler {
     // 重放。targetPos 对所有重放步用同一个值——它只在追击途中影响结果，
     // 误差上限是一个 RTT 内怪的位移，且一进射程就归零。
     const ctx = this.ctxFor(base, map, targetPos)
-    for (const input of this.pending) stepPlayer(base, input.cmd, ctx)
+    const marksBySeq = new Map(this.marks.map((m) => [m.seq, m]))
+    for (const input of this.pending) {
+      stepPlayer(base, input.cmd, ctx)
+      // 纠偏后 moveTo 可能从新起点寻路；后续 ack 必须取重放后的路径，
+      // 否则落点虽相同，仍会把纠偏前的绕路重新带回来。
+      const pendingMark = marksBySeq.get(input.seq)
+      if (pendingMark) {
+        pendingMark.path = base.path.map((w) => ({ ...w }))
+        pendingMark.moveTarget = base.moveTarget ? { ...base.moveTarget } : null
+      }
+    }
 
     this.state = base
     return Math.hypot(base.x - prevX, base.y - prevY)
