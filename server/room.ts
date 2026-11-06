@@ -238,6 +238,14 @@ export class Room {
       // 切磋里挂上的中毒 / 减速不该带出场外
       if (p) p.statuses = p.statuses.filter((s) => !STATUSES[s.id].harmful)
     }
+    // 对射的在途弹丸属于这一场；留下会在双方立即重新邀战后打进下一场。
+    // 只收双方发向对手的弹丸，打怪和其他玩家的弹丸继续飞。
+    for (const [projId, pr] of this.projectiles) {
+      if ((pr.ownerId === playerId && pr.targetId === d.foeId)
+        || (pr.ownerId === d.foeId && pr.targetId === playerId)) {
+        this.projectiles.delete(projId)
+      }
+    }
     return ids
   }
 
