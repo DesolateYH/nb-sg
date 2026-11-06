@@ -22,7 +22,17 @@
 
 ## 第 2 轮
 
-待执行。
+子任务：`/root/round2_cast_start`，已执行；产品缺陷修复，新增 2 条失败回归和 1 条无蓄气技能对照。子任务未提交，留负责人独立复核。
+
+审计依据：`server/loop.ts` 的 `applyInputs` 把本子步命令交给 `stepPlayer`，立即结算其动作；`client/net/Reconciler.ts` 的 `predict` 与重放同样调用共享模拟。`shared/sim.ts` 既有蓄气分支明确“不可移动、不可再出招”，但只在应用新命令之前检查 `castRemain`，导致 `applyCommand` 新设蓄气后仍执行追击、`advance` 和普攻：移动中多走一个子步，射程内会夹带普攻并把 `anim` 覆盖成 `attack`。
+
+改动：应用命令后若刚进入蓄气，清零派生速度并立即返回本步已产生的状态动作；保留已有路径、移动落点、锁定、技能冷却及完整 `castTime`，等蓄气结束再继续。删除已不适用的末尾蓄气动画补丁注释及冗余判断，没有改变公共签名或官方数值。新增回归覆盖实际移动命令后起手全程不移动且完成后沿原路继续、锁定近目标起手不普攻且完成后恢复普攻；无蓄气的仙术士回春术对照仍立即生效并继续移动。测试构造器按覆盖的职业派生生命和技能槽，保证对照场景使用对应职业配置。
+
+真实红：`npx vitest run --maxWorkers=1 tests/simulationIteration.test.ts`，退出码 1，`Test Files 1 failed (1)`、`Tests 2 failed | 3 passed (5)`、`Duration 951ms`；失败分别为起手后 x 从 `2403.3333333333335` 多走到 `2406.666666666667`、动作实际多出 `[{ type: 'attack' }]`。无蓄气对照及第 1 轮两条回归当时已通过，没有伪造失败。
+
+真实绿：`npx vitest run --maxWorkers=1 tests/simulationIteration.test.ts tests/sim.player.test.ts tests/sim.move.test.ts tests/reconciler.test.ts tests/server.skills.test.ts tests/rangeSlack.test.ts`，退出码 0，`Test Files 6 passed (6)`、`Tests 124 passed (124)`、`Duration 5.87s`。`git diff --check` 通过。
+
+负责人复核：已检查完整差异、起手返回的位置及路径保留/无蓄气对照；独立复跑同一条 6 文件命令，退出码 0，124 用例通过（15.95s）。`git diff --check` 通过；本轮本地提交信息为 `fix(模拟): 蓄气起手立即停步避免夹带普攻`。第 1 轮已提交为 `6099aa96dec2dbe58b52299e00f981be5c21441f`。
 
 ## 第 3 轮
 
