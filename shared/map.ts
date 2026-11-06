@@ -626,24 +626,58 @@ export function clampToWalkable(map: MapDef, x: number, y: number): Waypoint {
 }
 
 /**
- * 只用整数视线检查做 string-pulling：从 anchor 起，能直视的最远点之前的
- * 中间点全部省掉。省掉之后角色走直线而不是格心锯齿。
- * 整数判定，所以两端结果一致。
+ * 世界端点之间的视线。格心 Bresenham 只是保守的预检，不能代替真实线段：
+ * 角色和精确点击点都有格内偏移，同一对格子里的两条线可能经过不同的格子。
+ *
+ * 每步走到下一条格边；以交叉相乘比较相交顺序，不做固定步长采样。
+ * 同时越过横竖边时仍检查两个正交侧格，保持禁止斜穿墙角的规则。
+ * 世界几何读取实际小数坐标；整数 A* 的代价、启发式和平手规则不受影响。
+ * 两端对同一输入运行同一纯函数，不量化角色位置或精确落点。
  */
-function stringPull(g: Grid, from: Cell, pts: Waypoint[]): Waypoint[] {
+function worldLineOfSight(g: Grid, from: Waypoint, to: Waypoint): boolean {
+  const start = cellOf(from.x, from.y)
+  const end = cellOf(to.x, to.y)
+  if (!lineOfSight(g, start.cx, start.cy, end.cx, end.cy)) return false
+
+  let cx = start.cx
+  let cy = start.cy
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const sx = Math.sign(dx)
+  const sy = Math.sign(dy)
+  while (cx !== end.cx || cy !== end.cy) {
+    let mx = cx !== end.cx
+    let my = cy !== end.cy
+    if (mx && my) {
+      const bx = (sx > 0 ? cx + 1 : cx) * CELL
+      const by = (sy > 0 ? cy + 1 : cy) * CELL
+      const crossX = Math.abs(bx - from.x) * Math.abs(dy)
+      const crossY = Math.abs(by - from.y) * Math.abs(dx)
+      mx = crossX <= crossY
+      my = crossY <= crossX
+    }
+    if (mx && my && (!walkable(g, cx + sx, cy) || !walkable(g, cx, cy + sy))) return false
+    if (mx) cx += sx
+    if (my) cy += sy
+    if (!walkable(g, cx, cy)) return false
+  }
+  return true
+}
+
+/** 从实际 anchor 起，只省略整段世界坐标直线安全的中间点。 */
+function stringPull(g: Grid, from: Waypoint, pts: Waypoint[]): Waypoint[] {
   const out: Waypoint[] = []
   let anchor = from
   let i = 0
   while (i < pts.length) {
     let pick = i
     for (let k = pts.length - 1; k >= i; k--) {
-      const c = cellOf(pts[k].x, pts[k].y)
-      if (!lineOfSight(g, anchor.cx, anchor.cy, c.cx, c.cy)) continue
+      if (!worldLineOfSight(g, anchor, pts[k])) continue
       pick = k
       break
     }
     out.push(pts[pick])
-    anchor = cellOf(pts[pick].x, pts[pick].y)
+    anchor = pts[pick]
     i = pick + 1
   }
   return out
@@ -655,7 +689,7 @@ function stringPull(g: Grid, from: Cell, pts: Waypoint[]): Waypoint[] {
  *
  * 三层短路，越前面越便宜：
  *   1. 落点在障碍上 → nearestWalkable 挑最近可通行格（LoL 点到墙上的行为）
- *   2. 视线直连 → 直接返回落点，不进 A*（实测覆盖 26.5%，主要收益是路径质量）
+ *   2. 世界坐标视线直连 → 直接返回精确落点，不进 A*
  *   3. 否则跑 A*，再做 string-pulling
  */
 export function pathTo(
@@ -680,11 +714,13 @@ export function pathTo(
   // 起点在障碍里只可能是被击退推进去的：先直奔目标，由 settle 逐步推出来
   if (!walkable(g, from.cx, from.cy)) return [goal]
   if (from.cx === to.cx && from.cy === to.cy) return [goal]
-  if (lineOfSight(g, from.cx, from.cy, to.cx, to.cy)) return [goal]
+  const origin = { x: fromX, y: fromY }
+  if (worldLineOfSight(g, origin, goal)) return [goal]
 
   const cells = aStar(g, from.cx, from.cy, to.cx, to.cy)
   if (cells.length === 0) return []
-  const pts = cells.map(cellCenter)
-  pts[pts.length - 1] = goal
-  return stringPull(g, from, pts)
+  // 首尾格心提供必定安全的格内衔接；不能直接用精确末点覆盖终点格心。
+  // 平滑会移除可安全省略的格心，保留真正绕开障碍所需的那些。
+  const pts = [cellCenter(from), ...cells.map(cellCenter), goal]
+  return stringPull(g, origin, pts)
 }
