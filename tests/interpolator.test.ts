@@ -80,4 +80,22 @@ describe('Interpolator', () => {
     interp.clear()
     expect(interp.sample(1000)).toEqual([])
   })
+
+  it('采样恰好落在中间帧时，位置与实体集合都属于该帧', () => {
+    interp.push(1000, [ent('a', 0, 0), ent('old', 500, 0)])
+    const middle = [ent('a', 100, 50, 3), ent('new', 700, 0)]
+    interp.push(1050, middle)
+    interp.push(1100, [ent('a', 200, 100, 1), ent('future', 900, 0)])
+
+    expect(interp.sample(1050)).toEqual(middle)
+  })
+
+  it('裁剪满缓冲后，仍在保留的最旧两帧之间正常插值', () => {
+    for (let i = 0; i < 41; i++) interp.push(1000 + i * 50, [ent('a', i * 100, 0)])
+
+    expect(interp.bufferSize).toBe(40)
+    expect(interp.sample(0)).toEqual([ent('a', 100, 0)])
+    expect(interp.sample(1075)).toEqual([ent('a', 150, 0)])
+    expect(interp.sample(Infinity)).toEqual([ent('a', 4000, 0)])
+  })
 })
