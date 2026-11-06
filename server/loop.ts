@@ -157,8 +157,9 @@ function separateMobs(room: Room): void {
 
 function stepMobs(room: Room): void {
   for (const m of room.mobs.values()) {
-    const target = nearestPlayer(room, m)
     for (let i = 0; i < SUBSTEPS_PER_TICK; i++) {
+      // 前一子步的攻击可能杀死目标；下一步必须重新选活人，不能追着尸体。
+      const target = nearestPlayer(room, m)
       for (const a of stepMob(m, SIM_DT, room.map, target)) {
         if (a.type === 'statusTick') applyMobStatusTick(room, m, a)
         else if (a.type === 'slam') resolveMobSlam(room, m)
