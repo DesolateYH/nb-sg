@@ -51,6 +51,34 @@ describe('ServerClock', () => {
     c.clear()
     expect(c.now(10)).toBeNull()
   })
+
+  it('最佳样本滑出窗口后，改用仍未过期的样本并保留边界时刻', () => {
+    const c = new ServerClock()
+    c.push(0, 0)
+    c.push(1, 100)
+
+    expect(c.now(2000)).toBe(2000)
+    expect(c.sampleCount).toBe(2)
+    expect(c.now(2001)).toBe(1951)
+    expect(c.sampleCount).toBe(1)
+    expect(c.ready).toBe(true)
+    expect(c.now(2100)).toBe(2050)
+    expect(c.now(2101)).toBeNull()
+    expect(c.ready).toBe(false)
+    expect(c.sampleCount).toBe(0)
+  })
+
+  it('窗口过期后收到新快照，只以恢复后的链路样本建立时钟', () => {
+    const c = new ServerClock()
+    c.push(0, 0)
+    expect(c.now(2500)).toBeNull()
+
+    c.push(100, 2600)
+
+    expect(c.sampleCount).toBe(1)
+    expect(c.ready).toBe(true)
+    expect(c.now(2625)).toBe(ServerClock.timeOf(100) + 25)
+  })
 })
 
 /**
@@ -98,5 +126,38 @@ describe('回归：快照挤在一起到达时不该瞬移', () => {
     clock.push(4, 320)
     // offset 取最大：tick 5 那条（250 - 300 = -50）比 tick 4 那条（200 - 320 = -120）大
     expect(clock.now(320)).toBeCloseTo(ServerClock.timeOf(5) + 20, 6)
+  })
+
+  it('卡顿后连续补收超过缓冲容量的快照，仍按保留的 tick 时间轴取样', () => {
+    const interp = new Interpolator<{ id: string; x: number; y: number; tick: number }>()
+    const clock = new ServerClock()
+    for (let tick = 1; tick <= 50; tick++) {
+      interp.push(ServerClock.timeOf(tick), frames(tick, tick * 100))
+      clock.push(tick, 3000)
+    }
+
+    expect(interp.bufferSize).toBe(40)
+    expect(interp.sample(clock.now(3000)! - INTERP_DELAY_MS)[0].x).toBeCloseTo(4800, 6)
+    expect(interp.sample(clock.now(3025)! - INTERP_DELAY_MS)[0].x).toBeCloseTo(4850, 6)
+  })
+
+  it('重连同时清空插值与时钟后，低 tick 新会话不沿用旧角色或旧时间轴', () => {
+    const interp = new Interpolator<{ id: string; x: number; y: number }>()
+    const clock = new ServerClock()
+    interp.push(ServerClock.timeOf(1000), [{ id: 'old', x: 900, y: 0 }])
+    clock.push(1000, 1000)
+
+    interp.clear()
+    clock.clear()
+    expect(clock.now(2000)).toBeNull()
+    expect(interp.sample(Infinity)).toEqual([])
+
+    const first = [{ id: 'new', x: 10, y: 20 }]
+    interp.push(ServerClock.timeOf(0), first)
+    clock.push(0, 2100)
+
+    expect(interp.bufferSize).toBe(1)
+    expect(clock.sampleCount).toBe(1)
+    expect(interp.sample(clock.now(2125)! - INTERP_DELAY_MS)).toEqual(first)
   })
 })
