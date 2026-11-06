@@ -62,6 +62,9 @@ function duelFoe(room: Room, p: PlayerState): PlayerState | null {
  * 不走 hurtPlayer：那条路会把人打到 0 血、触发死亡与复活。
  */
 function hurtDuel(room: Room, target: PlayerState, amount: number): void {
+  // 与打怪一致，命中时双方都入战，避免单方面输出仍在脱战回血。
+  const attacker = duelFoe(room, target)
+  if (attacker) attacker.combat = OUT_OF_COMBAT_S
   target.combat = OUT_OF_COMBAT_S
   const real = duelDamage(target.hp, amount)
   if (real > 0) {
