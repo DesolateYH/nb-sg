@@ -38,6 +38,8 @@ export class AttemptLimiter {
 
   /** 放行返回 true 并扣掉一个令牌；超限返回 false（不扣，也不惩罚性延长） */
   take(key: string): boolean {
+    // 连一个完整令牌都放不下的桶不能放行，包括第一次见到的键。
+    if (this.burst < 1) return false
     const t = this.now()
     const b = this.buckets.get(key)
     if (!b) {

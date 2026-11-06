@@ -11,6 +11,17 @@ function fakeClock() {
 }
 
 describe('AttemptLimiter', () => {
+  it('容量为零时首次尝试也拒绝，换键和等待回充都不能绕过', () => {
+    const c = fakeClock()
+    const lim = new AttemptLimiter({ burst: 0, perSec: 1, now: c.now })
+    expect(lim.take('a')).toBe(false)
+    expect(lim.take('b')).toBe(false)
+    c.advance(10_000)
+    lim.prune()
+    expect(lim.take('a')).toBe(false)
+    expect(lim.size).toBe(0)
+  })
+
   it('第一波放行到桶容量为止，再来就拒', () => {
     const c = fakeClock()
     const lim = new AttemptLimiter({ burst: 3, perSec: 1, now: c.now })

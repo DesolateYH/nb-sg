@@ -187,4 +187,24 @@ describe('计时表本身', () => {
     watch.sweep()
     expect(ws.pings).toBe(pings)
   })
+
+  it('上层主动关闭的已入场连接也按关闭宽限强关，不等失活期限', () => {
+    const { c, watch, ws, reasons } = setup()
+    watch.markJoined(ws)
+    ws.readyState = 2 // BAD_MESSAGE 等上层拒绝已调用 close，但对端没回关闭帧
+
+    watch.sweep()
+    c.advance(999)
+    watch.sweep()
+    expect(ws.terminated).toBe(false)
+    // 关闭握手期间收到 pong 也不能延长资源占用时间。
+    watch.markAlive(ws)
+    c.advance(1)
+    watch.sweep()
+
+    expect(ws.terminated).toBe(true)
+    expect(watch.size).toBe(0)
+    expect(ws.pings).toBe(0)
+    expect(reasons).toEqual([])
+  })
 })
