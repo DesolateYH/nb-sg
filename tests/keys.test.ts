@@ -119,6 +119,40 @@ describe('Keys 的按键守卫', () => {
     expect(keys.consumePress(KEY.slots[0])).toBe(false)
   })
 
+  it.each([
+    { tagName: 'INPUT' },
+    { tagName: 'TEXTAREA' },
+    { tagName: 'DIV', isContentEditable: true },
+  ])('keyup 落在 $tagName 中仍要释放游戏里按下的键', (target) => {
+    const { keys, fire } = harness()
+    // Enter 开聊天时，keydown 在游戏上，keyup 已经落在获焦的输入框上。
+    fire('keydown', ev(KEY.chat))
+    expect(keys.consumePress(KEY.chat)).toBe(true)
+    const up = ev(KEY.chat, target)
+    fire('keyup', up)
+    expect(up.prevented).toBe(0)
+    expect(up.stopped).toBe(0)
+
+    fire('keydown', ev(KEY.chat))
+    expect(keys.consumePress(KEY.chat)).toBe(true)
+  })
+
+  it('窗口失焦要丢弃未消费的按下事件，避免返回后补发游戏操作', () => {
+    const { keys, fire } = harness()
+    fire('keydown', ev(KEY.useMedicine))
+    fire('blur', ev(''))
+    expect(keys.consumePress(KEY.useMedicine)).toBe(false)
+  })
+
+  it('窗口失焦后重新按同一个键仍能产生新的边沿', () => {
+    const { keys, fire } = harness()
+    fire('keydown', ev(KEY.slots[0]))
+    expect(keys.consumePress(KEY.slots[0])).toBe(true)
+    fire('blur', ev(''))
+    fire('keydown', ev(KEY.slots[0]))
+    expect(keys.consumePress(KEY.slots[0])).toBe(true)
+  })
+
   it('detach 之后不再收键 —— 换的 target 要和 attach 时同一个', () => {
     const { keys, fire } = harness()
     keys.detach()
