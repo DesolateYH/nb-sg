@@ -80,3 +80,44 @@ exit 0
 ```
 
 本轮合计新增11个回归（场景5个、连接6个），变更：`client/scenes/GameScene.ts`、`client/net/Connection.ts`、`tests/gameSceneCredentials.test.ts`、`tests/connection.test.ts`、本日志。仍存在浏览器本机存储拒绝时无法跨刷新保存角色凭据的自然边界；同次页面会话内重连身份已覆盖。无视觉改动、无重型依赖，未提交，交父会话审查和本地提交。
+
+## 第2轮：输入法候选按键不再提前发送或清空聊天
+
+执行子任务：`round2_chat_ime`。类型：产品缺陷修复。
+
+审计依据：`GameScene.create()` 构造 `ChatBox` 并把发送回调接到 `Connection.send({ t: 'chat', text })`；`ChatBox` 的原生输入框 keydown 仅检查 `e.key`，因此输入法用 Enter 确认或 Escape 取消候选时也会立即发送/关闭聊天、清空内容并解除 `keys.uiActive`。`Keys.guard()` 对输入框让路，不能替 ChatBox 区分组合输入。
+
+父会话在本地真实浏览器先复现旧行为：构造实际 ChatBox、打开、写入“输入法候选”、派发 `KeyboardEvent('keydown', { key: 'Enter', isComposing: true })`，返回 `sent: ['输入法候选'], open: false, value: '', uiActive: false`。此结果是浏览器合成事件验证，不等于操作系统中文输入法实机验证。
+
+新增独立 `tests/chatBox.test.ts`，使用 Node 原生 `EventTarget` / `Event` 派发事件，仅以轻量 fake 输入框提供 hidden/value/focus/blur，搭配实际 `Keys`。覆盖 isComposing 与 keyCode 229 两种信号各自的 Enter/Escape，随后独立 Enter 正常发送；并约束普通 Enter trim、空白不发送、非组合 Escape、普通文字保留状态。
+
+红阶段（修复前真实执行）：
+
+```text
+npx vitest run --maxWorkers=1 tests/chatBox.test.ts
+Test Files  1 failed (1)
+Tests       4 failed | 4 passed (8)
+```
+
+两条 Enter 回归实际得到 `['输入法候选']` 而非空发送列表；两条 Escape 回归实际得到 `isOpen=false`。其余普通行为四条通过，无测试环境错误。
+
+最小修复：keydown 在停止事件传播后，检测 `e.isComposing || e.keyCode === 229` 并返回，让候选按键保持输入内容、焦点和游戏按键屏蔽；非组合按键保留原有处理。只加一条判断及说明，不增加公共接口、依赖和领域规则，不改CSS或布局，不处理生命周期（留第3轮）。
+
+绿阶段及复核（真实执行）：
+
+```text
+npx vitest run --maxWorkers=1 tests/chatBox.test.ts tests/keys.test.ts tests/gameSceneCredentials.test.ts tests/connection.test.ts
+Test Files  4 passed (4)
+Tests       69 passed (69)
+
+npm run typecheck
+> tsc --noEmit
+exit 0
+
+git diff --check
+exit 0
+```
+
+新增8个用例。变更：`client/ui/ChatBox.ts`、`tests/chatBox.test.ts`、本日志。独立审阅第1轮：sessionToken 只在合法 welcome 验证后更新，显式 open 清除，socket 代次守卫在消息入口生效；未发现本轮需要改动的凭据问题。未执行操作系统输入法实机测试；无视觉布局改变。未提交，交父会话审查、本地浏览器复核和提交。
+
+父会话浏览器复核（本 worktree 的 Vite 随机端口，Ego space 10）：实际 ChatBox 在组合 Enter 后返回 `sent: [], open: true, value: '输入法候选', focused: true, uiActive: true`；随后非组合 Enter 返回 `sent: ['输入法候选'], open: false, value: '', uiActive: false`，与旧行为对照通过。第1轮额外使用真实 Phaser 场景、抛错的 localStorage getter 与本页内替身 socket，仍发出 join 并在 welcome 后进入 `first`、设置 playerId 与 needsResync；未访问游戏服务。第1轮父会话已提交 `160d3e33c9177fd7279902afbe0646863b87c7d6`。

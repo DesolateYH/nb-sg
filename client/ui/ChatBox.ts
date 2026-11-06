@@ -11,6 +11,8 @@ export class ChatBox {
     this.el = document.getElementById('chat-input') as HTMLInputElement
     this.el.addEventListener('keydown', (e) => {
       e.stopPropagation()
+      // Enter / Escape 也用于确认或取消输入法候选；229 兼容未标 isComposing 的事件。
+      if (e.isComposing || e.keyCode === 229) return
       if (e.key === 'Enter') {
         const text = this.el.value.trim()
         if (text) this.onSend(text)
