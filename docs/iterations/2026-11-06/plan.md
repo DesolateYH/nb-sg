@@ -10,12 +10,12 @@
 
 | 编号 | 范围 | 主要实现边界 | 状态 |
 |---|---|---|---|
-| 01 | 背包物品事务 | server/inventory.ts | 执行中 |
-| 02 | 角色存档恢复 | persistence、domain/player/profile | 执行中 |
-| 03 | 服务端联机边界 | net、infrastructure | 执行中 |
-| 04 | 保存协调与停机收尾 | application/saveCoordinator、index | 待执行 |
-| 05 | 客户端连接生命周期 | Connection、idleWatch | 待执行 |
-| 06 | 插值与服务器时钟 | Interpolator、ServerClock | 待执行 |
+| 01 | 背包物品事务 | server/inventory.ts | 已完成（3/3） |
+| 02 | 角色存档恢复 | persistence、domain/player/profile | 已完成（3/3） |
+| 03 | 服务端联机边界 | net、infrastructure | 已完成（3/3） |
+| 04 | 保存协调与停机收尾 | application/saveCoordinator、index | 已完成（3/3） |
+| 05 | 客户端连接生命周期 | Connection、idleWatch | 已完成（3/3） |
+| 06 | 插值与服务器时钟 | Interpolator、ServerClock | 已完成（3/3） |
 | 07 | 移动预测和解 | Reconciler | 待执行 |
 | 08 | 桌面输入 | Keys、Mouse、guard | 待执行 |
 | 09 | 触屏输入 | Touch、touchLayout | 待执行 |
@@ -32,3 +32,10 @@
 | 20 | 界面展示与布局 | UI 展示、布局与场景集成 | 待执行 |
 
 每个 `subtask-NN.md` 是对应三轮的执行记录，包含实际修改、验证命令和输出摘要。实施中按证据收窄或调整具体候选，保持文件所有权清晰。
+
+跨任务发现与交接：
+
+- 18：`handleCraft` 在满包时先入包后扣材料；即使消耗材料可腾格也会拒绝。核验后修复事务编排。
+- 20：`GameScene.ts` 直接读写 `localStorage` 的凭据入口缺少异常边界，可能绕过 Connection 的容错；检查隐私/禁用存储场景。
+
+执行方式变更（用户追加指令）：07–20 各建一个独立 Orca 会话与 child worktree，每会话显式串行派出3个subtask。协调 Run：`run_e670246f86ee`。各会话按 assignments/NN.md 执行并回报，本会话收到完成通知后审查和汇总。06 三轮属于测试强化审计，未发现安全的生产代码修复，不计为3个产品缺陷。
