@@ -31,8 +31,22 @@
 
 ## 第 3 轮
 
-待执行。
+- 子任务：`round_3`，复核前两轮提交 `825aba3232da9344c7c136ec7811bd6c1f7e9dee`、`20d213f8de1a5addf6f409b4a40c683280d9003f` 后，独立审计阵法生命周期；未提交，交负责人复核。
+- **审计/测试强化，未修复产品代码。** 当前 `resolvePlayerAction → placeArrowField / placeTrapField → clearOwnFields → stepFields` 的候选均已正确：替换按 owner 跨种类清理，陷阱跳过死怪并单次触发，箭阵只选择最近的存活怪，空场不消耗就绪状态，到期先移除再结算。未据此修改玩法或制造失败。
+- 依据：`shared/classes.ts` 的现有箭阵/旋箭阵技能定义、`shared/types.ts` 的 `FieldState` 说明与 `server/combatResolve.ts` 的生命周期实现一致；既有 `tests/server.skills.test.ts` 主要覆盖单阵法放置、同种替换、单怪触发、间隔和最终消失，缺少跨种类、多 owner、同 tick 多怪与到期入场组合。
+- 新增 `tests/combatIterationFields.test.ts` 共 9 条真实出招场景：箭阵→陷阱与陷阱→箭阵各 1 条，替换不删另一玩家同位置阵法 1 条，死怪在前且两活怪同踩只眩晕一只 1 条，死怪独处不消耗陷阱且后来活怪可触发 1 条，箭阵跳过近处死怪只打最近活怪 1 条，空阵就绪后入场立即攻击且下一 tick 不重复 1 条，箭阵/陷阱到期 tick 不影响刚入场目标各 1 条。均从现有招式表选槽位，未重写技能、duration 或 ttl。
+- 首次验证（不存在红阶段）：`npx vitest run --maxWorkers=1 tests/combatIterationFields.test.ts`，退出码 0，`Test Files 1 passed (1)`、`Tests 9 passed (9)`，命令总耗时 41.37 秒，测试执行 26ms；未发生行为断言失败。
+- 相关回归验证：`npx vitest run --maxWorkers=1 tests/combatIterationFields.test.ts tests/combatIteration.test.ts tests/combatIterationDuel.test.ts tests/server.skills.test.ts tests/duel.test.ts tests/regen.test.ts tests/server.combat.test.ts`，退出码 0，`Test Files 7 passed (7)`、`Tests 121 passed (121)`；耗时 81.46 秒，测试执行 914ms。`git diff --check` 退出码 0。
+- 负责人复核：已审查全部 9 条断言及真实招式创建路径，确认无新增大参数签名、无产品代码或官方数值改动；独立复跑最终 9 文件命令，136/136 通过（见下）。提交信息：`test(阵法): 覆盖替换隔离与触发到期边界`。
+- 范围取舍：阵法攻击对象仍按既有定义只选怪，未把切磋对手加入箭阵/陷阱；离场/死亡后阵法是否应立即消失缺少当前明文约束，未擅自调整。前轮已记录的切磋旧弹场次与持续状态来源缺少共享类型，仍保留为跨模块风险。
 
 ## 最终验证
 
-待执行。
+- 三个子任务按 `round_1 → round_2 → round_3` 串行完成；子任务均未提交，负责人逐轮审查并提交。第 1 轮本地提交 `825aba3232da9344c7c136ec7811bd6c1f7e9dee`，第 2 轮本地提交 `20d213f8de1a5addf6f409b4a40c683280d9003f`；第 3 轮提交包含本日志，最终 SHA 随 Orca 完成回报提供。
+- 实际变更文件：`server/combatResolve.ts`、`shared/proj.ts`、`tests/combatIteration.test.ts`、`tests/combatIterationDuel.test.ts`、`tests/combatIterationFields.test.ts`、`docs/iterations/2026-11-06/subtask-11.md`。`shared/aim.ts` 仅审计，未修改；既有相关用例保持只读。
+- 本任务新增测试 18 条（3 + 6 + 9）；前两轮有真实红绿，第 3 轮首次即绿，属于测试强化，不计为产品缺陷修复。
+- 负责人最终定向命令：`npx vitest run --maxWorkers=1 tests/combatIteration.test.ts tests/combatIterationDuel.test.ts tests/combatIterationFields.test.ts tests/server.combat.test.ts tests/server.skills.test.ts tests/duel.test.ts tests/regen.test.ts tests/aim.test.ts tests/projKinds.test.ts`。
+- 真实输出：退出码 0，`Test Files 9 passed (9)`、`Tests 136 passed (136)`；总耗时 10.26 秒，测试执行 396ms。
+- `npm run typecheck`：退出码 0，输出 `tsc --noEmit`，无类型错误。`git diff --check`：退出码 0。
+- 遗留风险与交接：弹丸只保存目标 ID，没有切磋场次 ID，同一对手快速结束后重开切磋的旧弹隔离仍未解决；持续状态跳缺少野外/切磋来源，`applyPlayerStatusTick` 的 DoT 统一走 `hurtPlayer`，无法在不误改野外伤害的前提下仅按当前切磋关系改成非致死结算。后者需要共享状态来源类型和场次清理配合，已超出本任务所有权，交协调会话统筹。
+- 验证边界：只运行上述定向测试与类型检查；全量、构建与跨任务集成由协调会话集中执行。没有访问远端、生产、部署或主工作区，没有修改依赖版本、共享类型、测试基建、地图、schema 或平衡数值。
