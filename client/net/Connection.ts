@@ -90,8 +90,13 @@ export function serverUrl(): string {
 
 /** 重连时的凭据：优先用本机存着的那份，没有就用入场时带进来的 */
 function credential(join: JoinArgs): string | undefined {
-  const ls = (globalThis as { localStorage?: Storage }).localStorage
-  return ls?.getItem('sg_token') ?? join.token
+  try {
+    const ls = (globalThis as { localStorage?: Storage }).localStorage
+    return ls?.getItem('sg_token') ?? join.token
+  } catch {
+    // 浏览器的存储权限可能在入场之后变化，不能因此中断连接的 open 回调。
+    return join.token
+  }
 }
 
 export class Connection {
@@ -156,8 +161,12 @@ export class Connection {
 
   /** 第一次入场。手动重试走 retry()，两者的区别只有「次数要不要清零」 */
   open(join: JoinArgs): void {
+    this.clearRetry()
+    this.teardown()
     this.join = join
     this.attempt = 0
+    this.code = null
+    this.message = null
     this.dial()
   }
 
@@ -230,11 +239,11 @@ export class Connection {
     if (j === null) return
     this.lastMsgAt = this.deps.now()
     const token = credential(j)
-    this.sendRaw({
+    const sent = this.sendRaw({
       t: 'join', nickname: j.nickname, cls: j.cls, ver: PROTOCOL_VERSION,
       ...(token ? { token } : {}),
     })
-    this.setPhase('welcome')
+    if (sent) this.setPhase('welcome')
   }
 
   private onMessage(ev: unknown): void {
@@ -361,9 +370,18 @@ export class Connection {
 
   // ---------- 内部 ----------
 
-  private sendRaw(msg: ClientMsg): void {
+  private sendRaw(msg: ClientMsg): boolean {
     const ws = this.ws
-    if (ws && ws.readyState === SOCKET_OPEN) ws.send(JSON.stringify(msg))
+    if (ws && ws.readyState === SOCKET_OPEN) {
+      try {
+        ws.send(JSON.stringify(msg))
+        return true
+      } catch {
+        // 发送失败与 close 是同一条丢失连接路径，不重放无法确认送达的操作。
+      }
+    }
+    this.lostConnection('连接发送失败')
+    return false
   }
 
   /** 把本次连接拆干净：作废这一代、停掉它的计时器、关掉 socket */

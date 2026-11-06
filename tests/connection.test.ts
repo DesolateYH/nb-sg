@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
   Connection, type ConnState, type SocketLike,
 } from '../client/net/Connection'
@@ -203,6 +203,32 @@ describe('连接中 → WebSocket 打开', () => {
     expect(h.live().parsed(0).token).toBe('tok-0')
   })
 
+  it('浏览器禁止访问 localStorage 时仍用入场凭据发送 join', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi', token: 'tok-fallback' })
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get: () => { throw new Error('storage access denied') },
+    })
+
+    expect(() => h.live().fireOpen()).not.toThrow()
+    expect(h.live().parsed(0).token).toBe('tok-fallback')
+    expect(h.last().phase).toBe('welcome')
+  })
+
+  it('读取存储失败且没有入场凭据时仍可作为新角色入场', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: { getItem: () => { throw new Error('storage read failed') } },
+    })
+
+    expect(() => h.live().fireOpen()).not.toThrow()
+    expect(h.live().parsed(0).token).toBeUndefined()
+    expect(h.last().phase).toBe('welcome')
+  })
+
   it('**打开 socket 不清零重试次数** —— 否则握手成功入场失败会永远重试下去', () => {
     const h = harness()
     goOnline(h)
@@ -382,6 +408,47 @@ describe('错误码决定停还是继续', () => {
 })
 
 describe('代次：旧连接的迟到动静不许碰新连接', () => {
+  it('再次 open 会关闭上一条连接，只保留新连接的失活检查', () => {
+    const h = harness()
+    goOnline(h)
+    const old = h.live()
+
+    h.conn.open({ nickname: '乙', cls: 'youxia', token: 'tok-next' })
+    expect(old.closed).toBe(1)
+    expect(h.clock.pending).toBe(1)
+    h.live().fireOpen()
+    expect(h.live().parsed(0)).toMatchObject({ nickname: '乙', token: 'tok-next' })
+    old.fireClose()
+    old.fireMessage(welcomeMsg('old-player'))
+    expect(h.last().phase).toBe('welcome')
+    h.conn.close()
+    expect(h.clock.pending).toBe(0)
+  })
+
+  it('退避期间再次 open 会取消旧重试，不遗留计时器', () => {
+    const h = harness()
+    goOnline(h)
+    h.live().fireClose()
+    expect(h.clock.pending).toBe(1)
+
+    h.conn.open({ nickname: '乙', cls: 'youxia' })
+    expect(h.clock.pending).toBe(1)
+    h.conn.close()
+    expect(h.clock.pending).toBe(0)
+    h.clock.advance(RECONNECT_DELAYS_MS[0] + 1)
+    expect(h.sockets.length).toBe(2)
+  })
+
+  it('终止后再次 open 不会把上一次错误原因带到新入场', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage({ t: 'error', code: 'BAD_MESSAGE', message: '旧入场失败' })
+
+    h.conn.open({ nickname: '乙', cls: 'youxia' })
+    expect(h.last()).toMatchObject({ phase: 'dial', attempt: 0, code: null, message: null })
+  })
+
   it('旧 socket 迟到的 close 不会把刚活过来的新连接拆掉', () => {
     const h = harness()
     goOnline(h)
@@ -493,6 +560,55 @@ describe('主动退出与失活', () => {
 })
 
 describe('不在线时发不出消息', () => {
+  it('join 发送抛错时进入有限重试，不会被覆盖成 welcome', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi', token: 'tok-0' })
+    const failed = h.live()
+    vi.spyOn(failed, 'send').mockImplementationOnce(() => { throw new Error('send failed') })
+
+    expect(() => failed.fireOpen()).not.toThrow()
+    expect(h.last().phase).toBe('retry')
+    expect(h.last().attempt).toBe(1)
+    expect(failed.closed).toBe(1)
+    h.clock.advance(RECONNECT_DELAYS_MS[0] + 1)
+    h.live().fireOpen()
+    expect(h.last().phase).toBe('welcome')
+    expect(h.live().parsed(0).token).toBe('tok-0')
+  })
+
+  it('在线消息发送抛错时退出在线，重连后不补发失败操作', () => {
+    const h = harness()
+    goOnline(h)
+    const failed = h.live()
+    vi.spyOn(failed, 'send').mockImplementationOnce(() => { throw new Error('send failed') })
+
+    expect(() => h.conn.send({ t: 'shopBuy', itemId: 'jinchuangyao', count: 1 })).not.toThrow()
+    expect(h.conn.online).toBe(false)
+    expect(h.last().phase).toBe('retry')
+    expect(h.clock.pending).toBe(1)
+    failed.fireClose()
+    expect(h.last().attempt).toBe(1)
+    h.clock.advance(RECONNECT_DELAYS_MS[0] + 1)
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg())
+    h.live().fireMessage(snapshotMsg(['p1']))
+    expect(h.live().sent.length).toBe(1)
+    expect(h.live().parsed(0).t).toBe('join')
+  })
+
+  it('socket 已进入关闭但 close 尚未回调时，发送会立刻退出在线', () => {
+    const h = harness()
+    goOnline(h)
+    const failed = h.live()
+    const sent = failed.sent.length
+    failed.readyState = 2
+
+    h.conn.send({ t: 'chat', text: '在吗' })
+    expect(h.conn.online).toBe(false)
+    expect(h.last().phase).toBe('retry')
+    expect(failed.sent.length).toBe(sent)
+  })
+
   it('建连到首帧之间的买卖一律落空 —— 服务端会回 NOT_JOINED 而那会停掉重连', () => {
     const h = harness()
     h.conn.open({ nickname: '甲', cls: 'jianshi' })
