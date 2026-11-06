@@ -113,6 +113,67 @@ describe('Reconciler 预测', () => {
   })
 })
 
+describe('Reconciler 待确认输入生命周期', () => {
+  it('未初始化的预测抛错，但不留下待重放输入', () => {
+    const r = new Reconciler()
+
+    expect(() => r.predict(mkInput(0, FAR), MAP, null)).toThrow('Reconciler 未 init')
+    expect(r.pendingCount).toBe(0)
+  })
+
+  it('重连初始化清掉旧输入，重启的 seq 只重放新连接的命令', () => {
+    const r = new Reconciler()
+    r.init(mkPlayer())
+    r.predict(mkInput(0, FAR), MAP, null)
+    r.predict(mkInput(1), MAP, null)
+    expect(r.pendingCount).toBe(2)
+
+    const restored = mkPlayer()
+    restored.x += 100
+    const serverStart = clonePlayer(restored)
+    r.init(restored)
+    expect(r.pendingCount).toBe(0)
+
+    const inputs = [mkInput(0), mkInput(1)]
+    for (const input of inputs) r.predict(input, MAP, null)
+    const serverAck = authoritative(serverStart, inputs.slice(0, 1))
+    r.reconcile(toNet(serverAck), toSelf(serverAck), 0, MAP, null)
+
+    expect(r.pendingCount).toBe(1)
+    expect(r.local.x).toBe(serverStart.x)
+    expect(r.local.y).toBe(serverStart.y)
+    expect(r.local.moveTarget).toBeNull()
+    expect(r.local.path).toEqual([])
+    r.reconcile(toNet(serverStart), toSelf(serverStart), 1, MAP, null)
+    expect(r.pendingCount).toBe(0)
+  })
+
+  it('路径记账淘汰后仍保留全部未确认子步，只有 ack 才释放它们', () => {
+    const r = new Reconciler()
+    const start = mkPlayer()
+    start.attackCd = 20
+    r.init(clonePlayer(start))
+    // 约 7 秒尚在连接失活期限内；路径记账上限不能变成 pending 截断上限。
+    const inputs = Array.from({ length: 420 }, (_, seq) => mkInput(seq))
+    const serverFull = authoritative(start, inputs)
+    for (const input of inputs) r.predict(input, MAP, null)
+    expect(r.pendingCount).toBe(420)
+
+    // 输入尚未到达服务端时，快照仍可能携带初始 ack -1。
+    r.reconcile(toNet(start), toSelf(start), -1, MAP, null)
+    expect(r.pendingCount).toBe(420)
+    expect(r.local.attackCd).toBeCloseTo(serverFull.attackCd, 6)
+
+    const serverAck = authoritative(start, inputs.slice(0, 410))
+    r.reconcile(toNet(serverAck), toSelf(serverAck), 409, MAP, null)
+    expect(r.pendingCount).toBe(10)
+    expect(r.local.attackCd).toBeCloseTo(serverFull.attackCd, 6)
+    r.reconcile(toNet(serverFull), toSelf(serverFull), 419, MAP, null)
+    expect(r.pendingCount).toBe(0)
+    expect(r.local.attackCd).toBeCloseTo(serverFull.attackCd, 6)
+  })
+})
+
 describe('Reconciler 和解', () => {
   let r: Reconciler
   let start: PlayerState
