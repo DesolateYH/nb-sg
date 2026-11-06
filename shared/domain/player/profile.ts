@@ -73,9 +73,12 @@ export function profileOf(p: PlayerState): SavedProfile {
  * 那条记录共用数组，否则玩家进游戏后捡的每一件东西都会倒灌回那份旧快照。
  */
 export function restoreProfile(p: PlayerState, saved: SavedProfile): void {
-  p.level = saved.level
-  p.exp = saved.exp
-  p.wuzhu = saved.wuzhu
+  // SQLite 的 INTEGER 列也能留下文本、负数或 Infinity；仓储类型不等于运行时校验。
+  // 逐字段退回新角色起点，保留同份存档里仍然有效的背包与探索进度。
+  // 尤其不能让 Infinity 经验进入升级的 while 循环。
+  p.level = Number.isSafeInteger(saved.level) && saved.level >= 1 ? saved.level : 1
+  p.exp = Number.isSafeInteger(saved.exp) && saved.exp >= 0 ? saved.exp : 0
+  p.wuzhu = Number.isSafeInteger(saved.wuzhu) && saved.wuzhu >= 0 ? saved.wuzhu : 0
   p.inventory = saved.inventory.map((s) => ({ ...s }))
   p.equipped = { ...saved.equipped }
   p.bounty = saved.bounty ? { ...saved.bounty } : null
@@ -87,7 +90,9 @@ export function restoreProfile(p: PlayerState, saved: SavedProfile): void {
   // 四条属性不进存档也不进协议：存了 level 与 equipped 就够，由它们现算。
   // 这一行必须排在 equipped 之后、夹血之前
   p.maxHp = maxHpFor(p.cls, p.level, equipBonus(p.equipped))
-  p.hp = Math.min(saved.hp, p.maxHp)
+  // NaN 或损坏文本经过 Math.min 仍是 NaN，下面的 <= 0 也拦不住。
+  // 无法恢复的生命按重登复活处理；正常有限值仍保留受伤程度与小数。
+  p.hp = Number.isFinite(saved.hp) ? Math.min(saved.hp, p.maxHp) : p.maxHp
   // 死的时候断的线，重登回满。存着 0 血让他一进来就倒在原地，
   // 等于把「死亡」这件事也存进了档，而死亡惩罚本来只是一次原地复活
   if (p.hp <= 0) p.hp = p.maxHp

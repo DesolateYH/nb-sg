@@ -62,6 +62,19 @@ describe('restoreProfile 的恢复顺序', () => {
     expect(p.hp).toBe(190)
   })
 
+  it('非数值生命恢复为含装备的满血，不把 NaN 生命带进游戏', () => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, hp: NaN })
+    expect(p.hp).toBe(190)
+    expect(Number.isFinite(p.hp)).toBe(true)
+  })
+
+  it('有限的受伤生命保留小数，不因坏生命校验而取整', () => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, hp: 77.5 })
+    expect(p.hp).toBe(77.5)
+  })
+
   it('踏勘过的驿站要恢复 —— 丢了没有任何补回来的途径', () => {
     const p = fresh()
     restoreProfile(p, TRAINED)
@@ -81,6 +94,50 @@ describe('restoreProfile 的恢复顺序', () => {
     expect(saved.visited).toEqual(['cun', 'xigu2'])
     expect(saved.equipped.accessory).toBeNull()
     expect(saved.stats.kills).toBe(12)
+  })
+})
+
+describe('restoreProfile 的进度数值', () => {
+  it.each([0, -3, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])('非法等级 %s 不进入角色状态', (level) => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, level })
+    expect(p.level).toBe(1)
+    expect(p.maxHp).toBe(maxHpFor(p.cls, 1, equipBonus(TRAINED.equipped)))
+    expect(p.exp).toBe(TRAINED.exp)
+    expect(p.inventory).toEqual(TRAINED.inventory)
+  })
+
+  it.each([-1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])('非法经验与五铢 %s 单独回退为零', (value) => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, exp: value, wuzhu: value })
+    expect(p.exp).toBe(0)
+    expect(p.wuzhu).toBe(0)
+    expect(p.level).toBe(TRAINED.level)
+    expect(p.inventory).toEqual(TRAINED.inventory)
+  })
+
+  it('保留零值与安全整数上界，不对正常进度设新上限', () => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, exp: 0, wuzhu: Number.MAX_SAFE_INTEGER })
+    expect(p.exp).toBe(0)
+    expect(p.wuzhu).toBe(Number.MAX_SAFE_INTEGER)
+    expect(p.level).toBe(TRAINED.level)
+  })
+
+  it('SQLite INTEGER 列读回的损坏数值也在恢复边界修复，保留其余角色进度', () => {
+    const store = new Store(':memory:')
+    try {
+      store.save('bad-progress', { ...TRAINED, level: -2, exp: Infinity, wuzhu: -9 })
+      const saved = store.load('bad-progress')!
+      expect(saved.exp).toBe(Infinity)
+      const p = fresh()
+      restoreProfile(p, saved)
+      expect([p.level, p.exp, p.wuzhu]).toEqual([1, 0, 0])
+      expect(p.inventory).toEqual(TRAINED.inventory)
+      expect(p.visited).toEqual(TRAINED.visited)
+    } finally {
+      store.close()
+    }
   })
 })
 

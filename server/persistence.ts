@@ -53,6 +53,9 @@ function parseInventory(raw: string): InventorySlot[] {
     // 不可堆叠的东西一格只能一个。存档里写 count: 99 时夹回 1 而不是整条丢掉：
     // 丢掉等于把玩家的装备弄没，夹回至少还他一件
     const count = ITEMS[o.itemId as ItemId].stackable ? (o.count as number) : 1
+    // 超出安全整数范围的堆叠减一后可能仍是原数，药品会用不完。
+    // 装备已夹回一件，继续保留；只拒绝无法精确计数的堆叠。
+    if (!Number.isSafeInteger(count)) continue
     out.push({ itemId: o.itemId as ItemId, count })
   }
   return out
