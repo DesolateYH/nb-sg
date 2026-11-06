@@ -101,6 +101,29 @@ describe('背包存档校验', () => {
     store.rawSetInventoryForTest('p', '[{"itemId":"tiejian","count":99}]')
     expect(store.load('p')!.inventory).toEqual([{ itemId: 'tiejian', count: 1 }])
   })
+
+  it.each([Number.MAX_SAFE_INTEGER + 1, 1e100])('不恢复超出安全整数范围的堆叠数量 %s', (count) => {
+    store = new Store(':memory:')
+    store.save('p', PROFILE)
+    store.rawSetInventoryForTest('p', JSON.stringify([
+      { itemId: 'jinchuangyao', count },
+      { itemId: 'dongwupi', count: 7 },
+    ]))
+    expect(store.load('p')!.inventory).toEqual([{ itemId: 'dongwupi', count: 7 }])
+  })
+
+  it('不因数量校验丢掉安全整数堆叠或可夹回一件的装备', () => {
+    store = new Store(':memory:')
+    store.save('p', PROFILE)
+    store.rawSetInventoryForTest('p', JSON.stringify([
+      { itemId: 'dongwupi', count: Number.MAX_SAFE_INTEGER },
+      { itemId: 'tiejian', count: 1e100 },
+    ]))
+    expect(store.load('p')!.inventory).toEqual([
+      { itemId: 'dongwupi', count: Number.MAX_SAFE_INTEGER },
+      { itemId: 'tiejian', count: 1 },
+    ])
+  })
 })
 
 describe('装备栏存档', () => {
