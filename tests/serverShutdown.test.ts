@@ -143,6 +143,43 @@ describe('幂等停机', () => {
     expect(res.unsaved).toBe(1)
   })
 
+  it('重试等待不越过剩余保存期限', async () => {
+    handle = await startServer(0, ':memory:', {
+      repo: new BrokenRepo(),
+      saveDeadlineMs: 40,
+    })
+    await joinAndWait(handle.port, '赵子龙')
+
+    const started = Date.now()
+    const result = await handle.close()
+    handle = null
+
+    expect(result).toEqual({ ok: false, unsaved: 1 })
+    // 快速失败没有无法中断的同步阻塞，40ms 期限不应额外睡满 500ms。
+    expect(Date.now() - started).toBeLessThan(300)
+  })
+
+  it('等待保存重试期间已经停止接收新连接', async () => {
+    handle = await startServer(0, ':memory:', {
+      repo: new BrokenRepo(),
+      saveDeadlineMs: 100,
+    })
+    await joinAndWait(handle.port, '赵子龙')
+
+    const closing = handle.close()
+    const late = new WebSocket(`ws://127.0.0.1:${handle.port}`)
+    sockets.push(late)
+    const outcome = await new Promise<'open' | 'refused'>((resolve) => {
+      late.once('open', () => resolve('open'))
+      late.once('error', () => resolve('refused'))
+    })
+    const result = await closing
+    handle = null
+
+    expect(result).toEqual({ ok: false, unsaved: 1 })
+    expect(outcome).toBe('refused')
+  })
+
   it('库被占住时整个停机仍压在截止时间附近 —— 超了就会被 SIGKILL，一条都存不上', async () => {
     // 每条 save 同步卡 300ms 才失败。四个人在线：
     // 没有「停机只收档」与 flush 预算这两条时，removePlayer 会先逐个写一遍

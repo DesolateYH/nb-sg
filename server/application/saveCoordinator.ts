@@ -78,6 +78,8 @@ export class SaveCoordinator {
   private readonly offline = new Map<string, SavedProfile>()
   /** 停机中：`retire` 只收档不写库，见 beginShutdown */
   private shuttingDown = false
+  /** 两类记录轮流获得下一次写入机会，预算用完后下一轮接着轮转 */
+  private preferOffline = false
 
   constructor(args: SaveCoordinatorArgs) {
     this.online = args.online
@@ -183,7 +185,29 @@ export class SaveCoordinator {
     const budget = opts.budgetMs
     const spent = (): boolean => budget !== undefined && Date.now() - started >= budget
 
-    for (const playerId of [...this.dirty]) {
+    const online = [...this.dirty]
+    const offline = [...this.offline]
+    let onlineAt = 0
+    let offlineAt = 0
+    while (onlineAt < online.length || offlineAt < offline.length) {
+      if (offlineAt < offline.length && (this.preferOffline || onlineAt === online.length)) {
+        if (spent()) break
+        const [token, profile] = offline[offlineAt++]
+        const err = this.write(token, profile)
+        this.preferOffline = false
+        if (err === null) {
+          this.offline.delete(token)
+          saved += 1
+        } else {
+          // 同步写入结束后才把失败项移到队尾，避免它每轮耗完预算、挡住后面的存档。
+          this.offline.delete(token)
+          this.offline.set(token, profile)
+          if (firstErr === null) firstErr = err
+        }
+        continue
+      }
+
+      const playerId = online[onlineAt++]
       const rec = this.online(playerId)
       if (!rec) {
         // 人已经不在房间里了，这条在线记录没有内容可写。留着的话待保存数
@@ -194,19 +218,15 @@ export class SaveCoordinator {
       }
       if (spent()) break
       const err = this.write(rec.token, rec.profile)
+      this.preferOffline = true
       if (err === null) {
         this.dirty.delete(playerId)
         saved += 1
-      } else if (firstErr === null) firstErr = err
-    }
-
-    for (const [token, profile] of [...this.offline]) {
-      if (spent()) break
-      const err = this.write(token, profile)
-      if (err === null) {
-        this.offline.delete(token)
-        saved += 1
-      } else if (firstErr === null) firstErr = err
+      } else {
+        this.dirty.delete(playerId)
+        this.dirty.add(playerId)
+        if (firstErr === null) firstErr = err
+      }
     }
 
     if (firstErr !== null) this.report(firstErr)

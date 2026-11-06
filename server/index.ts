@@ -219,7 +219,7 @@ export async function startServer(
    * 幂等停机流程。SIGTERM、SIGINT 与主动 `close()` 全走这一条，
    * 五步的顺序每一步都有它防的事故：
    *
-   * 1. 停止接受新操作。摘掉 connection 监听（不再有人能入场），并把已连上的
+   * 1. 停止监听新连接，摘掉 connection 监听（不再有人能入场），并把已连上的
    *    连接**暂停收包** —— 少了后者，第 3 步取下存档到第 4 步真正写进库之间
    *    的那些 await 里还会有人买东西、接悬赏，写进去的是一份已经过期的快照。
    * 2. 停 tick。
@@ -232,7 +232,9 @@ export async function startServer(
    */
   const runShutdown = async (): Promise<ShutdownResult> => {
     wss.off('connection', onConnection)
-    // 这个窗口里新握上来的连接不会被 attachConnection 接管，等第 5 步一起 terminate
+    // 先停止监听，不能在等待保存重试的窗口里继续完成新连接的握手。
+    // 关闭回调要等现有连接结束，因此保留 Promise，到最后掐断连接之后再等它。
+    const httpClosed = new Promise<void>((done) => httpServer.close(() => done()))
     for (const client of wss.clients) client.pause()
 
     clearInterval(timer)
@@ -254,7 +256,7 @@ export async function startServer(
     // 不给预算的话单独一轮就能把整个期限花光甚至超出去（20 条 × busy 超时）
     let res = room.saves.flush({ budgetMs: deadline - Date.now() })
     while (!res.ok && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, SAVE_RETRY_MS))
+      await new Promise((r) => setTimeout(r, Math.min(SAVE_RETRY_MS, deadline - Date.now())))
       res = room.saves.flush({ budgetMs: deadline - Date.now() })
     }
     if (!res.ok) {
@@ -264,13 +266,9 @@ export async function startServer(
     room.saves.detach()
     for (const client of wss.clients) client.terminate()
     wss.close()
-    // **必须先掐断空闲的 keep-alive 连接。** `httpServer.close()` 只是停止
-    // 接受新连接，已建立的连接要等对端关或者超时——而 scripts/smoke.mjs 里
-    // 那两次 fetch 留下的 keep-alive socket 一直空闲着，于是 close() 的回调
-    // 永远不来，脚本挂到被 timeout 杀掉（退出码 124）。生产上收到 SIGTERM
-    // 时同理：不掐断就得干等一个 keep-alive 周期才退得出去。
+    // 现有 HTTP 请求也不能无限拖住 close 的回调；监听已停止，不会再接入新连接。
     httpServer.closeAllConnections()
-    await new Promise<void>((done) => httpServer.close(() => done()))
+    await httpClosed
     store?.close()
     return { ok: res.ok, unsaved: res.pending }
   }
