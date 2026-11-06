@@ -8,6 +8,7 @@ import { BOARD, MERCHANT } from '../shared/npc'
 import { bountyOf } from '../shared/bounty'
 import { emptyStats, parseStats, rankPlayers } from '../shared/stats'
 import { Store } from '../server/persistence'
+import { buildSelf, buildWorld } from '../server/loop'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -103,6 +104,51 @@ describe('rankPlayers', () => {
     const list = [mk('甲', 1, 0), mk('乙', 9, 0)]
     rankPlayers(list)
     expect(list[0].nickname).toBe('甲')
+  })
+
+  it('按组队页拼接真实快照：同昵称同分仍保留角色 id、职业、稳定顺序和本人身份', () => {
+    const room = new Room()
+    const me = newPlayer('p1', '同名', 'jianshi', room.map)
+    const a = newPlayer('p2', '同名', 'youxia', room.map)
+    const leader = newPlayer('p3', '先行者', 'haojie', room.map)
+    const b = newPlayer('p4', '同名', 'yinyangshi', room.map)
+    for (const p of [me, a, leader, b]) {
+      p.level = 10
+      p.stats.kills = 30
+      room.addPlayer(p, ctx(p.id))
+    }
+    leader.level = 11
+    leader.stats.kills = 0
+    const world = buildWorld(room)
+    const self = buildSelf(room, me.id)
+    const others = world.players.filter((p) => p.id !== me.id).map((p) => ({
+      id: p.id, nickname: p.nickname, cls: p.cls, level: p.level, kills: p.kills,
+    }))
+    // Menu.renderParty 把 others 放前、自己放最后；同分时应保留这个顺序。
+    const rows = [
+      ...others,
+      { id: me.id, nickname: me.nickname, cls: me.cls, level: me.level, kills: self.stats.kills },
+    ]
+    const beforeWorld = structuredClone(world)
+    const beforeRows = structuredClone(rows)
+    for (const p of world.players) Object.freeze(p)
+    Object.freeze(world.players)
+    for (const row of rows) Object.freeze(row)
+    Object.freeze(rows)
+
+    const ranked = rankPlayers(rows)
+    expect(ranked.map((p) => ({ id: p.id, cls: p.cls }))).toEqual([
+      { id: leader.id, cls: 'haojie' },
+      { id: a.id, cls: 'youxia' },
+      { id: b.id, cls: 'yinyangshi' },
+      { id: me.id, cls: 'jianshi' },
+    ])
+    expect(ranked.filter((p) => p.id === me.id)).toHaveLength(1)
+    expect(ranked.find((p) => p.id === me.id)).toBe(rows[rows.length - 1])
+    for (const row of ranked) expect(row).toBe(rows.find((p) => p.id === row.id))
+    expect(ranked).not.toBe(rows)
+    expect(rows).toEqual(beforeRows)
+    expect(world).toEqual(beforeWorld)
   })
 
   it('空名单不炸', () => {

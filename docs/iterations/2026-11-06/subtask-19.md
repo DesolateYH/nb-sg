@@ -172,8 +172,94 @@ RUN  v4.1.11 /Users/ws.qiu/orca/workspaces/nb-sg/iterate-19-20261106
 
 ## 第 3 轮
 
-待第 2 轮负责人复验、提交后启动。
+### 审计依据与候选取舍
+
+- 本轮在第 2 轮提交 `3cd7803` 之后串行启动，重新读取 `CLAUDE.md`、本日期 `plan.md` 和本日志；工作树起初干净，没有再派子任务。
+- 成就的实际入口：`GameScene.ts:1518–1534` 用当前等级、本人战绩与已踏勘驿站调用 `achievedIds`，首次仅记已知集合，后续为新 id 提示；`Menu.ts:736–747` 用相同三项输入派生计数、各条进度和是否达成，并用 `Math.min(got, need)` 限制展示。`shared/achievement.ts:52–98` 的门槛与聚合规则一致，`noDeath` 死亡后归零是明确设计，不作永久解锁修改。
+- 真实记账依据：`combatResolve.ts:178–203` 的 `killMob` 给击杀者累计总击杀，精英同时加精英数；`:241–257` 的受伤死亡路径加阵亡数；`net.ts:513–542` 只有在实际成功交差后才加悬赏数。`loop.ts:288–301` 和 `:362–385` 将等级、击杀、战绩和已踏勘记录放入世界 / 本人快照。
+- 榜单实际入口：`GameScene.ts:1320–1324` 从远端角色拼 `id / nickname / cls / level / kills`；`Menu.ts:426–449` 把 others 放前、本人放后交给 `rankPlayers`，返回的 `id` 用于本人识别、邀请和切磋目标，`cls` 用于职业名称。`shared/stats.ts:66–67` 复制数组后按等级、击杀排序，保留原行对象和稳定同分顺序，未发现字段丢失或原数组被改的问题。
+- 放弃“改变同分排序”“把 noDeath 永久保存”“补非法存档 / 大数防御”等候选：前两者改变既有玩法或展示约定，后者缺少本轮真实场景依据；不把榜单覆盖范围视为本轮缺陷。现有成就用例主要直接拼输入，战绩用例只验单次记账，榜单也尚未覆盖同名、同分、本人混排，因此本轮选择 **审计/测试强化，未修复产品代码**。
+
+### 本轮实际改动
+
+- `tests/achievement.test.ts` 新增 5 个场景：正常累计进度停在 49 杀 / 0 精英、99 杀 / 1 精英、199 杀 / 9 精英后，由实际生成的普通怪或精英执行最后一次 `killMob`，经 `buildWorld` / `buildSelf` 读取数据，分别验证新解锁 `kill50 + elite1`、`noDeath`、`kill200 + elite10`，以及战绩和成就计数同步。
+- 第 5 次悬赏场景把已有成功交差数设为 4，本次接取、每只目标击杀和交差均走实际服务端函数；打够时仍是 4、`bounty5` 尚未解锁，成功交差后变 5 并新增该成就，重复交差不再记账。没有直接改本次悬赏进度或手工加第 5 笔。
+- 阵亡场景使用正常满成就累计记录，把玩家置于真实怪物攻击范围内、当前血量设为 1，由 `resolveMobAttack` 触发死亡；本人快照中阵亡数增加 1，只有 `noDeath` 消失且进度归零，等级、击杀、精英、悬赏、探索的其他 10 项成就仍在，计数同步减 1。这里保留既有死亡取舍，没有修改成就领域规则。
+- `tests/stats.test.ts` 新增 1 个 4 人场景：真实房间生成快照，其中 3 个角色同昵称、同等级、同击杀但职业与 id 不同；按组队页的方式先放远端、最后放本人，再混入更高等级的榜首，验证排序后全部 id 和职业仍对应原对象，同分顺序仍是两名远端后本人，本人只出现一次。冻结输入数组和行对象，并与排序前的深拷贝对照，验证榜单输入和世界快照未变。
+- 只新增本文件局部 helper，最多 2 个参数，无需 args interface；未修改 `shared/achievement.ts`、`shared/stats.ts`、共享基建、协议、存储或其他产品代码。仍由领域函数决定规则、服务端执行记账，测试读取现有快照适配结果，没有迁移签名或新增依赖。
+
+### 首次即绿验证
+
+- 新增测试后首次运行 `npx vitest run --maxWorkers=1 tests/achievement.test.ts tests/stats.test.ts`：exit **0**，**2 文件 / 33 用例通过**，18:29:15 开始，1.07 秒（tests 22 ms）。其中成就原有 13 个 + 新增 5 个 = 18 个；战绩原有 14 个 + 新增 1 个 = 15 个。
+- 没有红阶段、没有产品修复，也没有人为改坏实现制造失败。新增测试首次即绿，产品缺陷修复数为 **0**。
+- `git diff --check`：exit **0**。类型检查、最终四个定向文件的联合复验与提交留给父会话；没有运行全量、构建或浏览器。
+
+首次定向验证原始摘要：
+
+```text
+RUN  v4.1.11 /Users/ws.qiu/orca/workspaces/nb-sg/iterate-19-20261106
+
+ Test Files  2 passed (2)
+      Tests  33 passed (33)
+   Start at  18:29:15
+   Duration  1.07s (transform 287ms, setup 0ms, import 506ms, tests 22ms, environment 0ms)
+```
+
+### 自审与验证边界
+
+- 本轮补齐真实结算到快照、再到共享成就 / 排行榜函数的联合场景。既有累计进度和当前血量为正常测试初态；只有门槛前的最后一笔、当前悬赏过程和本次阵亡使用实际结算，不声称从建号起完整游玩。
+- 排行榜测试复现调用方的数据拼接，未执行 `Menu.renderParty` 的 HTML、按钮点击或 Phaser；成就未验证 `GameScene.checkAchievements` 的提示音、首帧静默与 DOM 进度条。上述调用只做只读审计，不能据此声称浏览器或端到端验证通过。
+- 每例使用独立房间和实际生成的怪物，无全局随机 mock、持久化数据库或网络连接；冻结仅作用于新建快照 / 测试行，不冻结房间里的玩家实体。
+- 自审未发现分层、参数、角色身份隔离或输入变更问题。没有提交、切分支、访问远端、部署、修改其他轮次或既有未跟踪文件；最终验证节保留给父会话。
+
+### 负责人审查与复验
+
+- 子任务：`/root/round3_achievements_stats`；在第 2 轮提交后串行启动并完成本轮，没有第四个子任务。
+- 规格审查：本轮为审计与测试强化，五个成就场景和一个榜单场景围绕正常累计记录与真实结算，没有修改门槛、永久解锁取舍、同分排序或榜单覆盖范围。
+- 代码审查：领域与统计产品代码未变；测试初态与实际结算边界明确，所有房间相互独立，无额外随机 mock、网络或文件数据库。新增 helper 均不超过 3 个参数；排序测试保留并核对原行对象的 id、职业及本人身份。
+- 负责人以最终四文件联合命令独立复验本轮及前两轮：exit **0**，**4 文件 / 104 用例通过**（包含本轮成就 18 例、战绩 15 例），18:31:14 开始。`npm run typecheck` 和 `git diff --check` 均为 exit **0**，详见下节。
+- 复验通过后负责人提交第 3 轮与最终记录，本次提交 SHA 在最终调度回报中给出。
 
 ## 最终验证
 
-待三轮结束后记录。
+### 三个子任务的执行与提交
+
+| 轮次 | 原生子任务 | 实际结果 | 新增用例 | 负责人本地提交 |
+|---|---|---|---:|---|
+| 1 | `/root/round1_guide_reconnect` | 完成；修复同凭据重连覆盖内存引导状态，真实 4 红后转绿 | 5 | `7a68d99` |
+| 2 | `/root/round2_target_spots` | 完成；8 张悬赏全流程审计/测试强化，未修复产品代码，首次即绿 | 8 | `3cd7803` |
+| 3 | `/root/round3_achievements_stats` | 完成；真实结算到成就与榜单身份审计/测试强化，未修复产品代码，首次即绿 | 6 | 包含本节的第 3 轮提交，SHA 见最终调度回报 |
+
+三个子任务按 1 → 2 → 3 串行启动，后轮均在前轮负责人复验并提交后才启动；没有派出第四个任务或额外 reviewer。负责人逐轮完成规格审查和代码审查，各子任务均未提交，三个本地提交均由负责人执行。
+
+### 负责人最终命令与真实输出
+
+`npx vitest run --maxWorkers=1 tests/guide.test.ts tests/targetSpots.test.ts tests/achievement.test.ts tests/stats.test.ts`：exit **0**，**4 文件 / 104 用例通过**，其中 guide **38**、targetSpots **33**、achievement **18**、stats **15**，合计新增 **19** 例。
+
+```text
+RUN  v4.1.11 /Users/ws.qiu/orca/workspaces/nb-sg/iterate-19-20261106
+
+ Test Files  4 passed (4)
+      Tests  104 passed (104)
+   Start at  18:31:14
+   Duration  3.04s (transform 560ms, setup 0ms, import 1.10s, tests 55ms, environment 1ms)
+```
+
+`npm run typecheck`：exit **0**，无类型诊断。
+
+```text
+> nb-sg@1.0.0 typecheck
+> tsc --noEmit
+```
+
+`git diff --check`：exit **0**，无输出；提交前补齐本记录后再次检查。
+
+### 变更文件与交付边界
+
+- 产品代码：`client/ui/guide.ts`。
+- 所属测试：`tests/guide.test.ts`、`tests/targetSpots.test.ts`、`tests/achievement.test.ts`、`tests/stats.test.ts`。
+- 执行日志：`docs/iterations/2026-11-06/subtask-19.md`。
+- `shared/domain/guide.ts`、`shared/domain/targetSpots.ts`、`shared/achievement.ts`、`shared/stats.ts`、`client/ui/targetSpots.ts` 均经审计，没有为凑轮次改正确产品代码。没有修改其他任务、共享类型或基建、已有未跟踪文件、官方数值、地形、数据库 schema 或依赖清单。
+- 只在本工作区和原分支本地提交，没有访问远端、生产或部署。没有运行全量测试，按任务要求留给协调会话集中执行；没有运行构建或浏览器验证。
+- 剩余边界：同凭据重连使用当前内存引导状态，不采纳其他标签页刚改的引导偏好；写失败后刷新页面仍可能丢失尚未落盘的状态。`GameScene` 中凭据直接写 localStorage 的异常边界属于任务 20 已登记范围，本任务未改。
+- 测试覆盖服务端处理、本人/世界快照和客户端纯数据规则的联合结果，未验证 DOM、Phaser 绘制、按钮、提示音或 WS 端到端；不能将本次定向测试结果等同全局或浏览器验收。
