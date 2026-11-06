@@ -562,6 +562,8 @@ export class GameScene extends Phaser.Scene {
       this.mouse.detach(this)
       this.touch.detach(this)
       this.conn.close()
+      this.menu.destroy()
+      this.chat.destroy()
       // DOM 覆盖层不跟着场景销毁，得自己摘 —— 不摘的话重进游戏会摆出第二条
       this.quest.destroy()
       this.connMask.destroy()

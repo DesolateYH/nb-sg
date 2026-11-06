@@ -110,4 +110,36 @@ describe('ChatBox 输入与发送', () => {
     expect(input.focused).toBe(true)
     expect(keys.uiActive).toBe(true)
   })
+
+  it('销毁旧实例后同一输入框的消息只交给新实例', () => {
+    ;(chat as ChatBox & { destroy?: () => void }).destroy?.()
+    const currentSent: string[] = []
+    const current = new ChatBox((text) => currentSent.push(text), new Keys())
+    current.open()
+    input.value = '重进后发送'
+
+    input.dispatchEvent(keydown({ key: 'Enter' }))
+
+    expect(sent).toEqual([])
+    expect(currentSent).toEqual(['重进后发送'])
+  })
+
+  it('销毁会取消输入并解除屏蔽，重复销毁不影响新输入框实例', () => {
+    input.value = '未发送内容'
+    ;(chat as ChatBox & { destroy?: () => void }).destroy?.()
+    expect(chat.isOpen).toBe(false)
+    expect(input.value).toBe('')
+    expect(input.focused).toBe(false)
+    expect(keys.uiActive).toBe(false)
+
+    const currentKeys = new Keys()
+    const current = new ChatBox(() => {}, currentKeys)
+    current.open()
+    input.value = '新输入'
+    ;(chat as ChatBox & { destroy?: () => void }).destroy?.()
+    expect(current.isOpen).toBe(true)
+    expect(input.value).toBe('新输入')
+    expect(currentKeys.uiActive).toBe(true)
+  })
+
 })
