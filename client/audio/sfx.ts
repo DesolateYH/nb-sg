@@ -175,7 +175,13 @@ export class Sfx {
   /** 在用户手势里调。第一次调时才真正建 AudioContext */
   resume(): void {
     const ctx = this.ensure()
-    if (ctx && ctx.state === 'suspended') void ctx.resume()
+    if (ctx && ctx.state === 'suspended') {
+      try {
+        void ctx.resume().catch(() => {})
+      } catch {
+        // 音频被浏览器拒绝不能阻止入场；保留 context，下一次手势仍可重试。
+      }
+    }
   }
 
   setVolume(v: number): void {
@@ -194,22 +200,34 @@ export class Sfx {
 
   private ensure(): AudioContext | null {
     if (this.ctx) return this.ctx
-    const Ctor = window.AudioContext
-      ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctor) return null
-    const ctx = new Ctor()
-    const master = ctx.createGain()
-    master.gain.value = this.volume
-    master.connect(ctx.destination)
-    this.ctx = ctx
-    this.master = master
-    // 一秒白噪声，全部打击音共用一份。每次现生成的话每一声都要
-    // 填四万多个采样，密集战斗里这一项就够掉帧
-    const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
-    const data = buf.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-    this.noiseBuf = buf
-    return ctx
+    if (typeof window === 'undefined') return null
+    let ctx: AudioContext | null = null
+    try {
+      const Ctor = window.AudioContext
+        ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (!Ctor) return null
+      ctx = new Ctor()
+      const master = ctx.createGain()
+      master.gain.value = this.volume
+      master.connect(ctx.destination)
+      // 一秒白噪声，全部打击音共用一份。每次现生成的话每一声都要
+      // 填四万多个采样，密集战斗里这一项就够掉帧
+      const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+      const data = buf.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+      // 全部成功后才缓存，初始化失败不留下无法重试的半成品。
+      this.ctx = ctx
+      this.master = master
+      this.noiseBuf = buf
+      return ctx
+    } catch {
+      try {
+        void ctx?.close().catch(() => {})
+      } catch {
+        // 清理失败同样不能打断游戏。
+      }
+      return null
+    }
   }
 
   play(id: SfxId): void {
