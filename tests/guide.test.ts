@@ -237,7 +237,7 @@ describe('Guide', () => {
     g.bind('tok-old')
     g.seed({ level: 8, kills: 40, bounties: 3 })
     g.restart()
-    // seed 每次 bind 之后只生效一次，所以后面的快照不会把它又收起来
+    // seed 装上角色后只生效一次，所以后面的快照不会把它又收起来
     g.seed({ level: 8, kills: 40, bounties: 3 })
     expect(g.step).toBe('move')
   })
@@ -251,12 +251,66 @@ describe('Guide', () => {
     expect(g.step).toBe('bag')
   })
 
-  it('重连（再 bind 一次）读回同一份记录', () => {
+  it('同凭据重连保留已记录的进度', () => {
     const g = new Guide()
     g.bind('tok-x')
     g.record('move')
     g.bind('tok-x')
     expect(g.step).toBe('attack')
+  })
+
+  it.each(['读取失败', '写入失败'] as const)('同凭据重连在存储%s时保留当前会话进度', (failure) => {
+    const g = new Guide()
+    g.bind('tok-new')
+    g.seed({ level: 1, kills: 0, bounties: 0 })
+    if (failure === '读取失败') {
+      localStorage.getItem = () => { throw new Error('storage unavailable') }
+    } else {
+      localStorage.setItem = () => { throw new Error('storage quota exceeded') }
+    }
+    g.record('move')
+    g.record('attack')
+
+    g.bind('tok-new')
+    // 重连第一帧的战绩已经增长，不该重新把本会话的新角色判成老角色。
+    g.seed({ level: 2, kills: 1, bounties: 0 })
+    expect(g.step).toBe('bag')
+    expect(g.skipped).toBe(false)
+  })
+
+  it.each(['读取失败', '写入失败'] as const)('同凭据重连在存储%s时保留老角色的手动重看', (failure) => {
+    const g = new Guide()
+    g.bind('tok-old')
+    g.seed({ level: 8, kills: 40, bounties: 3 })
+    if (failure === '读取失败') {
+      localStorage.getItem = () => { throw new Error('storage unavailable') }
+    } else {
+      localStorage.setItem = () => { throw new Error('storage quota exceeded') }
+    }
+    g.restart()
+    g.record('move')
+
+    g.bind('tok-old')
+    g.seed({ level: 8, kills: 40, bounties: 3 })
+    expect(g.step).toBe('attack')
+    expect(g.skipped).toBe(false)
+  })
+
+  it('切换角色仍加载各自记录，并重新进行首次老角色判定', () => {
+    const g = new Guide()
+    g.bind('tok-a')
+    g.seed({ level: 1, kills: 0, bounties: 0 })
+    g.record('move')
+
+    g.bind('tok-b')
+    g.seed({ level: 8, kills: 40, bounties: 3 })
+    expect(g.skipped).toBe(true)
+
+    g.bind('tok-a')
+    g.seed({ level: 2, kills: 1, bounties: 0 })
+    expect(g.step).toBe('attack')
+    expect(g.skipped).toBe(false)
+    expect(loadGuidePrefs('tok-b').skipped).toBe(true)
   })
 
   it('还没装上角色时不落盘 —— 空凭据会把所有人的记录写到同一个键上', () => {
