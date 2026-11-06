@@ -76,6 +76,13 @@ function authoritative(from: PlayerState, inputs: Input[]): PlayerState {
   return p
 }
 
+/** 让不该被预测写入的边界数据在发生共享写入时直接报错。 */
+function freezeTree(value: unknown): void {
+  if (value === null || typeof value !== 'object') return
+  for (const child of Object.values(value)) freezeTree(child)
+  Object.freeze(value)
+}
+
 /** 这个落点要绕过中心村东南角块，所以路径必然是多段的 */
 const FAR: Command = { type: 'moveTo', x: CENTER_X + 500, y: CENTER_Y + 300 }
 
@@ -171,6 +178,85 @@ describe('Reconciler 待确认输入生命周期', () => {
     r.reconcile(toNet(serverFull), toSelf(serverFull), 419, MAP, null)
     expect(r.pendingCount).toBe(0)
     expect(r.local.attackCd).toBeCloseTo(serverFull.attackCd, 6)
+  })
+})
+
+describe('Reconciler 可变对象隔离', () => {
+  it('重放递减冷却并移除到期状态，不改写仍供界面读取的权威快照', () => {
+    const r = new Reconciler()
+    const start = mkPlayer()
+    start.attackCd = 1
+    start.skillCds[0] = 2
+    start.inventory = [{ itemId: 'jinchuangyao', count: 2 }]
+    start.equipped.weapon = 'tiejian'
+    start.bounty = { id: 'zhusun', killed: 1 }
+    start.visited.push('xigu2')
+    applyStatus(start.statuses, 'jiansu', SIM_DT * 4, 0.5)
+    r.init(clonePlayer(start))
+    const inputs = [mkInput(0, FAR), ...Array.from({ length: 8 }, (_, i) => mkInput(i + 1))]
+    for (const input of inputs) r.predict(input, MAP, null)
+    const serverAck = authoritative(start, inputs.slice(0, 1))
+    const serverFull = authoritative(start, inputs)
+    const net = toNet(serverAck)
+    const self = toSelf(serverAck)
+    const snapshotBefore = structuredClone({ net, self })
+    freezeTree(net)
+    freezeTree(self)
+
+    expect(() => r.reconcile(net, self, 0, MAP, null)).not.toThrow()
+    expect(r.local.x).toBeCloseTo(serverFull.x, 6)
+    expect(r.local.y).toBeCloseTo(serverFull.y, 6)
+    expect(r.local.skillCds[0]).toBeCloseTo(serverFull.skillCds[0], 6)
+    expect(r.local.statuses).toEqual([])
+    expect(net.statuses).toHaveLength(1)
+    expect(net.statuses[0].remain).toBeGreaterThan(0)
+    expect(() => r.predict(mkInput(9), MAP, null)).not.toThrow()
+    expect({ net, self }).toEqual(snapshotBefore)
+  })
+
+  it('和解和后续预测不会回写旧本地状态里的路径、冷却和状态实例', () => {
+    const r = new Reconciler()
+    const start = mkPlayer()
+    start.skillCds[0] = 2
+    applyStatus(start.statuses, 'jiansu', 1, 0.5)
+    r.init(clonePlayer(start))
+    const inputs = [mkInput(0, FAR), ...Array.from({ length: 12 }, (_, i) => mkInput(i + 1))]
+    for (const input of inputs) r.predict(input, MAP, null)
+    const previous = r.local
+    const previousBefore = structuredClone(previous)
+    const serverAck = authoritative(start, inputs.slice(0, 4))
+    freezeTree(previous)
+
+    expect(() => r.reconcile(toNet(serverAck), toSelf(serverAck), 3, MAP, null)).not.toThrow()
+    expect(r.local).not.toBe(previous)
+    expect(r.local.path.length).toBeGreaterThan(0)
+    expect(r.local.path).not.toBe(previous.path)
+    expect(r.local.path[0]).not.toBe(previous.path[0])
+    expect(() => r.predict(mkInput(13), MAP, null)).not.toThrow()
+    expect(r.local.skillCds[0]).toBeLessThan(previous.skillCds[0])
+    expect(r.local.statuses[0].remain).toBeLessThan(previous.statuses[0].remain)
+    expect(previous).toEqual(previousBefore)
+  })
+
+  it('预测与重放不改写随后会发往服务器的输入和命令', () => {
+    const r = new Reconciler()
+    const start = mkPlayer()
+    r.init(clonePlayer(start))
+    const inputs = [
+      mkInput(0, { ...FAR }),
+      mkInput(1, { type: 'cast', slot: 0, targetId: 'm9' }),
+      mkInput(2),
+    ]
+    const inputsBefore = structuredClone(inputs)
+    freezeTree(inputs)
+
+    for (const input of inputs) expect(() => r.predict(input, MAP, null)).not.toThrow()
+    const serverAck = authoritative(start, inputs.slice(0, 1))
+    const serverFull = authoritative(start, inputs)
+    expect(() => r.reconcile(toNet(serverAck), toSelf(serverAck), 0, MAP, null)).not.toThrow()
+    expect(r.local.targetId).toBe(serverFull.targetId)
+    expect(r.local.skillCds[0]).toBeCloseTo(serverFull.skillCds[0], 6)
+    expect(inputs).toEqual(inputsBefore)
   })
 })
 
