@@ -126,6 +126,8 @@ export class Keys {
   }
 
   attach(target: EventTarget = window): void {
+    if (this.target === target) return
+    this.detach()
     this.target = target
     // 捕获阶段：冒泡阶段太晚，默认行为已经开始了
     target.addEventListener('keydown', this.onDown as EventListener, { capture: true })
@@ -134,6 +136,7 @@ export class Keys {
   }
 
   detach(): void {
+    this.onBlur()
     const target = this.target
     if (!target) return
     target.removeEventListener('keydown', this.onDown as EventListener, { capture: true })
