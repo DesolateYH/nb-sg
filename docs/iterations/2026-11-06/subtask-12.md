@@ -1,7 +1,7 @@
 # 12 房间社交命令：三轮自我迭代
 
 - 工作区：`/Users/ws.qiu/orca/workspaces/nb-sg/iterate-12-20261106`。
-- 范围：`server/room.ts` 社交领域方法、`server/net.ts` 组队/切磋处理器、`shared/party.ts`、`shared/duel.ts`；本任务独立测试 `tests/socialIteration.test.ts`。
+- 范围：`server/room.ts` 社交领域方法、`server/net.ts` 组队/切磋处理器、`shared/party.ts`、`shared/duel.ts`；本任务独立测试 `tests/socialIteration.test.ts`、`tests/socialDuelEndIteration.test.ts`。
 - 执行：由负责人串行派出第 1、2、3 轮子任务，负责人审查、复验与本地提交；子任务不提交。
 - 依赖：负责人按要求将主项目 `node_modules` 软链到本 worktree，未安装或升级依赖。
 
@@ -82,3 +82,62 @@
 - 未改共享类型、测试基建、经济处理器或其他任务文件；子任务未提交，交由负责人复验与提交。
 
 - 负责人审查：领域清理只删除涉及指定玩家的收发请求，成功入场后调用不影响失败分支；离线复用保持原行为。独立复跑同一 3 文件命令，55 例通过（1.80s）。
+
+## 第 3 轮：切磋结束清理双方在途弹丸
+
+### 审计依据与改动
+
+- 第 2 轮独立审查：复核 `3c15b964fa8809a3d25bc430e71d991361604b37`，`clearDuelInvites` 只删除涉及指定玩家的收发请求；在接受的在线、存活、空闲和距离检查后才调用，失败接受不撤回第三人的请求；离线复用与原实现等价，未发现阻断问题。
+- `server/combatResolve.ts` 的 `spawnProjectile` 会把切磋对手 ID 记为弹丸 `targetId`；`stepProjectiles` 每次从当前 `duelFoe` 判定追踪和玩家伤害，没有场次标识。其注释明确切磋结束后不应继续按原对手追踪，但同一双方立即重新邀战时 ID 相同，上一场弹丸会再次命中当前对手。
+- 复现通过真实处理器和战斗函数完成：邀战、应战、游侠射箭、收手、重新邀战/应战、推进弹丸；并非手工构造切磋记录或模拟伤害。
+- `Room.endDuel` 增加双方对射在途弹丸清理，仅删除 `ownerId` / `targetId` 对应本场双方的两种方向。保留打怪、无关玩家/其他切磋的弹丸，原有生命恢复、生命上限约束和有害状态清理规则保持原样。
+- 新增独立测试 `tests/socialDuelEndIteration.test.ts` 3 例：上一场弹丸不进入重开的下一场；双向撤下且保留打怪/其他切磋弹丸、重复结束无副作用；断线同样清理并保留还血/有益状态行为。
+
+### 真实红/绿记录
+
+1. 红：`npx vitest run --maxWorkers=1 tests/socialDuelEndIteration.test.ts`，退出码 1。
+
+   ```text
+   Test Files  1 failed (1)
+        Tests  3 failed (3)
+   Duration  2.29s
+   ```
+
+   第 1 例真实结算后预期生命仍为 95，实际为 82；第 2 例旧弹丸仍在 Map 中；第 3 例对手离线后仍残留 2 枚对射弹丸。失败都是缺陷状态断言，不是测试初始化或编译错误。
+
+2. 绿：`npx vitest run --maxWorkers=1 tests/socialDuelEndIteration.test.ts tests/socialIteration.test.ts tests/duel.test.ts tests/party.test.ts`，退出码 0。
+
+   ```text
+   Test Files  4 passed (4)
+        Tests  58 passed (58)
+   Duration  4.72s
+   ```
+
+3. `git diff --check` 退出码 0。
+
+### 边界与风险
+
+- 只改本任务拥有的房间社交结束方法，未改战斗结算/投射物算法、共享类型、数值、地形、数据库或测试基建；没有新增/修改方法签名。
+- `stepProjectiles` 使用对象快照遍历，当前同步步进内已复制的对象仍可能完成本次遍历；本轮保证结束后房间不再保留双方对射弹丸供后续新场次使用，不越界修改该战斗模块。
+- 子任务未提交，负责人完成审查、最终复验与类型检查后本地提交本轮。
+
+
+## 负责人最终审查与交付验证
+
+- 严格串行执行 3 个原生子任务：`round1_party_integrity`（5 个新增测试）、`round2_duel_invites`（4 个新增测试）、`round3_duel_end_state`（3 个新增测试），各轮均有真实红/绿证据；没有第 4 个子任务。
+- 第 2、3 个子任务分别独立复核前轮改动，没有发现阻断问题；负责人逐轮审查并复跑，所有产品改动均在本任务文件所有权内。
+- 第 3 轮负责人审查：结束方法先保留旧配对信息，再按 ownerId/targetId 双向精确匹配撤下弹丸；保留其他切磋、打怪弹丸，重复结束返回空数组，无新增签名或共享类型改动。
+- 最终独立定向测试命令：`npx vitest run --maxWorkers=1 tests/socialIteration.test.ts tests/socialDuelEndIteration.test.ts tests/party.test.ts tests/duel.test.ts tests/server.drops.test.ts`，退出码 0。
+
+  ```text
+  Test Files  5 passed (5)
+       Tests  91 passed (91)
+  Duration  70.77s (transform 17.25s, setup 0ms, import 45.78s, tests 1.38s, environment 13ms)
+  ```
+
+- `npm run typecheck`：退出码 0，实际执行 `tsc --noEmit`，无诊断。
+- `git diff --check`：退出码 0。
+- 本任务共新增 12 个测试，全部通过；未运行全量测试，交由协调会话集中执行。
+- 变更文件：`server/room.ts`、`server/net.ts`、`tests/socialIteration.test.ts`、`tests/socialDuelEndIteration.test.ts`、本日志。
+- 本地提交：第 1 轮 `962c0aae754b32f0a9ce7a2f62e9e6e2e922e86b`；第 2 轮 `3c15b964fa8809a3d25bc430e71d991361604b37`；第 3 轮随本日志提交，准确 SHA 在完成回报中提供。
+- 遗留边界：未进行浏览器联机验证或全量测试；弹丸同步快照遍历边界如第 3 轮所述，本轮不改战斗循环。无阻断遗留项，无远端、部署、数据库或官方数值改动。
