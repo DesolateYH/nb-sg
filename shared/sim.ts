@@ -196,7 +196,8 @@ export function stepPlayer(
     } else {
       p.anim = 'dead'
     }
-    return actions
+    // 本步开始时已死亡，旧状态跳不能在复活后作用于新生命。
+    return []
   }
 
   // 蓄气中：不可移动、不可再出招，走完产生 castDone
@@ -347,7 +348,8 @@ export function stepMob(
       m.lastHitBy = null
       m.anim = 'idle'
     }
-    return actions
+    // 重生会先恢复存活，不能再把死亡期间的旧状态跳交给结算端。
+    return []
   }
 
   const slowK = moveMulOf(m.statuses)
