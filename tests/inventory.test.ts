@@ -120,6 +120,26 @@ describe('addItem', () => {
     expect(addItem(p, '屠龙刀' as any, 1)).toBe(false)
     expect(p.inventory).toEqual([])
   })
+
+  it('堆叠求和超出安全整数时整笔不加 —— MAX+1 会变成 9007199254740992 将来算钱会丢精度', () => {
+    const p = player()
+    p.inventory = [{ itemId: 'dongwupi', count: Number.MAX_SAFE_INTEGER }]
+    expect(addItem(p, 'dongwupi', 1)).toBe(false)
+    expect(p.inventory).toEqual([{ itemId: 'dongwupi', count: Number.MAX_SAFE_INTEGER }])
+  })
+
+  it('新开一格的数量超出安全整数时不推格子', () => {
+    const p = player()
+    expect(addItem(p, 'dongwupi', Number.MAX_SAFE_INTEGER + 2)).toBe(false)
+    expect(p.inventory).toEqual([])
+  })
+
+  it('五铢累加超出安全整数时整笔不加，钱袋保持不动', () => {
+    const p = player()
+    p.wuzhu = Number.MAX_SAFE_INTEGER
+    expect(addItem(p, 'wuzhu', 1)).toBe(false)
+    expect(p.wuzhu).toBe(Number.MAX_SAFE_INTEGER)
+  })
 })
 
 describe('consumeSlot', () => {
