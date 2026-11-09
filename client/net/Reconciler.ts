@@ -61,6 +61,9 @@ export class Reconciler {
   private marks: PathMark[] = []
 
   init(p: PlayerState): void {
+    // 先克隆再动：直接在 p 上改 statuses 等于改写调用方的对象，
+    // 而调用方在 init 之后还会继续用它（后续 r.local 与它成了同一份）。
+    p = clonePlayer(p)
     // 首个快照/存档也可能来自比客户端新的服务端：未知 id 在入口就滤掉，
     // 否则下一帧 predict -> stepPlayer -> tickStatuses 会读 undefined 抛错。
     p.statuses = knownStatuses(p.statuses)
