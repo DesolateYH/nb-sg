@@ -40,7 +40,8 @@ const INPUT_QUEUE_MAX = 180
 export function grabDrop(
   room: Room, p: PlayerState, d: DropState,
 ): 'ok' | 'full' | 'far' {
-  if (Math.hypot(d.x - p.x, d.y - p.y) > PICKUP_RANGE) return 'far'
+  // NaN 坐标的 hypot 是 NaN，NaN > 半径是 false 会放行；改成 !(/<=) 让非有限判远。
+  if (!(Math.hypot(d.x - p.x, d.y - p.y) <= PICKUP_RANGE)) return 'far'
   // 「本职业秘籍直接习得」这条路第 2 轮删掉了：招式改成按等级解锁，
   // 秘籍不再解锁任何东西，降级成普通材料照常进背包（第 4 轮的商店会收它们）。
   // learn 事件也随之删除 —— 学到新招现在由客户端从 levelup 事件自己算出来
@@ -191,7 +192,7 @@ export function handleGather(room: Room, playerId: string, id: string): void {
   if (!p || p.dead) return
   const n = gatherNodeOf(id)
   if (!n) return
-  if (Math.hypot(p.x - n.x, p.y - n.y) > GATHER_RANGE) {
+  if (!(Math.hypot(p.x - n.x, p.y - n.y) <= GATHER_RANGE)) {
     room.events.push({ type: 'notice', playerId: p.id, text: '离得太远了' })
     return
   }
@@ -614,7 +615,7 @@ export function handleDuelRequest(room: Room, fromId: string, targetId: string):
     room.events.push({ type: 'notice', playerId: fromId, text: '有人正在切磋中' })
     return
   }
-  if (Math.hypot(from.x - target.x, from.y - target.y) > DUEL_RANGE) {
+  if (!(Math.hypot(from.x - target.x, from.y - target.y) <= DUEL_RANGE)) {
     room.events.push({
       type: 'notice', playerId: fromId, text: `离 ${target.nickname} 太远了`,
     })
@@ -639,7 +640,7 @@ export function handleDuelAccept(room: Room, playerId: string): void {
   if (!me || !foe || me.dead || foe.dead) return
   if (room.duelOf(playerId) || room.duelOf(fromId)) return
   // 从发起到应战之间人可能走远了，这里再判一次
-  if (Math.hypot(me.x - foe.x, me.y - foe.y) > DUEL_RANGE) {
+  if (!(Math.hypot(me.x - foe.x, me.y - foe.y) <= DUEL_RANGE)) {
     room.events.push({ type: 'notice', playerId, text: '离得太远了' })
     return
   }

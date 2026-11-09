@@ -4,12 +4,13 @@ import { newMob, rollDrops } from '../server/spawner'
 import { killMob } from '../server/combatResolve'
 import { runTick } from '../server/loop'
 import { addItem, countOf } from '../server/inventory'
-import { handlePickup } from '../server/net'
+import { handleGather, handlePickup } from '../server/net'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import {
   INVENTORY_SLOTS, DROP_TTL_S, PICKUP_RANGE, PLAYER_RESPAWN_S,
 } from '../shared/constants'
 import { blocked } from '../shared/map'
+import { GATHER_NODES } from '../shared/gather'
 import type { ServerMsg } from '../shared/protocol'
 import type { ClassId, ItemId, PlayerState } from '../shared/types'
 
@@ -390,5 +391,31 @@ describe('回归：tick 之间产生的事件必须能广播出去', () => {
 
     expect(broadcast).toContain('notice')
     expect(room.events).toHaveLength(0)
+  })
+})
+
+describe('非有限坐标不穿过距离守卫', () => {
+  it('玩家坐标 NaN 时采集被拒，不进冷却也不进包', () => {
+    const { room, p } = setup('jianshi')
+    const node = GATHER_NODES[0]
+    const before = countOf(p, node.item)
+    p.x = NaN
+    handleGather(room, p.id, node.id)
+    expect(countOf(p, node.item)).toBe(before)
+    expect(room.gatherCd.has(node.id)).toBe(false)
+    expect(room.events.some((e) => e.type === 'notice' && e.text.includes('太远'))).toBe(true)
+  })
+
+  it('玩家坐标 NaN 时手动拾取判远，掉落留在原地', () => {
+    const { room, p } = setup('jianshi')
+    const id = room.nextDropId()
+    room.drops.set(id, {
+      id, itemId: 'dongwupi', count: 1,
+      x: room.map.spawnX, y: room.map.spawnY, ttl: DROP_TTL_S, ownerId: null,
+    })
+    p.x = NaN
+    handlePickup(room, p.id, id)
+    expect(room.drops.has(id)).toBe(true)
+    expect(countOf(p, 'dongwupi')).toBe(0)
   })
 })

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { ClassId } from '../shared/types'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
+import { handleDuelRequest } from '../server/net'
 import { newMob } from '../server/spawner'
 import { resolvePlayerAction, resolveMobAttack } from '../server/combatResolve'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
@@ -134,5 +135,23 @@ describe('怪攻击玩家', () => {
     p.hp = 0
     resolveMobAttack(room, m)
     expect(room.events.filter((e) => e.type === 'damage')).toHaveLength(0)
+  })
+})
+
+describe('非有限坐标不穿过切磋距离守卫', () => {
+  it('邀战一方坐标 NaN 时邀战被拒', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'jianshi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    a.x = 1200
+    a.y = 1200
+    b.x = 1240
+    b.y = 1200
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    a.x = NaN
+    handleDuelRequest(room, 'a', 'b')
+    expect(room.duelInvites.has('b')).toBe(false)
+    expect(room.events.some((e) => e.type === 'notice' && e.text.includes('太远'))).toBe(true)
   })
 })
