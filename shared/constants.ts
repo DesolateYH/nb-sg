@@ -326,7 +326,10 @@ export const JOIN_ATTEMPT_PER_SEC = 0.2
  */
 export const CONNECTION_SWEEP_MS = 1_000
 
-/** 升到下一级需要的经验 */
+/** 升到下一级需要的经验。非正、非有限与小数等级一律按 1 级算 —— 否则
+ * expToNext(0)=0 会在 grantExp 的 `p.exp >= expToNext(p.level)` 里直接送
+ * 一次免费升级，负阈值更能一次连送好几级。与 attrsOf 同口径：先 floor 再夹下限。 */
 export function expToNext(level: number): number {
-  return 100 * level
+  const lv = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1
+  return 100 * lv
 }

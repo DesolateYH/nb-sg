@@ -4,6 +4,7 @@ import {
   CELL, MAP_W, MAP_H, GRID_W, GRID_H, CENTER_X, CENTER_Y,
   RING_INNER, RING_MID, PLAYER_R, MOB_R,
   PATROL_RADIUS, PATROL_OMEGA, MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC,
+  expToNext,
 } from '../shared/constants'
 
 describe('constants', () => {
@@ -57,5 +58,17 @@ describe('俯视角网格常量', () => {
   it('命令闸比输入流闸严得多：输入每子步一条，命令是稀疏的', () => {
     expect(MAX_CMDS_PER_SEC).toBe(20)
     expect(MAX_INPUTS_PER_SEC).toBeGreaterThan(MAX_CMDS_PER_SEC)
+  })
+
+  it('非正、非有限与小数等级按 1 级算阈值 —— 否则 0 级送免费升级，负数送好几级', () => {
+    expect(expToNext(1)).toBe(100)
+    expect(expToNext(2)).toBe(200)
+    expect(expToNext(0)).toBe(100)
+    expect(expToNext(-5)).toBe(100)
+    expect(expToNext(NaN)).toBe(100)
+    expect(expToNext(Infinity)).toBe(100)
+    expect(expToNext(-Infinity)).toBe(100)
+    expect(expToNext(1.9)).toBe(100)
+    expect(expToNext(2.9)).toBe(200)
   })
 })
