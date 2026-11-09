@@ -33,7 +33,14 @@ export interface AchieveInput {
   visited: readonly string[]
 }
 
-const at = (got: number, need: number) => ({ got, need })
+const at = (got: number, need: number) => ({ got: cleanCount(got), need })
+
+/**
+ * 计数净化：NaN / 无穷 / 负数一律归零，小数截到整数。
+ * AchieveInput 是纯派生输入（客户端拼的），坏数值不该造出一条假进度 ——
+ * `NaN >= need` 为 false 是侥幸对的，但 UI 拿到 got = NaN 会画出 NaN 的进度条。
+ */
+const cleanCount = (v: number) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0)
 
 /**
  * 踏勘过的**真驿站**数。与客户端顶部的 visitedCount 同一条判据：

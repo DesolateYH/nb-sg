@@ -194,6 +194,19 @@ describe('成就表', () => {
     expect(achievedIds(v)).toEqual(order)
   })
 
+  it('污染输入不造出假进度 —— NaN / 无穷 / 负数一律归零，小数按整数截', () => {
+    const lv5 = ACHIEVEMENTS.find((a) => a.id === 'lv5')!
+    expect(lv5.progress(base({ level: NaN })).got).toBe(0)
+    expect(lv5.progress(base({ level: -5 })).got).toBe(0)
+    expect(lv5.progress(base({ level: Infinity })).got).toBe(0)
+    expect(lv5.progress(base({ level: 4.9 })).got).toBe(4)
+    const k = ACHIEVEMENTS.find((a) => a.id === 'kill50')!
+    expect(k.progress(base({ stats: { kills: NaN, elites: 0, deaths: 0, bounties: 0 } })).got).toBe(0)
+    expect(k.progress(base({ stats: { kills: -3, elites: 0, deaths: 0, bounties: 0 } })).got).toBe(0)
+    expect(achieved(lv5, base({ level: Infinity }))).toBe(false)
+    expect(achievedIds(base({ level: NaN, stats: { kills: Infinity, elites: Infinity, deaths: 0, bounties: Infinity } }))).toEqual([])
+  })
+
   it('是纯函数：同样的输入两次结果相同', () => {
     const v = base({ level: 12, stats: { kills: 60, elites: 2, deaths: 1, bounties: 3 } })
     expect(achievedIds(v)).toEqual(achievedIds(v))
