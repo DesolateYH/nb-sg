@@ -304,4 +304,33 @@ describe('技能：按槽位', () => {
     ])
     expect(p.castSlot).toBe(-1)
   })
+
+  it('cast 非有限落点按无落点扱：朝向不变，castTarget 为空，castDone 不带 NaN', () => {
+    const p = mkPlayer('yinyangshi', { level: 1 })
+    const ctx = mkCtx('yinyangshi')
+    p.facing = 0
+    expect(run(p, ctx, { type: 'cast', slot: 1, x: NaN, y: NaN })).toEqual([])
+    expect(p.castRemain).toBeGreaterThan(0)
+    expect(p.castTarget).toBeNull()
+    expect(p.facing).toBe(0)
+    const steps = Math.ceil(CLASSES.yinyangshi.moves[1].castTime / SIM_DT) + 1
+    const acts = run(p, ctx, null, steps)
+    expect(acts[0]).toMatchObject({ type: 'castDone', slot: 1 })
+    const done = acts[0] as { type: 'castDone'; slot: number; tx?: number; ty?: number }
+    expect(Number.isNaN(done.tx)).toBe(false)
+    expect(Number.isNaN(done.ty)).toBe(false)
+  })
+
+  it('targetPos NaN 按空目标扱：不误清已有的 moveTo 路径、不出手', () => {
+    const p = mkPlayer('jianshi', { targetId: 'm1' })
+    const ctx = mkCtx('jianshi')
+    stepPlayer(p, { type: 'moveTo', x: CENTER_X + 300, y: CENTER_Y }, ctx)
+    p.targetId = 'm1' // moveTo 已清锁定，手动恢复以覆盖 chase 分支
+    const before = p.path.map((w) => ({ ...w }))
+    expect(before.length).toBeGreaterThan(0)
+    const acts = stepPlayer(p, null, mkCtx('jianshi', { targetPos: { x: NaN, y: NaN } }))
+    expect(acts).toEqual([])
+    expect(p.path.length).toBeGreaterThan(0)
+    expect(Number.isFinite(p.x)).toBe(true)
+  })
 })

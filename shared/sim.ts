@@ -69,6 +69,7 @@ function settle(e: { x: number; y: number }, r: number, map: MapDef): void {
 function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
   switch (cmd.type) {
     case 'moveTo':
+      if (!Number.isFinite(cmd.x) || !Number.isFinite(cmd.y)) return []
       p.targetId = null
       p.moveTarget = { x: cmd.x, y: cmd.y }
       p.path = pathTo(ctx.map, p.x, p.y, cmd.x, cmd.y)
@@ -105,6 +106,7 @@ function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
       }
       p.skillCds[cmd.slot] = move.cd
       const landing = cmd.x !== undefined && cmd.y !== undefined
+        && Number.isFinite(cmd.x) && Number.isFinite(cmd.y)
         ? { x: cmd.x, y: cmd.y }
         : null
       if (landing) p.facing = Math.atan2(landing.y - p.y, landing.x - p.x)
@@ -172,6 +174,10 @@ export function stepPlayer(
   const actions: SimAction[] = []
 
   const dt = sanitizeDt(ctx.dt)
+  const targetPos = ctx.targetPos
+    && Number.isFinite(ctx.targetPos.x) && Number.isFinite(ctx.targetPos.y)
+    ? ctx.targetPos
+    : null
   p.attackCd = tickDown(p.attackCd, dt)
   for (let i = 0; i < p.skillCds.length; i++) {
     p.skillCds[i] = tickDown(p.skillCds[i], dt)
@@ -236,15 +242,15 @@ export function stepPlayer(
 
   // 追击：目标超出射程就朝它走。目标挪出一格才重算路径——
   // 每子步重算等于每秒 60 次 A*，白烧 CPU 而且路径会抖。
-  if (canAct && p.targetId && ctx.targetPos) {
+  if (canAct && p.targetId && targetPos) {
     const reach = ctx.attackRange + PLAYER_R + MOB_R
-    const far = Math.hypot(ctx.targetPos.x - p.x, ctx.targetPos.y - p.y) > reach
+    const far = Math.hypot(targetPos.x - p.x, targetPos.y - p.y) > reach
     if (far) {
       const stale = !p.moveTarget
-        || Math.hypot(p.moveTarget.x - ctx.targetPos.x, p.moveTarget.y - ctx.targetPos.y) > CELL
+        || Math.hypot(p.moveTarget.x - targetPos.x, p.moveTarget.y - targetPos.y) > CELL
       if (stale) {
-        p.moveTarget = { x: ctx.targetPos.x, y: ctx.targetPos.y }
-        p.path = pathTo(ctx.map, p.x, p.y, ctx.targetPos.x, ctx.targetPos.y)
+        p.moveTarget = { x: targetPos.x, y: targetPos.y }
+        p.path = pathTo(ctx.map, p.x, p.y, targetPos.x, targetPos.y)
       }
     } else {
       p.path = []
@@ -261,15 +267,15 @@ export function stepPlayer(
 
   // 普攻：锁定目标进射程即出手，必中，没有几何判定
   if (
-    canAct && p.targetId && ctx.targetPos && p.attackCd === 0
+    canAct && p.targetId && targetPos && p.attackCd === 0
     && inRange(
-      p.x, p.y, PLAYER_R, ctx.targetPos.x, ctx.targetPos.y, MOB_R,
+      p.x, p.y, PLAYER_R, targetPos.x, targetPos.y, MOB_R,
       // 只有这一处加 slack，追击的 reach 不加 —— 见 StepCtx.rangeSlack
       ctx.attackRange + ctx.rangeSlack,
     )
   ) {
     p.attackCd = ctx.attackCd
-    p.facing = Math.atan2(ctx.targetPos.y - p.y, ctx.targetPos.x - p.x)
+    p.facing = Math.atan2(targetPos.y - p.y, targetPos.x - p.x)
     p.anim = 'attack'
     actions.push({ type: 'attack' })
   }

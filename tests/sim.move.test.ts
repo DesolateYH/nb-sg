@@ -194,4 +194,20 @@ describe('障碍与边界', () => {
     expect(p.x).toBeLessThanOrEqual(MAP.width - PLAYER_R)
     expect(p.y).toBeLessThanOrEqual(MAP.height - PLAYER_R)
   })
+
+  it('非有限 moveTo 坐标直接忽略：保留原路径与移动落点', () => {
+    const p = mkPlayer()
+    stepPlayer(p, { type: 'moveTo', x: CENTER_X + 300, y: CENTER_Y }, mkCtx())
+    const savedPath = p.path.map((w) => ({ ...w }))
+    const savedTarget = p.moveTarget ? { ...p.moveTarget } : null
+    const x0 = p.x
+    for (const bad of [{ x: NaN, y: CENTER_Y }, { x: CENTER_X, y: NaN }, { x: Infinity, y: CENTER_Y }]) {
+      stepPlayer(p, { type: 'moveTo', ...bad }, mkCtx())
+      expect(p.moveTarget).toEqual(savedTarget)
+      expect(p.path.length).toBeLessThanOrEqual(savedPath.length)
+      expect(Number.isFinite(p.x)).toBe(true)
+      expect(Number.isFinite(p.y)).toBe(true)
+    }
+    expect(p.x).toBeGreaterThan(x0)
+  })
 })
