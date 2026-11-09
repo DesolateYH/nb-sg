@@ -438,3 +438,71 @@ describe('moveMulOf 的减速与加成', () => {
     expect(moveMulOf([])).toBe(1)
   })
 })
+
+describe('未知与损坏状态的防御', () => {
+  it('未知 id 不抛错：tick 清掉、派生函数跳过', () => {
+    const list = [{ id: 'ghost' as StatusId, remain: 5, mag: 5, acc: 0, stacks: 1 }]
+    expect(() => tickStatuses(list, 1)).not.toThrow()
+    expect(list).toEqual([])
+
+    const list2 = [{ id: 'ghost' as StatusId, remain: 5, mag: 0.5, acc: 0, stacks: 1 }]
+    expect(() => moveMulOf(list2)).not.toThrow()
+    expect(moveMulOf(list2)).toBe(1)
+    expect(() => actionBlockedOf(list2)).not.toThrow()
+    expect(actionBlockedOf(list2)).toBe(false)
+  })
+
+  it('损坏字段先修复：NaN remain 当到期、NaN acc 当 0、stacks<1 当 1', () => {
+    const list: StatusInstance[] = [
+      { id: 'zhongdu', remain: NaN, mag: 3, acc: 0, stacks: 1 },
+    ]
+    expect(tickStatuses(list, 1)).toEqual([])
+    expect(list).toEqual([])
+
+    const accBad: StatusInstance[] = [
+      { id: 'zhongdu', remain: 3, mag: 3, acc: NaN, stacks: 1 },
+    ]
+    expect(tickStatuses(accBad, 3)).toEqual([
+      { id: 'zhongdu', effect: 'dot', amount: 3 },
+    ])
+
+    const zeroStacks: StatusInstance[] = [
+      { id: 'zhongdu', remain: 3, mag: 3, acc: 0, stacks: 0 },
+    ]
+    expect(tickStatuses(zeroStacks, 3)).toEqual([
+      { id: 'zhongdu', effect: 'dot', amount: 3 },
+    ])
+  })
+
+  it('tick 的非法 dt 当 0：不回退 remain、不产生 NaN', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhongdu', 3, 3)
+    expect(tickStatuses(list, NaN)).toEqual([])
+    expect(list[0].remain).toBe(3)
+    expect(Number.isFinite(list[0].acc)).toBe(true)
+
+    const list2: StatusInstance[] = []
+    applyStatus(list2, 'zhongdu', 3, 3)
+    expect(tickStatuses(list2, -5)).toEqual([])
+    expect(list2[0].remain).toBe(3)
+  })
+
+  it('moveMul 负 mag 归 0、Infinity 加成忽略，DoT Infinity mag 不吐 Infinity', () => {
+    const neg: StatusInstance[] = [
+      { id: 'jiansu', remain: 2, mag: -0.5, acc: 0, stacks: 1 },
+    ]
+    expect(moveMulOf(neg)).toBe(0)
+
+    const inf: StatusInstance[] = [
+      { id: 'jiying', remain: 2, mag: Infinity, acc: 0, stacks: 1 },
+    ]
+    expect(moveMulOf(inf)).toBe(1)
+
+    const dotInf: StatusInstance[] = [
+      { id: 'zhongdu', remain: 3, mag: Infinity, acc: 0, stacks: 1 },
+    ]
+    expect(tickStatuses(dotInf, 3)).toEqual([
+      { id: 'zhongdu', effect: 'dot', amount: 0 },
+    ])
+  })
+})
