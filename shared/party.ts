@@ -38,6 +38,8 @@ export const PARTY_SHARE_RANGE = 600
  * 取整：经验带小数会让升级门槛差一点点。
  */
 export function partyShare(amount: number, n: number): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0
+  if (!Number.isFinite(n) || n < 1) return 0
   if (n <= 1) return amount
   return Math.round((amount * PARTY_TOTAL_MUL) / n)
 }
