@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { skillBarSlots } from '../client/render/skillBar'
 import { CLASSES } from '../shared/classes'
+import type { ClassId } from '../shared/types'
 
 const zeros = (n: number): number[] => Array.from({ length: n }, () => 0)
 
@@ -87,5 +88,47 @@ describe('cdLeft', () => {
   it('cdLeft > 0 与 ratio > 0 同进同退 —— 不同步会出现「有秒数但没遮罩」', () => {
     const slots = skillBarSlots('jianshi', 25, [0, 2, 0, 0.001, 0, 0, 0], 0, -1)
     for (const s of slots) expect(s.cdLeft > 0).toBe(s.ratio > 0)
+  })
+})
+
+describe('skillBarSlots 的输入防御', () => {
+  it('未知职业不炸 —— 快照职业比本地表新时返回空，不让整帧渲染抛错', () => {
+    expect(skillBarSlots('nope' as unknown as ClassId, 25, [], 0, -1)).toEqual([])
+  })
+
+  it('原形属性名也不炸 —— CLASSES[toString] 须先判自有属性再取', () => {
+    expect(skillBarSlots('toString' as unknown as ClassId, 25, [], 0, -1)).toEqual([])
+    expect(skillBarSlots('constructor' as unknown as ClassId, 25, [], 0, -1)).toEqual([])
+  })
+
+  it('skillCds 非数组时按空表处理 —— 快照坏读数不能让整栏抛错', () => {
+    const v = skillBarSlots('jianshi', 25, null as unknown as number[], 0, -1)
+    expect(v).toHaveLength(7)
+    expect(v.every((s) => s.ratio === 0 && s.cdLeft === 0)).toBe(true)
+  })
+
+  it('等级 NaN 时按 1 级处理 —— NaN > 任何数都是 false，会把整栏判成全解锁', () => {
+    const v = skillBarSlots('jianshi', NaN, zeros(7), 0, -1)
+    expect(v[0].locked).toBe(false)
+    expect(v[2].locked).toBe(true)
+  })
+
+  it('等级为负时按 1 级处理 —— 0 级会把 1 级招也锁死', () => {
+    const v = skillBarSlots('jianshi', -3, zeros(7), 0, -1)
+    expect(v[0].locked).toBe(false)
+    expect(v[2].locked).toBe(true)
+  })
+
+  it('skillCds 里的 NaN 与 Infinity 按 0 处理', () => {
+    const v = skillBarSlots('jianshi', 25, [NaN, Infinity, -3, 2], 0, -1)
+    for (const s of v) {
+      expect(Number.isFinite(s.ratio)).toBe(true)
+      expect(s.ratio).toBeGreaterThanOrEqual(0)
+      expect(s.ratio).toBeLessThanOrEqual(1)
+      expect(Number.isFinite(s.cdLeft)).toBe(true)
+      expect(s.cdLeft).toBeGreaterThanOrEqual(0)
+    }
+    expect(v[0].ratio).toBe(0)
+    expect(v[1].cdLeft).toBe(0)
   })
 })
