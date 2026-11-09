@@ -15,6 +15,12 @@ export function countOf(p: PlayerState, itemId: ItemId): number {
 export function addItem(p: PlayerState, itemId: ItemId, count: number): boolean {
   if (!Number.isInteger(count) || count <= 0) return false
 
+  // 必须查自己的键：itemId 可能来自外部输入（协议 / 存档），
+  // '__proto__' / 'constructor' / 'toString' 用 ITEMS[itemId] 读到的是
+  // 原型链上的东西，拿 stackable 会走错分支把它们塞进背包；
+  // 完全不存在的名字直接读 .stackable 会抛 TypeError 中断整次结算
+  if (!Object.prototype.hasOwnProperty.call(ITEMS, itemId)) return false
+
   if (itemId === 'wuzhu') {
     p.wuzhu += count
     return true
