@@ -90,6 +90,26 @@ describe('Interpolator', () => {
     expect(interp.sample(1050)).toEqual(middle)
   })
 
+  it('采样结果被调用方改动，不污染缓冲区 —— 返回的是副本', () => {
+    interp.push(1000, [ent('a', 10, 20)])
+    const out = interp.sample(1000)
+    out[0].x = 999
+    out.push(ent('b', 0, 0))
+    // 缓冲区里仍是原帧
+    expect(interp.sample(1000)).toEqual([ent('a', 10, 20)])
+    expect(interp.sample(0)).toEqual([ent('a', 10, 20)])
+  })
+
+  it('钳位采样也不向外泄漏内部引用', () => {
+    interp.push(1000, [ent('a', 1, 2)])
+    interp.push(1050, [ent('a', 3, 4)])
+    interp.sample(0)[0].x = 777
+    interp.sample(9999)[0].x = 888
+    expect(interp.sample(0)[0].x).toBe(1)
+    expect(interp.sample(9999)[0].x).toBe(3)
+    expect(interp.sample(1025)[0].x).toBeCloseTo(2, 6)
+  })
+
   it('裁剪满缓冲后，仍在保留的最旧两帧之间正常插值', () => {
     for (let i = 0; i < 41; i++) interp.push(1000 + i * 50, [ent('a', i * 100, 0)])
 
