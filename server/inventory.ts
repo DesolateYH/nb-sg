@@ -22,6 +22,9 @@ export function addItem(p: PlayerState, itemId: ItemId, count: number): boolean 
   if (!Object.prototype.hasOwnProperty.call(ITEMS, itemId)) return false
 
   if (itemId === 'wuzhu') {
+    // MAX+1 会变成 9007199254740992（丢精度的安全整数外数）：
+    // 再往后所有五铢运算都会算错，且存档读回来这一笔会因为不安全被丢掉
+    if (!Number.isSafeInteger(p.wuzhu + count)) return false
     p.wuzhu += count
     return true
   }
@@ -29,10 +32,16 @@ export function addItem(p: PlayerState, itemId: ItemId, count: number): boolean 
   if (ITEMS[itemId].stackable) {
     const slot = p.inventory.find((s) => s.itemId === itemId)
     if (slot) {
-      slot.count += count
+      // 已有的一格 + 这一笔超出安全整数时整笔不加 —— 溢出后买/卖按错数算，
+      // 存档这一格也会因为不安全被读回时整条丢掉
+      const next = slot.count + count
+      if (!Number.isSafeInteger(next)) return false
+      slot.count = next
       return true
     }
     if (p.inventory.length >= INVENTORY_SLOTS) return false
+    // 新格子的数量本身就不安全时也别推：同样的「存档读回丢掉」问题
+    if (!Number.isSafeInteger(count)) return false
     p.inventory.push({ itemId, count })
     return true
   }
