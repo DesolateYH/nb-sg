@@ -255,12 +255,15 @@ export class Connection {
     if (gap > this.maxGapMs) this.maxGapMs = gap
     this.lastMsgAt = now
 
-    let msg: ServerMsg
+    let parsed: unknown
     try {
-      msg = JSON.parse(String((ev as { data?: unknown }).data)) as ServerMsg
+      parsed = JSON.parse(String((ev as { data?: unknown }).data))
     } catch {
       return
     }
+    // 非对象（含 JSON null）不是消息：直接读 msg.t 会抛错打断消息泵
+    if (typeof parsed !== 'object' || parsed === null) return
+    const msg = parsed as ServerMsg
     switch (msg.t) {
       case 'welcome':
         // 表第二行：收到**合法** welcome 才往下走。形状不对就当没收到 ——
@@ -276,10 +279,12 @@ export class Connection {
         return
       case 'snapshot':
         if (this.phase !== 'first' && this.phase !== 'online') return
+        // 形状校验同 welcome：缺 players 数组就当没收到，不判首帧也不往上交
+        if (!Array.isArray(msg.players)) return
         // 表第三行：收到**当前角色**的快照才算进入在线。只看「收到快照」是不够的——
         // 刚建连那几帧里服务端可能还没把我加进世界，那时候的快照里没有我，
         // 本地预测没有可对齐的权威位置，恢复输入就是让人在原地凭空走
-        if (this.phase === 'first' && msg.players.some((p) => p.id === this.selfId)) {
+        if (this.phase === 'first' && msg.players.some((p) => p != null && p.id === this.selfId)) {
           this.attempt = 0
           this.setPhase('online')
         }
