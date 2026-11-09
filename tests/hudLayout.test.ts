@@ -129,6 +129,27 @@ describe('minimapRect 的纵向放不下', () => {
   })
 })
 
+describe('minimapRect 的非有限输入', () => {
+  /**
+   * NaN 参与比较恒假：safeW < 阈值 为假会跳过「放不下」的判断，
+   * 最后返回 x/y 为 NaN 的矩形，调用方每帧摆一个 NaN 位置的小地图。
+   * 和宽度/高度放不下一样：算不出就返回 null 让调用方隐藏。
+   */
+  it('非有限宽或安全区返回 null —— 不返回 NaN 矩形', () => {
+    expect(minimapRect(NaN)).toBeNull()
+    expect(minimapRect(Infinity)).toBeNull()
+    expect(minimapRect(1280, { top: NaN, right: 0, bottom: 0, left: 0 })).toBeNull()
+    expect(minimapRect(1280, { top: 0, right: NaN, bottom: 0, left: 0 })).toBeNull()
+    expect(minimapRect(1280, { top: 0, right: 0, bottom: 0, left: NaN })).toBeNull()
+  })
+
+  it('非有限高度返回 null，不有限高 +Infinity 仍是放得下', () => {
+    expect(minimapRect(1280, NO_INSETS, NaN)).toBeNull()
+    expect(minimapRect(1280, NO_INSETS, Infinity)).not.toBeNull()
+    expect(minimapRect(1280)).not.toBeNull()
+  })
+})
+
 describe('DEPTH_UI', () => {
   it('**高于世界里任何东西**', () => {
     // 场景元素与角色都按 depthOf(地面线 y) 排，上界是地图高度；
