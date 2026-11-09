@@ -108,6 +108,12 @@ describe('weatherName', () => {
     expect(names.every((n) => n.length > 0)).toBe(true)
     expect(new Set(names).size).toBe(WEATHER_IDS.length)
   })
+
+  it('未知 id 退化成晴名，不返回 undefined', () => {
+    expect(weatherName('storm' as never)).toBe('晴')
+    expect(weatherName(null as never)).toBe('晴')
+    expect(weatherName(undefined as never)).toBe('晴')
+  })
 })
 
 describe('trackFadeMul —— 脚印的褪色倍率', () => {
