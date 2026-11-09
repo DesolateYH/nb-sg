@@ -336,3 +336,16 @@ describe('clampToWalkable', () => {
     expect(blocked(MAP, out.x, out.y, 0)).toBe(false)
   })
 })
+
+describe('blocked 的非法输入', () => {
+  it('NaN 坐标或半径当作挡住，不当作空地', () => {
+    expect(blocked(MAP, NaN, 2400, 16)).toBe(true)
+    expect(blocked(MAP, 2400, NaN, 16)).toBe(true)
+    expect(blocked(MAP, 2400, 2400, NaN)).toBe(true)
+  })
+
+  it('负半径按 0 取，图外一点仍然挡住', () => {
+    expect(blocked(MAP, -1, 2400, -5)).toBe(true)
+    expect(blocked(MAP, 4801, 2400, -5)).toBe(true)
+  })
+})
