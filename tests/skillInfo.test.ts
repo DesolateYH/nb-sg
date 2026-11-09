@@ -63,6 +63,19 @@ describe('招式说明', () => {
     expect(xuan.extra.join()).toContain('眩晕')
   })
 
+  it('applies 里混进状态目录里没有的 id 时跳过它 —— 技能页不能白屏', () => {
+    const spec = {
+      kind: 'targeted', range: 120,
+      applies: [
+        { id: '__future__', duration: 3, mag: 5 },
+        { id: 'jiansu', duration: 2, mag: 0.5 },
+      ],
+    } as unknown as Parameters<typeof describeSpec>[0]
+    expect(() => describeSpec(spec)).not.toThrow()
+    // 已知的照常用，陌生的那条不出现也不许挣占位
+    expect(describeSpec(spec).extra.join()).toContain('减速')
+  })
+
   it('蓄气不在 describeSpec 里 —— 它搬到 MoveDef.castTime 了', () => {
     // 蓄气是招式的性质不是判定形状的性质，所以菜单那边单独列一行
     expect(describeSpec(CLASSES.yinyangshi.moves[1].spec).extra.join()).not.toContain('蓄气')

@@ -7,8 +7,13 @@ import { STATUSES, type StatusApply } from '../../shared/status'
  */
 function describeApplies(list: StatusApply[] | undefined): string[] {
   if (!list) return []
-  return list.map((a) => {
-    const def = STATUSES[a.id]
+  // applies 里的 id 可能来自比客户端新的服务端（滚动发布）：状态目录里
+  // 没有的直接跳过 —— 读 STATUSES[a.id].effect 会抛错把技能页打白（与
+  // knownStatuses 同一种防御）。
+  return list
+    .filter((a) => Object.prototype.hasOwnProperty.call(STATUSES, a.id))
+    .map((a) => {
+      const def = STATUSES[a.id]
     switch (def.effect) {
       case 'dot':
         return `${def.name} 每 ${def.interval} 秒 −${a.mag ?? 0}，持续 ${a.duration} 秒`
