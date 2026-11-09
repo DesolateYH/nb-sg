@@ -33,16 +33,32 @@ export function skillBarSlots(
   cls: ClassId, level: number, skillCds: number[],
   castRemain: number, castSlot: number,
 ): SkillSlotView[] {
-  return CLASSES[cls].moves.map((m, i) => ({
-    key: String(i + 1),
-    name: m.name,
-    // skillCds 可能比格子短（快照比本地配置晚一帧），?? 0 兜住
-    ratio: m.cd > 0 ? Math.max(0, Math.min(1, (skillCds[i] ?? 0) / m.cd)) : 0,
-    cdLeft: Math.max(0, skillCds[i] ?? 0),
-    locked: m.level > level,
-    unlockLevel: m.level,
-    casting: castRemain > 0 && castSlot === i,
-  }))
+  // 快照里的职业可能比本地表新（滚动发布，旧客户端先上的那几个）。查不到就整栏
+  // 不画，而不是在 `CLASSES[cls].moves` 上抛 TypeError 让整帧渲染跟着崩。
+  const def = Object.prototype.hasOwnProperty.call(CLASSES, cls)
+    ? CLASSES[cls]
+    : undefined
+  if (!def) return []
+  // 非有限等级判不出锁没锁：NaN > 任何数都是 false，会变成整栏全解锁；
+  // 负数则把 1 级招也锁死。两者都按 1 级处理 —— 新人进门第一条招本就该能放。
+  const lv = Number.isFinite(level) ? Math.max(1, level) : 1
+  const cds = Array.isArray(skillCds) ? skillCds : []
+  return def.moves.map((m, i) => {
+    // skillCds 可能比格子短（快照比本地配置晚一帧），?? 0 兜住；快照里的
+    // NaN / Infinity 是坏读数，按 0 处理 —— 否则 ratio/cdLeft 会是 NaN/Infinity，
+    // 格上印出 "Infinity"，或出现「无遮罩的假在 CD」。
+    const raw = cds[i] ?? 0
+    const cd = Number.isFinite(raw) ? Math.max(0, raw) : 0
+    return {
+      key: String(i + 1),
+      name: m.name,
+      ratio: m.cd > 0 ? Math.min(1, cd / m.cd) : 0,
+      cdLeft: cd,
+      locked: m.level > lv,
+      unlockLevel: m.level,
+      casting: castRemain > 0 && castSlot === i,
+    }
+  })
 }
 
 // ---------- Phaser 绘制（不进单测） ----------
