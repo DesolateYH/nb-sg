@@ -124,6 +124,15 @@ describe('背包存档校验', () => {
       { itemId: 'tiejian', count: 1 },
     ])
   })
+
+  it('五铢不占格子 —— 存档里混进来的五铢格读回时丢掉', () => {
+    store = new Store(':memory:')
+    store.save('p', PROFILE)
+    // addItem 从不往背包里放五铢（它只进钱袋），存档里出现只能是改库/坏数据：
+    // 留着它会在背包页占一格，买卖扣减也按格子数算，会把一格背包吃掉
+    store.rawSetInventoryForTest('p', '[{"itemId":"wuzhu","count":99},{"itemId":"dongwupi","count":2}]')
+    expect(store.load('p')!.inventory).toEqual([{ itemId: 'dongwupi', count: 2 }])
+  })
 })
 
 describe('装备栏存档', () => {
