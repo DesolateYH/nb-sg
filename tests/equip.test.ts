@@ -3,7 +3,7 @@ import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { handleEquip, handleUnequip } from '../server/net'
 import { addItem, countOf } from '../server/inventory'
 import { attackCdOf, attrsOf, maxHpOf, sumAttrs, ZERO_ATTRS } from '../shared/attrs'
-import { ITEMS } from '../shared/items'
+import { ITEMS, itemName } from '../shared/items'
 import { EQUIPS, EQUIP_PARTS, emptyEquipped, equipBonus, equipOf, isEquipPart } from '../shared/equip'
 import { isCrafted } from '../shared/craft'
 import { STOCK } from '../shared/npc'
@@ -371,5 +371,14 @@ describe('协议校验 —— unequip', () => {
     expect(parse({ t: 'unequip', part: 'helmet' })).toBeNull()
     expect(parse({ t: 'unequip', part: 7 })).toBeNull()
     expect(parse({ t: 'unequip' })).toBeNull()
+  })
+})
+
+describe('itemName 非字符串 —— id 来自存档或协议，是外部输入', () => {
+  it('数组与对象的 ToPropertyKey 绕过不算真 id', () => {
+    expect(itemName(['wuzhu'] as any)).toBe('未知物品')
+    expect(itemName({ toString: () => 'wuzhu' } as any)).toBe('未知物品')
+    expect(itemName('wuzhu')).toBe('五铢')
+    expect(itemName('toString' as ItemId)).toBe('未知物品')
   })
 })
