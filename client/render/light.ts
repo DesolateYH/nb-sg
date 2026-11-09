@@ -48,15 +48,22 @@ export const AMBIENT = 0.6
 
 /** 把颜色按比例压暗（k < 1）或提亮（k > 1）。背光面一律走这条，不手写第二个色号 */
 export function shade(c: number, k: number): number {
-  const r = Math.min(255, Math.max(0, Math.round(((c >> 16) & 0xff) * k)))
-  const g = Math.min(255, Math.max(0, Math.round(((c >> 8) & 0xff) * k)))
-  const b = Math.min(255, Math.max(0, Math.round((c & 0xff) * k)))
+  // NaN 系数会把每个通道算成 NaN → 位移成 0 → 整片压成黑。按恒等处理 ——
+  // 「不知道该压多少」时不改色，比发黑安全。±Infinity 等极值则继续走
+  // 逐通道夹位，与有限大数行为一致（+Inf 是白，-Inf 是黑）。
+  const kk = Number.isNaN(k) ? 1 : k
+  const r = Math.min(255, Math.max(0, Math.round(((c >> 16) & 0xff) * kk)))
+  const g = Math.min(255, Math.max(0, Math.round(((c >> 8) & 0xff) * kk)))
+  const b = Math.min(255, Math.max(0, Math.round((c & 0xff) * kk)))
   return (r << 16) | (g << 8) | b
 }
 
 /** 两色线性插值。t=0 取 a，t=1 取 b。受击闪白就是往白色混 */
 export function mix(a: number, b: number, t: number): number {
-  const u = 1 - Math.min(1, Math.max(0, t))
+  // 与 shade 同理：NaN 会把三通道全变 NaN → 0（发黑）。按不混合处理；
+  // ±Infinity 走已有的夹位，分别是 b 与 a。
+  const tt = Number.isNaN(t) ? 0 : t
+  const u = 1 - Math.min(1, Math.max(0, tt))
   const k = 1 - u
   const r = Math.round(((a >> 16) & 0xff) * u + ((b >> 16) & 0xff) * k)
   const g = Math.round(((a >> 8) & 0xff) * u + ((b >> 8) & 0xff) * k)
@@ -73,7 +80,9 @@ export function mix(a: number, b: number, t: number): number {
  */
 export function litOf(nx: number, ny: number): number {
   const len = Math.hypot(nx, ny)
-  if (len < 1e-6) return 1
+  // 非有限法线（NaN/Inf 分量）与零向量一样当顶面 —— 不然点积是 NaN，
+  // 整片亮度跟着变成 NaN，litColor 再压成黑。
+  if (!Number.isFinite(len) || len < 1e-6) return 1
   const dot = (nx / len) * SUN_X + (ny / len) * SUN_Y
   return AMBIENT + (1 - AMBIENT) * Math.max(0, dot)
 }
@@ -86,11 +95,14 @@ export function litOf(nx: number, ny: number): number {
  */
 export function litColor(c: number, nx: number, ny: number, contrast = 0.4): number {
   const lit = litOf(nx, ny)
-  // lit 在 [AMBIENT, 1]，映射到 [1 - contrast, 1 + contrast * 0.35]：
+  // contrast 夹在 0..1：负数会把明暗翻过来，超过 1 让背光面直接发黑。
+  // 非有限按默认处理 —— NaN 会让 shade 系数是 NaN，颜色变黑。
+  const ct = Number.isFinite(contrast) ? Math.min(1, Math.max(0, contrast)) : 0.4
+  // lit 在 [AMBIENT, 1]，映射到 [1 - ct, 1 + ct * 0.35]：
   // 往暗的一侧走得比往亮的一侧远，因为高光另有一层专门画，
   // 这里再提亮会让受光面糊成一片白
   const t = (lit - AMBIENT) / (1 - AMBIENT)
-  return shade(c, 1 - contrast + t * contrast * 1.35)
+  return shade(c, 1 - ct + t * ct * 1.35)
 }
 
 /**
@@ -102,6 +114,9 @@ export function litColor(c: number, nx: number, ny: number, contrast = 0.4): num
  * 时那些尾巴互相交叠，地面读起来是脏的而不是有光的。
  */
 export function shadowOffset(h: number): { dx: number; dy: number } {
-  const k = h * 0.42
+  // 高度非有限或负数时没有影子 —— NaN 会让影子画到 NaN 处，负高度则
+  // 影子偏到光的那一侧。负高度不存在，让 0 处理。
+  const hh = Number.isFinite(h) && h > 0 ? h : 0
+  const k = hh * 0.42
   return { dx: SHADOW_X * k, dy: SHADOW_Y * k * 0.6 }
 }

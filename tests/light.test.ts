@@ -43,6 +43,10 @@ describe('shade', () => {
   it('k = 1 是恒等', () => {
     expect(shade(0x4f7a3a, 1)).toBe(0x4f7a3a)
   })
+
+  it('k 非有限时不产出黑 —— NaN 会把整个物件压成全黑', () => {
+    expect(shade(0x4f7a3a, NaN)).toBe(0x4f7a3a)
+  })
 })
 
 describe('mix', () => {
@@ -58,6 +62,12 @@ describe('mix', () => {
   it('t 超出 0..1 被夹住 —— 闪白强度算错时不该翻色', () => {
     expect(mix(0x112233, 0xffffff, 2)).toBe(0xffffff)
     expect(mix(0x112233, 0xffffff, -1)).toBe(0x112233)
+  })
+
+  it('t 非有限不产出黑 —— NaN 按不混合处理', () => {
+    expect(mix(0x112233, 0xffffff, NaN)).toBe(0x112233)
+    expect(mix(0x112233, 0xffffff, Infinity)).toBe(0xffffff)
+    expect(mix(0x112233, 0xffffff, -Infinity)).toBe(0x112233)
   })
 })
 
@@ -76,6 +86,12 @@ describe('litOf', () => {
 
   it('零向量当顶面处理，取满亮 —— 平铺在地上的面最常见', () => {
     expect(litOf(0, 0)).toBe(1)
+  })
+
+  it('法线非有限当顶面处理 —— NaN 会让整片亮度变成 NaN', () => {
+    expect(litOf(NaN, 0)).toBe(1)
+    expect(litOf(0, NaN)).toBe(1)
+    expect(litOf(Infinity, 0)).toBe(1)
   })
 
   it('与向量长度无关，只看方向', () => {
@@ -110,6 +126,17 @@ describe('litColor', () => {
     expect(litColor(0x4f7a3a, -SUN_X, -SUN_Y, 0)).toBe(0x4f7a3a)
   })
 
+  it('contrast 非有限时按默认 0.4 —— NaN 会让颜色变成黑', () => {
+    expect(litColor(0x4f7a3a, -SUN_X, -SUN_Y, NaN))
+      .toBe(litColor(0x4f7a3a, -SUN_X, -SUN_Y, 0.4))
+  })
+
+  it('contrast 夹在 0..1 —— 超过 1 与 1 同色，负数也不翻明暗', () => {
+    expect(litColor(0x4f7a3a, -SUN_X, -SUN_Y, 2))
+      .toBe(litColor(0x4f7a3a, -SUN_X, -SUN_Y, 1))
+    expect(litColor(0x4f7a3a, -SUN_X, -SUN_Y, -1)).toBe(0x4f7a3a)
+  })
+
   it('背光面不会压到全黑 —— 全黑会把物体切成两半', () => {
     const [r, g, b] = ch(litColor(0x7c7669, -SUN_X, -SUN_Y, 0.5))
     expect(r + g + b).toBeGreaterThan(60)
@@ -140,5 +167,11 @@ describe('shadowOffset', () => {
   it('影子长度控制在物体高度的一半以内 —— 再长就满地黑尾巴', () => {
     const { dx, dy } = shadowOffset(80)
     expect(Math.hypot(dx, dy)).toBeLessThan(80 * 0.5)
+  })
+
+  it('高度非有限或负数时没有偏移 —— NaN 会把影子画到 NaN 处', () => {
+    expect(shadowOffset(NaN)).toEqual({ dx: 0, dy: 0 })
+    expect(shadowOffset(Infinity)).toEqual({ dx: 0, dy: 0 })
+    expect(shadowOffset(-50)).toEqual({ dx: 0, dy: 0 })
   })
 })
