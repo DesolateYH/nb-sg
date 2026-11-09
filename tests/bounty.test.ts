@@ -180,6 +180,24 @@ describe('悬赏纯函数', () => {
     expect(bountyUnit(mobDef)).toBe('只')
     expect(bountyUnit(itemDef)).toBe('份')
   })
+
+  it('损坏的 def 不抛 —— 未知类别、未知目标、空对象都给空结果', () => {
+    const weird = { kind: 'weird', id: 'x' } as unknown as BountyDef
+    expect(bountyTargetName(weird)).toBe('')
+    expect(bountyUnit(weird)).toBe('')
+    expect(bountyCountsMob(weird, 'zhuyeqing')).toBe(false)
+    expect(bountyCountsItem(weird, 'zhusun')).toBe(false)
+    const badMob = { kind: 'mob', id: 'x', mob: 'nope' } as unknown as BountyDef
+    const badItem = { kind: 'item', id: 'x', item: 'nope' } as unknown as BountyDef
+    expect(() => bountyTargetName(badMob)).not.toThrow()
+    expect(() => bountyTargetName(badItem)).not.toThrow()
+    expect(bountyTargetName(badMob)).toBe('')
+    expect(bountyTargetName(badItem)).toBe('')
+    expect(bountyTargetName(null as unknown as BountyDef)).toBe('')
+    expect(bountyUnit(null as unknown as BountyDef)).toBe('')
+    expect(bountyCountsMob(null as unknown as BountyDef, 'zhuyeqing')).toBe(false)
+    expect(bountyCountsItem(null as unknown as BountyDef, 'zhusun')).toBe(false)
+  })
 })
 
 describe('悬赏牌立的地方', () => {
