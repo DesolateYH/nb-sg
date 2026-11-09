@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { bannerY } from '../client/ui/zoneBanner'
+import {
+  BANNER_MS, EdgeWatch, ZoneWatch, bannerAlpha, bannerY,
+} from '../client/ui/zoneBanner'
 import { SKILL_BAR_BOTTOM } from '../client/ui/hudLayout'
 
 /**
@@ -20,5 +22,43 @@ describe('bannerY', () => {
     const bottomUsed = SKILL_BAR_BOTTOM + 52
     expect(bannerY(720)).toBe(720 - bottomUsed - 66)
     expect(bannerY(1080)).toBe(1080 - bottomUsed - 66)
+  })
+})
+
+describe('非有限帧间隔不伪造进度 —— NaN dt 当 0', () => {
+  it('ZoneWatch 喂 NaN 不立即触发，之后满 700ms 才播报', () => {
+    const zw = new ZoneWatch()
+    expect(zw.step('creek', NaN)).toBeNull()
+    expect(zw.step('creek', 100)).toBeNull()
+    expect(zw.step('creek', 599)).toBeNull()
+    expect(zw.step('creek', 1)).toBe('creek')
+  })
+
+  it('EdgeWatch 喂 NaN 不绕过冷却 —— 第二次仍静默', () => {
+    const ew = new EdgeWatch()
+    expect(ew.step(true, NaN)).toBe(true)
+    expect(ew.step(true, NaN)).toBe(false)
+    expect(ew.step(true, 0)).toBe(false)
+  })
+
+  it('负的 dt 当 0，不倒走进度', () => {
+    const zw = new ZoneWatch()
+    expect(zw.step('creek', 600)).toBeNull()
+    expect(zw.step('creek', -1000)).toBeNull()
+    // 若负数倒走，held 回到 0，后面 100 不够；当 0 时 600+100 已满 700
+    expect(zw.step('creek', 100)).toBe('creek')
+  })
+})
+
+describe('bannerAlpha 的非有限输入', () => {
+  it('NaN 不透明度为 0 —— 否则坏时钟会把横幅永久画在满值', () => {
+    expect(bannerAlpha(NaN)).toBe(0)
+  })
+
+  it('正常值行为不动', () => {
+    expect(bannerAlpha(0)).toBe(0)
+    expect(bannerAlpha(BANNER_MS)).toBe(0)
+    expect(bannerAlpha(BANNER_MS / 2)).toBe(1)
+    expect(bannerAlpha(120)).toBeCloseTo(120 / BANNER_MS / 0.22, 3)
   })
 })
