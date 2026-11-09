@@ -66,6 +66,20 @@ describe('tileGrid', () => {
   it('max 为负时退化成整张图', () => {
     expect(tileGrid(10, 10, -5)).toEqual([{ x: 0, y: 0, w: 10, h: 10 }])
   })
+
+  it('宽高不合法时返回空 —— 负数会切出负宽块，NaN 切出零块，行为不一致', () => {
+    expect(tileGrid(0, 100, 800)).toEqual([])
+    expect(tileGrid(-10, 100, 800)).toEqual([])
+    expect(tileGrid(100, 0, 800)).toEqual([])
+    expect(tileGrid(100, -5, 800)).toEqual([])
+    expect(tileGrid(NaN, 100, 800)).toEqual([])
+    expect(tileGrid(100, NaN, 800)).toEqual([])
+  })
+
+  it('宽高 Infinity 时不死循环 —— splitAxis 的 n 会是 Infinity，循环到内存爆炸', () => {
+    expect(tileGrid(Infinity, 100, 800)).toEqual([])
+    expect(tileGrid(100, Infinity, 800)).toEqual([])
+  })
 })
 
 describe('当前这张图的烤制块数', () => {
@@ -115,5 +129,12 @@ describe('tileWanted', () => {
     const far = { x: 500, y: 100, w: 200, h: 200 }
     expect(tileWanted(far, view(0, 100), 0)).toBe(false)
     expect(tileWanted(far, view(0, 100), TILE_MARGIN)).toBe(true)
+  })
+
+  it('外扩非有限或负数时按 0 处理 —— NaN 会让所有块都不在，地面永远不烤', () => {
+    expect(tileWanted(t, view(150, 150), NaN)).toBe(true)
+    expect(tileWanted(t, view(150, 150), Infinity)).toBe(true)
+    // 负外扩只会把视野缩得更小，退化成 0 不改变「远处不要」的结论
+    expect(tileWanted(t, view(5000, 5000), -100)).toBe(false)
   })
 })
