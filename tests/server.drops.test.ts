@@ -4,13 +4,14 @@ import { newMob, rollDrops } from '../server/spawner'
 import { killMob } from '../server/combatResolve'
 import { runTick } from '../server/loop'
 import { addItem, countOf } from '../server/inventory'
-import { handleGather, handlePickup } from '../server/net'
+import { handleGather, handlePickup, handleShopBuy, handleShopSell } from '../server/net'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import {
   INVENTORY_SLOTS, DROP_TTL_S, PICKUP_RANGE, PLAYER_RESPAWN_S,
 } from '../shared/constants'
 import { blocked } from '../shared/map'
 import { GATHER_NODES } from '../shared/gather'
+import { MERCHANT } from '../shared/npc'
 import type { ServerMsg } from '../shared/protocol'
 import type { ClassId, ItemId, PlayerState } from '../shared/types'
 
@@ -417,5 +418,28 @@ describe('非有限坐标不穿过距离守卫', () => {
     handlePickup(room, p.id, id)
     expect(room.drops.has(id)).toBe(true)
     expect(countOf(p, 'dongwupi')).toBe(0)
+  })
+
+  it('货郎买入认不出原型键，原型键不把五铢算成 NaN', () => {
+    const { room, p } = setup('jianshi')
+    p.x = MERCHANT.x
+    p.y = MERCHANT.y
+    p.wuzhu = 1000
+    handleShopBuy(room, p.id, 'toString' as 'jinchuangyao', 1)
+    expect(p.wuzhu).toBe(1000)
+    expect(p.inventory.some((s) => s.itemId === ('toString' as never))).toBe(false)
+    expect(Number.isFinite(p.wuzhu)).toBe(true)
+  })
+
+  it('货郎卖出原型键不把五铢算成 NaN，也不吞掉格子', () => {
+    const { room, p } = setup('jianshi')
+    p.x = MERCHANT.x
+    p.y = MERCHANT.y
+    p.wuzhu = 1000
+    p.inventory.push({ itemId: 'toString' as never, count: 2 })
+    handleShopSell(room, p.id, 0, 1)
+    expect(p.wuzhu).toBe(1000)
+    expect(p.inventory[0].count).toBe(2)
+    expect(Number.isFinite(p.wuzhu)).toBe(true)
   })
 })
