@@ -134,19 +134,21 @@ export function bountyDone(b: BountyState): boolean {
  * 两处各自 if 一遍 kind 的话，加第三类悬赏时必然漏掉一处。
  */
 export function bountyTargetName(def: BountyDef): string {
-  return def.kind === 'mob' ? MOBS[def.mob].name : ITEMS[def.item].name
+  if (!def || typeof def !== 'object') return ''
+  return def.kind === 'mob' ? (MOBS[def.mob]?.name ?? '') : def.kind === 'item' ? (ITEMS[def.item]?.name ?? '') : ''
 }
 
 /** 打 / 采一个这样的东西，算不算这张悬赏的进度 */
 export function bountyCountsMob(def: BountyDef, type: MobType): boolean {
-  return def.kind === 'mob' && def.mob === type
+  return !!def && typeof def === 'object' && def.kind === 'mob' && def.mob === type
 }
 
 export function bountyCountsItem(def: BountyDef, item: string): boolean {
-  return def.kind === 'item' && def.item === item
+  return !!def && typeof def === 'object' && def.kind === 'item' && def.item === item
 }
 
-/** 交差时那句话里的量词。打怪是「只」，采集是「份」 */
+/** 交差时那句话里的量词。打怪是「只」，采集是「份」；未知类别给空 */
 export function bountyUnit(def: BountyDef): string {
-  return def.kind === 'mob' ? '只' : '份'
+  if (!def || typeof def !== 'object') return ''
+  return def.kind === 'mob' ? '只' : def.kind === 'item' ? '份' : ''
 }
