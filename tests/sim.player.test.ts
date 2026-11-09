@@ -65,6 +65,40 @@ describe('定时器', () => {
     run(p, mkCtx(), null, 3)
     expect(p.statuses).toEqual([])
   })
+
+  it('dt=0 是空步：不移动、不产生 NaN 速度、计时不推进', () => {
+    const p = mkPlayer('jianshi')
+    p.attackCd = 0.5
+    p.skillCds[0] = 0.5
+    const x0 = p.x
+    const y0 = p.y
+    const acts = stepPlayer(p, { type: 'moveTo', x: x0 + 300, y: y0 }, mkCtx('jianshi', { dt: 0 }))
+    expect(p.x).toBe(x0)
+    expect(p.y).toBe(y0)
+    expect(Number.isFinite(p.vx)).toBe(true)
+    expect(p.vx).toBe(0)
+    expect(p.vy).toBe(0)
+    expect(p.attackCd).toBe(0.5)
+    expect(p.skillCds[0]).toBe(0.5)
+    expect(acts.filter((a) => a.type === 'statusTick')).toEqual([])
+  })
+
+  it('dt=NaN 一律当 0 扱：不秒清冷却、不秒复活、不毒出 NaN 速度', () => {
+    const p = mkPlayer('jianshi')
+    p.attackCd = 5
+    p.skillCds[0] = 5
+    const x0 = p.x
+    stepPlayer(p, { type: 'moveTo', x: x0 + 300, y: p.y }, mkCtx('jianshi', { dt: NaN }))
+    expect(p.attackCd).toBe(5)
+    expect(p.skillCds[0]).toBe(5)
+    expect(Number.isFinite(p.vx)).toBe(true)
+    expect(p.x).toBe(x0)
+
+    const dead = mkPlayer('jianshi', { dead: true, hp: 0, respawn: 10 })
+    stepPlayer(dead, null, mkCtx('jianshi', { dt: NaN }))
+    expect(dead.dead).toBe(true)
+    expect(dead.respawn).toBe(10)
+  })
 })
 
 describe('死亡与复活', () => {

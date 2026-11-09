@@ -18,6 +18,11 @@ function tickDown(v: number, dt: number): number {
   return v > dt ? v - dt : 0
 }
 
+/** dt 一律归一：非有限或非正 dt 视为 0（空步）。否则 0 会除出 NaN 速度、NaN 会秒清冷却与复活。 */
+function sanitizeDt(dt: number): number {
+  return Number.isFinite(dt) && dt > 0 ? dt : 0
+}
+
 /**
  * stepPlayer 的一次调用需要的全部外部信息。
  * 打包成对象而不是 10 个位置参数——横版时代 8 个已经难读了。
@@ -124,7 +129,8 @@ function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
 function advance(p: PlayerState, ctx: StepCtx): void {
   const x0 = p.x
   const y0 = p.y
-  let budget = ctx.speed * moveMulOf(p.statuses) * ctx.dt
+  const dt = sanitizeDt(ctx.dt)
+  let budget = ctx.speed * moveMulOf(p.statuses) * dt
 
   while (budget > 0 && p.path.length > 0) {
     const wp = p.path[0]
@@ -148,8 +154,8 @@ function advance(p: PlayerState, ctx: StepCtx): void {
   if (p.x !== x0 || p.y !== y0) p.facing = Math.atan2(p.y - y0, p.x - x0)
   // vx/vy 对玩家是**派生量**，只进快照给渲染用；玩家不受击退，
   // 所以不需要像怪那样把它当输入。
-  p.vx = (p.x - x0) / ctx.dt
-  p.vy = (p.y - y0) / ctx.dt
+  p.vx = dt > 0 ? (p.x - x0) / dt : 0
+  p.vy = dt > 0 ? (p.y - y0) / dt : 0
 }
 
 /**
@@ -165,16 +171,17 @@ export function stepPlayer(
 ): SimAction[] {
   const actions: SimAction[] = []
 
-  p.attackCd = tickDown(p.attackCd, ctx.dt)
+  const dt = sanitizeDt(ctx.dt)
+  p.attackCd = tickDown(p.attackCd, dt)
   for (let i = 0; i < p.skillCds.length; i++) {
-    p.skillCds[i] = tickDown(p.skillCds[i], ctx.dt)
+    p.skillCds[i] = tickDown(p.skillCds[i], dt)
   }
-  for (const t of tickStatuses(p.statuses, ctx.dt)) {
+  for (const t of tickStatuses(p.statuses, dt)) {
     actions.push({ type: 'statusTick', id: t.id, effect: t.effect, amount: t.amount })
   }
 
   if (p.dead) {
-    p.respawn = tickDown(p.respawn, ctx.dt)
+    p.respawn = tickDown(p.respawn, dt)
     p.vx = 0
     p.vy = 0
     p.path = []
@@ -203,7 +210,7 @@ export function stepPlayer(
   // 蓄气中：不可移动、不可再出招，走完产生 castDone
   if (p.castRemain > 0) {
     const before = p.castRemain
-    p.castRemain = tickDown(p.castRemain, ctx.dt)
+    p.castRemain = tickDown(p.castRemain, dt)
     p.vx = 0
     p.vy = 0
     p.anim = 'cast'
@@ -320,6 +327,7 @@ export function stepMob(
 ): MobAction[] {
   const actions: MobAction[] = []
   const cfg = MOBS[m.type]
+  dt = sanitizeDt(dt)
 
   m.attackCd = tickDown(m.attackCd, dt)
   m.hitstop = tickDown(m.hitstop, dt)
@@ -438,8 +446,8 @@ export function stepMob(
       m.y += ((ty - m.y) / d) * step
     }
     if (m.x !== x0 || m.y !== y0) m.facing = Math.atan2(m.y - y0, m.x - x0)
-    m.vx = (m.x - x0) / dt
-    m.vy = (m.y - y0) / dt
+    m.vx = dt > 0 ? (m.x - x0) / dt : 0
+    m.vy = dt > 0 ? (m.y - y0) / dt : 0
     m.anim = 'run'
   }
 
@@ -456,6 +464,13 @@ export function stepMob(
 export function stepProjectile(
   pr: ProjectileState, dt: number, map: MapDef, targetPos: Waypoint | null,
 ): boolean {
+  // 坐标已毒（NaN/Infinity）的弹丸判销毁，永生会泄漏且位置 NaN 永不触界。
+  if (!Number.isFinite(pr.x) || !Number.isFinite(pr.y)
+    || !Number.isFinite(pr.vx) || !Number.isFinite(pr.vy)
+    || !Number.isFinite(pr.traveled) || !Number.isFinite(pr.maxRange)) {
+    return false
+  }
+  dt = sanitizeDt(dt)
   const speed = Math.hypot(pr.vx, pr.vy)
   if (targetPos && speed > 0) {
     const dx = targetPos.x - pr.x
