@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { SIM_DT } from '../shared/constants'
 import {
   STATUSES, STATUS_SCALE, actionBlockedOf, applyStatus, cloneStatuses,
-  moveMulOf, scaleOfficial, tickStatuses, type StatusInstance, type StatusTick,
+  moveMulOf, scaleOfficial, tickStatuses, type StatusId, type StatusInstance, type StatusTick,
 } from '../shared/status'
 
 /** 跑 seconds 秒，每步 SIM_DT，返回全部跳 */
@@ -106,6 +106,57 @@ describe('applyStatus', () => {
     const ticks = tickStatuses(list, 3)
     expect(ticks).toHaveLength(1)
     expect(ticks[0].amount).toBe(0)
+  })
+
+  it('未知 id 直接忽略而不是抛错——快照/配置打错字不应把整个 tick 崩掉', () => {
+    const list: StatusInstance[] = []
+    expect(() =>
+      applyStatus(list, 'no-such-status' as StatusId, 5, 5),
+    ).not.toThrow()
+    expect(list).toEqual([])
+  })
+
+  it('非正或非有限 duration 一律不挂——NaN remain 会永不掉，Infinity 是永久状态', () => {
+    for (const duration of [0, -1, NaN, Infinity, -Infinity]) {
+      const list: StatusInstance[] = []
+      applyStatus(list, 'zhongdu', duration, 3)
+      expect(list, `duration=${duration}`).toEqual([])
+    }
+  })
+
+  it('mag 非有限时回落到按 effect 的缺省，而不是把 NaN 写入实例', () => {
+    const slow: StatusInstance[] = []
+    applyStatus(slow, 'jiansu', 2, NaN)
+    expect(slow[0].mag).toBe(1)
+    expect(moveMulOf(slow)).toBe(1)
+
+    const dot: StatusInstance[] = []
+    applyStatus(dot, 'zhongdu', 3, NaN)
+    expect(dot[0].mag).toBe(0)
+    expect(tickStatuses(dot, 3)[0].amount).toBe(0)
+  })
+
+  it('负 mag 归零——负 DoT 会把伤害变成回血，负 moveMul 会把 budget 拉成负数', () => {
+    const dot: StatusInstance[] = []
+    applyStatus(dot, 'zhongdu', 3, -5)
+    expect(dot[0].mag).toBe(0)
+    expect(tickStatuses(dot, 3)[0].amount).toBe(0)
+
+    const slow: StatusInstance[] = []
+    applyStatus(slow, 'jiansu', 2, -0.5)
+    expect(slow[0].mag).toBe(0)
+    expect(moveMulOf(slow)).toBe(0)
+  })
+
+  it('刷新时残缺的 remain/stacks 先修复——NaN 会让 Math.max 永远 NaN 导致永生或 NaN 层数', () => {
+    const list: StatusInstance[] = [
+      { id: 'zhongdu', remain: NaN, mag: 3, acc: 0, stacks: NaN },
+    ]
+    applyStatus(list, 'zhongdu', 5, 4)
+    expect(Number.isFinite(list[0].remain)).toBe(true)
+    expect(list[0].remain).toBe(5)
+    expect(Number.isFinite(list[0].stacks)).toBe(true)
+    expect(list[0].stacks).toBe(1)
   })
 })
 
