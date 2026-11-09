@@ -109,6 +109,28 @@ describe('worldMapLayout', () => {
     // 只能要求坐标不为负 —— 在那里断言 foot2Y+12<=h 是永远成立的空话。
     expect(worldMapLayout(100, 80).foot2Y + 12).toBeLessThanOrEqual(80)
   })
+
+  it('0×0 下坐标有限且图例仍在上方 —— 1×1 的「legendY<y」纵序不动', () => {
+    const l = worldMapLayout(0, 0)
+    for (const v of Object.values(l)) {
+      expect(Number.isFinite(v)).toBe(true)
+    }
+    expect(l.legendY).toBeLessThan(l.y)
+    expect(l.x).toBeGreaterThanOrEqual(0)
+    expect(l.y).toBeGreaterThanOrEqual(0)
+    expect(l.titleY).toBeGreaterThanOrEqual(0)
+  })
+
+  it('非有限视口产出有限排版 —— NaN 算出来整块是 NaN', () => {
+    for (const [w, h] of [[NaN, 720], [1280, NaN], [NaN, NaN]] as [number, number][]) {
+      const l = worldMapLayout(w, h)
+      for (const [k, v] of Object.entries(l)) {
+        expect(Number.isFinite(v as number), `${w}×${h} ${k}`).toBe(true)
+      }
+      expect(l.size).toBe(1)
+      expect(l.x).toBeGreaterThanOrEqual(0)
+    }
+  })
 })
 
 describe('toMap', () => {
@@ -234,6 +256,11 @@ describe('spotCircle', () => {
       const c = spotCircle({ x: BOARD.x, y: BOARD.y, radius: 70 }, worldMapLayout(w, h))
       expect(c.r, `${w}×${h}`).toBeGreaterThanOrEqual(7)
     }
+  })
+
+  it('NaN 半径回下限 7 —— 否则圈算出 NaN 半径', () => {
+    const c = spotCircle({ x: CENTER_X, y: CENTER_Y, radius: NaN }, l)
+    expect(c.r).toBe(7)
   })
 
   it('三位的位置互不相同 —— 各自在出生点的三个方向上', () => {
