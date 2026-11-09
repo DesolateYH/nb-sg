@@ -85,6 +85,9 @@ export class Keys {
   /** attach 时记下来，detach 必须摘在同一个 target 上 */
   private target: EventTarget | null = null
 
+  /** 手势回调随输入监听绑定和卸载，在守卫截断传播前交给场景处理。 */
+  constructor(private readonly onGesture?: () => void) {}
+
   /**
    * 焦点在输入框里就整段让路。这条不是可选的：监听改到捕获阶段之后，
    * window 比 ChatBox 挂在 <input> 上的那个 keydown 更早跑，
@@ -108,6 +111,7 @@ export class Keys {
   }
 
   private onDown = (e: KeyboardEvent): void => {
+    if (!e.repeat) this.onGesture?.()
     if (!this.guard(e)) return
     if (this.uiActive && !UI_ALLOWED.has(e.code)) return
     if (!this.held.has(e.code)) this.pressed.add(e.code)

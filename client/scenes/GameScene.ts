@@ -190,7 +190,7 @@ export class GameScene extends Phaser.Scene {
   private cls: ClassId = 'jianshi'
   private myId = ''
 
-  private keys = new Keys()
+  private keys = new Keys(() => sfx.resume())
   private mouse = new Mouse()
   /** 触屏。**不做设备判定**：没收到触点就一个控件都不画，键鼠与触屏天然共存 */
   private touch = new Touch()

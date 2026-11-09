@@ -172,9 +172,9 @@ export class Sfx {
   private throttle = new SfxThrottle()
   private volume = DEFAULT_VOLUME
   private recoveryTarget: Document | null = null
-  private readonly recoveryGestures = ['pointerdown', 'touchend', 'keydown'] as const
-  private readonly recoverOnGesture = (event: Event): void => {
-    if (event.type === 'keydown' && (event as KeyboardEvent).repeat) return
+  // 键盘手势由场景经 Keys 的守卫前回调接入，避免被游戏键的捕获监听截断。
+  private readonly recoveryGestures = ['pointerdown', 'touchend'] as const
+  private readonly recoverOnGesture = (): void => {
     this.resume()
   }
 
