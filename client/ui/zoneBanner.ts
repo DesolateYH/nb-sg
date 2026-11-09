@@ -36,6 +36,9 @@ export class ZoneWatch {
   private held = 0
 
   step(now: Terrain, dtMs: number): Terrain | null {
+    // 非有限/负的 dt 当 0：坏时钟喂 NaN 时 held 会变 NaN，held < HOLD_MS 恒假，
+    // 第一帧就播报；负数则会把进度倒回去，沿边界走时永远攒不满。
+    const dt = Number.isFinite(dtMs) && dtMs > 0 ? dtMs : 0
     if (now === this.shown) {
       this.pending = null
       this.held = 0
@@ -45,7 +48,7 @@ export class ZoneWatch {
       this.pending = now
       this.held = 0
     }
-    this.held += dtMs
+    this.held += dt
     if (this.held < HOLD_MS) return null
     this.shown = now
     this.pending = null
@@ -79,7 +82,9 @@ export class EdgeWatch {
   private cool = 0
 
   step(atEdge: boolean, dtMs: number): boolean {
-    this.cool = Math.max(0, this.cool - dtMs)
+    // 同上：NaN 的 cool - dt = NaN，cool > 0 恒假，贴着墙每帧弹一条。
+    const dt = Number.isFinite(dtMs) && dtMs > 0 ? dtMs : 0
+    this.cool = Math.max(0, this.cool - dt)
     if (!atEdge || this.cool > 0) return false
     this.cool = EDGE_NOTICE_COOLDOWN_MS
     return true
@@ -107,7 +112,7 @@ export function bannerY(viewH: number, bottomUsed = SKILL_BAR_BOTTOM + 52): numb
 
 /** 横幅的不透明度。两头各占 22% 淡进淡出，硬切的横幅读作弹窗 */
 export function bannerAlpha(elapsedMs: number): number {
-  if (elapsedMs <= 0 || elapsedMs >= BANNER_MS) return 0
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0 || elapsedMs >= BANNER_MS) return 0
   const k = elapsedMs / BANNER_MS
   const fade = 0.22
   if (k < fade) return k / fade
