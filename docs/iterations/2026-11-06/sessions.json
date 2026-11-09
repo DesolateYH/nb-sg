@@ -17,7 +17,12 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "b7fac48dc27cddb5ae422c634beebd29d4d2102c",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   },
   {
     "number": 8,
@@ -37,7 +42,12 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "2b944171a292d48aff5de94fbfe586b88c229c1d",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   },
   {
     "number": 9,
@@ -57,7 +67,12 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "72e2853a80c34418acf3f32d8d362d1eb980f9ad",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   },
   {
     "number": 10,
@@ -77,7 +92,29 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "27d55f89504121c367170f4154da11ffdc895970",
+    "integrationState": "completed",
+    "reviewFollowups": [
+      {
+        "dispatchId": "ctx_7810a44bbf29",
+        "state": "succeeded",
+        "sourceCommit": "235eab03fb4d724d7f6594f5097b9a7e7b4f402f",
+        "integratedCommit": "3d4d1ad"
+      },
+      {
+        "dispatchId": "ctx_3b27e25a9ceb",
+        "state": "succeeded",
+        "issue": "游戏键被window输入守卫截断后不能触发document音频恢复监听",
+        "sourceCommit": "27d55f89504121c367170f4154da11ffdc895970",
+        "integratedCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c",
+        "browserVerified": true
+      }
+    ],
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c",
+    "originalRoundHead": "b46084fce22a4cf5f2baf33ee0da06557312ba07"
   },
   {
     "number": 11,
@@ -97,7 +134,12 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "2d43273f9b246892b20ccffcf710e3810282744f",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   },
   {
     "number": 12,
@@ -117,7 +159,12 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "27de09b7ee09a35fef76ad539890a10a7f9acd21",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   },
   {
     "number": 13,
@@ -137,7 +184,12 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "ad6d0fb767b9481cedfa7d08c68b40c2aaff703b",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   },
   {
     "number": 14,
@@ -157,7 +209,12 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "06246f54b8e8bdf4d42c039c652bb4e23bde503d",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   },
   {
     "number": 15,
@@ -177,7 +234,12 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "7d20787855c2b892b81213134638df0708b52805",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   },
   {
     "number": 16,
@@ -197,7 +259,12 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "75636a6522b128634ce2f30ddce9793a41dc6a1f",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   },
   {
     "number": 17,
@@ -217,7 +284,12 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "5a3a4e29d726d71288b28abda4e4978cb68ff46a",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   },
   {
     "number": 18,
@@ -237,7 +309,12 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "afd7841a92e92a537ce39836815f87f30ab0193e",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   },
   {
     "number": 19,
@@ -257,7 +334,12 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "29338989841832712f343b928571633eb77202c9",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   },
   {
     "number": 20,
@@ -277,6 +359,11 @@
         "keptOpen": true,
         "next": "Orca wakes you when workers report; end your turn when you're done."
       }
-    }
+    },
+    "reportedOutcome": "succeeded",
+    "roundsCompleted": 3,
+    "sourceHead": "45fc6fabcd04ef45fab283439b3bbb987bb57b32",
+    "integrationState": "completed",
+    "mainCodeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c"
   }
 ]
