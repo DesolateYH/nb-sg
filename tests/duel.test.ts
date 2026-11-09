@@ -54,6 +54,14 @@ describe('duelDamage / duelOver', () => {
     expect(duelOver(2)).toBe(false)
     expect(duelOver(1)).toBe(true)
   })
+
+  it('NaN 不穿透到血量 —— Math.max(0, NaN) 是 NaN，会击穿到 1 的保证', () => {
+    expect(duelDamage(10, NaN)).toBe(0)
+    expect(duelDamage(NaN, 5)).toBe(0)
+    // 有限数值行为不变
+    expect(duelDamage(10, 3)).toBe(3)
+    expect(duelDamage(10, 100)).toBe(9)
+  })
 })
 
 describe('开打', () => {

@@ -37,8 +37,14 @@ export interface DuelState {
   remain: number
 }
 
-/** 切磋里这一击实际能扣多少血：打到 1 就不再扣 */
+/**
+ * 切磋里这一击实际能扣多少血：打到 1 就不再扣。
+ *
+ * NaN 直接返回 0：Math.max(0, Math.min(NaN, …)) 是 NaN，
+ * 会透过「打不死人」的下限写进血量。Infinity 仍按旧规则裁到 hp - 1。
+ */
 export function duelDamage(hp: number, amount: number): number {
+  if (Number.isNaN(hp) || Number.isNaN(amount)) return 0
   return Math.max(0, Math.min(amount, hp - DUEL_MIN_HP))
 }
 
