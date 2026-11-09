@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events'
 import type Phaser from 'phaser'
 import { KEY, Keys } from '../client/input/Keys'
 import { Mouse } from '../client/input/Mouse'
+import { Touch } from '../client/input/Touch'
 
 function keyEvent(type: string, code: string): Event {
   return Object.assign(new Event(type, { cancelable: true }), { code })
@@ -110,6 +111,57 @@ describe('Keys 的监听生命周期', () => {
     keys.attach(target)
     target.dispatchEvent(keyEvent('keydown', KEY.useMedicine))
     expect(keys.consumePress(KEY.useMedicine)).toBe(true)
+  })
+})
+
+function touchScene(): { scene: Phaser.Scene; press: (id: number, x: number, y: number) => void; start: (id: number, x: number, y: number) => void } {
+  const input = Object.assign(new EventEmitter(), { addPointer: (_quantity: number) => [] })
+  const scene = { input, scale: { width: 390 } } as unknown as Phaser.Scene
+  return {
+    scene,
+    press(id: number, x: number, y: number): void {
+      input.emit('pointerdown', { id, x, y, wasTouch: true, worldX: x, worldY: y })
+    },
+    start(id: number, x: number, y: number): void {
+      input.emit('pointerdown', { id, x, y, wasTouch: true, worldX: x, worldY: y })
+      input.emit('pointermove', { id, x: x + 60, y, wasTouch: true, worldX: x + 60, worldY: y })
+    },
+  }
+}
+
+describe('Touch 的监听生命周期', () => {
+  it('同场景重复绑定时每次触点只采样一次', () => {
+    const { scene, press } = touchScene()
+    const touch = new Touch()
+    touch.attach(scene)
+    press(1, 300, 400)
+    touch.attach(scene)
+    press(2, 300, 400)
+    expect(touch.consumeTaps()).toHaveLength(2)
+  })
+
+  it('切换场景后旧场景的触点不再采样', () => {
+    const oldS = touchScene()
+    const nextS = touchScene()
+    const touch = new Touch()
+    touch.attach(oldS.scene)
+    touch.attach(nextS.scene)
+    oldS.press(1, 300, 400)
+    nextS.press(2, 300, 400)
+    expect(touch.consumeTaps()).toHaveLength(1)
+  })
+
+  it('旧场景延迟卸载不清掉新场景的摇杆状态', () => {
+    const oldS = touchScene()
+    const nextS = touchScene()
+    const touch = new Touch()
+    touch.attach(oldS.scene)
+    touch.attach(nextS.scene)
+    nextS.start(1, 80, 500)
+    expect(touch.moveVec).toEqual({ ux: 1, uy: 0 })
+    touch.detach(oldS.scene)
+    expect(touch.stickPose).not.toBeNull()
+    expect(touch.moveVec).toEqual({ ux: 1, uy: 0 })
   })
 })
 
