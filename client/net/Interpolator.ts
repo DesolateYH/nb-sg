@@ -5,6 +5,11 @@ interface Frame<T> {
 
 const MAX_FRAMES = 40 // 40 × 50ms = 2 秒缓冲，足够覆盖 100ms 插值延迟与抖动
 
+/** 对外给出去的实体一律浅拷一层：浅拷够，插值那条路本来也只浅拷 */
+function copyItems<T extends { id: string; x: number; y: number }>(items: T[]): T[] {
+  return items.map((e) => ({ ...e }))
+}
+
 /**
  * 远端实体的延迟插值。
  *
@@ -32,12 +37,14 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
 
   sample(renderTimeMs: number): T[] {
     if (this.frames.length === 0) return []
-    if (this.frames.length === 1) return this.frames[0].items
+    // 直接返回内部数组/对象的引用，调用方改一下就会把缓冲区一起改掉
+    // （调用方按实体 id 反查、排序都是现成的事）。对外一律给副本。
+    if (this.frames.length === 1) return copyItems(this.frames[0].items)
 
     const oldest = this.frames[0]
     const newest = this.frames[this.frames.length - 1]
-    if (renderTimeMs <= oldest.timeMs) return oldest.items
-    if (renderTimeMs >= newest.timeMs) return newest.items
+    if (renderTimeMs <= oldest.timeMs) return copyItems(oldest.items)
+    if (renderTimeMs >= newest.timeMs) return copyItems(newest.items)
 
     let older = oldest
     let newer = newest
