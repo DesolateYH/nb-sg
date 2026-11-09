@@ -45,3 +45,14 @@
 - 最终变更文件：`client/audio/sfx.ts`、`tests/settings.test.ts`、`tests/sfxRuntime.test.ts`、`tests/sfxLifecycle.test.ts`、`docs/iterations/2026-11-06/subtask-10.md`。`client/ui/settings.ts` 保持不变；无共享基建、类型、依赖清单或其它任务模块修改。
 - 交付工作区：`/Users/ws.qiu/orca/workspaces/nb-sg/iterate-10-20261106`；分支保持 `DesolateYH/iterate-10-20261106`。只使用本地提交，未访问远端、生产或部署；依赖仅通过被 Git 忽略的 `node_modules` 软链复用。
 - 遗留验证边界：真实浏览器隐私/权限/配额策略、音频设备、ended 事件投递、GC/内存与听感未验证；本任务未跑全量测试，由协调会话集中运行。无已知本分支类型回归或范围外阻塞。
+
+## 第 1 轮评审补充：通过产品手势入口完成音频恢复
+
+- 评审发现并核验：`client/main.ts:87` 是产品唯一的显式 `sfx.resume()` 调用；`Menu.ts` 的点击只调用 `sfx.play('ui')`，技能/命中/拾取调用 `play()`，音量设置只调用 `setVolume()`。原第 1 轮测试手动第二次调用 `resume()`，仅证明 API 可重试，没有证明实际产品会重试；因此原“下一次手势仍可重试”的交付结论缺少调用链证据，本补充修复这一漏项。
+- 本次是原第 1 轮的评审回修，由负责人直接执行，没有派出第四个子任务，没有修改其它任务拥有的 `main.ts` 或 `Menu.ts`。
+- 先补真实失败回归：新增 `tests/sfxRecovery.test.ts`，通过 Node 的 `EventTarget` 驱动 **Sfx 自己注册的 document 手势入口**，首次入场 `resume()` 失败后不在测试中手动第二次调用它，再执行与菜单一致的 `sfx.play('ui')` 并断言声源确实启动。覆盖 pointerdown/touchend/keydown、反复拒绝、构造失败、同步恢复异常、静音后调节音量以及运行后再次 suspended。
+- 红阶段：`npx vitest run --maxWorkers=1 tests/sfxRecovery.test.ts`，退出码 1，`Test Files 1 failed (1)`、`Tests 8 failed (8)`；核心失败是手势后 context 仍为 suspended、没有创建声源、没有注册恢复入口，构造失败后的非手势音效调用还会再次构造 context。加入连续 100 次 `play()` 的断言后重跑，仍是同一命令、8 个真实失败。
+- 修复：Sfx 在初始化异常或 context suspended 时只注册一组 document 捕获监听（pointerdown/touchend/keydown），由后续鼠标/触屏/键盘手势在同步事件处理过程中调用恢复；忽略键盘长按 repeat。声音事件只负责确保等待手势，不自行重试恢复；初始化失败后也暂停非手势的重复构造。没有恢复轮询、计时器或额外依赖，公开签名不变。
+- 资源与重复调用验证：恢复为 running 或发现 closed 后移除全部三个监听，保留单例 context/master；初始恢复 Promise 尚未结束时也保留入口，新的用户手势仍可发起恢复。连续 100 次音效不会增加 resume/构造调用或重复注册监听；拒绝后保留单组监听等待下一次手势，成功后再派发三个手势不会再次调用 resume。运行后再 suspended 的下一次声音事件会重新注册一组监听，并在下一次手势恢复后再次移除。
+- 绿阶段与最终验证：`npx vitest run --maxWorkers=1 tests/sfxRecovery.test.ts tests/sfxRuntime.test.ts tests/sfxLifecycle.test.ts tests/sfx.test.ts tests/settings.test.ts`，退出码 0，`Test Files 5 passed (5)`、`Tests 54 passed (54)`，耗时 1.78s；`npm run typecheck`、`git diff --check` 均退出码 0。本次新增 8 个用例，整个任务累计新增 32 个；原三轮第 3 轮提交为 `b46084fce22a4cf5f2baf33ee0da06557312ba07`，本补充另作一个本地修复提交。
+- 本次变更仅 `client/audio/sfx.ts`、`tests/sfxRecovery.test.ts`、本日志。事件替身验证的是产品入口、恢复编排、实际声源调度及监听清理；仍未声称真实浏览器用户激活策略、物理设备播放、听感或内存测量已完成。
