@@ -126,6 +126,14 @@ describe('nearWaystation', () => {
     expect(nearWaystation(0, 0)).toBe(null)
   })
 
+  it('非有限坐标返回 null —— NaN / Infinity 不该认成最近的那一座', () => {
+    expect(nearWaystation(NaN, WAYSTATIONS[0].y)).toBe(null)
+    expect(nearWaystation(WAYSTATIONS[0].x, NaN)).toBe(null)
+    expect(nearWaystation(Infinity, WAYSTATIONS[0].y)).toBe(null)
+    expect(nearWaystation(WAYSTATIONS[0].x, -Infinity)).toBe(null)
+    expect(nearWaystation('2570' as unknown as number, WAYSTATIONS[0].y)).toBe(null)
+  })
+
   it('两座都够得着时取最近的一座 —— 但按布局这不该发生，所以顺带钉住', () => {
     // 600 的最小间距保证了不会同时够着两座；这条用例守的是「万一」时的确定性
     for (const w of WAYSTATIONS) expect(nearWaystation(w.x, w.y)?.id).toBe(w.id)
