@@ -48,4 +48,13 @@ describe('装备查表与部位边界审计', () => {
     expect(equipBonus(emptyEquipped())).toEqual({ wuli: 0, zhili: 0, tizhi: 0, minjie: 0 })
     expect(ZERO_ATTRS).toEqual({ wuli: 0, zhili: 0, tizhi: 0, minjie: 0 })
   })
+
+  it('空装备栏整体与非字符串槽位都当没穿 —— 数组的 toString 会让坏 id 查到真装备', () => {
+    expect(equipBonus(null as any)).toEqual(ZERO_ATTRS)
+    expect(equipBonus(undefined as any)).toEqual(ZERO_ATTRS)
+    expect(equipBonus({ ...emptyEquipped(), weapon: ['tiejian'] as any })).toEqual(ZERO_ATTRS)
+    expect(equipBonus({ ...emptyEquipped(), weapon: { toString: () => 'tiejian' } as any })).toEqual(ZERO_ATTRS)
+    expect(equipOf(['tiejian'] as any)).toBeNull()
+    expect(equipOf({ toString: () => 'tiejian' } as any)).toBeNull()
+  })
 })
