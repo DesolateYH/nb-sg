@@ -57,9 +57,14 @@ export function inRange(
  * 16 条 projectile 没锁目标时静默烧 CD。
  */
 export function lockRangeOf(spec: AttackSpec): number | null {
-  if (spec.kind === 'targeted') return spec.range
+  if (!spec) return null
+  if (spec.kind === 'targeted') {
+    return Number.isFinite(spec.range) && spec.range > 0 ? spec.range : null
+  }
   // 弹丸的射程是 maxRange（飞多远自灭），radius 是弹丸自己的粗细，别拿错
-  if (spec.kind === 'projectile') return spec.maxRange
+  if (spec.kind === 'projectile') {
+    return Number.isFinite(spec.maxRange) && spec.maxRange > 0 ? spec.maxRange : null
+  }
   return null
 }
 

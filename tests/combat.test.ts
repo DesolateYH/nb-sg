@@ -106,6 +106,22 @@ describe('attackRangeOf', () => {
   })
 })
 
+describe('lockRangeOf 对畸谱不抛出，也不返回不可用的射程', () => {
+  it('空谱、非有限或非正射程返回 null —— 自动锁定与闸门据此跳过', () => {
+    expect(lockRangeOf(null as unknown as AttackSpec)).toBeNull()
+    expect(lockRangeOf(undefined as unknown as AttackSpec)).toBeNull()
+    expect(lockRangeOf({ kind: 'targeted', range: NaN, dmgMul: 1, dmgType: 'phys' })).toBeNull()
+    expect(lockRangeOf({ kind: 'targeted', range: -5, dmgMul: 1, dmgType: 'phys' })).toBeNull()
+    expect(lockRangeOf({ kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9, dmgMul: 1, dmgType: 'phys', maxRange: Infinity })).toBeNull()
+    expect(lockRangeOf({ kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9, dmgMul: 1, dmgType: 'phys', maxRange: NaN })).toBeNull()
+  })
+  it('正常谱仍返回原射程', () => {
+    expect(lockRangeOf({ kind: 'targeted', range: 60, dmgMul: 1, dmgType: 'phys' })).toBe(60)
+    expect(lockRangeOf({ kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9, dmgMul: 1, dmgType: 'phys', maxRange: 264 })).toBe(264)
+    expect(lockRangeOf({ kind: 'self_aoe', radius: 60, dmgMul: 1, dmgType: 'phys', knockback: 0 })).toBeNull()
+  })
+})
+
 describe('锁定制下的职业差异', () => {
   /**
    * 横版时代豪杰靠「命中盒扫得更高」区别于剑侍（height 52 vs 44）。
