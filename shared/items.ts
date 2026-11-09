@@ -81,6 +81,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
  * 一个坏 id 不该让整条提示 / 整页背包崩掉。原型链上的名字同样不算数。
  */
 export function itemName(id: ItemId): string {
+  // id 必须是字符串：['wuzhu'] 这类数组在查表时会 ToPropertyKey 转成
+  // 'wuzhu' 字符串，从而绕过校验并查到真名字
+  if (typeof id !== 'string') return '未知物品'
   if (!Object.prototype.hasOwnProperty.call(ITEMS, id)) return '未知物品'
   return ITEMS[id].name
 }
