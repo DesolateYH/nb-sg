@@ -439,11 +439,16 @@ export interface MoveDef {
  * —— 和 attrsOf、A* 路径同一套论证。
  */
 export function skillsOf(cls: ClassId, level: number): MoveDef[] {
+  if (!isClassId(cls)) return []
   return CLASSES[cls].moves.filter((m) => m.level <= level)
 }
 
-/** 按槽位取招式。越界返回 null —— slot 来自客户端命令，调用方必须处理 null */
+/**
+ * 按槽位取招式。越界返回 null —— slot 来自客户端命令，调用方必须处理 null；
+ * 未知职业同样返回 null，不抛错。
+ */
 export function moveOf(cls: ClassId, slot: number): MoveDef | null {
+  if (!isClassId(cls)) return null
   if (!Number.isInteger(slot) || slot < 0) return null
   return CLASSES[cls].moves[slot] ?? null
 }
@@ -511,6 +516,7 @@ export function castTimeOf(cls: ClassId, slot: number): number {
  * 而这个函数已经够用。
  */
 export function attackRangeOf(cls: ClassId): number {
+  if (!isClassId(cls)) return 0
   const a = CLASSES[cls].attack.spec
   if (a.kind === 'targeted') return a.range
   if (a.kind === 'projectile') return a.maxRange

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { skillBarSlots } from '../client/render/skillBar'
-import { CLASSES, CLASS_IDS, castTimeOf, isClassId, moveOf, skillsOf } from '../shared/classes'
+import { CLASSES, CLASS_IDS, attackRangeOf, castTimeOf, isClassId, moveOf, skillsOf } from '../shared/classes'
 import type { ClassId } from '../shared/types'
 
 /**
@@ -86,6 +86,19 @@ describe('职业技能解锁与槽位一致性审计', () => {
         expect(castTimeOf(cls, slot), `${cls} slot ${slot}`).toBe(0)
       }
     }
+  })
+
+  it('未知职业不抛错 —— 按槽位查招式、查蓄气、查射程都应兜底', () => {
+    const bogus = 'bogus' as unknown as ClassId
+    expect(() => moveOf(bogus, 0)).not.toThrow()
+    expect(moveOf(bogus, 0)).toBeNull()
+    expect(skillsOf(bogus, 10)).toEqual([])
+    expect(castTimeOf(bogus, 0)).toBe(0)
+    expect(attackRangeOf(bogus)).toBe(0)
+    // 原型键同样兜底，不读取 Object.prototype
+    const proto = 'toString' as unknown as ClassId
+    expect(moveOf(proto, 0)).toBeNull()
+    expect(skillsOf(proto, 10)).toEqual([])
   })
 
   it('职业输入只接受六个原始字符串 id，拒绝原型键及字符串包装对象', () => {
