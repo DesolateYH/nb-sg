@@ -47,8 +47,10 @@ const cleanCount = (v: number) => (Number.isFinite(v) && v > 0 ? Math.floor(v) :
  * 对着 WAYSTATIONS 过滤，而不是数 v.visited.length —— 后者会把重复 id
  * 与未知 id 都算成一座驿站。
  */
-const stationCount = (v: AchieveInput) =>
-  WAYSTATIONS.filter((w) => v.visited.includes(w.id)).length
+const stationCount = (v: AchieveInput) => {
+  const visited: readonly unknown[] = Array.isArray(v.visited) ? v.visited : []
+  return WAYSTATIONS.filter((w) => visited.includes(w.id)).length
+}
 
 /**
  * 十一条。按「等级 / 战斗 / 探索 / 一条硬的」四组排，读下来是一条路线。

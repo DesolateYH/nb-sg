@@ -178,6 +178,15 @@ describe('成就表', () => {
     expect(achieved(visitAll, base({ visited: WAYSTATIONS.map((w) => w.id) }))).toBe(true)
   })
 
+  it('visited 不是数组时按踏勘过零座算，不抛', () => {
+    const visit5 = ACHIEVEMENTS.find((a) => a.id === 'visit5')!
+    for (const bad of [null, undefined, 'cun', 42]) {
+      const v = base({ visited: bad as unknown as AchieveInput['visited'] })
+      expect(visit5.progress(v).got).toBe(0)
+      expect(() => achievedIds(v)).not.toThrow()
+    }
+  })
+
   /**
    * 唯一一条会掉回去的：死一次就归零。别的都是单调增的，
    * 这一条是故意的例外 —— 它要表达的正是「一次都没死」。
