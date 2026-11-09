@@ -26,6 +26,15 @@ describe('弹道种类表', () => {
     expect(new Set(colors).size).toBe(PROJ_KINDS.length)
   })
 
+  it('未知 kind 不产出 undefined 颜色 —— 返回类型承诺 number', () => {
+    const fallback = projColorOf('unknown' as unknown as ProjKind)
+    expect(typeof fallback).toBe('number')
+    expect(fallback).toBeGreaterThanOrEqual(0)
+    expect(Number.isFinite(fallback)).toBe(true)
+    // 未知 kind 不能被误判为物理弹丸
+    expect(projPhysicalOf('unknown' as unknown as ProjKind)).toBe(false)
+  })
+
   it('招式表里出现的每一种 kind 都在表里认得出来', () => {
     for (const m of projMoves()) {
       expect(PROJ_KINDS, `${m.cls}·${m.name}`).toContain(m.kind)
