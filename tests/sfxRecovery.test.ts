@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Sfx } from '../client/audio/sfx'
+import { KEY, Keys } from '../client/input/Keys'
 
 function makeParam() {
   return {
@@ -37,7 +38,15 @@ function makeRecoveryHarness() {
   const Ctor = vi.fn(function () { return ctx })
   vi.stubGlobal('window', { AudioContext: Ctor })
   vi.stubGlobal('document', gestures)
-  return { gestures, addListener, removeListener, ctx, Ctor, oscillator, sfx: new Sfx() }
+  const sfx = new Sfx()
+  const keyTarget = new EventTarget()
+  const keys = new Keys(() => sfx.resume())
+  keys.attach(keyTarget)
+  return { gestures, keyTarget, addListener, removeListener, ctx, Ctor, oscillator, sfx }
+}
+
+function keyEvent(repeat = false): Event {
+  return Object.assign(new Event('keydown', { cancelable: true }), { code: KEY.slots[0], repeat })
 }
 
 async function settleResume(): Promise<void> {
@@ -49,34 +58,35 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('Sfx 从产品手势入口恢复', () => {
   it.each(['pointerdown', 'touchend', 'keydown'])('入场恢复拒绝后，%s 手势恢复并让菜单音效正常播放', async (type) => {
-    const { gestures, ctx, oscillator, removeListener, sfx } = makeRecoveryHarness()
+    const { gestures, keyTarget, ctx, oscillator, removeListener, sfx } = makeRecoveryHarness()
     ctx.resume.mockRejectedValueOnce(new Error('initial resume denied'))
     sfx.resume() // main.ts 的唯一一次入场调用。
     await settleResume()
     sfx.play('ui') // Menu.ts 的入口不会显式再次调用 resume。
     expect(ctx.createOscillator).not.toHaveBeenCalled()
 
-    gestures.dispatchEvent(new Event(type))
+    if (type === 'keydown') keyTarget.dispatchEvent(keyEvent())
+    else gestures.dispatchEvent(new Event(type))
     await settleResume()
     sfx.play('ui')
     expect(sfx.state()).toBe('running')
     expect(ctx.resume).toHaveBeenCalledTimes(2)
     expect(oscillator.start).toHaveBeenCalledWith(ctx.currentTime)
-    expect(removeListener).toHaveBeenCalledTimes(3)
+    expect(removeListener).toHaveBeenCalledTimes(2)
 
     for (const next of ['pointerdown', 'touchend', 'keydown']) gestures.dispatchEvent(new Event(next))
     expect(ctx.resume).toHaveBeenCalledTimes(2)
   })
 
   it('连续音效不重试或重复监听，失败后只由下一次手势再次恢复', async () => {
-    const { gestures, addListener, removeListener, ctx, sfx } = makeRecoveryHarness()
+    const { gestures, keyTarget, addListener, removeListener, ctx, sfx } = makeRecoveryHarness()
     ctx.resume.mockRejectedValueOnce(new Error('initial resume denied'))
       .mockRejectedValueOnce(new Error('retry denied'))
     sfx.resume()
     await settleResume()
     for (let i = 0; i < 100; i++) sfx.play('ui')
     expect(ctx.resume).toHaveBeenCalledOnce()
-    expect(addListener).toHaveBeenCalledTimes(3)
+    expect(addListener).toHaveBeenCalledTimes(2)
 
     gestures.dispatchEvent(new Event('pointerdown'))
     await settleResume()
@@ -84,16 +94,14 @@ describe('Sfx 从产品手势入口恢复', () => {
     expect(removeListener).not.toHaveBeenCalled()
     for (let i = 0; i < 100; i++) sfx.play('ui')
     expect(ctx.resume).toHaveBeenCalledTimes(2)
-    expect(addListener).toHaveBeenCalledTimes(3)
+    expect(addListener).toHaveBeenCalledTimes(2)
 
-    const repeatedKey = new Event('keydown')
-    Object.defineProperty(repeatedKey, 'repeat', { value: true })
-    gestures.dispatchEvent(repeatedKey)
+    keyTarget.dispatchEvent(keyEvent(true))
     expect(ctx.resume).toHaveBeenCalledTimes(2)
-    gestures.dispatchEvent(new Event('keydown'))
+    keyTarget.dispatchEvent(keyEvent())
     await settleResume()
     expect(ctx.resume).toHaveBeenCalledTimes(3)
-    expect(removeListener).toHaveBeenCalledTimes(3)
+    expect(removeListener).toHaveBeenCalledTimes(2)
   })
 
   it('构造失败后通过触屏手势重建 context，不要求产品再次显式 resume', async () => {
@@ -112,10 +120,10 @@ describe('Sfx 从产品手势入口恢复', () => {
   })
 
   it('resume 同步抛错后仍可由下一次键盘手势恢复', async () => {
-    const { gestures, ctx, sfx } = makeRecoveryHarness()
+    const { keyTarget, ctx, sfx } = makeRecoveryHarness()
     ctx.resume.mockImplementationOnce(() => { throw new Error('resume denied') })
     expect(() => sfx.resume()).not.toThrow()
-    gestures.dispatchEvent(new Event('keydown'))
+    keyTarget.dispatchEvent(keyEvent())
     await settleResume()
     sfx.play('ui')
     expect(ctx.resume).toHaveBeenCalledTimes(2)
@@ -144,12 +152,12 @@ describe('Sfx 从产品手势入口恢复', () => {
     ctx.state = 'suspended'
     for (let i = 0; i < 100; i++) sfx.play('ui')
     expect(ctx.resume).toHaveBeenCalledOnce()
-    expect(addListener).toHaveBeenCalledTimes(6)
+    expect(addListener).toHaveBeenCalledTimes(4)
     gestures.dispatchEvent(new Event('touchend'))
     await settleResume()
     sfx.play('ui')
     expect(ctx.resume).toHaveBeenCalledTimes(2)
     expect(ctx.createOscillator).toHaveBeenCalledOnce()
-    expect(removeListener).toHaveBeenCalledTimes(6)
+    expect(removeListener).toHaveBeenCalledTimes(4)
   })
 })

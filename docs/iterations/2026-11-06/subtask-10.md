@@ -56,3 +56,17 @@
 - 资源与重复调用验证：恢复为 running 或发现 closed 后移除全部三个监听，保留单例 context/master；初始恢复 Promise 尚未结束时也保留入口，新的用户手势仍可发起恢复。连续 100 次音效不会增加 resume/构造调用或重复注册监听；拒绝后保留单组监听等待下一次手势，成功后再派发三个手势不会再次调用 resume。运行后再 suspended 的下一次声音事件会重新注册一组监听，并在下一次手势恢复后再次移除。
 - 绿阶段与最终验证：`npx vitest run --maxWorkers=1 tests/sfxRecovery.test.ts tests/sfxRuntime.test.ts tests/sfxLifecycle.test.ts tests/sfx.test.ts tests/settings.test.ts`，退出码 0，`Test Files 5 passed (5)`、`Tests 54 passed (54)`，耗时 1.78s；`npm run typecheck`、`git diff --check` 均退出码 0。本次新增 8 个用例，整个任务累计新增 32 个；原三轮第 3 轮提交为 `b46084fce22a4cf5f2baf33ee0da06557312ba07`，本补充另作一个本地修复提交。
 - 本次变更仅 `client/audio/sfx.ts`、`tests/sfxRecovery.test.ts`、本日志。事件替身验证的是产品入口、恢复编排、实际声源调度及监听清理；仍未声称真实浏览器用户激活策略、物理设备播放、听感或内存测量已完成。
+
+## 第 1 轮第二次评审补充：游戏键在 Keys 守卫前恢复音频
+
+- 协调会话真实浏览器评审发现：Keys 在 window capture 调用 `stopImmediatePropagation()`，技能键、Tab、Enter 无法到达 Sfx 的 document capture 恢复监听。原单独 EventTarget 测试没有实际 Keys，漏掉传播阻断；即使把音频监听改到 window，Keys 先挂载、音频后挂起时仍存在注册顺序问题。
+- 基线核验：当前 worktree 原 HEAD 为 `235eab0`，本地集成分支已将它合入为 `3d4d1add6c20cbccfc0c85a0758a098ba3188d65`，并含任务 08 焦点/重复绑定修复和任务 20 销毁修复。先以 `git log --left-right --cherry-pick` 确认此前四个提交均已覆盖，再在原分支 rebase 到该本地集成版本；没有切换分支、访问远端或编辑其它 worktree。
+- 本次由负责人直接完成原恢复问题的回修，没有新增第 4 个子任务；协调会话已明确授权必要的 `Keys.ts`、`GameScene.ts` 与专用测试扩展。
+- 新增 `tests/keysAudioRecovery.test.ts`：使用实际 `GameScene` 构造出的 Keys、实际 Sfx 和原生 EventTarget，只替换 Phaser Scene 基类及 Web Audio 设备；全局 sfx.resume 委托给逐用例隔离的真实 Sfx 实例。Keys 先注册，后注册的恢复/观察监听会被其真实 `stopImmediatePropagation()` 阻断，既覆盖原问题，也覆盖“仅移动到同一 target 但注册较晚”仍然失败的顺序；此测试不声称模拟完整 DOM 父子传播。
+- 真实红阶段：`npx vitest run --maxWorkers=1 tests/keysAudioRecovery.test.ts` 首版为 7 失败/1 通过；补齐未拦截按键的异步恢复约束后，退出码 1，`Test Files 1 failed (1)`、`Tests 7 failed | 2 passed (9)`。Digit1/Tab/Enter 在入场拒绝和已挂载后再次 suspended 两种顺序下均收到 resume 调用数 1、预期 2；重复绑定场景也未恢复。输入框放行和未拦截键两个原本正确场景保留，没有伪造失败。
+- 最小修复：Keys 构造器新增可选 `onGesture` 回调，在 onDown 的输入框/UI/传播守卫之前对非 repeat 事件调用；GameScene 仅把 Keys 构造改为注入 `() => sfx.resume()`。输入适配层没有 import 音频，回调随现有 attach/detach 生命周期收发事件；不增加新的全局键盘监听。Sfx 删除 document keydown 恢复监听，仅保留可回收的 pointerdown/touchend，避免未拦截按键在异步恢复期间从两条路径重复 resume。
+- 9 个新增回归还确认：被拦截键照常 preventDefault/保留一次按下边沿，后注册观察器确实收不到事件；输入框/UI 门禁不产生游戏操作但能恢复音频；同目标重复 attach 只回调一次，repeat 不触发恢复，detach 后不再调用；未拦截 KeyX 在异步恢复未完成时也仅发起一次恢复。原 `sfxRecovery` 的键盘场景改走真实 Keys，监听清理计数更新为两种指针手势。
+- 保留其它任务修复：Keys 的 onUp 焦点释放、blur 清理、同目标幂等绑定、换目标卸载、detach 清队列均未改动；GameScene 的凭据 try/catch、shutdown 的 keys.detach/menu.destroy/chat.destroy 也未改动。没有修改 main.ts、Mouse、UI 控件或共享测试基建。
+- 定向绿阶段：场景/键盘联合命令 `npx vitest run --maxWorkers=1 tests/keysAudioRecovery.test.ts tests/keys.test.ts tests/inputLifecycle.test.ts tests/gameSceneCredentials.test.ts` 为 4 文件、43 用例通过；音频联合命令 `npx vitest run --maxWorkers=1 tests/sfxRecovery.test.ts tests/sfxRuntime.test.ts tests/sfxLifecycle.test.ts tests/sfx.test.ts tests/keysAudioRecovery.test.ts` 为 5 文件、41 用例通过。
+- 最终联合验证：`npx vitest run --maxWorkers=1 tests/keysAudioRecovery.test.ts tests/keys.test.ts tests/inputLifecycle.test.ts tests/inputGuard.test.ts tests/mouse.test.ts tests/sfxRecovery.test.ts tests/sfxRuntime.test.ts tests/sfxLifecycle.test.ts tests/sfx.test.ts tests/settings.test.ts tests/gameSceneCredentials.test.ts tests/chatBox.test.ts tests/menuLifecycle.test.ts`，退出码 0，`Test Files 13 passed (13)`、`Tests 130 passed (130)`，耗时 7.38s；`npm run typecheck`、`git diff --check` 均退出码 0。
+- 本次变更为 `client/input/Keys.ts`、`client/scenes/GameScene.ts`、`client/audio/sfx.ts`、`tests/keysAudioRecovery.test.ts`、`tests/sfxRecovery.test.ts` 和本日志；新增本地提交，SHA 随 worker_done 回报。真实浏览器层级传播、用户激活和设备播放的最终集成验证由协调会话执行，本次没有重跑全量或访问远端/生产。
