@@ -709,3 +709,42 @@ describe('失活判据本身', () => {
     expect(idleCheck({ sinceLastMsgMs: 60_000, lateMs: IDLE_LATE_MS })).toBe('inactive')
   })
 })
+
+describe('畸形消息不能打断消息泵', () => {
+  it('JSON null 消息被忽略 —— 状态不动，也不会抛', () => {
+    const h = harness()
+    goOnline(h)
+    expect(() => h.live().fireMessage(null)).not.toThrow()
+    expect(h.last().phase).toBe('online')
+    expect(h.seen.snapshots).toBe(1)
+  })
+
+  it('缺 players 数组的 snapshot 当没收到 —— 不判首帧、不往上交、不抛', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    expect(() => h.live().fireMessage({ t: 'snapshot', tick: 1, ackSeq: -1, self: {} })).not.toThrow()
+    expect(h.last().phase).toBe('first')
+    expect(h.seen.snapshots).toBe(0)
+    // 在线后形状不对的 snapshot 同样不往上交
+    h.live().fireMessage(snapshotMsg(['p1']))
+    expect(h.last().phase).toBe('online')
+    expect(() => h.live().fireMessage({ t: 'snapshot', tick: 2, ackSeq: 0, self: {} })).not.toThrow()
+    expect(h.seen.snapshots).toBe(1)
+    expect(h.conn.online).toBe(true)
+  })
+
+  it('players 里混进空项时首帧判定不抛 —— 空项跳过', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    expect(() => h.live().fireMessage({
+      t: 'snapshot', tick: 1, ackSeq: -1, self: {},
+      players: [null, { id: 'p1' }], mobs: [], drops: [],
+      projectiles: [], fields: [], gathered: [],
+    })).not.toThrow()
+    expect(h.last().phase).toBe('online')
+  })
+})
