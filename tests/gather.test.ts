@@ -13,6 +13,7 @@ import { walkable } from '../shared/pathfind'
 import { CENTER_X, CENTER_Y, PATROL_RADIUS, PLAYER_R } from '../shared/constants'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { handleGather, tickGatherNodes } from '../server/net'
+import { rollDrops } from '../server/spawner'
 import { countOf } from '../server/inventory'
 import { buildWorld } from '../server/loop'
 import { parseClientMsg } from '../shared/protocol'
@@ -282,5 +283,23 @@ describe('协议与快照', () => {
     expect(buildWorld(room).gathered).toEqual([])
     handleGather(room, 'p1', n.id)
     expect(buildWorld(room).gathered).toEqual([n.id])
+  })
+})
+
+/**
+ * 掉落滚动数值边界（elite.test.ts 不在本轮独占 scope 内，借世界层测试文件安放此例）。
+ * rand 是可注入的：测试替身经常返回 1 去逼临界，这时不夹的话
+ * min + floor(1 * (max - min + 1)) = max + 1，掉得比表里写的还多。
+ */
+describe('掉落滚动的数值边界', () => {
+  it('概率判定用掉一次 rand 后第二次恰好返回 1，数量仍落在 [min,max] 内', () => {
+    const seq = [0, 1]
+    let i = 0
+    const rand = () => seq[Math.min(i++, seq.length - 1)]
+    const drops = rollDrops('hongdiao', rand, false)
+    const wuzhu = drops.filter((d) => d.itemId === 'wuzhu')
+    expect(wuzhu).toHaveLength(1)
+    expect(wuzhu[0].count).toBeGreaterThanOrEqual(20)
+    expect(wuzhu[0].count).toBeLessThanOrEqual(40)
   })
 })
