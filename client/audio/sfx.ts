@@ -171,16 +171,27 @@ export class Sfx {
   private noiseBuf: AudioBuffer | null = null
   private throttle = new SfxThrottle()
   private volume = DEFAULT_VOLUME
+  private recoveryTarget: Document | null = null
+  private readonly recoveryGestures = ['pointerdown', 'touchend', 'keydown'] as const
+  private readonly recoverOnGesture = (event: Event): void => {
+    if (event.type === 'keydown' && (event as KeyboardEvent).repeat) return
+    this.resume()
+  }
 
   /** 在用户手势里调。第一次调时才真正建 AudioContext */
   resume(): void {
     const ctx = this.ensure()
     if (ctx && ctx.state === 'suspended') {
+      this.waitForGesture()
       try {
-        void ctx.resume().catch(() => {})
+        void ctx.resume().catch(() => {}).then(() => {
+          if (ctx.state === 'running' || ctx.state === 'closed') this.stopWaitingForGesture()
+        })
       } catch {
-        // 音频被浏览器拒绝不能阻止入场；保留 context，下一次手势仍可重试。
+        // 保留手势监听，后续菜单/移动/音量操作会再尝试，不依赖入场页再次调用。
       }
+    } else if (ctx?.state === 'running' || ctx?.state === 'closed') {
+      this.stopWaitingForGesture()
     }
   }
 
@@ -196,6 +207,22 @@ export class Sfx {
   /** 诊断用：AudioContext 现在是什么状态。scripts/browser-check.mjs 会读它 */
   state(): string {
     return this.ctx?.state ?? 'none'
+  }
+
+  private waitForGesture(): void {
+    if (this.recoveryTarget || typeof document === 'undefined') return
+    this.recoveryTarget = document
+    for (const type of this.recoveryGestures) {
+      this.recoveryTarget.addEventListener(type, this.recoverOnGesture, true)
+    }
+  }
+
+  private stopWaitingForGesture(): void {
+    if (!this.recoveryTarget) return
+    for (const type of this.recoveryGestures) {
+      this.recoveryTarget.removeEventListener(type, this.recoverOnGesture, true)
+    }
+    this.recoveryTarget = null
   }
 
   private ensure(): AudioContext | null {
@@ -226,14 +253,22 @@ export class Sfx {
       } catch {
         // 清理失败同样不能打断游戏。
       }
+      this.waitForGesture()
       return null
     }
   }
 
   play(id: SfxId): void {
-    if (this.volume === 0) return
+    // 初始化失败后只等下一次手势，不让战斗事件逐帧重建 context。
+    if (this.volume === 0 || (this.recoveryTarget && !this.ctx)) return
     const ctx = this.ensure()
-    if (!ctx || !this.master || ctx.state !== 'running') return
+    if (!ctx || !this.master) return
+    if (ctx.state !== 'running') {
+      if (ctx.state === 'suspended') this.waitForGesture()
+      else if (ctx.state === 'closed') this.stopWaitingForGesture()
+      return
+    }
+    this.stopWaitingForGesture()
     if (!this.throttle.allow(id, ctx.currentTime * 1000)) return
     for (const v of SFX[id]) this.voice(ctx, this.master, v)
   }
