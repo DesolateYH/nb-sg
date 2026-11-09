@@ -147,6 +147,12 @@ describe('nearGatherNode', () => {
   it('荒郊野外返回 null', () => {
     expect(nearGatherNode(1, 1)).toBe(null)
   })
+
+  it('NaN 坐标返回 null，不是随便一处采集点', () => {
+    expect(nearGatherNode(NaN, 2400)).toBe(null)
+    expect(nearGatherNode(2400, NaN)).toBe(null)
+    expect(nearGatherNode(NaN, NaN)).toBe(null)
+  })
 })
 
 describe('采集', () => {
