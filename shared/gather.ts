@@ -111,6 +111,7 @@ export function gatherNodeOf(id: string): GatherNode | null {
  * 但「取最近」让结果与书写顺序无关。
  */
 export function nearGatherNode(x: number, y: number): GatherNode | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
   let best: GatherNode | null = null
   let bestD = Infinity
   for (const n of GATHER_NODES) {
