@@ -561,15 +561,17 @@ export function cellCenter(c: Cell): Waypoint {
  * 连续判定，比网格判定精细——巡逻圆那条硬约束用的是这个。
  */
 export function blocked(map: MapDef, x: number, y: number, r: number): boolean {
-  if (x < r || y < r || x > map.width - r || y > map.height - r) return true
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(r)) return true
+  const rr = r < 0 ? 0 : r
+  if (x < rr || y < rr || x > map.width - rr || y > map.height - rr) return true
   for (const o of map.obstacles) {
     if (o.shape === 'rect') {
       const nx = Math.max(o.x, Math.min(x, o.x + o.w))
       const ny = Math.max(o.y, Math.min(y, o.y + o.h))
-      if ((x - nx) ** 2 + (y - ny) ** 2 < r * r) return true
+      if ((x - nx) ** 2 + (y - ny) ** 2 < rr * rr) return true
       continue
     }
-    if ((x - o.x) ** 2 + (y - o.y) ** 2 < (o.r + r) ** 2) return true
+    if ((x - o.x) ** 2 + (y - o.y) ** 2 < (o.r + rr) ** 2) return true
   }
   return false
 }
