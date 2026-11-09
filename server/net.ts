@@ -282,7 +282,16 @@ export function handleUseItem(room: Room, playerId: string, slot: number): void 
   if (!s) return
 
   // 判据是「有没有效果」而不是「kind 是不是 consumable」。两者由 items.ts
-  // 保证同时成立，但**只查一处**才不会有一天它们对不上
+  // 保证同时成立，但**只查一处**才不会有一天它们对不上。
+  // 背包 itemId 认不出时当作不能使用（itemName 也有未知兜底），
+  // 不能读 ITEMS[未知].use 把整条消息打崩。
+  if (!Object.prototype.hasOwnProperty.call(ITEMS, s.itemId)) {
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `${itemName(s.itemId)}不能使用`,
+    })
+    return
+  }
   const use = ITEMS[s.itemId].use
   if (!use) {
     room.events.push({
