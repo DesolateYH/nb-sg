@@ -32,3 +32,59 @@
   抛错（磁盘路径不可写）时的半初始化状态。
 - `client/net/Connection.ts` 的重连退避只有行为测试，没有对「页面隐藏很久后
   回来」的时钟跳变做专门断言。
+
+## 2026-11-09 lane1 增补
+
+本轮 5 轮均为 tier 2 单文件改动（constants/equip/stats/attrs/items 各 1 轮），未触碰 tier 4（并发重构、公开 API/schema、部署、依赖升级），未改 package.json/lock。
+
+- 未做（见 `.self-iteration/lane1-backlog.md` L1-06~L1-09）：`attrsOf` 未知职业回退语义、`rankPlayers` 非数组/空行、`EQUIPS`/`ITEMS`/`PART_NAME` 冻结、极大等级溢出封顶。均因可达性弱或回退语义未定而留作 proposed/deferred。
+- 评审方式：嵌套 `subagent` 受深度上限阻断，改用全新 `opencode run --agent general` 会话只给 diff+claim+RED/GREEN 做 falsifier。
+
+## Lane2（2026-11-09，5 轮）未做的 Tier3/4
+
+- L2-1 `shared/waystation.ts distFromVillage` 在坐标污染时返回 NaN、破坏传送页排序 —— 静态数据无真实触发路径，低优先级。
+- L2-4 `shared/craft.ts CRAFT_RANGE`（90）与服务端 handleCraft 实际用的 `NPC_RANGE`（90）是两套同值常量，统一无行为变化。
+- Tier4（改公共 API / 部署 / 依赖）：无。
+
+## lane3（2026-11-09，5 轮）延后项 — tier4 未碰
+
+- **弹丸/怪结算并行化（backlog 06）**：`stepProjectile` 与 `stepMob` 的 settle/clamp 若改并行结算属并发重构（tier4），本轮不做。需人工在隔离环境下测竞态与确定性。
+- **`StatusInstance` 字段/协议升版（backlog 07）**：加字段或升协议属 schema 变更（tier4），本轮不做。
+
+## lane4（2026-11-09）未做项
+
+- `shared/combat.ts` 的 `circlesOverlap` 负半径语义：不可观测，留待统一输入归一化处理。
+- `shared/duel.ts` 的 `duelOver(NaN)` 目前为 `false`：已在 `duelDamage` 处挡住，未立轮。
+- `attrs` 链未知职业不在 lane4 scope 内，未做。
+
+## Lane5（2026-11-09，5 轮）新增延后项
+
+- **寻路/快照并发改动（backlog H，tier4）**：未动。
+- **部署/依赖升级（backlog I，tier4）**：未动。
+- **`ringBoundary` 非整数 steps（backlog F）**：需先定语义再取证，留下一轮。
+- **`eliteHpOf/eliteAtkOf` 未知 type（backlog G）**：语义未定，暂缓。
+
+## lane6（2026-11-09，5 轮）遗留
+
+tier 4：存档库单进程假设、精度 cap 数值决策、存档数字清洗层约定（详见 `.self-iteration/lane6-backlog.md` L6-D1）。
+rejected-but-real：`countOf` 双槽近 MAX 求和不精确、`parseEquipped` 的 `in` 风格不一致、`rollDrops` 的 `rand` 负数不夹下界、`consumeItem` 未认货币 wuzhu。
+
+## Lane7 延后项 (2026-11-09 lane7)
+
+- L6 state-cleanup：离线玩家在途弹丸/阵法仍保留并可命中，设计未定。
+- L7 deploy：PORT 非数字产 NaN，属部署 tier4 未碰。
+
+## Lane8（2026-11-09，5 轮）遗留
+
+- **questBarLayout 的 rows 非有限**（L8-06）：真实调用方恒为 1/2，观测不到。
+- **zoneBanner 的 bannerY 非有限**（L8-07）：坏视口回退语义未定。
+- 另 R4 `Infinity 半径 × size≥1` 仍可产出大圈/NaN，属范围外。
+
+## lane9 轮（2026-11-09，5 轮）
+
+无 tier4 需要。评估后不做：`postfx.warmMatrix` k 夹位（无外部污染面）、`water.insetOutline` 绘制层防御（入参全内部常量）、`dashSegments` 有限大 count 未加人工上限。
+
+## Lane10（2026-11-09，5 轮，均 tier2）
+
+- **ChatBox/Menu 对 `Keys.uiActive` 双写**：修法需引用计数 API（tier3）未做。
+- **Mouse/Touch 非有限指针坐标**、**ServerClock 非有限入参**、**guard 无卸载入口**、**SfxThrottle 时钟回退**：均可达性弱，defer。
