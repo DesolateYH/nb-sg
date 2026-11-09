@@ -48,5 +48,7 @@ export function projPhysicalOf(kind: ProjKind): boolean {
 }
 
 export function projColorOf(kind: ProjKind): number {
-  return PROJ_COLOR[kind]
+  // 未知 kind（存档/协议脏数据）兜底白色：这里承诺 number，
+  // 返回 undefined 会让渲染拿到不可用的填充色。
+  return PROJ_COLOR[kind] ?? 0xffffff
 }
