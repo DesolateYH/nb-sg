@@ -148,6 +148,17 @@ describe('悬赏纯函数', () => {
     expect(bountyDone({ id: 'zhuyeqing', killed: mobDef.need + 1 })).toBe(true)
   })
 
+  it('bountyDone 拒绝伪造进度 —— 字符串强制转换、NaN、无穷、小数、空对象都不算够', () => {
+    expect(bountyDone({ id: 'zhuyeqing', killed: '5' as unknown as number })).toBe(false)
+    expect(bountyDone({ id: 'zhuyeqing', killed: NaN })).toBe(false)
+    expect(bountyDone({ id: 'zhuyeqing', killed: Infinity })).toBe(false)
+    expect(bountyDone({ id: 'zhuyeqing', killed: 4.5 })).toBe(false)
+    expect(bountyDone({ id: 'zhuyeqing', killed: -1 })).toBe(false)
+    expect(bountyDone({ id: 'zhuyeqing', killed: undefined as unknown as number })).toBe(false)
+    expect(bountyDone(null as unknown as Parameters<typeof bountyDone>[0])).toBe(false)
+    expect(bountyDone({ id: 'no_such_bounty' as Parameters<typeof bountyDone>[0]['id'], killed: 99 })).toBe(false)
+  })
+
   it('bountyTargetName —— 打怪类取怪名，采集类取物品名', () => {
     expect(bountyTargetName(mobDef)).toBe(MOBS[mobDef.mob].name)
     expect(bountyTargetName(itemDef)).toBe(ITEMS[itemDef.item].name)

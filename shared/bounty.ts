@@ -122,10 +122,11 @@ export function isBountyId(v: unknown): v is BountyId {
   return typeof v === 'string' && Object.prototype.hasOwnProperty.call(BOUNTIES, v)
 }
 
-/** 打够了吗 */
+/** 打够了吗。killed 是整数步进的进度：非整数（含 "5" 这类会被 >= 强转成数字的）不算够 */
 export function bountyDone(b: BountyState): boolean {
+  if (!b || typeof b !== 'object') return false
   const def = bountyOf(b.id)
-  return def !== null && b.killed >= def.need
+  return def !== null && Number.isInteger(b.killed) && b.killed >= def.need
 }
 
 /**
