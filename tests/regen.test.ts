@@ -45,6 +45,23 @@ describe('regenStep', () => {
   it('跟时间成正比', () => {
     expect(regenStep(100, 2)).toBeCloseTo(regenStep(100, 1) * 2)
   })
+
+  it('非正或非有限上限、以及非正或非有限 dt 都视为无回血——'
+    + '0 上限仍回 1 会给已死者凭空加血，负数会变成隐性扣血', () => {
+    expect(regenStep(-100, 1)).toBe(0)
+    expect(regenStep(100, -1)).toBe(0)
+    expect(regenStep(NaN, 1)).toBe(0)
+    expect(regenStep(Infinity, 1)).toBe(0)
+    expect(regenStep(100, NaN)).toBe(0)
+    expect(regenStep(100, Infinity)).toBe(0)
+  })
+
+  it('regenTickAmount 对非法上限返回 0——而不是 Math.max(1,…) 兜底出凭空的 1 点或 NaN', () => {
+    expect(regenTickAmount(0)).toBe(0)
+    expect(regenTickAmount(-100)).toBe(0)
+    expect(regenTickAmount(NaN)).toBe(0)
+    expect(regenTickAmount(Infinity)).toBe(0)
+  })
 })
 
 describe('脱战计时', () => {
