@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CLASSES, CLASS_IDS, attackRangeOf, castTimeOf, isClassId } from '../shared/classes'
+import { CLASSES, CLASS_IDS, attackRangeOf, castTimeOf, damageOf, isClassId } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
 import type { ClassId, ItemId } from '../shared/types'
 
@@ -120,5 +120,18 @@ describe('派生查询', () => {
     expect(castTimeOf('jianshi', 0)).toBe(0)
     expect(castTimeOf('jianshi', 99)).toBe(0)
     expect(castTimeOf('huanling', 3)).toBe(0)   // 唤灵只有 3 招
+  })
+
+  it('damageOf 对非法数值不产出负伤害或 NaN —— 这会污染调用方血量', () => {
+    // 正常路径不受影响
+    expect(damageOf(20, 1.5)).toBe(30)
+    // 负基数/负倍率不能变成治疗
+    expect(damageOf(-5, 1.5)).toBe(0)
+    expect(damageOf(10, -2)).toBe(0)
+    // 非有限值不能让血量变成 NaN 或 Infinity
+    expect(damageOf(NaN, 1.5)).toBe(0)
+    expect(damageOf(10, NaN)).toBe(0)
+    expect(damageOf(Infinity, 1.5)).toBe(0)
+    expect(damageOf(10, Infinity)).toBe(0)
   })
 })

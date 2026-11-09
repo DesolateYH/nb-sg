@@ -457,8 +457,14 @@ export function isClassId(v: unknown): v is ClassId {
 }
 
 
-/** 一次出招的最终伤害。第一个参数是 powerOf 算出的伤害基数（武力或智力） */
+/**
+ * 一次出招的最终伤害。第一个参数是 powerOf 算出的伤害基数（武力或智力）。
+ *
+ * 非有限或负数直接返回 0：负伤害会变成治疗、NaN/Infinity 会写进血量，
+ * 之后 hp 与任何比较都恒假。正常招式 atk ≥ 0 且 dmgMul > 0，不受影响。
+ */
 export function damageOf(atk: number, dmgMul: number): number {
+  if (!Number.isFinite(atk) || !Number.isFinite(dmgMul) || atk < 0 || dmgMul < 0) return 0
   return Math.round(atk * dmgMul)
 }
 
