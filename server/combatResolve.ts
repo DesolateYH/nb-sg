@@ -585,8 +585,11 @@ export function applyAllyHeal(
 export function applyDispel(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'dispel' }>,
 ): void {
+  const foeId = duelFoe(room, p)?.id
   for (const other of room.players.values()) {
     if (other.dead) continue
+    // 切磋对手是敌人不是己方：驱散替他清毒等于白送队友
+    if (foeId !== undefined && other.id === foeId) continue
     if (Math.hypot(other.x - p.x, other.y - p.y) > spec.radius) continue
     other.statuses = other.statuses.filter((s) => !STATUSES[s.id].harmful)
   }

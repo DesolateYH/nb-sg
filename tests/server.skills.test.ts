@@ -798,4 +798,11 @@ describe('切磋期间的状态跳', () => {
     expect(b.hp).toBe(55)
     expect(room.duelOf('a')).not.toBeNull()
   })
+
+  it('太极清灵术不替切磋对手清毒', () => {
+    const { room, a, b } = duelRoom()
+    applyStatus(b.statuses, 'zhongdu', 6, 3)
+    applyDispel(room, a, { kind: 'dispel', radius: 336 })
+    expect(b.statuses.map((s) => s.id)).toContain('zhongdu')
+  })
 })
