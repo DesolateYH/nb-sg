@@ -103,6 +103,23 @@ describe('addItem', () => {
     expect(addItem(p, 'zhusun', 4)).toBe(true)
     expect(countOf(p, 'zhusun')).toBe(5)
   })
+
+  it.each(['__proto__', 'constructor', 'toString'])('原型链上的名字 %s 不是道具，拒绝整笔且背包不变', (itemId) => {
+    const p = player()
+    p.wuzhu = 100
+    p.inventory = [{ itemId: 'zhusun', count: 3 }]
+    // ITEMS[itemId].stackable 对这几个名字读到的是 Object.prototype / 函数，
+    // 不拦的话它们会被当成不可堆叠道具塞进背包，之后取价、计数全乱
+    expect(addItem(p, itemId as any, 1)).toBe(false)
+    expect(p.wuzhu).toBe(100)
+    expect(p.inventory).toEqual([{ itemId: 'zhusun', count: 3 }])
+  })
+
+  it('完全未知的物品名返回 false 而不是抛 TypeError', () => {
+    const p = player()
+    expect(addItem(p, '屠龙刀' as any, 1)).toBe(false)
+    expect(p.inventory).toEqual([])
+  })
 })
 
 describe('consumeSlot', () => {
