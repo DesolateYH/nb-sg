@@ -64,6 +64,18 @@ describe('partyShare', () => {
       expect(Number.isInteger(partyShare(37, n))).toBe(true)
     }
   })
+
+  it('没人分时给 0，不要凭空造出一份全款经验', () => {
+    expect(partyShare(100, 0)).toBe(0)
+    expect(partyShare(100, -2)).toBe(0)
+  })
+
+  it('非有限或负的金额、人数不泄漏 NaN 或负经验', () => {
+    expect(partyShare(100, NaN)).toBe(0)
+    expect(partyShare(NaN, 2)).toBe(0)
+    expect(partyShare(Infinity, 2)).toBe(0)
+    expect(partyShare(-50, 2)).toBe(0)
+  })
 })
 
 describe('组队', () => {
