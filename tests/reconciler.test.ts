@@ -511,6 +511,24 @@ describe('状态的和解', () => {
     expect(() => r.predict(mkInput(1), MAP, null)).not.toThrow()
   })
 
+  it('init 不改写调用方的对象，也不持有它的引用', () => {
+    const r = new Reconciler()
+    const p = mkPlayer()
+    applyStatus(p.statuses, 'zhongdu', 2)
+    p.statuses.push({
+      id: '__nope__', remain: 1, mag: 0, acc: 0, stacks: 1,
+    } as unknown as StatusInstance)
+    const before = structuredClone(p)
+
+    r.init(p)
+    // 过滤未知状态不能落在调用方的对象上
+    expect(p).toEqual(before)
+    // 调用方之后继续用同一份对象，不该改到预测基线
+    p.x += 100
+    expect(r.local.x).toBe(before.x)
+    expect(() => r.predict(mkInput(1), MAP, null)).not.toThrow()
+  })
+
   it('本地会预测状态的 remain 递减 —— 图标倒计时才不会卡住', () => {
     const r = new Reconciler()
     const p = mkPlayer()
