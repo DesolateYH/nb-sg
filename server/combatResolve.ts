@@ -458,7 +458,10 @@ function applyAllyBuff(
 export function applyPlayerStatusTick(room: Room, p: PlayerState, t: StatusTick): void {
   if (p.dead) return
   if (t.effect === 'dot') {
-    hurtPlayer(room, p, t.amount)
+    // 切磋里直接伤害打不死人（DUEL_MIN_HP 夹血），DoT 走同一条夹血路。
+    // 走 hurtPlayer 的话一跳中毒就能把人打到 0 血死亡，绕过认输还血。
+    if (room.duelOf(p.id)) hurtDuel(room, p, t.amount)
+    else hurtPlayer(room, p, t.amount)
     return
   }
   const before = p.hp

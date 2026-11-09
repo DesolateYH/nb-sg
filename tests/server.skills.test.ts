@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
+import { handleDuelAccept, handleDuelRequest } from '../server/net'
 import { newMob } from '../server/spawner'
 import {
   applyAllyHeal, applyDispel, applyMobStatusTick, applyPlayerStatusTick,
@@ -762,5 +763,39 @@ describe('trap_field（旋箭阵）', () => {
     expect(room.fields.size).toBe(1)
     for (let i = 0; i < 4; i++) stepFields(room)
     expect(room.fields.size).toBe(0)
+  })
+})
+
+describe('切磋期间的状态跳', () => {
+  function duelRoom() {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'jianshi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    a.x = 1200
+    a.y = 1200
+    b.x = 1240
+    b.y = 1200
+    b.hp = 60
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    handleDuelRequest(room, 'a', 'b')
+    handleDuelAccept(room, 'b')
+    return { room, a, b }
+  }
+
+  it('切磋里中毒tick打不死人，到1结束并还原开打时的血', () => {
+    const { room, b } = duelRoom()
+    applyPlayerStatusTick(room, b, { id: 'zhongdu', effect: 'dot', amount: 100 })
+    expect(b.dead).toBe(false)
+    expect(room.duelOf('a')).toBeNull()
+    expect(b.hp).toBe(60)
+  })
+
+  it('切磋里中毒tick小额照常扣血，不提前结束', () => {
+    const { room, b } = duelRoom()
+    applyPlayerStatusTick(room, b, { id: 'zhongdu', effect: 'dot', amount: 5 })
+    expect(b.dead).toBe(false)
+    expect(b.hp).toBe(55)
+    expect(room.duelOf('a')).not.toBeNull()
   })
 })
