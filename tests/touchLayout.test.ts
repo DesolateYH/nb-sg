@@ -26,6 +26,12 @@ describe('uiScaleOf', () => {
     expect(uiScaleOf(240, 320)).toBeGreaterThanOrEqual(0.85)
     expect(uiScaleOf(2000, 2000)).toBeLessThanOrEqual(1.4)
   })
+
+  it('非有限短边回下界 —— NaN 算出来会污染整套排版的半径', () => {
+    expect(uiScaleOf(NaN, 844)).toBe(0.85)
+    expect(uiScaleOf(390, NaN)).toBe(0.85)
+    expect(uiScaleOf(NaN, NaN)).toBe(0.85)
+  })
 })
 
 describe('touchLayout', () => {
@@ -286,12 +292,22 @@ describe('stickVector', () => {
     expect(stickVector({ x: 0, y: 0 }, NaN, 0)).toBeNull()
     expect(stickVector({ x: 0, y: 0 }, 0, Infinity)).toBeNull()
   })
+
+  it('非有限的原点也不产生方向 —— NaN 原点会算出 NaN 的单位向量', () => {
+    expect(stickVector({ x: NaN, y: 0 }, 100, 100)).toBeNull()
+    expect(stickVector({ x: Infinity, y: 0 }, 100, 100)).toBeNull()
+  })
 })
 
 describe('stickKnob', () => {
   it('非有限的触点把摇杆帽留在原点 —— 不能算出 NaN 的偏移', () => {
     expect(stickKnob({ x: 0, y: 0 }, NaN, 0)).toEqual({ dx: 0, dy: 0 })
     expect(stickKnob({ x: 0, y: 0 }, 0, Infinity)).toEqual({ dx: 0, dy: 0 })
+  })
+
+  it('非有限的原点把摇杆帽留在原点', () => {
+    expect(stickKnob({ x: NaN, y: 0 }, 100, 100)).toEqual({ dx: 0, dy: 0 })
+    expect(stickKnob({ x: Infinity, y: 0 }, 100, 100)).toEqual({ dx: 0, dy: 0 })
   })
 
   it('正常触点下满偏停在圈上', () => {
