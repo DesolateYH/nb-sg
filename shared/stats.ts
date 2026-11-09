@@ -44,8 +44,11 @@ export function parseStats(raw: string | undefined): Stats {
   const o = v as Record<string, unknown>
   for (const k of KEYS) {
     const n = o[k]
-    if (!Number.isInteger(n) || (n as number) < 0) continue
-    out[k] = n as number
+    // 只收精确可数的整数：isInteger 放过 1e21 这类超出安全整数范围的
+    // 数（能从 JSON 写出来，但 JS 已经不精确），进榜就是虚增击杀；
+    // -0 一律归一成 +0，避免离线/在线读出两种零
+    if (!Number.isSafeInteger(n) || (n as number) < 0) continue
+    out[k] = (n as number) === 0 ? 0 : (n as number)
   }
   return out
 }

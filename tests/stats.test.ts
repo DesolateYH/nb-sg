@@ -185,4 +185,12 @@ describe('战绩存档', () => {
   it('缺字段的按 0 补 —— 加一项统计不能让老存档整个作废', () => {
     expect(parseStats(JSON.stringify({ kills: 9 }))).toEqual({ ...emptyStats(), kills: 9 })
   })
+
+  it('超出安全整数与负零都不进战绩 —— 1e21 与 -0 一律退回 0', () => {
+    expect(parseStats(JSON.stringify({ kills: 1e21 }))).toEqual(emptyStats())
+    expect(parseStats(JSON.stringify({ kills: 9007199254740993 }))).toEqual(emptyStats())
+    expect(parseStats('{"kills":-0}')).toEqual(emptyStats())
+    expect(Object.is(parseStats('{"kills":-0}').kills, 0)).toBe(true)
+    expect(parseStats('{"kills":9007199254740991}').kills).toBe(9007199254740991)
+  })
 })
