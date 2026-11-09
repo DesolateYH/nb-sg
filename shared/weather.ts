@@ -87,5 +87,5 @@ const NAME: Record<WeatherId, string> = {
 }
 
 export function weatherName(id: WeatherId): string {
-  return NAME[id]
+  return NAME[id] ?? NAME.clear
 }
