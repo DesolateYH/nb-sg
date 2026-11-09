@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  ATTRS_BASE, ATTRS_GROWTH, attrsOf, attackCdOf, mainAttrOf, maxHpOf, powerOf,
+  ATTRS_BASE, ATTRS_GROWTH, ZERO_ATTRS, attrsOf, attackCdOf, mainAttrOf, maxHpOf, powerOf,
 } from '../shared/attrs'
 import { CLASS_IDS } from '../shared/classes'
 import type { ClassId } from '../shared/types'
@@ -87,5 +87,16 @@ describe('四属性派生', () => {
         expect(Number.isFinite(a[key]), `${bad} ${key}`).toBe(true)
       }
     }
+  })
+
+  it('属性模板冻结：误改不会污染后续推导', () => {
+    expect(Object.isFrozen(ATTRS_BASE)).toBe(true)
+    expect(Object.isFrozen(ATTRS_GROWTH)).toBe(true)
+    expect(Object.isFrozen(ZERO_ATTRS)).toBe(true)
+    expect(Object.isFrozen(ATTRS_BASE.jianshi)).toBe(true)
+    expect(Object.isFrozen(ATTRS_GROWTH.jianshi)).toBe(true)
+    try { (ATTRS_BASE.jianshi as any).wuli = 999 } catch { /* 冻结后赋值会抛，值保持不变 */ }
+    expect(ATTRS_BASE.jianshi.wuli).toBe(12)
+    expect(attrsOf('jianshi', 1).wuli).toBe(12)
   })
 })

@@ -113,6 +113,16 @@ export const ATTRS_GROWTH: Record<ClassId, Attrs> = {
   youxia: { wuli: 3, zhili: 0, tizhi: 4, minjie: 0 },
 }
 
+/**
+ * 属性模板是只读的。模块级可变表会被任意调用方顺手改掉，改一次全员派生
+ * 都跟错 —— 冻结到嵌套的每职业向量为止，`attrsOf` 每次返回的副本不受影响。
+ */
+for (const v of Object.values(ATTRS_BASE)) Object.freeze(v)
+Object.freeze(ATTRS_BASE)
+for (const v of Object.values(ATTRS_GROWTH)) Object.freeze(v)
+Object.freeze(ATTRS_GROWTH)
+Object.freeze(ZERO_ATTRS)
+
 /** 该职业吃哪条主属性。人物页与技能页据此决定怎么标注那条 0 */
 export function mainAttrOf(cls: ClassId): 'wuli' | 'zhili' {
   return ATTRS_BASE[cls].wuli > 0 ? 'wuli' : 'zhili'
