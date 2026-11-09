@@ -16,20 +16,20 @@
 | 04 | 保存协调与停机收尾 | application/saveCoordinator、index | 已完成（3/3） |
 | 05 | 客户端连接生命周期 | Connection、idleWatch | 已完成（3/3） |
 | 06 | 插值与服务器时钟 | Interpolator、ServerClock | 已完成（3/3） |
-| 07 | 移动预测和解 | Reconciler | 独立会话执行中 |
-| 08 | 桌面输入 | Keys、Mouse、guard | 独立会话执行中 |
-| 09 | 触屏输入 | Touch、touchLayout | 独立会话执行中 |
-| 10 | 设置与音频 | settings、sfx | 独立会话执行中 |
-| 11 | 战斗命中和弹道 | combatResolve、proj、aim | 独立会话执行中 |
-| 12 | 房间应用命令 | room | 独立会话执行中 |
-| 13 | 世界循环与刷怪 | loop、spawner | 独立会话执行中 |
-| 14 | 共享运动模拟 | sim | 独立会话执行中 |
-| 15 | 寻路和视野 | pathfind、aoi | 独立会话执行中 |
-| 16 | 状态与恢复 | status、regen、combat | 独立会话执行中 |
-| 17 | 装备与属性 | equip、attrs、classes | 独立会话执行中 |
-| 18 | 采集与成长活动 | gather、craft、bounty、npc、waystation | 独立会话执行中 |
-| 19 | 目标引导与成就 | guide、targetSpots、achievement、stats | 独立会话执行中 |
-| 20 | 界面展示与布局 | UI 展示、布局与场景集成 | 独立会话执行中 |
+| 07 | 移动预测和解 | Reconciler | 已合入（3/3） |
+| 08 | 桌面输入 | Keys、Mouse、guard | 已合入（3/3） |
+| 09 | 触屏输入 | Touch、touchLayout | 已合入（3/3） |
+| 10 | 设置与音频 | settings、sfx | 已合入（3/3） |
+| 11 | 战斗命中和弹道 | combatResolve、proj、aim | 已合入（3/3） |
+| 12 | 房间应用命令 | room | 已合入（3/3） |
+| 13 | 世界循环与刷怪 | loop、spawner | 已合入（3/3） |
+| 14 | 共享运动模拟 | sim | 已合入（3/3） |
+| 15 | 寻路和视野 | pathfind、aoi | 已合入（3/3） |
+| 16 | 状态与恢复 | status、regen、combat | 已合入（3/3） |
+| 17 | 装备与属性 | equip、attrs、classes | 已合入（3/3） |
+| 18 | 采集与成长活动 | gather、craft、bounty、npc、waystation | 已合入（3/3） |
+| 19 | 目标引导与成就 | guide、targetSpots、achievement、stats | 已合入（3/3） |
+| 20 | 界面展示与布局 | UI 展示、布局与场景集成 | 已合入（3/3） |
 
 每个 `subtask-NN.md` 是对应三轮的执行记录，包含实际修改、验证命令和输出摘要。实施中按证据收窄或调整具体候选，保持文件所有权清晰。
 
@@ -44,3 +44,5 @@
 
 - 15：已独立复现 `pathTo(BAJUN_EAST,1345,159,1409,191)` 返回穿过阻塞格(42,5)的直线（128等分中58个样本阻塞）。授权扩展到 `shared/map.ts` 的运行时寻路函数与专用测试；禁止修改生成地形。回复原消息 `msg_3a04cd6a69b0`，要求覆盖直连、拉直和精确末点，保持确定性。
 - 20：存储不可写时，首次welcome token未保留在Connection内存会让后续重连创建新角色。05已结束，授权20扩展到 `client/net/Connection.ts` 和 `tests/connection.test.ts`，仅处理该凭据链路；要求新角色open与旧代次隔离。回复原消息 `msg_31405694d6e3`。
+
+最终交付（2026-11-09）：20项×3轮全部完成，全部代码与审查回修已合入本地分支；136文件2008用例、类型检查、构建、真实WS与浏览器验证通过。详见 [summary.md](summary.md) 和 [qa.json](qa.json)。
