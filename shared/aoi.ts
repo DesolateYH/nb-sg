@@ -32,6 +32,7 @@ export interface Positioned {
 export function withinAoi(
   px: number, py: number, ex: number, ey: number, radius = AOI_RADIUS,
 ): boolean {
+  if (radius < 0) return false
   const dx = ex - px
   const dy = ey - py
   return dx * dx + dy * dy <= radius * radius

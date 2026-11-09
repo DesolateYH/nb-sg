@@ -35,6 +35,12 @@ describe('withinAoi', () => {
     expect(withinAoi(0, 0, AOI_RADIUS - 1, 0)).toBe(true)
     expect(withinAoi(0, 0, AOI_RADIUS + 1, 0)).toBe(false)
   })
+
+  it('负半径等于空视野，就算站同一点也看不见', () => {
+    expect(withinAoi(0, 0, 10, 0, -50)).toBe(false)
+    expect(withinAoi(0, 0, 0, 0, -1)).toBe(false)
+    expect(withinAoi(0, 0, 0, 0, -Infinity)).toBe(false)
+  })
 })
 
 describe('cullAoi', () => {
