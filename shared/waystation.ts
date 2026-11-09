@@ -88,6 +88,7 @@ export function waystationOf(id: string): Waystation | null {
  * 但「取最近」让结果与 WAYSTATIONS 的书写顺序无关。
  */
 export function nearWaystation(x: number, y: number): Waystation | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
   let best: Waystation | null = null
   let bestD = Infinity
   for (const w of WAYSTATIONS) {
