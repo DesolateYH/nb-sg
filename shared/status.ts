@@ -218,13 +218,28 @@ export function applyStatus(
  */
 export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
   const ticks: StatusTick[] = []
+  const step = Number.isFinite(dt) && dt > 0 ? dt : 0
   for (let i = list.length - 1; i >= 0; i--) {
     const inst = list[i]
+    if (!inst || typeof inst !== 'object' || typeof inst.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, inst.id)) {
+      list.splice(i, 1)
+      continue
+    }
+    if (!Number.isFinite(inst.remain)) {
+      list.splice(i, 1)
+      continue
+    }
     const def = STATUSES[inst.id]
+    if (!Number.isFinite(inst.mag) || inst.mag < 0) inst.mag = 0
+    if (!Number.isFinite(inst.acc) || inst.acc < 0) inst.acc = 0
+    const maxStacks = def.maxStacks ?? 1
+    if (!Number.isFinite(inst.stacks) || inst.stacks < 1) inst.stacks = 1
+    else inst.stacks = Math.min(Math.floor(inst.stacks), maxStacks)
     if (def.interval !== undefined) {
       // 只累积状态「还活着」的那一段。dt 里超过 remain 的部分状态已经到期了，
       // 全额累进 acc 会让存活时间短于跳间隔的状态在到期前多跳一次。
-      const active = Math.max(0, Math.min(dt, inst.remain))
+      const active = Math.max(0, Math.min(step, inst.remain))
       inst.acc += active
       while (inst.acc >= def.interval - EPS) {
         inst.acc -= def.interval
@@ -236,7 +251,7 @@ export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
         })
       }
     }
-    inst.remain -= dt
+    inst.remain -= step
     if (inst.remain <= EPS) list.splice(i, 1)
   }
   return ticks
@@ -257,15 +272,21 @@ export function moveMulOf(list: StatusInstance[]): number {
   let slow = 1
   let haste = 1
   for (const s of list) {
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
     if (STATUSES[s.id].effect !== 'moveMul') continue
-    if (s.mag < 1 && s.mag < slow) slow = s.mag
-    if (s.mag > 1 && s.mag > haste) haste = s.mag
+    if (!Number.isFinite(s.mag)) continue
+    const m = Math.max(0, s.mag)
+    if (m < 1 && m < slow) slow = m
+    if (m > 1 && m > haste) haste = m
   }
   return slow * haste
 }
 
 export function actionBlockedOf(list: StatusInstance[]): boolean {
-  return list.some((s) => STATUSES[s.id].effect === 'actionBlock')
+  return list.some((s) => !!s && typeof s.id === 'string'
+    && Object.prototype.hasOwnProperty.call(STATUSES, s.id)
+    && STATUSES[s.id].effect === 'actionBlock')
 }
 
 /** 深拷贝。和解会拿克隆当新基准再重放一遍，浅拷贝会改到原件上 */
