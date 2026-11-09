@@ -302,4 +302,9 @@ describe('掉落滚动的数值边界', () => {
     expect(wuzhu[0].count).toBeGreaterThanOrEqual(20)
     expect(wuzhu[0].count).toBeLessThanOrEqual(40)
   })
+
+  it('未知怪类型返回空掉落而不是读 undefined.drops 抛错', () => {
+    // m.type 来自怪状态（可被坏存档污染），结算时撞上未知类型不该中断整个 tick
+    expect(rollDrops('不存在的怪' as any, () => 0, false)).toEqual([])
+  })
 })
