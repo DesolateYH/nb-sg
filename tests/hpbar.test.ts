@@ -90,4 +90,28 @@ describe('stepLag', () => {
       expect(lag).toBeGreaterThan(hp)
     }
   })
+
+  it('dtMs 非有限或负数不退负 —— 负数会让残影比血条还宽', () => {
+    expect(stepLag(1, 0, NaN)).toBe(1)
+    expect(stepLag(1, 0, -1000)).toBe(1)
+    expect(stepLag(1, 0, -Infinity)).toBe(1)
+  })
+
+  it('dtMs +Infinity 按长帧处理 —— 直接退到当前血量', () => {
+    expect(stepLag(1, 0, Infinity)).toBe(0)
+  })
+
+  it('ratio 非有限时残影不动 —— NaN 会污染下一次的比较', () => {
+    expect(stepLag(1, NaN, 16)).toBe(1)
+    expect(stepLag(0.4, Infinity, 16)).toBe(0.4)
+  })
+
+  it('首帧两个都坏时按空处理 —— 残影不能是 NaN 存进 g 的 data', () => {
+    expect(stepLag(NaN, NaN, 16)).toBe(0)
+  })
+
+  it('残影夹在 0..1 —— 坏掉的 lag（>1 或 <0）退化后也不出界', () => {
+    expect(stepLag(2, 0.5, 16)).toBeCloseTo(1 - DRAIN_PER_S * 0.016, 9)
+    expect(stepLag(-3, 0.5, 16)).toBe(0.5)
+  })
 })
