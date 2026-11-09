@@ -126,6 +126,11 @@ export class Touch {
   }
 
   attach(scene: Phaser.Scene): void {
+    // 同场景重复绑定不叠监听与触点 —— 每绑一次多一层的话，
+    // 同一下按会进两次队列（轻点数组直接翻倍）
+    if (this.scene === scene) return
+    // 切换场景先摘旧场景：否则旧场景的监听还活着，旧场景的触点仍会采样
+    if (this.scene) this.detach(this.scene)
     this.scene = scene
     // 默认只有一个触点。摇杆 + 技能要两根手指，多开两个留余量
     scene.input.addPointer(2)
@@ -136,6 +141,8 @@ export class Touch {
   }
 
   detach(scene: Phaser.Scene): void {
+    // 旧场景的延迟收尾不能卸掉当前场景或清空它的新输入（与 Mouse 同一条）
+    if (this.scene !== scene) return
     scene.input.off('pointerdown', this.onDown)
     scene.input.off('pointermove', this.onMove)
     scene.input.off('pointerup', this.onUp)
