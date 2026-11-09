@@ -340,6 +340,9 @@ export function handleShopBuy(
 ): void {
   const p = tradeReady(room, playerId)
   if (!p) return
+  // STOCK 是普通对象，'toString' 这类原型键取出是函数而非 undefined，
+  // 直接 price*count 会算出 NaN 把五铢毒掉。先查自有键，与 isStockItem 同规。
+  if (!Object.prototype.hasOwnProperty.call(STOCK, itemId)) return
   const price = STOCK[itemId]
   if (price === undefined) return
 
@@ -372,6 +375,14 @@ export function handleShopSell(
   const s = p.inventory[slot]
   if (!s) return
 
+  // BUYBACK 同样是普通对象，卖掉背包里的 'toString' 会取到函数，
+  // price*count 算出 NaN 毒掉五铢。先查自有键，不收就是不收。
+  if (!Object.prototype.hasOwnProperty.call(BUYBACK, s.itemId)) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `${MERCHANT.name}不收${itemName(s.itemId)}`,
+    })
+    return
+  }
   const price = BUYBACK[s.itemId]
   if (price === undefined) {
     room.events.push({
