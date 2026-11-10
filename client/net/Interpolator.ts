@@ -5,6 +5,24 @@ interface Frame<T> {
 
 const MAX_FRAMES = 40 // 40 × 50ms = 2 秒缓冲，足够覆盖 100ms 插值延迟与抖动
 
+/**
+ * 两帧之间位移超过这个量就**直接吸附**，不做插值。
+ *
+ * 与 `Reconciler` 的 `DRIFT_SNAP_PX` 取同一个数：本地玩家纠偏超过 240px
+ * 时直接吸附，远端实体插值超过 240px 也该直接吸附，两边对「什么算瞬移」
+ * 的判据一致。
+ *
+ * 240 的安全性：最快的玩家 220 px/s，一个 tick（50ms）走 11px；怪更慢，
+ * 击退初始 180 px/s 算上一个 tick 也不到 8px。240px 是「最快的人跑满
+ * 1.1 秒」的量，比任何合法位移都大一个数量级，而回城符 / 复活的位移是
+ * 几百到几千 px。
+ *
+ * 不插值的理由：两帧之间瞬移的实体如果还去线性插值，画面上就是用它
+ * 在 50ms 内滑过整段距离 —— 回城的人会横穿屏幕，刷新的怪会从尸体
+ * 滑回出生点。宁可让它在新位置直接出现。
+ */
+const SNAP_PX = 240
+
 /** 对外给出去的实体一律浅拷一层：浅拷够，插值那条路本来也只浅拷 */
 function copyItems<T extends { id: string; x: number; y: number }>(items: T[]): T[] {
   return items.map((e) => ({ ...e }))
@@ -65,6 +83,8 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
       // 新出现的实体没有历史，直接用当前帧——但**仍然要拷一层**：
       // 直接返回 cur 就是把缓冲区里那个对象的引用递给了调用方
       if (!prev) return { ...cur }
+      // 瞬移（回城符、复活）不插值：两帧之间位移超过 SNAP_PX 直接取新位置
+      if (Math.hypot(cur.x - prev.x, cur.y - prev.y) > SNAP_PX) return { ...cur }
       return { ...cur, x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t }
     })
   }
