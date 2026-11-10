@@ -118,7 +118,9 @@ class OpenHeap {
 export function lineOfSight(
   g: Grid, ax: number, ay: number, bx: number, by: number,
 ): boolean {
-  if (!inBounds(g, ax, ay) || !inBounds(g, bx, by)) return false
+  if (ax < 0 || ay < 0 || ax >= g.w || ay >= g.h || bx < 0 || by < 0 || bx >= g.w || by >= g.h) return false
+  const cells = g.cells
+  const gw = g.w
   let x = ax
   let y = ay
   const dx = Math.abs(bx - ax)
@@ -127,7 +129,7 @@ export function lineOfSight(
   const sy = ay < by ? 1 : -1
   let err = dx - dy
   for (;;) {
-    if (!walkable(g, x, y)) return false
+    if (cells[y * gw + x] !== 1) return false
     if (x === bx && y === by) return true
     const e2 = 2 * err
     let mx = false
@@ -140,7 +142,12 @@ export function lineOfSight(
       err += dx
       my = true
     }
-    if (mx && my && (!walkable(g, x + sx, y) || !walkable(g, x, y + sy))) return false
+    if (mx && my) {
+      const ox = x + sx
+      const oy = y + sy
+      if (ox < 0 || ox >= gw || y < 0 || y >= g.h || cells[y * gw + ox] !== 1) return false
+      if (x < 0 || x >= gw || oy < 0 || oy >= g.h || cells[oy * gw + x] !== 1) return false
+    }
     if (mx) x += sx
     if (my) y += sy
   }
