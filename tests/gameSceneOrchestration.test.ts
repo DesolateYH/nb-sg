@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConnHandlers, JoinArgs } from '../client/net/Connection'
 import { PROTOCOL_VERSION } from '../shared/protocol'
+import { MOB_R, PLAYER_R } from '../shared/constants'
 
 /**
  * GameScene 场景编排的回归。
@@ -275,5 +276,73 @@ describe('GameScene UI 门闸', () => {
     expect(scene.pendingCmd).toBeNull()
     expect(scene.touch.consumeTaps()).toEqual([])
     expect(scene.touch.consumePress('atk')).toBe(false)
+  })
+})
+
+describe('GameScene 选中环', () => {
+  beforeEach(() => {
+    connection.handlers = null
+    connection.sent.length = 0
+    cursor.drawSelectRing.mockClear()
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function cursorScene(targetId: string | null, extra: Record<string, unknown> = {}): any {
+    const scene = newScene()
+    scene.time = { now: 1234 }
+    scene.fxCursor = { clear: vi.fn() }
+    scene.latestFields = []
+    scene.renderFields = vi.fn()
+    scene.aimingSlot = -1
+    scene.clickMark = null
+    scene.recon = { local: { targetId } }
+    scene.latestMobs = []
+    scene.latestRemotes = []
+    scene.lastSelf = { duelFoe: null }
+    Object.assign(scene, extra)
+    return scene
+  }
+
+  it('锁定切磋对手时也画选中环', () => {
+    const scene = cursorScene('foe-1', {
+      latestRemotes: [{ id: 'foe-1', x: 100, y: 200, dead: false }],
+      lastSelf: { duelFoe: 'foe-1' },
+    })
+
+    scene.renderCursor()
+
+    expect(cursor.drawSelectRing).toHaveBeenCalledOnce()
+    expect(cursor.drawSelectRing).toHaveBeenCalledWith(
+      scene.fxCursor, 100, 200, PLAYER_R * 1.2, expect.any(Number),
+    )
+  })
+
+  it('锁定怪时仍然画选中环', () => {
+    const scene = cursorScene('mob-1', {
+      latestMobs: [{ id: 'mob-1', x: 30, y: 40, dead: false }],
+    })
+
+    scene.renderCursor()
+
+    expect(cursor.drawSelectRing).toHaveBeenCalledOnce()
+    expect(cursor.drawSelectRing).toHaveBeenCalledWith(
+      scene.fxCursor, 30, 40, MOB_R * 1.2, expect.any(Number),
+    )
+  })
+
+  it('锁定的非切磋玩家不画选中环', () => {
+    const scene = cursorScene('player-1', {
+      latestRemotes: [{ id: 'player-1', x: 100, y: 200, dead: false }],
+      lastSelf: { duelFoe: 'someone-else' },
+    })
+
+    scene.renderCursor()
+
+    expect(cursor.drawSelectRing).not.toHaveBeenCalled()
   })
 })
