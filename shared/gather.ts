@@ -113,11 +113,15 @@ export function gatherNodeOf(id: string): GatherNode | null {
 export function nearGatherNode(x: number, y: number): GatherNode | null {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null
   let best: GatherNode | null = null
-  let bestD = Infinity
+  let bestD2 = Infinity
+  const range2 = GATHER_RANGE * GATHER_RANGE
   for (const n of GATHER_NODES) {
-    const d = Math.hypot(x - n.x, y - n.y)
-    if (d > GATHER_RANGE || d >= bestD) continue
-    bestD = d
+    const dx = x - n.x
+    const dy = y - n.y
+    const d2 = dx * dx + dy * dy
+    if (d2 > range2) continue
+    if (d2 >= bestD2) continue
+    bestD2 = d2
     best = n
   }
   return best
