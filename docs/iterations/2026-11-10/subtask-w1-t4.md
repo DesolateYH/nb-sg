@@ -122,3 +122,37 @@ exp: Number.MAX_SAFE_INTEGER` 的存档，确认 `load` 原样读回，再 `rest
   → 退出 0，`17 passed (17)`、`287 passed (287)`。
 
 **改动文件**：`shared/domain/player/profile.ts`、`tests/profileRestore.test.ts`
+
+---
+
+## 第 4 轮：restoreProfile 自己守住「中心村永远踏勘过」
+
+**审计与调用依据**
+
+`server/persistence.ts` 的 `parseVisited` 注释写得很清楚：「**永远保底含中心村那一座**
+—— 玩家一出生就站在那儿，存档里没有它（老存档、或者被改坏了）不该导致
+『连家都传不回去』」。这条规则是对的，但它只写在**适配层**。`restoreProfile`
+才是「存档进角色」的领域入口，而 `SaveCoordinator.recover` 返回的离线待保存那份
+是 `profileOf` 的原样拷贝，**根本不经过 `Store.parseVisited`**。领域层自己
+不守这条不变量，就等于把它寄托在「所有调用点都恰好走过仓储」上。
+
+**回归（先红）**
+
+`tests/profileRestore.test.ts` 增加一条：直接给 `restoreProfile` 一份
+`visited: ['xigu2']`（缺中心村）的存档，断言恢复出来的 `p.visited` 保底含
+`HOME_STATION`。
+
+- 红：`npx vitest run --maxWorkers=1 tests/profileRestore.test.ts`
+  → 退出 1，`expected [ 'xigu2' ] to deeply equal [ 'cun', 'xigu2' ]`。
+
+**最小修复**
+
+`shared/domain/player/profile.ts` 在 `p.visited = [...saved.visited]` 之后补一条
+`if (!p.visited.includes(HOME_STATION)) p.visited.unshift(HOME_STATION)`。
+`unshift` 与 `parseVisited` 的 Set 初始化顺序一致（中心村永远在第一个）。
+只在缺失时补，正常存档一个字都不动。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/profileRestore.test.ts tests/profileLegacyRestore.test.ts tests/saveOnDisconnect.test.ts tests/serverShutdown.test.ts tests/server.offlineFull.test.ts tests/server.startup.test.ts`
+  → 退出 0，`6 passed (6)`、`49 passed (49)`。
+
+**改动文件**：`shared/domain/player/profile.ts`、`tests/profileRestore.test.ts`

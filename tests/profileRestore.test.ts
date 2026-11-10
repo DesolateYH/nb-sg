@@ -5,6 +5,7 @@ import { Store, type SavedProfile } from '../server/persistence'
 import { profileOf, restoreProfile } from '../shared/domain/player/profile'
 import { maxHpFor } from '../shared/classes'
 import { equipBonus } from '../shared/equip'
+import { HOME_STATION } from '../shared/waystation'
 import { expToNext } from '../shared/constants'
 import { grantExp } from '../server/combatResolve'
 import { FakeWebSocket, join } from './net.testkit'
@@ -81,6 +82,15 @@ describe('restoreProfile 的恢复顺序', () => {
     const p = fresh()
     restoreProfile(p, TRAINED)
     expect(p.visited).toEqual(['cun', 'xigu2'])
+  })
+
+  it('restoreProfile 保底含中心村 —— 领域层自己守住「连家都传不回去」这条', () => {
+    // 玩家一出生就站在中心村，存档里没有它不该导致传送页连家都回不去。
+    // 这条规则原来只在 Store.parseVisited（适配层）里兜，
+    // 而 restoreProfile 才是「存档进角色」的领域入口 —— 它得自己守住
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, visited: ['xigu2'] })
+    expect(p.visited).toEqual([HOME_STATION, 'xigu2'])
   })
 
   it('恢复出来的角色不和那份存档共用容器', () => {
