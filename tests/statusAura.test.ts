@@ -48,6 +48,19 @@ describe('auraFor', () => {
   })
 
   /**
+   * 注释承诺「并列时按 id 定序」，代码原来按颜色数值大小取。
+   * 颜色是任意的，按色值取会让「显示哪一种同类状态」取决于配色而不是稳定标识。
+   * 这里用两个同类、同强度、不可叠的状态（shehun / zhongdu，都是 dot、0.55）
+   * 把机制钉住：按 id 应取较小的 shehun，而按色值会取 zhongdu。
+   */
+  it('并列时按 id 定序，不按色值大小', () => {
+    const a = auraFor([st('zhongdu'), st('shehun')])
+    expect(a[0].color).toBe(STATUSES.shehun.color)
+    const b = auraFor([st('shehun'), st('zhongdu')])
+    expect(b[0].color).toBe(STATUSES.shehun.color)
+  })
+
+  /**
    * 滚动发布时，旧客户端的快照里可能出现新服务端加的状态 id。
    * `STATUSES[s.id]` 是 undefined，再读 `.effect` 会整层渲染抛错 ——
    * 一个不认识的字段不该让屏幕上所有人的光效一起消失。
