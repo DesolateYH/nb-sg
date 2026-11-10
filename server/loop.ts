@@ -248,29 +248,33 @@ function expireDrops(room: Room): void {
  * 标签页被浏览器降频、或者换一个客户端，同一条规则都得照样成立。
  * 队伍成员也只有服务端知道（partyIdOf 不进快照）。
  *
- * 候选里取**最近**的那个人，并列时取 id 字典序小的 —— Map 的迭代顺序不该
- * 决定东西归谁。背包满的那次一声不响：它下个 tick 还会重试，
- * 提示就是每秒 10 条刷屏；玩家按一下 C 仍然会看到「背包已满」。
+ * 候选按（距离，id）排好，从最近的开始试。**最近的人背包满不是放弃**：
+ * 他后面还有空间的队友照样该把东西收走，不然这件东西会一直躺到 40 秒后消失。
+ * 并列取 id 字典序小的 —— Map 的迭代顺序不该决定东西归谁。
+ * 背包满的那次一声不响：它下个 tick 还会重试，提示就是每秒 10 条刷屏；
+ * 玩家按一下 C 仍然会看到「背包已满」。
  */
 function autoPickup(room: Room): void {
   for (const d of [...room.drops.values()]) {
     if (!d.ownerId) continue
-    let best: PlayerState | null = null
-    let bestD = Infinity
+    const candidates: { p: PlayerState; dist: number }[] = []
     for (const id of room.partyOf(d.ownerId)) {
       const p = room.players.get(id)
       if (!p || p.dead) continue
       const dist = Math.hypot(d.x - p.x, d.y - p.y)
       if (dist > PICKUP_RANGE) continue
-      if (dist > bestD || (dist === bestD && best !== null && p.id >= best.id)) continue
-      bestD = dist
-      best = p
+      candidates.push({ p, dist })
     }
-    if (!best) continue
-    if (grabDrop(room, best, d) !== 'ok') continue
-    room.events.push({
-      type: 'pickup', playerId: best.id, dropId: d.id, itemId: d.itemId,
-    })
+    candidates.sort((a, b) => (
+      a.dist - b.dist || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0)
+    ))
+    for (const { p } of candidates) {
+      if (grabDrop(room, p, d) !== 'ok') continue
+      room.events.push({
+        type: 'pickup', playerId: p.id, dropId: d.id, itemId: d.itemId,
+      })
+      break
+    }
   }
 }
 

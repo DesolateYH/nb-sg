@@ -40,3 +40,37 @@
 
 ---
 
+## 第 2 轮：最近的人背包满时，自动拾取不再放弃
+
+**审计与调用依据**
+
+`server/loop.ts` 的 `autoPickup` 对每个有主掉落只挑**一个**最近的候选
+（`best`），然后 `if (grabDrop(room, best, d) !== 'ok') continue`。
+最近的候选背包满时 `grabDrop` 返回 `'full`，这一 drop 就此跳过——**后面还有空间的
+队友永远不会被试**。于是东西一直躺在地上，直到 40 秒后 `expireDrops` 把它清掉。
+函数注释只说「背包满的那次一声不响：它下个 tick 还会重试」，没有说「只试最近的那一个」；
+而队伍里任何成员把东西收走都算这支队伍拿到，让下一个人收走严格优于让它烂掉。
+
+**回归（先红）**
+
+`tests/worldRoomIteration.test.ts` 增加三条：
+1. 最近的队友满包、远处队友有空间 → 东西应被远处队友收走（红）；
+2. 最近的队友有空间 → 仍由他拿（控制组）；
+3. 所有队友都满 → 东西留在地上，不凭空消失（控制组）。
+
+- 红：`npx vitest run --maxWorkers=1 tests/worldRoomIteration.test.ts`
+  → 退出 1，`1 failed | 3 passed (4)`，第 1 条实际 `room.drops.has(dropId) === true`
+  （东西留在地上）。
+
+**最小修复**
+
+`autoPickup` 把候选按（距离，id）排序后**依次试**，`grabDrop` 返回 `'full'` 就轮到
+下一个候选，成功才 `break`。并列仍取 id 字典序小的，控制组行为不变。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/worldRoomIteration.test.ts tests/server.drops.test.ts tests/worldIteration.test.ts`
+  → 退出 0，`3 passed (3)`、`55 passed (55)`。
+
+**改动文件**：`server/loop.ts`、`tests/worldRoomIteration.test.ts`
+
+---
+

@@ -2,6 +2,10 @@ import { describe, it, expect } from 'vitest'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { tickDuels } from '../server/combatResolve'
 import { handleDuelAccept, handleDuelRequest } from '../server/net'
+import { runTick } from '../server/loop'
+import { addItem, countOf } from '../server/inventory'
+import { DROP_TTL_S, INVENTORY_SLOTS } from '../shared/constants'
+import type { ItemId, PlayerState } from '../shared/types'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -41,5 +45,73 @@ describe('切磋收场与死亡', () => {
     expect(b.dead).toBe(true)
     expect(b.hp).toBe(0)
     expect(hp0).toBeGreaterThan(0)
+  })
+})
+
+const FILLERS: ItemId[] = [
+  'jinchuangyao', 'xiaoducang', 'qingshedan', 'dongwupi',
+  'diaopi', 'huichengfu', 'mj_bawangfu', 'mj_kuangyanyong',
+]
+
+describe('自动拾取遇到背包满', () => {
+  function pickupRoom() {
+    const room = new Room()
+    const owner = newPlayer('owner', '甲', 'jianshi', room.map)
+    const mate = newPlayer('mate', '乙', 'haojie', room.map)
+    owner.x = 1200; owner.y = 1200
+    mate.x = 1230; mate.y = 1200
+    room.addPlayer(owner, ctx('owner'))
+    room.addPlayer(mate, ctx('mate'))
+    expect(room.joinParty('owner', 'mate')).toBe(true)
+    return { room, owner, mate }
+  }
+
+  function ownedDrop(room: Room, at: PlayerState, itemId: ItemId): string {
+    const id = room.nextDropId()
+    room.drops.set(id, {
+      id, itemId, count: 1, x: at.x, y: at.y, ttl: DROP_TTL_S, ownerId: 'owner',
+    })
+    return id
+  }
+
+  it('最近的队友背包满时轮到下一个有空间的队友，而不是让东西烂在地上', () => {
+    const { room, owner, mate } = pickupRoom()
+    for (const id of FILLERS) expect(addItem(owner, id, 1)).toBe(true)
+    expect(owner.inventory).toHaveLength(INVENTORY_SLOTS)
+    const dropId = ownedDrop(room, owner, 'mj_zhenyuanruti')
+
+    runTick(room)
+
+    expect(room.drops.has(dropId)).toBe(false)
+    expect(countOf(mate, 'mj_zhenyuanruti')).toBe(1)
+    expect(countOf(owner, 'mj_zhenyuanruti')).toBe(0)
+  })
+
+  it('最近的队友有空间时仍由他拿 —— 修复不能把东西让给更远的队友', () => {
+    const { room, owner, mate } = pickupRoom()
+    const dropId = ownedDrop(room, owner, 'mj_zhenyuanruti')
+
+    runTick(room)
+
+    expect(room.drops.has(dropId)).toBe(false)
+    expect(countOf(owner, 'mj_zhenyuanruti')).toBe(1)
+    expect(countOf(mate, 'mj_zhenyuanruti')).toBe(0)
+  })
+
+  it('所有队友都满时东西留在地上，不凭空消失', () => {
+    const { room, owner, mate } = pickupRoom()
+    for (const id of FILLERS) {
+      expect(addItem(owner, id, 1)).toBe(true)
+      expect(addItem(mate, id, 1)).toBe(true)
+    }
+    const dropId = ownedDrop(room, owner, 'mj_zhenyuanruti')
+    // 两个人都站在掉落物上，距离相同
+    mate.x = owner.x; mate.y = owner.y
+
+    runTick(room)
+
+    expect(room.drops.has(dropId)).toBe(true)
+    expect(countOf(owner, 'mj_zhenyuanruti')).toBe(0)
+    expect(countOf(mate, 'mj_zhenyuanruti')).toBe(0)
   })
 })
