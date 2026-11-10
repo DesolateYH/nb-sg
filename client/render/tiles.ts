@@ -58,6 +58,7 @@ function splitAxis(total: number, max: number): { at: number; len: number }[] {
  * 把 w × h 切成若干块，每块的边长都不超过 max。
  * 块之间不重叠、不留缝，并集正好是整张图。
  */
+const TILE_GRID_CACHE_MAX = 64
 const tileGridCache = new Map<string, BakeTile[]>()
 
 export function tileGrid(w: number, h: number, max: number): BakeTile[] {
@@ -81,6 +82,10 @@ export function tileGrid(w: number, h: number, max: number): BakeTile[] {
     }
   }
   tileGridCache.set(key, tiles)
+  if (tileGridCache.size > TILE_GRID_CACHE_MAX) {
+    const first = tileGridCache.keys().next().value
+    if (first !== undefined) tileGridCache.delete(first)
+  }
   return tiles
 }
 
