@@ -856,3 +856,35 @@ describe('快照与事件的形状：场景那一侧无条件解引用，缺字�
     expect(h.seen.events).toBe(before)
   })
 })
+
+describe('maxGapMs 只量两条服务器消息之间的间隔', () => {
+  it('建连到首帧的那段时间不算进去 —— 那是握手，不是消息间隔', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.clock.advance(4000) // 假设握手用了 4 秒
+    h.live().fireOpen()
+    h.clock.advance(1500) // 服务端处理 + 回包在路上
+    h.live().fireMessage(welcomeMsg()) // 第一条服务器消息
+    expect(h.conn.maxGapMs).toBe(0)
+    h.clock.advance(120)
+    h.live().fireMessage(snapshotMsg(['p1']))
+    expect(h.conn.maxGapMs).toBe(120)
+    h.clock.advance(50)
+    h.live().fireMessage(snapshotMsg(['p1']))
+    expect(h.conn.maxGapMs).toBe(120)
+  })
+
+  it('重连后的第一条消息同样不计进去', () => {
+    const h = harness()
+    goOnline(h)
+    h.live().fireClose()
+    h.clock.advance(RECONNECT_DELAYS_MS[0] + 1)
+    h.live().fireOpen()
+    h.clock.advance(3000)
+    h.live().fireMessage(welcomeMsg('p2'))
+    expect(h.conn.maxGapMs).toBe(0)
+    h.clock.advance(80)
+    h.live().fireMessage(snapshotMsg(['p2']))
+    expect(h.conn.maxGapMs).toBe(80)
+  })
+})

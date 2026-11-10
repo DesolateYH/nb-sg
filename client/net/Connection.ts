@@ -151,6 +151,11 @@ export class Connection {
   private idleTimer: number | null = null
   /** 上一条服务器消息（或建连那一刻）的时刻 */
   private lastMsgAt = 0
+  /**
+   * 这一条连接上是不是已经收到过服务器消息。**maxGapMs 只记两条服务器消息
+   * 之间的间隔**，建连/回包那一段不算 —— 见 maxGapMs 的说明。
+   */
+  private seenMsg = false
   /** 下一次失活检查预定在什么时候。用来算「这一轮自己迟到了多少」 */
   private idleDue = 0
   /** welcome 给的角色 id。首帧判定要看快照里有没有它 */
@@ -159,6 +164,10 @@ export class Connection {
    * 观测到的两条服务器消息之间的最大间隔（ms）。
    * 不参与任何判断，只给 scripts/reconnect-check.mjs 在**真浏览器里**复核
    * MSG_IDLE_MS 的取值 —— 期限是按本机回环量的，得有办法看看真页面上是多少。
+   *
+   * **只记两条服务器消息之间的间隔**：建连成功到第一条消息的那一段是握手
+   * 与回包耗时，不是消息间隔。把它算进来的话，一次慢握手就能让这个数虚高到
+   * 秒级，复核 MSG_IDLE_MS 时就会误判。
    */
   maxGapMs = 0
 
@@ -243,6 +252,7 @@ export class Connection {
     this.selfId = ''
     this.setPhase('dial')
     this.lastMsgAt = this.deps.now()
+    this.seenMsg = false
     const ws = this.deps.open(this.url)
     this.ws = ws
     ws.addEventListener('open', () => {
@@ -277,8 +287,12 @@ export class Connection {
 
   private onMessage(ev: unknown): void {
     const now = this.deps.now()
-    const gap = now - this.lastMsgAt
-    if (gap > this.maxGapMs) this.maxGapMs = gap
+    // 第一条消息不算间隔：那是握手 + 回包，不是「两条服务器消息之间」
+    if (this.seenMsg) {
+      const gap = now - this.lastMsgAt
+      if (gap > this.maxGapMs) this.maxGapMs = gap
+    }
+    this.seenMsg = true
     this.lastMsgAt = now
 
     let parsed: unknown
