@@ -7,6 +7,7 @@ import {
   CONNECTION_SWEEP_MS, CONNECT_BURST, CONNECT_PER_SEC,
   JOIN_ATTEMPT_BURST, JOIN_ATTEMPT_PER_SEC, TICK_DT, WS_MAX_PAYLOAD_BYTES,
 } from '../shared/constants'
+import { CLOSE_SERVER_CLOSING } from '../shared/protocol'
 import { runTick } from './loop'
 import { attachConnection } from './net'
 import { Store } from './persistence'
@@ -50,6 +51,14 @@ export interface ServerHandle {
 const SAVE_DEADLINE_MS = 7_000
 /** 两次重试之间等多久。写一条存档是微秒级，这个间隔纯粹是给外部故障留恢复时间 */
 const SAVE_RETRY_MS = 500
+/**
+ * 停机时发完关闭帧后，等客户端回握手的时长。
+ *
+ * 只等一个来回：关闭帧本身必须发出去（客户端靠它分辨「服务器重启」与被拒绝），
+ * 但等到 ws 自己的 closeTimeout（30 秒）就超了部署那边 10 秒的宽限期。
+ * 200ms 对一条几十字节的帧在任何真实链路上都够，剩下的由 `terminate()` 兜底。
+ */
+const CLOSE_HANDSHAKE_MS = 200
 
 export interface StartOptions {
   /**
@@ -264,6 +273,30 @@ export async function startServer(
     }
 
     room.saves.detach()
+    /**
+     * 发一条**带关闭码**的关闭帧，再收尾。
+     *
+     * 直接 `terminate()` 的话客户端只看到 1006（异常断开），
+     * `client/net/Connection.ts` 因此走不进 `CLOSE_SERVER_CLOSING` 那一支 ——
+     * 界面显示的是泛泛的「连接已断开」，而不是「服务器正在重启，稍后自动接回」。
+     * 那个码是 shared/protocol.ts 里专为「服务器主动关闭」留的，定义了就得用上
+     * （W1-T1 第 4 轮留的遗留风险就是这条）。
+     *
+     * 两条不能省的细节：
+     * - **先 `resume()`。** 这些连接在停机一开始就 `pause()` 了（不让收尾期间
+     *   还有消息改状态），不恢复就读不到客户端回的关闭帧，握手会一直挂着。
+     *   恢复是安全的：所有玩家在第 3 步就已经 `removePlayer`，此后到达的消息
+     *   在 `handleMessage` 里查不到 `room.clients`，直接返回。
+     * - **等一小会儿再 `terminate()`。** 关闭帧刚写进 socket 缓冲，立刻 destroy
+     *   可能把它丢掉；等一个来回让 TCP 发出去。等太久也不行 ——
+     *   部署宽限期只有 10 秒，而 ws 的 closeTimeout 是 30 秒，全等就是被 SIGKILL。
+     */
+    for (const client of wss.clients) {
+      client.resume()
+      client.close(CLOSE_SERVER_CLOSING, '服务器正在重启，请稍后再进')
+    }
+    await new Promise((r) => setTimeout(r, CLOSE_HANDSHAKE_MS))
+    // 回不来的（对端已经死了、或者网络断在半路）直接掐掉，不能挂在握手上等
     for (const client of wss.clients) client.terminate()
     wss.close()
     // 现有 HTTP 请求也不能无限拖住 close 的回调；监听已停止，不会再接入新连接。

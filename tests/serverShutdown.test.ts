@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { startServer, type ServerHandle } from '../server/index'
 import { Store } from '../server/persistence'
+import { CLOSE_SERVER_CLOSING } from '../shared/protocol'
 import type { ProfileRepository } from '../server/domain/profileRepository'
 import type { SavedProfile } from '../shared/domain/player/profile'
 
@@ -157,6 +158,23 @@ describe('幂等停机', () => {
     expect(result).toEqual({ ok: false, unsaved: 1 })
     // 快速失败没有无法中断的同步阻塞，40ms 期限不应额外睡满 500ms。
     expect(Date.now() - started).toBeLessThan(300)
+  })
+
+  it('停机时给客户端发 CLOSE_SERVER_CLOSING —— 界面才说得上「服务器正在重启」', async () => {
+    handle = await startServer(0, ':memory:')
+    const { ws } = await joinAndWait(handle.port, '赵子龙')
+
+    const closing = handle.close()
+    const codePromise = new Promise<number>((resolve) => {
+      ws.on('close', (code) => resolve(code))
+    })
+    const result = await closing
+    handle = null
+    expect(result.ok).toBe(true)
+    // 直接 terminate() 的话客户端只拿到 1006（异常断开），
+    // client/net/Connection.ts 的 CLOSE_SERVER_CLOSING 那一支就成了死代码：
+    // 玩家看到的是泛泛的「连接已断开」，而不是「服务器正在重启，稍后自动接回」
+    expect(await codePromise).toBe(CLOSE_SERVER_CLOSING)
   })
 
   it('等待保存重试期间已经停止接收新连接', async () => {
