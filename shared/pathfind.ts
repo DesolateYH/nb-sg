@@ -143,10 +143,15 @@ export function lineOfSight(
  * 离 (cx, cy) 最近的可通行格。玩家点在墙上时用，是 LoL 的行为。
  * BFS 的邻居顺序与 aStar 相同，所以「最近的那一格」的选取也是确定的。
  */
+const nearestSeenCache = new Map<number, Uint8Array>()
+
 export function nearestWalkable(g: Grid, cx: number, cy: number): Cell | null {
   if (!inBounds(g, cx, cy)) return null
   if (walkable(g, cx, cy)) return { cx, cy }
-  const seen = new Uint8Array(g.w * g.h)
+  const n = g.w * g.h
+  let seen = nearestSeenCache.get(n)
+  if (!seen) { seen = new Uint8Array(n); nearestSeenCache.set(n, seen) }
+  seen.fill(0)
   const start = cy * g.w + cx
   const queue = [start]
   seen[start] = 1
