@@ -302,6 +302,20 @@ export class Room {
     for (const [targetId, hostId] of this.invites) {
       if (hostId === id) this.invites.delete(targetId)
     }
+    /**
+     * 他留下的阵法与在途弹丸一起收走。人已经不在房间里了，留着的话：
+     * 阵法会继续替他打怪（击杀归属写着一个已经不存在的 playerId，
+     * 经验与悬赏都记不到任何人头上，掉出来的东西 ownerId 也是个幽灵，
+     * 谁也自动捡不走），弹丸也会继续把伤害算在他头上。
+     * 只收「他拥有的」这一侧；别人射向他的弹丸 `projectileCanHit` 命中不了
+     * 任何怪，自己飞出射程就没了。
+     */
+    for (const [fieldId, f] of this.fields) {
+      if (f.ownerId === id) this.fields.delete(fieldId)
+    }
+    for (const [projId, pr] of this.projectiles) {
+      if (pr.ownerId === id) this.projectiles.delete(projId)
+    }
     this.saves.retire(id)
     this.players.delete(id)
     this.clients.delete(id)

@@ -4,6 +4,8 @@ import { tickDuels } from '../server/combatResolve'
 import { handleDuelAccept, handleDuelRequest } from '../server/net'
 import { runTick } from '../server/loop'
 import { addItem, countOf } from '../server/inventory'
+import { resolvePlayerAction } from '../server/combatResolve'
+import { newMob } from '../server/spawner'
 import { DROP_TTL_S, INVENTORY_SLOTS } from '../shared/constants'
 import type { ItemId, PlayerState } from '../shared/types'
 
@@ -113,5 +115,47 @@ describe('自动拾取遇到背包满', () => {
     expect(room.drops.has(dropId)).toBe(true)
     expect(countOf(owner, 'mj_zhenyuanruti')).toBe(0)
     expect(countOf(mate, 'mj_zhenyuanruti')).toBe(0)
+  })
+})
+
+describe('断线玩家留下的阵法与弹丸', () => {
+  function archerRoom() {
+    const room = new Room()
+    const p = newPlayer('p', '甲', 'youxia', room.map)
+    p.x = 1200; p.y = 1200
+    room.addPlayer(p, ctx('p'))
+    const m = newMob({ id: 'm', type: 'zhuyeqing', x: 1300, y: 1200 })
+    m.x = 1300; m.y = 1200
+    room.mobs.set('m', m)
+    return { room, p, m }
+  }
+
+  it('阵法跟着主人一起走 —— 留着的话它会继续替一个不存在的人打怪', () => {
+    const { room, p, m } = archerRoom()
+    resolvePlayerAction(room, p, 0, m.x, m.y) // 箭阵（游侠 1 号招）
+    expect(room.fields.size).toBe(1)
+
+    const before = m.hp
+    runTick(room)
+    expect(m.hp).toBeLessThan(before) // 先证明这座阵法真的会打
+    const after = m.hp
+
+    room.removePlayer('p')
+    expect(room.fields.size).toBe(0)
+
+    runTick(room)
+    expect(m.hp).toBe(after) // 阵法没了，不再继续打
+  })
+
+  it('在途弹丸一起收走 —— 它的伤害归属已经没有人可记了', () => {
+    const { room, p, m } = archerRoom()
+    m.x = 2000; m.y = 1200 // 超出弹丸射程，保证还在飞
+    p.targetId = 'm'
+    resolvePlayerAction(room, p, -1)
+    expect(room.projectiles.size).toBe(1)
+
+    room.removePlayer('p')
+
+    expect(room.projectiles.size).toBe(0)
   })
 })

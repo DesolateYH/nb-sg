@@ -74,3 +74,44 @@
 
 ---
 
+## 第 3 轮：断线玩家留下的阵法与在途弹丸
+
+**审计与调用依据**
+
+`Room.removePlayer` 会结束切磋、退队、收邀请、收档，但**不碰 `room.fields` 与
+`room.projectiles`**。人已经从 `players` 里删掉了，他放的箭阵还会继续按 interval
+攻击范围内的怪（`stepFields`），他射出的弹丸还会继续命中（`stepProjectiles`）。
+后果不是「多一个炮台」这么无害：`hurtMob(room, m, f.damage, f.ownerId)` 的归属
+`f.ownerId` 已经是一个不存在的 playerId，于是 `grantKillExp` / `countBounty` /
+击杀数全都记不到任何人头上，而 `killMob` 仍然掉东西、`ownerId` 写的是那个幽灵
+—— 掉出来的东西谁也自动捡不走（`autoPickup` 查不到 owner），40 秒后烂在地上。
+
+这一条正是 Lane7 记的「L6 state-cleanup：离线玩家在途弹丸/阵法仍保留并可命中，
+设计未定」。本轮把它定下来：**人走了，他拥有的世界效果一起走**。
+（`endDuel` 早就在做同一类清理——收下双方在途对射弹丸。）
+
+**回归（先红）**
+
+`tests/worldRoomIteration.test.ts` 增加两条：
+1. 游侠放一座箭阵 → 跑一 tick 证明怪掉血（阵法真的会打）→ `removePlayer`
+   → 断言 `fields.size === 0`，再跑一 tick 断言怪不再掉血；
+2. 朝射程外的怪射一箭（保证还在飞）→ `removePlayer` → 断言 `projectiles.size === 0`。
+
+- 红：`npx vitest run --maxWorkers=1 tests/worldRoomIteration.test.ts`
+  → 退出 1，`2 failed | 4 passed (6)`：第一条 `room.fields.size` 仍为 1、
+  第二条 `room.projectiles.size` 仍为 1。
+
+**最小修复**
+
+`removePlayer` 在收档之前，按 `ownerId === id` 收掉这个人的阵法与在途弹丸。
+只收「他拥有的」这一侧：别人射向他的弹丸命中不了任何怪（`projectileCanHit`
+只认出膛时的 target），自己飞出射程就没了。切磋那条路已经收过的弹丸不受影响
+（`endDuel` 先跑，这里只是把非切磋的那部分也收掉）。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/worldRoomIteration.test.ts tests/socialDuelEndIteration.test.ts tests/duel.test.ts tests/server.skills.test.ts tests/serverShutdown.test.ts`
+  → 退出 0，`5 passed (5)`、`99 passed (99)`。
+
+**改动文件**：`server/room.ts`、`tests/worldRoomIteration.test.ts`
+
+---
+
