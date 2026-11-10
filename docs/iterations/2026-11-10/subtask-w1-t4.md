@@ -156,3 +156,40 @@ exp: Number.MAX_SAFE_INTEGER` 的存档，确认 `load` 原样读回，再 `rest
   → 退出 0，`6 passed (6)`、`49 passed (49)`。
 
 **改动文件**：`shared/domain/player/profile.ts`、`tests/profileRestore.test.ts`
+
+---
+
+## 第 5 轮：存档解析器的外部输入边界审计
+
+**标记：审计 / 测试强化，未修复产品代码。**
+
+**审计与调用依据**
+
+前四轮修完之后，把本任务所有权里「实现正确、但没有任何断言盯着」的解析边界
+固化成回归。候选都来自 `server/persistence.ts` 的 `parse*` 系列：
+
+1. **`parseVisited` 是整个存档解析器里唯一没有直接用例的一个**。
+   `parseInventory` / `parseEquipped` / `parseBounty` / `parseStats` 都有
+   「损坏 → 退化」的用例，只有踏勘列一直没被直接测过（只在旧表兼容用例里
+   顺带覆盖了「列不存在」这一种）。而它承担的正是「中心村永远保底」这条
+   用户可见的不变量。
+2. **背包额度按「有效条目数」算，不是按原数组下标算**。原有用例只测了
+   「9 件有效东西只读 8 件」，没测「五铢格 / 认不出的条目不占额度」——
+   而那正是 `parseInventory` 里 `continue` 与 `break` 两条分支的差别。
+
+**做法**
+
+先写断言，再跑。**这两条都是既有代码已经做对的**，所以没有 RED 可跑
+（不制造失败、也不伪造失败）：
+
+- `tests/persistence.test.ts` 新增 `踏勘存档校验` 一组 5 条：原样读回、
+  非 JSON 退化、非数组退化、认不出的 id 丢掉 + 去重 + 中心村保底、
+  以及「踏勘列损坏的角色恢复之后仍然认得中心村」（把解析器行为和
+  `handleTravel` 用的 `p.visited.includes(dest.id)` 接起来）。
+- 同文件新增 2 条背包额度回归：7 件 + 五铢 + 第 8 件 = 8 件；
+  8 件有效东西前面塞两条垃圾也一件不少。
+
+- 跑：`npx vitest run --maxWorkers=1 tests/persistence.test.ts`
+  → 退出 0，`1 passed (1)`、`29 passed (29)`（新增 7 条，全部一次通过）。
+
+**改动文件**：`tests/persistence.test.ts`（仅测试，无产品代码改动）
