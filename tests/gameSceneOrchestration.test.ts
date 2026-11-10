@@ -1,0 +1,176 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ConnHandlers, JoinArgs } from '../client/net/Connection'
+import { PROTOCOL_VERSION } from '../shared/protocol'
+
+/**
+ * GameScene 场景编排的回归。
+ *
+ * 这个文件只 mock 掉「画图 / DOM / 网络设备」，场景本身的编排逻辑
+ * （输入队列、快照应用、锁定规则、UI 门闸）全走真实代码。
+ */
+
+const connection = vi.hoisted(() => ({
+  handlers: null as ConnHandlers | null,
+  sent: [] as unknown[],
+}))
+
+const effects = vi.hoisted(() => ({
+  playProjectileBurst: vi.fn(),
+}))
+
+const cursor = vi.hoisted(() => ({
+  drawSelectRing: vi.fn(),
+}))
+
+vi.mock('phaser', () => ({
+  default: {
+    Scene: class {},
+    Scale: { Events: {
+      ENTER_FULLSCREEN: 'enter', LEAVE_FULLSCREEN: 'leave',
+      FULLSCREEN_UNSUPPORTED: 'unsupported', FULLSCREEN_FAILED: 'failed', RESIZE: 'resize',
+    } },
+    Scenes: { Events: { SHUTDOWN: 'shutdown' } },
+    Geom: { Point: class { constructor(public x = 0, public y = 0) {} } },
+  },
+}))
+
+vi.mock('../client/net/Connection', () => ({
+  serverUrl: () => 'ws://test',
+  Connection: class {
+    online = true
+    constructor(_url: string, handlers: ConnHandlers) { connection.handlers = handlers }
+    open(_join: JoinArgs) {}
+    close() {}
+    retry() {}
+    send(m: unknown) { connection.sent.push(m) }
+  },
+}))
+
+vi.mock('../client/ui/Hud', () => ({
+  Hud: class {
+    layout() {}
+    update() {}
+    setSkillBarVisible() {}
+  },
+}))
+
+vi.mock('../client/ui/Menu', () => ({
+  Menu: class {
+    isOpen = false
+    hasData = true
+    onSettingsChange() {}
+    onBarAction() {}
+    onFullscreenToggle() {}
+    setFullscreen() {}
+    toggle() {}
+    open() {}
+    close() {}
+    update() {}
+    destroy() {}
+  },
+}))
+
+vi.mock('../client/ui/ChatBox', () => ({
+  ChatBox: class {
+    isOpen = false
+    open() {}
+    close() {}
+    destroy() {}
+  },
+}))
+
+vi.mock('../client/ui/connMask', () => ({ ConnMask: class { update() {} destroy() {} } }))
+vi.mock('../client/ui/questBar', () => ({ QuestBar: class { update() {} destroy() {} } }))
+vi.mock('../client/render/touchControls', () => ({
+  TouchControls: class {
+    relayout() { return { stick: { x: 0, y: 0, r: 0 }, buttons: [] } }
+    setVisible() {}
+    draw() {}
+  },
+}))
+vi.mock('../client/render/worldMapView', () => ({
+  WorldMapView: class {
+    isOpen = false
+    toggle() {}
+    open() {}
+    close() {}
+    update() {}
+  },
+}))
+vi.mock('../client/render/npc', () => ({ NpcLayer: class { update() {} } }))
+vi.mock('../client/render/waystation', () => ({ WaystationLayer: class { update() {} } }))
+vi.mock('../client/render/ambient', () => ({ Ambient: class { update() {} } }))
+vi.mock('../client/render/foliage', () => ({ Foliage: class { update() {} } }))
+vi.mock('../client/render/minimap', () => ({
+  bakeMinimap: () => ({ setScrollFactor() { return this }, setDepth() { return this } }),
+  drawMinimapBlips() {},
+}))
+vi.mock('../client/audio/sfx', () => ({
+  DEFAULT_VOLUME: 0.5,
+  clampVolume: (v: number) => v,
+  sfx: { play: vi.fn(), resume: vi.fn(), setVolume: vi.fn() },
+}))
+vi.mock('../client/render/cursor', () => ({
+  drawAimDisc() {},
+  drawClickMarker() {},
+  drawSelectRing: cursor.drawSelectRing,
+  markerProgress: () => 0,
+}))
+vi.mock('../client/render/Effects', () => ({
+  drawCastTelegraphs() {},
+  drawSlamTelegraph() {},
+  playCastEffect() {},
+  playDeathPuff() {},
+  playFootDust() {},
+  playKill() {},
+  playSlam() {},
+  groundAoeLanding() {},
+  playHitSpark() {},
+  playLevelUp() {},
+  playProjectileBurst: effects.playProjectileBurst,
+  popDamage() {},
+  drawProjectile() {},
+  projColor: () => 0,
+  projGlow: () => 0,
+  spawnProjectileTrail() {},
+}))
+
+import { GameScene } from '../client/scenes/GameScene'
+
+/** 只装 conn，其余（keys / mouse / touch / recon）全用真实的。 */
+function newScene(): any {
+  const scene = new GameScene() as any
+  scene.conn = { online: true, send: vi.fn(), close: vi.fn(), retry: vi.fn() }
+  return scene
+}
+
+describe('GameScene 输入队列', () => {
+  beforeEach(() => {
+    connection.handlers = null
+    connection.sent.length = 0
+    effects.playProjectileBurst.mockClear()
+    cursor.drawSelectRing.mockClear()
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('首帧到达前清掉攒下的按键、鼠标与触屏输入', () => {
+    const scene = newScene()
+    scene.needsResync = true
+    scene.keys.pressed.add('Digit1')
+    scene.mouse.presses.push({ button: 'right', wx: 10, wy: 20 })
+    scene.touch.taps.push({ wx: 10, wy: 20 })
+    scene.touch.edges.add('atk')
+
+    scene.update(0, 16)
+
+    expect(scene.keys.consumePress('Digit1')).toBe(false)
+    expect(scene.mouse.consume()).toEqual([])
+    expect(scene.touch.consumeTaps()).toEqual([])
+    expect(scene.touch.consumePress('atk')).toBe(false)
+  })
+})
