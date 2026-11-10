@@ -386,10 +386,13 @@ export function stepMob(
     m.y += m.vy * dt
     m.vx *= KNOCKBACK_FRICTION
     m.vy *= KNOCKBACK_FRICTION
-    if (Math.hypot(m.vx, m.vy) < 5) {
+    const speed = Math.hypot(m.vx, m.vy)
+    if (speed < 5) {
       m.vx = 0
       m.vy = 0
     }
+    // 速度归零之后不能再摆跑步姿势（昏迷时 vx/vy 本来就是 0）
+    m.anim = speed >= 5 ? 'run' : 'idle'
     settle(m, MOB_R, map)
     return actions
   }
