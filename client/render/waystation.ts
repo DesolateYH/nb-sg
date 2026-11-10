@@ -46,6 +46,22 @@ function makeRng(seed: number): () => number {
   }
 }
 
+/**
+ * 每座驿站用自己的种子。
+ *
+ * 原来九座都传同一个 `makeRng(0x51ed270b)`——同一个种子重置九次，
+ * 等于九座长得一模一样，拴马桩那点随机（绳往哪边垂、垂多远、桩多高）全废了。
+ * 种子从 id 现算，所以**每座仍然是确定的**（场景每次打开必须一样），
+ * 只是彼此不同。
+ */
+function seedOf(id: string): number {
+  let h = 0x51ed270b
+  for (let i = 0; i < id.length; i++) {
+    h = (Math.imul(h, 1664525) + id.charCodeAt(i)) >>> 0
+  }
+  return h
+}
+
 /** 一面挑在杆子上的幡。杆在左、幡往右飘，末端做成两个燕尾 */
 function banner(g: Phaser.GameObjects.Graphics, sx: number, groundSy: number): void {
   // 杆脚的一小圈土，让杆子看着是插在地里而不是浮着
@@ -101,8 +117,9 @@ export class WaystationLayer {
       const sy = screenY(def.y)
       pad.clear()
       banner(pad, def.x, sy)
-      // 拴马桩挪到幡杆左边一点，两件东西不叠在一根线上
-      hitchingPost(pad, def.x - 22, sy + 4, makeRng(0x51ed270b))
+      // 拴马桩挪到幡杆左边一点，两件东西不叠在一根线上。
+      // 每座用自己的种子：九座都是一个样子的话，那点随机就白做了
+      hitchingPost(pad, def.x - 22, sy + 4, makeRng(seedOf(def.id)))
       const x = def.x + BOUNDS.left
       const y = sy + BOUNDS.top
       scene.add
