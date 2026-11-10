@@ -20,8 +20,15 @@ import { depthOf, screenY, Y_SCALE } from './project'
  * 能不能发车由服务端说了算（见 server/net.ts 的 handleTravel）。
  */
 
-/** 桩 + 幡在屏幕上占的方框。宁可给大，多出来的是透明像素 */
-const BOUNDS = { left: -40, right: 46, top: -104, bottom: 16 }
+/**
+ * 桩 + 幡在屏幕上占的方框。宁可给大，多出来的是透明像素。
+ *
+ * 左边界 -54 是给拴马桩的**绳圈**留的：桩摆在 def.x - 22，绳圈最左到
+ * def.x - 47.5（`side = -1`、绳尾半径 5.5 + 描边 0.6）。原来给 -40 时绳圈
+ * 被裁掉一截，九座驿站全用同一个种子所以九座都被裁，由
+ * tests/scenerySpriteClip.test.ts 兜住。
+ */
+const BOUNDS = { left: -54, right: 46, top: -104, bottom: 16 }
 
 /** 幡杆有多高。要明显高过拴马桩（38），远处才看得见 */
 const POLE_H = 86

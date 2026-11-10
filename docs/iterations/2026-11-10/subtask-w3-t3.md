@@ -56,3 +56,53 @@ exit 0
 ```
 
 变更文件：`client/render/house.ts`、`tests/houseDoorWindow.test.ts`、本日志。
+
+## 第 2 轮：驿站贴图左边界裁掉拴马桩的绳盘
+
+类型：产品缺陷修复（RenderTexture 边界裁剪）。
+
+审计依据：`waystation.ts` 把「幡 + 拴马桩」烤成一块 RenderTexture，边界是
+`BOUNDS = { left: -40, right: 46, top: -104, bottom: 16 }`。拴马桩摆在
+`def.x - 22`，而 `props.hitchingPost` 的拴绳盘绕圈在
+`ex = sx + side*(16 + rng()*8)`，绳圈椭圆半径 5.5、描边 0.6。实测种子
+`0x51ed270b` 下 `side = -1`，绳圈左沿落在 `def.x - 47.5`，比贴图左沿
+`def.x - 40` 还左出 7.5px——绳圈被裁掉一截。九座驿站全用同一个种子，
+所以九座全部被裁。
+
+`tests/sprites.test.ts` 兜住了 `drawScenery` 的贴图边界，但 NPC 层与驿站层
+有各自的 BOUNDS，从来没被断言过。
+
+新增 `tests/scenerySpriteClip.test.ts`：用 `vi.mock('phaser')` 提供
+`Geom.Point` / `Math.Vector2` 最小实现（`props.ts` 的 `new Phaser.Geom.Point`
+是运行时值，不 mock 就 import 不了），再用记录绘制指令的 Graphics 替身和记录
+贴图尺寸的 renderTexture 替身，断言 `NpcLayer` 三位与 `WaystationLayer` 九座
+的全部几何都落在自己的贴图边界内。
+
+红阶段（修复前真实执行）：
+
+```text
+npx vitest run --maxWorkers=1 tests/scenerySpriteClip.test.ts
+Test Files  1 failed (1)
+Tests       1 failed | 1 passed (2)
+```
+
+失败为九座驿站的 `strokeEllipse`（绳圈）左沿超出贴图左沿 7px，例如
+`{"x0":2523.14,"x1":2534.14} outside rt {"x":2530,"w":86}`。`NpcLayer` 那条
+通过（它的三种道具都收在 ±56 内）。
+
+最小修复：`waystation.ts` 的 `BOUNDS.left` 从 -40 放宽到 -54（绳圈最左
+`def.x - 47.5`，留 6.5px 余量）。右边界 46 不动（幡右沿 `def.x + 34`，
+还有 12px 余量）。
+
+绿阶段：
+
+```text
+npx vitest run --maxWorkers=1 tests/scenerySpriteClip.test.ts
+Test Files  1 passed (1)
+Tests       2 passed (2)
+
+npm run typecheck
+exit 0
+```
+
+变更文件：`client/render/waystation.ts`、`tests/scenerySpriteClip.test.ts`、本日志。
