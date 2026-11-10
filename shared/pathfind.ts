@@ -242,6 +242,7 @@ export function aStar(
 
   const cells = g.cells
   const gw = g.w
+  const gh = g.h
   while (open.size > 0) {
     const cur = open.pop()
     if (closed[cur]) continue
@@ -254,7 +255,7 @@ export function aStar(
     for (let k = 0; k < 8; k++) {
       const nx = cx + NEIGHBOR_DX[k]
       const ny = cy + NEIGHBOR_DY[k]
-      if (nx < 0 || ny < 0 || nx >= gw || ny >= g.h) continue
+      if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue
       const ni = ny * gw + nx
       if (cells[ni] !== 1) continue
       // 禁止斜穿墙角：两个相邻正交格都得空着
