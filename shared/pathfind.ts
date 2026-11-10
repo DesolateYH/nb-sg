@@ -160,8 +160,8 @@ export function lineOfSight(
 const nearestSeenCache = new Map<number, Uint8Array>()
 
 export function nearestWalkable(g: Grid, cx: number, cy: number): Cell | null {
-  if (!inBounds(g, cx, cy)) return null
-  if (walkable(g, cx, cy)) return { cx, cy }
+  if (cx < 0 || cy < 0 || cx >= g.w || cy >= g.h) return null
+  if (g.cells[cy * g.w + cx] === 1) return { cx, cy }
   const n = g.w * g.h
   let seen = nearestSeenCache.get(n)
   if (!seen) { seen = new Uint8Array(n); nearestSeenCache.set(n, seen) }
