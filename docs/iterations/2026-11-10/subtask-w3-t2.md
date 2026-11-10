@@ -88,3 +88,51 @@ exit 0
 ```
 
 变更文件：`client/render/tiles.ts`、`tests/tiles.test.ts`、本日志。
+
+## 第 3 轮：乱石岗的地被物与古迹带共用碎砖瓦片
+
+类型：产品缺陷修复（第四带语言）。
+
+审计依据：`4b50b3c`（第四带「乱石岗」）的提交说明与 `scripts/genmap.mjs` 都写明
+「乱石岗的语言只有一种：石头……没有断墙、没有水、没有井与马桩 —— 那些都意味着
+『有人来过』，而这一带要说的正是没人来过」，道具池也只有枯木与断碑。`foliage.ts`
+与 `Sprites.ts` 都为乱石岗单独配了样式，唯独 `ground.ts` 的 `groundItem` 是
+`if (bamboo) … if (creek) …` 之后直接落到古迹带那一支 —— 乱石岗因此被撒了一片
+暖色碎砖与瓦片（`Record<Terrain, …>` 那几张表都配了，这个 if 链不是表，就漏了）。
+
+新增 `tests/groundScree.test.ts`：用 `vi.mock('phaser')` 与记录绘制指令的
+Graphics 替身跑真实 `drawGroundDetail`，把每条绘制指令的位置换算回世界坐标，
+断言**深入乱石岗 90px 以上**的地方没有碎砖/瓦片色号（`BRICK*` / `TILE*`）。
+90px 的门限是为了排除既有的交界渗色（`terrainNear` 给交界带留的 ±55px 抖动、
+铺石格转角判定、碎石堆半径），那些不是本轮要治的东西。
+
+红阶段（修复前真实执行）：
+
+```text
+npx vitest run --maxWorkers=1 tests/groundScree.test.ts
+Test Files  1 failed (1)
+Tests       1 failed (1)
+```
+
+失败为「乱石岗里出现 4801 处人造碎料（碎砖/瓦片）」。
+
+最小修复：`ground.ts` 给乱石岗单独一支 —— 新增 `stoneChip`（与碎砖同形制、
+青灰系）与 `screePebble`（与溪谷卵石同形制、青灰系），乱石岗的地被物改为
+碎石片 / 青灰卵石 / 少量荒草；色号与 `Sprites.ts` 给乱石岗圆石用的
+`0x3f4547` / `0x77807f` 同一套。古迹带那一支不动。
+
+绿阶段：
+
+```text
+npx vitest run --maxWorkers=1 tests/groundScree.test.ts
+Test Files  1 passed (1)
+Tests       1 passed (1)
+
+npm run typecheck
+exit 0
+```
+
+截图对照（`--at 3900,3900`，乱石岗）：修复前外环撒的是暖色砖瓦片，修复后是
+青灰碎石，与乱石岗的圆石、地面色同一套。
+
+变更文件：`client/render/ground.ts`、`tests/groundScree.test.ts`、本日志。
