@@ -69,3 +69,32 @@ anim 收尾改用**实际位移**（`Math.hypot(p.vx, p.vy) > 0.001`）判断跑
   → 退出 0，`10 passed (10)`、`212 passed (212)`。
 
 **改动文件**：`shared/sim.ts`、`tests/sim.move.test.ts`
+
+---
+
+## 第 3 轮：怪物昏迷/击退结束后还摆跑步姿势
+
+**审计与调用依据**
+
+`stepMob` 的硬直分支（`hitstop > 0 || actionBlockedOf`）只推速度、不写 `m.anim`。
+追击中的怪（anim = run）被眩晕后，速度在摩擦中衰减到 0，anim 却一直停在 `run`：
+一只站在原地的怪摆着跑步姿势。击退硬直也有同样的问题（速度归零后仍跑）。
+现有 `sim.mob.test.ts` 的昏迷用例起手 anim 是 idle，所以没抓到。
+
+**回归（先红）**
+
+`tests/sim.mob.test.ts` 增加一条：先追一步（anim = run），再上昏迷，
+跑 40 步让速度衰减到 0，断言 `vx/vy === 0` 且 `anim` 不是 `run`。
+
+- 红：`npx vitest run --maxWorkers=1 tests/sim.mob.test.ts`
+  → 退出 1，`1 failed | 33 passed (34)`，实际 `anim` 仍是 `run`。
+
+**最小修复**
+
+硬直分支按当前速度写 anim：`speed >= 5`（未被清零）保持 `run`，否则 `idle`。
+不改击退摩擦、不改昏迷规则、不改签名。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/sim.mob.test.ts tests/eliteSlam.test.ts tests/sim.player.test.ts tests/sim.move.test.ts tests/simulationIteration.test.ts`
+  → 退出 0，`5 passed (5)`、`105 passed (105)`。
+
+**改动文件**：`shared/sim.ts`、`tests/sim.mob.test.ts`
