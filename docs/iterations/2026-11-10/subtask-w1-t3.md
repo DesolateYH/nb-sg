@@ -38,3 +38,34 @@ W3-T1 在渲染层发现：技能弹丸的出膛闪光与风味层沿 `fx.facing
   → 退出 0，`8 passed (8)`、`189 passed (189)`。
 
 **改动文件**：`shared/sim.ts`、`tests/sim.player.test.ts`
+
+---
+
+## 第 2 轮：昏迷时还摆跑步姿势
+
+**审计与调用依据**
+
+`stepPlayer` 的 anim 收尾用 `p.path.length > 0` 判断跑动。昏迷（`actionBlockedOf`）
+时 `canAct` 为假、`advance` 被跳过、`vx/vy` 清零，但**路径不清除**（结束后还要接着走），
+于是 `path.length > 0` 仍成立，anim 被设成 `run`：人站在原地摆跑步姿势。
+移速归零（moveMul = 0）与被障碍顶住（settle 推回）也是同一条路径。
+现有 `sim.move.test.ts` 的昏迷用例起手没有路径，所以没抓到。
+
+**回归（先红）**
+
+`tests/sim.move.test.ts` 增加一条：先 moveTo 起一段路径并走一步（anim = run），
+再上昏迷，断言 `vx === 0`、位置不变、`anim` 不是 `run`。
+
+- 红：`npx vitest run --maxWorkers=1 tests/sim.move.test.ts`
+  → 退出 1，`1 failed | 16 passed (17)`，实际 `anim` 仍是 `run`。
+
+**最小修复**
+
+anim 收尾改用**实际位移**（`Math.hypot(p.vx, p.vy) > 0.001`）判断跑动，
+不再看 `path` 是否非空。位移为 0 时回到 `idle`（受 `attackCd` 条件约束）。
+不改签名、不改数值。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/sim.move.test.ts tests/sim.player.test.ts tests/sim.mob.test.ts tests/sim.respawn.test.ts tests/sim.pathfind.test.ts tests/simulationIteration.test.ts tests/server.cast.test.ts tests/server.skills.test.ts tests/reconciler.test.ts tests/rangeSlack.test.ts`
+  → 退出 0，`10 passed (10)`、`212 passed (212)`。
+
+**改动文件**：`shared/sim.ts`、`tests/sim.move.test.ts`
