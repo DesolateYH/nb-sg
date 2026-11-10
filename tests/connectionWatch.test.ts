@@ -188,6 +188,27 @@ describe('计时表本身', () => {
     expect(ws.pings).toBe(pings)
   })
 
+  it('同一条连接重复登记不清除已入场状态 —— 否则正在玩的人会被当成没入场关掉', () => {
+    const { c, watch, ws, reasons } = setup()
+    watch.markJoined(ws)
+    watch.add(ws, { onExpire: (r) => reasons.push(r) })
+    // 超过入场期限，但没到失活期限：已入场的连接不该被这条期限回收
+    c.advance(15_000)
+    watch.sweep()
+    expect(reasons).toEqual([])
+    expect(ws.closed).toBe(false)
+    expect(watch.size).toBe(1)
+  })
+
+  it('重复登记时换成最后一次的回调', () => {
+    const { c, watch, ws } = setup()
+    const later: ExpireReason[] = []
+    watch.add(ws, { onExpire: (r) => later.push(r) })
+    c.advance(10_000)
+    watch.sweep()
+    expect(later).toEqual(['join'])
+  })
+
   it('上层主动关闭的已入场连接也按关闭宽限强关，不等失活期限', () => {
     const { c, watch, ws, reasons } = setup()
     watch.markJoined(ws)
