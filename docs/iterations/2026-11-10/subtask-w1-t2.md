@@ -152,3 +152,39 @@
 
 ---
 
+## 第 5 轮：世界循环与房间场景回归审计
+
+**标记：审计 / 测试强化，未修复产品代码。**
+
+**审计与调用依据**
+
+前四轮修完之后，把这次审计里逐条确认过、但现有用例没有钉住的行为固化成回归。
+候选都来自本任务所有权文件（`server/loop.ts` / `server/room.ts`）里
+「实现正确、但没有任何断言盯着」的边界：
+
+1. `autoPickup` 的距离并列取 id 字典序小的那个（`server/loop.ts`）——
+   原来只有一条「取最近的」，没有钉住并列时的确定性；而 Map 的插入顺序
+   本会随入场顺序变化，东西归谁不该由它决定。
+2. `autoPickup` 的距离边界含进来（`PICKUP_RANGE` 整好算够得着）——
+   现有用例只测了「超出 50px 不捡」，没有测边界本身。
+3. `refillBudgets` 的回充封顶（`MAX_INPUTS_PER_SEC` / `MAX_CMDS_PER_SEC`）
+   与 `chatCooldown` 每 tick 递减到 0——坏读数不该把配额顶穿。
+4. `runTick` 里锁定切磋对手能直接自动打到他——`duel.test.ts` 与
+   `combatIterationDuel.test.ts` 都是直接调 `resolvePlayerAction`，
+   没有一条走完整循环验证 `applyInputs` 的「怪 / 切磋对手都解析」那条路。
+
+**结果**
+
+- `tests/worldRoomIteration.test.ts` 增加 4 条用例，全部首次即绿（审计轮不制造失败）。
+  其中一条先写成 `chatCooldown` 从 100 一 tick 归 0，跑出来是 99.95 ——
+  那是**我自己写错了期望**（`refillBudgets` 每 tick 只减一个 `TICK_DT`），
+  产品行为正确，改成 `TICK_DT / 2` 后归 0。这条失败不是产品缺陷，已如实记录。
+- `npx vitest run --maxWorkers=1 tests/worldRoomIteration.test.ts`
+  → 退出 0，`1 passed (1)`、`11 passed (11)`。
+- 关联验证：`npx vitest run --maxWorkers=1 tests/worldRoomIteration.test.ts tests/buildSelf.test.ts tests/worldIteration.test.ts tests/server.drops.test.ts tests/duel.test.ts tests/socialDuelEndIteration.test.ts tests/socialIteration.test.ts tests/party.test.ts tests/aoi.test.ts tests/stats.test.ts tests/achievement.test.ts tests/targetSpots.test.ts tests/gather.test.ts`
+  → 退出 0，`13 passed (13)`、`241 passed (241)`。
+
+**改动文件**：`tests/worldRoomIteration.test.ts`
+
+---
+
