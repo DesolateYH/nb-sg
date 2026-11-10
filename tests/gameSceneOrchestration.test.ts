@@ -174,3 +174,106 @@ describe('GameScene 输入队列', () => {
     expect(scene.touch.consumePress('atk')).toBe(false)
   })
 })
+
+describe('GameScene UI 门闸', () => {
+  const ui = (menuOpen: boolean, mapOpen: boolean) => ({
+    menu: { isOpen: menuOpen, toggle: vi.fn(), close: vi.fn(), open: vi.fn() },
+    chat: { isOpen: false, open: vi.fn(), close: vi.fn() },
+    worldMap: { isOpen: mapOpen, toggle: vi.fn(), close: vi.fn(), open: vi.fn() },
+  })
+
+  beforeEach(() => {
+    connection.handlers = null
+    connection.sent.length = 0
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('菜单开着时鼠标点战场不再走位/攻击', () => {
+    const scene = newScene()
+    Object.assign(scene, ui(true, false))
+    scene.mouse.presses.push({ button: 'right', wx: 10, wy: 20 })
+
+    scene.handleMouse()
+
+    expect(scene.pendingCmd).toBeNull()
+    expect(scene.clickMark).toBeNull()
+  })
+
+  it('全屏地图开着时鼠标点战场不再走位/攻击', () => {
+    const scene = newScene()
+    Object.assign(scene, ui(false, true))
+    scene.mouse.presses.push({ button: 'right', wx: 10, wy: 20 })
+
+    scene.handleMouse()
+
+    expect(scene.pendingCmd).toBeNull()
+    expect(scene.clickMark).toBeNull()
+  })
+
+  it('全屏地图开着时游戏键就地清掉，不施放技能/不交互', () => {
+    const scene = newScene()
+    Object.assign(scene, ui(false, true))
+    scene.pressSlot = vi.fn()
+    scene.interactHere = vi.fn()
+    scene.tryPickup = vi.fn()
+    scene.useMedicine = vi.fn()
+    scene.pendingCmd = null
+    for (const code of ['Digit1', 'KeyE', 'KeyC', 'KeyD', 'KeyS']) {
+      scene.keys.pressed.add(code)
+    }
+
+    scene.handleKeys()
+
+    expect(scene.pressSlot).not.toHaveBeenCalled()
+    expect(scene.interactHere).not.toHaveBeenCalled()
+    expect(scene.tryPickup).not.toHaveBeenCalled()
+    expect(scene.useMedicine).not.toHaveBeenCalled()
+    expect(scene.pendingCmd).toBeNull()
+    for (const code of ['Digit1', 'KeyE', 'KeyC', 'KeyD', 'KeyS']) {
+      expect(scene.keys.consumePress(code)).toBe(false)
+    }
+  })
+
+  it('全屏地图开着时 M 仍然开关地图', () => {
+    const scene = newScene()
+    Object.assign(scene, ui(false, true))
+    scene.keys.pressed.add('KeyM')
+
+    scene.handleKeys()
+
+    expect(scene.worldMap.toggle).toHaveBeenCalledOnce()
+    expect(scene.keys.consumePress('KeyM')).toBe(false)
+  })
+
+  it('全屏地图开着时触屏轻点与按钮边沿就地清掉', () => {
+    const scene = newScene()
+    Object.assign(scene, ui(false, true))
+    scene.touchWanted = true
+    scene.touchSeen = true
+    scene.touchUi = {
+      relayout: () => ({ stick: { x: 0, y: 0, r: 0 }, buttons: [] }),
+      setVisible: vi.fn(),
+      draw: vi.fn(),
+    }
+    scene.recon = {
+      local: {
+        x: 0, y: 0, skillCds: [0, 0, 0, 0, 0, 0, 0], level: 1,
+        cls: 'jianshi', equipped: {}, statuses: [], attackCd: 0,
+      },
+    }
+    scene.pendingCmd = null
+    scene.touch.taps.push({ wx: 10, wy: 20 })
+    scene.touch.edges.add('atk')
+
+    scene.handleTouch(0)
+
+    expect(scene.pendingCmd).toBeNull()
+    expect(scene.touch.consumeTaps()).toEqual([])
+    expect(scene.touch.consumePress('atk')).toBe(false)
+  })
+})
