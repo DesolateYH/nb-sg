@@ -31,9 +31,11 @@ function copyItems<T extends { id: string; x: number; y: number }>(items: T[]): 
 /**
  * 远端实体的延迟插值。
  *
- * 快照按到达时刻入缓冲；渲染时用 `now - INTERP_DELAY_MS` 去缓冲里取样，
- * 在夹住该时刻的两帧之间对 x/y 线性插值，其余字段取较新那帧。
- * 落后 100ms 换来的是远端实体不抖、不瞬移。
+ * 快照按**服务器 tick 折算出的时刻**入缓冲（见 ServerClock——用到达时刻会在
+ * 主线程卡顿或链路排队时把几帧压进同一毫秒，插值速度爆掉）；渲染时用
+ * `now - INTERP_DELAY_MS` 去缓冲里取样，在夹住该时刻的两帧之间对 x/y 线性插值，
+ * 其余字段取较新那帧。两帧之间位移超过 SNAP_PX 的实体直接吸附，不插值。
+ * 落后 100ms 换来的是远端实体不抖。
  */
 export class Interpolator<T extends { id: string; x: number; y: number }> {
   private frames: Frame<T>[] = []
@@ -83,8 +85,10 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
       // 新出现的实体没有历史，直接用当前帧——但**仍然要拷一层**：
       // 直接返回 cur 就是把缓冲区里那个对象的引用递给了调用方
       if (!prev) return { ...cur }
-      // 瞬移（回城符、复活）不插值：两帧之间位移超过 SNAP_PX 直接取新位置
-      if (Math.hypot(cur.x - prev.x, cur.y - prev.y) > SNAP_PX) return { ...cur }
+      // 瞬移（回城符、复活）不插值：两帧之间位移达到 SNAP_PX 直接取新位置。
+      // 判据与 Reconciler 的 driftMode 同边界（>= 240），两边对「什么算瞬移」
+      // 的口径一致。
+      if (Math.hypot(cur.x - prev.x, cur.y - prev.y) >= SNAP_PX) return { ...cur }
       return { ...cur, x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t }
     })
   }
