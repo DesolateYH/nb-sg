@@ -56,9 +56,9 @@ const SAVE_RETRY_MS = 500
  *
  * 只等一个来回：关闭帧本身必须发出去（客户端靠它分辨「服务器重启」与被拒绝），
  * 但等到 ws 自己的 closeTimeout（30 秒）就超了部署那边 10 秒的宽限期。
- * 200ms 对一条几十字节的帧在任何真实链路上都够，剩下的由 `terminate()` 兜底。
+ * 100ms 对一条几十字节的帧在任何真实链路上都够，剩下的由 `terminate()` 兜底。
  */
-const CLOSE_HANDSHAKE_MS = 200
+const CLOSE_HANDSHAKE_MS = 100
 
 export interface StartOptions {
   /**
@@ -100,6 +100,20 @@ export async function startServer(
   // Vite 产物；未 build 时该目录不存在，express.static 会直接 404，不影响 WS
   app.use(express.static(path.resolve(here, '../dist/client')))
 
+  /**
+   * 仓储**第一个**建出来，在 httpServer / wss 之前。
+   *
+   * `new Store(dbPath)` 会做建表与补列，磁盘路径不可写、文件损坏时它是会抛的。
+   * 放在 httpServer 之后的话，那次抛掷底下已经挂着一个 httpServer 和它的
+   * ws 监听 —— 而回收它们的 try/catch 只包着 listen，半初始化状态就漏了出去
+   * （DEFERRED.md 里「Store 构造本身抛错时的半初始化状态」就是这条）。
+   * 建在最前面，失败时一样资源都没有，连清理代码都不用多写。
+   *
+   * Room 要在构造时就拿到它，协调者里没有「事后换一个仓储」这条路 ——
+   * 停机时的 detach 是单向的。
+   */
+  const store = opts.repo ? null : new Store(dbPath)
+
   const httpServer = http.createServer(app)
   /**
    * **必须开 permessage-deflate。** 线上那台 VPS 的公网上行只有 ~78 KB/s
@@ -129,9 +143,6 @@ export async function startServer(
     // 再被丢掉，而这台机器只剩 800MB。见 shared/constants.ts 那一段
     maxPayload: WS_MAX_PAYLOAD_BYTES,
   })
-  // 仓储先建出来：Room 要在构造时就拿到它，协调者里没有「事后换一个仓储」
-  // 这条路——停机时的 detach 是单向的
-  const store = opts.repo ? null : new Store(dbPath)
   const room = new Room({
     repo: opts.repo ?? store,
     offlinePendingMax: opts.offlinePendingMax,
