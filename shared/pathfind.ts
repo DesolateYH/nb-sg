@@ -233,28 +233,37 @@ export function aStar(
   const h0dx = Math.abs(sx - tx); const h0dy = Math.abs(sy - ty); const h0m = h0dx < h0dy ? h0dx : h0dy
   open.push(14 * h0m + 10 * (Math.max(h0dx, h0dy) - h0m), start)
 
+  const cells = g.cells
+  const gw = g.w
   while (open.size > 0) {
     const cur = open.pop()
     if (closed[cur]) continue
     closed[cur] = 1
-    if (cur === goal) return rebuild(came, start, goal, g.w)
+    if (cur === goal) return rebuild(came, start, goal, gw)
 
-    const cx = cur % g.w
-    const cy = (cur - cx) / g.w
+    const cx = cur % gw
+    const cy = (cur - cx) / gw | 0
+    const curG = gScore[cur]
     for (let k = 0; k < 8; k++) {
       const nx = cx + NEIGHBOR_DX[k]
       const ny = cy + NEIGHBOR_DY[k]
-      if (!walkable(g, nx, ny)) continue
+      if (nx < 0 || ny < 0 || nx >= gw || ny >= g.h) continue
+      const ni = ny * gw + nx
+      if (cells[ni] !== 1) continue
       // 禁止斜穿墙角：两个相邻正交格都得空着
-      if (k % 2 === 1 && (!walkable(g, nx, cy) || !walkable(g, cx, ny))) continue
-      const ni = ny * g.w + nx
+      if (k % 2 === 1) {
+        if (cells[ny * gw + cx] !== 1 || cells[cy * gw + nx] !== 1) continue
+      }
       if (closed[ni]) continue
-      const next = gScore[cur] + (k % 2 === 1 ? 14 : 10)
+      const step = (k % 2 === 1) ? 14 : 10
+      const next = curG + step
       if (gScore[ni] >= 0 && next >= gScore[ni]) continue
       gScore[ni] = next
       came[ni] = cur
-      const nhx = Math.abs(nx - tx); const nhy = Math.abs(ny - ty); const nhm = nhx < nhy ? nhx : nhy
-      open.push(next + 14 * nhm + 10 * (Math.max(nhx, nhy) - nhm), ni)
+      const nhx = nx > tx ? nx - tx : tx - nx
+      const nhy = ny > ty ? ny - ty : ty - ny
+      const nhm = nhx < nhy ? nhx : nhy
+      open.push(next + 14 * nhm + 10 * (nhx > nhy ? nhx - nhm : nhy - nhm), ni)
     }
   }
   return []
