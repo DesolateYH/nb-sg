@@ -58,6 +58,8 @@ function splitAxis(total: number, max: number): { at: number; len: number }[] {
  * 把 w × h 切成若干块，每块的边长都不超过 max。
  * 块之间不重叠、不留缝，并集正好是整张图。
  */
+const tileGridCache = new Map<string, BakeTile[]>()
+
 export function tileGrid(w: number, h: number, max: number): BakeTile[] {
   // 宽高不合法时没有图可切。负数会切出负宽块，NaN 切出零块；Infinity 会
   // 让 splitAxis 的 n 是 Infinity，循环到内存爆炸。这里统一返回空数组。
@@ -69,12 +71,16 @@ export function tileGrid(w: number, h: number, max: number): BakeTile[] {
   // 不能退回 1：0 会让 `total / max` 变成 Infinity、循环永远停不下来，
   // 而 1 会切出一堆 1px 的碎块 —— 两者都不是「退化成整张图」该有的样子
   if (!Number.isFinite(max) || max < 1) return [{ x: 0, y: 0, w: W, h: H }]
+  const key = `${W},${H},${max}`
+  const cached = tileGridCache.get(key)
+  if (cached) return cached
   const tiles: BakeTile[] = []
   for (const row of splitAxis(H, max)) {
     for (const col of splitAxis(W, max)) {
       tiles.push({ x: col.at, y: row.at, w: col.len, h: row.len })
     }
   }
+  tileGridCache.set(key, tiles)
   return tiles
 }
 
