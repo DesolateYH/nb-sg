@@ -227,3 +227,38 @@ describe('WaystationLayer 贴图边界', () => {
     assertInside(rts, 'WaystationLayer')
   })
 })
+
+describe('WaystationLayer 形态', () => {
+  /**
+   * 九座驿站的拴马桩要有各自的随机形态。
+   *
+   * 原来每座都 `makeRng(0x51ed270b)`——同一个种子重置九次，等于九座一模一样。
+   * 拴马桩的随机是 props.hitchingPost 专门做的（绳往哪边垂、垂多远、桩多高），
+   * 共用一个种子把这些随机全废了。绳圈是驿站贴图里唯一的 strokeEllipse，
+   * 它的 x 相对 def.x 的偏移就是形态指纹。
+   */
+  it('绳圈偏移至少有两种 —— 共用一个种子等于九座长得一模一样', () => {
+    const rts: Rt[] = []
+    new WaystationLayer(stubScene(rts) as never)
+    expect(rts.length).toBe(WAYSTATIONS.length)
+    const prints = rts.map((rt, i) => {
+      const coil = rt.calls.find((c) => c.name === 'strokeEllipse')
+      expect(coil, `第 ${i} 座（${WAYSTATIONS[i].id}）没有绳圈`).toBeDefined()
+      const [x] = coil!.args as number[]
+      return Math.round((x - WAYSTATIONS[i].x) * 100) / 100
+    })
+    expect(new Set(prints).size, `九座绳圈偏移一样：${prints.join(', ')}`).toBeGreaterThan(1)
+  })
+
+  it('同一座驿站每次构建都长得一样 —— 静态地标不能每局换样子', () => {
+    const build = (): string[] => {
+      const rts: Rt[] = []
+      new WaystationLayer(stubScene(rts) as never)
+      return rts.map((rt, i) => JSON.stringify(
+        rt.calls.map((c) => [c.name, ...c.args].map((a) => typeof a === 'number'
+          ? Math.round(a * 100) / 100 : a)),
+      ))
+    }
+    expect(build()).toEqual(build())
+  })
+})

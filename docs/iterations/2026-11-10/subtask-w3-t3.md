@@ -106,3 +106,46 @@ exit 0
 ```
 
 变更文件：`client/render/waystation.ts`、`tests/scenerySpriteClip.test.ts`、本日志。
+
+## 第 3 轮：九座驿站共用一个随机种子，长得一模一样
+
+类型：产品优化（随机形态失效）。
+
+审计依据：`waystation.ts` 给每座驿站的拴马桩传的都是
+`makeRng(0x51ed270b)`——同一个种子重置九次。而 `props.hitchingPost` 的随机
+是专门做的（绳往哪边垂、垂多远、桩多高），共用一个种子把这三点全废了：
+九座驿站的绳圈都落在同一个相对偏移上（实测 -41.36）。
+
+`banner` 本身是确定的（幡的形制不需要随机），所以九座的区别只剩名字牌。
+这不是「同一类建筑长得一样」的问题——随机接口就在那里，只是没接上。
+
+在 `tests/scenerySpriteClip.test.ts` 里补两条：绳圈偏移至少有两种
+（绳圈是驿站贴图里唯一的 `strokeEllipse`，它的 x 相对 `def.x` 的偏移就是
+形态指纹）；以及同一座每次构建都逐像素一样（确定性不能为了多样性丢掉）。
+
+红阶段（修复前真实执行）：
+
+```text
+npx vitest run --maxWorkers=1 tests/scenerySpriteClip.test.ts
+Test Files  1 failed (1)
+Tests       1 failed | 3 passed (4)
+```
+
+失败为「九座绳圈偏移一样：-41.36, -41.36, …」（九座全同）。
+
+最小修复：`waystation.ts` 新增 `seedOf(id)`（对 id 做整数 hash），
+`makeRng(seedOf(def.id))`。种子仍然是从 id 现算的确定值，所以每座依旧
+「每次打开都长得一样」，只是彼此不同。
+
+绿阶段：
+
+```text
+npx vitest run --maxWorkers=1 tests/scenerySpriteClip.test.ts
+Test Files  1 passed (1)
+Tests       4 passed (4)
+
+npm run typecheck
+exit 0
+```
+
+变更文件：`client/render/waystation.ts`、`tests/scenerySpriteClip.test.ts`、本日志。
