@@ -31,6 +31,18 @@ describe('sanitizeChat', () => {
     expect(sanitizeChat('a  b')).toBe('a b')
     expect(sanitizeChat('a b')).toBe('a b')
   })
+
+  it('去掉双向方向控制字符 —— 它们不改内容，只改写显示顺序', () => {
+    // U+202E RIGHT-TO-LEFT OVERRIDE：聊天框里的后半段会被倒过来画，
+    // 一条消息就能伪装成另一句话。聊天框是 Phaser Text 直接画的，
+    // 不经 HTML 转义，所以这些字符照样生效
+    expect(sanitizeChat('abc\u202Edef')).toBe('abcdef')
+    expect(sanitizeChat('\u2066甲\u2069')).toBe('甲')
+    expect(sanitizeChat('a\u200Fb\u200Ec')).toBe('abc')
+    expect(sanitizeChat('\u061C你好')).toBe('你好')
+    // 合法文本不受影响
+    expect(sanitizeChat('你好 hello')).toBe('你好 hello')
+  })
 })
 
 describe('parseClientMsg', () => {
