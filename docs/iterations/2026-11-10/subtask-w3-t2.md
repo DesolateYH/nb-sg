@@ -47,3 +47,44 @@ Tests       14 passed (14)
 ```
 
 变更文件：`client/render/ambient.ts`、`tests/ambientViewport.test.ts`、本日志。
+
+## 第 2 轮：贴图切块在小数上限下切出超过上限的块
+
+类型：产品缺陷修复（切块契约）。
+
+审计依据：`tiles.ts` 的 `tileGrid` 文档写「每块的边长都不超过 max」，但
+`splitAxis` 直接拿 max 算块数：`n = ceil(total / max)`。块长是整数
+（`floor(total/n)` 再摊余数），小数 max 会切出超过 max 的块 ——
+`tileGrid(5, 5, 2.5)` 切出 3+2，其中 3 > 2.5；`tileGrid(13, 3, 1.1)` 切出 2 > 1.1。
+生产调用方传的是整数 800（`MAX_BAKE_TILE`），所以线上观测不到，但这是
+`2b86778` 那轮「宽高非法」修补留下的同一类缺口。
+
+在 `tests/tiles.test.ts` 补一条小数上限的回归（含与生产同量级的 800.5）。
+
+红阶段（修复前真实执行）：
+
+```text
+npx vitest run --maxWorkers=1 tests/tiles.test.ts
+Test Files  1 failed (1)
+Tests       1 failed | 19 passed (20)
+```
+
+失败为 `max=1.1 13×3 切出 2: expected 2 to be less than or equal to 1.1`。
+（首轮红还暴露了测试自身的一个问题：对 4800×2880 用 max=1.1 会合法地切出
+1380 万块，测试卡死；已把小上限限定在小尺寸上，产品行为不变。）
+
+最小修复：`splitAxis` 用 `cap = max(1, floor(max))` 算块数。max 为整数时
+`floor(max) === max`，切法与原来逐块一致；max 为小数时每块 ≤ floor(max) ≤ max。
+
+绿阶段：
+
+```text
+npx vitest run --maxWorkers=1 tests/tiles.test.ts
+Test Files  1 passed (1)
+Tests       20 passed (20)
+
+npm run typecheck
+exit 0
+```
+
+变更文件：`client/render/tiles.ts`、`tests/tiles.test.ts`、本日志。
