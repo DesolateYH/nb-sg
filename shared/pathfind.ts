@@ -32,7 +32,9 @@ export function inBounds(g: Grid, cx: number, cy: number): boolean {
 }
 
 export function walkable(g: Grid, cx: number, cy: number): boolean {
-  return inBounds(g, cx, cy) && g.cells[cy * g.w + cx] === 1
+  // 热路径：先越界短路，再读数组，避免 inBounds 的额外调用开销
+  if (cx < 0 || cy < 0 || cx >= g.w || cy >= g.h) return false
+  return g.cells[cy * g.w + cx] === 1
 }
 
 /** 整数化八向距离。对角走 14、正交走 10，与代价同尺度，保证 h 不高估 */
