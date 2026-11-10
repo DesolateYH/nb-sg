@@ -162,18 +162,21 @@ export function nearestWalkable(g: Grid, cx: number, cy: number): Cell | null {
   const start = cy * g.w + cx
   const queue = [start]
   seen[start] = 1
+  const cells = g.cells
+  const gw = g.w
+  const gh = g.h
   for (let head = 0; head < queue.length; head++) {
     const cur = queue[head]
-    const x = cur % g.w
-    const y = (cur - x) / g.w
+    const x = cur % gw
+    const y = (cur - x) / gw | 0
     for (let k = 0; k < 8; k++) {
       const nx = x + NEIGHBOR_DX[k]
       const ny = y + NEIGHBOR_DY[k]
-      if (!inBounds(g, nx, ny)) continue
-      const ni = ny * g.w + nx
+      if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue
+      const ni = ny * gw + nx
       if (seen[ni]) continue
       seen[ni] = 1
-      if (g.cells[ni] === 1) return { cx: nx, cy: ny }
+      if (cells[ni] === 1) return { cx: nx, cy: ny }
       queue.push(ni)
     }
   }
