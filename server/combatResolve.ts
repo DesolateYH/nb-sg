@@ -481,8 +481,17 @@ export function applyPlayerStatusTick(room: Room, p: PlayerState, t: StatusTick)
  */
 export function applyMobStatusTick(room: Room, m: MobState, t: StatusTick): void {
   if (m.dead) return
-  // 本轮没有给怪上再生的招式，但按 effect 分派而不是假定只有 dot
-  if (t.effect === 'dot') hurtMob(room, m, t.amount, m.lastHitBy ?? '')
+  // 本轮没有给怪上再生的招式，但按 effect 分派而不是假定只有 dot：
+  // 状态系统是通用的，再生跳在怪身上也要回血（原来只写 dot，再生被静默丢掉）
+  if (t.effect === 'dot') {
+    hurtMob(room, m, t.amount, m.lastHitBy ?? '')
+    return
+  }
+  const before = m.hp
+  m.hp = Math.min(m.maxHp, m.hp + t.amount)
+  if (m.hp > before) {
+    room.events.push({ type: 'heal', targetId: m.id, amount: m.hp - before, x: m.x, y: m.y })
+  }
 }
 
 /**
