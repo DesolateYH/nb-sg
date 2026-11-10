@@ -1160,9 +1160,21 @@ export class GameScene extends Phaser.Scene {
       this.touch.clearEdges()
       // 鼠标同理：遮罩把点击挡在外面，但断线前最后一下按下可能还留在队列里
       this.mouse.consume()
+      // 战场轻点也是同一件事：update 整帧不跑，留着的话接回那一帧会一起放出来
+      this.touch.consumeTaps()
       return
     }
-    if (this.needsResync) return
+    if (this.needsResync) {
+      // 首帧到达前不处理输入。攒下的按键/鼠标/触点一并丢掉，否则欢迎包到
+      // 首帧之间按下的那几下会在首帧一起放出来 —— 与上面断线那条同一个理由。
+      // 更糟的是这时候 recon 还是上一段连接（或未初始化）的状态，拿它去解释
+      // 这些输入本身就是错的。
+      this.keys.clearPresses()
+      this.touch.clearEdges()
+      this.touch.consumeTaps()
+      this.mouse.consume()
+      return
+    }
 
     // 全屏地图与菜单**互斥**：两块全屏覆盖叠在一起谁都读不清。
     // 开地图时先把菜单收起来，反之亦然
