@@ -193,3 +193,69 @@ exp: Number.MAX_SAFE_INTEGER` 的存档，确认 `load` 原样读回，再 `rest
   → 退出 0，`1 passed (1)`、`29 passed (29)`（新增 7 条，全部一次通过）。
 
 **改动文件**：`tests/persistence.test.ts`（仅测试，无产品代码改动）
+
+---
+
+## 汇总
+
+### 5 轮执行情况
+
+| 轮次 | 结果 | 产品代码 | 本地 commit |
+| --- | --- | --- | --- |
+| 1 | 修复：停机发 `CLOSE_SERVER_CLOSING`，客户端不再只看到 1006 | `server/index.ts` | `a3471ed` |
+| 2 | 修复：Store 抛错时不再留下已建的 http / ws 资源 | `server/index.ts` | `2acb2e4` |
+| 3 | 修复：越门的经验夹回门槛内，不再跑飞升级 while 循环 | `shared/domain/player/profile.ts` | `82ab7d7` |
+| 4 | 修复：中心村永远在踏勘列表里，不再只靠适配层兜 | `shared/domain/player/profile.ts` | `25f784f` |
+| 5 | 审计 / 测试强化：固化踏勘解析与背包额度边界（未改产品代码） | 无 | `9e61092` |
+
+5 轮里 4 轮含产品代码修复、1 轮为明确标记的场景回归审计。每轮都有真实
+红→绿（第 5 轮按协议没有 RED：被审计的代码已经做对了，不制造失败）。
+
+### 变更文件
+
+产品代码：
+- `server/index.ts`（停机关闭帧 + `CLOSE_HANDSHAKE_MS`；Store 建在建表/补列
+  之前，失败时不留半初始化资源）
+- `shared/domain/player/profile.ts`（经验夹到 `[0, expToNext(level))`；
+  中心村保底进 `visited`）
+
+测试：
+- `tests/serverShutdown.test.ts`（+1 条关闭码回归）
+- `tests/server.startup.test.ts`（+1 条 Store 抛错资源回归）
+- `tests/profileRestore.test.ts`（+2 条回归；同步修正 1 条既有断言，见第 3 轮）
+- `tests/persistence.test.ts`（+7 条解析器边界审计）
+
+文档：
+- `docs/iterations/2026-11-10/subtask-w1-t4.md`（本日志）
+
+### 最终验证
+
+- 定向测试（第 1 批，覆盖本任务全部所有权文件）：
+  `npx vitest run --maxWorkers=1 tests/persistence.test.ts tests/inventory.test.ts tests/saveCoordinator.test.ts tests/profileRestore.test.ts tests/profileLegacyRestore.test.ts tests/saveOnDisconnect.test.ts tests/serverShutdown.test.ts tests/server.offlineFull.test.ts tests/server.startup.test.ts tests/server.join.test.ts tests/server.useitem.test.ts tests/shop.test.ts tests/craft.test.ts tests/gather.test.ts tests/bounty.test.ts tests/economyIteration.test.ts tests/economyActivityBoundaries.test.ts tests/stats.test.ts tests/recall.test.ts tests/worldRoomIteration.test.ts tests/buildSelf.test.ts`
+  → 退出 0，`21 passed (21)`、`339 passed (339)`。
+- 定向测试（第 2 批，邻接的结算 / 连接 / 社交用例）：
+  `npx vitest run --maxWorkers=1 tests/server.connection.test.ts tests/connection.test.ts tests/simulationIteration.test.ts tests/server.drops.test.ts tests/duel.test.ts tests/socialIteration.test.ts tests/socialDuelEndIteration.test.ts tests/worldIteration.test.ts tests/party.test.ts tests/achievement.test.ts tests/equip.test.ts tests/equipBoundaries.test.ts tests/classes.test.ts tests/combatIteration.test.ts tests/combatIterationDuel.test.ts`
+  → 退出 0，`15 passed (15)`、`271 passed (271)`。
+- `npm run typecheck` → 退出 0。
+- `git diff --check` → 无输出。
+- 工作区干净，5 笔提交都在本 worktree 本地（`a3471ed`..`9e61092`）。
+
+### 遗留风险
+
+- **`restoreProfile` 对容器字段的类型违规输入仍会抛**。审计时 fuzz 到
+  `inventory: null` / `visited: null` 会抛 `TypeError`（`visited: 'cun'`
+  更糟，会静默散成 `['c','u','n']`）。生产路径走不到：`Store.parse*` 与
+  `profileOf` 都产出合法容器，`net.ts` 的 `handleMessage` 也有 try/catch
+  兜底（最坏是那条连接被 INTERNAL_ERROR 断开）。没有为了「够不到」的场景
+  去复制一遍 `Store.parse*` 的校验。
+- **`retire` 的立刻写没有预算**。周期 `flush` 有 500ms 预算，但 `retire`
+  的「断线即落盘」是一次同步 `save`，库被外部写者占住时每条要等满
+  `busy_timeout = 200ms`。满房 20 人同时断线最坏让事件循环卡 4 秒。
+  改动它要给协调者加跨调用的时间预算，超出本轮范围。
+- **巨型等级仍然保留**。`level = MAX_SAFE_INTEGER` 是合法安全整数，
+  恢复后 `maxHp` 会变成 1.8e17（无敌）。这是既有约定「保留安全整数上界、
+  不对正常进度设新上限」的直接后果，本轮没有为它破例（经验那条不同：
+  它会驱动一个不收敛的 while，是崩溃不是平衡）。
+- **`parseEquipped` 的 `in` 风格**、**`consumeItem` 不认货币 `wuzhu`**：
+  DEFERRED.md 已逐条评估并拒绝（无可观测行为变化），本轮未重复。
+- **全量测试、构建与真实浏览器验证**由协调会话集中执行；本轮只跑定向用例。
