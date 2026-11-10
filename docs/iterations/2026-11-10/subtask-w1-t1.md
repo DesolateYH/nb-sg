@@ -35,3 +35,35 @@
   → 退出 0，`2 passed (2)`、`25 passed (25)`。
 
 **改动文件**：`server/infrastructure/attemptLimiter.ts`、`tests/attemptLimiter.test.ts`
+
+---
+
+## 第 2 轮：聊天消息里的双向方向控制字符
+
+**审计与调用依据**
+
+`shared/protocol.ts` 的 `sanitizeChat` 只清洗 C0/C1 控制字符（`\u0000-\u001f\u007f`）。
+它没有处理 Unicode 双向文本的方向控制字符：U+202E（RTL OVERRIDE）、U+202A-202D、
+U+2066-2069（隔离）、U+200E/U+200F（LRM/RLM）、U+061C（ALM）。这些字符不改写内容，
+只改写**显示顺序** —— 一条聊天消息用 U+202E 就能把后半段倒过来画，读起来像另一句话。
+聊天框由 `GameScene.showBubble` 用 Phaser Text 直接绘制、不经过 HTML 转义路径，
+所以这些字符照样生效。协议层是唯一能看到原始文本的地方。
+
+**回归（先红）**
+
+`tests/protocol.test.ts` 的 `sanitizeChat` 增加一条：`abc\u202Edef` 应得 `abcdef`，
+隔离符、LRM/RLM、ALM 一并剥掉，合法文本不受影响。
+
+- 红：`npx vitest run --maxWorkers=1 tests/protocol.test.ts`
+  → 退出 1，`1 failed | 29 passed (30)`，实际返回 `abc\u202edef`。
+
+**最小修复**
+
+`shared/protocol.ts` 增加 `BIDI_RE`，在 `sanitizeChat` 里先剥掉方向控制字符再走原有
+控制字符/空白/截断流程。不剥 ZWNJ/ZWJ（200C/200D）—— 波斯语、阿拉伯语和部分印度文字
+靠它们组词。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/protocol.test.ts tests/net.messageSize.test.ts tests/net.versionHandshake.test.ts`
+  → 退出 0，`3 passed (3)`、`39 passed (39)`。
+
+**改动文件**：`shared/protocol.ts`、`tests/protocol.test.ts`
