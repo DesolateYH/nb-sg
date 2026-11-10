@@ -258,12 +258,13 @@ export function aStar(
       if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue
       const ni = ny * gw + nx
       if (cells[ni] !== 1) continue
+      const isDiag = (k & 1) === 1
       // 禁止斜穿墙角：两个相邻正交格都得空着
-      if (k % 2 === 1) {
+      if (isDiag) {
         if (cells[ny * gw + cx] !== 1 || cells[cy * gw + nx] !== 1) continue
       }
       if (closed[ni]) continue
-      const step = (k % 2 === 1) ? 14 : 10
+      const step = isDiag ? 14 : 10
       const next = curG + step
       if (gScore[ni] >= 0 && next >= gScore[ni]) continue
       gScore[ni] = next
