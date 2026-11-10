@@ -48,7 +48,11 @@ export function valueNoise(x: number, y: number, period: number, seed: number): 
   const fx = fade(gx - ix)
   const fy = fade(gy - iy)
   // 取模用 ((n % p) + p) % p：x 可能是负的，JS 的 % 对负数给负结果
-  const m = (n: number) => ((n % period) + period) % period
+  const m = (n: number) => {
+    let r = n % period
+    if (r < 0) r += period
+    return r
+  }
   const x0 = m(ix)
   const x1 = m(ix + 1)
   const y0 = m(iy)
