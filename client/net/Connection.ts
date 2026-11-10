@@ -34,6 +34,16 @@ export interface ConnState {
   attempt: number
   /** 退避序列的长度，也就是最多重试几次 */
   maxAttempt: number
+  /**
+   * 这一轮是不是**玩家手动重开**的（点了「重试」）。
+   *
+   * 为什么单独要这个字段：`attempt` 在 `retry()` 里会清零（玩家重新起一轮，
+   * 退避从头算），而遮罩原来用 `attempt === 0` 表示「第一次入场、画面本来就是
+   * 空的、不用盖」。手动重试也被算成首次入场，于是玩家点了「重试」之后，
+   * 「正在接回」的遮罩在整个重连途中闪没一次，等到失败才重新出现。
+   * 「是不是首次入场」和「attempt 是不是 0」是两件事，得分开。
+   */
+  resumed: boolean
   /** 终止在哪个错误码上；不是因为服务端报错而停的就是 null */
   code: string | null
   /** 给玩家看的一句话（服务端的 `error.message` 或关闭原因），没有就是 null */
@@ -112,6 +122,8 @@ export class Connection {
   private sessionToken: string | undefined
   private phase: ConnPhase = 'stopped'
   private attempt = 0
+  /** 见 ConnState.resumed：手动重试的一轮不是首次入场 */
+  private resumed = false
   private code: string | null = null
   private message: string | null = null
   /**
@@ -156,6 +168,7 @@ export class Connection {
       phase: this.phase,
       attempt: this.attempt,
       maxAttempt: RECONNECT_DELAYS_MS.length,
+      resumed: this.resumed,
       code: this.code,
       message: this.message,
     }
@@ -168,6 +181,7 @@ export class Connection {
     this.join = join
     this.sessionToken = undefined
     this.attempt = 0
+    this.resumed = false
     this.code = null
     this.message = null
     this.dial()
@@ -181,6 +195,8 @@ export class Connection {
   retry(): void {
     if (this.phase !== 'stopped' || this.join === null) return
     this.attempt = 0
+    // 遮罩据此区分「首次入场」与「手动重开的一轮」，见 ConnState.resumed
+    this.resumed = true
     this.code = null
     this.message = null
     this.dial()
