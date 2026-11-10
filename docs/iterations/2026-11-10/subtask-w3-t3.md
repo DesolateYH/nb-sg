@@ -149,3 +149,42 @@ exit 0
 ```
 
 变更文件：`client/render/waystation.ts`、`tests/scenerySpriteClip.test.ts`、本日志。
+
+## 第 4 轮：场景绘制几何审计 + 院子 fixture 现算化
+
+类型：审计 / 测试强化，未修复产品代码。
+
+审计依据：这一层（道具 / 村舍 / 断墙 / 界碑 / 竹丛 / 采集点）只有零散的纯函数
+测试（`wallProfile` / `roofLines` / `steleSites` / `strengthAt` / `Scorch`），
+**绘制函数本身**长期没有兜底——而绘制最怕的是 NaN / Infinity：一条坐标坏了
+整个物件就静默消失，画面上只是「少了一个东西」，没有任何报错。
+
+另有一条：`tests/house.test.ts` 的 `HOUSES` 写死着四个坐标，注释却写着
+「中心村真实的六间院落尺寸，取自 shared/map.ts 的 obstacles」。图从 2400
+放大到 4800 之后障碍全搬了家（现图的内环院落是 `x 2224..2596 / y 2216..2570`），
+这四个坐标和现图对不上，`roofLines` 的不变量其实一直落在四个无关矩形上。
+
+新增 `tests/sceneryGeometryAudit.test.ts`（7 条）：
+
+- 十二件道具 × 4 个种子：只产生有限几何，且同一 seed 画两次逐条相同；
+- 六间真实院子（从 `shared/map.ts` 现算，排除 32×32 填角碎石）：有限几何 + 确定性；
+- 每堵真实断墙（现算，约几十堵）：有限几何 + 确定性；
+- 竹丛：有限几何 + 确定性；
+- 全部界碑：有限几何；
+- 四十四处采集点的「长着 / 收完」两态：有限几何。
+
+`tests/house.test.ts` 的 `HOUSES` 改为从 `BAJUN_EAST` 现算，并加一条
+「fixture 真的是现图里的内环院落」的断言，防止它再次悄悄过期。
+
+绿阶段（首轮即绿，无产品代码改动）：
+
+```text
+npx vitest run --maxWorkers=1 tests/sceneryGeometryAudit.test.ts tests/house.test.ts
+Test Files  2 passed (2)
+Tests       17 passed (17)
+
+npm run typecheck
+exit 0
+```
+
+变更文件：`tests/sceneryGeometryAudit.test.ts`、`tests/house.test.ts`、本日志。

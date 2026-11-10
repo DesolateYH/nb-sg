@@ -1,17 +1,35 @@
 import { describe, it, expect } from 'vitest'
-import { roofLines } from '../client/render/house'
+import { roofLines, type Rect } from '../client/render/house'
 import { screenY } from '../client/render/project'
+import { BAJUN_EAST, ringAt, type Obstacle } from '../shared/map'
 
-/** 中心村真实的六间院落尺寸，取自 shared/map.ts 的 obstacles */
-const HOUSES = [
-  { x: 1024, y: 1030, w: 120, h: 74 },
-  { x: 1240, y: 1290, w: 140, h: 58 },
-  { x: 1300, y: 1020, w: 96, h: 70 },
-  { x: 1010, y: 1250, w: 110, h: 66 },
-]
+/**
+ * 中心村真实的院落，**从 shared/map.ts 现算**。
+ *
+ * 原来这里写死着四个坐标，注释却写着「中心村真实的六间院落尺寸，取自
+ * shared/map.ts 的 obstacles」——图从 2400 放大到 4800 之后障碍全搬了家，
+ * 这四个坐标和现图对不上，断言其实一直落在四个和现图无关的矩形上。
+ * 现算的版本永远不会过期。
+ *
+ * 只取内环的矩形障碍，并排除 32×32 的填角碎石（生成器用来填平孤岛的补丁）。
+ */
+const HOUSES: Rect[] = BAJUN_EAST.obstacles
+  .filter((o): o is Extract<Obstacle, { shape: 'rect' }> => o.shape === 'rect')
+  .filter((o) => ringAt(o.x + o.w / 2, o.y + o.h / 2) === 'bamboo')
+  .filter((o) => o.w > 50)
+  .map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h }))
+
 const H = 60
 
 describe('roofLines', () => {
+  it('fixture 真的是现图里的内环院落 —— 写死坐标的那版已经和现图对不上了', () => {
+    expect(HOUSES.length).toBe(6)
+    for (const o of HOUSES) {
+      expect(ringAt(o.x + o.w / 2, o.y + o.h / 2)).toBe('bamboo')
+    }
+  })
+
+
   it('四条横线从上到下依次是 屋面后沿 → 屋脊 → 檐口 → 墙脚', () => {
     for (const o of HOUSES) {
       const L = roofLines(o, H)
