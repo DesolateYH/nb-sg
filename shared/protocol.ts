@@ -362,7 +362,8 @@ export function validNickname(s: unknown): s is string {
   return typeof s === 'string' && NICKNAME_RE.test(s)
 }
 
-export function sanitizeChat(s: string): string {
+export function sanitizeChat(s: unknown): string {
+  if (typeof s !== 'string') return ''
   return s
     .replace(CONTROL_RE, ' ')
     .replace(/\s+/g, ' ')

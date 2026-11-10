@@ -26,6 +26,12 @@ describe('sanitizeChat', () => {
     expect(sanitizeChat('啊'.repeat(200))).toHaveLength(CHAT_MAX_LEN)
   })
 
+  it('非字符串输入安全返回空串，而不是抛错', () => {
+    expect(sanitizeChat(null as any)).toBe('')
+    expect(sanitizeChat(123 as any)).toBe('')
+    expect(sanitizeChat(undefined as any)).toBe('')
+  })
+
   it('去掉首尾空白、控制字符替换为空格并折叠连续空白', () => {
     expect(sanitizeChat('  你好\n\t ')).toBe('你好')
     expect(sanitizeChat('a  b')).toBe('a b')
