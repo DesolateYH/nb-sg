@@ -195,7 +195,9 @@ export class Scorch {
 
   /** 现在有几处活着的。给测试与探针用 */
   liveCount(nowMs: number): number {
-    return this.buf.filter((m) => m.until > nowMs).length
+    let n = 0
+    for (let i = 0; i < this.buf.length; i++) if (this.buf[i].until > nowMs) n++
+    return n
   }
 }
 
