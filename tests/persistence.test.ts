@@ -1,6 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { Store, type SavedProfile } from '../server/persistence'
+import { newPlayer, Room } from '../server/room'
+import { restoreProfile } from '../shared/domain/player/profile'
 import { INVENTORY_SLOTS } from '../shared/constants'
+import { HOME_STATION } from '../shared/waystation'
 
 let store: Store | null = null
 
@@ -132,6 +135,77 @@ describe('背包存档校验', () => {
     // 留着它会在背包页占一格，买卖扣减也按格子数算，会把一格背包吃掉
     store.rawSetInventoryForTest('p', '[{"itemId":"wuzhu","count":99},{"itemId":"dongwupi","count":2}]')
     expect(store.load('p')!.inventory).toEqual([{ itemId: 'dongwupi', count: 2 }])
+  })
+
+  it('被丢掉的条目不占格子额度 —— 五铢格后面那件东西照样读得回来', () => {
+    store = new Store(':memory:')
+    store.save('p', PROFILE)
+    // 额度按「有效条目数」算，不是按原数组下标算：7 件 + 五铢 + 第 8 件 = 8 件。
+    // 按下标算的话第 8 件会被当成「第 9 格」丢掉
+    const raw = JSON.stringify([
+      ...Array.from({ length: 7 }, () => ({ itemId: 'zhusun', count: 1 })),
+      { itemId: 'wuzhu', count: 99 },
+      { itemId: 'lugen', count: 1 },
+    ])
+    store.rawSetInventoryForTest('p', raw)
+    const got = store.load('p')!.inventory
+    expect(got).toHaveLength(INVENTORY_SLOTS)
+    expect(got.at(-1)).toEqual({ itemId: 'lugen', count: 1 })
+  })
+
+  it('认不出的条目不占格子额度 —— 8 件有效东西前面塞垃圾也一件不少', () => {
+    store = new Store(':memory:')
+    store.save('p', PROFILE)
+    const raw = JSON.stringify([
+      { itemId: '屠龙刀', count: 1 },
+      { itemId: '', count: 1 },
+      ...Array.from({ length: INVENTORY_SLOTS }, () => ({ itemId: 'zhusun', count: 1 })),
+    ])
+    store.rawSetInventoryForTest('p', raw)
+    expect(store.load('p')!.inventory).toHaveLength(INVENTORY_SLOTS)
+  })
+})
+
+describe('踏勘存档校验', () => {
+  it('原样读回', () => {
+    store = new Store(':memory:')
+    store.save('t', PROFILE)
+    expect(store.load('t')!.visited).toEqual(PROFILE.visited)
+  })
+
+  it('字段损坏（非 JSON）时退化成只有中心村，不抛异常', () => {
+    store = new Store(':memory:')
+    store.save('t', PROFILE)
+    store.rawSetVisitedForTest('t', '{不是合法JSON')
+    expect(store.load('t')!.visited).toEqual([HOME_STATION])
+  })
+
+  it('不是数组时退化成只有中心村', () => {
+    store = new Store(':memory:')
+    store.save('t', PROFILE)
+    store.rawSetVisitedForTest('t', '{"cun":true}')
+    expect(store.load('t')!.visited).toEqual([HOME_STATION])
+  })
+
+  it('认不出的 id 丢掉、去重、中心村保底', () => {
+    store = new Store(':memory:')
+    store.save('t', PROFILE)
+    // 中心村永远在列表里（玩家一出生就站在那儿），所以即使存档里重复写它
+    // 或者写成坏 JSON，传送回家那条路也不会断
+    store.rawSetVisitedForTest('t', JSON.stringify(['cun', 'cun', 'xigu2', '屠龙', '__proto__']))
+    expect(store.load('t')!.visited).toEqual(['cun', 'xigu2'])
+  })
+
+  it('踏勘列损坏的角色恢复之后仍然认得中心村', () => {
+    store = new Store(':memory:')
+    store.save('t', PROFILE)
+    store.rawSetVisitedForTest('t', '{坏了的踏勘列')
+    const saved = store.load('t')!
+    const p = newPlayer('p', saved.nickname, saved.cls, new Room().map)
+    restoreProfile(p, saved)
+    // handleTravel 判「到过」用的是 p.visited.includes(dest.id)，
+    // 中心村不在里面就等于「连家都传不回去」
+    expect(p.visited).toContain(HOME_STATION)
   })
 })
 
