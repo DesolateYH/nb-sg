@@ -110,6 +110,14 @@ function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
         ? { x: cmd.x, y: cmd.y }
         : null
       if (landing) p.facing = Math.atan2(landing.y - p.y, landing.x - p.x)
+      // 锁定型招式（targeted / projectile）的实际方向是朝锁定目标的，不是朝
+      // 玩家当前朝向。不转过去的话，客户端沿 fx.facing 画的出膛闪光与刀光会
+      // 落在背后（W3-T1 发现的回归）。带落点的锁定招也以目标为准 ——
+      // 落点只是冗余输入，弹道与判定都走 targetId。
+      if (lockRangeOf(move.spec) !== null && p.targetId && ctx.targetPos
+        && Number.isFinite(ctx.targetPos.x) && Number.isFinite(ctx.targetPos.y)) {
+        p.facing = Math.atan2(ctx.targetPos.y - p.y, ctx.targetPos.x - p.x)
+      }
       if (move.castTime > 0) {
         p.castTarget = landing
         p.castSlot = cmd.slot
