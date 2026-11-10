@@ -549,6 +549,9 @@ export const BAJUN_EAST: MapDef = {
 }
 
 export function cellOf(x: number, y: number): Cell {
+  // 非有限坐标不能参与格量化：Math.floor(NaN) 是 NaN，下游 inBounds 与
+  // 数组下标都会被污染成 NaN。统一退到 (0, 0)，让 walkable/inBounds 自然判 false
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return { cx: 0, cy: 0 }
   return { cx: Math.floor(x / CELL), cy: Math.floor(y / CELL) }
 }
 
