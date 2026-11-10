@@ -346,3 +346,135 @@ describe('GameScene 选中环', () => {
     expect(cursor.drawSelectRing).not.toHaveBeenCalled()
   })
 })
+
+describe('GameScene 锁定规则审计', () => {
+  beforeEach(() => {
+    connection.handlers = null
+    connection.sent.length = 0
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('pickMob 认怪，也认切磋对手', () => {
+    const scene = newScene()
+    scene.latestMobs = [{ id: 'mob-1', x: 10, y: 0, dead: false }] as any
+    scene.latestRemotes = [{ id: 'foe-1', x: 20, y: 0 }] as any
+    scene.lastSelf = { duelFoe: 'foe-1' }
+
+    expect(scene.pickMob(10, 0)).toBe('mob-1')
+    expect(scene.pickMob(20, 0)).toBe('foe-1')
+  })
+
+  it('pickMob 不认非切磋玩家', () => {
+    const scene = newScene()
+    scene.latestMobs = [] as any
+    scene.latestRemotes = [{ id: 'player-1', x: 10, y: 0 }] as any
+    scene.lastSelf = { duelFoe: 'someone-else' }
+
+    expect(scene.pickMob(10, 0)).toBeNull()
+  })
+
+  it('pickMob 跳过已死的怪与对手', () => {
+    const scene = newScene()
+    scene.latestMobs = [{ id: 'mob-1', x: 10, y: 0, dead: true }] as any
+    scene.latestRemotes = [{ id: 'foe-1', x: 20, y: 0, dead: true }] as any
+    scene.lastSelf = { duelFoe: 'foe-1' }
+
+    expect(scene.pickMob(10, 0)).toBeNull()
+    expect(scene.pickMob(20, 0)).toBeNull()
+  })
+
+  it('targetPos 只认怪与切磋对手', () => {
+    const scene = newScene()
+    scene.recon = { local: { targetId: 'player-1' } }
+    scene.latestMobs = [{ id: 'mob-1', x: 5, y: 5, dead: false }] as any
+    scene.latestRemotes = [{ id: 'player-1', x: 10, y: 0 }] as any
+    scene.lastSelf = { duelFoe: 'someone-else' }
+    expect(scene.targetPos()).toBeNull()
+
+    scene.lastSelf = { duelFoe: 'player-1' }
+    expect(scene.targetPos()).toEqual({ x: 10, y: 0 })
+  })
+
+  it('targetPos 忽略已死的怪', () => {
+    const scene = newScene()
+    scene.recon = { local: { targetId: 'mob-1' } }
+    scene.latestMobs = [{ id: 'mob-1', x: 5, y: 5, dead: true }] as any
+    scene.lastSelf = { duelFoe: null }
+
+    expect(scene.targetPos()).toBeNull()
+  })
+
+  it('lockCandidates 不含非切磋玩家，死怪留给 nearestLockable 过滤', () => {
+    const scene = newScene()
+    scene.latestMobs = [
+      { id: 'mob-dead', x: 0, y: 0, dead: true },
+      { id: 'mob-live', x: 10, y: 0, dead: false },
+    ] as any
+    scene.latestRemotes = [
+      { id: 'player-1', x: 5, y: 0 },
+      { id: 'foe-1', x: 20, y: 0 },
+    ] as any
+    scene.lastSelf = { duelFoe: 'foe-1' }
+
+    expect(scene.lockCandidates().map((c) => c.id))
+      .toEqual(['mob-dead', 'mob-live', 'foe-1'])
+  })
+
+  it('pressSlot 自动锁定只认怪与切磋对手', () => {
+    const scene = newScene()
+    scene.recon = {
+      local: {
+        cls: 'jianshi', level: 1, skillCds: [0, 0, 0, 0, 0, 0, 0],
+        x: 0, y: 0, targetId: null,
+      },
+    }
+    scene.lastSelf = { duelFoe: null }
+    scene.notice = vi.fn()
+    scene.pendingCmd = null
+    scene.latestMobs = [{ id: 'mob-1', x: 30, y: 0, dead: false }] as any
+    scene.latestRemotes = [{ id: 'player-1', x: 10, y: 0 }] as any
+
+    scene.pressSlot(0)
+
+    expect(scene.pendingCmd).toEqual({ type: 'cast', slot: 0, targetId: 'mob-1' })
+  })
+
+  it('pressSlot 附近只有非切磋玩家时不发命令', () => {
+    const scene = newScene()
+    scene.recon = {
+      local: {
+        cls: 'jianshi', level: 1, skillCds: [0, 0, 0, 0, 0, 0, 0],
+        x: 0, y: 0, targetId: null,
+      },
+    }
+    scene.lastSelf = { duelFoe: null }
+    scene.notice = vi.fn()
+    scene.pendingCmd = null
+    scene.latestMobs = [] as any
+    scene.latestRemotes = [{ id: 'player-1', x: 10, y: 0 }] as any
+
+    scene.pressSlot(0)
+
+    expect(scene.pendingCmd).toBeNull()
+    expect(scene.notice).toHaveBeenCalledOnce()
+  })
+
+  it('attackNearest 跳过已死的怪', () => {
+    const scene = newScene()
+    scene.recon = { local: { x: 0, y: 0 } }
+    scene.latestMobs = [
+      { id: 'mob-dead', x: 1, y: 0, dead: true },
+      { id: 'mob-live', x: 10, y: 0, dead: false },
+    ] as any
+    scene.pendingCmd = null
+
+    scene.attackNearest()
+
+    expect(scene.pendingCmd).toEqual({ type: 'attackTarget', id: 'mob-live' })
+  })
+})
