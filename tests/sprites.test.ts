@@ -29,7 +29,8 @@ vi.mock('phaser', () => {
 })
 
 import { drawScenery } from '../client/render/Sprites'
-import { BAJUN_EAST } from '../shared/map'
+import { BAJUN_EAST, blocked } from '../shared/map'
+import { Y_SCALE } from '../client/render/project'
 
 interface Call {
   name: string
@@ -188,5 +189,62 @@ describe('drawScenery 贴图边界', () => {
       }
     }
     expect(checked).toBeGreaterThan(0)
+  })
+
+  /**
+   * 随机道具的摆放净空。
+   *
+   * `propItems` 用 `blocked(map, x, y, 26)` 判断落点是否落在障碍里，注释说
+   * 「位置落在障碍里就丢掉（道具不参与碰撞，穿模只是难看）」。但最宽的道具
+   * 鹿角栅阴影半径 66px、断碑倒板横向 65px，26px 的净空根本挡不住穿模。
+   *
+   * 这里从 `drawScenery` 产出的贴图反推每件道具的地面落点（道具贴图由
+   * `propBounds` 生成：x−68、screenY(y)−130、136×172； Banner 是另一组
+   * 自定义尺寸），断言落点离任何障碍都大于 66px。
+   */
+  it('随机道具的落点离任何障碍都大于最宽道具的半径（66px）', () => {
+    const rts: { x: number; y: number; w: number; h: number }[] = []
+    const scene = {
+      add: {
+        graphics: () => makePad(),
+        renderTexture: (x: number, y: number, w: number, h: number) => {
+          const rt = {
+            x, y, w, h,
+            setOrigin: () => rt,
+            setDepth: () => rt,
+            draw: () => rt,
+            destroy: () => {},
+          }
+          rts.push({ x, y, w, h })
+          return rt
+        },
+      },
+    }
+    drawScenery(scene as never, BAJUN_EAST)
+
+    // propBounds 的框：x−68、screenY(y)−130、136×172。Banner 是 48×76。
+    const rtsProps = rts.filter((r) => (r.w === 136 && r.h === 172) || (r.w === 48 && r.h === 76))
+    expect(rtsProps.length).toBeGreaterThan(0)
+
+    // 手指定的地标（井、石灯、马桩、草垛、望楼、断碑、双汉阙、两面蜀旗）是按
+    // 场景构图手工摆的，净空更小甚至有意识地贴着障碍（旗插在屋顶上）。这条
+    // 断言只管**随机摆放**的那批，所以先按坐标排除这些固定点位。
+    const FIXED_SPOTS = new Set([
+      '1148,1148', '1214,1118', '1118,1258', '1424,1136', '1508,2054', '1652,2238',
+      '1432,2246', '1588,2252', '1084,1104', '1310,1348',
+    ])
+
+    const bad: string[] = []
+    for (const p of rtsProps) {
+      const isBanner = p.w === 48 && p.h === 76
+      // 反推地面落点：x 中心；y 由框顶偏移算回世界坐标
+      const wx = Math.round(p.x + p.w / 2)
+      const wy = Math.round((p.y + (isBanner ? 120 : 130)) / Y_SCALE)
+      if (FIXED_SPOTS.has(`${wx},${wy}`)) continue
+      if (blocked(BAJUN_EAST, wx, wy, 66)) {
+        bad.push(`道具落点 (${wx}, ${wy}) 距障碍不足 66px`)
+      }
+    }
+    if (bad.length) throw new Error(`\n${[...new Set(bad)].slice(0, 20).join('\n')}`)
   })
 })
