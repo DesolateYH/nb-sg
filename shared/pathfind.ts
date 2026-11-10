@@ -224,7 +224,9 @@ export function aStar(
   gScore[start] = 0
   const open = sharedOpenHeap
   open.reset()
-  open.push(heuristic(sx, sy, tx, ty), start)
+  // heuristic inline: 14*min + 10*(max-min)
+  const h0dx = Math.abs(sx - tx); const h0dy = Math.abs(sy - ty); const h0m = h0dx < h0dy ? h0dx : h0dy
+  open.push(14 * h0m + 10 * (Math.max(h0dx, h0dy) - h0m), start)
 
   while (open.size > 0) {
     const cur = open.pop()
@@ -246,7 +248,8 @@ export function aStar(
       if (gScore[ni] >= 0 && next >= gScore[ni]) continue
       gScore[ni] = next
       came[ni] = cur
-      open.push(next + heuristic(nx, ny, tx, ty), ni)
+      const nhx = Math.abs(nx - tx); const nhy = Math.abs(ny - ty); const nhm = nhx < nhy ? nhx : nhy
+      open.push(next + 14 * nhm + 10 * (Math.max(nhx, nhy) - nhm), ni)
     }
   }
   return []
