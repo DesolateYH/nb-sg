@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import { STATUSES, type StatusDef } from '../../shared/status'
+import { STATUSES, type StatusDef, type StatusId } from '../../shared/status'
 import type { StatusNet } from '../../shared/protocol'
 import { Y_SCALE, screenY } from './project'
 
@@ -33,6 +33,8 @@ export type AuraKind = 'dot' | 'regen' | 'slow' | 'block'
 
 export interface Aura {
   kind: AuraKind
+  /** 胜出的是哪一条状态。并列时按它定序，见 auraFor 的说明 */
+  id: StatusId
   color: number
   /** 0..1。叠层越多越浓；不可叠的状态恒为一个中间档 */
   intensity: number
@@ -80,8 +82,8 @@ export function auraFor(list: StatusNet[], max = AURA_MAX): Aura[] {
     // 同一种画法只留一条。取「更有害 → 更浓」的那条，并列时按 id 定序，
     // 这样结果与快照里的顺序无关（顺序一变特效就跳）
     if (cur && (cur.intensity > intensity
-      || (cur.intensity === intensity && cur.color <= def.color))) continue
-    best.set(kind, { kind, color: def.color, intensity })
+      || (cur.intensity === intensity && cur.id <= s.id))) continue
+    best.set(kind, { kind, id: s.id, color: def.color, intensity })
   }
   // 上限先归一到非负整数：负数交给 slice 会从**尾部**截，
   // 结果不是「一个都不画」而是「留下前面几条」。非有限值同样按 0 处理。

@@ -44,14 +44,11 @@ interface Gfx {
 interface SceneStub {
   ellipses: Ellipse[]
   gfx: Gfx[]
-  add: unknown
-  tweens: unknown
-  time: unknown
-  data: unknown
 }
 
 function makeScene(): SceneStub {
-  const stub: SceneStub = { ellipses: [], gfx: [] }
+  const ellipses: Ellipse[] = []
+  const gfx: Gfx[] = []
   const chain = () => {
     const o: Record<string, unknown> = {}
     for (const m of ['setDepth', 'setScale', 'setPosition', 'setRotation', 'setAlpha',
@@ -72,17 +69,17 @@ function makeScene(): SceneStub {
     return o
   }
   const scene = {
-    ellipses: stub.ellipses,
-    gfx: stub.gfx,
+    ellipses,
+    gfx,
     add: {
       ellipse: (x: number, y: number, w: number, h: number) => {
-        stub.ellipses.push({ x, y, w, h })
+        ellipses.push({ x, y, w, h })
         return chain()
       },
       circle: () => chain(),
       graphics: () => {
         const rec = { x: 0, y: 0, depth: 0 }
-        stub.gfx.push(rec)
+        gfx.push(rec)
         const o = chain()
         o.setPosition = (x: number, y: number) => { rec.x = x; rec.y = y; return o }
         o.setDepth = (d: number) => { rec.depth = d; return o }
