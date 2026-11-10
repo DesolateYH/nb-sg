@@ -62,7 +62,9 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
     const olderById = new Map(older.items.map((e) => [e.id, e]))
     return newer.items.map((cur) => {
       const prev = olderById.get(cur.id)
-      if (!prev) return cur // 新出现的实体没有历史，直接用当前帧
+      // 新出现的实体没有历史，直接用当前帧——但**仍然要拷一层**：
+      // 直接返回 cur 就是把缓冲区里那个对象的引用递给了调用方
+      if (!prev) return { ...cur }
       return { ...cur, x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t }
     })
   }
