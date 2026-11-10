@@ -161,3 +161,60 @@ U+2066-2069（隔离）、U+200E/U+200F（LRM/RLM）、U+061C（ALM）。这些�
 - 这些断言全部对着现有实现写成，任何一条被未来的改动破坏都会立刻炸出来。
 
 **改动文件**：`tests/net.protocolTypeAudit.test.ts`
+
+---
+
+## 汇总
+
+### 5 轮执行情况
+
+| 轮次 | 结果 | 产品代码 | 本地 commit |
+| --- | --- | --- | --- |
+| 1 | 修复：时钟回拨把令牌桶毒成负数 | `server/infrastructure/attemptLimiter.ts` | `1c32d7d` |
+| 2 | 修复：聊天消息保留双向方向控制字符，显示顺序可被改写 | `shared/protocol.ts` | `63cd5d6` |
+| 3 | 修复：死人能发起/接受组队邀请 | `server/net.ts` | `c2beaab` |
+| 4 | 修复（防御）：重复登记同一条连接清掉已入场状态 | `server/infrastructure/connectionWatch.ts` | `a6c6ed6` |
+| 5 | 审计 / 测试强化，未修复产品代码 | 无 | `1923444` |
+
+4 轮含产品代码修复，1 轮为纯审计 / 测试强化。
+
+### 变更文件
+
+产品代码：
+- `server/infrastructure/attemptLimiter.ts`
+- `server/infrastructure/connectionWatch.ts`
+- `server/net.ts`
+- `shared/protocol.ts`
+
+测试：
+- `tests/attemptLimiter.test.ts`
+- `tests/protocol.test.ts`
+- `tests/party.test.ts`
+- `tests/connectionWatch.test.ts`
+- `tests/net.protocolTypeAudit.test.ts`（新增）
+
+文档：
+- `docs/iterations/2026-11-10/subtask-w1-t1.md`（本日志）
+
+### 最终验证
+
+- 定向测试：`npx vitest run --maxWorkers=1 tests/attemptLimiter.test.ts tests/clientAddress.test.ts tests/connectionWatch.test.ts tests/protocol.test.ts tests/net.attachConnection.test.ts tests/net.connectionLimits.test.ts tests/net.slowConnection.test.ts tests/net.messageSize.test.ts tests/net.versionHandshake.test.ts tests/net.versionMismatch.test.ts tests/net.duplicateToken.test.ts tests/net.protocolTypeAudit.test.ts tests/party.test.ts tests/socialIteration.test.ts tests/socialDuelEndIteration.test.ts tests/server.join.test.ts tests/server.connection.test.ts tests/profileRestore.test.ts tests/saveOnDisconnect.test.ts`
+  → 退出 0，`19 passed (19)`、`248 passed (248)`。
+- `npm run typecheck` → 退出 0。
+- `git diff --check` → 无输出。
+- 工作区干净，5 笔提交都在本 worktree 本地。
+
+### 遗留风险
+
+- **`CLOSE_SERVER_CLOSING = 4001` 服务端从不发送**：`shared/protocol.ts` 定义了它，
+  客户端 `client/net/Connection.ts` 也检查它，但停机流程（`server/index.ts`）走的是
+  `terminate()`，不发关闭帧，那个分支是死的。修它要动 `server/index.ts`，不在本任务
+  所有权内，留给协调会话决定。
+- **`clientAddress` 整段信任 `X-Real-IP`**：部署配置（`deploy/market.conf`）用
+  `proxy_set_header X-Real-IP $remote_addr` 覆盖，所以客户端写它不生效；若哪天换成
+  透传这个头的代理，可信代理这道防线就整段失效。属于部署层约束，本轮未改。
+- **`clientAddress` 不 lowercase IPv6 十六进制位**：`TRUSTED_PROXIES` 里写成大写
+  的 IPv6 会匹配不上（Node 报出来的是小写），结果是「配了等于没配」。影响小，未改。
+- **第 4 轮是防御性修复**：当前 `attachConnection` 对每条 ws 只调一次 `add`，
+  重复登记走不到；这一轮把它变成幂等，避免以后新增调用点时踩坑。
+- **全量测试、构建与真实浏览器验证**由协调会话集中执行；本轮只跑定向用例。
