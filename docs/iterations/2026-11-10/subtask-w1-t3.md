@@ -98,3 +98,34 @@ anim 收尾改用**实际位移**（`Math.hypot(p.vx, p.vy) > 0.001`）判断跑
   → 退出 0，`5 passed (5)`、`105 passed (105)`。
 
 **改动文件**：`shared/sim.ts`、`tests/sim.mob.test.ts`
+
+---
+
+## 第 4 轮：怪物身上的再生跳被静默丢掉
+
+**审计与调用依据**
+
+`server/combatResolve.ts` 的 `applyMobStatusTick` 注释写着「本轮没有给怪上再生的
+招式，但按 effect 分派而不是假定只有 dot」，代码却只有 `if (t.effect === 'dot')`
+一条分支：怪身上任何 `regen` 跳都会被静默丢弃。状态系统是通用的（玩家那侧
+`applyPlayerStatusTick` 两种 effect 都处理），怪这侧漏一条分支，下次谁给怪挂再生
+（比如未来的回血怪或场地效果）就会踩空。
+
+**回归（先红）**
+
+`tests/server.skills.test.ts` 增加一条：把怪的血压到上限 −10，直接喂一颗
+`{effect:'regen', amount:5}` 的跳，断言血回到上限 −5。
+
+- 红：`npx vitest run --maxWorkers=1 tests/server.skills.test.ts`
+  → 退出 1，`1 failed | 59 passed (60)`，实际 `m.hp` 仍是 9989（没回血）。
+
+**最小修复**
+
+`applyMobStatusTick` 补上 regen 分支：回血封顶 `maxHp`，并发一条与玩家同形的
+`heal` 事件（客户端的 `heal` 事件不区分 targetKind，一样画绿色飘字）。
+dot 分支改成提前 return，不改伤害、不改签名、不改数值。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/server.skills.test.ts tests/regen.test.ts tests/status.test.ts tests/combatIteration.test.ts tests/combatIterationDuel.test.ts`
+  → 退出 0，`5 passed (5)`、`144 passed (144)`。
+
+**改动文件**：`server/combatResolve.ts`、`tests/server.skills.test.ts`

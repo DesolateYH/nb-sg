@@ -631,6 +631,15 @@ describe('状态跳的结算', () => {
     expect(p.dead).toBe(true)
   })
 
+  it('再生跳回血 —— 状态系统是通用的，怪也不该只认 dot', () => {
+    // applyMobStatusTick 的注释声称「按 effect 分派而不是假定只有 dot」，
+    // 代码原来只写了 dot 分支：怪身上的再生跳会被静默丢掉。
+    const { room, m } = setup('jianshi')
+    m.hp = m.maxHp - 10
+    applyMobStatusTick(room, m, { id: 'zaisheng', effect: 'regen', amount: 5 })
+    expect(m.hp).toBe(m.maxHp - 5)
+  })
+
   it('炽炎袭命中后怪身上有追魂，之后不出手血也会掉', () => {
     const { room, p, m } = setup('yinyangshi')
     p.x = m.x - 120
