@@ -6,7 +6,9 @@ import { buildSelf, runTick } from '../server/loop'
 import { addItem, countOf } from '../server/inventory'
 import { resolvePlayerAction } from '../server/combatResolve'
 import { newMob } from '../server/spawner'
-import { DROP_TTL_S, INVENTORY_SLOTS } from '../shared/constants'
+import {
+  DROP_TTL_S, INVENTORY_SLOTS, MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, PICKUP_RANGE, TICK_DT,
+} from '../shared/constants'
 import type { ItemId, PlayerState } from '../shared/types'
 
 function ctx(id: string): ClientCtx {
@@ -198,5 +200,77 @@ describe('buildSelf 的快照字段不与活跃状态共享引用', () => {
     expect(p.bounty!.killed).toBe(1)
     expect(p.visited).toEqual(['cun', 'xigu1'])
     expect(p.stats.kills).toBe(7)
+  })
+})
+
+describe('场景回归审计（未改产品代码）', () => {
+  it('自动拾取在距离并列时取 id 字典序小的那个 —— 与 Map 插入顺序无关', () => {
+    const room = new Room()
+    const owner = newPlayer('zzz', '甲', 'jianshi', room.map)
+    const first = newPlayer('bbb', '乙', 'haojie', room.map)
+    const second = newPlayer('aaa', '丙', 'haojie', room.map)
+    owner.x = 2000; owner.y = 1200
+    first.x = 1170; first.y = 1200
+    second.x = 1230; second.y = 1200
+    room.addPlayer(owner, ctx('zzz'))
+    room.addPlayer(first, ctx('bbb'))
+    room.addPlayer(second, ctx('aaa'))
+    expect(room.joinParty('zzz', 'bbb')).toBe(true)
+    expect(room.joinParty('zzz', 'aaa')).toBe(true)
+    const id = room.nextDropId()
+    room.drops.set(id, {
+      id, itemId: 'mj_zhenyuanruti', count: 1,
+      x: 1200, y: 1200, ttl: DROP_TTL_S, ownerId: 'zzz',
+    })
+
+    runTick(room)
+
+    expect(room.drops.has(id)).toBe(false)
+    expect(countOf(second, 'mj_zhenyuanruti')).toBe(1)
+    expect(countOf(first, 'mj_zhenyuanruti')).toBe(0)
+  })
+
+  it('自动拾取的距离边界含进来：正好 PICKUP_RANGE 也算够得着', () => {
+    const room = new Room()
+    const owner = newPlayer('owner', '甲', 'jianshi', room.map)
+    owner.x = 1200; owner.y = 1200
+    room.addPlayer(owner, ctx('owner'))
+    const id = room.nextDropId()
+    room.drops.set(id, {
+      id, itemId: 'mj_zhenyuanruti', count: 1,
+      x: 1200 + PICKUP_RANGE, y: 1200, ttl: DROP_TTL_S, ownerId: 'owner',
+    })
+
+    runTick(room)
+
+    expect(room.drops.has(id)).toBe(false)
+    expect(countOf(owner, 'mj_zhenyuanruti')).toBe(1)
+  })
+
+  it('输入配额每 tick 回充后封顶在 MAX —— 别让一次坏读数把配额顶穿', () => {
+    const room = new Room()
+    const p = newPlayer('p1', '甲', 'jianshi', room.map)
+    const c = ctx('p1')
+    c.inputBudget = 500
+    c.cmdBudget = 500
+    c.chatCooldown = TICK_DT / 2
+    room.addPlayer(p, c)
+
+    runTick(room)
+
+    expect(c.inputBudget).toBe(MAX_INPUTS_PER_SEC)
+    expect(c.cmdBudget).toBe(MAX_CMDS_PER_SEC)
+    expect(c.chatCooldown).toBe(0)
+  })
+
+  it('runTick 里锁定切磋对手能直接自动打到他 —— 目标解析走的是真实循环', () => {
+    const { room, a, b } = duelRoom()
+    a.targetId = 'b'
+    const before = b.hp
+
+    runTick(room)
+
+    expect(b.hp).toBeLessThan(before)
+    expect(room.duelOf('a')).not.toBeNull()
   })
 })
