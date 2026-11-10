@@ -162,3 +162,60 @@ dot 分支改成提前 return，不改伤害、不改签名、不改数值。
   → 退出 0，`4 passed (4)`、`99 passed (99)`。
 
 **改动文件**：`server/combatResolve.ts`（含 `applyAllyArea` 导出）、`tests/server.skills.test.ts`
+
+---
+
+## 汇总
+
+### 5 轮执行情况
+
+| 轮次 | 结果 | 产品代码 | 本地 commit |
+| --- | --- | --- | --- |
+| 1 | 修复：锁定型技能出招时朝向转向目标 | `shared/sim.ts` | `9497b8a` |
+| 2 | 修复：昏迷/移速归零时不再摆跑步姿势 | `shared/sim.ts` | `0c078ae` |
+| 3 | 修复：怪物硬直速度归零后不再摆跑步姿势 | `shared/sim.ts` | `ba81184` |
+| 4 | 修复：怪物身上的再生跳不再被静默丢掉 | `server/combatResolve.ts` | `5588187` |
+| 5 | 修复（防御）：群体瞬回不再替切磋对手回血 | `server/combatResolve.ts` | `855ed96` |
+
+5 轮都含产品代码修复，每轮都有真实红→绿；其中第 4、5 轮是 latent/防御性
+（当前没有生产路径触发），已如实标注。
+
+### 变更文件
+
+产品代码：
+- `shared/sim.ts`（cast 朝向、玩家 anim、怪物硬直 anim）
+- `server/combatResolve.ts`（`applyMobStatusTick` regen 分支、`applyAllyArea` 导出 + 切磋对手排除）
+
+测试：
+- `tests/sim.player.test.ts`（+2 条朝向回归）
+- `tests/sim.move.test.ts`（+1 条昏迷 anim 回归）
+- `tests/sim.mob.test.ts`（+1 条昏迷 anim 回归）
+- `tests/server.skills.test.ts`（+1 条再生回归、+2 条 ally_area 回归）
+
+文档：
+- `docs/iterations/2026-11-10/subtask-w1-t3.md`（本日志）
+
+### 最终验证
+
+- 定向测试：`npx vitest run --maxWorkers=1 tests/sim.player.test.ts tests/sim.move.test.ts tests/sim.mob.test.ts tests/sim.respawn.test.ts tests/sim.pathfind.test.ts tests/simulationIteration.test.ts tests/server.skills.test.ts tests/server.cast.test.ts tests/server.combat.test.ts tests/combatIteration.test.ts tests/combatIterationDuel.test.ts tests/combatIterationFields.test.ts tests/status.test.ts tests/regen.test.ts tests/rangeSlack.test.ts tests/eliteSlam.test.ts tests/aim.test.ts tests/combat.test.ts tests/projKinds.test.ts tests/lockTarget.test.ts tests/reconciler.test.ts tests/moves.test.ts tests/classesSkillSlots.test.ts tests/duel.test.ts tests/worldRoomIteration.test.ts tests/buildSelf.test.ts`
+  → 退出 0，`26 passed (26)`、`463 passed (463)`。
+- `npm run typecheck` → 退出 0。
+- `git diff --check` → 无输出。
+- 工作区干净，5 笔提交都在本 worktree 本地。
+
+### 遗留风险
+
+- **`ally_area` 仍是死代码**：本轮补了它的切磋判据，但官方天降甘霖未实现，
+  调用点要走 `resolvePlayerAction` 的 `ally_area` 分支，目前没有招式进得去。
+- **`applyMobStatusTick` 的 regen 分支没有生产触发**：现有招式/怪物都不挂再生，
+  本轮只是让状态系统在怪身上完整。
+- **`shared/sim.ts` 的锁定/开火判定对切磋对手用 `MOB_R`**：`stepPlayer` 的追击
+  reach 与开火 `inRange` 一律用 `MOB_R` 当目标半径，而结算端 `applyTargeted`
+  对对手用 `PLAYER_R`，边界上有 2px 窗口。修它要给 `StepCtx` 加目标半径字段，
+  会牵动 `client/net/Reconciler.ts`（W2-T2 所有权），本轮未越界。
+- **`shared/combat.ts` 的 `inLine` 文档注释错位**：那段「前方线形判定」的说明
+  现在挂在 `lockRangeOf` 头上，`inLine` 本身没有注释。纯文档问题，未改。
+- **`endDuel` / `applyDispel` 读 `STATUSES[s.id].harmful` 不防未知 id**：
+  当前所有路径只会写入已知 id（`applyStatus` 拦过），安全；若有未来路径注入
+  未知 id 会抛错。`endDuel` 在 W1-T2 所有权，未越界。
+- 全量测试、构建与真实浏览器验证由协调会话集中执行；本轮只跑定向用例。
