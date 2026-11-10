@@ -185,6 +185,10 @@ function rebuild(came: Int32Array, start: number, goal: number, w: number): Cell
  * 终点不可通行时**不**自动退化——调用方先用 nearestWalkable 挑落点，
  * 让「点到墙上怎么办」这个策略留在世界坐标那一层。
  */
+const gScoreCache = new Map<number, Int32Array>()
+const cameCache = new Map<number, Int32Array>()
+const closedCache = new Map<number, Uint8Array>()
+
 export function aStar(
   g: Grid, sx: number, sy: number, tx: number, ty: number,
 ): Cell[] {
@@ -192,9 +196,16 @@ export function aStar(
   if (sx === tx && sy === ty) return []
 
   const n = g.w * g.h
-  const gScore = new Int32Array(n).fill(-1)
-  const came = new Int32Array(n).fill(-1)
-  const closed = new Uint8Array(n)
+  // 复用类型化数组，避免每次寻路都分配 + GC；按尺寸缓存，尺寸不变时零分配。
+  let gScore = gScoreCache.get(n)
+  if (!gScore) { gScore = new Int32Array(n); gScoreCache.set(n, gScore) }
+  let came = cameCache.get(n)
+  if (!came) { came = new Int32Array(n); cameCache.set(n, came) }
+  let closed = closedCache.get(n)
+  if (!closed) { closed = new Uint8Array(n); closedCache.set(n, closed) }
+  gScore.fill(-1)
+  came.fill(-1)
+  closed.fill(0)
   const start = sy * g.w + sx
   const goal = ty * g.w + tx
 
