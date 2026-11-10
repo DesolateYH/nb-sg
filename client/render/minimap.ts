@@ -154,8 +154,9 @@ export function drawMinimapBlips(
     return { x: rect.x + p.x, y: rect.y + p.y }
   }
 
+  let me: MiniBlip | undefined
   for (const b of blips) {
-    if (b.kind === 'self') continue
+    if (b.kind === 'self') { me = b; continue }
     const p = at(b)
     if (b.kind === 'drop') {
       g.fillStyle(DROP, 0.9)
@@ -166,7 +167,6 @@ export function drawMinimapBlips(
     blip(g, p.x, p.y, b.kind === 'mob' ? 2.2 : 2.6, color)
   }
 
-  const me = blips.find((b) => b.kind === 'self')
   if (!me) return
   const p = at(me)
   if (me.facing !== undefined) {
