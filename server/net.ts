@@ -573,7 +573,9 @@ export function handleBountyClaim(room: Room, playerId: string): void {
 export function handlePartyInvite(room: Room, fromId: string, targetId: string): void {
   const from = room.players.get(fromId)
   const target = room.players.get(targetId)
-  if (!from || !target || fromId === targetId) return
+  // 死人不能发起或接受社交：与 handleDuelRequest 同一条规矩。
+  // 躺在地上的角色点邀请，对面会收到一条来自尸体的通知
+  if (!from || !target || fromId === targetId || from.dead || target.dead) return
   if (room.inParty(targetId)) {
     room.events.push({
       type: 'notice', playerId: fromId, text: `${target.nickname} 已经在队伍里了`,
@@ -593,11 +595,12 @@ export function handlePartyInvite(room: Room, fromId: string, targetId: string):
 export function handlePartyAccept(room: Room, playerId: string): void {
   const hostId = room.invites.get(playerId)
   if (hostId === undefined) return
-  room.invites.delete(playerId)
   const me = room.players.get(playerId)
   const host = room.players.get(hostId)
-  // 邀请人可能已经断线了
-  if (!me || !host || room.inParty(playerId)) return
+  // 邀请人可能已经断线了。**先判活人再消费邀请**：死了的接受不成立，
+  // 但邀请要留着 —— 三秒后复活还能接受同一封，而不是被这一次误点吞掉
+  if (!me || !host || me.dead || room.inParty(playerId)) return
+  room.invites.delete(playerId)
   if (!room.joinParty(hostId, playerId)) {
     room.events.push({ type: 'notice', playerId, text: '那支队伍已经满了' })
     return

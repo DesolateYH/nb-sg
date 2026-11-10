@@ -67,3 +67,34 @@ U+2066-2069（隔离）、U+200E/U+200F（LRM/RLM）、U+061C（ALM）。这些�
   → 退出 0，`3 passed (3)`、`39 passed (39)`。
 
 **改动文件**：`shared/protocol.ts`、`tests/protocol.test.ts`
+
+---
+
+## 第 3 轮：死人能发起和接受组队邀请
+
+**审计与调用依据**
+
+`server/net.ts` 的 `handlePartyInvite` 只判 `!from || !target || fromId === targetId`，
+`handlePartyAccept` 只判 `!me || !host || room.inParty(playerId)`。两处都没有看 `dead`，
+而同一文件里的 `handleDuelRequest` / `handleDuelAccept` 明确挡死人。结果是一个刚死、
+正在 3 秒复活倒计时里的人可以邀请别人（对面收到一条来自尸体的通知），也可以接受
+别人的邀请直接入队。组内社交与决斗对「能不能发起」的判据应当一致。
+
+**回归（先红）**
+
+`tests/party.test.ts` 的「组队」增加三条：死人邀请不登记、不能邀请躺在地上的目标、
+死人接受不入队且**邀请不被消费**（复活后还能接受同一封）。
+
+- 红：`npx vitest run --maxWorkers=1 tests/party.test.ts`
+  → 退出 1，`3 failed | 26 passed (29)`：三条实际都入了队 / 登记了邀请。
+
+**最小修复**
+
+`handlePartyInvite` 的守卫加上 `from.dead || target.dead`（与 `handleDuelRequest` 同形）。
+`handlePartyAccept` 把 `room.invites.delete` 挪到守卫之后，并加上 `me.dead`：
+死了的接受不成立也不消费邀请，三秒后复活还能接受同一封。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/party.test.ts tests/socialIteration.test.ts tests/socialDuelEndIteration.test.ts`
+  → 退出 0，`3 passed (3)`、`41 passed (41)`。
+
+**改动文件**：`server/net.ts`、`tests/party.test.ts`
