@@ -243,3 +243,87 @@ exit 0
 
 变更文件：`client/render/foliage.ts`、`client/render/project.ts`、
 `client/render/rim.ts`、`tests/foliage.test.ts`、本日志。
+
+## 收尾验证
+
+```text
+npx vitest run --maxWorkers=1 tests/houseDoorWindow.test.ts tests/scenerySpriteClip.test.ts \
+  tests/sceneryGeometryAudit.test.ts tests/foliage.test.ts tests/house.test.ts \
+  tests/ruinwall.test.ts tests/steles.test.ts tests/bambooLayout.test.ts tests/rim.test.ts \
+  tests/scorch.test.ts tests/tracks.test.ts tests/sprites.test.ts tests/waystation.test.ts \
+  tests/gather.test.ts
+Test Files  14 passed (14)
+Tests       142 passed (142)
+
+npm run typecheck
+exit 0
+
+git diff --check
+exit 0
+git diff --check HEAD~5..HEAD
+exit 0
+
+npm run build
+✓ built in 712ms
+```
+
+（按任务要求未跑全量，交给协调会话集中跑；未截图，见下面的遗留风险。）
+
+## 本地提交
+
+| 轮次 | 类型 | 提交 |
+| --- | --- | --- |
+| 1 | 村舍门让开右端的窗 | `866b73f` |
+| 2 | 驿站贴图左界放宽到绳圈外 | `6f1dc62` |
+| 3 | 每座驿站用自己的种子 | `c368406` |
+| 4 | 绘制几何审计 + 院子 fixture 现算 | `d724189` |
+| 5 | 草层视野上界按 floor 算 | `9021f78` |
+
+## 变更文件汇总
+
+- `client/render/house.ts`：门加右界，开窗的屋子门不再压到窗框。
+- `client/render/waystation.ts`：`BOUNDS.left` -40 → -54；新增 `seedOf(id)`，
+  每座驿站用自己的确定性种子。
+- `client/render/foliage.ts`：`x1` / `y1` 的 `ceil` 改 `floor`（视野外少算一格）；
+  校准缓存注释里的障碍数与地图尺寸。
+- `client/render/project.ts`、`client/render/rim.ts`：校准地图尺寸注释
+  （2400×2400 → 4800×4800，x=2384 → x=4784）。
+- `tests/houseDoorWindow.test.ts`、`tests/scenerySpriteClip.test.ts`、
+  `tests/sceneryGeometryAudit.test.ts`、`tests/foliage.test.ts`：新增。
+- `tests/house.test.ts`：`HOUSES` 改为从 `BAJUN_EAST` 现算 + 一条 fixture 断言。
+- `docs/iterations/2026-11-10/subtask-w3-t3.md`：本日志。
+
+## 遗留风险与范围外发现
+
+- **门 / 窗重叠在现图默认 rng 下没有命中**：真实地貌里只有两间院子开窗，
+  `drawScenery` 的 rng 序列恰好给它们留了空隙。所以这一处修复没有对应的
+  截图对照——它由 200 个种子的回归钉住，而不是由一张「修复前 vs 修复后」
+  的图钉住。驿站的绳圈裁剪则相反，九座全部命中，`tests/scenerySpriteClip.test.ts`
+  直接复现。
+- **没有截图验收**：五轮改动里有四件是「几何正确性」（边界、裁剪、确定性），
+  单测已经钉住；剩下一件（门 / 窗）在现图上不触发。若协调会话要图，
+  `npx tsx scripts/shot.mjs --at 2280,2280 --zoom 3`（村子）与
+  `--at 2570,2400 --zoom 3`（中心村驿）是两个最快的点位。
+- **`props.ts` 的 `BAMBOO_PROPS` / `CREEK_PROPS` 没有被任何调用方使用**：
+  `Sprites.ts` 用的是自己的 `BY_RING`（有意剔掉井与箭楼这两个「只该出现
+  一次的地标」）。两张表当文档留着的，但读代码的人容易误以为随机池就是它们。
+- **`npc.ts` 的三位 NPC 共用 `makeRng(0x9e3779b9)`**：和驿站第 3 轮是同一个
+  毛病，但三种道具（货郎摊 / 木牌 / 铁匠铺）本身不同，所以看不出「三件一样」。
+  没改——收益比驿站那处小得多。
+- **`NpcLayer.nearestTo` 与 `waystation.ts` 的 `export { WAYSTATION_RANGE }`
+  是死代码**：全仓没有调用方（测试从 `shared/waystation.ts` 导入）。没删——
+  它们是导出 API，删掉超出「修一个可复现问题」的范围。
+- **`Sprites.ts` 把乱石岗的矩形障碍画成断墙**（`heightOf` 给 70、走
+  `drawRuinWall`）。乱石岗的语言按 W3-T2 的提交说明应该是「只有石头」，
+  这一条不在本任务的文件范围里，报协调会话。
+- **草叶的摆动只偏 x，不偏 y**：`foliage.ts` 的注释写「叶尖沿风向偏移」，
+  但 `windAt` 给的风向是 `(1, 0.32)`，实现只用了标量 `gust`，y 分量没参与。
+  视觉差异很小（y 分量只有 x 的 32%，再压一次 Y_SCALE），没动。
+- **几处既有签名违反「方法参数超过 3 个要定义 args 结构体」的约定**
+  （`Foliage.update` 5 参、`drawBambooClump` 5 参、`Scorch.add` 5 参、
+  `Tracks.add` 5 参、`drawGatherNodes` 4 参）。按任务「不为凑轮次全局迁移
+  既有签名」的要求，没有重构。
+- **`rim.ts` 在四条边的端点处有 1..7px 的几何落在贴图外**（岩层竖纹在
+  t=0 的斜楔、崖根碎石在端点的圆）：那些点同时也在摄像机边界
+  （`rimCameraBounds`）之外，镜头永远到不了，所以不可见。用贴图边界断言
+  会误报，没有改。
