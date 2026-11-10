@@ -5,6 +5,7 @@ import {
 import { IDLE_CHECK_MS, IDLE_LATE_MS, MSG_IDLE_MS, idleCheck } from '../client/net/idleWatch'
 import { RECONNECT_DELAYS_MS } from '../shared/constants'
 import { PROTOCOL_VERSION } from '../shared/protocol'
+import { maskView } from '../client/ui/connMask'
 
 /**
  * 连接状态机。**整个文件用假时钟和假 socket**：这里要验的全是「几秒之后、
@@ -393,6 +394,29 @@ describe('断开 → 按退避序列有限重试', () => {
     h.conn.retry()
     expect(h.last().phase).toBe('dial')
     expect(h.conn.state.attempt).toBe(0)
+  })
+
+  it('**手动重试后到首帧之间遮罩一直盖着** —— attempt 清零不代表这是首次入场', () => {
+    const h = harness()
+    goOnline(h)
+    for (const d of RECONNECT_DELAYS_MS) {
+      h.live().fireClose()
+      h.clock.advance(d + 1)
+      h.live().fireOpen()
+    }
+    h.live().fireClose()
+    expect(h.last().phase).toBe('stopped')
+
+    const mark = h.states.length
+    h.conn.retry()
+    expect(h.last().phase).toBe('dial')
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p2'))
+    expect(h.last().phase).toBe('first')
+
+    const during = h.states.slice(mark)
+    expect(during.length).toBeGreaterThan(0)
+    for (const s of during) expect(maskView(s).show).toBe(true)
   })
 
   it('**连续「握手成功但入场失败」最终会停下来**', () => {
