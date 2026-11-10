@@ -888,3 +888,68 @@ describe('maxGapMs 只量两条服务器消息之间的间隔', () => {
     expect(h.conn.maxGapMs).toBe(80)
   })
 })
+
+// 审计/测试强化，未修复产品代码。
+// 依据：DEFERRED.md 指出「Connection 的重连退避只有行为测试，没有对
+// 『页面隐藏很久后回来』的时钟跳变做专门断言」。下面几条把假时钟下
+// 「冻结 → 解冻」的退避与失活行为钉住，确保以后改计时逻辑时不会把
+// 后台标签页的回来路径弄坏。
+describe('审计：页面冻结前后的退避与失活', () => {
+  it('退避计时器跨过页面冻结只响一次 —— 解冻时补上，不会重复建连', () => {
+    const h = harness()
+    goOnline(h)
+    h.live().fireClose()
+    expect(h.last().phase).toBe('retry')
+    h.clock.freeze(60_000) // 冻结期间退避计时器到期
+    expect(h.sockets.length).toBe(2)
+    expect(h.last().phase).toBe('dial')
+    h.clock.advance(IDLE_CHECK_MS)
+    expect(h.sockets.length).toBe(2)
+  })
+
+  it('逐条退避在冻结驱动下序列不变 —— 每次还是同一个延迟', () => {
+    const h = harness()
+    goOnline(h)
+    for (let i = 0; i < RECONNECT_DELAYS_MS.length; i++) {
+      const dialed = h.sockets.length
+      h.live().fireClose()
+      expect(h.last().phase).toBe('retry')
+      expect(h.last().attempt).toBe(i + 1)
+      h.clock.freeze(RECONNECT_DELAYS_MS[i] + 1)
+      expect(h.sockets.length).toBe(dialed + 1)
+      h.live().fireOpen()
+    }
+    h.live().fireClose()
+    expect(h.last().phase).toBe('stopped')
+  })
+
+  it('终止之后隔着一次长冻结再手动重试，次数照样从头算', () => {
+    const h = harness()
+    goOnline(h)
+    for (const d of RECONNECT_DELAYS_MS) {
+      h.live().fireClose()
+      h.clock.advance(d + 1)
+      h.live().fireOpen()
+    }
+    h.live().fireClose()
+    expect(h.last().phase).toBe('stopped')
+    h.clock.freeze(120_000) // 玩家离开很久才回来
+    expect(h.last().phase).toBe('stopped')
+    h.conn.retry()
+    expect(h.last().phase).toBe('dial')
+    expect(h.conn.state.attempt).toBe(0)
+    expect(h.conn.state.resumed).toBe(true)
+  })
+
+  it('握手途中页面被冻住，回来后等首帧的期限照样算得出来', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    expect(h.last().phase).toBe('first')
+    h.clock.freeze(60_000) // 冻结期间失活检查到期 → 判成「停的是我们自己」
+    expect(h.last().phase).toBe('first')
+    h.clock.advance(MSG_IDLE_MS + IDLE_CHECK_MS)
+    expect(h.last().phase).toBe('retry')
+  })
+})
