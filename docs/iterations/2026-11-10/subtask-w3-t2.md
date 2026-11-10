@@ -215,3 +215,74 @@ exit 0
 ```
 
 变更文件：`tests/renderEnvironmentAudit.test.ts`、`client/render/ground.ts`（仅注释）、本日志。
+
+## 收尾验证
+
+```text
+npx vitest run --maxWorkers=1 tests/ambientViewport.test.ts tests/ambient.test.ts \
+  tests/groundScree.test.ts tests/waterDraw.test.ts tests/water.test.ts \
+  tests/renderEnvironmentAudit.test.ts tests/tiles.test.ts tests/shadow.test.ts \
+  tests/postfx.test.ts tests/sky.test.ts tests/weather.test.ts tests/weatherDraw.test.ts \
+  tests/blink.test.ts tests/light.test.ts tests/noise.test.ts tests/cellFalloff.test.ts
+Test Files  16 passed (16)
+Tests       192 passed (192)
+
+npm run typecheck
+exit 0
+
+git diff --check
+exit 0
+git diff --check HEAD~5..HEAD
+exit 0
+```
+
+（按任务要求未跑全量，交给协调会话集中跑；`scripts/shot.mjs` 在第 3、4 轮各重新构建
+并截图确认过画面，构建也是通的。）
+
+## 本地提交
+
+| 轮次 | 类型 | 提交 |
+| --- | --- | --- |
+| 1 | 飘物回绕区间按真实视口 | `0783fbc` |
+| 2 | 贴图切块小数上限 | `f54c642` |
+| 3 | 乱石岗地被物 | `37cc53c` |
+| 4 | 溪水两条长岸泡沫 | `9d7ec3a` |
+| 5 | 环境层场景回归审计 | `631b7c9` |
+
+## 变更文件汇总
+
+- `client/render/ambient.ts`：新增 `viewportSpan()`；回绕跨度与数量按当前视口算，
+  `update()` 每帧重读视口。基准视口（1280×720）下行为与原来完全一致。
+- `client/render/tiles.ts`：`splitAxis` 用 `floor(max)` 算块数。
+- `client/render/ground.ts`：新增 `stoneChip` / `screePebble` 与 `groundItem` 的
+  乱石岗分支；校准密度注释。
+- `client/render/water.ts`：两条长岸都画泡沫（rng 序列不变）。
+- `tests/ambientViewport.test.ts`、`tests/groundScree.test.ts`、
+  `tests/waterDraw.test.ts`、`tests/renderEnvironmentAudit.test.ts`：新增。
+- `tests/tiles.test.ts`：补小数上限回归。
+- `docs/iterations/2026-11-10/subtask-w3-t2.md`：本日志。
+
+## 遗留风险与范围外发现
+
+- **`client/render/Actors.ts` 的眨眼/呼吸 seed（W3-T1 所有权，未改）**：
+  `drawMob` 里 `const seed = Math.floor((p.t % 1) * 997)`，而 `p.t` 是秒、每帧都在
+  前进，所以 seed 每帧都变。`blinkOpen` 的周期与相位因此每帧重排：实测 10 秒里
+  出现 22 次**单帧**闭合、眼睛最多只闭到 8%（从不真正眨眼）；`breathe` 的相位
+  也一样每帧跳，躯干半径每帧抖 ±0.7px。`tests/blink.test.ts` 只测**常数 seed**，
+  所以这条一直漏着。修法在 `Actors.ts`（seed 改成按怪 id 的稳定值），超出本任务
+  文件范围，报协调会话。
+- **`client/render/Sprites.ts` 的障碍材质（W3-T1 所有权，未改）**：生成器用来
+  填平孤岛的 32×32「碎石」（`shared/map.ts` 注释「填平墙角孤岛的碎石」）按
+  「形状 × 地带」被当成溪水（creek 环 5 处 32×32 小水塘）或村舍（bamboo 环 2 处
+  小房子）。材质判定在 `Sprites.ts`，超出本任务范围。
+- **`scripts/genmap.mjs` 的主溪是一串水塘**：生成器注释写「段数从 13 加到 24……
+  读作一串水塘而不是一条溪」，但按当前角度步长与段厚，相邻段在弧的陡段仍有
+  44~54px 的陆地缺口（截图可见）。地形生成不在本任务范围，且任务禁止改生成地形。
+- **`ambient.ts` 数量按构造时的视口决定**：窗口中途拉伸时数量不变（只有跨度变），
+  密度会跟着变；这是有意的简化，避免重建粒子数组。
+- **`ground.ts` 地面细节密度**：数量维持 220/440 未动（注释已校准并写明取舍）。
+  若以后要把一屏密度补回 2400 那版的水平，绘制指令会翻倍、开局烘烤卡顿也跟着
+  翻倍，需要一并评估。
+- **交界带的既有渗色**：`terrainNear` 的 ±55px 抖动、铺石格转角判定、碎石堆半径
+  都会让边界两侧的元素越过边界线一点，第 3 轮的测试用 90px 门限排除了它们。
+  若以后要把交界做得更干净，那是另一件事。
