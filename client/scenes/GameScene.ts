@@ -1726,7 +1726,15 @@ export class GameScene extends Phaser.Scene {
     const id = this.recon.local.targetId
     if (id) {
       const m = this.latestMobs.find((e) => e.id === id)
-      if (m && !m.dead) drawSelectRing(g, m.x, m.y, MOB_R * 1.2, t)
+      if (m && !m.dead) {
+        drawSelectRing(g, m.x, m.y, MOB_R * 1.2, t)
+      } else if (id === this.lastSelf?.duelFoe) {
+        // 切磋对手也是合法锁定目标（pickMob / targetPos / lockCandidates 三处
+        // 都认它），选中环不能只认怪 —— 否则切磋时看不出自己锁的是谁。
+        // 半径按玩家算，与那三处的尺子一致
+        const foe = this.latestRemotes.find((e) => e.id === id)
+        if (foe && !foe.dead) drawSelectRing(g, foe.x, foe.y, PLAYER_R * 1.2, t)
+      }
     }
 
     if (this.clickMark) {
