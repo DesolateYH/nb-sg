@@ -136,3 +136,44 @@ exit 0
 青灰碎石，与乱石岗的圆石、地面色同一套。
 
 变更文件：`client/render/ground.ts`、`tests/groundScree.test.ts`、本日志。
+
+## 第 4 轮：溪水泡沫只画了朝镜头那一条长边
+
+类型：产品缺陷修复（注释与实现不一致）。
+
+审计依据：`water.ts` 的泡沫段注释写「只画顺流那两条长边，短边（上下游端口）
+不画」，但代码只画了朝镜头那一条（水平溪画下边缘、垂直溪画右边缘），另一条
+长边干干净净。俯视角下两条岸都看得见，只画一条读作「只有近岸起泡沫」。
+
+新增 `tests/waterDraw.test.ts`：用记录绘制指令的 Graphics 替身跑真实
+`drawCreek`，按「与长边平行的水平/垂直线」数两条长边上的泡沫（尾波是斜线，
+不会混进来）。
+
+红阶段（修复前真实执行）：
+
+```text
+npx vitest run --maxWorkers=1 tests/waterDraw.test.ts
+Test Files  1 failed (1)
+Tests       2 failed (2)
+```
+
+两条长边的泡沫计数都是 0（远岸一条都没有）。
+
+最小修复：`water.ts` 在同一个 t 上把两条长边一起画（水平溪补上边缘、垂直溪补
+左边缘）。同一处 t 共用一次 `rng()` 跳过判定，**rng 调用次数不变**，下游的芦苇、
+尾波等随机序列与原来逐一致，画面只在远岸多一排泡沫。
+
+绿阶段：
+
+```text
+npx vitest run --maxWorkers=1 tests/waterDraw.test.ts tests/water.test.ts
+Test Files  2 passed (2)
+Tests       18 passed (18)
+
+npm run typecheck
+exit 0
+```
+
+截图对照（`--at 1500,2060 --zoom 2`）：修复后两条长边都有断续的泡沫线。
+
+变更文件：`client/render/water.ts`、`tests/waterDraw.test.ts`、本日志。
