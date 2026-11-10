@@ -139,7 +139,7 @@ Tests       2 passed (2)
 ```text
 npx vitest run --maxWorkers=1 tests/statusAura.test.ts
 Test Files  1 failed (1)
-Tests       1 failed | 25 passed (26)
+Tests       1 failed | 18 passed (19)
 ```
 
 最小修复：`Aura` 增加 `id` 字段，并列时按 id 比较；不改强度主判据与优先级。
@@ -149,7 +149,7 @@ Tests       1 failed | 25 passed (26)
 ```text
 npx vitest run --maxWorkers=1 tests/statusAura.test.ts
 Test Files  1 passed (1)
-Tests       26 passed (26)
+Tests       19 passed (19)
 ```
 
 变更文件：`client/render/statusAura.ts`、`tests/statusAura.test.ts`、本日志。
@@ -157,7 +157,6 @@ Tests       26 passed (26)
 ## 第 5 轮：渲染核心几何的回归审计（未修复产品代码）
 
 类型：审计 / 测试强化，未修复产品代码。
-
 审计依据：`Actors.ts`、`Effects.ts` 因按值导入 Phaser 而无法在 node 单测，长期没有
 几何回归。用 `vi.mock('phaser')` 提供 `Geom.Point` / `Math.Vector2` 与 Graphics 替身后，
 可以在 node 里直接断言：
@@ -173,7 +172,7 @@ Tests       26 passed (26)
 ```text
 npx vitest run --maxWorkers=1 tests/renderGeometry.test.ts
 Test Files  1 passed (1)
-Tests       6 passed (6)
+Tests       9 passed (9)
 ```
 
 变更文件：`tests/renderGeometry.test.ts`、本日志。
@@ -182,9 +181,37 @@ Tests       6 passed (6)
 
 ```text
 npx vitest run --maxWorkers=1 tests/sprites.test.ts tests/effects.test.ts tests/statusAura.test.ts tests/renderGeometry.test.ts tests/castCharge.test.ts tests/cursor.test.ts tests/dropIcon.test.ts tests/eliteAura.test.ts tests/hpbar.test.ts tests/labels.test.ts tests/statusIcons.test.ts
+Test Files  11 passed (11)
+Tests       109 passed (109)
+
 npm run typecheck
+exit 0
+
 git diff --check
+exit 0
+
+npm run build
+✓ built in 502ms（exit 0）
 ```
+
+## 本地提交
+
+| 轮次 | 类型 | 提交 |
+| --- | --- | --- |
+| 1 | 道具贴图框裁剪 | `ec93ed3` |
+| 2 | 随机道具摆放净空 | `4c3df84` |
+| 3 | 地裂/焦痕高度 | `2ec8816` |
+| 4 | 状态光环并列取舍 | `658c539` |
+| 5 | 渲染几何回归审计 | 本日志随本轮提交 |
+
+## 变更文件汇总
+
+- `client/render/Sprites.ts`：`propBounds` 框尺寸；随机摆放净空 26 → 70。
+- `client/render/Effects.ts`：`classFlourish` 的地裂/焦痕改用地面投影。
+- `client/render/statusAura.ts`：`Aura` 增加 `id`；并列按 id 定序。
+- `tests/sprites.test.ts`、`tests/effects.test.ts`、`tests/renderGeometry.test.ts`：新增。
+- `tests/statusAura.test.ts`：新增并列取舍回归。
+- `docs/iterations/2026-11-10/subtask-w3-t1.md`：本日志。
 
 ## 遗留风险
 
