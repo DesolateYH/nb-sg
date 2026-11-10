@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { tickDuels } from '../server/combatResolve'
 import { handleDuelAccept, handleDuelRequest } from '../server/net'
-import { runTick } from '../server/loop'
+import { buildSelf, runTick } from '../server/loop'
 import { addItem, countOf } from '../server/inventory'
 import { resolvePlayerAction } from '../server/combatResolve'
 import { newMob } from '../server/spawner'
@@ -157,5 +157,46 @@ describe('断线玩家留下的阵法与弹丸', () => {
     room.removePlayer('p')
 
     expect(room.projectiles.size).toBe(0)
+  })
+})
+
+describe('buildSelf 的快照字段不与活跃状态共享引用', () => {
+  it('背包 / 装备 / 悬赏 / 踏勘 / 战绩都是拷贝，改快照不会改到房间里的真人', () => {
+    const room = new Room()
+    const p = newPlayer('p1', '甲', 'jianshi', room.map)
+    p.inventory.push({ itemId: 'jinchuangyao', count: 1 })
+    p.equipped.weapon = 'tiejian'
+    p.bounty = { id: 'zhuyeqing', killed: 1 }
+    p.visited.push('xigu1')
+    p.stats.kills = 7
+    room.addPlayer(p, ctx('p1'))
+
+    const self = buildSelf(room, 'p1')
+
+    // 值仍然一致 —— 拷的不是内容
+    expect(self.inventory).toEqual(p.inventory)
+    expect(self.equipped).toEqual(p.equipped)
+    expect(self.bounty).toEqual(p.bounty)
+    expect(self.visited).toEqual(p.visited)
+    expect(self.stats).toEqual(p.stats)
+
+    // 但不是同一批对象：快照是快照，房间状态是房间状态
+    expect(self.inventory).not.toBe(p.inventory)
+    expect(self.equipped).not.toBe(p.equipped)
+    expect(self.bounty).not.toBe(p.bounty)
+    expect(self.visited).not.toBe(p.visited)
+    expect(self.stats).not.toBe(p.stats)
+
+    self.inventory.push({ itemId: 'wuzhu', count: 1 })
+    self.equipped.armor = 'bujia'
+    self.bounty!.killed = 99
+    self.visited.push('guji1')
+    self.stats.kills = 100
+
+    expect(p.inventory).toHaveLength(1)
+    expect(p.equipped.armor).toBeNull()
+    expect(p.bounty!.killed).toBe(1)
+    expect(p.visited).toEqual(['cun', 'xigu1'])
+    expect(p.stats.kills).toBe(7)
   })
 })

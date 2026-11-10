@@ -115,3 +115,40 @@
 
 ---
 
+## 第 4 轮：buildSelf 的快照字段与活跃状态共享引用
+
+**审计与调用依据**
+
+`server/loop.ts` 的 `buildSelf` 把 `skillCds` 与 `moveTarget` 拷了一份，却把
+`inventory`（数组本身）、`equipped`、`bounty`、`visited`（数组本身）、`stats`
+直接塞了进去——它们全是房间里的**活对象**。`tests/buildSelf.test.ts` 已经为
+`moveTarget` 钉过「值相等但不是同一个对象」，`shared/domain/player/profile.ts` 的
+`profileOf` 与 `shared/sim.ts` 的 `clonePlayer` 也都是每个容器复制一层。
+`buildSelf` 是这条规矩上唯一漏掉的地方：任何拿到这份 SelfNet 的调用方
+（测试的 `send` 落数组、脚本、将来的调用点）改一下快照，就改到了房间里那个真人。
+生产路径目前只是 `JSON.stringify` 完就丢，所以线上观测不到——这是把既有的
+「快照不与活跃状态共享引用」不变量补齐，而不是修一个正在发生的故障。
+
+**回归（先红）**
+
+`tests/worldRoomIteration.test.ts` 增加一条：给玩家摆好背包 / 装备 / 悬赏 /
+踏勘 / 战绩，取 `buildSelf`，先断言**值一致**，再断言**引用不同**；
+然后改快照的这五个字段，断言房间里的真人一点没变。
+
+- 红：`npx vitest run --maxWorkers=1 tests/worldRoomIteration.test.ts`
+  → 退出 1，`1 failed | 6 passed (7)`，`self.inventory` 与 `p.inventory`
+  是同一个数组（`expected [ Array(1) ] not to be [ Array(1) ]`）。
+
+**最小修复**
+
+`buildSelf` 的五个容器改成拷贝：`inventory.map((s) => ({ ...s }))`、
+`{ ...me.equipped }`、`me.bounty ? { ...me.bounty } : null`、`[...me.visited]`、
+`{ ...me.stats }`。与 `profileOf` / `clonePlayer` 同写法，不改任何字段与语义。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/worldRoomIteration.test.ts tests/buildSelf.test.ts tests/connection.test.ts tests/server.join.test.ts tests/aoi.test.ts tests/gather.test.ts tests/worldIteration.test.ts tests/server.drops.test.ts`
+  → 退出 0，`8 passed (8)`、`162 passed (162)`。
+
+**改动文件**：`server/loop.ts`、`tests/worldRoomIteration.test.ts`
+
+---
+
