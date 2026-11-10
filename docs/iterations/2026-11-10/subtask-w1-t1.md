@@ -131,3 +131,33 @@ U+2066-2069（隔离）、U+200E/U+200F（LRM/RLM）、U+061C（ALM）。这些�
   → 退出 0，`3 passed (3)`、`28 passed (28)`。
 
 **改动文件**：`server/infrastructure/connectionWatch.ts`、`tests/connectionWatch.test.ts`
+
+---
+
+## 第 5 轮：连接、协议与类型场景回归审计
+
+**标记：审计 / 测试强化，未修复产品代码。**
+
+**审计与调用依据**
+
+前四轮修完之后，把这次审计里逐条确认过、但现有用例没有钉住的行为固化成回归，
+免得之后任何一轮改动这些边界时悄悄漂掉：
+
+1. `shared/protocol.ts`：20 种 `ClientMsg` 各自的合法样例与关键字段非法样例
+   （昵称、职业、seq、文本、dropId、slot、count、部位、悬赏/驿站/采集/配方 id、
+   邀请 id 长度），加上 `join.ver` 只认正整数、`input` 条数 60/61 边界。
+2. `server/infrastructure/clientAddress.ts`：X-Forwarded-For 空段过滤、
+   最后一段 IPv4-mapped 规整、X-Real-IP 空串退回 XFF、`::ffff` 大小写。
+3. `server/infrastructure/connectionWatch.ts`：对没登记过的 socket 调
+   `markAlive` / `markJoined` / `drop` 是 no-op。
+4. `server/net.ts`：输入配额只放行 `allowed` 条并相应扣减、命令配额不够时只把
+   `cmd` 抹成 null 而子步一条不丢、同一批重复 seq 只生效一次。
+
+**结果**
+
+- 新增 `tests/net.protocolTypeAudit.test.ts`，共 48 条用例。
+- 首次即绿（审计轮不制造失败）：`npx vitest run --maxWorkers=1 tests/net.protocolTypeAudit.test.ts`
+  → 退出 0，`1 passed (1)`、`48 passed (48)`。
+- 这些断言全部对着现有实现写成，任何一条被未来的改动破坏都会立刻炸出来。
+
+**改动文件**：`tests/net.protocolTypeAudit.test.ts`
