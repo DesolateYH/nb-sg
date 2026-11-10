@@ -1,0 +1,40 @@
+# W1-T3 战斗结算与运动模拟
+
+基线分支：`iterate/2026-11-06-20x3`。工作区：`/Users/ws.qiu/orca/workspaces/nb-sg/iter-20261110-w1`。
+文件所有权：`server/combatResolve.ts`、`shared/combat.ts`、`shared/proj.ts`、`shared/aim.ts`、
+`shared/sim.ts`、`shared/status.ts`、`shared/regen.ts`，以及本任务测试。
+
+依赖：`node_modules` 已软链到 `/Users/ws.qiu/orca/projects/nb-sg/node_modules`，未升级依赖。
+
+---
+
+## 第 1 轮：锁定型技能出招时朝向不转向目标
+
+**审计与调用依据**
+
+W3-T1 在渲染层发现：技能弹丸的出膛闪光与风味层沿 `fx.facing` 绘制
+（`client/render/Effects.ts` 的 `projectileFx` / `targetedFx` / `classFlourish`），
+而 `shared/sim.ts` 的 `applyCommand` cast 分支只对**带落点**的招式更新 `p.facing`。
+`targeted` / `projectile` 两类锁定招的客户端命令不带落点（`GameScene.pressSlot`
+只对 ground_aoe / line_aoe / arrow_field / trap_field 进指示器），
+于是朝反方向按技能时，出膛闪光与刀光画在背后，而弹丸实际是朝锁定目标飞的。
+
+**回归（先红）**
+
+`tests/sim.player.test.ts` 增加两条：玩家朝正西、目标在正东 50px（射程内，
+不触发追击），压住 `attackCd` 让自动普攻不抢朝向，分别放阴阳士 slot 0
+（projectile）与剑侍 slot 0（targeted），断言 `p.facing` 转向正东。
+
+- 红：`npx vitest run --maxWorkers=1 tests/sim.player.test.ts`
+  → 退出 1，`2 failed | 28 passed (30)`，两条实际 `p.facing` 仍是 `Math.PI`。
+
+**最小修复**
+
+`applyCommand` 的 cast 分支在落点朝向之后补一条：`lockRangeOf(move.spec) !== null`
+且 `p.targetId` 与 `ctx.targetPos` 有效时，朝向取 `atan2(targetPos - p)`。
+带落点的锁定招也以目标为准（落点对弹道/判定是冗余输入）。不改签名、不改数值。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/sim.player.test.ts tests/simulationIteration.test.ts tests/server.cast.test.ts tests/server.skills.test.ts tests/reconciler.test.ts tests/rangeSlack.test.ts tests/sim.move.test.ts tests/sim.mob.test.ts`
+  → 退出 0，`8 passed (8)`、`189 passed (189)`。
+
+**改动文件**：`shared/sim.ts`、`tests/sim.player.test.ts`
