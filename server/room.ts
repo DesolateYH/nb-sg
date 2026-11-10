@@ -234,7 +234,11 @@ export class Room {
       const state = this.duels.get(id)
       this.duels.delete(id)
       const p = this.players.get(id)
-      if (p && state) p.hp = Math.min(state.hp0, p.maxHp)
+      // **已经死了的不还原。** 切磋里被怪打死的人正躺在地上等复活，
+      // 把血改回开打那一刻会让他带着一管正血看「已死亡」—— 快照里
+      // dead=true 而 hp>0，客户端画出来的是一具满血的尸体。
+      // 复活那条路自己会回满（见 shared/sim.ts 的死亡分支），不用这里管。
+      if (p && state && !p.dead) p.hp = Math.min(state.hp0, p.maxHp)
       // 切磋里挂上的中毒 / 减速不该带出场外
       if (p) p.statuses = p.statuses.filter((s) => !STATUSES[s.id].harmful)
     }
