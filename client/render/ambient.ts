@@ -151,6 +151,7 @@ export class Ambient {
 
   /** cx / cy 是摄像机中心的**世界**坐标 */
   update(dtMs: number, cx: number, cy: number): void {
+    if (!(dtMs > 0)) return
     const dt = Math.min(0.1, dtMs / 1000)   // 掉帧时不让粒子瞬移一大段
     this.t += dt
     const w = windAt(this.t)
