@@ -530,6 +530,25 @@ export class GameScene extends Phaser.Scene {
         this.latestMobs = []
         this.latestRemotes = []
         this.latestFields = []
+        // 表现视图也是上一段连接的遗留，同样要手动擦：弹丸的回收分支会给
+        // 每颗旧弹丸补一团爆点（renderProjectiles 只认 latestProjectiles），
+        // 不清的话重连后画面会凭空炸几下；掉落与气泡没有爆点，但也不该
+        // 从上一段连接里接着活
+        for (const v of this.projViews.values()) {
+          v.body.destroy()
+          v.glow.destroy()
+        }
+        this.projViews.clear()
+        for (const v of this.dropViews.values()) {
+          v.icon.destroy()
+          v.label.destroy()
+        }
+        this.dropViews.clear()
+        for (const b of this.bubbles.values()) {
+          b.text.destroy()
+          b.tail.destroy()
+        }
+        this.bubbles.clear()
       },
       onSnapshot: (m) => this.applySnapshot(m),
       onChat: (m) => this.showBubble(m.playerId, m.text),
