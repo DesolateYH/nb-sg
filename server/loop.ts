@@ -373,11 +373,14 @@ export function buildSelf(room: Room, clientId: string): SelfNet {
     attackCd: me.attackCd,
     skillCds: [...me.skillCds],
     castRemain: me.castRemain,
-    inventory: me.inventory,
-    equipped: me.equipped,
-    bounty: me.bounty,
-    visited: me.visited,
-    stats: me.stats,
+    // 容器一律拷贝：快照是发给别人的东西，不该和房间里的真人共享引用。
+    // skillCds / moveTarget 一直是大拷贝，这几个是漏的——与 profileOf、
+    // clonePlayer 同一条规矩（见 tests/buildSelf.test.ts 对 moveTarget 的断言）。
+    inventory: me.inventory.map((s) => ({ ...s })),
+    equipped: { ...me.equipped },
+    bounty: me.bounty ? { ...me.bounty } : null,
+    visited: [...me.visited],
+    stats: { ...me.stats },
     // 没组队时发空数组而不是 [自己]，见 SelfNet.party 的说明
     party: room.inParty(clientId) ? room.partyOf(clientId) : [],
     invitedBy: room.invites.get(clientId) ?? null,
