@@ -421,7 +421,7 @@ describe('GameScene 锁定规则审计', () => {
     ] as any
     scene.lastSelf = { duelFoe: 'foe-1' }
 
-    expect(scene.lockCandidates().map((c) => c.id))
+    expect(scene.lockCandidates().map((c: { id: string }) => c.id))
       .toEqual(['mob-dead', 'mob-live', 'foe-1'])
   })
 
@@ -476,5 +476,90 @@ describe('GameScene 锁定规则审计', () => {
     scene.attackNearest()
 
     expect(scene.pendingCmd).toEqual({ type: 'attackTarget', id: 'mob-live' })
+  })
+})
+
+describe('GameScene 重连遗留', () => {
+  /** 走一遍真实的 create()，好拿到 Connection 的 onWelcome 句柄。 */
+  function sceneForJoin(): any {
+    const scene = newScene()
+    const drawable = new Proxy({}, { get: () => () => drawable })
+    Object.assign(scene, {
+      cameras: {
+        main: {
+          setBounds() {}, centerOn() {}, scrollX: 0, scrollY: 0,
+          width: 1280, height: 720, zoom: 1, worldView: {},
+        },
+      },
+      add: { graphics: () => drawable, text: () => drawable, rectangle: () => drawable },
+      scale: { on() {}, width: 1280, height: 720, isFullscreen: false },
+      events: { once() {} },
+      tweens: { add() {}, killTweensOf() {} },
+      time: { now: 0 },
+      game: { loop: { delta: 16 } },
+      bakeStatic() {},
+      refreshInsets() {},
+      notice: vi.fn(),
+    })
+    vi.spyOn(scene.keys, 'attach').mockImplementation(() => {})
+    vi.spyOn(scene.mouse, 'attach').mockImplementation(() => {})
+    vi.spyOn(scene.touch, 'attach').mockImplementation(() => {})
+    vi.stubGlobal('window', { location: { search: '' } })
+    vi.stubGlobal('navigator', { maxTouchPoints: 0 })
+    scene.init({ nickname: '编排测试', cls: 'jianshi' })
+    scene.create()
+    return scene
+  }
+
+  const welcome = {
+    t: 'welcome' as const, playerId: 'player-1', token: 'new-token',
+    ver: PROTOCOL_VERSION, mapId: 'bajun-east', tickRate: 20,
+  }
+
+  beforeEach(() => {
+    connection.handlers = null
+    connection.sent.length = 0
+    effects.playProjectileBurst.mockClear()
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('重连后清掉旧的弹丸视图，不再补放爆点', () => {
+    const scene = sceneForJoin()
+    const body = { destroy: vi.fn() }
+    const glow = { destroy: vi.fn() }
+    scene.projViews = new Map([['proj-1', {
+      body, glow, kind: 'chiyanxi', lastX: 10, lastY: 20, angle: 0,
+    }]])
+
+    connection.handlers!.onWelcome(welcome)
+
+    expect(body.destroy).toHaveBeenCalledOnce()
+    expect(glow.destroy).toHaveBeenCalledOnce()
+    expect(scene.projViews.size).toBe(0)
+    expect(effects.playProjectileBurst).not.toHaveBeenCalled()
+  })
+
+  it('重连后清掉旧的掉落与气泡视图', () => {
+    const scene = sceneForJoin()
+    const icon = { destroy: vi.fn() }
+    const label = { destroy: vi.fn() }
+    const text = { destroy: vi.fn() }
+    const tail = { destroy: vi.fn() }
+    scene.dropViews = new Map([['drop-1', { icon, label }]])
+    scene.bubbles = new Map([['player-1', { text, tail, until: 0 }]])
+
+    connection.handlers!.onWelcome(welcome)
+
+    expect(icon.destroy).toHaveBeenCalledOnce()
+    expect(label.destroy).toHaveBeenCalledOnce()
+    expect(text.destroy).toHaveBeenCalledOnce()
+    expect(tail.destroy).toHaveBeenCalledOnce()
+    expect(scene.dropViews.size).toBe(0)
+    expect(scene.bubbles.size).toBe(0)
   })
 })
