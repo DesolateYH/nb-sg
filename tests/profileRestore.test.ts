@@ -5,6 +5,8 @@ import { Store, type SavedProfile } from '../server/persistence'
 import { profileOf, restoreProfile } from '../shared/domain/player/profile'
 import { maxHpFor } from '../shared/classes'
 import { equipBonus } from '../shared/equip'
+import { expToNext } from '../shared/constants'
+import { grantExp } from '../server/combatResolve'
 import { FakeWebSocket, join } from './net.testkit'
 
 const MAP = new Room().map
@@ -103,7 +105,11 @@ describe('restoreProfile 的进度数值', () => {
     restoreProfile(p, { ...TRAINED, level })
     expect(p.level).toBe(1)
     expect(p.maxHp).toBe(maxHpFor(p.cls, 1, equipBonus(TRAINED.equipped)))
-    expect(p.exp).toBe(TRAINED.exp)
+    // 原来这里断言 exp 仍是 120（保留「其余有效进度」）。但等级回退到 1 级之后，
+    // 120 已经越过了 1 级的门槛（100）—— 见下面「巨型有限经验」那条：
+    // 越门的经验会让 grantExp 的 while 按它连升。所以属于坏等级的那份进度
+    // 要夹回新等级的合法区间，而不是原样留着。
+    expect(p.exp).toBe(expToNext(1) - 1)
     expect(p.inventory).toEqual(TRAINED.inventory)
   })
 
@@ -122,6 +128,33 @@ describe('restoreProfile 的进度数值', () => {
     expect(p.exp).toBe(0)
     expect(p.wuzhu).toBe(Number.MAX_SAFE_INTEGER)
     expect(p.level).toBe(TRAINED.level)
+  })
+
+  it('巨型有限经验读回时夹到门槛内 —— 否则 grantExp 的 while 循环会跑飞', () => {
+    const store = new Store(':memory:')
+    try {
+      // 库里的 INTEGER 列存得下这个数，load 也原样读出来（仓储类型不等于运行时校验）
+      store.save('huge-exp', { ...TRAINED, level: 3, exp: Number.MAX_SAFE_INTEGER })
+      const saved = store.load('huge-exp')!
+      expect(saved.exp).toBe(Number.MAX_SAFE_INTEGER)
+
+      const room = new Room()
+      const p = fresh()
+      room.addPlayer(p, {
+        id: p.id, token: 't', send: () => {}, sendRaw: () => {},
+        inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
+        inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
+      })
+      restoreProfile(p, saved)
+      expect(p.exp).toBe(expToNext(3) - 1)
+      // 夹住之后一次正常结算只升一级；不夹的话 while 要跑 3e13 次，
+      // 每轮还往 room.events 推一条 levelup —— 先 OOM 再卡死
+      grantExp(room, p.id, 1)
+      expect(p.level).toBe(4)
+      expect(p.exp).toBe(0)
+    } finally {
+      store.close()
+    }
   })
 
   it('SQLite INTEGER 列读回的损坏数值也在恢复边界修复，保留其余角色进度', () => {

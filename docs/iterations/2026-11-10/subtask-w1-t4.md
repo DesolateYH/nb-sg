@@ -80,3 +80,45 @@ WebSocket 关闭码」，`client/net/Connection.ts` 的 `onClose` 也专门认�
   → 退出 0，`2 passed (2)`、`11 passed (11)`。
 
 **改动文件**：`server/index.ts`、`tests/server.startup.test.ts`
+
+---
+
+## 第 3 轮：巨型有限经验不再能把升级 while 循环跑飞
+
+**审计与调用依据**
+
+`restoreProfile` 对经验的校验是
+`Number.isSafeInteger(saved.exp) && saved.exp >= 0 ? saved.exp : 0`，
+注释写「尤其不能让 Infinity 经验进入升级的 while 循环」。可它只挡住了非有限值：
+`Number.MAX_SAFE_INTEGER` 是有限值，照样通过。而 `grantExp`
+（`server/combatResolve.ts`）是 `while (p.exp >= expToNext(p.level))` 逐级往上走 ——
+一个 3 级、经验 `MAX_SAFE_INTEGER` 的存档，下一次经验结算要跑约 3e13 次循环，
+每轮还往 `room.events` 推一条 `levelup`：内存先爆，进程再卡死。
+SQLite 的 INTEGER 列存得下这个数，`Store.load` 也原样读出来（仓储类型不等于运行时校验）。
+
+**回归（先红）**
+
+`tests/profileRestore.test.ts` 增加一条：经 `Store` 存一个 `level: 3,
+exp: Number.MAX_SAFE_INTEGER` 的存档，确认 `load` 原样读回，再 `restoreProfile`，
+断言经验被夹到 `expToNext(3) - 1`，并接着调一次 `grantExp` 断言只升一级。
+
+- 红：`npx vitest run --maxWorkers=1 tests/profileRestore.test.ts`
+  → 退出 1，`expected 9007199254740991 to be 299`。
+
+**最小修复**
+
+`shared/domain/player/profile.ts` 在恢复经验之后补一条：
+`if (p.exp >= expToNext(p.level)) p.exp = expToNext(p.level) - 1`。
+经验必须落在 `[0, expToNext(level))` 里，这是 `grantExp` 循环不跑飞的前提。
+导入 `shared/constants.ts` 的 `expToNext`，不新增常量、不改 `grantExp`（不在本任务所有权）。
+
+**同步修正一条既有断言**：`tests/profileRestore.test.ts` 的
+「非法等级 %s 不进入角色状态」原来断言 `p.exp === TRAINED.exp`（120）。
+等级非法回退到 1 级之后，120 越过了 1 级的门槛 100 —— 正是同一类「越门的经验」。
+改成断言 `p.exp === expToNext(1) - 1`（99）。这是本轮唯一改动的既有断言，
+已在这里明确标出：它不是为了让修复通过而放松，而是旧断言本身允许了越门经验。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/profileRestore.test.ts tests/profileLegacyRestore.test.ts tests/saveOnDisconnect.test.ts tests/serverShutdown.test.ts tests/server.offlineFull.test.ts tests/server.startup.test.ts tests/persistence.test.ts tests/inventory.test.ts tests/saveCoordinator.test.ts tests/server.join.test.ts tests/server.useitem.test.ts tests/shop.test.ts tests/craft.test.ts tests/gather.test.ts tests/bounty.test.ts tests/economyIteration.test.ts tests/economyActivityBoundaries.test.ts`
+  → 退出 0，`17 passed (17)`、`287 passed (287)`。
+
+**改动文件**：`shared/domain/player/profile.ts`、`tests/profileRestore.test.ts`

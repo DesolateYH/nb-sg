@@ -1,4 +1,5 @@
 import { maxHpFor } from '../../classes'
+import { expToNext } from '../../constants'
 import { equipBonus, type Equipped } from '../../equip'
 import type { BountyState } from '../../bounty'
 import type { Stats } from '../../stats'
@@ -78,6 +79,16 @@ export function restoreProfile(p: PlayerState, saved: SavedProfile): void {
   // 尤其不能让 Infinity 经验进入升级的 while 循环。
   p.level = Number.isSafeInteger(saved.level) && saved.level >= 1 ? saved.level : 1
   p.exp = Number.isSafeInteger(saved.exp) && saved.exp >= 0 ? saved.exp : 0
+  /**
+   * 经验还必须落在 **[0, expToNext(level))** 里。
+   *
+   * 上面那道校验只挡住了非有限值，`Number.MAX_SAFE_INTEGER` 这种**有限**的
+   * 巨型数照样过得去。而 `grantExp` 是 `while (p.exp >= expToNext(p.level))`
+   * 逐级往上走 —— 拿 MAX_SAFE_INTEGER 当 3 级的经验，那个循环要跑约 3e13 次，
+   * 每轮还往 `room.events` 里推一条 levelup：内存先爆，进程再卡死。
+   * 存档是外部输入，这一类「有限但离谱」的值必须夹回合法区间。
+   */
+  if (p.exp >= expToNext(p.level)) p.exp = expToNext(p.level) - 1
   p.wuzhu = Number.isSafeInteger(saved.wuzhu) && saved.wuzhu >= 0 ? saved.wuzhu : 0
   p.inventory = saved.inventory.map((s) => ({ ...s }))
   p.equipped = { ...saved.equipped }
