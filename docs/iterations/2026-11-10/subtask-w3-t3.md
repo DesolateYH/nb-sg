@@ -188,3 +188,58 @@ exit 0
 ```
 
 变更文件：`tests/sceneryGeometryAudit.test.ts`、`tests/house.test.ts`、本日志。
+
+## 第 5 轮：草层多算一整格 + 三处地图尺寸注释过期
+
+类型：产品缺陷修复（视野裁剪边界）+ 注释校准 + 测试强化。
+
+审计依据（一）草层裁剪：`foliage.ts` 的 `update` 用
+`x0 = floor((cx-vw/2)/CELL) - MARGIN`、`x1 = ceil((cx+vw/2)/CELL) + MARGIN`，
+下界用 floor、上界用 ceil。右 / 下沿所在的那一格本来就是 `floor`，用 `ceil`
+会**多算一整格**——而那一格整格都在视野外（`ceil(f)·CELL > f·CELL`），
+画出来的草一撮都看不见，纯粹多跑一遍 `blocked()`。下界 1 格余量、上界 2 格
+余量，两端不对称。
+
+审计依据（二）注释过期：图从 2400 放大到 4800 之后，三处注释还停在旧尺寸：
+`foliage.ts` 的「65 个障碍 / 每帧一万一千次 / 2400÷96 = 625 格」、
+`project.ts` 的「地图 2400×2400」、`rim.ts` 的「整张 2400×2400 / 走到
+x=2384」。现图是 4800×4800、418 个障碍，`blocked()` 的代价是注释写的
+七倍——这条注释正是「缓存值得做」的论据，数字错了论据就偏了。
+
+新增 `tests/foliage.test.ts`（4 条）：
+
+- **草的位置钉在世界里**：两个重叠视口各画一帧，重叠区里的叶片起点必须
+  逐条相同——这是草层不用「数组 + 环形回绕」的全部理由；
+- 同一视口画两次逐条相同（无状态、确定）；
+- 只产生有限几何；
+- 只遍历视野内的格子：把 `update` 的那四条边界算出来，断言所有叶片根部
+  都落在里面（多算一整格的话，那一格的草会落在边界外）。
+
+红阶段（修复前真实执行）：
+
+```text
+npx vitest run --maxWorkers=1 tests/foliage.test.ts
+Test Files  1 failed (1)
+Tests       1 failed | 3 passed (4)
+```
+
+失败为「视野外不长草」：`根 x 3244.x` 超出边界 3168（多算的第 33 格）。
+其余三条（世界锚定 / 确定性 / 有限几何）首轮即绿。
+
+最小修复：`x1` / `y1` 的 `ceil` 改成 `floor`。两端对称之后，视野外最多只多算
+`MARGIN+1` 格。多出的一格整格在视野外，所以画面逐像素不变，只是少跑几次
+`blocked()`。注释里的三处旧尺寸一并校准。
+
+绿阶段：
+
+```text
+npx vitest run --maxWorkers=1 tests/foliage.test.ts
+Test Files  1 passed (1)
+Tests       4 passed (4)
+
+npm run typecheck
+exit 0
+```
+
+变更文件：`client/render/foliage.ts`、`client/render/project.ts`、
+`client/render/rim.ts`、`tests/foliage.test.ts`、本日志。
