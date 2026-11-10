@@ -98,3 +98,36 @@ U+2066-2069（隔离）、U+200E/U+200F（LRM/RLM）、U+061C（ALM）。这些�
   → 退出 0，`3 passed (3)`、`41 passed (41)`。
 
 **改动文件**：`server/net.ts`、`tests/party.test.ts`
+
+---
+
+## 第 4 轮：ConnectionWatch 重复登记清掉已入场状态
+
+**审计与调用依据**
+
+`ConnectionWatch.add` 无条件 `entries.set(ws, {...})`。同一条 socket 再登记一次，
+新条目把 `joined`、`killAt`、`overSince`、`lastPingAt/lastPongAt` 全部清零，
+回调也换成新的。于是一条**已经入场、正在玩**的连接会被重新按「刚连上来」算：
+入场期限（默认 10 秒）到点后收到 `NOT_JOINED` 并被关掉。
+
+当前 `attachConnection` 对每条 ws 只调一次 `add`，所以线上走不到；但 `add` 是这个
+类的公开入口，「登记一条连接的生命周期」不该因为重复调用就把已确认的状态抹掉。
+这一轮把它改成幂等：已存在时只更新回调。
+
+**回归（先红）**
+
+`tests/connectionWatch.test.ts` 的「计时表本身」增加两条：
+`markJoined` 之后再 `add` 一次，过入场期限（未到的失活期限）扫描不应回 `join`、
+不应关连接；重复登记后回调应换成最后一次的。
+
+- 红：`npx vitest run --maxWorkers=1 tests/connectionWatch.test.ts`
+  → 退出 1，`1 failed | 15 passed (16)`，实际 `reasons = ['join']`（已入场的连接被回收）。
+
+**最小修复**
+
+`ConnectionWatch.add`：命中已存在的条目时只更新 `hooks` 并返回，不再重建条目。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/connectionWatch.test.ts tests/net.slowConnection.test.ts tests/net.attachConnection.test.ts`
+  → 退出 0，`3 passed (3)`、`28 passed (28)`。
+
+**改动文件**：`server/infrastructure/connectionWatch.ts`、`tests/connectionWatch.test.ts`
