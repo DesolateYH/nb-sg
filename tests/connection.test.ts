@@ -5,6 +5,7 @@ import {
 import { IDLE_CHECK_MS, IDLE_LATE_MS, MSG_IDLE_MS, idleCheck } from '../client/net/idleWatch'
 import { RECONNECT_DELAYS_MS } from '../shared/constants'
 import { PROTOCOL_VERSION } from '../shared/protocol'
+import type { ServerMsg } from '../shared/protocol'
 import { maskView } from '../client/ui/connMask'
 
 /**
@@ -127,7 +128,10 @@ interface Harness {
   clock: Clock
   sockets: FakeSocket[]
   states: ConnState[]
-  seen: { welcome: number; snapshots: number; chats: number; events: number; errors: string[] }
+  seen: {
+    welcome: number; snapshots: number; chats: number; events: number; errors: string[]
+    lastSnapshot: Extract<ServerMsg, { t: 'snapshot' }> | null
+  }
   last(): ConnState
   live(): FakeSocket
 }
@@ -136,12 +140,15 @@ function harness(): Harness {
   const clock = new Clock()
   const sockets: FakeSocket[] = []
   const states: ConnState[] = []
-  const seen = { welcome: 0, snapshots: 0, chats: 0, events: 0, errors: [] as string[] }
+  const seen = {
+    welcome: 0, snapshots: 0, chats: 0, events: 0, errors: [] as string[],
+    lastSnapshot: null as Extract<ServerMsg, { t: 'snapshot' }> | null,
+  }
   const conn = new Connection(
     'ws://test',
     {
       onWelcome: () => { seen.welcome++ },
-      onSnapshot: () => { seen.snapshots++ },
+      onSnapshot: (m) => { seen.snapshots++; seen.lastSnapshot = m },
       onChat: () => { seen.chats++ },
       onEvents: () => { seen.events++ },
       onError: (m) => { seen.errors.push(m.code) },
@@ -770,5 +777,82 @@ describe('畸形消息不能打断消息泵', () => {
       projectiles: [], fields: [], gathered: [],
     })).not.toThrow()
     expect(h.last().phase).toBe('online')
+  })
+})
+
+describe('快照与事件的形状：场景那一侧无条件解引用，缺字段不能往上交', () => {
+  const full = (): Record<string, unknown> => snapshotMsg(['p1']) as Record<string, unknown>
+  const without = (key: string): Record<string, unknown> => {
+    const m = full()
+    delete m[key]
+    return m
+  }
+
+  it('缺 self 的 snapshot 当没收到 —— 场景会当场崩在 netToState', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    const before = h.seen.snapshots
+    expect(() => h.live().fireMessage(without('self'))).not.toThrow()
+    expect(h.seen.snapshots).toBe(before)
+    expect(h.last().phase).toBe('first')
+  })
+
+  it('缺 mobs 的 snapshot 当没收到 —— 插值缓冲取样时会崩', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    const before = h.seen.snapshots
+    expect(() => h.live().fireMessage(without('mobs'))).not.toThrow()
+    expect(h.seen.snapshots).toBe(before)
+    expect(h.last().phase).toBe('first')
+  })
+
+  it('tick 不是有限数的 snapshot 当没收到 —— ServerClock 会被 NaN 毒死', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    const before = h.seen.snapshots
+    const m = full()
+    m.tick = null
+    expect(() => h.live().fireMessage(m)).not.toThrow()
+    expect(h.seen.snapshots).toBe(before)
+    expect(h.last().phase).toBe('first')
+  })
+
+  it('ackSeq 不是有限数的 snapshot 当没收到 —— 和解会丢掉全部待判决输入', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    const before = h.seen.snapshots
+    const m = full()
+    m.ackSeq = null
+    expect(() => h.live().fireMessage(m)).not.toThrow()
+    expect(h.seen.snapshots).toBe(before)
+    expect(h.last().phase).toBe('first')
+  })
+
+  it('players 里的空项被过滤掉后才往上交 —— 场景的 find / filter 不防空项', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    const m = full()
+    m.players = [null, { id: 'p1' }]
+    h.live().fireMessage(m)
+    expect(h.last().phase).toBe('online')
+    expect(h.seen.lastSnapshot?.players).toEqual([{ id: 'p1' }])
+  })
+
+  it('缺 evs 的 events 当没收到 —— 场景的 for-of 会崩', () => {
+    const h = harness()
+    goOnline(h)
+    const before = h.seen.events
+    expect(() => h.live().fireMessage({ t: 'events' })).not.toThrow()
+    expect(h.seen.events).toBe(before)
   })
 })
