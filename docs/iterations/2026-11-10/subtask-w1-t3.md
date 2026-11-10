@@ -129,3 +129,36 @@ dot 分支改成提前 return，不改伤害、不改签名、不改数值。
   → 退出 0，`5 passed (5)`、`144 passed (144)`。
 
 **改动文件**：`server/combatResolve.ts`、`tests/server.skills.test.ts`
+
+---
+
+## 第 5 轮：群体瞬回替切磋对手回血
+
+**审计与调用依据**
+
+`applyAllyArea`（`ally_area`，官方天降甘霖的原型）遍历范围内**所有**玩家回血，
+没有排除切磋对手。对照同文件的 `applyDispel`：太极清灵术清毒时明确排除了切磋对手
+（`f008bbd` 修的就是那条），因为「切磋对手是敌人不是己方」。群体瞬回是同一条判据：
+切磋里给对手回血等于白送一瓶药。
+
+`ally_area` 当前没有招式在用（官方天降甘霖未实现，`skillInfo.test.ts` 钉着这一点），
+所以这是**防御性修复**：把结算表面补齐，下次有人加这一招时不会踩空。
+
+**回归（先红）**
+
+`tests/server.skills.test.ts` 增加两条：切磋中放 `ally_area`，断言对手不回血；
+非切磋时范围内多个己方都回血（对照）。为此把 `applyAllyArea` 从私有改成导出
+（与其它结算入口 `applyAllyHeal` / `applyDispel` 一致），不改签名。
+
+- 红：`npx vitest run --maxWorkers=1 tests/server.skills.test.ts`
+  → 退出 1，`1 failed | 61 passed (62)`，实际对手 `b.hp` 从 10 被抬到 41。
+
+**最小修复**
+
+`applyAllyArea` 开头取 `duelFoe(room, p)?.id`，循环里跳过对手，与 `applyDispel`
+逐字同形。不改回血量、不改半径、不改事件、不改签名。
+
+- 绿：`npx vitest run --maxWorkers=1 tests/server.skills.test.ts tests/combatIterationDuel.test.ts tests/combatIterationFields.test.ts tests/regen.test.ts`
+  → 退出 0，`4 passed (4)`、`99 passed (99)`。
+
+**改动文件**：`server/combatResolve.ts`（含 `applyAllyArea` 导出）、`tests/server.skills.test.ts`

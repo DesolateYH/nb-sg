@@ -379,11 +379,14 @@ function applyGroundAoe(
   }
 }
 
-function applyAllyArea(
+export function applyAllyArea(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_area' }>,
 ): void {
+  const foeId = duelFoe(room, p)?.id
   for (const other of room.players.values()) {
     if (other.dead) continue
+    // 切磋对手是敌人不是己方：给他回血等于白送对手一瓶药（与 applyDispel 同一条判据）
+    if (foeId !== undefined && other.id === foeId) continue
     if (!circlesOverlap(p.x, p.y, spec.radius, other.x, other.y, PLAYER_R)) continue
     const before = other.hp
     other.hp = Math.min(other.maxHp, other.hp + spec.heal)
