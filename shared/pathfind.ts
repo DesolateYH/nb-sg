@@ -68,6 +68,11 @@ class OpenHeap {
     this.vs[b] = tv
   }
 
+  reset(): void {
+    this.fs.length = 0
+    this.vs.length = 0
+  }
+
   push(f: number, cell: number): void {
     this.fs.push(f)
     this.vs.push(cell)
@@ -194,6 +199,8 @@ const gScoreCache = new Map<number, Int32Array>()
 const cameCache = new Map<number, Int32Array>()
 const closedCache = new Map<number, Uint8Array>()
 
+const sharedOpenHeap = new OpenHeap()
+
 export function aStar(
   g: Grid, sx: number, sy: number, tx: number, ty: number,
 ): Cell[] {
@@ -215,7 +222,8 @@ export function aStar(
   const goal = ty * g.w + tx
 
   gScore[start] = 0
-  const open = new OpenHeap()
+  const open = sharedOpenHeap
+  open.reset()
   open.push(heuristic(sx, sy, tx, ty), start)
 
   while (open.size > 0) {
