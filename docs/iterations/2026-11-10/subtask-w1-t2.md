@@ -188,3 +188,53 @@
 
 ---
 
+## 汇总
+
+### 5 轮执行情况
+
+| 轮次 | 结果 | 产品代码 | 本地 commit |
+| --- | --- | --- | --- |
+| 1 | 修复：切磋收场把被打死的人也「还原」回满血 | `server/room.ts` | `a770962` |
+| 2 | 修复：最近的人满包时自动拾取放弃，东西烂在地上 | `server/loop.ts` | `ddcb511` |
+| 3 | 修复：断线玩家的阵法与在途弹丸继续替幽灵打怪 | `server/room.ts` | `f2ed0f6` |
+| 4 | 修复（不变量）：`buildSelf` 容器字段与活跃状态共享引用 | `server/loop.ts` | `d99660c` |
+| 5 | 审计 / 测试强化，未修复产品代码 | 无 | `3292338` |
+
+4 轮含产品代码修复，1 轮为纯审计 / 测试强化。
+
+### 变更文件
+
+产品代码：
+- `server/room.ts`（`endDuel` 血还原、`removePlayer` 阵法/弹丸清理）
+- `server/loop.ts`（`autoPickup` 依次试候选、`buildSelf` 容器拷贝）
+
+测试：
+- `tests/worldRoomIteration.test.ts`（新增，11 条用例）
+
+文档：
+- `docs/iterations/2026-11-10/subtask-w1-t2.md`（本日志）
+
+### 最终验证
+
+- 定向测试：`npx vitest run --maxWorkers=1 tests/worldRoomIteration.test.ts tests/buildSelf.test.ts tests/worldIteration.test.ts tests/server.drops.test.ts tests/duel.test.ts tests/socialDuelEndIteration.test.ts tests/socialIteration.test.ts tests/party.test.ts tests/aoi.test.ts tests/stats.test.ts tests/achievement.test.ts tests/targetSpots.test.ts tests/gather.test.ts tests/elite.test.ts tests/eliteSlam.test.ts tests/server.skills.test.ts tests/server.combat.test.ts tests/sim.mob.test.ts tests/sim.respawn.test.ts tests/serverShutdown.test.ts tests/server.offlineFull.test.ts tests/saveOnDisconnect.test.ts tests/profileRestore.test.ts tests/connection.test.ts tests/server.join.test.ts tests/combatIterationDuel.test.ts tests/combatIterationFields.test.ts`
+  → 退出 0，`27 passed (27)`、`495 passed (495)`。
+- `npm run typecheck` → 退出 0。
+- `git diff --check` → 无输出。
+- 工作区干净，5 笔提交都在本 worktree 本地。
+
+### 遗留风险
+
+- **`shared/sim.ts` 技能弹丸 facing 未更新**：W3-T1 发现技能弹丸的出膛闪光沿
+  `fx.facing` 画，而 `applyCommand` 的 cast 分支不更新 `p.facing`（朝反方向放技能
+  闪光画在背后）。**`shared/sim.ts` 不在本任务所有权内**（属 W1-T3），已回复协调会话
+  转交，未越界修改。
+- **`rollDrops` 的 `rand` 负数不夹下界**：Lane6 已记为 rejected-but-real。
+  `Math.random ∈ [0,1)`，生产不可达，本轮不制造失败。
+- **`separateMobs` 不 settle**：推挤可能把怪瞬移出图外或推进障碍，下一 tick 的
+  `stepMob` settle 会纠正。私有函数，无回归覆盖。
+- **`endDuel` 的状态过滤读 `STATUSES[s.id].harmful`**：当前安全（`applyStatus`
+  只挂已知 id），但若将来有别的路径注入未知 id 会抛错；未加防御。
+- **`buildSelf` 每 tick 每客户端多分配 5 个小容器**：20 人 × 20Hz = 2000 次/秒
+  小数组分配，可忽略。
+- 全量测试、构建与真实浏览器验证由协调会话集中执行；本轮只跑定向用例。
+
