@@ -154,6 +154,20 @@ describe('rankPlayers', () => {
   it('空名单不炸', () => {
     expect(rankPlayers([])).toEqual([])
   })
+
+  it('非数组与非有限进度不炸、不破坏排序', () => {
+    // 旧代码对 null 直接抛 TypeError（展开运算符不能作用于 null）。
+    expect(rankPlayers(null as any)).toEqual([])
+    expect(rankPlayers(undefined as any)).toEqual([])
+    const rows = [
+      { nickname: '甲', level: NaN, kills: 5 },
+      { nickname: '乙', level: 2, kills: NaN },
+    ]
+    const out = rankPlayers(rows as any)
+    expect(out).toHaveLength(2)
+    // 非有限值按 0 处理，乙（2 级）排在甲（0 级）前面。
+    expect(out[0].nickname).toBe('乙')
+  })
 })
 
 describe('战绩存档', () => {
