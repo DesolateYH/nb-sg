@@ -285,6 +285,7 @@ export function moveMulOf(list: StatusInstance[]): number {
 }
 
 export function actionBlockedOf(list: StatusInstance[]): boolean {
+  if (!Array.isArray(list)) return false
   return list.some((s) => !!s && typeof s.id === 'string'
     && Object.prototype.hasOwnProperty.call(STATUSES, s.id)
     && STATUSES[s.id].effect === 'actionBlock')
