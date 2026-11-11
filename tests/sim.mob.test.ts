@@ -235,6 +235,19 @@ describe('stepMob 击退与硬直', () => {
     expect(m.y).toBeCloseTo(y0, 6)
   })
 
+  it('昏迷时即使速度已归零也不摆跑步姿势 —— 站着不动却跑是骗人', () => {
+    const m = mk('zhuyeqing')
+    // 先追一步，anim 是 run
+    run(m, { x: m.x + 100, y: m.y }, 1)
+    expect(m.anim).toBe('run')
+    // 昏迷：速度衰减到 0 之后，anim 要回到 idle
+    applyStatus(m.statuses, 'hunmi', 1)
+    run(m, null, 40)
+    expect(m.vx).toBe(0)
+    expect(m.vy).toBe(0)
+    expect(m.anim).not.toBe('run')
+  })
+
   it('击退硬直走 hitstop，不给怪挂任何状态', () => {
     // hitstop 是物理表现不是异常：0.25 秒、只为不让 AI 抹掉击退速度。
     // 做成状态的话每次剑荡八荒都会在怪头上闪一个「昏」字图标

@@ -100,6 +100,34 @@ describe('组队', () => {
     expect(room.partyOf('p1')).toEqual(['p1'])
   })
 
+  it('死人不能邀请别人组队 —— 和切磋同一条：躺在地上的人不能发起社交', () => {
+    const { room, ps } = setup()
+    ps[0].dead = true
+    handlePartyInvite(room, 'p1', 'p2')
+    expect(room.invites.has('p2')).toBe(false)
+    handlePartyAccept(room, 'p2')
+    expect(room.inParty('p2')).toBe(false)
+  })
+
+  it('不能邀请躺在地上的人', () => {
+    const { room, ps } = setup()
+    ps[1].dead = true
+    handlePartyInvite(room, 'p1', 'p2')
+    expect(room.invites.has('p2')).toBe(false)
+  })
+
+  it('死人不能接受组队邀请', () => {
+    const { room, ps } = setup()
+    handlePartyInvite(room, 'p1', 'p2')
+    ps[1].dead = true
+    handlePartyAccept(room, 'p2')
+    expect(room.inParty('p2')).toBe(false)
+    // 邀请不该被消费掉：复活之后还能接受同一封
+    ps[1].dead = false
+    handlePartyAccept(room, 'p2')
+    expect(room.partyOf('p2')).toEqual(['p1', 'p2'])
+  })
+
   it('邀请一个不存在的人什么都不发生', () => {
     const { room } = setup()
     handlePartyInvite(room, 'p1', '不存在')

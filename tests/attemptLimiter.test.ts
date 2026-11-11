@@ -112,3 +112,52 @@ describe('默认阈值对着「同一出口地址下的合法玩家」', () => {
     }
   })
 })
+
+describe('AttemptLimiter 对时钟回拨的健壮性', () => {
+  /** 假时钟要能往回拨 —— NTP 校时、虚拟机从挂起中恢复都会让 Date.now 跳变 */
+  function reversibleClock() {
+    let t = 1_000_000
+    return {
+      now: () => t,
+      advance: (ms: number) => { t += ms },
+      rewind: (ms: number) => { t -= ms },
+    }
+  }
+
+  it('时钟回拨不会把桶里的令牌变成负数，回拨后仍能按正常速率回充', () => {
+    const c = reversibleClock()
+    const lim = new AttemptLimiter({ burst: 2, perSec: 1, now: c.now })
+    expect([lim.take('a'), lim.take('a')]).toEqual([true, true])
+    expect(lim.take('a')).toBe(false)
+
+    // 回拨 100 秒：旧实现会把 tokens 算成 -100，之后 100 秒内都取不到令牌
+    c.rewind(100_000)
+    expect(lim.take('a')).toBe(false)
+    c.advance(1_000)
+    expect(lim.take('a')).toBe(true)
+  })
+
+  it('回拨期间已经攒下的令牌不会被清零，仍然可以取', () => {
+    const c = reversibleClock()
+    const lim = new AttemptLimiter({ burst: 2, perSec: 1, now: c.now })
+    expect(lim.take('a')).toBe(true) // 还剩 1 个
+    c.rewind(60_000)
+    // 桶里那 1 个令牌是回拨之前挣到的，不该被回拨吃掉
+    expect(lim.take('a')).toBe(true)
+    expect(lim.take('a')).toBe(false)
+  })
+
+  it('prune 也不会因回拨把没回满的桶误删', () => {
+    const c = reversibleClock()
+    const lim = new AttemptLimiter({ burst: 2, perSec: 1, now: c.now })
+    lim.take('a') // 还剩 1，回满要 1 秒
+    c.rewind(10_000)
+    lim.prune()
+    // 没回满的桶留着；删掉它与「没见过它」不等价（那会白送两个令牌）
+    expect(lim.size).toBe(1)
+    // 时钟追过回拨前的参考时刻之后才继续回充
+    c.advance(11_000)
+    lim.prune()
+    expect(lim.size).toBe(0)
+  })
+})

@@ -356,6 +356,15 @@ export type ServerMsg =
 
 const NICKNAME_RE = new RegExp(`^[\\u4e00-\\u9fa5A-Za-z0-9_]{1,${NICKNAME_MAX}}$`)
 const CONTROL_RE = /[\u0000-\u001f\u007f]/g
+/**
+ * 双向文本的方向控制字符（LRM/RLM/ALM、嵌入、覆盖、隔离、BOM）。
+ * 它们不改写内容，只改写**显示顺序**：一条聊天消息用 U+202E 就能让后半段
+ * 倒过来显示，读起来像另一句话。聊天框由 Phaser Text 直接绘制、不经 HTML
+ * 转义，所以这些字符照样生效，必须在协议层就剥掉。
+ *
+ * 不剥 ZWNJ/ZWJ（200C/200D）：波斯语、阿拉伯语和部分印度文字靠它们组词。
+ */
+const BIDI_RE = /[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069\ufeff]/g
 const MAX_INPUTS_PER_MSG = 60
 
 export function validNickname(s: unknown): s is string {
@@ -364,6 +373,7 @@ export function validNickname(s: unknown): s is string {
 
 export function sanitizeChat(s: string): string {
   return s
+    .replace(BIDI_RE, '')
     .replace(CONTROL_RE, ' ')
     .replace(/\s+/g, ' ')
     .trim()

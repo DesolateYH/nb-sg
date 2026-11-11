@@ -98,6 +98,14 @@ export class ConnectionWatch {
   }
 
   add(ws: WatchedSocket, hooks: WatchHooks): void {
+    const existing = this.entries.get(ws)
+    if (existing) {
+      // 同一条连接重复登记只换回调，**不清零生命周期状态**：
+      // 把 joined 抹掉的话，一个正在玩的人会在入场期限到点时被当成
+      // 「连上来什么都没说」的连接关掉
+      existing.hooks = hooks
+      return
+    }
     const t = this.now()
     this.entries.set(ws, {
       ws, hooks, openedAt: t, joined: false,

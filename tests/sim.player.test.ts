@@ -263,6 +263,28 @@ describe('技能：按槽位', () => {
     expect(p.targetId).toBe('new')
   })
 
+  it('放弹丸技能时朝向转向锁定目标 —— 不然出膛闪光与弓弦会画在背后', () => {
+    // W3-T1 发现：客户端/render 的出膛闪光沿 fx.facing 画，而 cast 分支
+    // 只对带落点的招式更新 facing。技能弹丸的实际方向是朝锁定目标的，
+    // 站在原地朝反方向按技能时闪光就画在背后。
+    // 目标放在射程内（不触发追击），attackCd 压住自动普攻（它也会改朝向）。
+    const p = mkPlayer('yinyangshi', {
+      level: 1, targetId: 'm1', facing: Math.PI, attackCd: 1,
+    })
+    const ctx = mkCtx('yinyangshi', { targetPos: { x: CENTER_X + 50, y: CENTER_Y } })
+    run(p, ctx, { type: 'cast', slot: 0 })
+    expect(p.facing).toBeCloseTo(0, 3)
+  })
+
+  it('放锁定技能时朝向转向锁定目标 —— 不然刀光会画在背后', () => {
+    const p = mkPlayer('jianshi', {
+      level: 1, targetId: 'm1', facing: Math.PI, attackCd: 1,
+    })
+    const ctx = mkCtx('jianshi', { targetPos: { x: CENTER_X + 50, y: CENTER_Y } })
+    run(p, ctx, { type: 'cast', slot: 0 })
+    expect(p.facing).toBeCloseTo(0, 3)
+  })
+
   it('不需要锁定的招式带了 targetId 也不会改锁定 —— 闸门只管那两类', () => {
     // 仙术士 slot 0「回春术」是 ally_heal：自己在范围内挑己方，不看 targetId
     const p = mkPlayer('xianshushi', { level: 1, targetId: null })
