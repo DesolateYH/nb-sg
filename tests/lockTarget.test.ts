@@ -64,6 +64,12 @@ describe('nearestLockable', () => {
     expect(nearestLockable([], 0, 0, PLAYER_R, 300)).toBeNull()
   })
 
+  it('坏候选与非有限坐标不抛错、不挑中', () => {
+    expect(nearestLockable([null as any], 0, 0, PLAYER_R, 300)).toBeNull()
+    expect(nearestLockable([cand('a', 50, 0)], NaN, 0, PLAYER_R, 300)).toBeNull()
+    expect(nearestLockable([cand('a', 50, 0)], 0, 0, NaN, 300)).toBeNull()
+  })
+
   it('全在射程外返回 null', () => {
     expect(nearestLockable([cand('a', 1000, 0)], 0, 0, PLAYER_R, 100)).toBeNull()
   })
