@@ -38,3 +38,39 @@
 - 标记：审计/测试强化，未修复产品代码
 - 绿：`npx vitest run tests/constants.test.ts --maxWorkers=1` → 10 passed
 - 遗留风险：AOI_RADIUS=1500 未随地图放大调整（有意保留）
+
+## Round 6
+- 问题：minimap 缺少整图缩放辅助函数，候选建议 minimapScale = min(VIEW_W, VIEW_H) / max(MAP_W, MAP_H)。
+- 文件：client/render/minimap.ts、tests/minimapScale.test.ts
+- 红：`npx vitest run tests/minimapScale.test.ts --maxWorkers=1` → 2 failed (minimapScale is not a function)
+- 绿：同命令 → 2 passed
+- 产品代码：client/render/minimap.ts
+- 遗留风险：helper 仅提供计算，尚未接入绘制路径
+
+## Round 7
+- 问题：审计 9600 地图下 tileGrid 最后一块是否贴到图边；补充断言。
+- 文件：tests/tilesLastTile.test.ts
+- 标记：审计/测试强化，未修复产品代码
+- 绿：`npx vitest run tests/tilesLastTile.test.ts --maxWorkers=1` → 1 passed
+- 遗留风险：无
+
+## Round 8
+- 问题：审计 AOI_RADIUS=1500 对 9600 视口的覆盖，确认至少覆盖半个视口对角。
+- 文件：tests/aoiCoverage.test.ts
+- 标记：审计/测试强化，未修复产品代码
+- 绿：`npx vitest run tests/aoiCoverage.test.ts --maxWorkers=1` → 1 passed
+- 遗留风险：AOI_RADIUS 未随地图放大（有意保留）
+
+## Round 9
+- 问题：审计 pathTo 钳位 width-1 是否留缝；现有测试锁定「钳进图内」契约，保持原设计。
+- 文件：无
+- 标记：审计/测试强化，未修复产品代码
+- 绿：`npx vitest run tests/map.test.ts --maxWorkers=1` → 27 passed
+- 遗留风险：落点无法停在最外 1px，由现有契约保证
+
+## Round 10
+- 问题：审计寻路性能与 walkGrid 缓存；缓存与测试已具备，本轮未做进一步优化。
+- 文件：无
+- 标记：审计/测试强化，未修复产品代码
+- 绿：`npx vitest run tests/map.test.ts --maxWorkers=1` → 27 passed
+- 遗留风险：300 格 A* 未做进一步优化
