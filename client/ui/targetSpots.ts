@@ -95,6 +95,7 @@ export function spotsFoot(
 export function nearestSpot(
   spots: readonly TargetSpot[], x: number, y: number,
 ): TargetSpot | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
   let best: TargetSpot | null = null
   let bestD = Infinity
   for (const s of spots) {
