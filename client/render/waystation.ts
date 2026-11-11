@@ -20,8 +20,15 @@ import { depthOf, screenY, Y_SCALE } from './project'
  * 能不能发车由服务端说了算（见 server/net.ts 的 handleTravel）。
  */
 
-/** 桩 + 幡在屏幕上占的方框。宁可给大，多出来的是透明像素 */
-const BOUNDS = { left: -40, right: 46, top: -104, bottom: 16 }
+/**
+ * 桩 + 幡在屏幕上占的方框。宁可给大，多出来的是透明像素。
+ *
+ * 左边界 -54 是给拴马桩的**绳圈**留的：桩摆在 def.x - 22，绳圈最左到
+ * def.x - 47.5（`side = -1`、绳尾半径 5.5 + 描边 0.6）。原来给 -40 时绳圈
+ * 被裁掉一截，九座驿站全用同一个种子所以九座都被裁，由
+ * tests/scenerySpriteClip.test.ts 兜住。
+ */
+const BOUNDS = { left: -54, right: 46, top: -104, bottom: 16 }
 
 /** 幡杆有多高。要明显高过拴马桩（38），远处才看得见 */
 const POLE_H = 86
@@ -37,6 +44,22 @@ function makeRng(seed: number): () => number {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0
     return s / 4294967296
   }
+}
+
+/**
+ * 每座驿站用自己的种子。
+ *
+ * 原来九座都传同一个 `makeRng(0x51ed270b)`——同一个种子重置九次，
+ * 等于九座长得一模一样，拴马桩那点随机（绳往哪边垂、垂多远、桩多高）全废了。
+ * 种子从 id 现算，所以**每座仍然是确定的**（场景每次打开必须一样），
+ * 只是彼此不同。
+ */
+function seedOf(id: string): number {
+  let h = 0x51ed270b
+  for (let i = 0; i < id.length; i++) {
+    h = (Math.imul(h, 1664525) + id.charCodeAt(i)) >>> 0
+  }
+  return h
 }
 
 /** 一面挑在杆子上的幡。杆在左、幡往右飘，末端做成两个燕尾 */
@@ -94,8 +117,9 @@ export class WaystationLayer {
       const sy = screenY(def.y)
       pad.clear()
       banner(pad, def.x, sy)
-      // 拴马桩挪到幡杆左边一点，两件东西不叠在一根线上
-      hitchingPost(pad, def.x - 22, sy + 4, makeRng(0x51ed270b))
+      // 拴马桩挪到幡杆左边一点，两件东西不叠在一根线上。
+      // 每座用自己的种子：九座都是一个样子的话，那点随机就白做了
+      hitchingPost(pad, def.x - 22, sy + 4, makeRng(seedOf(def.id)))
       const x = def.x + BOUNDS.left
       const y = sy + BOUNDS.top
       scene.add

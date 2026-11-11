@@ -297,9 +297,13 @@ function obstacleBounds(o: Obstacle, h: number): Bounds {
 /**
  * 道具的方框。props.ts 里所有道具都从 (sx, groundSy) 往上长，
  * 最高的是箭楼（柱高 80 + 平台 + 顶棚），所以统一给一个够大的框。
+ *
+ * **尺寸按实测最宽的道具定**：鹿角栅的阴影半径 66、断碑倒板横向到 +65.5、
+ * 营帐拉绳桩到 ±60。原来 ±58 / 底 +30 的框会把这三样的边缘裁掉
+ * （RenderTexture 不画框外的像素），由 tests/sprites.test.ts 的贴图边界断言兜住。
  */
 function propBounds(x: number, y: number): Bounds {
-  return { x: x - 58, y: screenY(y) - 152, w: 116, h: 182 }
+  return { x: x - 68, y: screenY(y) - 130, w: 136, h: 172 }
 }
 
 /** 障碍：按「形状 × 地带」查材质，产出一件待画元素 */
@@ -417,7 +421,10 @@ function propItems(map: MapDef, rng: () => number): SceneryItem[] {
   for (let tries = 0; tries < 900 && placed < 30; tries++) {
     const x = 120 + rng() * (map.width - 240)
     const y = 120 + rng() * (map.height - 240)
-    if (blocked(map, x, y, 26)) continue                              // 会穿进墙里或水里
+    // 会穿进墙里或水里。净空取 70 而不是紧贴障碍：最宽的道具（鹿角栅阴影
+    // 半径 66）比人宽得多，只留 26 的话它的阴影和横杆会压到障碍上，
+    // 而道具不参与碰撞，穿模只是难看。由 tests/sprites.test.ts 兜住。
+    if (blocked(map, x, y, 70)) continue
     if (Math.hypot(x - map.spawnX, y - map.spawnY) < 300) continue     // 村里已经摆满了
     if (MOB_SPAWNS.some((s) => Math.hypot(x - s.x, y - s.y) < 150)) continue
     // 同一条纵深线上挤两件道具会互相穿插，粗略避开
