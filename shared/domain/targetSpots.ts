@@ -104,6 +104,11 @@ const DIRS = ['正东', '东南', '正南', '西南', '正西', '西北', '正�
  * 距离**不带单位**，和驿站页那一列同一个量（见 Menu 的 stationRows）。
  */
 export function bearingFromVillage(x: number, y: number): { dir: string; dist: number } {
+  // 非有限坐标退化成中心村本身：NaN/Infinity 不该毒进方位与距离，
+  // 否则 spotsFoot 会读出 undefined 的方向与 NaN 的里数。
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return { dir: DIRS[0], dist: 0 }
+  }
   const dx = x - CENTER_X
   const dy = y - CENTER_Y
   const dist = Math.round(Math.hypot(dx, dy))

@@ -223,6 +223,11 @@ describe('bearingFromVillage', () => {
     expect(bearingFromVillage(CENTER_X + 300, CENTER_Y + 400).dist).toBe(500)
     expect(bearingFromVillage(CENTER_X, CENTER_Y).dist).toBe(0)
   })
+
+  it('非有限坐标退化成中心村本身，不把 NaN 毒进方位与距离', () => {
+    expect(bearingFromVillage(NaN, CENTER_Y)).toEqual({ dir: '正东', dist: 0 })
+    expect(bearingFromVillage(CENTER_X, Infinity)).toEqual({ dir: '正东', dist: 0 })
+  })
 })
 
 describe('追踪条那一行', () => {
