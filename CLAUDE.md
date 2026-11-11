@@ -47,3 +47,17 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - 全量并行跑时偶发 1–2 个与改动无关的失败（例如 `tests/sfx.test.ts` 在扫描源码
   时撞上并行 IO）。判定前先单文件复跑；单文件全绿且第二次全量全绿就不算回归。
 - 提交信息用中文，格式 `type(scope): 一句话说清为什么`；一个提交只做一件事。
+
+## 2026-11-11 自我迭代沉淀（10 lane × 10 轮，54 提交）
+
+- **worldYOf 会把 Infinity 钳成 0**：`client/render/project.ts` 的 `worldYOf` 对非有限
+  输入返回 0。因此鼠标/输入层的「非有限坐标不入队」守门必须在转换**之前**检查原始
+  屏幕坐标（`p.worldX`/`p.worldY`），否则 Infinity 落点会变成合法的 0 坐标入队。
+  见 `client/input/Mouse.ts`。
+- **bearingFromVillage 非有限坐标返回空方位 `''`**，不是 `DIRS[0]`；测试断言以 `''` 为准。
+- **`sumAttrs` 的类型转换**：`Attrs` 无索引签名，`a as Record<string, unknown>` 不过
+  tsc，需经 `as unknown as Record<string, unknown>` 中转。
+- **合并多 lane 时**：同一防御性改动常在多 lane 重复出现，合并冲突按「保留更严格版本」
+  解决（`Number.isFinite` 优于 `Number.isNaN`；`!s || !Number.isFinite(...)` 优于仅有限性检查）；
+  冲突的测试断言以更严格的新行为为准，并同步更新旧测试。
+- 本轮未触碰 tier 4（部署/infra/schema/依赖），无 package.json/lock 变更。
