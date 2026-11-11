@@ -154,6 +154,12 @@ describe('rankPlayers', () => {
   it('空名单不炸', () => {
     expect(rankPlayers([])).toEqual([])
   })
+
+  it('非有限等级或击杀按 0 处理，不把排序变成 NaN 顺序', () => {
+    const mk = (nickname: string, level: number, kills: number) => ({ nickname, level, kills })
+    const out = rankPlayers([mk('坏', NaN, 99), mk('好', 1, 0)])
+    expect(out.map((p) => p.nickname)).toEqual(['好', '坏'])
+  })
 })
 
 describe('战绩存档', () => {

@@ -81,3 +81,15 @@ describe('clampToRange', () => {
     expect(at(CENTER_X + 900, CENTER_Y - 400)).toEqual(at(CENTER_X + 900, CENTER_Y - 400))
   })
 })
+
+describe('clampToRange 非有限射程', () => {
+  it('NaN / Infinity / 负射程按 0 处理，落点回到施法者', () => {
+    const p = CENTER_X + 500
+    const q = CENTER_Y + 400
+    for (const range of [NaN, Infinity, -1] as any[]) {
+      const r = clampToRange(MAP, CENTER_X, CENTER_Y, 0, range, p, q)
+      expect(r.x).toBeCloseTo(CENTER_X, 6)
+      expect(r.y).toBeCloseTo(CENTER_Y, 6)
+    }
+  })
+})

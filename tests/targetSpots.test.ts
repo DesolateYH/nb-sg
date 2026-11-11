@@ -333,3 +333,21 @@ describe('地图下方那两行说明', () => {
     expect(nearestSpot(spots, 0, Infinity)).toBeNull()
   })
 })
+
+describe('nearestSpot 非有限坐标', () => {
+  it('NaN 坐标不挑出错误的目标点', () => {
+    const spots = bountySpots({ id: 'zhuyeqing', killed: 0 })!.spots
+    expect(nearestSpot(spots, NaN, 0)).toBeNull()
+    expect(nearestSpot(spots, 0, NaN)).toBeNull()
+    expect(nearestSpot(spots, NaN, NaN)).toBeNull()
+  })
+})
+
+describe('bountySpots 非法输入', () => {
+  it('null 之外的坏值不抛，按无目标处理', () => {
+    expect(() => bountySpots(undefined as any)).not.toThrow()
+    expect(bountySpots(undefined as any)).toBeNull()
+    expect(() => bountySpots(42 as any)).not.toThrow()
+    expect(bountySpots(42 as any)).toBeNull()
+  })
+})
