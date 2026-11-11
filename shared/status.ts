@@ -217,6 +217,7 @@ export function applyStatus(
  * 预测 HP 必然发散），只借这个函数递减 remain 给图标计时用。
  */
 export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
+  if (!Array.isArray(list)) return []
   const ticks: StatusTick[] = []
   const step = Number.isFinite(dt) && dt > 0 ? dt : 0
   for (let i = list.length - 1; i >= 0; i--) {
