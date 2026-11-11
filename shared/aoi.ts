@@ -42,5 +42,6 @@ export function withinAoi(
 export function cullAoi<T extends Positioned>(
   items: T[], px: number, py: number, radius = AOI_RADIUS,
 ): T[] {
+  if (!Array.isArray(items)) return []
   return items.filter((i) => withinAoi(px, py, i.x, i.y, radius))
 }
