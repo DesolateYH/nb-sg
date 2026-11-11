@@ -223,6 +223,13 @@ describe('bearingFromVillage', () => {
     expect(bearingFromVillage(CENTER_X + 300, CENTER_Y + 400).dist).toBe(500)
     expect(bearingFromVillage(CENTER_X, CENTER_Y).dist).toBe(0)
   })
+
+  it('非有限坐标不产出 undefined 方位或 NaN 距离', () => {
+    const r = bearingFromVillage(NaN, CENTER_Y)
+    expect(typeof r.dir).toBe('string')
+    expect(Number.isFinite(r.dist)).toBe(true)
+    expect(bearingFromVillage(CENTER_X, Infinity)).toEqual({ dir: '正东', dist: 0 })
+  })
 })
 
 describe('追踪条那一行', () => {
