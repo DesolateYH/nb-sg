@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   TICK_RATE, TICK_DT, SIM_DT, PLAYER_W, PLAYER_H,
   CELL, MAP_W, MAP_H, GRID_W, GRID_H, CENTER_X, CENTER_Y,
-  RING_INNER, RING_MID, PLAYER_R, MOB_R,
+  RING_INNER, RING_MID, RING_OUTER, PLAYER_R, MOB_R,
   PATROL_RADIUS, PATROL_OMEGA, MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC,
   expToNext,
 } from '../shared/constants'
@@ -31,7 +31,7 @@ describe('俯视角网格常量', () => {
     expect(MAP_W % CELL).toBe(0)
     expect(GRID_W).toBe(MAP_W / CELL)
     expect(GRID_H).toBe(MAP_H / CELL)
-    expect(GRID_W * GRID_H).toBe(22500)
+    expect(GRID_W * GRID_H).toBe(90000)
   })
 
   it('中心村在地图正中', () => {
@@ -42,6 +42,8 @@ describe('俯视角网格常量', () => {
   it('三环半径递增，且外环覆盖到地图角落', () => {
     expect(RING_INNER).toBeLessThan(RING_MID)
     expect(Math.hypot(MAP_W / 2, MAP_H / 2)).toBeGreaterThan(RING_MID)
+    // 外环振幅上限 16% 仍须压在半图宽之内，否则最外一带会被图边挤没
+    expect(RING_OUTER * 1.16).toBeLessThan(MAP_W / 2)
   })
 
   it('碰撞半径是原包围盒的一半，膨胀量正好半格', () => {
