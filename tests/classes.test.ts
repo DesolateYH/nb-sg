@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CLASSES, CLASS_IDS, attackRangeOf, castTimeOf, damageOf, isClassId, maxHpFor } from '../shared/classes'
+import { CLASSES, CLASS_IDS, attackCdFor, attackRangeOf, castTimeOf, damageOf, isClassId, maxHpFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
 import type { ClassId, ItemId } from '../shared/types'
 
@@ -144,5 +144,12 @@ describe('maxHpFor 输入清洗', () => {
 
   it('非有限等级退化到 1 级派生，不产生 NaN', () => {
     expect(Number.isFinite(maxHpFor('jianshi', NaN))).toBe(true)
+  })
+})
+
+describe('attackCdFor 输入清洗', () => {
+  it('未知职业返回 Infinity，不抛错且不会无限普攻', () => {
+    expect(attackCdFor('nope' as any, 5)).toBe(Infinity)
+    expect(attackCdFor(null as any, 5)).toBe(Infinity)
   })
 })
