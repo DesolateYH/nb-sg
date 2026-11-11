@@ -74,3 +74,38 @@
 - 标记：审计/测试强化，未修复产品代码
 - 绿：`npx vitest run tests/map.test.ts --maxWorkers=1` → 27 passed
 - 遗留风险：300 格 A* 未做进一步优化
+
+## Round 11
+- 问题：worldMapView 标题硬编码审计；grep 无 4800/9600/VIEW 字面量，标题已用 worldMapTitle(MAP_W/MAP_H)。
+- 文件：client/render/worldMapView.ts、tests/worldMapViewRefs.test.ts
+- 标记：审计/测试强化，未修复产品代码
+- 绿：`npx vitest run tests/worldMapViewRefs.test.ts --maxWorkers=1` → 2 passed
+- 遗留风险：minimap 标记缩放仍按 1:1，大地图上可能偏大
+
+## Round 12
+- 问题：审计 ringBoundary(RING_OUTER) 与 9600 地图边界；三条环带不相交且留 100px 余量。
+- 文件：tests/ringBoundary9600.test.ts
+- 标记：审计/测试强化，未修复产品代码
+- 绿：`npx vitest run tests/ringBoundary9600.test.ts --maxWorkers=1` → 3 passed
+- 遗留风险：无
+
+## Round 13
+- 问题：审计 MOB_SPAWNS 数量与分布；39 个刷怪点，巡逻圆在图内。
+- 文件：tests/mobSpawnDensity.test.ts
+- 标记：审计/测试强化，未修复产品代码
+- 绿：`npx vitest run tests/mobSpawnDensity.test.ts --maxWorkers=1` → 2 passed
+- 遗留风险：无
+
+## Round 14
+- 问题：审计 GATHER_NODES=44，四带各 11；ringAt 与所属带一致。
+- 文件：tests/gatherDistribution.test.ts
+- 标记：审计/测试强化，未修复产品代码
+- 绿：`npx vitest run tests/gatherDistribution.test.ts --maxWorkers=1` → 2 passed
+- 遗留风险：无
+
+## Round 15
+- 问题：审计 9 座驿站，费用 0/30/60，全部在图内。
+- 文件：tests/waystationBounds.test.ts
+- 标记：审计/测试强化，未修复产品代码
+- 绿：`npx vitest run tests/waystationBounds.test.ts --maxWorkers=1` → 3 passed
+- 遗留风险：无
