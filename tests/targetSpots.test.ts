@@ -319,4 +319,16 @@ describe('地图下方那两行说明', () => {
     expect(s.where).toBe('')
     expect(nearestSpot([], 0, 0)).toBeNull()
   })
+
+  it('非有限坐标的候选与观察者一律跳过，不挑出 NaN 目标', () => {
+    // NaN 坐标的候选旧代码里 `d >= bestD` 为 false，会把它选成最近的那个。
+    const spots = [
+      { x: NaN, y: 0, radius: 5 },
+      { x: 10, y: 0, radius: 5 },
+    ]
+    expect(nearestSpot(spots as any, 0, 0)?.x).toBe(10)
+    // 观察者非有限时，所有距离都是 NaN，旧代码会挑中第一个候选；应返回 null。
+    expect(nearestSpot([{ x: 10, y: 0, radius: 5 }], NaN, 0)).toBeNull()
+    expect(nearestSpot([{ x: 10, y: 0, radius: 5 }], 0, Infinity)).toBeNull()
+  })
 })

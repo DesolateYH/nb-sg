@@ -95,11 +95,15 @@ export function spotsFoot(
 export function nearestSpot(
   spots: readonly TargetSpot[], x: number, y: number,
 ): TargetSpot | null {
+  // 非有限坐标 / 观察者时，所有距离都是 NaN；旧写法 `d >= bestD` 为 false，
+  // 会把第一个候选当成「最近」挑出来。非法输入下没有最近可言，统一返回 null。
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
   let best: TargetSpot | null = null
   let bestD = Infinity
   for (const s of spots) {
+    if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.y)) continue
     const d = Math.hypot(s.x - x, s.y - y)
-    if (d >= bestD) continue
+    if (!Number.isFinite(d) || d >= bestD) continue
     bestD = d
     best = s
   }
