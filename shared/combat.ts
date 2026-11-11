@@ -92,16 +92,19 @@ export function nearestLockable(
   ax: number, ay: number, ar: number,
   range: number,
 ): string | null {
+  // 观察者 / 射程非法时没有「最近」可言：NaN 会让 inRange 全部为 false 之外，
+  // Infinity 会让所有候选都算在射程内，两种都不该悄悄挑出一个目标。
   if (!Array.isArray(cands)) return null
   if (!Number.isFinite(ax) || !Number.isFinite(ay)
-    || !Number.isFinite(ar) || !Number.isFinite(range)) return null
+    || !Number.isFinite(ar) || ar < 0
+    || !Number.isFinite(range) || range < 0) return null
   let best: string | null = null
   let bestD = Infinity
   for (const c of cands) {
     if (!c || typeof c !== 'object') continue
     if (c.dead) continue
     if (!Number.isFinite(c.x) || !Number.isFinite(c.y)
-      || !Number.isFinite(c.r)) continue
+      || !Number.isFinite(c.r) || c.r < 0) continue
     if (typeof c.id !== 'string') continue
     if (!inRange(ax, ay, ar, c.x, c.y, c.r, range)) continue
     const d = Math.hypot(c.x - ax, c.y - ay)
