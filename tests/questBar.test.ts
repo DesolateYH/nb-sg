@@ -272,3 +272,13 @@ describe('questFits', () => {
     for (const w of [22, 288]) expect(questFits(w), `${w}px`).toBe(true)
   })
 })
+
+describe('questInnerPad 非有限输入', () => {
+  it('NaN 宽度按 0 处理，不把内边距变成 NaN', () => {
+    expect(questInnerPad(NaN)).toBe(0)
+    expect(Number.isFinite(questInnerPad(NaN))).toBe(true)
+  })
+  it('Infinity 宽度也不抛 NaN', () => {
+    expect(Number.isFinite(questInnerPad(Infinity))).toBe(true)
+  })
+})

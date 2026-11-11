@@ -55,6 +55,7 @@ export function questFits(w: number): boolean {
  * 正常宽度（>= 22px）恒为 10px，桌面与手机的排版一个像素都不变。
  */
 export function questInnerPad(w: number): number {
+  if (Number.isNaN(w)) return 0
   return Math.max(0, Math.min(QUEST_PAD_X, Math.floor((w - 2) / 2)))
 }
 
