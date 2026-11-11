@@ -45,6 +45,7 @@ export interface Wind {
  * 一眼看得出是程序生成的。
  */
 export function windAt(t: number): Wind {
+  if (!Number.isFinite(t)) return windAt(0)
   const gust = 1 + 0.3 * Math.sin((t / GUST_A) * Math.PI * 2)
     + 0.15 * Math.sin((t / GUST_B) * Math.PI * 2 + 1.7)
   return { x: WIND_BASE_X * WIND_SPEED, y: WIND_BASE_Y * WIND_SPEED, gust }

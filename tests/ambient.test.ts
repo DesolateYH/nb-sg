@@ -45,6 +45,12 @@ describe('windAt', () => {
     }
     expect(maxJump).toBeLessThan(0.01)
   })
+
+  it('非有限时刻退化成 0 —— NaN 不该漏成 NaN 的风', () => {
+    expect(windAt(NaN)).toEqual(windAt(0))
+    expect(windAt(Infinity)).toEqual(windAt(0))
+    expect(windAt(-Infinity)).toEqual(windAt(0))
+  })
 })
 
 describe('wrapAround', () => {
