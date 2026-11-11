@@ -62,7 +62,7 @@ export const AOI_RADIUS = 1500
 // 俯视角网格
 export const CELL = 32                 // 寻路格边长，正好一个玩家直径
 /**
- * 图边长。**2400 → 4800**（面积四倍）。
+ * 图边长。**4800 → 9600**（面积四倍）。
  *
  * 为什么能放大：三样原本会被图大小顶住的东西都先垫平了 ——
  *   1. 快照按 AOI_RADIUS 裁（shared/aoi.ts），上行不随图变大而涨
@@ -73,8 +73,8 @@ export const CELL = 32                 // 寻路格边长，正好一个玩家�
  * 代价是横穿全图要 22 秒（剑侍 220 px/s）。这是知情的：三环递增本来就要求
  * 「往外走」是一段路程，而回城符与驿站是给这段路程配的解法。
  */
-export const MAP_W = 4800
-export const MAP_H = 4800
+export const MAP_W = 9600
+export const MAP_H = 9600
 export const GRID_W = MAP_W / CELL     // 150
 export const GRID_H = MAP_H / CELL     // 150
 export const CENTER_X = MAP_W / 2      // 中心村
@@ -84,18 +84,18 @@ export const CENTER_Y = MAP_H / 2
  * 实际边界是不规则的，见 map.ts 的 ringRadiusAt —— 这里的数只是振幅的基准。
  *
  * **从三带扩到四带**时这三个数是一起挑的，约束只有一条：
- * 最外那条边界的**最大**半径要压在半图宽 2400 之内，否则最外那一带会在
+ * 最外那条边界的**最大**半径要压在半图宽 4800 之内，否则最外那一带会在
  * 正东正西这种轴向上被图边挤没，一块石头都摆不下。
  *
- *   RING_OUTER 1950 × 振幅上限 1.16 = 2262 < 2400  ✓
+ *   RING_OUTER 3900 × 振幅上限 1.16 = 4524 < 4800  ✓
  *
  * 为了给第四带腾地方，ringRadiusAt 的振幅从 ±26% 收到 ±16%（见 map.ts）。
  * 代价是地带边界比原来规整一点；收益是最外那一带在轴向上仍有 138 px、
  * 在对角线上有 1100 px —— 是一整圈走得进去的地方，而不是一条缝。
  */
-export const RING_INNER = 750
-export const RING_MID = 1350
-export const RING_OUTER = 1950
+export const RING_INNER = 1500
+export const RING_MID = 2700
+export const RING_OUTER = 3900
 
 // 圆形实体
 // x/y 是圆心（横版时代是 AABB 左上角）。PLAYER_W/H 与 MOB_W/H 降级为渲染尺寸。
