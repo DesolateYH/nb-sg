@@ -29,12 +29,17 @@ import { screenY, Y_SCALE } from './project'
 export function dashSegments(
   count: number, gap: number, phase = 0,
 ): [number, number][] {
-  const n = Math.max(1, Math.round(count))
-  const g = Math.min(0.95, Math.max(0, gap))
+  // 非有限段数如 Infinity 会让 Array.from 抛 RangeError（整帧崩），NaN 则
+  // Math.max 透传成 0 段。两者都按 1 段处理。
+  const n = Number.isFinite(count) ? Math.max(1, Math.round(count)) : 1
+  // NaN gap/phase 会把角度变成 NaN 再喂进 Graphics —— 不抛错，只静默画垃圾。
+  // gap 取 0（实线一圈）、phase 取 0（位置固定），都是「继续画但不动」的退化。
+  const g = Number.isFinite(gap) ? Math.min(0.95, Math.max(0, gap)) : 0
+  const ph = Number.isFinite(phase) ? phase : 0
   const step = (Math.PI * 2) / n
   const on = step * (1 - g)
   return Array.from({ length: n }, (_, i) => {
-    const a = phase + i * step
+    const a = ph + i * step
     return [a, a + on] as [number, number]
   })
 }
@@ -104,6 +109,9 @@ export function drawSelectRing(
  */
 export function markerProgress(elapsedMs: number, lifeMs: number): number {
   if (!(lifeMs > 0)) return 1
+  // 非有限 elapsed（时钟坏读数）算到期 —— NaN 会让进度是 NaN，标记不收拢
+  // 也不消失，永远钉在屏幕上。
+  if (!Number.isFinite(elapsedMs)) return 1
   return Math.min(1, Math.max(0, elapsedMs / lifeMs))
 }
 

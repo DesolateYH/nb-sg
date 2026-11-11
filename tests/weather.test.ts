@@ -108,6 +108,12 @@ describe('weatherName', () => {
     expect(names.every((n) => n.length > 0)).toBe(true)
     expect(new Set(names).size).toBe(WEATHER_IDS.length)
   })
+
+  it('未知 id 退化成晴名，不返回 undefined', () => {
+    expect(weatherName('storm' as never)).toBe('晴')
+    expect(weatherName(null as never)).toBe('晴')
+    expect(weatherName(undefined as never)).toBe('晴')
+  })
 })
 
 describe('trackFadeMul —— 脚印的褪色倍率', () => {
@@ -126,5 +132,11 @@ describe('trackFadeMul —— 脚印的褪色倍率', () => {
   it('同样的强度下雨比扬尘冲得更快', () => {
     expect(trackFadeMul({ id: 'rain', strength: 0.6 }))
       .toBeGreaterThan(trackFadeMul({ id: 'dust', strength: 0.6 }))
+  })
+
+  it('非有限强度不当 NaN 漏进褪色 —— 坏强度按 1 处理', () => {
+    expect(trackFadeMul({ id: 'rain', strength: NaN })).toBe(1)
+    expect(trackFadeMul({ id: 'dust', strength: Infinity })).toBe(1)
+    expect(trackFadeMul({ id: 'rain', strength: -Infinity })).toBe(1)
   })
 })

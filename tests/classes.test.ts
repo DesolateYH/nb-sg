@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CLASSES, CLASS_IDS, attackRangeOf, castTimeOf, isClassId } from '../shared/classes'
+import { CLASSES, CLASS_IDS, attackCdFor, attackRangeOf, castTimeOf, damageOf, isClassId, maxHpFor, powerFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
 import type { ClassId, ItemId } from '../shared/types'
 
@@ -120,5 +120,43 @@ describe('派生查询', () => {
     expect(castTimeOf('jianshi', 0)).toBe(0)
     expect(castTimeOf('jianshi', 99)).toBe(0)
     expect(castTimeOf('huanling', 3)).toBe(0)   // 唤灵只有 3 招
+  })
+
+  it('damageOf 对非法数值不产出负伤害或 NaN —— 这会污染调用方血量', () => {
+    // 正常路径不受影响
+    expect(damageOf(20, 1.5)).toBe(30)
+    // 负基数/负倍率不能变成治疗
+    expect(damageOf(-5, 1.5)).toBe(0)
+    expect(damageOf(10, -2)).toBe(0)
+    // 非有限值不能让血量变成 NaN 或 Infinity
+    expect(damageOf(NaN, 1.5)).toBe(0)
+    expect(damageOf(10, NaN)).toBe(0)
+    expect(damageOf(Infinity, 1.5)).toBe(0)
+    expect(damageOf(10, Infinity)).toBe(0)
+  })
+})
+
+describe('maxHpFor 输入清洗', () => {
+  it('未知职业返回 0，不抛错', () => {
+    expect(maxHpFor('nope' as any, 5)).toBe(0)
+    expect(maxHpFor(null as any, 5)).toBe(0)
+  })
+
+  it('非有限等级退化到 1 级派生，不产生 NaN', () => {
+    expect(Number.isFinite(maxHpFor('jianshi', NaN))).toBe(true)
+  })
+})
+
+describe('attackCdFor 输入清洗', () => {
+  it('未知职业返回 Infinity，不抛错且不会无限普攻', () => {
+    expect(attackCdFor('nope' as any, 5)).toBe(Infinity)
+    expect(attackCdFor(null as any, 5)).toBe(Infinity)
+  })
+})
+
+describe('powerFor 输入清洗', () => {
+  it('未知职业返回 0，不抛错', () => {
+    expect(powerFor('nope' as any, 5, 'phys')).toBe(0)
+    expect(powerFor(null as any, 5, 'magic')).toBe(0)
   })
 })

@@ -439,11 +439,19 @@ export interface MoveDef {
  * —— 和 attrsOf、A* 路径同一套论证。
  */
 export function skillsOf(cls: ClassId, level: number): MoveDef[] {
-  return CLASSES[cls].moves.filter((m) => m.level <= level)
+  if (!isClassId(cls)) return []
+  // 非有限等级按 1 级处理：NaN 会让 filter 全部落空、Infinity 会把所有招式一次解锁。
+  // 和 attrsOf 的退化规则保持一致，存档被改坏时也不该崩或越权。
+  const lv = Number.isFinite(level) ? Math.max(1, level) : 1
+  return CLASSES[cls].moves.filter((m) => m.level <= lv)
 }
 
-/** 按槽位取招式。越界返回 null —— slot 来自客户端命令，调用方必须处理 null */
+/**
+ * 按槽位取招式。越界返回 null —— slot 来自客户端命令，调用方必须处理 null；
+ * 未知职业同样返回 null，不抛错。
+ */
 export function moveOf(cls: ClassId, slot: number): MoveDef | null {
+  if (!isClassId(cls)) return null
   if (!Number.isInteger(slot) || slot < 0) return null
   return CLASSES[cls].moves[slot] ?? null
 }
@@ -457,8 +465,14 @@ export function isClassId(v: unknown): v is ClassId {
 }
 
 
-/** 一次出招的最终伤害。第一个参数是 powerOf 算出的伤害基数（武力或智力） */
+/**
+ * 一次出招的最终伤害。第一个参数是 powerOf 算出的伤害基数（武力或智力）。
+ *
+ * 非有限或负数直接返回 0：负伤害会变成治疗、NaN/Infinity 会写进血量，
+ * 之后 hp 与任何比较都恒假。正常招式 atk ≥ 0 且 dmgMul > 0，不受影响。
+ */
 export function damageOf(atk: number, dmgMul: number): number {
+  if (!Number.isFinite(atk) || !Number.isFinite(dmgMul) || atk < 0 || dmgMul < 0) return 0
   return Math.round(atk * dmgMul)
 }
 
@@ -480,16 +494,19 @@ function attrsWith(cls: ClassId, level: number, bonus?: Attrs): Attrs {
 
 /** 该职业该等级（含装备）的生命上限 */
 export function maxHpFor(cls: ClassId, level: number, bonus?: Attrs): number {
+  if (!isClassId(cls)) return 0
   return maxHpOf(attrsWith(cls, level, bonus))
 }
 
 /** 该职业该等级（含装备）的攻速间隔（秒）。stepPlayer 的 ctx.attackCd 用它 */
 export function attackCdFor(cls: ClassId, level: number, bonus?: Attrs): number {
+  if (!isClassId(cls)) return Infinity
   return attackCdOf(attrsWith(cls, level, bonus))
 }
 
 /** 该职业该等级（含装备）的物理或法术伤害基数 */
 export function powerFor(cls: ClassId, level: number, t: DmgType, bonus?: Attrs): number {
+  if (!isClassId(cls)) return 0
   return powerOf(attrsWith(cls, level, bonus), t)
 }
 
@@ -505,6 +522,7 @@ export function castTimeOf(cls: ClassId, slot: number): number {
  * 而这个函数已经够用。
  */
 export function attackRangeOf(cls: ClassId): number {
+  if (!isClassId(cls)) return 0
   const a = CLASSES[cls].attack.spec
   if (a.kind === 'targeted') return a.range
   if (a.kind === 'projectile') return a.maxRange

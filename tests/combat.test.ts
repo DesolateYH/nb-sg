@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { circlesOverlap, inLine, inRange } from '../shared/combat'
+import { circlesOverlap, inLine, inRange, lockRangeOf, nearestLockable } from '../shared/combat'
 import {
   CLASSES, CLASS_IDS, attackCdFor, attackRangeOf, maxHpFor, powerFor, type AttackSpec,
 } from '../shared/classes'
 import { MOB_R, PLAYER_R } from '../shared/constants'
+import { BAJUN_EAST } from '../shared/map'
 import type { ClassId } from '../shared/types'
 
 /**
@@ -62,6 +63,26 @@ describe('inRange', () => {
         .toBe(circlesOverlap(0, 0, PLAYER_R + 60, d, 0, MOB_R))
     }
   })
+
+  it.each([
+    { name: '怪', r: MOB_R },
+    { name: '切磋玩家', r: PLAYER_R },
+  ])('实际近战招式对$name的锁定与命中使用相同的世界坐标边界', ({ r }) => {
+    const spec = CLASSES.jianshi.attack.spec
+    if (spec.kind !== 'targeted') throw new Error('剑侍普攻应为 targeted')
+    const lockRange = lockRangeOf(spec)!
+    const { spawnX: ax, spawnY: ay } = BAJUN_EAST
+    const edge = spec.range + PLAYER_R + r
+
+    for (const offset of [-0.25, 0, 0.25]) {
+      // 放在出生点左侧，覆盖非原点、负方向的内侧/外切/外侧。
+      const target = { id: 'target', x: ax - edge - offset, y: ay, dead: false, r }
+      expect(inRange(ax, ay, PLAYER_R, target.x, target.y, r, spec.range))
+        .toBe(offset < 0)
+      expect(nearestLockable([target], ax, ay, PLAYER_R, lockRange))
+        .toBe(offset < 0 ? target.id : null)
+    }
+  })
 })
 
 describe('attackRangeOf', () => {
@@ -82,6 +103,22 @@ describe('attackRangeOf', () => {
     const j = CLASSES.jianshi.attack.spec
     if (j.kind !== 'targeted') throw new Error('剑侍普攻应为 targeted')
     expect(attackRangeOf('jianshi')).toBe(j.range)
+  })
+})
+
+describe('lockRangeOf 对畸谱不抛出，也不返回不可用的射程', () => {
+  it('空谱、非有限或非正射程返回 null —— 自动锁定与闸门据此跳过', () => {
+    expect(lockRangeOf(null as unknown as AttackSpec)).toBeNull()
+    expect(lockRangeOf(undefined as unknown as AttackSpec)).toBeNull()
+    expect(lockRangeOf({ kind: 'targeted', range: NaN, dmgMul: 1, dmgType: 'phys' })).toBeNull()
+    expect(lockRangeOf({ kind: 'targeted', range: -5, dmgMul: 1, dmgType: 'phys' })).toBeNull()
+    expect(lockRangeOf({ kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9, dmgMul: 1, dmgType: 'phys', maxRange: Infinity })).toBeNull()
+    expect(lockRangeOf({ kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9, dmgMul: 1, dmgType: 'phys', maxRange: NaN })).toBeNull()
+  })
+  it('正常谱仍返回原射程', () => {
+    expect(lockRangeOf({ kind: 'targeted', range: 60, dmgMul: 1, dmgType: 'phys' })).toBe(60)
+    expect(lockRangeOf({ kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9, dmgMul: 1, dmgType: 'phys', maxRange: 264 })).toBe(264)
+    expect(lockRangeOf({ kind: 'self_aoe', radius: 60, dmgMul: 1, dmgType: 'phys', knockback: 0 })).toBeNull()
   })
 })
 
@@ -189,5 +226,33 @@ describe('inLine（前方线形判定，唤灵 灵脉结络）', () => {
   it('一条线能同时罩住多个目标 —— 官方原文「前方对多个目标造成伤害」', () => {
     const hits = [40, 90, 150, 200].filter((d) => inLine(0, 0, 0, RANGE, WIDTH, d, 0, MOB_R))
     expect(hits).toHaveLength(4)
+  })
+
+  it.each([
+    { name: '向右', facing: 0, fx: 1, fy: 0, sx: 0, sy: 1 },
+    { name: '向下', facing: Math.PI / 2, fx: 0, fy: 1, sx: -1, sy: 0 },
+    { name: '向左', facing: Math.PI, fx: -1, fy: 0, sx: 0, sy: -1 },
+    { name: '向上', facing: -Math.PI / 2, fx: 0, fy: -1, sx: 1, sy: 0 },
+  ])('出生点$name施法时，前后、双侧与端点按同一范围判定', ({ facing, fx, fy, sx, sy }) => {
+    const spec = CLASSES.huanling.moves[0].spec
+    if (spec.kind !== 'line_aoe') throw new Error('灵脉结络应为 line_aoe')
+    const { spawnX: ax, spawnY: ay } = BAJUN_EAST
+    // 用四向整数轴放置目标，不用被测函数的三角投影计算期望值。
+    const hit = (along: number, across: number): boolean => inLine(
+      ax, ay, facing, spec.range, spec.width,
+      ax + fx * along + sx * across, ay + fy * along + sy * across, MOB_R,
+    )
+    const middle = spec.range / 2
+    const side = spec.width / 2 + MOB_R
+
+    expect(hit(middle, 0)).toBe(true)
+    expect(hit(-MOB_R + 1, 0)).toBe(true)
+    expect(hit(-MOB_R - 1, 0)).toBe(false)
+    expect(hit(spec.range + MOB_R - 1, 0)).toBe(true)
+    expect(hit(spec.range + MOB_R + 1, 0)).toBe(false)
+    expect(hit(middle, side - 1)).toBe(true)
+    expect(hit(middle, -side + 1)).toBe(true)
+    expect(hit(middle, side + 1)).toBe(false)
+    expect(hit(middle, -side - 1)).toBe(false)
   })
 })

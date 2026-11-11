@@ -28,6 +28,7 @@ import type {
 } from '../shared/types'
 import type { Room } from './room'
 import { clampToRange as aimAt } from '../shared/aim'
+import { projectileCanHit } from '../shared/proj'
 
 /**
  * 把一招的 applies 落到目标身上。**招式与状态系统的唯一衔接点**——
@@ -61,6 +62,9 @@ function duelFoe(room: Room, p: PlayerState): PlayerState | null {
  * 不走 hurtPlayer：那条路会把人打到 0 血、触发死亡与复活。
  */
 function hurtDuel(room: Room, target: PlayerState, amount: number): void {
+  // 与打怪一致，命中时双方都入战，避免单方面输出仍在脱战回血。
+  const attacker = duelFoe(room, target)
+  if (attacker) attacker.combat = OUT_OF_COMBAT_S
   target.combat = OUT_OF_COMBAT_S
   const real = duelDamage(target.hp, amount)
   if (real > 0) {
@@ -375,11 +379,14 @@ function applyGroundAoe(
   }
 }
 
-function applyAllyArea(
+export function applyAllyArea(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_area' }>,
 ): void {
+  const foeId = duelFoe(room, p)?.id
   for (const other of room.players.values()) {
     if (other.dead) continue
+    // 切磋对手是敌人不是己方：给他回血等于白送对手一瓶药（与 applyDispel 同一条判据）
+    if (foeId !== undefined && other.id === foeId) continue
     if (!circlesOverlap(p.x, p.y, spec.radius, other.x, other.y, PLAYER_R)) continue
     const before = other.hp
     other.hp = Math.min(other.maxHp, other.hp + spec.heal)
@@ -454,7 +461,10 @@ function applyAllyBuff(
 export function applyPlayerStatusTick(room: Room, p: PlayerState, t: StatusTick): void {
   if (p.dead) return
   if (t.effect === 'dot') {
-    hurtPlayer(room, p, t.amount)
+    // 切磋里直接伤害打不死人（DUEL_MIN_HP 夹血），DoT 走同一条夹血路。
+    // 走 hurtPlayer 的话一跳中毒就能把人打到 0 血死亡，绕过认输还血。
+    if (room.duelOf(p.id)) hurtDuel(room, p, t.amount)
+    else hurtPlayer(room, p, t.amount)
     return
   }
   const before = p.hp
@@ -474,8 +484,17 @@ export function applyPlayerStatusTick(room: Room, p: PlayerState, t: StatusTick)
  */
 export function applyMobStatusTick(room: Room, m: MobState, t: StatusTick): void {
   if (m.dead) return
-  // 本轮没有给怪上再生的招式，但按 effect 分派而不是假定只有 dot
-  if (t.effect === 'dot') hurtMob(room, m, t.amount, m.lastHitBy ?? '')
+  // 本轮没有给怪上再生的招式，但按 effect 分派而不是假定只有 dot：
+  // 状态系统是通用的，再生跳在怪身上也要回血（原来只写 dot，再生被静默丢掉）
+  if (t.effect === 'dot') {
+    hurtMob(room, m, t.amount, m.lastHitBy ?? '')
+    return
+  }
+  const before = m.hp
+  m.hp = Math.min(m.maxHp, m.hp + t.amount)
+  if (m.hp > before) {
+    room.events.push({ type: 'heal', targetId: m.id, amount: m.hp - before, x: m.x, y: m.y })
+  }
 }
 
 /**
@@ -578,8 +597,11 @@ export function applyAllyHeal(
 export function applyDispel(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'dispel' }>,
 ): void {
+  const foeId = duelFoe(room, p)?.id
   for (const other of room.players.values()) {
     if (other.dead) continue
+    // 切磋对手是敌人不是己方：驱散替他清毒等于白送队友
+    if (foeId !== undefined && other.id === foeId) continue
     if (Math.hypot(other.x - p.x, other.y - p.y) > spec.radius) continue
     other.statuses = other.statuses.filter((s) => !STATUSES[s.id].harmful)
   }
@@ -678,7 +700,8 @@ export function stepProjectiles(room: Room): void {
       if (!alive) break
       // 弹丸也能打到切磋对手。**先判它**：不判的话游侠与仙术士的普攻
       // （都是弹丸）在切磋里完全无效，那两个职业就没法切磋
-      if (foe && circlesOverlap(pr.x, pr.y, pr.radius, foe.x, foe.y, PLAYER_R)) {
+      if (foe && projectileCanHit(pr, foe.id)
+        && circlesOverlap(pr.x, pr.y, pr.radius, foe.x, foe.y, PLAYER_R)) {
         applyAll(foe, pr.applies)
         hurtDuel(room, foe, pr.damage)
         alive = false
@@ -686,6 +709,7 @@ export function stepProjectiles(room: Room): void {
       }
       for (const m of room.mobs.values()) {
         if (m.dead) continue
+        if (!projectileCanHit(pr, m.id)) continue
         if (!circlesOverlap(pr.x, pr.y, pr.radius, m.x, m.y, MOB_R)) continue
         applyAll(m, pr.applies)
         hurtMob(room, m, pr.damage, pr.ownerId)

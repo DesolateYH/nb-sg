@@ -190,6 +190,8 @@ describe('打造', () => {
 
   it('背包满时不扣材料也不扣钱 —— 造物不可堆叠，塞不进去就整笔不做', () => {
     const { room, p, r } = ready()
+    // 每样材料都留一份，扣完仍占格，才是真正放不下成品的场景。
+    for (const c of r.costs) addItem(p, c.itemId, 1)
     // 把背包塞满**不可堆叠**的东西。可堆叠的塞不满格子（它们只占一格），
     // 用 jinchuangyao 那种会死循环
     while (p.inventory.length < INVENTORY_SLOTS) addItem(p, 'yupei', 1)

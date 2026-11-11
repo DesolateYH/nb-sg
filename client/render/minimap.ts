@@ -23,6 +23,9 @@ import type { Rect } from '../ui/hudLayout'
 
 /** 世界坐标 → 小地图局部坐标（0..size）。正投影，两轴同一个比例 */
 export function worldToMini(wx: number, wy: number, size: number): { x: number; y: number } {
+  if (!Number.isFinite(wx) || !Number.isFinite(wy) || !Number.isFinite(size)) {
+    return { x: 0, y: 0 }
+  }
   return { x: (wx / MAP_W) * size, y: (wy / MAP_H) * size }
 }
 
@@ -177,4 +180,16 @@ export function drawMinimapBlips(
     g.lineBetween(p.x, p.y, p.x + Math.cos(me.facing) * 8, p.y + Math.sin(me.facing) * 8)
   }
   blip(g, p.x, p.y, 3, SELF)
+}
+
+
+/** 小地图缩放：把整张图放进视口，避免只显示左上角一块 */
+export function minimapScale(viewW: number, viewH: number, mapW: number, mapH: number): number {
+  const vw = Number.isFinite(viewW) && viewW > 0 ? viewW : 0
+  const vh = Number.isFinite(viewH) && viewH > 0 ? viewH : 0
+  const mw = Number.isFinite(mapW) && mapW > 0 ? mapW : 1
+  const mh = Number.isFinite(mapH) && mapH > 0 ? mapH : 1
+  const denom = Math.max(mw, mh)
+  if (denom <= 0) return 0
+  return Math.min(vw, vh) / denom
 }

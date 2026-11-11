@@ -1,0 +1,83 @@
+{
+  "verifiedAt": "2026-11-09",
+  "branch": "iterate/2026-11-06-20x3",
+  "codeCommit": "87a6fcc99ebd880644b8806464ad8a044359c20c",
+  "tasks": 20,
+  "roundsPerTask": 3,
+  "rounds": 60,
+  "roundsWithImplementationFix": 41,
+  "auditRounds": 19,
+  "overlap": "13-2与14-3为同一复活DoT问题，集成保留sim领域规则和双方测试",
+  "tests": {
+    "baselineFiles": 112,
+    "baselineCases": 1668,
+    "finalFiles": 136,
+    "finalCases": 2008,
+    "netAddedFiles": 24,
+    "netAddedCases": 340,
+    "exitCode": 0,
+    "durationSeconds": 17.75
+  },
+  "typecheck": {
+    "exitCode": 0
+  },
+  "build": {
+    "exitCode": 0,
+    "durationMs": 789,
+    "existingWarning": "单chunk超过500kB"
+  },
+  "browser": {
+    "storageDeniedEntry": true,
+    "firstResumeRejected": true,
+    "tabRecoversAudio": true,
+    "digitRecoversAfterSuspendingAgain": true,
+    "resumeCallCounts": [
+      1,
+      2,
+      3
+    ],
+    "credentialPreservedOnReconnect": true,
+    "uncaughtErrors": 0,
+    "touchViewport": [
+      390,
+      844
+    ],
+    "touchCanvas": [
+      390,
+      844
+    ],
+    "secondPointerCannotStealStick": true,
+    "allTouchesReleaseStick": true,
+    "screenshotsReviewed": true,
+    "temporaryScreenshots": [
+      "/tmp/nb-sg-desktop-20261109.png",
+      "/tmp/nb-sg-mobile-20261109.png"
+    ],
+    "taskSpaceClosed": true,
+    "temporaryServerClosed": true
+  },
+  "websocket": {
+    "movementPx": 300,
+    "acknowledgedSeq": 90,
+    "sentSeq": 90,
+    "bothPlayersVisible": true,
+    "combatFixture": {
+      "hitCount": 4,
+      "damage": [
+        12,
+        12,
+        12,
+        12
+      ],
+      "serverDead": true,
+      "clientDead": true,
+      "hpAgrees": true,
+      "exitCode": 0
+    }
+  },
+  "delivery": {
+    "localCommitsOnly": true,
+    "workspacesRetained": 14,
+    "productionAccess": false
+  }
+}

@@ -33,15 +33,24 @@ export interface AchieveInput {
   visited: readonly string[]
 }
 
-const at = (got: number, need: number) => ({ got, need })
+const at = (got: number, need: number) => ({ got: cleanCount(got), need })
+
+/**
+ * 计数净化：NaN / 无穷 / 负数一律归零，小数截到整数。
+ * AchieveInput 是纯派生输入（客户端拼的），坏数值不该造出一条假进度 ——
+ * `NaN >= need` 为 false 是侥幸对的，但 UI 拿到 got = NaN 会画出 NaN 的进度条。
+ */
+const cleanCount = (v: number) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0)
 
 /**
  * 踏勘过的**真驿站**数。与客户端顶部的 visitedCount 同一条判据：
  * 对着 WAYSTATIONS 过滤，而不是数 v.visited.length —— 后者会把重复 id
  * 与未知 id 都算成一座驿站。
  */
-const stationCount = (v: AchieveInput) =>
-  WAYSTATIONS.filter((w) => v.visited.includes(w.id)).length
+const stationCount = (v: AchieveInput) => {
+  const visited: readonly unknown[] = Array.isArray(v.visited) ? v.visited : []
+  return WAYSTATIONS.filter((w) => visited.includes(w.id)).length
+}
 
 /**
  * 十一条。按「等级 / 战斗 / 探索 / 一条硬的」四组排，读下来是一条路线。
@@ -82,18 +91,35 @@ export const ACHIEVEMENTS: Achievement[] = [
   },
 ]
 
+/** 输入是否是合法的 AchieveInput。缺字段 / 非有限值一律不当作进度来源 */
+function validInput(v: unknown): v is AchieveInput {
+  if (!v || typeof v !== 'object') return false
+  const o = v as Record<string, unknown>
+  if (!Number.isFinite(o.level)) return false
+  if (!o.stats || typeof o.stats !== 'object' || Array.isArray(o.stats)) return false
+  const s = o.stats as Record<string, unknown>
+  for (const k of ['kills', 'elites', 'deaths', 'bounties'] as const) {
+    if (!Number.isFinite(s[k])) return false
+  }
+  if (!Array.isArray(o.visited) && o.visited !== undefined) return false
+  return true
+}
+
 /** 这一条拿到了吗 */
 export function achieved(a: Achievement, v: AchieveInput): boolean {
+  if (!validInput(v)) return false
   const p = a.progress(v)
-  return p.got >= p.need
+  return Number.isFinite(p.got) && Number.isFinite(p.need) && p.got >= p.need
 }
 
 /** 已达成的 id 集合。客户端 diff 它来报「刚拿到」 */
 export function achievedIds(v: AchieveInput): string[] {
+  if (!validInput(v)) return []
   return ACHIEVEMENTS.filter((a) => achieved(a, v)).map((a) => a.id)
 }
 
 /** 拿到几条 / 共几条。人物页标题那一行 */
 export function achieveCount(v: AchieveInput): { got: number; all: number } {
+  if (!validInput(v)) return { got: 0, all: ACHIEVEMENTS.length }
   return { got: achievedIds(v).length, all: ACHIEVEMENTS.length }
 }

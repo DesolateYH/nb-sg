@@ -111,6 +111,9 @@ export interface BountyState {
 }
 
 export function bountyOf(id: BountyId): BountyDef | null {
+  // id 必须是字符串：数组 ['zhuyeqing'] 在查表时会 ToPropertyKey 转成
+  // 'zhuyeqing' 字符串，从而绕过校验并查到真悬赏；对象同理
+  if (typeof id !== 'string') return null
   // 必须查自有属性：BOUNTIES 是普通对象，'toString' / '__proto__' 这类原型键
   // 取出来是函数或对象，`?? null` 拦不住；下游 bountyTargetName 会读到 undefined.name
   if (!Object.prototype.hasOwnProperty.call(BOUNTIES, id)) return null
@@ -122,10 +125,11 @@ export function isBountyId(v: unknown): v is BountyId {
   return typeof v === 'string' && Object.prototype.hasOwnProperty.call(BOUNTIES, v)
 }
 
-/** 打够了吗 */
+/** 打够了吗。killed 是整数步进的进度：非整数（含 "5" 这类会被 >= 强转成数字的）不算够 */
 export function bountyDone(b: BountyState): boolean {
+  if (!b || typeof b !== 'object') return false
   const def = bountyOf(b.id)
-  return def !== null && b.killed >= def.need
+  return def !== null && Number.isInteger(b.killed) && b.killed >= def.need
 }
 
 /**
@@ -133,19 +137,21 @@ export function bountyDone(b: BountyState): boolean {
  * 两处各自 if 一遍 kind 的话，加第三类悬赏时必然漏掉一处。
  */
 export function bountyTargetName(def: BountyDef): string {
-  return def.kind === 'mob' ? MOBS[def.mob].name : ITEMS[def.item].name
+  if (!def || typeof def !== 'object') return ''
+  return def.kind === 'mob' ? (MOBS[def.mob]?.name ?? '') : def.kind === 'item' ? (ITEMS[def.item]?.name ?? '') : ''
 }
 
 /** 打 / 采一个这样的东西，算不算这张悬赏的进度 */
 export function bountyCountsMob(def: BountyDef, type: MobType): boolean {
-  return def.kind === 'mob' && def.mob === type
+  return !!def && typeof def === 'object' && def.kind === 'mob' && def.mob === type
 }
 
 export function bountyCountsItem(def: BountyDef, item: string): boolean {
-  return def.kind === 'item' && def.item === item
+  return !!def && typeof def === 'object' && def.kind === 'item' && def.item === item
 }
 
-/** 交差时那句话里的量词。打怪是「只」，采集是「份」 */
+/** 交差时那句话里的量词。打怪是「只」，采集是「份」；未知类别给空 */
 export function bountyUnit(def: BountyDef): string {
-  return def.kind === 'mob' ? '只' : '份'
+  if (!def || typeof def !== 'object') return ''
+  return def.kind === 'mob' ? '只' : def.kind === 'item' ? '份' : ''
 }

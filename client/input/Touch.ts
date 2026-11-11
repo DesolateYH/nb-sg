@@ -102,6 +102,8 @@ export class Touch {
       return
     }
     if (role.kind === 'stick') {
+      // 摇杆归第一根按住的手指；额外左区触点不能重置原点或抢走控制权。
+      if (this.stickId !== null) return
       this.stickId = p.id
       this.origin = { x: p.x, y: p.y }
       this.at = { x: p.x, y: p.y }
@@ -124,6 +126,11 @@ export class Touch {
   }
 
   attach(scene: Phaser.Scene): void {
+    // 同场景重复绑定不叠监听与触点 —— 每绑一次多一层的话，
+    // 同一下按会进两次队列（轻点数组直接翻倍）
+    if (this.scene === scene) return
+    // 切换场景先摘旧场景：否则旧场景的监听还活着，旧场景的触点仍会采样
+    if (this.scene) this.detach(this.scene)
     this.scene = scene
     // 默认只有一个触点。摇杆 + 技能要两根手指，多开两个留余量
     scene.input.addPointer(2)
@@ -134,10 +141,18 @@ export class Touch {
   }
 
   detach(scene: Phaser.Scene): void {
+    // 旧场景的延迟收尾不能卸掉当前场景或清空它的新输入（与 Mouse 同一条）
+    if (this.scene !== scene) return
     scene.input.off('pointerdown', this.onDown)
     scene.input.off('pointermove', this.onMove)
     scene.input.off('pointerup', this.onUp)
     scene.input.off('pointerupoutside', this.onUp)
     this.scene = null
+    // 场景关闭时不会逐根派发抬起；重进后不能沿用旧摇杆或未消费的动作。
+    this.roles.clear()
+    this.stickId = null
+    this.edges.clear()
+    this.taps = []
+    this.layout = null
   }
 }

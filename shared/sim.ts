@@ -18,6 +18,11 @@ function tickDown(v: number, dt: number): number {
   return v > dt ? v - dt : 0
 }
 
+/** dt 一律归一：非有限或非正 dt 视为 0（空步）。否则 0 会除出 NaN 速度、NaN 会秒清冷却与复活。 */
+function sanitizeDt(dt: number): number {
+  return Number.isFinite(dt) && dt > 0 ? dt : 0
+}
+
 /**
  * stepPlayer 的一次调用需要的全部外部信息。
  * 打包成对象而不是 10 个位置参数——横版时代 8 个已经难读了。
@@ -64,6 +69,7 @@ function settle(e: { x: number; y: number }, r: number, map: MapDef): void {
 function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
   switch (cmd.type) {
     case 'moveTo':
+      if (!Number.isFinite(cmd.x) || !Number.isFinite(cmd.y)) return []
       p.targetId = null
       p.moveTarget = { x: cmd.x, y: cmd.y }
       p.path = pathTo(ctx.map, p.x, p.y, cmd.x, cmd.y)
@@ -100,9 +106,18 @@ function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
       }
       p.skillCds[cmd.slot] = move.cd
       const landing = cmd.x !== undefined && cmd.y !== undefined
+        && Number.isFinite(cmd.x) && Number.isFinite(cmd.y)
         ? { x: cmd.x, y: cmd.y }
         : null
       if (landing) p.facing = Math.atan2(landing.y - p.y, landing.x - p.x)
+      // 锁定型招式（targeted / projectile）的实际方向是朝锁定目标的，不是朝
+      // 玩家当前朝向。不转过去的话，客户端沿 fx.facing 画的出膛闪光与刀光会
+      // 落在背后（W3-T1 发现的回归）。带落点的锁定招也以目标为准 ——
+      // 落点只是冗余输入，弹道与判定都走 targetId。
+      if (lockRangeOf(move.spec) !== null && p.targetId && ctx.targetPos
+        && Number.isFinite(ctx.targetPos.x) && Number.isFinite(ctx.targetPos.y)) {
+        p.facing = Math.atan2(ctx.targetPos.y - p.y, ctx.targetPos.x - p.x)
+      }
       if (move.castTime > 0) {
         p.castTarget = landing
         p.castSlot = cmd.slot
@@ -124,7 +139,8 @@ function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
 function advance(p: PlayerState, ctx: StepCtx): void {
   const x0 = p.x
   const y0 = p.y
-  let budget = ctx.speed * moveMulOf(p.statuses) * ctx.dt
+  const dt = sanitizeDt(ctx.dt)
+  let budget = ctx.speed * moveMulOf(p.statuses) * dt
 
   while (budget > 0 && p.path.length > 0) {
     const wp = p.path[0]
@@ -148,8 +164,8 @@ function advance(p: PlayerState, ctx: StepCtx): void {
   if (p.x !== x0 || p.y !== y0) p.facing = Math.atan2(p.y - y0, p.x - x0)
   // vx/vy 对玩家是**派生量**，只进快照给渲染用；玩家不受击退，
   // 所以不需要像怪那样把它当输入。
-  p.vx = (p.x - x0) / ctx.dt
-  p.vy = (p.y - y0) / ctx.dt
+  p.vx = dt > 0 ? (p.x - x0) / dt : 0
+  p.vy = dt > 0 ? (p.y - y0) / dt : 0
 }
 
 /**
@@ -165,22 +181,30 @@ export function stepPlayer(
 ): SimAction[] {
   const actions: SimAction[] = []
 
-  p.attackCd = tickDown(p.attackCd, ctx.dt)
+  const dt = sanitizeDt(ctx.dt)
+  const targetPos = ctx.targetPos
+    && Number.isFinite(ctx.targetPos.x) && Number.isFinite(ctx.targetPos.y)
+    ? ctx.targetPos
+    : null
+  p.attackCd = tickDown(p.attackCd, dt)
   for (let i = 0; i < p.skillCds.length; i++) {
-    p.skillCds[i] = tickDown(p.skillCds[i], ctx.dt)
+    p.skillCds[i] = tickDown(p.skillCds[i], dt)
   }
-  for (const t of tickStatuses(p.statuses, ctx.dt)) {
+  for (const t of tickStatuses(p.statuses, dt)) {
     actions.push({ type: 'statusTick', id: t.id, effect: t.effect, amount: t.amount })
   }
 
   if (p.dead) {
-    p.respawn = tickDown(p.respawn, ctx.dt)
+    p.respawn = tickDown(p.respawn, dt)
     p.vx = 0
     p.vy = 0
     p.path = []
     p.moveTarget = null
     p.targetId = null
     p.castTarget = null
+    // 死亡中断蓄气，复活后不能续放死亡前的技能。
+    p.castRemain = 0
+    p.castSlot = -1
     if (p.respawn === 0) {
       // 复活：回中心村满血。不掉经验、不掉五铢、不掉背包（spec 第 8 节）
       p.dead = false
@@ -193,13 +217,14 @@ export function stepPlayer(
     } else {
       p.anim = 'dead'
     }
-    return actions
+    // 本步开始时已死亡，旧状态跳不能在复活后作用于新生命。
+    return []
   }
 
   // 蓄气中：不可移动、不可再出招，走完产生 castDone
   if (p.castRemain > 0) {
     const before = p.castRemain
-    p.castRemain = tickDown(p.castRemain, ctx.dt)
+    p.castRemain = tickDown(p.castRemain, dt)
     p.vx = 0
     p.vy = 0
     p.anim = 'cast'
@@ -216,18 +241,24 @@ export function stepPlayer(
 
   const canAct = !actionBlockedOf(p.statuses)
   if (cmd && canAct) actions.push(...applyCommand(p, cmd, ctx))
+  // 新起手的这一子步也要锁住移动与普攻；路径保留到蓄气结束后继续。
+  if (p.castRemain > 0) {
+    p.vx = 0
+    p.vy = 0
+    return actions
+  }
 
   // 追击：目标超出射程就朝它走。目标挪出一格才重算路径——
   // 每子步重算等于每秒 60 次 A*，白烧 CPU 而且路径会抖。
-  if (canAct && p.targetId && ctx.targetPos) {
+  if (canAct && p.targetId && targetPos) {
     const reach = ctx.attackRange + PLAYER_R + MOB_R
-    const far = Math.hypot(ctx.targetPos.x - p.x, ctx.targetPos.y - p.y) > reach
+    const far = Math.hypot(targetPos.x - p.x, targetPos.y - p.y) > reach
     if (far) {
       const stale = !p.moveTarget
-        || Math.hypot(p.moveTarget.x - ctx.targetPos.x, p.moveTarget.y - ctx.targetPos.y) > CELL
+        || Math.hypot(p.moveTarget.x - targetPos.x, p.moveTarget.y - targetPos.y) > CELL
       if (stale) {
-        p.moveTarget = { x: ctx.targetPos.x, y: ctx.targetPos.y }
-        p.path = pathTo(ctx.map, p.x, p.y, ctx.targetPos.x, ctx.targetPos.y)
+        p.moveTarget = { x: targetPos.x, y: targetPos.y }
+        p.path = pathTo(ctx.map, p.x, p.y, targetPos.x, targetPos.y)
       }
     } else {
       p.path = []
@@ -244,24 +275,24 @@ export function stepPlayer(
 
   // 普攻：锁定目标进射程即出手，必中，没有几何判定
   if (
-    canAct && p.targetId && ctx.targetPos && p.attackCd === 0
+    canAct && p.targetId && targetPos && p.attackCd === 0
     && inRange(
-      p.x, p.y, PLAYER_R, ctx.targetPos.x, ctx.targetPos.y, MOB_R,
+      p.x, p.y, PLAYER_R, targetPos.x, targetPos.y, MOB_R,
       // 只有这一处加 slack，追击的 reach 不加 —— 见 StepCtx.rangeSlack
       ctx.attackRange + ctx.rangeSlack,
     )
   ) {
     p.attackCd = ctx.attackCd
-    p.facing = Math.atan2(ctx.targetPos.y - p.y, ctx.targetPos.x - p.x)
+    p.facing = Math.atan2(targetPos.y - p.y, targetPos.x - p.x)
     p.anim = 'attack'
     actions.push({ type: 'attack' })
   }
 
   // 本步出过招的话 anim 已经由出招分支设好，别覆盖。
-  // castRemain > 0 是「本步刚开始蓄气」——applyCommand 已经设了 'cast'，
-  // 这里不排除掉就会被下面的 idle 冲掉（后续子步走的是上面的提前返回，轮不到这里）。
-  if (actions.length === 0 && p.castRemain === 0) {
-    if (p.path.length > 0) p.anim = 'run'
+  if (actions.length === 0) {
+    // 用**实际位移**而不是 path 是否非空判断跑动：昏迷、移速归零、
+    // 被障碍顶住时 path 都还在，但人没动，摆跑步姿势是骗人。
+    if (Math.hypot(p.vx, p.vy) > 0.001) p.anim = 'run'
     else if (p.attackCd === 0) p.anim = 'idle'
   }
 
@@ -279,6 +310,8 @@ export function clonePlayer(p: PlayerState): PlayerState {
     // bounty 同理：重放不会改它，但浅拷贝会让两份状态共用同一个对象
     bounty: p.bounty ? { ...p.bounty } : null,
     stats: { ...p.stats },
+    // visited 同理要深拷贝：和解重放或探索进度变更都不该改到原件
+    visited: [...p.visited],
     // skillCds 同理要深拷贝：重放会就地递减它
     skillCds: [...p.skillCds],
     // statuses 同理：重放会 tick 它、可能 splice 掉到期项
@@ -312,6 +345,7 @@ export function stepMob(
 ): MobAction[] {
   const actions: MobAction[] = []
   const cfg = MOBS[m.type]
+  dt = sanitizeDt(dt)
 
   m.attackCd = tickDown(m.attackCd, dt)
   m.hitstop = tickDown(m.hitstop, dt)
@@ -340,7 +374,8 @@ export function stepMob(
       m.lastHitBy = null
       m.anim = 'idle'
     }
-    return actions
+    // 重生会先恢复存活，不能再把死亡期间的旧状态跳交给结算端。
+    return []
   }
 
   const slowK = moveMulOf(m.statuses)
@@ -353,10 +388,13 @@ export function stepMob(
     m.y += m.vy * dt
     m.vx *= KNOCKBACK_FRICTION
     m.vy *= KNOCKBACK_FRICTION
-    if (Math.hypot(m.vx, m.vy) < 5) {
+    const speed = Math.hypot(m.vx, m.vy)
+    if (speed < 5) {
       m.vx = 0
       m.vy = 0
     }
+    // 速度归零之后不能再摆跑步姿势（昏迷时 vx/vy 本来就是 0）
+    m.anim = speed >= 5 ? 'run' : 'idle'
     settle(m, MOB_R, map)
     return actions
   }
@@ -429,8 +467,8 @@ export function stepMob(
       m.y += ((ty - m.y) / d) * step
     }
     if (m.x !== x0 || m.y !== y0) m.facing = Math.atan2(m.y - y0, m.x - x0)
-    m.vx = (m.x - x0) / dt
-    m.vy = (m.y - y0) / dt
+    m.vx = dt > 0 ? (m.x - x0) / dt : 0
+    m.vy = dt > 0 ? (m.y - y0) / dt : 0
     m.anim = 'run'
   }
 
@@ -447,6 +485,13 @@ export function stepMob(
 export function stepProjectile(
   pr: ProjectileState, dt: number, map: MapDef, targetPos: Waypoint | null,
 ): boolean {
+  // 坐标已毒（NaN/Infinity）的弹丸判销毁，永生会泄漏且位置 NaN 永不触界。
+  if (!Number.isFinite(pr.x) || !Number.isFinite(pr.y)
+    || !Number.isFinite(pr.vx) || !Number.isFinite(pr.vy)
+    || !Number.isFinite(pr.traveled) || !Number.isFinite(pr.maxRange)) {
+    return false
+  }
+  dt = sanitizeDt(dt)
   const speed = Math.hypot(pr.vx, pr.vy)
   if (targetPos && speed > 0) {
     const dx = targetPos.x - pr.x

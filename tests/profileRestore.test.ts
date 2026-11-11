@@ -5,6 +5,9 @@ import { Store, type SavedProfile } from '../server/persistence'
 import { profileOf, restoreProfile } from '../shared/domain/player/profile'
 import { maxHpFor } from '../shared/classes'
 import { equipBonus } from '../shared/equip'
+import { HOME_STATION } from '../shared/waystation'
+import { expToNext } from '../shared/constants'
+import { grantExp } from '../server/combatResolve'
 import { FakeWebSocket, join } from './net.testkit'
 
 const MAP = new Room().map
@@ -62,10 +65,32 @@ describe('restoreProfile 的恢复顺序', () => {
     expect(p.hp).toBe(190)
   })
 
+  it('非数值生命恢复为含装备的满血，不把 NaN 生命带进游戏', () => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, hp: NaN })
+    expect(p.hp).toBe(190)
+    expect(Number.isFinite(p.hp)).toBe(true)
+  })
+
+  it('有限的受伤生命保留小数，不因坏生命校验而取整', () => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, hp: 77.5 })
+    expect(p.hp).toBe(77.5)
+  })
+
   it('踏勘过的驿站要恢复 —— 丢了没有任何补回来的途径', () => {
     const p = fresh()
     restoreProfile(p, TRAINED)
     expect(p.visited).toEqual(['cun', 'xigu2'])
+  })
+
+  it('restoreProfile 保底含中心村 —— 领域层自己守住「连家都传不回去」这条', () => {
+    // 玩家一出生就站在中心村，存档里没有它不该导致传送页连家都回不去。
+    // 这条规则原来只在 Store.parseVisited（适配层）里兜，
+    // 而 restoreProfile 才是「存档进角色」的领域入口 —— 它得自己守住
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, visited: ['xigu2'] })
+    expect(p.visited).toEqual([HOME_STATION, 'xigu2'])
   })
 
   it('恢复出来的角色不和那份存档共用容器', () => {
@@ -81,6 +106,81 @@ describe('restoreProfile 的恢复顺序', () => {
     expect(saved.visited).toEqual(['cun', 'xigu2'])
     expect(saved.equipped.accessory).toBeNull()
     expect(saved.stats.kills).toBe(12)
+  })
+})
+
+describe('restoreProfile 的进度数值', () => {
+  it.each([0, -3, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])('非法等级 %s 不进入角色状态', (level) => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, level })
+    expect(p.level).toBe(1)
+    expect(p.maxHp).toBe(maxHpFor(p.cls, 1, equipBonus(TRAINED.equipped)))
+    // 原来这里断言 exp 仍是 120（保留「其余有效进度」）。但等级回退到 1 级之后，
+    // 120 已经越过了 1 级的门槛（100）—— 见下面「巨型有限经验」那条：
+    // 越门的经验会让 grantExp 的 while 按它连升。所以属于坏等级的那份进度
+    // 要夹回新等级的合法区间，而不是原样留着。
+    expect(p.exp).toBe(expToNext(1) - 1)
+    expect(p.inventory).toEqual(TRAINED.inventory)
+  })
+
+  it.each([-1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])('非法经验与五铢 %s 单独回退为零', (value) => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, exp: value, wuzhu: value })
+    expect(p.exp).toBe(0)
+    expect(p.wuzhu).toBe(0)
+    expect(p.level).toBe(TRAINED.level)
+    expect(p.inventory).toEqual(TRAINED.inventory)
+  })
+
+  it('保留零值与安全整数上界，不对正常进度设新上限', () => {
+    const p = fresh()
+    restoreProfile(p, { ...TRAINED, exp: 0, wuzhu: Number.MAX_SAFE_INTEGER })
+    expect(p.exp).toBe(0)
+    expect(p.wuzhu).toBe(Number.MAX_SAFE_INTEGER)
+    expect(p.level).toBe(TRAINED.level)
+  })
+
+  it('巨型有限经验读回时夹到门槛内 —— 否则 grantExp 的 while 循环会跑飞', () => {
+    const store = new Store(':memory:')
+    try {
+      // 库里的 INTEGER 列存得下这个数，load 也原样读出来（仓储类型不等于运行时校验）
+      store.save('huge-exp', { ...TRAINED, level: 3, exp: Number.MAX_SAFE_INTEGER })
+      const saved = store.load('huge-exp')!
+      expect(saved.exp).toBe(Number.MAX_SAFE_INTEGER)
+
+      const room = new Room()
+      const p = fresh()
+      room.addPlayer(p, {
+        id: p.id, token: 't', send: () => {}, sendRaw: () => {},
+        inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
+        inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
+      })
+      restoreProfile(p, saved)
+      expect(p.exp).toBe(expToNext(3) - 1)
+      // 夹住之后一次正常结算只升一级；不夹的话 while 要跑 3e13 次，
+      // 每轮还往 room.events 推一条 levelup —— 先 OOM 再卡死
+      grantExp(room, p.id, 1)
+      expect(p.level).toBe(4)
+      expect(p.exp).toBe(0)
+    } finally {
+      store.close()
+    }
+  })
+
+  it('SQLite INTEGER 列读回的损坏数值也在恢复边界修复，保留其余角色进度', () => {
+    const store = new Store(':memory:')
+    try {
+      store.save('bad-progress', { ...TRAINED, level: -2, exp: Infinity, wuzhu: -9 })
+      const saved = store.load('bad-progress')!
+      expect(saved.exp).toBe(Infinity)
+      const p = fresh()
+      restoreProfile(p, saved)
+      expect([p.level, p.exp, p.wuzhu]).toEqual([1, 0, 0])
+      expect(p.inventory).toEqual(TRAINED.inventory)
+      expect(p.visited).toEqual(TRAINED.visited)
+    } finally {
+      store.close()
+    }
   })
 })
 

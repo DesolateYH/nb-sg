@@ -24,6 +24,11 @@ describe('parseInsetsParam', () => {
     expect(parseInsetsParam('?insets=a,b,c,d')).toBeNull()
     expect(parseInsetsParam('?insets=')).toBeNull()
   })
+
+  it('空段当没给 —— Number("") 是 0，不应被当成真实的 0', () => {
+    expect(parseInsetsParam('?insets=,,,')).toBeNull()
+    expect(parseInsetsParam('?insets=1,,3,4')).toBeNull()
+  })
 })
 
 describe('clampInsets', () => {
@@ -41,6 +46,13 @@ describe('clampInsets', () => {
     const i = { top: 47, right: 0, bottom: 34, left: 0 }
     expect(clampInsets(i, 390, 844)).toEqual(i)
   })
+
+  it('视口尺寸非有限时整组当 0 —— cap 变 NaN 会把 insets 全污染成 NaN', () => {
+    expect(clampInsets({ top: 10, right: 10, bottom: 10, left: 10 }, NaN, NaN))
+      .toEqual({ top: 0, right: 0, bottom: 0, left: 0 })
+    expect(clampInsets({ top: 10, right: 10, bottom: 10, left: 10 }, Infinity, 600))
+      .toEqual({ top: 10, right: 0, bottom: 10, left: 0 })
+  })
 })
 
 describe('insetRect', () => {
@@ -51,5 +63,20 @@ describe('insetRect', () => {
 
   it('零安全区就是整块屏幕 —— 桌面端必须与从前逐像素相同', () => {
     expect(insetRect(1280, 633, NO_INSETS)).toEqual({ x: 0, y: 0, w: 1280, h: 633 })
+  })
+
+  it('insets 加起来超过视口时宽高不为负 —— 负尺寸矩形会让 touchLayout 算出空夹区', () => {
+    const r = insetRect(100, 100, { top: 60, right: 60, bottom: 60, left: 60 })
+    expect(r.w).toBeGreaterThanOrEqual(0)
+    expect(r.h).toBeGreaterThanOrEqual(0)
+    expect(r.w).toBe(0)
+    expect(r.h).toBe(0)
+  })
+
+  it('非有限输入产出有限矩形 —— 生 raw insets 或 NaN 尺寸不污染下游', () => {
+    const r = insetRect(NaN, 844, { top: 0, right: 0, bottom: 0, left: 0 })
+    expect(Number.isFinite(r.w)).toBe(true)
+    expect(Number.isFinite(r.h)).toBe(true)
+    expect(insetRect(390, 844, { top: NaN, right: 0, bottom: 0, left: NaN }).w).toBe(390)
   })
 })

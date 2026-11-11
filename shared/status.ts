@@ -54,6 +54,7 @@ export const STATUS_SCALE = 4
 
 /** 官方数值 → demo 数值。只用于官方**确实公布过**的数 */
 export function scaleOfficial(v: number): number {
+  if (!Number.isFinite(v)) return 0
   return Math.round(v / STATUS_SCALE)
 }
 
@@ -110,7 +111,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
  * undefined，整帧预测直接抛错。所有从网络/存档进来的状态列表都先过这里。
  */
 export function knownStatuses<T extends { id: string }>(list: readonly T[]): T[] {
-  return list.filter((s) => Object.prototype.hasOwnProperty.call(STATUSES, s.id))
+  if (!Array.isArray(list)) return []
+  return list.filter((s) => {
+    if (!s || typeof s !== 'object') return false
+    if (typeof s.id !== 'string') return false
+    return Object.prototype.hasOwnProperty.call(STATUSES, s.id)
+  })
 }
 
 export interface StatusInstance {
@@ -174,19 +180,31 @@ const EPS = 1e-6
  *
  * 不做「先比 mag 再比 remain」那种复合比较：那会让一次强命中永远盖不住
  * 一个长的弱状态，讲不清也测不顺。
+ *
+ * 非法调用直接忽略：未知 id、非正或非有限 duration 一律不挂。
+ * mag 非有限时回落到按 effect 的缺省，负 mag 归零——
+ * 负 DoT 会把伤害变成回血，负 moveMul 会把预算拉成负数。
  */
 export function applyStatus(
   list: StatusInstance[], id: StatusId, duration: number, mag?: number,
 ): void {
+  if (!Object.prototype.hasOwnProperty.call(STATUSES, id)) return
+  if (!Number.isFinite(duration) || duration <= 0) return
+  const def = STATUSES[id]
   // 缺省幅度按效果解释：移速状态缺省是「原速」（1），其余（dot/regen/actionBlock）是 0。
   // 一律缺省 0 会把漏传 mag 的减速当成 mag = 0，moveMulOf 算出来就是原地不动。
-  const m = mag ?? (STATUSES[id].effect === 'moveMul' ? 1 : 0)
+  const fallback = def.effect === 'moveMul' ? 1 : 0
+  const raw = Number.isFinite(mag) ? (mag as number) : fallback
+  const m = Math.max(0, raw)
   const cur = list.find((s) => s.id === id)
   if (cur) {
     cur.mag = m
-    cur.remain = Math.max(cur.remain, duration)
+    const curRemain = Number.isFinite(cur.remain) && cur.remain > 0 ? cur.remain : 0
+    cur.remain = Math.max(curRemain, duration)
+    if (!Number.isFinite(cur.acc) || cur.acc < 0) cur.acc = 0
+    const curStacks = Number.isFinite(cur.stacks) && cur.stacks >= 1 ? Math.floor(cur.stacks) : 0
     // 叠层：涨到上限就不再涨。不可叠的状态 maxStacks 缺省 1，所以恒为 1
-    cur.stacks = Math.min(cur.stacks + 1, STATUSES[id].maxStacks ?? 1)
+    cur.stacks = Math.min(curStacks + 1, def.maxStacks ?? 1)
     return
   }
   list.push({ id, remain: duration, mag: m, acc: 0, stacks: 1 })
@@ -205,14 +223,30 @@ export function applyStatus(
  * 预测 HP 必然发散），只借这个函数递减 remain 给图标计时用。
  */
 export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
+  if (!Array.isArray(list)) return []
   const ticks: StatusTick[] = []
+  const step = Number.isFinite(dt) && dt > 0 ? dt : 0
   for (let i = list.length - 1; i >= 0; i--) {
     const inst = list[i]
+    if (!inst || typeof inst !== 'object' || typeof inst.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, inst.id)) {
+      list.splice(i, 1)
+      continue
+    }
+    if (!Number.isFinite(inst.remain)) {
+      list.splice(i, 1)
+      continue
+    }
     const def = STATUSES[inst.id]
+    if (!Number.isFinite(inst.mag) || inst.mag < 0) inst.mag = 0
+    if (!Number.isFinite(inst.acc) || inst.acc < 0) inst.acc = 0
+    const maxStacks = def.maxStacks ?? 1
+    if (!Number.isFinite(inst.stacks) || inst.stacks < 1) inst.stacks = 1
+    else inst.stacks = Math.min(Math.floor(inst.stacks), maxStacks)
     if (def.interval !== undefined) {
       // 只累积状态「还活着」的那一段。dt 里超过 remain 的部分状态已经到期了，
       // 全额累进 acc 会让存活时间短于跳间隔的状态在到期前多跳一次。
-      const active = Math.max(0, Math.min(dt, inst.remain))
+      const active = Math.max(0, Math.min(step, inst.remain))
       inst.acc += active
       while (inst.acc >= def.interval - EPS) {
         inst.acc -= def.interval
@@ -224,7 +258,7 @@ export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
         })
       }
     }
-    inst.remain -= dt
+    inst.remain -= step
     if (inst.remain <= EPS) list.splice(i, 1)
   }
   return ticks
@@ -242,21 +276,30 @@ export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
  * 一慢一快则**相乘** —— 它们是两个方向的效果，不该互相吞掉。
  */
 export function moveMulOf(list: StatusInstance[]): number {
+  if (!Array.isArray(list)) return 1
   let slow = 1
   let haste = 1
   for (const s of list) {
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
     if (STATUSES[s.id].effect !== 'moveMul') continue
-    if (s.mag < 1 && s.mag < slow) slow = s.mag
-    if (s.mag > 1 && s.mag > haste) haste = s.mag
+    if (!Number.isFinite(s.mag)) continue
+    const m = Math.max(0, s.mag)
+    if (m < 1 && m < slow) slow = m
+    if (m > 1 && m > haste) haste = m
   }
   return slow * haste
 }
 
 export function actionBlockedOf(list: StatusInstance[]): boolean {
-  return list.some((s) => STATUSES[s.id].effect === 'actionBlock')
+  if (!Array.isArray(list)) return false
+  return list.some((s) => !!s && typeof s.id === 'string'
+    && Object.prototype.hasOwnProperty.call(STATUSES, s.id)
+    && STATUSES[s.id].effect === 'actionBlock')
 }
 
 /** 深拷贝。和解会拿克隆当新基准再重放一遍，浅拷贝会改到原件上 */
 export function cloneStatuses(list: StatusInstance[]): StatusInstance[] {
+  if (!Array.isArray(list)) return []
   return list.map((s) => ({ ...s }))
 }

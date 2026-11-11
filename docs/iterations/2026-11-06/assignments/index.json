@@ -1,0 +1,72 @@
+[
+  {
+    "number": 7,
+    "title": "移动预测和解",
+    "spec": "docs/iterations/2026-11-06/assignments/07.md"
+  },
+  {
+    "number": 8,
+    "title": "桌面输入",
+    "spec": "docs/iterations/2026-11-06/assignments/08.md"
+  },
+  {
+    "number": 9,
+    "title": "触屏输入",
+    "spec": "docs/iterations/2026-11-06/assignments/09.md"
+  },
+  {
+    "number": 10,
+    "title": "设置与音频",
+    "spec": "docs/iterations/2026-11-06/assignments/10.md"
+  },
+  {
+    "number": 11,
+    "title": "战斗命中和弹道",
+    "spec": "docs/iterations/2026-11-06/assignments/11.md"
+  },
+  {
+    "number": 12,
+    "title": "房间社交命令",
+    "spec": "docs/iterations/2026-11-06/assignments/12.md"
+  },
+  {
+    "number": 13,
+    "title": "世界循环与刷怪",
+    "spec": "docs/iterations/2026-11-06/assignments/13.md"
+  },
+  {
+    "number": 14,
+    "title": "共享运动模拟",
+    "spec": "docs/iterations/2026-11-06/assignments/14.md"
+  },
+  {
+    "number": 15,
+    "title": "寻路和视野",
+    "spec": "docs/iterations/2026-11-06/assignments/15.md"
+  },
+  {
+    "number": 16,
+    "title": "状态与恢复",
+    "spec": "docs/iterations/2026-11-06/assignments/16.md"
+  },
+  {
+    "number": 17,
+    "title": "装备与属性",
+    "spec": "docs/iterations/2026-11-06/assignments/17.md"
+  },
+  {
+    "number": 18,
+    "title": "采集与成长活动",
+    "spec": "docs/iterations/2026-11-06/assignments/18.md"
+  },
+  {
+    "number": 19,
+    "title": "目标引导与成就",
+    "spec": "docs/iterations/2026-11-06/assignments/19.md"
+  },
+  {
+    "number": 20,
+    "title": "界面展示与布局",
+    "spec": "docs/iterations/2026-11-06/assignments/20.md"
+  }
+]

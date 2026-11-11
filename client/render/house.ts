@@ -159,7 +159,17 @@ export function drawHouse(
   // ── 门：门洞 + 门楣 + 里面一点暖光 ────────────────
   const doorW = 15
   const doorH = wallH * 0.78
-  const doorX = o.x + 8 + rng() * Math.max(1, o.w - doorW - 16)
+  // 门的右界。门楣比门洞每边宽出 3px，所以门洞右界还要再让 3px。
+  // 有窗时窗在右端（窗框左沿 = o.x+o.w-31），门必须整扇让开它：
+  // 不避开的话门会滑到窗底下，而窗画在门之上，读作「门上开了一扇窗」
+  // （原实现就是这么重叠的，由 tests/houseDoorWindow.test.ts 兜住）。
+  // 没窗时沿用原来的余量——门楣右沿离角柱左沿 1px。
+  const doorFrameOver = 3
+  const clearRight = o.w > 90
+    ? o.x + o.w - 30 - 1 - 4
+    : o.x + o.w - 4 - 1
+  const doorRight = clearRight - doorFrameOver - doorW
+  const doorX = o.x + 8 + rng() * Math.max(1, doorRight - (o.x + 8))
   g.fillStyle(0x241d17, 1)
   g.fillRect(doorX, wallBot - doorH, doorW, doorH)
   // 屋里的光。门洞是纯黑时读作一个方洞，有光才读作「有人住」

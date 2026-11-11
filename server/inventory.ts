@@ -9,24 +9,39 @@ export function countOf(p: PlayerState, itemId: ItemId): number {
 }
 
 /**
- * 往背包塞东西。返回 false 表示背包满、没塞进去。
+ * 往背包塞正整数件东西。返回 false 表示数量无效或背包满，整笔不做。
  * 五铢是货币，不占格子。
  */
 export function addItem(p: PlayerState, itemId: ItemId, count: number): boolean {
+  if (!Number.isInteger(count) || count <= 0) return false
+
+  // 必须查自己的键：itemId 可能来自外部输入（协议 / 存档），
+  // '__proto__' / 'constructor' / 'toString' 用 ITEMS[itemId] 读到的是
+  // 原型链上的东西，拿 stackable 会走错分支把它们塞进背包；
+  // 完全不存在的名字直接读 .stackable 会抛 TypeError 中断整次结算
+  if (!Object.prototype.hasOwnProperty.call(ITEMS, itemId)) return false
+
   if (itemId === 'wuzhu') {
+    // MAX+1 会变成 9007199254740992（丢精度的安全整数外数）：
+    // 再往后所有五铢运算都会算错，且存档读回来这一笔会因为不安全被丢掉
+    if (!Number.isSafeInteger(p.wuzhu + count)) return false
     p.wuzhu += count
     return true
   }
 
-  if (count <= 0) return false
-
   if (ITEMS[itemId].stackable) {
     const slot = p.inventory.find((s) => s.itemId === itemId)
     if (slot) {
-      slot.count += count
+      // 已有的一格 + 这一笔超出安全整数时整笔不加 —— 溢出后买/卖按错数算，
+      // 存档这一格也会因为不安全被读回时整条丢掉
+      const next = slot.count + count
+      if (!Number.isSafeInteger(next)) return false
+      slot.count = next
       return true
     }
     if (p.inventory.length >= INVENTORY_SLOTS) return false
+    // 新格子的数量本身就不安全时也别推：同样的「存档读回丢掉」问题
+    if (!Number.isSafeInteger(count)) return false
     p.inventory.push({ itemId, count })
     return true
   }
@@ -39,8 +54,9 @@ export function addItem(p: PlayerState, itemId: ItemId, count: number): boolean 
   return true
 }
 
-/** 从指定格子扣掉 n 个，格子空了就移除。返回是否扣成功 */
+/** 从指定格子扣掉正整数 n 个，格子空了就移除。返回是否扣成功 */
 export function consumeSlot(p: PlayerState, slot: number, n = 1): boolean {
+  if (!Number.isInteger(n) || n <= 0) return false
   const s = p.inventory[slot]
   if (!s || s.count < n) return false
   s.count -= n
@@ -49,7 +65,7 @@ export function consumeSlot(p: PlayerState, slot: number, n = 1): boolean {
 }
 
 /**
- * 按 **itemId** 扣掉 n 个，可以跨多个格子。返回是否扣够了。
+ * 按 **itemId** 扣掉正整数 n 个，可以跨多个格子。返回是否扣够了。
  *
  * 与 consumeSlot 的区别：那个认「第几格」（背包页点的是格子），
  * 这个认「哪一样东西」（打造的配方写的是 itemId，不知道它在第几格）。
@@ -58,6 +74,7 @@ export function consumeSlot(p: PlayerState, slot: number, n = 1): boolean {
  * 玩家的材料会凭空少掉一截而什么都没造出来。
  */
 export function consumeItem(p: PlayerState, itemId: ItemId, n: number): boolean {
+  if (!Number.isInteger(n) || n <= 0) return false
   if (countOf(p, itemId) < n) return false
   let left = n
   for (let i = p.inventory.length - 1; i >= 0 && left > 0; i--) {

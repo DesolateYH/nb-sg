@@ -70,27 +70,32 @@ export interface MapLayout {
  * 所以边长取「短边减去留白」，再在长边方向上居中。
  */
 export function worldMapLayout(vw: number, vh: number): MapLayout {
+  // 非有限/非正视口当 0：NaN 参与 min/max 链后整块排版变 NaN，
+  // 负值参与 available 后 size/size-clamp 全部失真。
+  // 正常尺寸这行是恒等变换（vw/vh 本就有限正数）。
+  const W = Number.isFinite(vw) && vw > 0 ? vw : 0
+  const H = Number.isFinite(vh) && vh > 0 ? vh : 0
   // 120 px 是常态下的下限（320×240 正好用它），但不能大过屏幕的硬边界：
-  // 先按老公式取 preferred，再用 Math.min(vw, vh - HEAD_H) 收进屏幕，
+  // 先按老公式取 preferred，再用 Math.min(W, H - HEAD_H) 收进屏幕，
   // 最后兜一道 1。这样 320×240 及以上的布局一个像素都不变，
   // 只有 120 px 真的放不下时才缩。
-  const preferred = Math.max(120, Math.min(vw, vh) - MARGIN * 2 - HEAD_H)
-  const available = Math.min(vw, vh - HEAD_H)
+  const preferred = Math.max(120, Math.min(W, H) - MARGIN * 2 - HEAD_H)
+  const available = Math.min(W, H - HEAD_H)
   const size = Math.max(1, Math.min(preferred, available))
   // 极矮窗口（1×1 这种，连标题那一条都放不下）里，标题带只能分到剩余高度。
-  // 正常尺寸下 vh - size 远大于 HEAD_H，head 恒为 HEAD_H，排版一个像素都不变。
-  const head = Math.min(HEAD_H, Math.max(0, vh - size))
+  // 正常尺寸下 H - size 远大于 HEAD_H，head 恒为 HEAD_H，排版一个像素都不变。
+  const head = Math.min(HEAD_H, Math.max(0, H - size))
   // 整块（标题 + 图例 + 地图）垂直居中，地图本体在下面
-  const top = Math.round((vh - size - head) / 2)
+  const top = Math.round((H - size - head) / 2)
   const y = top + head
   const footY = y + size + 8
   const foot2Y = y + size + 24
-  // 两行说明也要留在屏幕里：第二行顶到 vh-12，第一行再压在它上面 16 px。
+  // 两行说明也要留在屏幕里：第二行顶到 H-12，第一行再压在它上面 16 px。
   // 再兜一道 0：1×1 里连第二行都放不下，坐标也不能变成负数。
-  const clampedFoot2Y = Math.max(0, Math.min(foot2Y, vh - 12))
+  const clampedFoot2Y = Math.max(0, Math.min(foot2Y, H - 12))
   return {
     size,
-    x: Math.round((vw - size) / 2),
+    x: Math.max(0, Math.round((W - size) / 2)),
     y,
     titleY: Math.max(0, top + Math.min(12, head)),
     legendY: Math.min(top + head - 10, y - 1),
@@ -194,7 +199,9 @@ export function legendItems(): { color: number; text: string }[] {
  */
 export function spotCircle(s: TargetSpot, l: MapLayout): { x: number; y: number; r: number } {
   const p = toMap(s.x, s.y, l)
-  return { x: p.x, y: p.y, r: Math.max(7, (s.radius / MAP_W) * l.size) }
+  // NaN 半径当 0，走下限 7：Math.max(7, NaN) 是 NaN，圈会画不出大小
+  const radius = Number.isNaN(s.radius) ? 0 : s.radius
+  return { x: p.x, y: p.y, r: Math.max(7, (radius / MAP_W) * l.size) }
 }
 
 /** 已踏勘 / 未踏勘的驿站各几座。标题那一行要报「9 座里去过几座」 */

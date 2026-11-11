@@ -64,6 +64,18 @@ describe('partyShare', () => {
       expect(Number.isInteger(partyShare(37, n))).toBe(true)
     }
   })
+
+  it('没人分时给 0，不要凭空造出一份全款经验', () => {
+    expect(partyShare(100, 0)).toBe(0)
+    expect(partyShare(100, -2)).toBe(0)
+  })
+
+  it('非有限或负的金额、人数不泄漏 NaN 或负经验', () => {
+    expect(partyShare(100, NaN)).toBe(0)
+    expect(partyShare(NaN, 2)).toBe(0)
+    expect(partyShare(Infinity, 2)).toBe(0)
+    expect(partyShare(-50, 2)).toBe(0)
+  })
 })
 
 describe('组队', () => {
@@ -86,6 +98,34 @@ describe('组队', () => {
     handlePartyInvite(room, 'p1', 'p1')
     handlePartyAccept(room, 'p1')
     expect(room.partyOf('p1')).toEqual(['p1'])
+  })
+
+  it('死人不能邀请别人组队 —— 和切磋同一条：躺在地上的人不能发起社交', () => {
+    const { room, ps } = setup()
+    ps[0].dead = true
+    handlePartyInvite(room, 'p1', 'p2')
+    expect(room.invites.has('p2')).toBe(false)
+    handlePartyAccept(room, 'p2')
+    expect(room.inParty('p2')).toBe(false)
+  })
+
+  it('不能邀请躺在地上的人', () => {
+    const { room, ps } = setup()
+    ps[1].dead = true
+    handlePartyInvite(room, 'p1', 'p2')
+    expect(room.invites.has('p2')).toBe(false)
+  })
+
+  it('死人不能接受组队邀请', () => {
+    const { room, ps } = setup()
+    handlePartyInvite(room, 'p1', 'p2')
+    ps[1].dead = true
+    handlePartyAccept(room, 'p2')
+    expect(room.inParty('p2')).toBe(false)
+    // 邀请不该被消费掉：复活之后还能接受同一封
+    ps[1].dead = false
+    handlePartyAccept(room, 'p2')
+    expect(room.partyOf('p2')).toEqual(['p1', 'p2'])
   })
 
   it('邀请一个不存在的人什么都不发生', () => {

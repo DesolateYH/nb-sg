@@ -52,15 +52,23 @@ export function rollDrops(
   elite = false,
 ): { itemId: ItemId; count: number }[] {
   const out: { itemId: ItemId; count: number }[] = []
+  // type 来自怪状态（坏存档能污染到它），表里没有的怪一分不掉，
+  // 总比读 undefined.drops 直接抛错中断结算强
+  const cfg = MOBS[type]
+  if (!cfg) return out
   // 精英把整张表滚两遍。只调一遍的话它掉的和普通红貂一模一样——
   // 打四倍血只换来一样的东西，那「往边上走」还是没有理由
   const rounds = elite ? 2 : 1
   for (let r = 0; r < rounds; r++) {
-    for (const d of MOBS[type].drops) {
+    for (const d of cfg.drops) {
       if (rand() >= d.chance) continue
       const min = d.min ?? 1
       const max = d.max ?? min
-      const base = min + Math.floor(rand() * (max - min + 1))
+      const raw = min + Math.floor(rand() * (max - min + 1))
+      // 概率判定已经消费过一次 rand，第二次数量只该在 [min, max] 里：
+      // 退化的注入源返回 1 的话 floor 正好多一档（max + 1，超出表），
+      // 夹回上界（[0,1) 的源永远走不到这里，结果不变）
+      const base = Math.min(max, raw)
       out.push({ itemId: d.itemId, count: d.itemId === 'wuzhu' && elite ? base * ELITE.wuzhu : base })
     }
   }

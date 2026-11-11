@@ -64,6 +64,12 @@ describe('nearestLockable', () => {
     expect(nearestLockable([], 0, 0, PLAYER_R, 300)).toBeNull()
   })
 
+  it('坏候选与非有限坐标不抛错、不挑中', () => {
+    expect(nearestLockable([null as any], 0, 0, PLAYER_R, 300)).toBeNull()
+    expect(nearestLockable([cand('a', 50, 0)], NaN, 0, PLAYER_R, 300)).toBeNull()
+    expect(nearestLockable([cand('a', 50, 0)], 0, 0, NaN, 300)).toBeNull()
+  })
+
   it('全在射程外返回 null', () => {
     expect(nearestLockable([cand('a', 1000, 0)], 0, 0, PLAYER_R, 100)).toBeNull()
   })
@@ -87,6 +93,21 @@ describe('nearestLockable', () => {
       .toBe('a')
     expect(nearestLockable([cand('b', -50, 0), cand('a', 50, 0)], 0, 0, PLAYER_R, 300))
       .toBe('b')
+  })
+
+  it('非法候选（无限/负半径）与非法输入（负射程）一律跳过', () => {
+    // 无限半径的候选旧代码会把它当成「够得着」并选中——半径根本不是合法实体。
+    expect(nearestLockable([cand('inf', 100, 0, { r: Infinity })], 0, 0, PLAYER_R, 300)).toBeNull()
+    // 负半径的候选旧代码平方后仍为正，可能被选中。
+    expect(nearestLockable([cand('neg', 10, 0, { r: -5 })], 0, 0, PLAYER_R, 300)).toBeNull()
+    // 非有限坐标 / 半径
+    expect(nearestLockable([cand('bad', NaN, 0)], 0, 0, PLAYER_R, 300)).toBeNull()
+    expect(nearestLockable([cand('bad', 0, 0, { r: NaN })], 0, 0, PLAYER_R, 300)).toBeNull()
+    // 观察者 / 射程非有限或为负：没有合法的「最近」可言
+    expect(nearestLockable([cand('a', 10, 0)], NaN, 0, PLAYER_R, 300)).toBeNull()
+    expect(nearestLockable([cand('a', 10, 0)], 0, 0, PLAYER_R, NaN)).toBeNull()
+    expect(nearestLockable([cand('a', 10, 0)], 0, 0, PLAYER_R, -1)).toBeNull()
+    expect(nearestLockable([cand('a', 10, 0)], 0, 0, -1, 300)).toBeNull()
   })
 
   it('候选自己的半径参与判定：切磋对手（PLAYER_R）与怪（MOB_R）不同', () => {

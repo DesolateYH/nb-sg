@@ -3,7 +3,7 @@ import {
   CLOSE_SERVER_CLOSING, PROTOCOL_VERSION, errorRetry,
 } from '../../shared/protocol'
 import type { ClassId } from '../../shared/types'
-import type { ClientMsg, ServerMsg } from '../../shared/protocol'
+import type { ClientMsg, PlayerNet, ServerMsg } from '../../shared/protocol'
 import { IDLE_CHECK_MS, idleCheck } from './idleWatch'
 
 export interface JoinArgs {
@@ -34,6 +34,16 @@ export interface ConnState {
   attempt: number
   /** 退避序列的长度，也就是最多重试几次 */
   maxAttempt: number
+  /**
+   * 这一轮是不是**玩家手动重开**的（点了「重试」）。
+   *
+   * 为什么单独要这个字段：`attempt` 在 `retry()` 里会清零（玩家重新起一轮，
+   * 退避从头算），而遮罩原来用 `attempt === 0` 表示「第一次入场、画面本来就是
+   * 空的、不用盖」。手动重试也被算成首次入场，于是玩家点了「重试」之后，
+   * 「正在接回」的遮罩在整个重连途中闪没一次，等到失败才重新出现。
+   * 「是不是首次入场」和「attempt 是不是 0」是两件事，得分开。
+   */
+  resumed: boolean
   /** 终止在哪个错误码上；不是因为服务端报错而停的就是 null */
   code: string | null
   /** 给玩家看的一句话（服务端的 `error.message` 或关闭原因），没有就是 null */
@@ -65,6 +75,16 @@ export interface SocketLike {
 /** `WebSocket.OPEN`。写成常量省得为一个数把 DOM 全局拖进单测 */
 const SOCKET_OPEN = 1
 
+/** 非 null 的对象。服务器消息里凡是「缺了就崩」的字段都先过这一关 */
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null
+}
+
+/** 有限数。tick / ackSeq 毒成 NaN 会让时钟与和解一起坏掉 */
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v)
+}
+
 export interface ConnDeps {
   now(): number
   setTimer(fn: () => void, ms: number): number
@@ -90,8 +110,13 @@ export function serverUrl(): string {
 
 /** 重连时的凭据：优先用本机存着的那份，没有就用入场时带进来的 */
 function credential(join: JoinArgs): string | undefined {
-  const ls = (globalThis as { localStorage?: Storage }).localStorage
-  return ls?.getItem('sg_token') ?? join.token
+  try {
+    const ls = (globalThis as { localStorage?: Storage }).localStorage
+    return ls?.getItem('sg_token') ?? join.token
+  } catch {
+    // 浏览器的存储权限可能在入场之后变化，不能因此中断连接的 open 回调。
+    return join.token
+  }
 }
 
 export class Connection {
@@ -103,8 +128,12 @@ export class Connection {
   ws: SocketLike | null = null
 
   private join: JoinArgs | null = null
+  /** welcome 确认过的本次会话凭据；本机存储写不进去也要能重连原角色。 */
+  private sessionToken: string | undefined
   private phase: ConnPhase = 'stopped'
   private attempt = 0
+  /** 见 ConnState.resumed：手动重试的一轮不是首次入场 */
+  private resumed = false
   private code: string | null = null
   private message: string | null = null
   /**
@@ -122,6 +151,11 @@ export class Connection {
   private idleTimer: number | null = null
   /** 上一条服务器消息（或建连那一刻）的时刻 */
   private lastMsgAt = 0
+  /**
+   * 这一条连接上是不是已经收到过服务器消息。**maxGapMs 只记两条服务器消息
+   * 之间的间隔**，建连/回包那一段不算 —— 见 maxGapMs 的说明。
+   */
+  private seenMsg = false
   /** 下一次失活检查预定在什么时候。用来算「这一轮自己迟到了多少」 */
   private idleDue = 0
   /** welcome 给的角色 id。首帧判定要看快照里有没有它 */
@@ -130,6 +164,10 @@ export class Connection {
    * 观测到的两条服务器消息之间的最大间隔（ms）。
    * 不参与任何判断，只给 scripts/reconnect-check.mjs 在**真浏览器里**复核
    * MSG_IDLE_MS 的取值 —— 期限是按本机回环量的，得有办法看看真页面上是多少。
+   *
+   * **只记两条服务器消息之间的间隔**：建连成功到第一条消息的那一段是握手
+   * 与回包耗时，不是消息间隔。把它算进来的话，一次慢握手就能让这个数虚高到
+   * 秒级，复核 MSG_IDLE_MS 时就会误判。
    */
   maxGapMs = 0
 
@@ -149,6 +187,7 @@ export class Connection {
       phase: this.phase,
       attempt: this.attempt,
       maxAttempt: RECONNECT_DELAYS_MS.length,
+      resumed: this.resumed,
       code: this.code,
       message: this.message,
     }
@@ -156,8 +195,14 @@ export class Connection {
 
   /** 第一次入场。手动重试走 retry()，两者的区别只有「次数要不要清零」 */
   open(join: JoinArgs): void {
+    this.clearRetry()
+    this.teardown()
     this.join = join
+    this.sessionToken = undefined
     this.attempt = 0
+    this.resumed = false
+    this.code = null
+    this.message = null
     this.dial()
   }
 
@@ -169,6 +214,8 @@ export class Connection {
   retry(): void {
     if (this.phase !== 'stopped' || this.join === null) return
     this.attempt = 0
+    // 遮罩据此区分「首次入场」与「手动重开的一轮」，见 ConnState.resumed
+    this.resumed = true
     this.code = null
     this.message = null
     this.dial()
@@ -205,6 +252,7 @@ export class Connection {
     this.selfId = ''
     this.setPhase('dial')
     this.lastMsgAt = this.deps.now()
+    this.seenMsg = false
     const ws = this.deps.open(this.url)
     this.ws = ws
     ws.addEventListener('open', () => {
@@ -229,26 +277,33 @@ export class Connection {
     const j = this.join
     if (j === null) return
     this.lastMsgAt = this.deps.now()
-    const token = credential(j)
-    this.sendRaw({
+    const token = this.sessionToken ?? credential(j)
+    const sent = this.sendRaw({
       t: 'join', nickname: j.nickname, cls: j.cls, ver: PROTOCOL_VERSION,
       ...(token ? { token } : {}),
     })
-    this.setPhase('welcome')
+    if (sent) this.setPhase('welcome')
   }
 
   private onMessage(ev: unknown): void {
     const now = this.deps.now()
-    const gap = now - this.lastMsgAt
-    if (gap > this.maxGapMs) this.maxGapMs = gap
+    // 第一条消息不算间隔：那是握手 + 回包，不是「两条服务器消息之间」
+    if (this.seenMsg) {
+      const gap = now - this.lastMsgAt
+      if (gap > this.maxGapMs) this.maxGapMs = gap
+    }
+    this.seenMsg = true
     this.lastMsgAt = now
 
-    let msg: ServerMsg
+    let parsed: unknown
     try {
-      msg = JSON.parse(String((ev as { data?: unknown }).data)) as ServerMsg
+      parsed = JSON.parse(String((ev as { data?: unknown }).data))
     } catch {
       return
     }
+    // 非对象（含 JSON null）不是消息：直接读 msg.t 会抛错打断消息泵
+    if (typeof parsed !== 'object' || parsed === null) return
+    const msg = parsed as ServerMsg
     switch (msg.t) {
       case 'welcome':
         // 表第二行：收到**合法** welcome 才往下走。形状不对就当没收到 ——
@@ -256,29 +311,43 @@ export class Connection {
         if (this.phase !== 'welcome') return
         if (typeof msg.playerId !== 'string' || msg.playerId.length === 0) return
         if (typeof msg.token !== 'string' || msg.token.length === 0) return
+        this.sessionToken = msg.token
         this.selfId = msg.playerId
         this.setPhase('first')
         // 清旧输入、插值与时钟在 GameScene 那一侧，见它的 onWelcome
         this.handlers.onWelcome(msg)
         return
-      case 'snapshot':
+      case 'snapshot': {
         if (this.phase !== 'first' && this.phase !== 'online') return
+        // 形状校验同 welcome：缺字段就当没收到，不判首帧也不往上交。
+        // **场景那一侧对这些字段是无条件解引用 / 遍历的**（applySnapshot 的
+        // netToState、for (const f of latestFields)），漏一个就是一整帧崩在
+        // WS 消息回调里 —— 崩了之后连接还活着、画面永远停在那儿。
+        if (!isRecord(msg.self)
+          || !Array.isArray(msg.players) || !Array.isArray(msg.mobs)
+          || !Array.isArray(msg.projectiles) || !Array.isArray(msg.fields)
+          || !Array.isArray(msg.drops) || !Array.isArray(msg.gathered)
+          || !isFiniteNumber(msg.tick) || !isFiniteNumber(msg.ackSeq)) return
+        // players 里混进空项时跳过空项：场景的 find / filter 不防空项
+        const players = msg.players.filter((p): p is PlayerNet => isRecord(p))
         // 表第三行：收到**当前角色**的快照才算进入在线。只看「收到快照」是不够的——
         // 刚建连那几帧里服务端可能还没把我加进世界，那时候的快照里没有我，
         // 本地预测没有可对齐的权威位置，恢复输入就是让人在原地凭空走
-        if (this.phase === 'first' && msg.players.some((p) => p.id === this.selfId)) {
+        if (this.phase === 'first' && players.some((p) => p.id === this.selfId)) {
           this.attempt = 0
           this.setPhase('online')
         }
-        this.handlers.onSnapshot(msg)
+        this.handlers.onSnapshot({ ...msg, players })
         return
+      }
       case 'chat':
         // 聊天与事件都要等首帧：它们要按 myId 分「是不是我」、要按本地预测的
         // 位置画飘字，而那两样在首帧之前还没建立起来
         if (this.phase === 'online') this.handlers.onChat(msg)
         return
       case 'events':
-        if (this.phase === 'online') this.handlers.onEvents(msg)
+        // evs 缺失时场景的 for-of 会崩，同 snapshot 的处理
+        if (this.phase === 'online' && Array.isArray(msg.evs)) this.handlers.onEvents(msg)
         return
       case 'error':
         this.handlers.onError(msg)
@@ -361,9 +430,18 @@ export class Connection {
 
   // ---------- 内部 ----------
 
-  private sendRaw(msg: ClientMsg): void {
+  private sendRaw(msg: ClientMsg): boolean {
     const ws = this.ws
-    if (ws && ws.readyState === SOCKET_OPEN) ws.send(JSON.stringify(msg))
+    if (ws && ws.readyState === SOCKET_OPEN) {
+      try {
+        ws.send(JSON.stringify(msg))
+        return true
+      } catch {
+        // 发送失败与 close 是同一条丢失连接路径，不重放无法确认送达的操作。
+      }
+    }
+    this.lostConnection('连接发送失败')
+    return false
   }
 
   /** 把本次连接拆干净：作废这一代、停掉它的计时器、关掉 socket */

@@ -23,6 +23,8 @@ export function clampToRange(
   px: number, py: number, facing: number, range: number,
   tx?: number, ty?: number,
 ): { x: number; y: number } {
+  // 非有限或负射程按 0 处理：坏读数不该把落点抛到图外或 NaN
+  if (!Number.isFinite(range) || range < 0) range = 0
   const has = tx !== undefined && ty !== undefined
   const wantX = has ? tx : px + Math.cos(facing) * range
   const wantY = has ? ty : py + Math.sin(facing) * range

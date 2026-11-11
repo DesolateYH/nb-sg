@@ -89,4 +89,13 @@ describe('使用金创药', () => {
     expect(p.hp).toBe(0)
     expect(countOf(p, 'jinchuangyao')).toBe(1)
   })
+
+  it('未知 itemId 不崩：当作不能使用', () => {
+    const { room, p } = setup()
+    p.hp = 10
+    p.inventory.push({ itemId: 'nope_xx' as never, count: 1 })
+    expect(() => handleUseItem(room, 'p1', 0)).not.toThrow()
+    expect(p.inventory).toHaveLength(1)
+    expect(room.events.some((e) => e.type === 'notice' && e.text.includes('不能使用'))).toBe(true)
+  })
 })

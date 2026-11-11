@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { SIM_DT } from '../shared/constants'
 import {
   STATUSES, STATUS_SCALE, actionBlockedOf, applyStatus, cloneStatuses,
-  moveMulOf, scaleOfficial, tickStatuses, type StatusInstance, type StatusTick,
+  knownStatuses, moveMulOf, scaleOfficial, tickStatuses, type StatusId, type StatusInstance, type StatusTick,
 } from '../shared/status'
 
 /** 跑 seconds 秒，每步 SIM_DT，返回全部跳 */
@@ -23,6 +23,12 @@ describe('缩放系数 K', () => {
 
   it('炽炎袭的追魂 = 官方 20 ÷ K', () => {
     expect(scaleOfficial(20)).toBe(5)
+  })
+
+  it('非有限输入不当 NaN 漏进伤害 —— 坏的官方值按 0 处理', () => {
+    expect(scaleOfficial(NaN)).toBe(0)
+    expect(scaleOfficial(Infinity)).toBe(0)
+    expect(scaleOfficial(-Infinity)).toBe(0)
   })
 })
 
@@ -79,6 +85,19 @@ describe('applyStatus', () => {
     expect(list[0].remain).toBe(20)
   })
 
+  it('临近跳点刷新只更新强度与时长，不推迟已经累计的下一跳', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihun', 9, 5)
+    expect(tickStatuses(list, 2.5)).toEqual([])
+
+    applyStatus(list, 'zhuihun', 9, 38)
+    expect(list).toHaveLength(1)
+    expect(list[0].remain).toBe(9)
+    expect(tickStatuses(list, 0.5)).toEqual([
+      { id: 'zhuihun', effect: 'dot', amount: 38 },
+    ])
+  })
+
   it('移速状态漏传 mag 时按 1 算 —— 不能把人钉在原地', () => {
     // 原来的默认值是 0，而 moveMulOf 把任何 < 1 的 mag 都当减速，
     // 于是漏传 mag 的减速状态把移速乘成 0，人物再也动不了。
@@ -93,6 +112,57 @@ describe('applyStatus', () => {
     const ticks = tickStatuses(list, 3)
     expect(ticks).toHaveLength(1)
     expect(ticks[0].amount).toBe(0)
+  })
+
+  it('未知 id 直接忽略而不是抛错——快照/配置打错字不应把整个 tick 崩掉', () => {
+    const list: StatusInstance[] = []
+    expect(() =>
+      applyStatus(list, 'no-such-status' as StatusId, 5, 5),
+    ).not.toThrow()
+    expect(list).toEqual([])
+  })
+
+  it('非正或非有限 duration 一律不挂——NaN remain 会永不掉，Infinity 是永久状态', () => {
+    for (const duration of [0, -1, NaN, Infinity, -Infinity]) {
+      const list: StatusInstance[] = []
+      applyStatus(list, 'zhongdu', duration, 3)
+      expect(list, `duration=${duration}`).toEqual([])
+    }
+  })
+
+  it('mag 非有限时回落到按 effect 的缺省，而不是把 NaN 写入实例', () => {
+    const slow: StatusInstance[] = []
+    applyStatus(slow, 'jiansu', 2, NaN)
+    expect(slow[0].mag).toBe(1)
+    expect(moveMulOf(slow)).toBe(1)
+
+    const dot: StatusInstance[] = []
+    applyStatus(dot, 'zhongdu', 3, NaN)
+    expect(dot[0].mag).toBe(0)
+    expect(tickStatuses(dot, 3)[0].amount).toBe(0)
+  })
+
+  it('负 mag 归零——负 DoT 会把伤害变成回血，负 moveMul 会把 budget 拉成负数', () => {
+    const dot: StatusInstance[] = []
+    applyStatus(dot, 'zhongdu', 3, -5)
+    expect(dot[0].mag).toBe(0)
+    expect(tickStatuses(dot, 3)[0].amount).toBe(0)
+
+    const slow: StatusInstance[] = []
+    applyStatus(slow, 'jiansu', 2, -0.5)
+    expect(slow[0].mag).toBe(0)
+    expect(moveMulOf(slow)).toBe(0)
+  })
+
+  it('刷新时残缺的 remain/stacks 先修复——NaN 会让 Math.max 永远 NaN 导致永生或 NaN 层数', () => {
+    const list: StatusInstance[] = [
+      { id: 'zhongdu', remain: NaN, mag: 3, acc: 0, stacks: NaN },
+    ]
+    applyStatus(list, 'zhongdu', 5, 4)
+    expect(Number.isFinite(list[0].remain)).toBe(true)
+    expect(list[0].remain).toBe(5)
+    expect(Number.isFinite(list[0].stacks)).toBe(true)
+    expect(list[0].stacks).toBe(1)
   })
 })
 
@@ -147,6 +217,38 @@ describe('tickStatuses', () => {
     applyStatus(list, 'zhongdu', 1, 3)
     expect(tickStatuses(list, 3)).toEqual([])
     expect(list).toHaveLength(0)
+  })
+
+  it('同一步多状态到期分别按有效时长结算，不因移除相邻项漏跳', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhongdu', 1, 3)
+    applyStatus(list, 'zhuihun', 3, 5)
+    applyStatus(list, 'zaisheng', 6, 18)
+    applyStatus(list, 'hunmi', 2)
+
+    const ticks = tickStatuses(list, 9)
+    expect(ticks).toHaveLength(3)
+    expect(ticks.filter((t) => t.id === 'zhuihun')).toEqual([
+      { id: 'zhuihun', effect: 'dot', amount: 5 },
+    ])
+    expect(ticks.filter((t) => t.id === 'zaisheng')).toEqual([
+      { id: 'zaisheng', effect: 'regen', amount: 18 },
+      { id: 'zaisheng', effect: 'regen', amount: 18 },
+    ])
+    expect(list).toEqual([])
+    expect(actionBlockedOf(list)).toBe(false)
+  })
+
+  it('已有累计时间时跨过到期点也只结算存活期间的跳', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihun', 4, 5)
+    expect(tickStatuses(list, 2.5)).toEqual([])
+    expect(list[0].remain).toBe(1.5)
+
+    expect(tickStatuses(list, 9)).toEqual([
+      { id: 'zhuihun', effect: 'dot', amount: 5 },
+    ])
+    expect(list).toEqual([])
   })
 })
 
@@ -273,12 +375,45 @@ describe('叠层', () => {
     expect(ticks[0].amount).toBe(15)
   })
 
+  it('临近跳点叠层保留节奏，下一跳使用新强度乘当前层数', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihunfengjian', 12, 5)
+    expect(tickStatuses(list, 2.5)).toEqual([])
+
+    applyStatus(list, 'zhuihunfengjian', 12, 7)
+    expect(tickStatuses(list, 0.5)).toEqual([
+      { id: 'zhuihunfengjian', effect: 'dot', amount: 14 },
+    ])
+    expect(list).toHaveLength(1)
+    expect(list[0].stacks).toBe(2)
+    expect(list[0].remain).toBeCloseTo(11.5, 6)
+  })
+
   it('到期整条移除，不逐层衰减 —— 官方没写逐层掉，简单规则优先', () => {
     const list: StatusInstance[] = []
     applyStatus(list, 'zhuihunfengjian', 3, 5)
     applyStatus(list, 'zhuihunfengjian', 3, 5)
     tickStatuses(list, 3)
     expect(list).toHaveLength(0)
+  })
+
+  it('到期后重新施加从一层与零累计时间开始，不继承旧状态', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhuihunfengjian', 4, 5)
+    applyStatus(list, 'zhuihunfengjian', 4, 5)
+    expect(tickStatuses(list, 4)).toEqual([
+      { id: 'zhuihunfengjian', effect: 'dot', amount: 10 },
+    ])
+    expect(list).toEqual([])
+
+    applyStatus(list, 'zhuihunfengjian', 12, 7)
+    expect(list).toEqual([
+      { id: 'zhuihunfengjian', remain: 12, mag: 7, acc: 0, stacks: 1 },
+    ])
+    expect(tickStatuses(list, 2.5)).toEqual([])
+    expect(tickStatuses(list, 0.5)).toEqual([
+      { id: 'zhuihunfengjian', effect: 'dot', amount: 7 },
+    ])
   })
 })
 
@@ -307,5 +442,80 @@ describe('moveMulOf 的减速与加成', () => {
 
   it('什么都没有还是 1', () => {
     expect(moveMulOf([])).toBe(1)
+  })
+})
+
+describe('未知与损坏状态的防御', () => {
+  it('未知 id 不抛错：tick 清掉、派生函数跳过', () => {
+    const list = [{ id: 'ghost' as StatusId, remain: 5, mag: 5, acc: 0, stacks: 1 }]
+    expect(() => tickStatuses(list, 1)).not.toThrow()
+    expect(list).toEqual([])
+
+    const list2 = [{ id: 'ghost' as StatusId, remain: 5, mag: 0.5, acc: 0, stacks: 1 }]
+    expect(() => moveMulOf(list2)).not.toThrow()
+    expect(moveMulOf(list2)).toBe(1)
+    expect(() => actionBlockedOf(list2)).not.toThrow()
+    expect(actionBlockedOf(list2)).toBe(false)
+  })
+
+  it('损坏字段先修复：NaN remain 当到期、NaN acc 当 0、stacks<1 当 1', () => {
+    const list: StatusInstance[] = [
+      { id: 'zhongdu', remain: NaN, mag: 3, acc: 0, stacks: 1 },
+    ]
+    expect(tickStatuses(list, 1)).toEqual([])
+    expect(list).toEqual([])
+
+    const accBad: StatusInstance[] = [
+      { id: 'zhongdu', remain: 3, mag: 3, acc: NaN, stacks: 1 },
+    ]
+    expect(tickStatuses(accBad, 3)).toEqual([
+      { id: 'zhongdu', effect: 'dot', amount: 3 },
+    ])
+
+    const zeroStacks: StatusInstance[] = [
+      { id: 'zhongdu', remain: 3, mag: 3, acc: 0, stacks: 0 },
+    ]
+    expect(tickStatuses(zeroStacks, 3)).toEqual([
+      { id: 'zhongdu', effect: 'dot', amount: 3 },
+    ])
+  })
+
+  it('tick 的非法 dt 当 0：不回退 remain、不产生 NaN', () => {
+    const list: StatusInstance[] = []
+    applyStatus(list, 'zhongdu', 3, 3)
+    expect(tickStatuses(list, NaN)).toEqual([])
+    expect(list[0].remain).toBe(3)
+    expect(Number.isFinite(list[0].acc)).toBe(true)
+
+    const list2: StatusInstance[] = []
+    applyStatus(list2, 'zhongdu', 3, 3)
+    expect(tickStatuses(list2, -5)).toEqual([])
+    expect(list2[0].remain).toBe(3)
+  })
+
+  it('moveMul 负 mag 归 0、Infinity 加成忽略，DoT Infinity mag 不吐 Infinity', () => {
+    const neg: StatusInstance[] = [
+      { id: 'jiansu', remain: 2, mag: -0.5, acc: 0, stacks: 1 },
+    ]
+    expect(moveMulOf(neg)).toBe(0)
+
+    const inf: StatusInstance[] = [
+      { id: 'jiying', remain: 2, mag: Infinity, acc: 0, stacks: 1 },
+    ]
+    expect(moveMulOf(inf)).toBe(1)
+
+    const dotInf: StatusInstance[] = [
+      { id: 'zhongdu', remain: 3, mag: Infinity, acc: 0, stacks: 1 },
+    ]
+    expect(tickStatuses(dotInf, 3)).toEqual([
+      { id: 'zhongdu', effect: 'dot', amount: 0 },
+    ])
+  })
+})
+
+describe('knownStatuses', () => {
+  it('坏条目与非字符串 id 不抛错、不入选', () => {
+    expect(knownStatuses([null as any, { id: 'toString' } as any])).toEqual([])
+    expect(knownStatuses([{ id: 'jiying' } as any])).toHaveLength(1)
   })
 })

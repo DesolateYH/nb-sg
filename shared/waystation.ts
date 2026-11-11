@@ -60,15 +60,15 @@ const FEE_RUINS = 60
  * 距中心的距离写在注释里，方便一眼看出档位对不对。
  */
 export const WAYSTATIONS: Waystation[] = [
-  { id: 'cun', name: '中心村驿', x: 2570, y: 2400, fee: 0 },                // 170
-  { id: 'xigu1', name: '溪谷西北驿', x: 1546, y: 1451, fee: FEE_CREEK },     // 1277
-  { id: 'xigu2', name: '溪谷东北驿', x: 3312, y: 1687, fee: FEE_CREEK },     // 1158
-  { id: 'xigu3', name: '溪谷东南驿', x: 3046, y: 3433, fee: FEE_CREEK },     // 1218
-  { id: 'xigu4', name: '溪谷西驿', x: 1122, y: 2767, fee: FEE_CREEK },      // 1330
-  { id: 'guji1', name: '古迹西北驿', x: 899, y: 1462, fee: FEE_RUINS },      // 1770
-  { id: 'guji2', name: '古迹东北驿', x: 3898, y: 1535, fee: FEE_RUINS },     // 1730
-  { id: 'guji3', name: '古迹南驿', x: 2174, y: 4240, fee: FEE_RUINS },      // 1854
-  { id: 'guji4', name: '古迹西驿', x: 535, y: 2900, fee: FEE_RUINS },       // 1931
+  { id: 'cun', name: '中心村驿', x: 4970, y: 4800, fee: 0 },    // bamboo，距中心 170
+  { id: 'xigu1', name: '溪谷西北驿', x: 3760, y: 3760, fee: FEE_CREEK },    // creek，距中心 1471
+  { id: 'xigu2', name: '溪谷东北驿', x: 6013, y: 3852, fee: FEE_CREEK },    // creek，距中心 1540
+  { id: 'xigu3', name: '溪谷东南驿', x: 5446, y: 6016, fee: FEE_CREEK },    // creek，距中心 1377
+  { id: 'xigu4', name: '溪谷西驿', x: 3373, y: 5376, fee: FEE_CREEK },    // creek，距中心 1539
+  { id: 'guji1', name: '古迹西北驿', x: 2720, y: 3344, fee: FEE_RUINS },    // ruins，距中心 2539
+  { id: 'guji2', name: '古迹东北驿', x: 7046, y: 3503, fee: FEE_RUINS },    // ruins，距中心 2594
+  { id: 'guji3', name: '古迹南驿', x: 5225, y: 7212, fee: FEE_RUINS },    // ruins，距中心 2449
+  { id: 'guji4', name: '古迹西驿', x: 2082, y: 5528, fee: FEE_RUINS },    // ruins，距中心 2814
 ]
 
 const BY_ID = new Map<string, Waystation>(WAYSTATIONS.map((w) => [w.id, w]))
@@ -88,6 +88,7 @@ export function waystationOf(id: string): Waystation | null {
  * 但「取最近」让结果与 WAYSTATIONS 的书写顺序无关。
  */
 export function nearWaystation(x: number, y: number): Waystation | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
   let best: Waystation | null = null
   let bestD = Infinity
   for (const w of WAYSTATIONS) {

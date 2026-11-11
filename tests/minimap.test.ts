@@ -67,4 +67,10 @@ describe('worldToMini', () => {
     const b = worldToMini(0, 600, S)
     expect(a.x).toBeCloseTo(b.y)
   })
+
+  it('非有限尺寸退化成原点 —— 坏尺寸不当 NaN 漏进坐标', () => {
+    expect(worldToMini(10, 20, NaN)).toEqual({ x: 0, y: 0 })
+    expect(worldToMini(10, 20, Infinity)).toEqual({ x: 0, y: 0 })
+    expect(worldToMini(NaN, 20, S)).toEqual({ x: 0, y: 0 })
+  })
 })

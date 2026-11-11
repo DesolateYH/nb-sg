@@ -48,6 +48,12 @@ const TILE = 0x7d5548
 const TILE_LIGHT = 0xa5735d
 const WEED = 0x8f8449
 const WEED_LIGHT = 0xa8a066
+// 第四带 乱石岗：青灰的碎石。**不带暖色** —— 暖色的砖瓦属于「有人来过」，
+// 而这一带说的正是没人来过（见 4b50b3c 的设计）。色系与 Sprites.ts 给
+// 乱石岗圆石用的 0x3f4547 / 0x77807f 保持一致
+const STONE = 0x77807f
+const STONE_DARK = 0x3f4547
+const STONE_TOP = 0x9aa1a2
 // 村口石铺
 const COBBLE = 0x8a8272
 const COBBLE_DARK = 0x5f5a4e
@@ -233,6 +239,30 @@ function roofTile(g: Phaser.GameObjects.Graphics, x: number, sy: number, rng: ()
   g.lineBetween(x - w * 0.35, sy - 1.5, x + w * 0.35, sy - 1.5)
 }
 
+/** 碎石片：乱石岗的地被物。和碎砖同一形制（多边形带一道暗边），色系走青灰 */
+function stoneChip(g: Phaser.GameObjects.Graphics, x: number, sy: number, rng: () => number): void {
+  const w = 5 + rng() * 7
+  const h = 3 + rng() * 2.5
+  g.fillStyle(rng() < 0.5 ? STONE : STONE_DARK, 0.5 + rng() * 0.3)
+  g.fillPoints([
+    new Phaser.Geom.Point(x, sy),
+    new Phaser.Geom.Point(x + w, sy - 1 - rng() * 2),
+    new Phaser.Geom.Point(x + w * 0.85, sy + h),
+    new Phaser.Geom.Point(x - w * 0.1, sy + h + 1),
+  ], true)
+  g.fillStyle(0x2f3336, 0.4)
+  g.fillRect(x, sy + h, w, 1.2)
+}
+
+/** 乱石岗的卵石：与溪谷的卵石同一形制（椭圆 + 顶上一道高光），色系走青灰 */
+function screePebble(g: Phaser.GameObjects.Graphics, x: number, sy: number, rng: () => number): void {
+  const w = 4 + rng() * 6
+  g.fillStyle(STONE, 0.6)
+  g.fillEllipse(x, sy, w, w * Y_SCALE + 1.5, 10)
+  g.fillStyle(STONE_TOP, 0.5)
+  g.fillRect(x - w * 0.22, sy - w * 0.3 * Y_SCALE - 1, w * 0.45, 1.5)
+}
+
 /** 荒草：比内环的草更高更黄，向一侧倒 */
 function dryWeed(g: Phaser.GameObjects.Graphics, x: number, sy: number, rng: () => number): void {
   const h = 7 + rng() * 7
@@ -261,6 +291,15 @@ function groundItem(
     else if (r < 0.68) pebble(g, x, sy, rng)
     else if (r < 0.86) mudCrack(g, x, sy, rng)
     else siltStreak(g, x, sy, rng)
+    return
+  }
+  if (t === 'scree') {
+    // 乱石岗只有石头：碎砖与瓦片意味着「有人来过」，而这一带说的正是没人来过。
+    // 原来这里落进下面古迹带那一支，外环于是被撒了一片暖色砖瓦
+    if (r < 0.42) stoneChip(g, x, sy, rng)
+    else if (r < 0.68) screePebble(g, x, sy, rng)
+    else if (r < 0.9) dryWeed(g, x, sy, rng)
+    else stoneChip(g, x, sy, rng)
     return
   }
   if (r < 0.42) brickChip(g, x, sy, rng)
@@ -348,8 +387,14 @@ function drawPath(g: Phaser.GameObjects.Graphics, stamps: Stamp[], rng: () => nu
 // ---------- 入口 ----------
 
 /**
- * 色斑数量与地被物簇数。2400×2400 的图，一屏（1280×720）占全图 16%，
- * 所以这个量级下一屏里有三十来块色斑、七十来簇地被物。
+ * 色斑数量与地被物簇数。
+ *
+ * 图放大到 4800×4800 之后**数量没有跟着翻**，这是知情的取舍：一屏
+ * （1280×720 屏幕 = 1280×1200 世界像素，占全图 6.7%）现在约十五来块色斑、
+ * 三十来簇地被物（2400 那一版是三十来块 / 七十来簇）。翻到 880/1760 能把
+ * 密度补回原来的水平，但地面细节的绘制指令会翻倍（现在已是六万多条，
+ * 还要按 24 块贴图各重放一遍），开局烘烤的卡顿也跟着翻倍 —— 那一屏的
+ * 观感已经靠颗粒、交界带与地被物簇撑住了，不值得为「再密一点」付这个钱。
  */
 const MOTTLES = 220
 const CLUSTERS = 440

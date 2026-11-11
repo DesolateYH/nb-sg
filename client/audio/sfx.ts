@@ -171,11 +171,28 @@ export class Sfx {
   private noiseBuf: AudioBuffer | null = null
   private throttle = new SfxThrottle()
   private volume = DEFAULT_VOLUME
+  private recoveryTarget: Document | null = null
+  // 键盘手势由场景经 Keys 的守卫前回调接入，避免被游戏键的捕获监听截断。
+  private readonly recoveryGestures = ['pointerdown', 'touchend'] as const
+  private readonly recoverOnGesture = (): void => {
+    this.resume()
+  }
 
   /** 在用户手势里调。第一次调时才真正建 AudioContext */
   resume(): void {
     const ctx = this.ensure()
-    if (ctx && ctx.state === 'suspended') void ctx.resume()
+    if (ctx && ctx.state === 'suspended') {
+      this.waitForGesture()
+      try {
+        void ctx.resume().catch(() => {}).then(() => {
+          if (ctx.state === 'running' || ctx.state === 'closed') this.stopWaitingForGesture()
+        })
+      } catch {
+        // 保留手势监听，后续菜单/移动/音量操作会再尝试，不依赖入场页再次调用。
+      }
+    } else if (ctx?.state === 'running' || ctx?.state === 'closed') {
+      this.stopWaitingForGesture()
+    }
   }
 
   setVolume(v: number): void {
@@ -192,30 +209,66 @@ export class Sfx {
     return this.ctx?.state ?? 'none'
   }
 
+  private waitForGesture(): void {
+    if (this.recoveryTarget || typeof document === 'undefined') return
+    this.recoveryTarget = document
+    for (const type of this.recoveryGestures) {
+      this.recoveryTarget.addEventListener(type, this.recoverOnGesture, true)
+    }
+  }
+
+  private stopWaitingForGesture(): void {
+    if (!this.recoveryTarget) return
+    for (const type of this.recoveryGestures) {
+      this.recoveryTarget.removeEventListener(type, this.recoverOnGesture, true)
+    }
+    this.recoveryTarget = null
+  }
+
   private ensure(): AudioContext | null {
     if (this.ctx) return this.ctx
-    const Ctor = window.AudioContext
-      ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctor) return null
-    const ctx = new Ctor()
-    const master = ctx.createGain()
-    master.gain.value = this.volume
-    master.connect(ctx.destination)
-    this.ctx = ctx
-    this.master = master
-    // 一秒白噪声，全部打击音共用一份。每次现生成的话每一声都要
-    // 填四万多个采样，密集战斗里这一项就够掉帧
-    const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
-    const data = buf.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-    this.noiseBuf = buf
-    return ctx
+    if (typeof window === 'undefined') return null
+    let ctx: AudioContext | null = null
+    try {
+      const Ctor = window.AudioContext
+        ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (!Ctor) return null
+      ctx = new Ctor()
+      const master = ctx.createGain()
+      master.gain.value = this.volume
+      master.connect(ctx.destination)
+      // 一秒白噪声，全部打击音共用一份。每次现生成的话每一声都要
+      // 填四万多个采样，密集战斗里这一项就够掉帧
+      const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+      const data = buf.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+      // 全部成功后才缓存，初始化失败不留下无法重试的半成品。
+      this.ctx = ctx
+      this.master = master
+      this.noiseBuf = buf
+      return ctx
+    } catch {
+      try {
+        void ctx?.close().catch(() => {})
+      } catch {
+        // 清理失败同样不能打断游戏。
+      }
+      this.waitForGesture()
+      return null
+    }
   }
 
   play(id: SfxId): void {
-    if (this.volume === 0) return
+    // 初始化失败后只等下一次手势，不让战斗事件逐帧重建 context。
+    if (this.volume === 0 || (this.recoveryTarget && !this.ctx)) return
     const ctx = this.ensure()
-    if (!ctx || !this.master || ctx.state !== 'running') return
+    if (!ctx || !this.master) return
+    if (ctx.state !== 'running') {
+      if (ctx.state === 'suspended') this.waitForGesture()
+      else if (ctx.state === 'closed') this.stopWaitingForGesture()
+      return
+    }
+    this.stopWaitingForGesture()
     if (!this.throttle.allow(id, ctx.currentTime * 1000)) return
     for (const v of SFX[id]) this.voice(ctx, this.master, v)
   }
@@ -242,6 +295,12 @@ export class Sfx {
       bp.Q.value = v.q ?? 1
       src.connect(bp)
       bp.connect(env)
+      // 每层结束后只释放自己的连接，主音量节点继续供其它声部使用。
+      src.onended = () => {
+        src.disconnect()
+        bp.disconnect()
+        env.disconnect()
+      }
       src.start(t0, Math.random() * 0.5, v.dur)
       src.stop(t0 + v.dur)
       return
@@ -254,6 +313,10 @@ export class Sfx {
       osc.frequency.exponentialRampToValueAtTime(v.freqTo, t0 + v.dur)
     }
     osc.connect(env)
+    osc.onended = () => {
+      osc.disconnect()
+      env.disconnect()
+    }
     osc.start(t0)
     osc.stop(t0 + v.dur)
   }

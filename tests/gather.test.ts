@@ -13,6 +13,7 @@ import { walkable } from '../shared/pathfind'
 import { CENTER_X, CENTER_Y, PATROL_RADIUS, PLAYER_R } from '../shared/constants'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { handleGather, tickGatherNodes } from '../server/net'
+import { rollDrops } from '../server/spawner'
 import { countOf } from '../server/inventory'
 import { buildWorld } from '../server/loop'
 import { parseClientMsg } from '../shared/protocol'
@@ -147,6 +148,12 @@ describe('nearGatherNode', () => {
   it('荒郊野外返回 null', () => {
     expect(nearGatherNode(1, 1)).toBe(null)
   })
+
+  it('NaN 坐标返回 null，不是随便一处采集点', () => {
+    expect(nearGatherNode(NaN, 2400)).toBe(null)
+    expect(nearGatherNode(2400, NaN)).toBe(null)
+    expect(nearGatherNode(NaN, NaN)).toBe(null)
+  })
 })
 
 describe('采集', () => {
@@ -276,5 +283,28 @@ describe('协议与快照', () => {
     expect(buildWorld(room).gathered).toEqual([])
     handleGather(room, 'p1', n.id)
     expect(buildWorld(room).gathered).toEqual([n.id])
+  })
+})
+
+/**
+ * 掉落滚动数值边界（elite.test.ts 不在本轮独占 scope 内，借世界层测试文件安放此例）。
+ * rand 是可注入的：测试替身经常返回 1 去逼临界，这时不夹的话
+ * min + floor(1 * (max - min + 1)) = max + 1，掉得比表里写的还多。
+ */
+describe('掉落滚动的数值边界', () => {
+  it('概率判定用掉一次 rand 后第二次恰好返回 1，数量仍落在 [min,max] 内', () => {
+    const seq = [0, 1]
+    let i = 0
+    const rand = () => seq[Math.min(i++, seq.length - 1)]
+    const drops = rollDrops('hongdiao', rand, false)
+    const wuzhu = drops.filter((d) => d.itemId === 'wuzhu')
+    expect(wuzhu).toHaveLength(1)
+    expect(wuzhu[0].count).toBeGreaterThanOrEqual(20)
+    expect(wuzhu[0].count).toBeLessThanOrEqual(40)
+  })
+
+  it('未知怪类型返回空掉落而不是读 undefined.drops 抛错', () => {
+    // m.type 来自怪状态（可被坏存档污染），结算时撞上未知类型不该中断整个 tick
+    expect(rollDrops('不存在的怪' as any, () => 0, false)).toEqual([])
   })
 })

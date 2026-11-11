@@ -45,6 +45,7 @@ export interface Wind {
  * 一眼看得出是程序生成的。
  */
 export function windAt(t: number): Wind {
+  if (!Number.isFinite(t)) return windAt(0)
   const gust = 1 + 0.3 * Math.sin((t / GUST_A) * Math.PI * 2)
     + 0.15 * Math.sin((t / GUST_B) * Math.PI * 2 + 1.7)
   return { x: WIND_BASE_X * WIND_SPEED, y: WIND_BASE_Y * WIND_SPEED, gust }
@@ -80,15 +81,34 @@ interface Mote {
   seed: number
 }
 
-/** 飘物数量。铺满 1.6 屏所以不用很多；再多会变成下雪 */
+/** 飘物数量（基准视口 1280×720 下）。铺满 1.6 屏所以不用很多；再多会变成下雪 */
 const MOTES = 54
-/** 回绕区间：比一屏大 1.6 倍，边缘生成/消失看不见 */
+/**
+ * 回绕区间的**基准**跨度：比基准视口（1280×720）大 1.6 倍，边缘生成/消失看不见。
+ *
+ * 实际跨度按**当前视口**算（见 viewportSpan）：main.ts 用的是 RESIZE，画布等于
+ * 窗口尺寸，写死这份基准值的话，2560×1440 这种常见窗口下飘物只铺满中间
+ * 2048×1920 —— 屏幕左右各 256px、上下各 240px 完全没有飘尘。
+ */
 const SPAN_X = 1280 * 1.6
 const SPAN_Y = (720 / Y_SCALE) * 1.6
 
 /** 云影：几块，每块多大 */
 const CLOUDS = 5
 const CLOUD_R = 320
+
+/**
+ * 当前视口的回绕跨度。拿不到场景（单测替身）或视口还没量出来时退回基准值 ——
+ * 那时画布就是基准视口，退回即原行为。
+ */
+function viewportSpan(scene: Phaser.Scene | undefined): { sx: number; sy: number } {
+  const w = scene?.scale?.width ?? 0
+  const h = scene?.scale?.height ?? 0
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+    return { sx: SPAN_X, sy: SPAN_Y }
+  }
+  return { sx: w * 1.6, sy: (h / Y_SCALE) * 1.6 }
+}
 
 interface Cloud {
   x: number
@@ -121,6 +141,9 @@ export class Ambient {
   private motes: Mote[]
   private clouds: Cloud[]
   private t = 0
+  /** 当前视口的回绕跨度，每帧跟着画布变（RESIZE 下窗口一拉伸就得跟着变） */
+  private spanX = SPAN_X
+  private spanY = SPAN_Y
 
   constructor(
     /** 云影层：地面之上、技能预警圈之下 */
@@ -129,10 +152,20 @@ export class Ambient {
     private readonly moteG: Phaser.GameObjects.Graphics,
     cx: number, cy: number,
   ) {
+    const { sx, sy } = viewportSpan(cloudG.scene)
+    this.spanX = sx
+    this.spanY = sy
+    // 数量按面积同比放大：只把跨度放大而不加数量，大屏上会稀成原来的几分之几。
+    // 基准视口下 area/baseArea = 1，数量与原来一致；更小的窗口保持基准数量，
+    // 不为了「密度一致」把飘物砍到玩家看不清
+    const area = sx * sy
+    const baseArea = SPAN_X * SPAN_Y
+    const moteCount = Math.max(MOTES, Math.round(MOTES * (area / baseArea)))
+    const cloudCount = Math.max(CLOUDS, Math.round(CLOUDS * (area / baseArea)))
     const rng = makeRng(20260824)
-    this.motes = Array.from({ length: MOTES }, () => ({
-      x: cx + (rng() - 0.5) * SPAN_X,
-      y: cy + (rng() - 0.5) * SPAN_Y,
+    this.motes = Array.from({ length: moteCount }, () => ({
+      x: cx + (rng() - 0.5) * sx,
+      y: cy + (rng() - 0.5) * sy,
       z: 4 + rng() * 46,
       spin: rng() * Math.PI * 2,
       r: 1.4 + rng() * 2.6,
@@ -140,9 +173,9 @@ export class Ambient {
       seed: rng() * 1000,
     }))
     // 云影撒得比飘物更散：一屏里同时只该看见一两块，多了像天阴了
-    this.clouds = Array.from({ length: CLOUDS }, () => ({
-      x: cx + (rng() - 0.5) * SPAN_X * 1.8,
-      y: cy + (rng() - 0.5) * SPAN_Y * 1.8,
+    this.clouds = Array.from({ length: cloudCount }, () => ({
+      x: cx + (rng() - 0.5) * sx * 1.8,
+      y: cy + (rng() - 0.5) * sy * 1.8,
       r: CLOUD_R * (0.6 + rng() * 0.8),
       speed: 0.5 + rng() * 0.6,
       seed: rng() * 1000,
@@ -153,6 +186,9 @@ export class Ambient {
   update(dtMs: number, cx: number, cy: number): void {
     const dt = Math.min(0.1, dtMs / 1000)   // 掉帧时不让粒子瞬移一大段
     this.t += dt
+    const { sx, sy } = viewportSpan(this.cloudG.scene)
+    this.spanX = sx
+    this.spanY = sy
     const w = windAt(this.t)
     this.drawClouds(dt, w, cx, cy)
     this.drawMotes(dt, w, cx, cy)
@@ -165,8 +201,8 @@ export class Ambient {
       // 云比地面上的东西慢：它在很高的地方，视差上该慢
       c.x += w.x * w.gust * 0.35 * c.speed * dt
       c.y += w.y * w.gust * 0.35 * c.speed * dt
-      c.x = wrapAround(c.x, cx, SPAN_X * 1.8)
-      c.y = wrapAround(c.y, cy, SPAN_Y * 1.8)
+      c.x = wrapAround(c.x, cx, this.spanX * 1.8)
+      c.y = wrapAround(c.y, cy, this.spanY * 1.8)
       const sy = screenY(c.y)
       // 一块云影 = 四个错开的椭圆叠出的不规则暗斑。单个椭圆读作一个圆形污点
       for (let k = 0; k < 4; k++) {
@@ -192,8 +228,8 @@ export class Ambient {
       const sway = Math.sin(this.t * 1.7 + m.seed) * 9
       m.x += (w.x * w.gust * m.drag - w.y * sway * 0.06) * dt
       m.y += (w.y * w.gust * m.drag + w.x * sway * 0.03) * dt
-      m.x = wrapAround(m.x, cx, SPAN_X)
-      m.y = wrapAround(m.y, cy, SPAN_Y)
+      m.x = wrapAround(m.x, cx, this.spanX)
+      m.y = wrapAround(m.y, cy, this.spanY)
       m.spin += dt * (1.2 + m.drag * 2.4)
 
       const tint = MOTE_TINT[ringAt(m.x, m.y)]

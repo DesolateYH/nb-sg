@@ -149,6 +149,21 @@ describe('减速与昏迷', () => {
     expect(p.path).toEqual([])
   })
 
+  it('昏迷时即使身上还留着路径也不摆跑步姿势 —— 站着不动却跑是骗人', () => {
+    const p = mkPlayer()
+    const ctx = mkCtx()
+    // 先起一段路径并走一步，anim 是 run
+    stepPlayer(p, { type: 'moveTo', x: CENTER_X + 400, y: CENTER_Y }, ctx)
+    expect(p.anim).toBe('run')
+    const x0 = p.x
+    // 昏迷：不能动，但路径还在（昏迷不清除路径，结束后还要接着走）
+    applyStatus(p.statuses, 'hunmi', 1)
+    stepPlayer(p, null, ctx)
+    expect(p.vx).toBe(0)
+    expect(p.x).toBe(x0)
+    expect(p.anim).not.toBe('run')
+  })
+
   it('DoT 的跳以 statusTick 吐出来，交给服务端结算', () => {
     const p = mkPlayer()
     applyStatus(p.statuses, 'zhongdu', 6, 3)
@@ -193,5 +208,21 @@ describe('障碍与边界', () => {
     expect(p.y).toBeGreaterThanOrEqual(PLAYER_R)
     expect(p.x).toBeLessThanOrEqual(MAP.width - PLAYER_R)
     expect(p.y).toBeLessThanOrEqual(MAP.height - PLAYER_R)
+  })
+
+  it('非有限 moveTo 坐标直接忽略：保留原路径与移动落点', () => {
+    const p = mkPlayer()
+    stepPlayer(p, { type: 'moveTo', x: CENTER_X + 300, y: CENTER_Y }, mkCtx())
+    const savedPath = p.path.map((w) => ({ ...w }))
+    const savedTarget = p.moveTarget ? { ...p.moveTarget } : null
+    const x0 = p.x
+    for (const bad of [{ x: NaN, y: CENTER_Y }, { x: CENTER_X, y: NaN }, { x: Infinity, y: CENTER_Y }]) {
+      stepPlayer(p, { type: 'moveTo', ...bad }, mkCtx())
+      expect(p.moveTarget).toEqual(savedTarget)
+      expect(p.path.length).toBeLessThanOrEqual(savedPath.length)
+      expect(Number.isFinite(p.x)).toBe(true)
+      expect(Number.isFinite(p.y)).toBe(true)
+    }
+    expect(p.x).toBeGreaterThan(x0)
   })
 })

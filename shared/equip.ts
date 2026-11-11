@@ -74,6 +74,9 @@ export const EQUIPS: Partial<Record<ItemId, EquipDef>> = {
 
 /** 认不出就是 null。itemId 可能来自存档或协议，都是外部输入 */
 export function equipOf(id: ItemId): EquipDef | null {
+  // id 必须是字符串：['tiejian'] 这类数组在查表时会 ToPropertyKey 转成
+  // 'tiejian' 字符串，从而绕过校验并查到真装备
+  if (typeof id !== 'string') return null
   // 必须查自有属性：EQUIPS 是普通对象，'toString' / '__proto__' 这类原型键
   // 取出来是函数或对象，`?? null` 拦不住
   if (!Object.prototype.hasOwnProperty.call(EQUIPS, id)) return null
@@ -88,9 +91,14 @@ export function equipOf(id: ItemId): EquipDef | null {
  */
 export function equipBonus(e: Equipped): Attrs {
   const out: Attrs = { ...ZERO_ATTRS }
+  // 装备栏整体也是外部输入：空值或非对象一律当没穿，不让 `e[part]` 抛错
+  if (e === null || typeof e !== 'object') return out
   for (const part of EQUIP_PARTS) {
     const id = e[part]
-    if (id === null) continue
+    if (id === null || id === undefined) continue
+    // 槽位也必须是字符串：数组 ['tiejian'] 会在查表时转成 'tiejian'，
+    // 坏的非字符串槽位查到真装备属于类型混淆
+    if (typeof id !== 'string') continue
     if (!Object.prototype.hasOwnProperty.call(EQUIPS, id)) continue
     const def = EQUIPS[id]
     if (!def) continue

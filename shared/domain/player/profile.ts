@@ -1,8 +1,9 @@
 import { maxHpFor } from '../../classes'
+import { expToNext } from '../../constants'
 import { equipBonus, type Equipped } from '../../equip'
 import type { BountyState } from '../../bounty'
 import type { Stats } from '../../stats'
-import type { WaystationId } from '../../waystation'
+import { HOME_STATION, type WaystationId } from '../../waystation'
 import type { ClassId, InventorySlot, PlayerState } from '../../types'
 
 /**
@@ -73,9 +74,22 @@ export function profileOf(p: PlayerState): SavedProfile {
  * 那条记录共用数组，否则玩家进游戏后捡的每一件东西都会倒灌回那份旧快照。
  */
 export function restoreProfile(p: PlayerState, saved: SavedProfile): void {
-  p.level = saved.level
-  p.exp = saved.exp
-  p.wuzhu = saved.wuzhu
+  // SQLite 的 INTEGER 列也能留下文本、负数或 Infinity；仓储类型不等于运行时校验。
+  // 逐字段退回新角色起点，保留同份存档里仍然有效的背包与探索进度。
+  // 尤其不能让 Infinity 经验进入升级的 while 循环。
+  p.level = Number.isSafeInteger(saved.level) && saved.level >= 1 ? saved.level : 1
+  p.exp = Number.isSafeInteger(saved.exp) && saved.exp >= 0 ? saved.exp : 0
+  /**
+   * 经验还必须落在 **[0, expToNext(level))** 里。
+   *
+   * 上面那道校验只挡住了非有限值，`Number.MAX_SAFE_INTEGER` 这种**有限**的
+   * 巨型数照样过得去。而 `grantExp` 是 `while (p.exp >= expToNext(p.level))`
+   * 逐级往上走 —— 拿 MAX_SAFE_INTEGER 当 3 级的经验，那个循环要跑约 3e13 次，
+   * 每轮还往 `room.events` 里推一条 levelup：内存先爆，进程再卡死。
+   * 存档是外部输入，这一类「有限但离谱」的值必须夹回合法区间。
+   */
+  if (p.exp >= expToNext(p.level)) p.exp = expToNext(p.level) - 1
+  p.wuzhu = Number.isSafeInteger(saved.wuzhu) && saved.wuzhu >= 0 ? saved.wuzhu : 0
   p.inventory = saved.inventory.map((s) => ({ ...s }))
   p.equipped = { ...saved.equipped }
   p.bounty = saved.bounty ? { ...saved.bounty } : null
@@ -83,11 +97,23 @@ export function restoreProfile(p: PlayerState, saved: SavedProfile): void {
   // 踏勘过的驿站。漏掉这一行的后果是「走遍四带之后重登，传送页又只剩中心村」——
   // 而它是只增不减的探索进度，丢了没有任何补回来的途径
   p.visited = [...saved.visited]
+  /**
+   * **中心村永远在列表里。** 玩家一出生就站在那儿，存档里没有它（老存档、
+   * 或者被改坏了）不该导致「连家都传不回去」—— 那是传送页唯一免费的目的地。
+   *
+   * 这条规则原来只在 `Store.parseVisited`（适配层）里兜。可 `restoreProfile`
+   * 才是「存档进角色」的领域入口，任何绕过仓储直接恢复存档的调用点
+   * （离线待保存那份就是 `profileOf` 的原样拷贝）都不经过它 —— 领域层自己
+   * 得把这条不变量守住，不能只靠适配层。
+   */
+  if (!p.visited.includes(HOME_STATION)) p.visited.unshift(HOME_STATION)
 
   // 四条属性不进存档也不进协议：存了 level 与 equipped 就够，由它们现算。
   // 这一行必须排在 equipped 之后、夹血之前
   p.maxHp = maxHpFor(p.cls, p.level, equipBonus(p.equipped))
-  p.hp = Math.min(saved.hp, p.maxHp)
+  // NaN 或损坏文本经过 Math.min 仍是 NaN，下面的 <= 0 也拦不住。
+  // 无法恢复的生命按重登复活处理；正常有限值仍保留受伤程度与小数。
+  p.hp = Number.isFinite(saved.hp) ? Math.min(saved.hp, p.maxHp) : p.maxHp
   // 死的时候断的线，重登回满。存着 0 血让他一进来就倒在原地，
   // 等于把「死亡」这件事也存进了档，而死亡惩罚本来只是一次原地复活
   if (p.hp <= 0) p.hp = p.maxHp

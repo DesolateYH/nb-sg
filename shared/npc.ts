@@ -174,6 +174,9 @@ export const BUYBACK: Partial<Record<ItemId, number>> & {
 
 /** 玩家站得够近吗。服务端与客户端共用这一条，UI 上的「太远」不会和服务端判的不一样 */
 export function nearNpc(npc: NpcDef, x: number, y: number): boolean {
+  if (!npc || typeof npc !== 'object') return false
+  if (!Number.isFinite(npc.x) || !Number.isFinite(npc.y)) return false
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false
   return Math.hypot(x - npc.x, y - npc.y) <= NPC_RANGE
 }
 

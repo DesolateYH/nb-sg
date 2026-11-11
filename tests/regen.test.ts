@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { regenAll, resolveMobAttack, resolvePlayerAction } from '../server/combatResolve'
+import { runTick } from '../server/loop'
 import { spawnAllMobs } from '../server/spawner'
 import {
   OUT_OF_COMBAT_S, REGEN_INTERVAL_S, REGEN_PER_S, TICK_DT,
 } from '../shared/constants'
 import { regenStep, regenTickAmount } from '../shared/regen'
+import { applyStatus } from '../shared/status'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -28,6 +30,11 @@ function run(room: Room, seconds: number): void {
   for (let i = 0; i < Math.round(seconds / TICK_DT); i++) regenAll(room)
 }
 
+/** 让状态跳和恢复走真实世界循环，覆盖二者的先后顺序 */
+function runWorld(room: Room, seconds: number): void {
+  for (let i = 0; i < Math.round(seconds / TICK_DT); i++) runTick(room)
+}
+
 describe('regenStep', () => {
   it('按上限的百分比回，不是按固定点数 —— 固定点数对豪杰（160 血）'
     + '和阴阳士（90 血）快慢差一倍', () => {
@@ -37,6 +44,23 @@ describe('regenStep', () => {
 
   it('跟时间成正比', () => {
     expect(regenStep(100, 2)).toBeCloseTo(regenStep(100, 1) * 2)
+  })
+
+  it('非正或非有限上限、以及非正或非有限 dt 都视为无回血——'
+    + '0 上限仍回 1 会给已死者凭空加血，负数会变成隐性扣血', () => {
+    expect(regenStep(-100, 1)).toBe(0)
+    expect(regenStep(100, -1)).toBe(0)
+    expect(regenStep(NaN, 1)).toBe(0)
+    expect(regenStep(Infinity, 1)).toBe(0)
+    expect(regenStep(100, NaN)).toBe(0)
+    expect(regenStep(100, Infinity)).toBe(0)
+  })
+
+  it('regenTickAmount 对非法上限返回 0——而不是 Math.max(1,…) 兜底出凭空的 1 点或 NaN', () => {
+    expect(regenTickAmount(0)).toBe(0)
+    expect(regenTickAmount(-100)).toBe(0)
+    expect(regenTickAmount(NaN)).toBe(0)
+    expect(regenTickAmount(Infinity)).toBe(0)
   })
 })
 
@@ -68,6 +92,45 @@ describe('脱战计时', () => {
     run(room, OUT_OF_COMBAT_S + 0.2)
     expect(p.combat).toBe(0)
   })
+
+  it('毒还在跳时不能按最初挨打时间脱战，最后一跳后才重新等恢复', () => {
+    const { room, p } = setup()
+    const snake = [...room.mobs.values()].find((m) => m.type === 'zhuyeqing')!
+    snake.x = p.x + 10
+    snake.y = p.y
+    p.hp = p.maxHp - 20
+    p.regenAcc = REGEN_INTERVAL_S - TICK_DT
+    resolveMobAttack(room, snake)
+    const afterBite = p.hp
+    // 甩掉攻击源，只让那次咬击留下的 6 秒中毒继续结算。
+    room.mobs.clear()
+
+    runWorld(room, 9)
+    const afterPoison = afterBite - 2 * 3
+    expect(p.hp).toBe(afterPoison)
+    expect(p.statuses).toEqual([])
+    expect(p.combat).toBeGreaterThan(0)
+    runWorld(room, 2.5)
+    expect(p.hp).toBe(afterPoison)
+    runWorld(room, 2)
+    expect(p.hp).toBeGreaterThan(afterPoison)
+  })
+
+  it.each(['player', 'mob'] as const)('%s 死亡时清空战斗倒计时与恢复零头', (kind) => {
+    const { room, p } = setup()
+    const entity = kind === 'player' ? p : [...room.mobs.values()][0]
+    entity.dead = true
+    entity.hp = 0
+    entity.combat = OUT_OF_COMBAT_S
+    entity.regenAcc = REGEN_INTERVAL_S - TICK_DT
+
+    regenAll(room)
+
+    expect(entity.hp).toBe(0)
+    expect(entity.combat).toBe(0)
+    expect(entity.regenAcc).toBe(0)
+    expect(room.events.filter((e) => e.type === 'heal')).toEqual([])
+  })
 })
 
 describe('回血', () => {
@@ -86,6 +149,19 @@ describe('回血', () => {
     p.hp = p.maxHp - 1
     run(room, 60)
     expect(p.hp).toBe(p.maxHp)
+  })
+
+  it('封顶的最后一跳只报告实际恢复量，之后不再发空治疗事件', () => {
+    const { room, p } = setup()
+    p.hp = p.maxHp - 1
+    expect(regenTickAmount(p.maxHp)).toBeGreaterThan(1)
+
+    run(room, 3 * REGEN_INTERVAL_S)
+
+    expect(p.hp).toBe(p.maxHp)
+    expect(room.events.filter((e) => e.type === 'heal')).toEqual([
+      { type: 'heal', targetId: p.id, amount: 1, x: p.x, y: p.y },
+    ])
   })
 
   it('死人不回 —— 躺着自己站起来的话复活倒计时就没意义了', () => {
@@ -163,5 +239,29 @@ describe('怪也回血', () => {
     const after = m.hp
     run(room, 2)
     expect(m.hp).toBe(after)
+  })
+
+  it('追魂的后续跳也维持怪的战斗状态，到期后再等脱战恢复', () => {
+    const { room } = setup()
+    const m = [...room.mobs.values()][0]
+    room.mobs.clear()
+    room.mobs.set(m.id, m)
+    room.players.clear()
+    room.clients.clear()
+    m.hp = m.maxHp - 1
+    m.combat = OUT_OF_COMBAT_S
+    m.regenAcc = REGEN_INTERVAL_S - TICK_DT
+    // 炽炎袭实际使用的追魂配置；没有活跃攻击源，只推进遗留状态。
+    applyStatus(m.statuses, 'zhuihun', 9, 5)
+
+    runWorld(room, 11.5)
+    const afterPoison = m.maxHp - 1 - 3 * 5
+    expect(m.hp).toBe(afterPoison)
+    expect(m.statuses).toEqual([])
+    expect(m.combat).toBeGreaterThan(0)
+    runWorld(room, 3)
+    expect(m.hp).toBe(afterPoison)
+    runWorld(room, 2)
+    expect(m.hp).toBeGreaterThan(afterPoison)
   })
 })

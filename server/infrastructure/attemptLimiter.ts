@@ -38,13 +38,19 @@ export class AttemptLimiter {
 
   /** 放行返回 true 并扣掉一个令牌；超限返回 false（不扣，也不惩罚性延长） */
   take(key: string): boolean {
+    // 连一个完整令牌都放不下的桶不能放行，包括第一次见到的键。
+    if (this.burst < 1) return false
     const t = this.now()
     const b = this.buckets.get(key)
     if (!b) {
       this.buckets.set(key, { tokens: this.burst - 1, at: t })
       return true
     }
-    b.tokens = Math.min(this.burst, b.tokens + ((t - b.at) / 1000) * this.perSec)
+    // **回拨的那段时间不算数。** Date.now 会被 NTP 校时、虚拟机从挂起中
+    // 恢复拨回去；不夹住的话 `tokens + 负数` 会变成负数，一个正常地址
+    // 在接下来的一段时间里一直取不到令牌 —— 自己把自己限流了。
+    const dt = Math.max(0, t - b.at)
+    b.tokens = Math.min(this.burst, b.tokens + (dt / 1000) * this.perSec)
     b.at = t
     if (b.tokens < 1) return false
     b.tokens -= 1
@@ -59,6 +65,7 @@ export class AttemptLimiter {
   prune(): void {
     const t = this.now()
     for (const [key, b] of this.buckets) {
+      // 回拨时 dt 是负数，桶看起来更不满，不会被误删 —— 与 take 的夹法同向
       if (b.tokens + ((t - b.at) / 1000) * this.perSec >= this.burst) {
         this.buckets.delete(key)
       }

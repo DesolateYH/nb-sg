@@ -61,6 +61,9 @@ export class Reconciler {
   private marks: PathMark[] = []
 
   init(p: PlayerState): void {
+    // 先克隆再动：直接在 p 上改 statuses 等于改写调用方的对象，
+    // 而调用方在 init 之后还会继续用它（后续 r.local 与它成了同一份）。
+    p = clonePlayer(p)
     // 首个快照/存档也可能来自比客户端新的服务端：未知 id 在入口就滤掉，
     // 否则下一帧 predict -> stepPlayer -> tickStatuses 会读 undefined 抛错。
     p.statuses = knownStatuses(p.statuses)
@@ -178,7 +181,17 @@ export class Reconciler {
     // 重放。targetPos 对所有重放步用同一个值——它只在追击途中影响结果，
     // 误差上限是一个 RTT 内怪的位移，且一进射程就归零。
     const ctx = this.ctxFor(base, map, targetPos)
-    for (const input of this.pending) stepPlayer(base, input.cmd, ctx)
+    const marksBySeq = new Map(this.marks.map((m) => [m.seq, m]))
+    for (const input of this.pending) {
+      stepPlayer(base, input.cmd, ctx)
+      // 纠偏后 moveTo 可能从新起点寻路；后续 ack 必须取重放后的路径，
+      // 否则落点虽相同，仍会把纠偏前的绕路重新带回来。
+      const pendingMark = marksBySeq.get(input.seq)
+      if (pendingMark) {
+        pendingMark.path = base.path.map((w) => ({ ...w }))
+        pendingMark.moveTarget = base.moveTarget ? { ...base.moveTarget } : null
+      }
+    }
 
     this.state = base
     return Math.hypot(base.x - prevX, base.y - prevY)

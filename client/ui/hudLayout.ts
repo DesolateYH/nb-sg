@@ -78,6 +78,14 @@ export const MINIMAP_MARGIN = 10
 export function minimapRect(
   viewW: number, insets: Insets = NO_INSETS, viewH = Infinity,
 ): Rect | null {
+  // 非有限输入返回 null：NaN 参与的比较恒假会跳过两个「放不下」判断，
+  // 最后返回 x/y 为 NaN/Infinity 的矩形。viewH=+Infinity 是默认值（高度不限），
+  // 只有 NaN 是坏的；insets.bottom 本函数不读，不拦它。
+  if (!Number.isFinite(viewW)
+    || !Number.isFinite(insets.left)
+    || !Number.isFinite(insets.right)
+    || !Number.isFinite(insets.top)
+    || Number.isNaN(viewH)) return null
   // 判「放不放得下」用的是**安全区宽度**：刘海吃掉一截之后可用的就那么多
   const safeW = viewW - insets.left - insets.right
   if (safeW < PANEL.x + PANEL.w + MINIMAP_SIZE + MINIMAP_MARGIN * 2) return null

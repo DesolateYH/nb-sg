@@ -35,6 +35,12 @@ describe('withinAoi', () => {
     expect(withinAoi(0, 0, AOI_RADIUS - 1, 0)).toBe(true)
     expect(withinAoi(0, 0, AOI_RADIUS + 1, 0)).toBe(false)
   })
+
+  it('负半径等于空视野，就算站同一点也看不见', () => {
+    expect(withinAoi(0, 0, 10, 0, -50)).toBe(false)
+    expect(withinAoi(0, 0, 0, 0, -1)).toBe(false)
+    expect(withinAoi(0, 0, 0, 0, -Infinity)).toBe(false)
+  })
 })
 
 describe('cullAoi', () => {
@@ -50,6 +56,12 @@ describe('cullAoi', () => {
   it('全在圈内时返回的元素是原对象，不复制', () => {
     const items = [{ id: 'a', x: 0, y: 0 }]
     expect(cullAoi(items, 0, 0)[0]).toBe(items[0])
+  })
+
+  it('坏条目与非有限坐标不抛错、不入选', () => {
+    const items = [null as any, { id: 'a', x: NaN, y: 0 }, { id: 'b', x: 0, y: 0 }]
+    expect(cullAoi(items, 0, 0).map((i: any) => i?.id)).toEqual(['b'])
+    expect(withinAoi(NaN, 0, 0, 0, 10)).toBe(false)
   })
 })
 

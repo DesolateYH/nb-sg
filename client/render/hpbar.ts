@@ -56,9 +56,19 @@ export function hpColor(ratio: number): number {
  *   满血"掉"到当前血量，看起来像刚被打了一下
  */
 export function stepLag(lag: number, ratio: number, dtMs: number): number {
-  if (!Number.isFinite(lag)) return ratio
-  if (ratio >= lag) return ratio
-  return Math.max(ratio, lag - (DRAIN_PER_S * dtMs) / 1000)
+  // 存量残影也夹在 0..1：坏掉的 lag（如 2）不夹的话，残影条会比血条宽。
+  const l = Number.isFinite(lag) ? Math.min(1, Math.max(0, lag)) : NaN
+  // ratio 坏读数（NaN/Infinity）判不出涨跌，残影不动 —— 把 NaN 存下去会
+  // 污染之后每一帧（Math.max(0, NaN) 是 NaN）。
+  const r = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : NaN
+  // 首帧（lag 坏）：直接取当前血量，ratio 也坏时按空处理。
+  if (Number.isNaN(l)) return Number.isNaN(r) ? 0 : r
+  if (Number.isNaN(r)) return l
+  if (r >= l) return r
+  // dt 坏读数：负数会让残影退负到 1 以上（比血条还宽），NaN 会算出 NaN。
+  // +Infinity 按长帧处理 —— 马上退到当前血量。
+  const dt = Number.isFinite(dtMs) ? Math.max(0, dtMs) : (dtMs > 0 ? Infinity : 0)
+  return Math.max(r, l - (DRAIN_PER_S * dt) / 1000)
 }
 
 /**

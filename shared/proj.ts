@@ -1,4 +1,9 @@
-import type { ProjKind } from './types'
+import type { ProjectileState, ProjKind } from './types'
+
+/** 锁定弹只能命中出膛时的目标；未锁定的弹丸沿用碰撞命中规则。 */
+export function projectileCanHit(pr: Pick<ProjectileState, 'targetId'>, targetId: string): boolean {
+  return pr.targetId === null || pr.targetId === targetId
+}
 
 /**
  * 弹丸的**分类信息**：配色与「是不是物理弹丸」。
@@ -43,5 +48,17 @@ export function projPhysicalOf(kind: ProjKind): boolean {
 }
 
 export function projColorOf(kind: ProjKind): number {
-  return PROJ_COLOR[kind]
+  // kind 必须是字符串且是表里的自有键：PROJ_COLOR 继承了 Object.prototype，
+  // 'toString' / '__proto__' 这类键取出来是函数或对象，`??` 拦不住，
+  // 返回非 number 会把渲染的填充色毒成不可用值
+  if (typeof kind !== 'string' || !Object.prototype.hasOwnProperty.call(PROJ_COLOR, kind)) {
+    return 0xffffff
+  }
+  // 未知 kind（存档/协议脏数据）兜底白色：这里承诺 number，
+  // 返回 undefined 会让渲染拿到不可用的填充色。
+  // 原型链上的键不算一种 kind：PROJ_COLOR 是普通对象，
+  // '__proto__' / 'toString' 读到的是原型链上的东西，不能当颜色。
+  if (typeof kind !== 'string'
+    || !Object.prototype.hasOwnProperty.call(PROJ_COLOR, kind)) return 0xffffff
+  return PROJ_COLOR[kind as ProjKind] ?? 0xffffff
 }

@@ -86,4 +86,20 @@ describe('慢连接在协议层', () => {
     ws.emit('close')
     expect(watch.size).toBe(0)
   })
+
+  it('已入场连接因协议错误开始关闭后，不配合关闭握手也会及时强关', () => {
+    const { ws, watch, advance } = setup()
+    // 真正的 ws.close() 会先到 CLOSING，等握手结束才发 close 事件。
+    ws.close = () => { ws.closed = true; ws.readyState = 2 }
+    join(ws)
+    ws.emit('message', '非法 JSON')
+    expect(ws.last()).toMatchObject({ t: 'error', code: 'BAD_MESSAGE' })
+
+    watch.sweep()
+    advance(1_000)
+    watch.sweep()
+
+    expect(ws.terminated).toBe(true)
+    expect(watch.size).toBe(0)
+  })
 })

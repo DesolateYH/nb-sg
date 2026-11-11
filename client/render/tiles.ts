@@ -40,7 +40,11 @@ export const MAX_BAKE_TILE = 800
 
 /** 一个轴上的切分点：尽量均匀，长度全是整数，加起来正好是 total */
 function splitAxis(total: number, max: number): { at: number; len: number }[] {
-  const n = Math.max(1, Math.ceil(total / max))
+  // 边长是整数，所以「不超过 max」对整数边长来说就是不超过 floor(max)。
+  // 直接拿 max 算块数会切出超过 max 的块：total=5、max=2.5 时 n=2、
+  // 两块 3+2，其中 3 > 2.5。max 为整数时 floor(max) === max，行为不变
+  const cap = Math.max(1, Math.floor(max))
+  const n = Math.max(1, Math.ceil(total / cap))
   const out: { at: number; len: number }[] = []
   let at = 0
   for (let i = 0; i < n; i++) {
@@ -59,13 +63,19 @@ function splitAxis(total: number, max: number): { at: number; len: number }[] {
  * 块之间不重叠、不留缝，并集正好是整张图。
  */
 export function tileGrid(w: number, h: number, max: number): BakeTile[] {
+  // 宽高不合法时没有图可切。负数会切出负宽块，NaN 切出零块；Infinity 会
+  // 让 splitAxis 的 n 是 Infinity，循环到内存爆炸。这里统一返回空数组。
+  if (!Number.isFinite(w) || !Number.isFinite(h)) return []
+  const W = Math.floor(w)
+  const H = Math.floor(h)
+  if (W <= 0 || H <= 0) return []
   // max 非法时没有「块上限」可言，整张图当一块返回。
   // 不能退回 1：0 会让 `total / max` 变成 Infinity、循环永远停不下来，
   // 而 1 会切出一堆 1px 的碎块 —— 两者都不是「退化成整张图」该有的样子
-  if (!Number.isFinite(max) || max < 1) return [{ x: 0, y: 0, w, h }]
+  if (!Number.isFinite(max) || max < 1) return [{ x: 0, y: 0, w: W, h: H }]
   const tiles: BakeTile[] = []
-  for (const row of splitAxis(h, max)) {
-    for (const col of splitAxis(w, max)) {
+  for (const row of splitAxis(H, max)) {
+    for (const col of splitAxis(W, max)) {
       tiles.push({ x: col.at, y: row.at, w: col.len, h: row.len })
     }
   }
@@ -82,8 +92,11 @@ export function tileWanted(
   t: BakeTile, view: { x: number; y: number; right: number; bottom: number },
   margin: number,
 ): boolean {
-  return t.x < view.right + margin && t.x + t.w > view.x - margin
-    && t.y < view.bottom + margin && t.y + t.h > view.y - margin
+  // 非有限外扩（NaN）会让四段比较全假，等于一块都不烤；负外扩只会缩小视野。
+  // 两者都按 0 处理 —— 视野外扩少一点是卡顿，多一点是反正的，但没有不烤。
+  const m = Number.isFinite(margin) && margin > 0 ? margin : 0
+  return t.x < view.right + m && t.x + t.w > view.x - m
+    && t.y < view.bottom + m && t.y + t.h > view.y - m
 }
 
 /**

@@ -150,9 +150,9 @@ export class Guide {
   private fresh = true
   private seeded = false
 
-  /** 收到 welcome 时装上这个角色。重连会再走一次，重新读一遍记录是对的 */
+  /** 首次装上或切换角色时读本机偏好；同凭据重连保留当前会话状态。 */
   bind(credential: string): void {
-    if (credential === '') return
+    if (credential === '' || credential === this.credential) return
     this.credential = credential
     this.fresh = !hasGuidePrefs(credential)
     this.prefs = loadGuidePrefs(credential)
@@ -162,7 +162,7 @@ export class Guide {
   /**
    * 老角色第一次在本机进场时把引导整条收起来。
    *
-   * 每次 bind 之后只做一次：判据是「本机没有这个角色的记录」+「角色已经在玩了」。
+   * 首次装上或切换角色后只做一次：判据是「本机没有这个角色的记录」+「角色已经在玩了」。
    * 不做这一步的话，换台机器登录一个 8 级角色，第一眼看到的是
    * 「右键点地走两步」。
    */

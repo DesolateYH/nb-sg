@@ -140,12 +140,25 @@ describe('悬赏纯函数', () => {
     expect(bountyOf('zhusun')).toBe(BOUNTIES.zhusun)
     expect(bountyOf('toString' as BountyId)).toBeNull()
     expect(bountyOf('__proto__' as BountyId)).toBeNull()
+    expect(bountyOf(['zhuyeqing'] as any)).toBeNull()
+    expect(bountyOf({ toString: () => 'zhuyeqing' } as any)).toBeNull()
   })
 
   it('bountyDone —— 打够 need 才算完成，差一个都不算', () => {
     expect(bountyDone({ id: 'zhuyeqing', killed: mobDef.need })).toBe(true)
     expect(bountyDone({ id: 'zhuyeqing', killed: mobDef.need - 1 })).toBe(false)
     expect(bountyDone({ id: 'zhuyeqing', killed: mobDef.need + 1 })).toBe(true)
+  })
+
+  it('bountyDone 拒绝伪造进度 —— 字符串强制转换、NaN、无穷、小数、空对象都不算够', () => {
+    expect(bountyDone({ id: 'zhuyeqing', killed: '5' as unknown as number })).toBe(false)
+    expect(bountyDone({ id: 'zhuyeqing', killed: NaN })).toBe(false)
+    expect(bountyDone({ id: 'zhuyeqing', killed: Infinity })).toBe(false)
+    expect(bountyDone({ id: 'zhuyeqing', killed: 4.5 })).toBe(false)
+    expect(bountyDone({ id: 'zhuyeqing', killed: -1 })).toBe(false)
+    expect(bountyDone({ id: 'zhuyeqing', killed: undefined as unknown as number })).toBe(false)
+    expect(bountyDone(null as unknown as Parameters<typeof bountyDone>[0])).toBe(false)
+    expect(bountyDone({ id: 'no_such_bounty' as Parameters<typeof bountyDone>[0]['id'], killed: 99 })).toBe(false)
   })
 
   it('bountyTargetName —— 打怪类取怪名，采集类取物品名', () => {
@@ -168,6 +181,24 @@ describe('悬赏纯函数', () => {
   it('bountyUnit —— 打怪用「只」，采集用「份」', () => {
     expect(bountyUnit(mobDef)).toBe('只')
     expect(bountyUnit(itemDef)).toBe('份')
+  })
+
+  it('损坏的 def 不抛 —— 未知类别、未知目标、空对象都给空结果', () => {
+    const weird = { kind: 'weird', id: 'x' } as unknown as BountyDef
+    expect(bountyTargetName(weird)).toBe('')
+    expect(bountyUnit(weird)).toBe('')
+    expect(bountyCountsMob(weird, 'zhuyeqing')).toBe(false)
+    expect(bountyCountsItem(weird, 'zhusun')).toBe(false)
+    const badMob = { kind: 'mob', id: 'x', mob: 'nope' } as unknown as BountyDef
+    const badItem = { kind: 'item', id: 'x', item: 'nope' } as unknown as BountyDef
+    expect(() => bountyTargetName(badMob)).not.toThrow()
+    expect(() => bountyTargetName(badItem)).not.toThrow()
+    expect(bountyTargetName(badMob)).toBe('')
+    expect(bountyTargetName(badItem)).toBe('')
+    expect(bountyTargetName(null as unknown as BountyDef)).toBe('')
+    expect(bountyUnit(null as unknown as BountyDef)).toBe('')
+    expect(bountyCountsMob(null as unknown as BountyDef, 'zhuyeqing')).toBe(false)
+    expect(bountyCountsItem(null as unknown as BountyDef, 'zhusun')).toBe(false)
   })
 })
 

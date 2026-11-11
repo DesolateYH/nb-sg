@@ -36,6 +36,24 @@ describe('tileGrid', () => {
     expect(tiles.some((t) => t.x + t.w === w && t.y + t.h === h)).toBe(true)
   })
 
+  it('上限是小数时每块也不超过上限 —— 整数边长只能落到 floor(max)', () => {
+    // 用 max 直接算块数会切出超过 max 的块：total=5、max=2.5 时
+    // n=2、两块 3+2，其中 3 > 2.5。边长是整数，所以上限要按 floor(max) 算
+    for (const max of [1.1, 1.5, 2.3, 2.5, 3.7, 5.5, 7.9]) {
+      for (const [w, h] of [[5, 5], [10, 7], [13, 3]]) {
+        for (const t of tileGrid(w, h, max)) {
+          expect(t.w, `max=${max} ${w}×${h} 切出 ${t.w}`).toBeLessThanOrEqual(max)
+          expect(t.h, `max=${max} ${w}×${h} 切出 ${t.h}`).toBeLessThanOrEqual(max)
+        }
+      }
+    }
+    // 与生产同量级的小数上限（800.5 等价于 800）
+    for (const t of tileGrid(4800, 2880, 800.5)) {
+      expect(t.w).toBeLessThanOrEqual(800.5)
+      expect(t.h).toBeLessThanOrEqual(800.5)
+    }
+  })
+
   it('尺寸尽量均匀 —— 不留 4096 + 704 那种碎条', () => {
     const tiles = tileGrid(4800, 2880, 2048)
     const ws = [...new Set(tiles.map((t) => t.w))]
@@ -65,6 +83,20 @@ describe('tileGrid', () => {
 
   it('max 为负时退化成整张图', () => {
     expect(tileGrid(10, 10, -5)).toEqual([{ x: 0, y: 0, w: 10, h: 10 }])
+  })
+
+  it('宽高不合法时返回空 —— 负数会切出负宽块，NaN 切出零块，行为不一致', () => {
+    expect(tileGrid(0, 100, 800)).toEqual([])
+    expect(tileGrid(-10, 100, 800)).toEqual([])
+    expect(tileGrid(100, 0, 800)).toEqual([])
+    expect(tileGrid(100, -5, 800)).toEqual([])
+    expect(tileGrid(NaN, 100, 800)).toEqual([])
+    expect(tileGrid(100, NaN, 800)).toEqual([])
+  })
+
+  it('宽高 Infinity 时不死循环 —— splitAxis 的 n 会是 Infinity，循环到内存爆炸', () => {
+    expect(tileGrid(Infinity, 100, 800)).toEqual([])
+    expect(tileGrid(100, Infinity, 800)).toEqual([])
   })
 })
 
@@ -115,5 +147,12 @@ describe('tileWanted', () => {
     const far = { x: 500, y: 100, w: 200, h: 200 }
     expect(tileWanted(far, view(0, 100), 0)).toBe(false)
     expect(tileWanted(far, view(0, 100), TILE_MARGIN)).toBe(true)
+  })
+
+  it('外扩非有限或负数时按 0 处理 —— NaN 会让所有块都不在，地面永远不烤', () => {
+    expect(tileWanted(t, view(150, 150), NaN)).toBe(true)
+    expect(tileWanted(t, view(150, 150), Infinity)).toBe(true)
+    // 负外扩只会把视野缩得更小，退化成 0 不改变「远处不要」的结论
+    expect(tileWanted(t, view(5000, 5000), -100)).toBe(false)
   })
 })

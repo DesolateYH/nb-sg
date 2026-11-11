@@ -235,6 +235,19 @@ describe('stepMob 击退与硬直', () => {
     expect(m.y).toBeCloseTo(y0, 6)
   })
 
+  it('昏迷时即使速度已归零也不摆跑步姿势 —— 站着不动却跑是骗人', () => {
+    const m = mk('zhuyeqing')
+    // 先追一步，anim 是 run
+    run(m, { x: m.x + 100, y: m.y }, 1)
+    expect(m.anim).toBe('run')
+    // 昏迷：速度衰减到 0 之后，anim 要回到 idle
+    applyStatus(m.statuses, 'hunmi', 1)
+    run(m, null, 40)
+    expect(m.vx).toBe(0)
+    expect(m.vy).toBe(0)
+    expect(m.anim).not.toBe('run')
+  })
+
   it('击退硬直走 hitstop，不给怪挂任何状态', () => {
     // hitstop 是物理表现不是异常：0.25 秒、只为不让 AI 抹掉击退速度。
     // 做成状态的话每次剑荡八荒都会在怪头上闪一个「昏」字图标
@@ -334,5 +347,46 @@ describe('stepProjectile 追踪弹道', () => {
       expect(stepProjectile(pr, SIM_DT, MAP, null)).toBe(true)
     }
     expect(pr.x).toBeGreaterThan(1144)
+  })
+
+  it('dt=0/NaN 不毒坐标：位置与 traveled 不变，NaN 速度弹丸当场销毁而不是永生', () => {
+    const pr = mkProj()
+    expect(stepProjectile(pr, 0, MAP, null)).toBe(true)
+    expect(pr.x).toBe(1200)
+    expect(pr.traveled).toBe(0)
+
+    const pr2 = mkProj()
+    expect(stepProjectile(pr2, NaN, MAP, null)).toBe(true)
+    expect(pr2.x).toBe(1200)
+    expect(Number.isFinite(pr2.x)).toBe(true)
+    expect(Number.isFinite(pr2.traveled)).toBe(true)
+
+    const bad = mkProj({ x: NaN, y: NaN, vx: NaN, vy: NaN, traveled: NaN })
+    expect(stepProjectile(bad, SIM_DT, MAP, null)).toBe(false)
+  })
+
+  it('怪物 dt=0/NaN 是空步：不产生 NaN 速度，NaN 不秒清冷却与复活', () => {
+    const m = mk('zhuyeqing')
+    m.attackCd = 5
+    const x0 = m.x
+    const y0 = m.y
+    stepMob(m, 0, MAP, null)
+    expect(m.x).toBe(x0)
+    expect(m.y).toBe(y0)
+    expect(Number.isFinite(m.vx)).toBe(true)
+    expect(m.vx).toBe(0)
+    expect(m.attackCd).toBe(5)
+
+    const m2 = mk('zhuyeqing')
+    m2.attackCd = 5
+    stepMob(m2, NaN, MAP, null)
+    expect(m2.attackCd).toBe(5)
+    expect(Number.isFinite(m2.vx)).toBe(true)
+    expect(Number.isFinite(m2.x)).toBe(true)
+
+    const dead = mk('zhuyeqing', { dead: true, hp: 0, respawn: 10 })
+    stepMob(dead, NaN, MAP, null)
+    expect(dead.dead).toBe(true)
+    expect(dead.respawn).toBe(10)
   })
 })

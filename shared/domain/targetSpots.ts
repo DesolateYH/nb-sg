@@ -78,7 +78,7 @@ export const BOARD_SPOT: TargetSpot = { x: BOARD.x, y: BOARD.y, radius: NPC_RANG
  * 但仍然过一遍 bountyOf：撤掉一张悬赏之后老存档里还留着它的 id。
  */
 export function bountySpots(b: BountyState | null): TargetSpots | null {
-  if (b === null) return null
+  if (b === null || typeof b !== 'object') return null
   const def = bountyOf(b.id)
   if (def === null) return null
   if (bountyDone(b)) {
@@ -104,6 +104,9 @@ const DIRS = ['正东', '东南', '正南', '西南', '正西', '西北', '正�
  * 距离**不带单位**，和驿站页那一列同一个量（见 Menu 的 stationRows）。
  */
 export function bearingFromVillage(x: number, y: number): { dir: string; dist: number } {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return { dir: '', dist: 0 }
+  }
   const dx = x - CENTER_X
   const dy = y - CENTER_Y
   const dist = Math.round(Math.hypot(dx, dy))

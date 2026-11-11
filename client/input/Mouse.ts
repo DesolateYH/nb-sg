@@ -32,12 +32,23 @@ export function clampToMap(wx: number, wy: number): { x: number; y: number } {
  */
 export class Mouse {
   private presses: MousePress[] = []
+  private scene: Phaser.Scene | null = null
 
   private onDown = (p: Phaser.Input.Pointer): void => {
     // 触点归 Touch.ts 管。两边都收的话，手指按在技能按钮上会同时产生一次
     // 「右键点地移动」——角色会往按钮那个方向跑
     if (p.wasTouch) return
-    const w = clampToMap(p.worldX, worldYOf(p.worldY))
+    // 中键和侧键没有游戏绑定，不能当作左键确认技能落点。
+    if (p.button !== 0 && p.button !== 2) return
+    const rawWx = p.worldX
+    const rawScreenY = p.worldY
+    // 非有限坐标（NaN / ±Infinity）不入队：落点会变成真命令或真 cast，
+    // 而下游的 finiteNum / sim 守门本来就会把它丢掉，这里直接跳过更干净。
+    // 必须在 worldYOf 转换**之前**判有限性：worldYOf 会把 Infinity 钳成 0，
+    // 钳成 0 之后反而成了合法落点。
+    if (!Number.isFinite(rawWx) || !Number.isFinite(rawScreenY)) return
+    const rawWy = worldYOf(rawScreenY)
+    const w = clampToMap(rawWx, rawWy)
     this.presses.push({
       // button: 0 左键 / 2 右键
       button: p.button === 2 ? 'right' : 'left',
@@ -47,13 +58,20 @@ export class Mouse {
   }
 
   attach(scene: Phaser.Scene): void {
+    if (this.scene === scene) return
+    if (this.scene) this.detach(this.scene)
+    this.scene = scene
     // 不关掉的话右键会弹出浏览器菜单，整个操作方式就没法用
     scene.input.mouse?.disableContextMenu()
     scene.input.on('pointerdown', this.onDown)
   }
 
   detach(scene: Phaser.Scene): void {
+    // 旧场景的延迟收尾不能卸掉当前场景或清空它的新输入。
+    if (this.scene !== scene) return
     scene.input.off('pointerdown', this.onDown)
+    this.scene = null
+    this.presses = []
   }
 
   /** 取走本帧攒下的所有按下事件 */

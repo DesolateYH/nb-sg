@@ -8,6 +8,7 @@ import { BOARD, MERCHANT } from '../shared/npc'
 import { bountyOf } from '../shared/bounty'
 import { emptyStats, parseStats, rankPlayers } from '../shared/stats'
 import { Store } from '../server/persistence'
+import { buildSelf, buildWorld } from '../server/loop'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -105,8 +106,73 @@ describe('rankPlayers', () => {
     expect(list[0].nickname).toBe('甲')
   })
 
+  it('按组队页拼接真实快照：同昵称同分仍保留角色 id、职业、稳定顺序和本人身份', () => {
+    const room = new Room()
+    const me = newPlayer('p1', '同名', 'jianshi', room.map)
+    const a = newPlayer('p2', '同名', 'youxia', room.map)
+    const leader = newPlayer('p3', '先行者', 'haojie', room.map)
+    const b = newPlayer('p4', '同名', 'yinyangshi', room.map)
+    for (const p of [me, a, leader, b]) {
+      p.level = 10
+      p.stats.kills = 30
+      room.addPlayer(p, ctx(p.id))
+    }
+    leader.level = 11
+    leader.stats.kills = 0
+    const world = buildWorld(room)
+    const self = buildSelf(room, me.id)
+    const others = world.players.filter((p) => p.id !== me.id).map((p) => ({
+      id: p.id, nickname: p.nickname, cls: p.cls, level: p.level, kills: p.kills,
+    }))
+    // Menu.renderParty 把 others 放前、自己放最后；同分时应保留这个顺序。
+    const rows = [
+      ...others,
+      { id: me.id, nickname: me.nickname, cls: me.cls, level: me.level, kills: self.stats.kills },
+    ]
+    const beforeWorld = structuredClone(world)
+    const beforeRows = structuredClone(rows)
+    for (const p of world.players) Object.freeze(p)
+    Object.freeze(world.players)
+    for (const row of rows) Object.freeze(row)
+    Object.freeze(rows)
+
+    const ranked = rankPlayers(rows)
+    expect(ranked.map((p) => ({ id: p.id, cls: p.cls }))).toEqual([
+      { id: leader.id, cls: 'haojie' },
+      { id: a.id, cls: 'youxia' },
+      { id: b.id, cls: 'yinyangshi' },
+      { id: me.id, cls: 'jianshi' },
+    ])
+    expect(ranked.filter((p) => p.id === me.id)).toHaveLength(1)
+    expect(ranked.find((p) => p.id === me.id)).toBe(rows[rows.length - 1])
+    for (const row of ranked) expect(row).toBe(rows.find((p) => p.id === row.id))
+    expect(ranked).not.toBe(rows)
+    expect(rows).toEqual(beforeRows)
+    expect(world).toEqual(beforeWorld)
+  })
+
   it('空名单不炸', () => {
     expect(rankPlayers([])).toEqual([])
+  })
+
+  it('非有限等级或击杀按 0 处理，不把排序变成 NaN 顺序', () => {
+    const mk = (nickname: string, level: number, kills: number) => ({ nickname, level, kills })
+    const out = rankPlayers([mk('坏', NaN, 99), mk('好', 1, 0)])
+    expect(out.map((p) => p.nickname)).toEqual(['好', '坏'])
+  })
+
+  it('非数组与非有限进度不炸、不破坏排序', () => {
+    // 旧代码对 null 直接抛 TypeError（展开运算符不能作用于 null）。
+    expect(rankPlayers(null as any)).toEqual([])
+    expect(rankPlayers(undefined as any)).toEqual([])
+    const rows = [
+      { nickname: '甲', level: NaN, kills: 5 },
+      { nickname: '乙', level: 2, kills: NaN },
+    ]
+    const out = rankPlayers(rows as any)
+    expect(out).toHaveLength(2)
+    // 非有限值按 0 处理，乙（2 级）排在甲（0 级）前面。
+    expect(out[0].nickname).toBe('乙')
   })
 })
 
@@ -138,5 +204,13 @@ describe('战绩存档', () => {
 
   it('缺字段的按 0 补 —— 加一项统计不能让老存档整个作废', () => {
     expect(parseStats(JSON.stringify({ kills: 9 }))).toEqual({ ...emptyStats(), kills: 9 })
+  })
+
+  it('超出安全整数与负零都不进战绩 —— 1e21 与 -0 一律退回 0', () => {
+    expect(parseStats(JSON.stringify({ kills: 1e21 }))).toEqual(emptyStats())
+    expect(parseStats(JSON.stringify({ kills: 9007199254740993 }))).toEqual(emptyStats())
+    expect(parseStats('{"kills":-0}')).toEqual(emptyStats())
+    expect(Object.is(parseStats('{"kills":-0}').kills, 0)).toBe(true)
+    expect(parseStats('{"kills":9007199254740991}').kills).toBe(9007199254740991)
   })
 })

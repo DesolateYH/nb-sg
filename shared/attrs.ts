@@ -23,11 +23,14 @@ export const ZERO_ATTRS: Attrs = { wuli: 0, zhili: 0, tizhi: 0, minjie: 0 }
 
 /** 逐条相加。等级属性 + 装备加成走这一条，两处相加的写法不重复 */
 export function sumAttrs(a: Attrs, b: Attrs): Attrs {
+  const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+  const x = (a && typeof a === 'object') ? (a as unknown as Record<string, unknown>) : {}
+  const y = (b && typeof b === 'object') ? (b as unknown as Record<string, unknown>) : {}
   return {
-    wuli: a.wuli + b.wuli,
-    zhili: a.zhili + b.zhili,
-    tizhi: a.tizhi + b.tizhi,
-    minjie: a.minjie + b.minjie,
+    wuli: num(x.wuli) + num(y.wuli),
+    zhili: num(x.zhili) + num(y.zhili),
+    tizhi: num(x.tizhi) + num(y.tizhi),
+    minjie: num(x.minjie) + num(y.minjie),
   }
 }
 
@@ -113,9 +116,22 @@ export const ATTRS_GROWTH: Record<ClassId, Attrs> = {
   youxia: { wuli: 3, zhili: 0, tizhi: 4, minjie: 0 },
 }
 
+/**
+ * 属性模板是只读的。模块级可变表会被任意调用方顺手改掉，改一次全员派生
+ * 都跟错 —— 冻结到嵌套的每职业向量为止，`attrsOf` 每次返回的副本不受影响。
+ */
+for (const v of Object.values(ATTRS_BASE)) Object.freeze(v)
+Object.freeze(ATTRS_BASE)
+for (const v of Object.values(ATTRS_GROWTH)) Object.freeze(v)
+Object.freeze(ATTRS_GROWTH)
+Object.freeze(ZERO_ATTRS)
+
 /** 该职业吃哪条主属性。人物页与技能页据此决定怎么标注那条 0 */
 export function mainAttrOf(cls: ClassId): 'wuli' | 'zhili' {
-  return ATTRS_BASE[cls].wuli > 0 ? 'wuli' : 'zhili'
+  if (typeof cls !== 'string' || !Object.prototype.hasOwnProperty.call(ATTRS_BASE, cls)) {
+    return 'zhili'
+  }
+  return ATTRS_BASE[cls as ClassId].wuli > 0 ? 'wuli' : 'zhili'
 }
 
 /**
@@ -124,8 +140,11 @@ export function mainAttrOf(cls: ClassId): 'wuli' | 'zhili' {
  * 这和「路径不进协议」是同一个论证（见 README「架构一句话」）。
  */
 export function attrsOf(cls: ClassId, level: number): Attrs {
-  const b = ATTRS_BASE[cls]
-  const g = ATTRS_GROWTH[cls]
+  if (typeof cls !== 'string' || !Object.prototype.hasOwnProperty.call(ATTRS_BASE, cls)) {
+    return { ...ZERO_ATTRS }
+  }
+  const b = ATTRS_BASE[cls as ClassId]
+  const g = ATTRS_GROWTH[cls as ClassId]
   // 1 级是起点，更低的等级（存档被改坏、或调用方算错）夹回 1 级而不是负成长
   // 非有限等级（NaN / ±Infinity）同样退回 1 级：Math.floor(NaN) 是 NaN，
   // 不做这一步的话 Math.max(0, NaN) 还是 NaN，四条属性会一起烂掉

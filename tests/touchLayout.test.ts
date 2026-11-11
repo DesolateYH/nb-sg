@@ -3,7 +3,7 @@ import { PANEL, minimapRect, overlaps } from '../client/ui/hudLayout'
 import {
   MIN_HIT, hitButton, stickKnob, stickVector, touchLayout, uiScaleOf, wantsTouchUi,
 } from '../client/ui/touchLayout'
-import { NO_INSETS } from '../client/ui/safeArea'
+import { NO_INSETS, insetRect } from '../client/ui/safeArea'
 
 const PORTRAIT = touchLayout(390, 844, 7)
 const LANDSCAPE = touchLayout(844, 390, 7)
@@ -25,6 +25,12 @@ describe('uiScaleOf', () => {
   it('有上下界 —— 小屏上按钮不能小到点不中，平板上不能大到占半屏', () => {
     expect(uiScaleOf(240, 320)).toBeGreaterThanOrEqual(0.85)
     expect(uiScaleOf(2000, 2000)).toBeLessThanOrEqual(1.4)
+  })
+
+  it('非有限短边回下界 —— NaN 算出来会污染整套排版的半径', () => {
+    expect(uiScaleOf(NaN, 844)).toBe(0.85)
+    expect(uiScaleOf(390, NaN)).toBe(0.85)
+    expect(uiScaleOf(NaN, NaN)).toBe(0.85)
   })
 })
 
@@ -149,6 +155,42 @@ describe('极矮视口', () => {
   }
 })
 
+describe('静止摇杆的垂直安全区', () => {
+  const CASES = [
+    { name: '分屏横条', w: 844, h: 150, insets: NO_INSETS },
+    { name: '带上下安全区的矮屏', w: 844, h: 180, insets: NOTCH },
+    {
+      name: '安全区高度小于摇杆直径', w: 844, h: 150,
+      insets: { top: 60, right: 0, bottom: 60, left: 0 },
+    },
+  ]
+
+  for (const { name, w, h, insets } of CASES) {
+    it(`${name}时摇杆完整留在有效安全区内`, () => {
+      const safe = insetRect(w, h, insets)
+      const { stick } = touchLayout(w, h, 7, insets)
+      expect(stick.y, '摇杆上缘越出安全区').toBeGreaterThanOrEqual(safe.y + stick.r)
+      expect(stick.y, '摇杆下缘越出安全区').toBeLessThanOrEqual(safe.y + safe.h - stick.r)
+      expect(stick.x, '摇杆左缘越出安全区').toBeGreaterThanOrEqual(safe.x + stick.r)
+      expect(stick.x, '摇杆右缘越出安全区').toBeLessThanOrEqual(safe.x + safe.w - stick.r)
+    })
+  }
+
+  it('普通手机和平板的摇杆位置与尺寸保持既有排版', () => {
+    const fixtures = [
+      { w: 390, h: 844, x: 70.2, y: 723.285714, r: 52 },
+      { w: 844, h: 390, x: 151.92, y: 269.285714, r: 52 },
+      { w: 820, h: 1180, x: 147.6, y: 998, r: 78.4 },
+    ]
+    for (const { w, h, x, y, r } of fixtures) {
+      const { stick } = touchLayout(w, h, 7)
+      expect(stick.x).toBeCloseTo(x, 5)
+      expect(stick.y).toBeCloseTo(y, 5)
+      expect(stick.r).toBeCloseTo(r, 5)
+    }
+  })
+})
+
 describe('矮但两行排得下的视口', () => {
   /**
    * 390×220：rowA=90.8、rowB=34.7，两行相距 56.1px，比两颗小按钮的
@@ -250,12 +292,22 @@ describe('stickVector', () => {
     expect(stickVector({ x: 0, y: 0 }, NaN, 0)).toBeNull()
     expect(stickVector({ x: 0, y: 0 }, 0, Infinity)).toBeNull()
   })
+
+  it('非有限的原点也不产生方向 —— NaN 原点会算出 NaN 的单位向量', () => {
+    expect(stickVector({ x: NaN, y: 0 }, 100, 100)).toBeNull()
+    expect(stickVector({ x: Infinity, y: 0 }, 100, 100)).toBeNull()
+  })
 })
 
 describe('stickKnob', () => {
   it('非有限的触点把摇杆帽留在原点 —— 不能算出 NaN 的偏移', () => {
     expect(stickKnob({ x: 0, y: 0 }, NaN, 0)).toEqual({ dx: 0, dy: 0 })
     expect(stickKnob({ x: 0, y: 0 }, 0, Infinity)).toEqual({ dx: 0, dy: 0 })
+  })
+
+  it('非有限的原点把摇杆帽留在原点', () => {
+    expect(stickKnob({ x: NaN, y: 0 }, 100, 100)).toEqual({ dx: 0, dy: 0 })
+    expect(stickKnob({ x: Infinity, y: 0 }, 100, 100)).toEqual({ dx: 0, dy: 0 })
   })
 
   it('正常触点下满偏停在圈上', () => {

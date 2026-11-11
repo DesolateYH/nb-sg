@@ -32,6 +32,9 @@ export interface Positioned {
 export function withinAoi(
   px: number, py: number, ex: number, ey: number, radius = AOI_RADIUS,
 ): boolean {
+  if (!Number.isFinite(px) || !Number.isFinite(py)
+    || !Number.isFinite(ex) || !Number.isFinite(ey)
+    || !Number.isFinite(radius) || radius < 0) return false
   const dx = ex - px
   const dy = ey - py
   return dx * dx + dy * dy <= radius * radius
@@ -41,5 +44,10 @@ export function withinAoi(
 export function cullAoi<T extends Positioned>(
   items: T[], px: number, py: number, radius = AOI_RADIUS,
 ): T[] {
-  return items.filter((i) => withinAoi(px, py, i.x, i.y, radius))
+  if (!Array.isArray(items)) return []
+  return items.filter((i) => {
+    if (!i || typeof i !== 'object') return false
+    if (!Number.isFinite(i.x) || !Number.isFinite(i.y)) return false
+    return withinAoi(px, py, i.x, i.y, radius)
+  })
 }

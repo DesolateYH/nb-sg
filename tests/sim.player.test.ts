@@ -65,6 +65,40 @@ describe('定时器', () => {
     run(p, mkCtx(), null, 3)
     expect(p.statuses).toEqual([])
   })
+
+  it('dt=0 是空步：不移动、不产生 NaN 速度、计时不推进', () => {
+    const p = mkPlayer('jianshi')
+    p.attackCd = 0.5
+    p.skillCds[0] = 0.5
+    const x0 = p.x
+    const y0 = p.y
+    const acts = stepPlayer(p, { type: 'moveTo', x: x0 + 300, y: y0 }, mkCtx('jianshi', { dt: 0 }))
+    expect(p.x).toBe(x0)
+    expect(p.y).toBe(y0)
+    expect(Number.isFinite(p.vx)).toBe(true)
+    expect(p.vx).toBe(0)
+    expect(p.vy).toBe(0)
+    expect(p.attackCd).toBe(0.5)
+    expect(p.skillCds[0]).toBe(0.5)
+    expect(acts.filter((a) => a.type === 'statusTick')).toEqual([])
+  })
+
+  it('dt=NaN 一律当 0 扱：不秒清冷却、不秒复活、不毒出 NaN 速度', () => {
+    const p = mkPlayer('jianshi')
+    p.attackCd = 5
+    p.skillCds[0] = 5
+    const x0 = p.x
+    stepPlayer(p, { type: 'moveTo', x: x0 + 300, y: p.y }, mkCtx('jianshi', { dt: NaN }))
+    expect(p.attackCd).toBe(5)
+    expect(p.skillCds[0]).toBe(5)
+    expect(Number.isFinite(p.vx)).toBe(true)
+    expect(p.x).toBe(x0)
+
+    const dead = mkPlayer('jianshi', { dead: true, hp: 0, respawn: 10 })
+    stepPlayer(dead, null, mkCtx('jianshi', { dt: NaN }))
+    expect(dead.dead).toBe(true)
+    expect(dead.respawn).toBe(10)
+  })
 })
 
 describe('死亡与复活', () => {
@@ -181,6 +215,14 @@ describe('clonePlayer', () => {
     expect(c.moveTarget).toBeNull()
     expect(c.castTarget).toBeNull()
   })
+
+  it('深拷贝 visited 数组 —— 探索进度变更不应污染原件', () => {
+    const p = mkPlayer('jianshi', { visited: ['cun', 'xigu1'] })
+    const c = clonePlayer(p)
+    c.visited.push('guji1')
+    c.visited[0] = 'x' as never
+    expect(p.visited).toEqual(['cun', 'xigu1'])
+  })
 })
 
 describe('技能：按槽位', () => {
@@ -229,6 +271,28 @@ describe('技能：按槽位', () => {
     expect(p.targetId).toBe('new')
   })
 
+  it('放弹丸技能时朝向转向锁定目标 —— 不然出膛闪光与弓弦会画在背后', () => {
+    // W3-T1 发现：客户端/render 的出膛闪光沿 fx.facing 画，而 cast 分支
+    // 只对带落点的招式更新 facing。技能弹丸的实际方向是朝锁定目标的，
+    // 站在原地朝反方向按技能时闪光就画在背后。
+    // 目标放在射程内（不触发追击），attackCd 压住自动普攻（它也会改朝向）。
+    const p = mkPlayer('yinyangshi', {
+      level: 1, targetId: 'm1', facing: Math.PI, attackCd: 1,
+    })
+    const ctx = mkCtx('yinyangshi', { targetPos: { x: CENTER_X + 50, y: CENTER_Y } })
+    run(p, ctx, { type: 'cast', slot: 0 })
+    expect(p.facing).toBeCloseTo(0, 3)
+  })
+
+  it('放锁定技能时朝向转向锁定目标 —— 不然刀光会画在背后', () => {
+    const p = mkPlayer('jianshi', {
+      level: 1, targetId: 'm1', facing: Math.PI, attackCd: 1,
+    })
+    const ctx = mkCtx('jianshi', { targetPos: { x: CENTER_X + 50, y: CENTER_Y } })
+    run(p, ctx, { type: 'cast', slot: 0 })
+    expect(p.facing).toBeCloseTo(0, 3)
+  })
+
   it('不需要锁定的招式带了 targetId 也不会改锁定 —— 闸门只管那两类', () => {
     // 仙术士 slot 0「回春术」是 ally_heal：自己在范围内挑己方，不看 targetId
     const p = mkPlayer('xianshushi', { level: 1, targetId: null })
@@ -269,5 +333,34 @@ describe('技能：按槽位', () => {
       { type: 'castDone', slot: 1, tx: CENTER_X + 150, ty: CENTER_Y },
     ])
     expect(p.castSlot).toBe(-1)
+  })
+
+  it('cast 非有限落点按无落点扱：朝向不变，castTarget 为空，castDone 不带 NaN', () => {
+    const p = mkPlayer('yinyangshi', { level: 1 })
+    const ctx = mkCtx('yinyangshi')
+    p.facing = 0
+    expect(run(p, ctx, { type: 'cast', slot: 1, x: NaN, y: NaN })).toEqual([])
+    expect(p.castRemain).toBeGreaterThan(0)
+    expect(p.castTarget).toBeNull()
+    expect(p.facing).toBe(0)
+    const steps = Math.ceil(CLASSES.yinyangshi.moves[1].castTime / SIM_DT) + 1
+    const acts = run(p, ctx, null, steps)
+    expect(acts[0]).toMatchObject({ type: 'castDone', slot: 1 })
+    const done = acts[0] as { type: 'castDone'; slot: number; tx?: number; ty?: number }
+    expect(Number.isNaN(done.tx)).toBe(false)
+    expect(Number.isNaN(done.ty)).toBe(false)
+  })
+
+  it('targetPos NaN 按空目标扱：不误清已有的 moveTo 路径、不出手', () => {
+    const p = mkPlayer('jianshi', { targetId: 'm1' })
+    const ctx = mkCtx('jianshi')
+    stepPlayer(p, { type: 'moveTo', x: CENTER_X + 300, y: CENTER_Y }, ctx)
+    p.targetId = 'm1' // moveTo 已清锁定，手动恢复以覆盖 chase 分支
+    const before = p.path.map((w) => ({ ...w }))
+    expect(before.length).toBeGreaterThan(0)
+    const acts = stepPlayer(p, null, mkCtx('jianshi', { targetPos: { x: NaN, y: NaN } }))
+    expect(acts).toEqual([])
+    expect(p.path.length).toBeGreaterThan(0)
+    expect(Number.isFinite(p.x)).toBe(true)
   })
 })

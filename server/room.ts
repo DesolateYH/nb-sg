@@ -171,9 +171,10 @@ export class Room {
 
   /**
    * 把 joiner 拉进 host 的队。host 没队就现建一个。
-   * 返回 false 表示满员——上限判在这里，调用方只管报提示。
+   * 返回 false 表示自身入队、joiner 已有队伍或满员；拒绝时不改变现有队伍。
    */
   joinParty(hostId: string, joinerId: string): boolean {
+    if (hostId === joinerId || this.partyIdOf.has(joinerId)) return false
     let pid = this.partyIdOf.get(hostId)
     if (pid === undefined) {
       this.partySeq += 1
@@ -210,6 +211,14 @@ export class Room {
     return this.duels.get(playerId) ?? null
   }
 
+  /** 入场或离线时撤掉此人收到、发出的邀战，旧请求不能在下一场继续使用 */
+  clearDuelInvites(playerId: string): void {
+    this.duelInvites.delete(playerId)
+    for (const [targetId, fromId] of this.duelInvites) {
+      if (fromId === playerId) this.duelInvites.delete(targetId)
+    }
+  }
+
   /**
    * 结束一场切磋，**把双方的血还原到开打那一刻**。
    *
@@ -225,9 +234,21 @@ export class Room {
       const state = this.duels.get(id)
       this.duels.delete(id)
       const p = this.players.get(id)
-      if (p && state) p.hp = Math.min(state.hp0, p.maxHp)
+      // **已经死了的不还原。** 切磋里被怪打死的人正躺在地上等复活，
+      // 把血改回开打那一刻会让他带着一管正血看「已死亡」—— 快照里
+      // dead=true 而 hp>0，客户端画出来的是一具满血的尸体。
+      // 复活那条路自己会回满（见 shared/sim.ts 的死亡分支），不用这里管。
+      if (p && state && !p.dead) p.hp = Math.min(state.hp0, p.maxHp)
       // 切磋里挂上的中毒 / 减速不该带出场外
       if (p) p.statuses = p.statuses.filter((s) => !STATUSES[s.id].harmful)
+    }
+    // 对射的在途弹丸属于这一场；留下会在双方立即重新邀战后打进下一场。
+    // 只收双方发向对手的弹丸，打怪和其他玩家的弹丸继续飞。
+    for (const [projId, pr] of this.projectiles) {
+      if ((pr.ownerId === playerId && pr.targetId === d.foeId)
+        || (pr.ownerId === d.foeId && pr.targetId === playerId)) {
+        this.projectiles.delete(projId)
+      }
     }
     return ids
   }
@@ -275,14 +296,25 @@ export class Room {
     this.endDuel(id)
     this.leaveParty(id)
     this.invites.delete(id)
-    this.duelInvites.delete(id)
+    this.clearDuelInvites(id)
     // 自己发出去、还没被接受的邀请也要收掉。只删 key 的话，被邀请者那边
     // 还留着一封指向已经离场的人 —— 界面上是个幽灵，点接受又静默失败。
     for (const [targetId, hostId] of this.invites) {
       if (hostId === id) this.invites.delete(targetId)
     }
-    for (const [targetId, fromId] of this.duelInvites) {
-      if (fromId === id) this.duelInvites.delete(targetId)
+    /**
+     * 他留下的阵法与在途弹丸一起收走。人已经不在房间里了，留着的话：
+     * 阵法会继续替他打怪（击杀归属写着一个已经不存在的 playerId，
+     * 经验与悬赏都记不到任何人头上，掉出来的东西 ownerId 也是个幽灵，
+     * 谁也自动捡不走），弹丸也会继续把伤害算在他头上。
+     * 只收「他拥有的」这一侧；别人射向他的弹丸 `projectileCanHit` 命中不了
+     * 任何怪，自己飞出射程就没了。
+     */
+    for (const [fieldId, f] of this.fields) {
+      if (f.ownerId === id) this.fields.delete(fieldId)
+    }
+    for (const [projId, pr] of this.projectiles) {
+      if (pr.ownerId === id) this.projectiles.delete(projId)
     }
     this.saves.retire(id)
     this.players.delete(id)

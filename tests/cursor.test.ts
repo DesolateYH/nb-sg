@@ -61,6 +61,19 @@ describe('dashSegments', () => {
     expect(dashSegments(-5, 0.4)).toHaveLength(1)
     expect(dashSegments(7.6, 0.4)).toHaveLength(8)
   })
+
+  it('非有限段数按至少 1 段处理 —— Infinity 会让 Array.from 抛 RangeError', () => {
+    expect(() => dashSegments(Infinity, 0.4)).not.toThrow()
+    expect(dashSegments(Infinity, 0.4)).toHaveLength(1)
+    expect(dashSegments(NaN, 0.4)).toHaveLength(1)
+  })
+
+  it('NaN gap 与 NaN phase 不产生 NaN 角度 —— 那是喂给 Graphics 的静默垃圾', () => {
+    for (const s of dashSegments(4, NaN, NaN)) {
+      expect(Number.isFinite(s[0])).toBe(true)
+      expect(Number.isFinite(s[1])).toBe(true)
+    }
+  })
 })
 
 describe('markerProgress', () => {
@@ -82,5 +95,10 @@ describe('markerProgress', () => {
   it('寿命为 0 时直接算到期，不产生除零', () => {
     expect(markerProgress(0, 0)).toBe(1)
     expect(markerProgress(10, -1)).toBe(1)
+  })
+
+  it('elapsed 非有限时算到期 —— NaN 会让进度变成 NaN，标记永远不收拢', () => {
+    expect(markerProgress(NaN, 400)).toBe(1)
+    expect(markerProgress(Infinity, 400)).toBe(1)
   })
 })

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import http from 'node:http'
 import { startServer, type ServerHandle } from '../server/index'
 
 /**
@@ -45,5 +46,19 @@ describe('启动失败', () => {
 
     handle = await startServer(port, ':memory:')
     expect(handle.port).toBe(port)
+  })
+
+  it('Store 构造失败时不建 http/ws 资源 —— 半初始化状态不该漏出去', async () => {
+    errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // 磁盘路径不可写时 new Store 会抛。它原来排在 httpServer 之后，
+    // 那次抛掷底下已经挂着一个 http server 和它的 ws 监听，
+    // 而回收它们的 try/catch 只包着 listen —— 资源就漏在那里
+    const createServer = vi.spyOn(http, 'createServer')
+    try {
+      await expect(startServer(0, '/nonexistent-dir-xyz/sg.db')).rejects.toThrow()
+      expect(createServer).not.toHaveBeenCalled()
+    } finally {
+      createServer.mockRestore()
+    }
   })
 })

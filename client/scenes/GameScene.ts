@@ -190,7 +190,7 @@ export class GameScene extends Phaser.Scene {
   private cls: ClassId = 'jianshi'
   private myId = ''
 
-  private keys = new Keys()
+  private keys = new Keys(() => sfx.resume())
   private mouse = new Mouse()
   /** 触屏。**不做设备判定**：没收到触点就一个控件都不画，键鼠与触屏天然共存 */
   private touch = new Touch()
@@ -503,7 +503,11 @@ export class GameScene extends Phaser.Scene {
         // 服务端比自己新：它肯收（MIN_CLIENT_VERSION 还容得下这一版），
         // 但新的槽位与目标字段这一版解释不了，所以说一句而不是闷头画
         if (m.ver !== PROTOCOL_VERSION) this.notice('服务器已更新，刷新页面用新版本')
-        localStorage.setItem('sg_token', m.token)
+        try {
+          localStorage.setItem('sg_token', m.token)
+        } catch {
+          // 禁用存储或配额耗尽时，不能拦住引导绑定和连接状态重建。
+        }
         // 引导记录按**角色凭据**分。装在这里而不是 create()：凭据要等
         // welcome 才知道，而重连换不了角色，所以重连再装一次是对的
         this.guide.bind(m.token)
@@ -526,6 +530,25 @@ export class GameScene extends Phaser.Scene {
         this.latestMobs = []
         this.latestRemotes = []
         this.latestFields = []
+        // 表现视图也是上一段连接的遗留，同样要手动擦：弹丸的回收分支会给
+        // 每颗旧弹丸补一团爆点（renderProjectiles 只认 latestProjectiles），
+        // 不清的话重连后画面会凭空炸几下；掉落与气泡没有爆点，但也不该
+        // 从上一段连接里接着活
+        for (const v of this.projViews.values()) {
+          v.body.destroy()
+          v.glow.destroy()
+        }
+        this.projViews.clear()
+        for (const v of this.dropViews.values()) {
+          v.icon.destroy()
+          v.label.destroy()
+        }
+        this.dropViews.clear()
+        for (const b of this.bubbles.values()) {
+          b.text.destroy()
+          b.tail.destroy()
+        }
+        this.bubbles.clear()
       },
       onSnapshot: (m) => this.applySnapshot(m),
       onChat: (m) => this.showBubble(m.playerId, m.text),
@@ -536,7 +559,12 @@ export class GameScene extends Phaser.Scene {
       onState: (s) => this.connMask.update(s),
     })
 
-    const token = localStorage.getItem('sg_token') ?? undefined
+    let token: string | undefined
+    try {
+      token = localStorage.getItem('sg_token') ?? undefined
+    } catch {
+      // 与 Connection 的重连入口一致：本地凭据读不到仍允许入场。
+    }
     this.conn.open({ nickname: this.nickname, cls: this.cls, token })
 
     // 窗口尺寸变了要重排屏幕空间的 UI。HUD 与技能栏每帧按当前尺寸重画，
@@ -553,6 +581,8 @@ export class GameScene extends Phaser.Scene {
       this.mouse.detach(this)
       this.touch.detach(this)
       this.conn.close()
+      this.menu.destroy()
+      this.chat.destroy()
       // DOM 覆盖层不跟着场景销毁，得自己摘 —— 不摘的话重进游戏会摆出第二条
       this.quest.destroy()
       this.connMask.destroy()
@@ -951,7 +981,7 @@ export class GameScene extends Phaser.Scene {
     if (!on) return
 
     for (const tap of this.touch.consumeTaps()) {
-      if (this.chat.isOpen || this.menu.isOpen) break
+      if (this.chat.isOpen || this.menu.isOpen || this.worldMap.isOpen) break
       if (this.aimingSlot >= 0) {
         this.pendingCmd = { type: 'cast', slot: this.aimingSlot, x: tap.wx, y: tap.wy }
         this.aimingSlot = -1
@@ -967,17 +997,21 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    if (!this.chat.isOpen && !this.menu.isOpen) {
+    if (!this.chat.isOpen && !this.menu.isOpen && !this.worldMap.isOpen) {
       if (this.touch.consumePress('med')) this.useMedicine()
       if (this.touch.consumePress('pick')) this.tryPickup()
       if (this.touch.consumePress('atk')) this.attackNearest()
       for (let i = 0; i < CLASSES[this.cls].moves.length; i++) {
         if (this.touch.consumePress(`slot${i}`)) this.pressSlot(i)
       }
+    } else {
+      // UI 盖着时把触屏按钮的边沿就地清掉。不 consume 的话它们会一直排队，
+      // 直到 UI 关上那一帧才放出来 —— 和键盘那道闸是同一件事
+      this.touch.clearEdges()
     }
 
     const v = this.touch.moveVec
-    if (v && !this.chat.isOpen && !this.menu.isOpen) {
+    if (v && !this.chat.isOpen && !this.menu.isOpen && !this.worldMap.isOpen) {
       if (time - this.lastStickAt >= STICK_CMD_MS) {
         this.lastStickAt = time
         const p = this.recon.local
@@ -1044,12 +1078,58 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
+   * 键盘输入。与 handleMouse / handleTouch 同一件事：**战场键在游戏 UI
+   * 盖着的时候一律不落**。
+   *
+   * 菜单与聊天靠 `Keys.uiActive` 在 window 监听那一层挡（见 Keys.ts），
+   * 而全屏地图是 canvas 上画的一层暗罩，它没有、也不该有 Keys 的引用 ——
+   * 所以地图这道闸只能在这里补。地图开着时把游戏键**就地清掉**而不是
+   * 留着：留着的话关图那一帧会把它们一次性补放出来。
+   */
+  private handleKeys(): void {
+    // 全屏地图与菜单**互斥**：两块全屏覆盖叠在一起谁都读不清。
+    // 开地图时先把菜单收起来，反之亦然
+    if (this.keys.consumePress(KEY.map)) {
+      this.menu.close()
+      this.worldMap.toggle()
+    }
+    if (this.keys.consumePress(KEY.menu)) {
+      this.worldMap.close()
+      this.menu.toggle('char')
+    }
+    // 菜单开着时 Esc 收起它；地图开着时 Esc 收起地图。这两条必须在下面
+    // 那道闸之前 —— 它们是「关掉盖着的那一层」的键，不是战场键
+    if (this.menu.isOpen && this.keys.consumePress(KEY.cancel)) this.menu.close()
+    if (this.worldMap.isOpen && this.keys.consumePress(KEY.cancel)) this.worldMap.close()
+    if (!this.chat.isOpen && !this.menu.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
+    // 地图盖着的时候，游戏键就地清掉
+    if (this.worldMap.isOpen) {
+      this.keys.clearPresses()
+      return
+    }
+    if (this.keys.consumePress(KEY.bag)) this.menu.toggle('bag')
+    // E 键按**站在谁面前**分流：木牌前开悬赏页、驿站碑前开驿站页，
+    // 其余情况开商店页。三处共用一个键，因为语义是同一个：
+    // 「和面前这个东西打交道」。分流的顺序就是三者的排他性 ——
+    // 布局保证了同一个位置不会既在木牌前又在驿站碑前
+    if (this.keys.consumePress(KEY.shop)) this.interactHere()
+    if (this.keys.consumePress(KEY.pickup)) this.tryPickup()
+    if (this.keys.consumePress(KEY.useMedicine)) this.useMedicine()
+    // 技能栏：数字键 1~7，下标就是槽位
+    for (let i = 0; i < KEY.slots.length; i++) {
+      if (this.keys.consumePress(KEY.slots[i])) this.pressSlot(i)
+    }
+    if (this.keys.consumePress(KEY.stop)) this.pendingCmd = { type: 'stop' }
+  }
+
+  /**
    * 把本帧的鼠标按下翻成一条命令。一帧只留最后一条——
    * 一个子步只能带一条命令，多的必然被覆盖，早丢早省事。
    */
   private handleMouse(): void {
     for (const press of this.mouse.consume()) {
-      if (this.chat.isOpen) continue
+      // 聊天、菜单、全屏地图这三层盖着的时候，战场点击一律不落
+      if (this.chat.isOpen || this.menu.isOpen || this.worldMap.isOpen) continue
 
       if (this.aimingSlot >= 0) {
         // 指示器状态：左键确认落点，右键取消
@@ -1149,38 +1229,23 @@ export class GameScene extends Phaser.Scene {
       this.touch.clearEdges()
       // 鼠标同理：遮罩把点击挡在外面，但断线前最后一下按下可能还留在队列里
       this.mouse.consume()
+      // 战场轻点也是同一件事：update 整帧不跑，留着的话接回那一帧会一起放出来
+      this.touch.consumeTaps()
       return
     }
-    if (this.needsResync) return
+    if (this.needsResync) {
+      // 首帧到达前不处理输入。攒下的按键/鼠标/触点一并丢掉，否则欢迎包到
+      // 首帧之间按下的那几下会在首帧一起放出来 —— 与上面断线那条同一个理由。
+      // 更糟的是这时候 recon 还是上一段连接（或未初始化）的状态，拿它去解释
+      // 这些输入本身就是错的。
+      this.keys.clearPresses()
+      this.touch.clearEdges()
+      this.touch.consumeTaps()
+      this.mouse.consume()
+      return
+    }
 
-    // 全屏地图与菜单**互斥**：两块全屏覆盖叠在一起谁都读不清。
-    // 开地图时先把菜单收起来，反之亦然
-    if (this.keys.consumePress(KEY.map)) {
-      this.menu.close()
-      this.worldMap.toggle()
-    }
-    if (this.keys.consumePress(KEY.menu)) {
-      this.worldMap.close()
-      this.menu.toggle('char')
-    }
-    if (this.keys.consumePress(KEY.bag)) this.menu.toggle('bag')
-    // E 键按**站在谁面前**分流：木牌前开悬赏页、驿站碑前开驿站页，
-    // 其余情况开商店页。三处共用一个键，因为语义是同一个：
-    // 「和面前这个东西打交道」。分流的顺序就是三者的排他性 ——
-    // 布局保证了同一个位置不会既在木牌前又在驿站碑前
-    if (this.keys.consumePress(KEY.shop)) this.interactHere()
-    // 菜单开着时 Esc 收起它。下面那几个游戏按键在菜单开着时根本到不了这儿——
-    // Keys 的 uiActive 闸把它们挡在 window 监听那一层了
-    if (this.menu.isOpen && this.keys.consumePress(KEY.cancel)) this.menu.close()
-    if (this.worldMap.isOpen && this.keys.consumePress(KEY.cancel)) this.worldMap.close()
-    if (!this.chat.isOpen && !this.menu.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
-    if (this.keys.consumePress(KEY.pickup)) this.tryPickup()
-    if (this.keys.consumePress(KEY.useMedicine)) this.useMedicine()
-    // 技能栏：数字键 1~7，下标就是槽位
-    for (let i = 0; i < KEY.slots.length; i++) {
-      if (this.keys.consumePress(KEY.slots[i])) this.pressSlot(i)
-    }
-    if (this.keys.consumePress(KEY.stop)) this.pendingCmd = { type: 'stop' }
+    this.handleKeys()
 
     // 先采样：下面的子步循环要用 latestMobs 解析追击目标的位置，
     // 采样晚一步就会用上一帧的数据
@@ -1680,7 +1745,15 @@ export class GameScene extends Phaser.Scene {
     const id = this.recon.local.targetId
     if (id) {
       const m = this.latestMobs.find((e) => e.id === id)
-      if (m && !m.dead) drawSelectRing(g, m.x, m.y, MOB_R * 1.2, t)
+      if (m && !m.dead) {
+        drawSelectRing(g, m.x, m.y, MOB_R * 1.2, t)
+      } else if (id === this.lastSelf?.duelFoe) {
+        // 切磋对手也是合法锁定目标（pickMob / targetPos / lockCandidates 三处
+        // 都认它），选中环不能只认怪 —— 否则切磋时看不出自己锁的是谁。
+        // 半径按玩家算，与那三处的尺子一致
+        const foe = this.latestRemotes.find((e) => e.id === id)
+        if (foe && !foe.dead) drawSelectRing(g, foe.x, foe.y, PLAYER_R * 1.2, t)
+      }
     }
 
     if (this.clickMark) {

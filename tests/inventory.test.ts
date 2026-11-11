@@ -71,6 +71,22 @@ describe('addItem', () => {
     expect(p.inventory).toHaveLength(0)
   })
 
+  it.each([
+    { itemId: 'wuzhu', count: -2 },
+    { itemId: 'wuzhu', count: 0 },
+    { itemId: 'wuzhu', count: 1.5 },
+    { itemId: 'zhusun', count: 1.5 },
+    { itemId: 'tiejian', count: 1.5 },
+  ] as const)('$itemId 入包数量 $count 不是正整数时拒绝整笔事务', ({ itemId, count }) => {
+    const p = player()
+    p.wuzhu = 100
+    p.inventory = [{ itemId: 'zhusun', count: 3 }]
+
+    expect(addItem(p, itemId, count)).toBe(false)
+    expect(p.wuzhu).toBe(100)
+    expect(p.inventory).toEqual([{ itemId: 'zhusun', count: 3 }])
+  })
+
   it('格子满了塞不进新种类，返回 false 且背包不变', () => {
     const p = player()
     for (let i = 0; i < INVENTORY_SLOTS; i++) addItem(p, 'tiejian', 1)
@@ -86,6 +102,43 @@ describe('addItem', () => {
     expect(p.inventory).toHaveLength(INVENTORY_SLOTS)
     expect(addItem(p, 'zhusun', 4)).toBe(true)
     expect(countOf(p, 'zhusun')).toBe(5)
+  })
+
+  it.each(['__proto__', 'constructor', 'toString'])('原型链上的名字 %s 不是道具，拒绝整笔且背包不变', (itemId) => {
+    const p = player()
+    p.wuzhu = 100
+    p.inventory = [{ itemId: 'zhusun', count: 3 }]
+    // ITEMS[itemId].stackable 对这几个名字读到的是 Object.prototype / 函数，
+    // 不拦的话它们会被当成不可堆叠道具塞进背包，之后取价、计数全乱
+    expect(addItem(p, itemId as any, 1)).toBe(false)
+    expect(p.wuzhu).toBe(100)
+    expect(p.inventory).toEqual([{ itemId: 'zhusun', count: 3 }])
+  })
+
+  it('完全未知的物品名返回 false 而不是抛 TypeError', () => {
+    const p = player()
+    expect(addItem(p, '屠龙刀' as any, 1)).toBe(false)
+    expect(p.inventory).toEqual([])
+  })
+
+  it('堆叠求和超出安全整数时整笔不加 —— MAX+1 会变成 9007199254740992 将来算钱会丢精度', () => {
+    const p = player()
+    p.inventory = [{ itemId: 'dongwupi', count: Number.MAX_SAFE_INTEGER }]
+    expect(addItem(p, 'dongwupi', 1)).toBe(false)
+    expect(p.inventory).toEqual([{ itemId: 'dongwupi', count: Number.MAX_SAFE_INTEGER }])
+  })
+
+  it('新开一格的数量超出安全整数时不推格子', () => {
+    const p = player()
+    expect(addItem(p, 'dongwupi', Number.MAX_SAFE_INTEGER + 2)).toBe(false)
+    expect(p.inventory).toEqual([])
+  })
+
+  it('五铢累加超出安全整数时整笔不加，钱袋保持不动', () => {
+    const p = player()
+    p.wuzhu = Number.MAX_SAFE_INTEGER
+    expect(addItem(p, 'wuzhu', 1)).toBe(false)
+    expect(p.wuzhu).toBe(Number.MAX_SAFE_INTEGER)
   })
 })
 
@@ -111,6 +164,17 @@ describe('consumeSlot', () => {
     expect(p.inventory).toEqual([{ itemId: 'zhusun', count: 1 }])
   })
 
+  it.each([-2, 0, 1.5])('按格扣除数量 %s 不是正整数时库存不变', (n) => {
+    const p = player()
+    p.inventory = [{ itemId: 'zhusun', count: 3 }, { itemId: 'lugen', count: 2 }]
+
+    expect(consumeSlot(p, 0, n)).toBe(false)
+    expect(p.inventory).toEqual([
+      { itemId: 'zhusun', count: 3 },
+      { itemId: 'lugen', count: 2 },
+    ])
+  })
+
   it('格子本来就是空的，返回 false', () => {
     const p = player()
     expect(consumeSlot(p, 0, 1)).toBe(false)
@@ -118,6 +182,22 @@ describe('consumeSlot', () => {
 })
 
 describe('consumeItem —— 按 itemId 跨格扣', () => {
+  it.each([-2, 0, 2.5])('按物品扣除数量 %s 不是正整数时所有格子不变', (n) => {
+    const p = player()
+    p.inventory = [
+      { itemId: 'zhusun', count: 2 },
+      { itemId: 'lugen', count: 9 },
+      { itemId: 'zhusun', count: 2 },
+    ]
+
+    expect(consumeItem(p, 'zhusun', n)).toBe(false)
+    expect(p.inventory).toEqual([
+      { itemId: 'zhusun', count: 2 },
+      { itemId: 'lugen', count: 9 },
+      { itemId: 'zhusun', count: 2 },
+    ])
+  })
+
   it('不够就一个都不扣 —— 造物不可堆叠，扣到一半材料会凭空少一截', () => {
     const p = player()
     p.inventory = [{ itemId: 'zhusun', count: 2 }]

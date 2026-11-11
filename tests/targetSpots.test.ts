@@ -1,13 +1,122 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import {
   BOARD_SPOT, bearingFromVillage, bountySpots, gatherSpots, mobSpawnSpots,
 } from '../shared/domain/targetSpots'
-import { BOUNTIES } from '../shared/bounty'
-import { MOB_SPAWNS } from '../shared/mobs'
+import { BOUNTIES, type BountyDef } from '../shared/bounty'
+import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import { GATHER_NODES } from '../shared/gather'
-import { BOARD } from '../shared/npc'
+import { ITEMS } from '../shared/items'
+import { BOARD, NPC_RANGE, nearNpc } from '../shared/npc'
 import { CENTER_X, CENTER_Y, PATROL_RADIUS } from '../shared/constants'
 import { nearestSpot, spotsFoot, trackOf, villageFoot } from '../client/ui/targetSpots'
+import { Room, newPlayer } from '../server/room'
+import { handleBountyClaim, handleBountyTake, handleGather } from '../server/net'
+import { killMob } from '../server/combatResolve'
+import { spawnAllMobs } from '../server/spawner'
+import { buildSelf } from '../server/loop'
+
+/** 按 GameScene 的两个调用点，从同一份本人快照同时重算地图目标与追踪条。 */
+function expectBountyViews(room: Room, def: BountyDef, killed: number): void {
+  const self = buildSelf(room, 'p1')
+  expect(self.bounty).toEqual({ id: def.id, killed })
+  const targetName = def.kind === 'mob' ? MOBS[def.mob].name : ITEMS[def.item].name
+  const done = killed >= def.need
+  const target = bountySpots(self.bounty)!
+  if (done) {
+    expect(target).toEqual({
+      kind: 'board', targetName: BOARD.name,
+      spots: [{ x: BOARD.x, y: BOARD.y, radius: NPC_RANGE }],
+    })
+  } else {
+    expect(target).toMatchObject({ kind: def.kind === 'mob' ? 'spawn' : 'node', targetName })
+    expect(target.spots.length).toBeGreaterThan(0)
+  }
+  expect(trackOf(self.bounty)).toEqual({
+    title: def.title,
+    progress: `${targetName} ${killed} / ${def.need}`,
+    action: done ? '回木牌交差' : '查看位置',
+    done,
+  })
+  const p = room.players.get('p1')!
+  const foot = spotsFoot(target, p.x, p.y)
+  expect(foot.what).toBe(done
+    ? `够数了 —— 回中心村的${BOARD.name}交差`
+    : def.kind === 'mob'
+      ? `圈出的是${targetName}刷新点与活动区域 —— 不是它现在的位置`
+      : `圈出的是${targetName}的采集点`)
+  expect(foot.where).not.toBe('')
+  if (done) expect(foot.where).toBe('悬赏木牌在中心村正西 161')
+}
+
+describe('真实悬赏状态变化时地图与追踪条保持一致', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it.each(Object.values(BOUNTIES))('$title：接取、差一、够数、交差、再接', (def) => {
+    // 不直接拼装进度：接取、击杀/采集、交差都走实际服务端规则，再读 buildSelf。
+    const room = new Room()
+    const p = newPlayer('p1', '甲', 'jianshi', room.map)
+    room.addPlayer(p, {
+      id: p.id, token: p.id, send: () => {}, sendRaw: () => {},
+      inputQueue: [], lastSeqAccepted: -1, lastAckSeq: -1,
+      inputBudget: 0, cmdBudget: 0, chatCooldown: 0,
+    })
+    p.level = def.level
+    p.x = BOARD.x
+    p.y = BOARD.y
+    handleBountyTake(room, p.id, def.id)
+    expectBountyViews(room, def, 0)
+    const initialTarget = bountySpots(buildSelf(room, p.id).bounty)
+
+    spawnAllMobs(room)
+    const mobs = [...room.mobs.values()].filter((m) => def.kind === 'mob' && m.type === def.mob)
+    const nodes = GATHER_NODES.filter((n) => def.kind === 'item' && n.item === def.item)
+    const gatherRoll = def.kind === 'item' ? vi.spyOn(Math, 'random').mockReturnValue(0) : null
+    let next = 0
+    const advance = (): void => {
+      if (def.kind === 'mob') {
+        const m = mobs[next++]
+        p.x = m.x
+        p.y = m.y
+        killMob(room, m, p.id, () => 0.99)
+      } else {
+        const n = nodes[next++]
+        p.x = n.x
+        p.y = n.y
+        handleGather(room, p.id, n.id)
+      }
+    }
+    for (let i = 0; i < def.need - 1; i++) advance()
+    expectBountyViews(room, def, def.need - 1)
+    expect(bountySpots(buildSelf(room, p.id).bounty)).toEqual(initialTarget)
+
+    // 还差一份时即便回到木牌也不能交差，目标仍然是打怪/采集地点。
+    p.x = BOARD.x
+    p.y = BOARD.y
+    handleBountyClaim(room, p.id)
+    expectBountyViews(room, def, def.need - 1)
+    expect(bountySpots(buildSelf(room, p.id).bounty)).toEqual(initialTarget)
+
+    // 最后一把采集收三份，真实进度封顶后也应立即切换为木牌。
+    gatherRoll?.mockReturnValue(0.99)
+    advance()
+    expectBountyViews(room, def, def.need)
+    expect(nearNpc(BOARD, p.x, p.y)).toBe(false)
+    handleBountyClaim(room, p.id)
+    expectBountyViews(room, def, def.need)
+
+    p.x = BOARD.x
+    p.y = BOARD.y
+    handleBountyClaim(room, p.id)
+    const claimed = buildSelf(room, p.id)
+    expect(claimed.bounty).toBeNull()
+    expect(claimed.stats.bounties).toBe(1)
+    expect(bountySpots(claimed.bounty)).toBeNull()
+    expect(trackOf(claimed.bounty)).toBeNull()
+    handleBountyTake(room, p.id, def.id)
+    expectBountyViews(room, def, 0)
+    expect(bountySpots(buildSelf(room, p.id).bounty)).toEqual(initialTarget)
+  })
+})
 
 describe('悬赏 → 目标位置', () => {
   it('打怪类指向那种怪的刷新点，而且是**全部**刷新点', () => {
@@ -114,6 +223,13 @@ describe('bearingFromVillage', () => {
     expect(bearingFromVillage(CENTER_X + 300, CENTER_Y + 400).dist).toBe(500)
     expect(bearingFromVillage(CENTER_X, CENTER_Y).dist).toBe(0)
   })
+
+  it('非有限坐标不产出 undefined 方位或 NaN 距离', () => {
+    const r = bearingFromVillage(NaN, CENTER_Y)
+    expect(typeof r.dir).toBe('string')
+    expect(Number.isFinite(r.dist)).toBe(true)
+    expect(bearingFromVillage(CENTER_X, Infinity)).toEqual({ dir: '', dist: 0 })
+  })
 })
 
 describe('追踪条那一行', () => {
@@ -209,5 +325,29 @@ describe('地图下方那两行说明', () => {
     expect(s.what).toBe('圈出的是竹笋的采集点')
     expect(s.where).toBe('')
     expect(nearestSpot([], 0, 0)).toBeNull()
+  })
+
+  it('非有限坐标返回 null —— NaN 不该挑中某一处处', () => {
+    const spots = bountySpots({ id: 'zhuyeqing', killed: 0 })!.spots
+    expect(nearestSpot(spots, NaN, 0)).toBeNull()
+    expect(nearestSpot(spots, 0, Infinity)).toBeNull()
+  })
+})
+
+describe('nearestSpot 非有限坐标', () => {
+  it('NaN 坐标不挑出错误的目标点', () => {
+    const spots = bountySpots({ id: 'zhuyeqing', killed: 0 })!.spots
+    expect(nearestSpot(spots, NaN, 0)).toBeNull()
+    expect(nearestSpot(spots, 0, NaN)).toBeNull()
+    expect(nearestSpot(spots, NaN, NaN)).toBeNull()
+  })
+})
+
+describe('bountySpots 非法输入', () => {
+  it('null 之外的坏值不抛，按无目标处理', () => {
+    expect(() => bountySpots(undefined as any)).not.toThrow()
+    expect(bountySpots(undefined as any)).toBeNull()
+    expect(() => bountySpots(42 as any)).not.toThrow()
+    expect(bountySpots(42 as any)).toBeNull()
   })
 })

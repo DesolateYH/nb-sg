@@ -49,10 +49,16 @@ function parseInventory(raw: string): InventorySlot[] {
     // 原型链上的名字会被当成道具放进背包。之后卖店取价拿到的是函数，
     // `p.wuzhu += price * count` 直接算出 NaN
     if (typeof o.itemId !== 'string' || !Object.prototype.hasOwnProperty.call(ITEMS, o.itemId)) continue
+    // 五铢是货币，从不在背包里占格子（addItem 只往钱袋加）：
+    // 存档里出现只能是改库/坏数据，留着会在背包页吃掉一格
+    if (o.itemId === 'wuzhu') continue
     if (!Number.isInteger(o.count) || (o.count as number) <= 0) continue
     // 不可堆叠的东西一格只能一个。存档里写 count: 99 时夹回 1 而不是整条丢掉：
     // 丢掉等于把玩家的装备弄没，夹回至少还他一件
     const count = ITEMS[o.itemId as ItemId].stackable ? (o.count as number) : 1
+    // 超出安全整数范围的堆叠减一后可能仍是原数，药品会用不完。
+    // 装备已夹回一件，继续保留；只拒绝无法精确计数的堆叠。
+    if (!Number.isSafeInteger(count)) continue
     out.push({ itemId: o.itemId as ItemId, count })
   }
   return out

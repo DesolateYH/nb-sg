@@ -9,7 +9,7 @@ import { ITEMS, itemName } from '../shared/items'
 import { BOARD, BUYBACK, MERCHANT, SMITH, STOCK, nearNpc } from '../shared/npc'
 import { recipeOf } from '../shared/craft'
 import {
-  bountyCountsItem, bountyDone, bountyOf, bountyTargetName, type BountyId,
+  bountyCountsItem, bountyDone, bountyOf, bountyTargetName, bountyUnit, type BountyId,
 } from '../shared/bounty'
 import { DUEL_MAX_S, DUEL_RANGE } from '../shared/duel'
 import { nearWaystation, waystationOf } from '../shared/waystation'
@@ -40,7 +40,8 @@ const INPUT_QUEUE_MAX = 180
 export function grabDrop(
   room: Room, p: PlayerState, d: DropState,
 ): 'ok' | 'full' | 'far' {
-  if (Math.hypot(d.x - p.x, d.y - p.y) > PICKUP_RANGE) return 'far'
+  // NaN 坐标的 hypot 是 NaN，NaN > 半径是 false 会放行；改成 !(/<=) 让非有限判远。
+  if (!(Math.hypot(d.x - p.x, d.y - p.y) <= PICKUP_RANGE)) return 'far'
   // 「本职业秘籍直接习得」这条路第 2 轮删掉了：招式改成按等级解锁，
   // 秘籍不再解锁任何东西，降级成普通材料照常进背包（第 4 轮的商店会收它们）。
   // learn 事件也随之删除 —— 学到新招现在由客户端从 levelup 事件自己算出来
@@ -191,7 +192,7 @@ export function handleGather(room: Room, playerId: string, id: string): void {
   if (!p || p.dead) return
   const n = gatherNodeOf(id)
   if (!n) return
-  if (Math.hypot(p.x - n.x, p.y - n.y) > GATHER_RANGE) {
+  if (!(Math.hypot(p.x - n.x, p.y - n.y) <= GATHER_RANGE)) {
     room.events.push({ type: 'notice', playerId: p.id, text: '离得太远了' })
     return
   }
@@ -259,12 +260,14 @@ export function handleCraft(room: Room, playerId: string, out: string): void {
     })
     return
   }
-  // **先放包再扣**：造物不可堆叠，背包满时先扣了材料就白扣一笔
-  if (!addItem(p, r.out, 1)) {
+  // 在独立背包上先扣材料再放成品：耗尽材料能腾格，失败也不会改到原槽位。
+  const crafted = { ...p, inventory: p.inventory.map((s) => ({ ...s })) }
+  for (const c of r.costs) consumeItem(crafted, c.itemId, c.count)
+  if (!addItem(crafted, r.out, 1)) {
     room.events.push({ type: 'notice', playerId: p.id, text: '背包已满，放不下' })
     return
   }
-  for (const c of r.costs) consumeItem(p, c.itemId, c.count)
+  p.inventory = crafted.inventory
   p.wuzhu -= r.wuzhu
   room.markDirty(p.id)
   room.events.push({
@@ -279,7 +282,16 @@ export function handleUseItem(room: Room, playerId: string, slot: number): void 
   if (!s) return
 
   // 判据是「有没有效果」而不是「kind 是不是 consumable」。两者由 items.ts
-  // 保证同时成立，但**只查一处**才不会有一天它们对不上
+  // 保证同时成立，但**只查一处**才不会有一天它们对不上。
+  // 背包 itemId 认不出时当作不能使用（itemName 也有未知兜底），
+  // 不能读 ITEMS[未知].use 把整条消息打崩。
+  if (!Object.prototype.hasOwnProperty.call(ITEMS, s.itemId)) {
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `${itemName(s.itemId)}不能使用`,
+    })
+    return
+  }
   const use = ITEMS[s.itemId].use
   if (!use) {
     room.events.push({
@@ -337,6 +349,9 @@ export function handleShopBuy(
 ): void {
   const p = tradeReady(room, playerId)
   if (!p) return
+  // STOCK 是普通对象，'toString' 这类原型键取出是函数而非 undefined，
+  // 直接 price*count 会算出 NaN 把五铢毒掉。先查自有键，与 isStockItem 同规。
+  if (!Object.prototype.hasOwnProperty.call(STOCK, itemId)) return
   const price = STOCK[itemId]
   if (price === undefined) return
 
@@ -369,6 +384,14 @@ export function handleShopSell(
   const s = p.inventory[slot]
   if (!s) return
 
+  // BUYBACK 同样是普通对象，卖掉背包里的 'toString' 会取到函数，
+  // price*count 算出 NaN 毒掉五铢。先查自有键，不收就是不收。
+  if (!Object.prototype.hasOwnProperty.call(BUYBACK, s.itemId)) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `${MERCHANT.name}不收${itemName(s.itemId)}`,
+    })
+    return
+  }
   const price = BUYBACK[s.itemId]
   if (price === undefined) {
     room.events.push({
@@ -525,7 +548,7 @@ export function handleBountyClaim(room: Room, playerId: string): void {
   if (!bountyDone(p.bounty)) {
     room.events.push({
       type: 'notice', playerId: p.id,
-      text: `${def.title} 还差 ${def.need - p.bounty.killed} 只`,
+      text: `${def.title} 还差 ${def.need - p.bounty.killed} ${bountyUnit(def)}`,
     })
     return
   }
@@ -550,7 +573,9 @@ export function handleBountyClaim(room: Room, playerId: string): void {
 export function handlePartyInvite(room: Room, fromId: string, targetId: string): void {
   const from = room.players.get(fromId)
   const target = room.players.get(targetId)
-  if (!from || !target || fromId === targetId) return
+  // 死人不能发起或接受社交：与 handleDuelRequest 同一条规矩。
+  // 躺在地上的角色点邀请，对面会收到一条来自尸体的通知
+  if (!from || !target || fromId === targetId || from.dead || target.dead) return
   if (room.inParty(targetId)) {
     room.events.push({
       type: 'notice', playerId: fromId, text: `${target.nickname} 已经在队伍里了`,
@@ -570,11 +595,12 @@ export function handlePartyInvite(room: Room, fromId: string, targetId: string):
 export function handlePartyAccept(room: Room, playerId: string): void {
   const hostId = room.invites.get(playerId)
   if (hostId === undefined) return
-  room.invites.delete(playerId)
   const me = room.players.get(playerId)
   const host = room.players.get(hostId)
-  // 邀请人可能已经断线了
-  if (!me || !host || room.inParty(playerId)) return
+  // 邀请人可能已经断线了。**先判活人再消费邀请**：死了的接受不成立，
+  // 但邀请要留着 —— 三秒后复活还能接受同一封，而不是被这一次误点吞掉
+  if (!me || !host || me.dead || room.inParty(playerId)) return
+  room.invites.delete(playerId)
   if (!room.joinParty(hostId, playerId)) {
     room.events.push({ type: 'notice', playerId, text: '那支队伍已经满了' })
     return
@@ -612,7 +638,7 @@ export function handleDuelRequest(room: Room, fromId: string, targetId: string):
     room.events.push({ type: 'notice', playerId: fromId, text: '有人正在切磋中' })
     return
   }
-  if (Math.hypot(from.x - target.x, from.y - target.y) > DUEL_RANGE) {
+  if (!(Math.hypot(from.x - target.x, from.y - target.y) <= DUEL_RANGE)) {
     room.events.push({
       type: 'notice', playerId: fromId, text: `离 ${target.nickname} 太远了`,
     })
@@ -637,10 +663,12 @@ export function handleDuelAccept(room: Room, playerId: string): void {
   if (!me || !foe || me.dead || foe.dead) return
   if (room.duelOf(playerId) || room.duelOf(fromId)) return
   // 从发起到应战之间人可能走远了，这里再判一次
-  if (Math.hypot(me.x - foe.x, me.y - foe.y) > DUEL_RANGE) {
+  if (!(Math.hypot(me.x - foe.x, me.y - foe.y) <= DUEL_RANGE)) {
     room.events.push({ type: 'notice', playerId, text: '离得太远了' })
     return
   }
+  room.clearDuelInvites(playerId)
+  room.clearDuelInvites(fromId)
   // **两边各存一份**，各自记下自己开打那一刻的血
   room.duels.set(playerId, { foeId: fromId, hp0: me.hp, remain: DUEL_MAX_S })
   room.duels.set(fromId, { foeId: playerId, hp0: foe.hp, remain: DUEL_MAX_S })
@@ -688,6 +716,7 @@ export interface AttachArgs {
 
 export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {}): void {
   let playerId: string | null = null
+  let ended = false
 
   const sendRaw = (json: string): void => {
     if (ws.readyState === ws.OPEN) ws.send(json)
@@ -697,6 +726,7 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
   }
 
   const reject = (code: ErrorCode, message: string): void => {
+    ended = true
     send({ t: 'error', code, message })
     ws.close()
   }
@@ -720,11 +750,13 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
   // 最后都落到同一个 close 上。所以计时表的清理也只挂在这里，
   // 不必在每条判定分支里各删一次（漏一处就是一条永远被扫的死连接）
   ws.on('close', () => {
+    ended = true
     args.watch?.drop(ws)
     if (playerId) room.removePlayer(playerId)
   })
 
   ws.on('error', () => {
+    ended = true
     args.watch?.drop(ws)
     if (playerId) room.removePlayer(playerId)
   })
@@ -743,6 +775,9 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
   }
 
   ws.on('message', (data) => {
+    // close 握手期间可能还有已解码的消息排队；error 发生时 readyState 也未必
+    // 已更新。终止后的连接不能重新入场或继续修改尚未被 close 清理的角色。
+    if (ended || ws.readyState !== ws.OPEN) return
     try {
       handleMessage(data)
     } catch (err) {

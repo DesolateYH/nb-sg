@@ -13,16 +13,20 @@ export const Y_SCALE = 0.6
 
 /** 世界 y → 屏幕 y。height 是实体的视觉高度，让它看起来是竖着立在地面上 */
 export function screenY(worldY: number, height = 0): number {
-  return worldY * Y_SCALE - height
+  if (!Number.isFinite(worldY)) return 0
+  const h = Number.isFinite(height) ? height : 0
+  return worldY * Y_SCALE - h
 }
 
 /** 屏幕 y → 世界 y。鼠标拾取用 */
 export function worldYOf(screenYValue: number): number {
+  if (!Number.isFinite(screenYValue)) return 0
   return screenYValue / Y_SCALE
 }
 
 /** 深度按世界 y 排序：y 大的画在上层，遮挡关系天然正确 */
 export function depthOf(worldY: number): number {
+  if (!Number.isFinite(worldY)) return 0
   return Math.round(worldY)
 }
 
@@ -32,7 +36,7 @@ export function depthOf(worldY: number): number {
  * 放这个文件是因为世界→屏幕的换算全在这儿：视野判定必须用同一套换算，
  * 分开写迟早对不上。
  *
- * 用途是「屏幕外的表现一律不建对象」。地图 2400×2400、视口 1280×720，
+ * 用途是「屏幕外的表现一律不建对象」。地图 4800×4800、视口 1280×720，
  * 八个人散开时房间里绝大多数伤害事件都发生在屏幕外，而每一条原来都要
  * new 一个 Text（Phaser 的 Text 每次新建都要建一张 canvas 纹理并上传）、
  * 一个 Graphics、一个 tween，还播一次音效。

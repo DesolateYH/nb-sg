@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
   Connection, type ConnState, type SocketLike,
 } from '../client/net/Connection'
 import { IDLE_CHECK_MS, IDLE_LATE_MS, MSG_IDLE_MS, idleCheck } from '../client/net/idleWatch'
 import { RECONNECT_DELAYS_MS } from '../shared/constants'
 import { PROTOCOL_VERSION } from '../shared/protocol'
+import type { ServerMsg } from '../shared/protocol'
+import { maskView } from '../client/ui/connMask'
 
 /**
  * 连接状态机。**整个文件用假时钟和假 socket**：这里要验的全是「几秒之后、
@@ -126,7 +128,10 @@ interface Harness {
   clock: Clock
   sockets: FakeSocket[]
   states: ConnState[]
-  seen: { welcome: number; snapshots: number; chats: number; events: number; errors: string[] }
+  seen: {
+    welcome: number; snapshots: number; chats: number; events: number; errors: string[]
+    lastSnapshot: Extract<ServerMsg, { t: 'snapshot' }> | null
+  }
   last(): ConnState
   live(): FakeSocket
 }
@@ -135,12 +140,15 @@ function harness(): Harness {
   const clock = new Clock()
   const sockets: FakeSocket[] = []
   const states: ConnState[] = []
-  const seen = { welcome: 0, snapshots: 0, chats: 0, events: 0, errors: [] as string[] }
+  const seen = {
+    welcome: 0, snapshots: 0, chats: 0, events: 0, errors: [] as string[],
+    lastSnapshot: null as Extract<ServerMsg, { t: 'snapshot' }> | null,
+  }
   const conn = new Connection(
     'ws://test',
     {
       onWelcome: () => { seen.welcome++ },
-      onSnapshot: () => { seen.snapshots++ },
+      onSnapshot: (m) => { seen.snapshots++; seen.lastSnapshot = m },
       onChat: () => { seen.chats++ },
       onEvents: () => { seen.events++ },
       onError: (m) => { seen.errors.push(m.code) },
@@ -203,6 +211,32 @@ describe('连接中 → WebSocket 打开', () => {
     expect(h.live().parsed(0).token).toBe('tok-0')
   })
 
+  it('浏览器禁止访问 localStorage 时仍用入场凭据发送 join', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi', token: 'tok-fallback' })
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get: () => { throw new Error('storage access denied') },
+    })
+
+    expect(() => h.live().fireOpen()).not.toThrow()
+    expect(h.live().parsed(0).token).toBe('tok-fallback')
+    expect(h.last().phase).toBe('welcome')
+  })
+
+  it('读取存储失败且没有入场凭据时仍可作为新角色入场', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: { getItem: () => { throw new Error('storage read failed') } },
+    })
+
+    expect(() => h.live().fireOpen()).not.toThrow()
+    expect(h.live().parsed(0).token).toBeUndefined()
+    expect(h.last().phase).toBe('welcome')
+  })
+
   it('**打开 socket 不清零重试次数** —— 否则握手成功入场失败会永远重试下去', () => {
     const h = harness()
     goOnline(h)
@@ -231,6 +265,65 @@ describe('等待 welcome → 收到合法 welcome', () => {
     h.live().fireMessage({ t: 'welcome', playerId: 'p1', ver: 2 })
     expect(h.last().phase).toBe('welcome')
     expect(h.seen.welcome).toBe(0)
+  })
+})
+
+describe('当前会话的凭据不依赖本机持久化', () => {
+  it.each(['missing', 'read-denied', 'access-denied'] as const)(
+    '首次无 token 入场后，存储 %s 仍用 welcome 凭据重连', (storageMode) => {
+      if (storageMode === 'read-denied') {
+        Object.defineProperty(globalThis, 'localStorage', {
+          configurable: true,
+          value: { getItem: () => { throw new Error('storage read failed') } },
+        })
+      } else if (storageMode === 'access-denied') {
+        Object.defineProperty(globalThis, 'localStorage', {
+          configurable: true,
+          get: () => { throw new Error('storage access denied') },
+        })
+      }
+      const h = harness()
+      goOnline(h)
+      expect(h.live().parsed(0).token).toBeUndefined()
+      dropAndWait(h)
+      h.live().fireOpen()
+      expect(h.live().parsed(0).token).toBe('tok-1')
+    },
+  )
+
+  it('持久化仍为旧值时，重连优先当前会话确认过的 welcome 凭据', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true, value: { getItem: () => 'stale-token' },
+    })
+    const h = harness()
+    goOnline(h)
+    expect(h.live().parsed(0).token).toBe('stale-token')
+    dropAndWait(h)
+    h.live().fireOpen()
+    expect(h.live().parsed(0).token).toBe('tok-1')
+  })
+
+  it('显式 open 新角色时不继承上一会话的 welcome 凭据', () => {
+    const h = harness()
+    goOnline(h)
+    h.conn.open({ nickname: '乙', cls: 'youxia' })
+    h.live().fireOpen()
+    expect(h.live().parsed(0)).toMatchObject({ nickname: '乙', cls: 'youxia' })
+    expect(h.live().parsed(0).token).toBeUndefined()
+  })
+
+  it('旧代次迟到的 welcome 不能覆盖新角色的会话凭据', () => {
+    const h = harness()
+    goOnline(h)
+    const old = h.live()
+    h.conn.open({ nickname: '乙', cls: 'youxia' })
+    h.live().fireOpen()
+    h.live().fireMessage({ t: 'welcome', playerId: 'p2', token: 'tok-2' })
+    h.live().fireMessage(snapshotMsg(['p2']))
+    old.fireMessage(welcomeMsg())
+    dropAndWait(h)
+    h.live().fireOpen()
+    expect(h.live().parsed(0).token).toBe('tok-2')
   })
 })
 
@@ -310,6 +403,29 @@ describe('断开 → 按退避序列有限重试', () => {
     expect(h.conn.state.attempt).toBe(0)
   })
 
+  it('**手动重试后到首帧之间遮罩一直盖着** —— attempt 清零不代表这是首次入场', () => {
+    const h = harness()
+    goOnline(h)
+    for (const d of RECONNECT_DELAYS_MS) {
+      h.live().fireClose()
+      h.clock.advance(d + 1)
+      h.live().fireOpen()
+    }
+    h.live().fireClose()
+    expect(h.last().phase).toBe('stopped')
+
+    const mark = h.states.length
+    h.conn.retry()
+    expect(h.last().phase).toBe('dial')
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p2'))
+    expect(h.last().phase).toBe('first')
+
+    const during = h.states.slice(mark)
+    expect(during.length).toBeGreaterThan(0)
+    for (const s of during) expect(maskView(s).show).toBe(true)
+  })
+
   it('**连续「握手成功但入场失败」最终会停下来**', () => {
     const h = harness()
     h.conn.open({ nickname: '甲', cls: 'jianshi' })
@@ -382,6 +498,47 @@ describe('错误码决定停还是继续', () => {
 })
 
 describe('代次：旧连接的迟到动静不许碰新连接', () => {
+  it('再次 open 会关闭上一条连接，只保留新连接的失活检查', () => {
+    const h = harness()
+    goOnline(h)
+    const old = h.live()
+
+    h.conn.open({ nickname: '乙', cls: 'youxia', token: 'tok-next' })
+    expect(old.closed).toBe(1)
+    expect(h.clock.pending).toBe(1)
+    h.live().fireOpen()
+    expect(h.live().parsed(0)).toMatchObject({ nickname: '乙', token: 'tok-next' })
+    old.fireClose()
+    old.fireMessage(welcomeMsg('old-player'))
+    expect(h.last().phase).toBe('welcome')
+    h.conn.close()
+    expect(h.clock.pending).toBe(0)
+  })
+
+  it('退避期间再次 open 会取消旧重试，不遗留计时器', () => {
+    const h = harness()
+    goOnline(h)
+    h.live().fireClose()
+    expect(h.clock.pending).toBe(1)
+
+    h.conn.open({ nickname: '乙', cls: 'youxia' })
+    expect(h.clock.pending).toBe(1)
+    h.conn.close()
+    expect(h.clock.pending).toBe(0)
+    h.clock.advance(RECONNECT_DELAYS_MS[0] + 1)
+    expect(h.sockets.length).toBe(2)
+  })
+
+  it('终止后再次 open 不会把上一次错误原因带到新入场', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage({ t: 'error', code: 'BAD_MESSAGE', message: '旧入场失败' })
+
+    h.conn.open({ nickname: '乙', cls: 'youxia' })
+    expect(h.last()).toMatchObject({ phase: 'dial', attempt: 0, code: null, message: null })
+  })
+
   it('旧 socket 迟到的 close 不会把刚活过来的新连接拆掉', () => {
     const h = harness()
     goOnline(h)
@@ -493,6 +650,55 @@ describe('主动退出与失活', () => {
 })
 
 describe('不在线时发不出消息', () => {
+  it('join 发送抛错时进入有限重试，不会被覆盖成 welcome', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi', token: 'tok-0' })
+    const failed = h.live()
+    vi.spyOn(failed, 'send').mockImplementationOnce(() => { throw new Error('send failed') })
+
+    expect(() => failed.fireOpen()).not.toThrow()
+    expect(h.last().phase).toBe('retry')
+    expect(h.last().attempt).toBe(1)
+    expect(failed.closed).toBe(1)
+    h.clock.advance(RECONNECT_DELAYS_MS[0] + 1)
+    h.live().fireOpen()
+    expect(h.last().phase).toBe('welcome')
+    expect(h.live().parsed(0).token).toBe('tok-0')
+  })
+
+  it('在线消息发送抛错时退出在线，重连后不补发失败操作', () => {
+    const h = harness()
+    goOnline(h)
+    const failed = h.live()
+    vi.spyOn(failed, 'send').mockImplementationOnce(() => { throw new Error('send failed') })
+
+    expect(() => h.conn.send({ t: 'shopBuy', itemId: 'jinchuangyao', count: 1 })).not.toThrow()
+    expect(h.conn.online).toBe(false)
+    expect(h.last().phase).toBe('retry')
+    expect(h.clock.pending).toBe(1)
+    failed.fireClose()
+    expect(h.last().attempt).toBe(1)
+    h.clock.advance(RECONNECT_DELAYS_MS[0] + 1)
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg())
+    h.live().fireMessage(snapshotMsg(['p1']))
+    expect(h.live().sent.length).toBe(1)
+    expect(h.live().parsed(0).t).toBe('join')
+  })
+
+  it('socket 已进入关闭但 close 尚未回调时，发送会立刻退出在线', () => {
+    const h = harness()
+    goOnline(h)
+    const failed = h.live()
+    const sent = failed.sent.length
+    failed.readyState = 2
+
+    h.conn.send({ t: 'chat', text: '在吗' })
+    expect(h.conn.online).toBe(false)
+    expect(h.last().phase).toBe('retry')
+    expect(failed.sent.length).toBe(sent)
+  })
+
   it('建连到首帧之间的买卖一律落空 —— 服务端会回 NOT_JOINED 而那会停掉重连', () => {
     const h = harness()
     h.conn.open({ nickname: '甲', cls: 'jianshi' })
@@ -532,5 +738,218 @@ describe('失活判据本身', () => {
   it('自己迟到得太多时先不判 —— 顺序反过来就会每次切回前台都误判一次', () => {
     expect(idleCheck({ sinceLastMsgMs: 60_000, lateMs: IDLE_LATE_MS + 1 })).toBe('recount')
     expect(idleCheck({ sinceLastMsgMs: 60_000, lateMs: IDLE_LATE_MS })).toBe('inactive')
+  })
+})
+
+describe('畸形消息不能打断消息泵', () => {
+  it('JSON null 消息被忽略 —— 状态不动，也不会抛', () => {
+    const h = harness()
+    goOnline(h)
+    expect(() => h.live().fireMessage(null)).not.toThrow()
+    expect(h.last().phase).toBe('online')
+    expect(h.seen.snapshots).toBe(1)
+  })
+
+  it('缺 players 数组的 snapshot 当没收到 —— 不判首帧、不往上交、不抛', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    expect(() => h.live().fireMessage({ t: 'snapshot', tick: 1, ackSeq: -1, self: {} })).not.toThrow()
+    expect(h.last().phase).toBe('first')
+    expect(h.seen.snapshots).toBe(0)
+    // 在线后形状不对的 snapshot 同样不往上交
+    h.live().fireMessage(snapshotMsg(['p1']))
+    expect(h.last().phase).toBe('online')
+    expect(() => h.live().fireMessage({ t: 'snapshot', tick: 2, ackSeq: 0, self: {} })).not.toThrow()
+    expect(h.seen.snapshots).toBe(1)
+    expect(h.conn.online).toBe(true)
+  })
+
+  it('players 里混进空项时首帧判定不抛 —— 空项跳过', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    expect(() => h.live().fireMessage({
+      t: 'snapshot', tick: 1, ackSeq: -1, self: {},
+      players: [null, { id: 'p1' }], mobs: [], drops: [],
+      projectiles: [], fields: [], gathered: [],
+    })).not.toThrow()
+    expect(h.last().phase).toBe('online')
+  })
+})
+
+describe('快照与事件的形状：场景那一侧无条件解引用，缺字段不能往上交', () => {
+  const full = (): Record<string, unknown> => snapshotMsg(['p1']) as Record<string, unknown>
+  const without = (key: string): Record<string, unknown> => {
+    const m = full()
+    delete m[key]
+    return m
+  }
+
+  it('缺 self 的 snapshot 当没收到 —— 场景会当场崩在 netToState', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    const before = h.seen.snapshots
+    expect(() => h.live().fireMessage(without('self'))).not.toThrow()
+    expect(h.seen.snapshots).toBe(before)
+    expect(h.last().phase).toBe('first')
+  })
+
+  it('缺 mobs 的 snapshot 当没收到 —— 插值缓冲取样时会崩', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    const before = h.seen.snapshots
+    expect(() => h.live().fireMessage(without('mobs'))).not.toThrow()
+    expect(h.seen.snapshots).toBe(before)
+    expect(h.last().phase).toBe('first')
+  })
+
+  it('tick 不是有限数的 snapshot 当没收到 —— ServerClock 会被 NaN 毒死', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    const before = h.seen.snapshots
+    const m = full()
+    m.tick = null
+    expect(() => h.live().fireMessage(m)).not.toThrow()
+    expect(h.seen.snapshots).toBe(before)
+    expect(h.last().phase).toBe('first')
+  })
+
+  it('ackSeq 不是有限数的 snapshot 当没收到 —— 和解会丢掉全部待判决输入', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    const before = h.seen.snapshots
+    const m = full()
+    m.ackSeq = null
+    expect(() => h.live().fireMessage(m)).not.toThrow()
+    expect(h.seen.snapshots).toBe(before)
+    expect(h.last().phase).toBe('first')
+  })
+
+  it('players 里的空项被过滤掉后才往上交 —— 场景的 find / filter 不防空项', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    const m = full()
+    m.players = [null, { id: 'p1' }]
+    h.live().fireMessage(m)
+    expect(h.last().phase).toBe('online')
+    expect(h.seen.lastSnapshot?.players).toEqual([{ id: 'p1' }])
+  })
+
+  it('缺 evs 的 events 当没收到 —— 场景的 for-of 会崩', () => {
+    const h = harness()
+    goOnline(h)
+    const before = h.seen.events
+    expect(() => h.live().fireMessage({ t: 'events' })).not.toThrow()
+    expect(h.seen.events).toBe(before)
+  })
+})
+
+describe('maxGapMs 只量两条服务器消息之间的间隔', () => {
+  it('建连到首帧的那段时间不算进去 —— 那是握手，不是消息间隔', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.clock.advance(4000) // 假设握手用了 4 秒
+    h.live().fireOpen()
+    h.clock.advance(1500) // 服务端处理 + 回包在路上
+    h.live().fireMessage(welcomeMsg()) // 第一条服务器消息
+    expect(h.conn.maxGapMs).toBe(0)
+    h.clock.advance(120)
+    h.live().fireMessage(snapshotMsg(['p1']))
+    expect(h.conn.maxGapMs).toBe(120)
+    h.clock.advance(50)
+    h.live().fireMessage(snapshotMsg(['p1']))
+    expect(h.conn.maxGapMs).toBe(120)
+  })
+
+  it('重连后的第一条消息同样不计进去', () => {
+    const h = harness()
+    goOnline(h)
+    h.live().fireClose()
+    h.clock.advance(RECONNECT_DELAYS_MS[0] + 1)
+    h.live().fireOpen()
+    h.clock.advance(3000)
+    h.live().fireMessage(welcomeMsg('p2'))
+    expect(h.conn.maxGapMs).toBe(0)
+    h.clock.advance(80)
+    h.live().fireMessage(snapshotMsg(['p2']))
+    expect(h.conn.maxGapMs).toBe(80)
+  })
+})
+
+// 审计/测试强化，未修复产品代码。
+// 依据：DEFERRED.md 指出「Connection 的重连退避只有行为测试，没有对
+// 『页面隐藏很久后回来』的时钟跳变做专门断言」。下面几条把假时钟下
+// 「冻结 → 解冻」的退避与失活行为钉住，确保以后改计时逻辑时不会把
+// 后台标签页的回来路径弄坏。
+describe('审计：页面冻结前后的退避与失活', () => {
+  it('退避计时器跨过页面冻结只响一次 —— 解冻时补上，不会重复建连', () => {
+    const h = harness()
+    goOnline(h)
+    h.live().fireClose()
+    expect(h.last().phase).toBe('retry')
+    h.clock.freeze(60_000) // 冻结期间退避计时器到期
+    expect(h.sockets.length).toBe(2)
+    expect(h.last().phase).toBe('dial')
+    h.clock.advance(IDLE_CHECK_MS)
+    expect(h.sockets.length).toBe(2)
+  })
+
+  it('逐条退避在冻结驱动下序列不变 —— 每次还是同一个延迟', () => {
+    const h = harness()
+    goOnline(h)
+    for (let i = 0; i < RECONNECT_DELAYS_MS.length; i++) {
+      const dialed = h.sockets.length
+      h.live().fireClose()
+      expect(h.last().phase).toBe('retry')
+      expect(h.last().attempt).toBe(i + 1)
+      h.clock.freeze(RECONNECT_DELAYS_MS[i] + 1)
+      expect(h.sockets.length).toBe(dialed + 1)
+      h.live().fireOpen()
+    }
+    h.live().fireClose()
+    expect(h.last().phase).toBe('stopped')
+  })
+
+  it('终止之后隔着一次长冻结再手动重试，次数照样从头算', () => {
+    const h = harness()
+    goOnline(h)
+    for (const d of RECONNECT_DELAYS_MS) {
+      h.live().fireClose()
+      h.clock.advance(d + 1)
+      h.live().fireOpen()
+    }
+    h.live().fireClose()
+    expect(h.last().phase).toBe('stopped')
+    h.clock.freeze(120_000) // 玩家离开很久才回来
+    expect(h.last().phase).toBe('stopped')
+    h.conn.retry()
+    expect(h.last().phase).toBe('dial')
+    expect(h.conn.state.attempt).toBe(0)
+    expect(h.conn.state.resumed).toBe(true)
+  })
+
+  it('握手途中页面被冻住，回来后等首帧的期限照样算得出来', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    expect(h.last().phase).toBe('first')
+    h.clock.freeze(60_000) // 冻结期间失活检查到期 → 判成「停的是我们自己」
+    expect(h.last().phase).toBe('first')
+    h.clock.advance(MSG_IDLE_MS + IDLE_CHECK_MS)
+    expect(h.last().phase).toBe('retry')
   })
 })

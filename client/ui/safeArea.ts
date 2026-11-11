@@ -33,8 +33,11 @@ export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
 export function parseInsetsParam(search: string): Insets | null {
   const m = /[?&]insets=([^&]*)/.exec(search)
   if (!m) return null
-  const parts = m[1].split(',').map((v) => Number(v))
-  if (parts.length !== 4 || parts.some((v) => !Number.isFinite(v))) return null
+  // 空段（如 `,,,的某一段）当没给：Number('') === 0 会把缺段伪装成真实的 0
+  const raw = m[1].split(',')
+  if (raw.length !== 4 || raw.some((v) => v.trim() === '')) return null
+  const parts = raw.map((v) => Number(v))
+  if (parts.some((v) => !Number.isFinite(v))) return null
   const [top, right, bottom, left] = parts
   return { top, right, bottom, left }
 }
@@ -50,11 +53,14 @@ export function clampInsets(i: Insets, w: number, h: number): Insets {
   const one = (v: number, cap: number): number => (
     Number.isFinite(v) ? Math.max(0, Math.min(v, cap)) : 0
   )
+  // 视口非有限/非正时 cap 当 0：h*0.4 为 NaN 会污染整组 insets 成 NaN
+  const capH = Number.isFinite(h) && h > 0 ? h * 0.4 : 0
+  const capW = Number.isFinite(w) && w > 0 ? w * 0.4 : 0
   return {
-    top: one(i.top, h * 0.4),
-    right: one(i.right, w * 0.4),
-    bottom: one(i.bottom, h * 0.4),
-    left: one(i.left, w * 0.4),
+    top: one(i.top, capH),
+    right: one(i.right, capW),
+    bottom: one(i.bottom, capH),
+    left: one(i.left, capW),
   }
 }
 
@@ -62,11 +68,20 @@ export function clampInsets(i: Insets, w: number, h: number): Insets {
 export function insetRect(
   w: number, h: number, i: Insets,
 ): { x: number; y: number; w: number; h: number } {
+  // 非有限 insets/尺寸当 0、宽高夹回 >=0：生 raw 值进来时 NaN 会污染整块排版，
+  // insets 之和超过视口时负宽高会让 touchLayout 的夹取区间变空。
+  const num = (v: number): number => (Number.isFinite(v) ? v : 0)
+  const left = num(i.left)
+  const right = num(i.right)
+  const top = num(i.top)
+  const bottom = num(i.bottom)
+  const vw = num(w)
+  const vh = num(h)
   return {
-    x: i.left,
-    y: i.top,
-    w: w - i.left - i.right,
-    h: h - i.top - i.bottom,
+    x: left,
+    y: top,
+    w: Math.max(0, vw - left - right),
+    h: Math.max(0, vh - top - bottom),
   }
 }
 

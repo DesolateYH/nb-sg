@@ -18,6 +18,7 @@ import {
 
 /** WebSocket 的四个 readyState。这里只关心「还开着吗」 */
 const OPEN = 1
+const CLOSING = 2
 const CLOSED = 3
 
 /** 这个类用得上的那几个面。单测喂一个假的进来，不连真网络 */
@@ -97,6 +98,14 @@ export class ConnectionWatch {
   }
 
   add(ws: WatchedSocket, hooks: WatchHooks): void {
+    const existing = this.entries.get(ws)
+    if (existing) {
+      // 同一条连接重复登记只换回调，**不清零生命周期状态**：
+      // 把 joined 抹掉的话，一个正在玩的人会在入场期限到点时被当成
+      // 「连上来什么都没说」的连接关掉
+      existing.hooks = hooks
+      return
+    }
     const t = this.now()
     this.entries.set(ws, {
       ws, hooks, openedAt: t, joined: false,
@@ -141,6 +150,9 @@ export class ConnectionWatch {
         this.entries.delete(e.ws)
         continue
       }
+      // 协议拒绝、限流等上层 close 也必须走同一条短期限。已入场的连接
+      // 没有入场期限兜底，继续回 pong 的对端甚至能一直拖住关闭握手。
+      if (e.ws.readyState === CLOSING) e.killAt ??= t + this.closeGraceMs
       if (e.killAt !== null) {
         if (t >= e.killAt) {
           e.ws.terminate()
