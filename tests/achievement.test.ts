@@ -220,4 +220,14 @@ describe('成就表', () => {
     const v = base({ level: 12, stats: { kills: 60, elites: 2, deaths: 1, bounties: 3 } })
     expect(achievedIds(v)).toEqual(achievedIds(v))
   })
+
+  it('非法 AchieveInput 不抛错、不造出假达成', () => {
+    // 旧代码：v.stats 为 undefined 时 a.progress(v) 读 v.stats.kills 直接抛 TypeError。
+    expect(() => achieved(ACHIEVEMENTS[0], null as any)).not.toThrow()
+    expect(achieved(ACHIEVEMENTS[0], null as any)).toBe(false)
+    expect(achieved(ACHIEVEMENTS[0], {} as any)).toBe(false)
+    expect(achievedIds(null as any)).toEqual([])
+    expect(achievedIds({} as any)).toEqual([])
+    expect(achieveCount(null as any)).toEqual({ got: 0, all: ACHIEVEMENTS.length })
+  })
 })

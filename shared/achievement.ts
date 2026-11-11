@@ -91,18 +91,35 @@ export const ACHIEVEMENTS: Achievement[] = [
   },
 ]
 
+/** 输入是否是合法的 AchieveInput。缺字段 / 非有限值一律不当作进度来源 */
+function validInput(v: unknown): v is AchieveInput {
+  if (!v || typeof v !== 'object') return false
+  const o = v as Record<string, unknown>
+  if (!Number.isFinite(o.level)) return false
+  if (!o.stats || typeof o.stats !== 'object' || Array.isArray(o.stats)) return false
+  const s = o.stats as Record<string, unknown>
+  for (const k of ['kills', 'elites', 'deaths', 'bounties'] as const) {
+    if (!Number.isFinite(s[k])) return false
+  }
+  if (!Array.isArray(o.visited) && o.visited !== undefined) return false
+  return true
+}
+
 /** 这一条拿到了吗 */
 export function achieved(a: Achievement, v: AchieveInput): boolean {
+  if (!validInput(v)) return false
   const p = a.progress(v)
-  return p.got >= p.need
+  return Number.isFinite(p.got) && Number.isFinite(p.need) && p.got >= p.need
 }
 
 /** 已达成的 id 集合。客户端 diff 它来报「刚拿到」 */
 export function achievedIds(v: AchieveInput): string[] {
+  if (!validInput(v)) return []
   return ACHIEVEMENTS.filter((a) => achieved(a, v)).map((a) => a.id)
 }
 
 /** 拿到几条 / 共几条。人物页标题那一行 */
 export function achieveCount(v: AchieveInput): { got: number; all: number } {
+  if (!validInput(v)) return { got: 0, all: ACHIEVEMENTS.length }
   return { got: achievedIds(v).length, all: ACHIEVEMENTS.length }
 }
