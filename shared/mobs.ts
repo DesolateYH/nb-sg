@@ -187,11 +187,17 @@ export const SLAM_EVERY = 4
 
 /** 精英的血上限。**取整**：半点血在血条上读不出来，也让「打了几下」算不准 */
 export function eliteHpOf(type: MobType, elite: boolean): number {
-  return elite ? Math.round(MOBS[type].maxHp * ELITE.hp) : MOBS[type].maxHp
+  if (typeof type !== 'string' || !Object.prototype.hasOwnProperty.call(MOBS, type)) return 0
+  const base = MOBS[type as MobType]
+  if (!base) return 0
+  return elite ? Math.round(base.maxHp * ELITE.hp) : base.maxHp
 }
 
 export function eliteAtkOf(type: MobType, elite: boolean): number {
-  return elite ? Math.round(MOBS[type].atk * ELITE.atk) : MOBS[type].atk
+  if (typeof type !== 'string' || !Object.prototype.hasOwnProperty.call(MOBS, type)) return 0
+  const base = MOBS[type as MobType]
+  if (!base) return 0
+  return elite ? Math.round(base.atk * ELITE.atk) : base.atk
 }
 
 /**

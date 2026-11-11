@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { SIM_DT } from '../shared/constants'
 import {
   STATUSES, STATUS_SCALE, actionBlockedOf, applyStatus, cloneStatuses,
-  moveMulOf, scaleOfficial, tickStatuses, type StatusId, type StatusInstance, type StatusTick,
+  knownStatuses, moveMulOf, scaleOfficial, tickStatuses, type StatusId, type StatusInstance, type StatusTick,
 } from '../shared/status'
 
 /** 跑 seconds 秒，每步 SIM_DT，返回全部跳 */
@@ -504,5 +504,12 @@ describe('未知与损坏状态的防御', () => {
     expect(tickStatuses(dotInf, 3)).toEqual([
       { id: 'zhongdu', effect: 'dot', amount: 0 },
     ])
+  })
+})
+
+describe('knownStatuses', () => {
+  it('坏条目与非字符串 id 不抛错、不入选', () => {
+    expect(knownStatuses([null as any, { id: 'toString' } as any])).toEqual([])
+    expect(knownStatuses([{ id: 'jiying' } as any])).toHaveLength(1)
   })
 })

@@ -110,7 +110,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
  * undefined，整帧预测直接抛错。所有从网络/存档进来的状态列表都先过这里。
  */
 export function knownStatuses<T extends { id: string }>(list: readonly T[]): T[] {
-  return list.filter((s) => Object.prototype.hasOwnProperty.call(STATUSES, s.id))
+  if (!Array.isArray(list)) return []
+  return list.filter((s) => {
+    if (!s || typeof s !== 'object') return false
+    if (typeof s.id !== 'string') return false
+    return Object.prototype.hasOwnProperty.call(STATUSES, s.id)
+  })
 }
 
 export interface StatusInstance {

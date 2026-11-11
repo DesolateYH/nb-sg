@@ -98,6 +98,8 @@ describe('nearNpc', () => {
 
   it('隔了一个屏幕不算', () => {
     expect(nearNpc(MERCHANT, MERCHANT.x + NPC_RANGE + 1, MERCHANT.y)).toBe(false)
+    expect(nearNpc(null as any, MERCHANT.x, MERCHANT.y)).toBe(false)
+    expect(nearNpc(MERCHANT, NaN, MERCHANT.y)).toBe(false)
   })
 })
 
