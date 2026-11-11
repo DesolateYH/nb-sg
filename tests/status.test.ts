@@ -24,6 +24,12 @@ describe('缩放系数 K', () => {
   it('炽炎袭的追魂 = 官方 20 ÷ K', () => {
     expect(scaleOfficial(20)).toBe(5)
   })
+
+  it('非有限输入不当 NaN 漏进伤害 —— 坏的官方值按 0 处理', () => {
+    expect(scaleOfficial(NaN)).toBe(0)
+    expect(scaleOfficial(Infinity)).toBe(0)
+    expect(scaleOfficial(-Infinity)).toBe(0)
+  })
 })
 
 describe('状态目录', () => {

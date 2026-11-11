@@ -54,6 +54,7 @@ export const STATUS_SCALE = 4
 
 /** 官方数值 → demo 数值。只用于官方**确实公布过**的数 */
 export function scaleOfficial(v: number): number {
+  if (!Number.isFinite(v)) return 0
   return Math.round(v / STATUS_SCALE)
 }
 
