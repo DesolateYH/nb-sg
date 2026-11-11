@@ -40,7 +40,11 @@ export const MAX_BAKE_TILE = 800
 
 /** 一个轴上的切分点：尽量均匀，长度全是整数，加起来正好是 total */
 function splitAxis(total: number, max: number): { at: number; len: number }[] {
-  const n = Math.max(1, Math.ceil(total / max))
+  // 边长是整数，所以「不超过 max」对整数边长来说就是不超过 floor(max)。
+  // 直接拿 max 算块数会切出超过 max 的块：total=5、max=2.5 时 n=2、
+  // 两块 3+2，其中 3 > 2.5。max 为整数时 floor(max) === max，行为不变
+  const cap = Math.max(1, Math.floor(max))
+  const n = Math.max(1, Math.ceil(total / cap))
   const out: { at: number; len: number }[] = []
   let at = 0
   for (let i = 0; i < n; i++) {

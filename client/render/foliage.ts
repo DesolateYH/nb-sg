@@ -80,10 +80,10 @@ export class Foliage {
    * 每个格子「有没有草、长在哪、什么样」的判定结果。
    *
    * 为什么值得缓存：格子的一切都由 hash2(gx, gy) 决定，**逐帧算出来的是
-   * 同一个答案**；而其中 `blocked()` 要遍历全部 65 个障碍。一屏约 180 格 ×
-   * 65 = 每帧一万一千次障碍判定，纯粹白算。
+   * 同一个答案**；而其中 `blocked()` 要遍历全部 418 个障碍。一屏约 180 格 ×
+   * 418 = 每帧七万五千次障碍判定，纯粹白算。
    *
-   * 不需要淘汰：整张地图 2400/96 = 25×25 = 625 格，全存下来也就 625 项。
+   * 不需要淘汰：整张地图 4800/96 = 50×50 = 2500 格，全存下来也就 2500 项。
    * 地图是常量，所以缓存的生命期就是这一局。
    */
   private cells = new Map<number, Tuft | null>()
@@ -129,10 +129,13 @@ export class Foliage {
     const g = this.g
     g.clear()
 
+    // 上下界都用 floor：右 / 下沿所在的那一格是 floor((c + v/2)/CELL)，
+    // 用 ceil 会多算一整格（那一格整格都在视野外，画出来的草也看不见，
+    // 纯浪费 blocked() 判定）。两端对称之后，视野外最多只多算 MARGIN+1 格。
     const x0 = Math.floor((cx - vw / 2) / CELL) - MARGIN
-    const x1 = Math.ceil((cx + vw / 2) / CELL) + MARGIN
+    const x1 = Math.floor((cx + vw / 2) / CELL) + MARGIN
     const y0 = Math.floor((cy - vh / 2) / CELL) - MARGIN
-    const y1 = Math.ceil((cy + vh / 2) / CELL) + MARGIN
+    const y1 = Math.floor((cy + vh / 2) / CELL) + MARGIN
 
     for (let gx = x0; gx <= x1; gx++) {
       for (let gy = y0; gy <= y1; gy++) {

@@ -772,6 +772,9 @@ function classFlourish(
   facing: number, heavy: boolean,
 ): void {
   const sy = screenY(y, FX_LIFT)
+  // 地面深度的那两笔不能用抬高过的 sy：深度写着地面、位置却抬 24px，
+  // 画面上就是地裂和焦痕浮在人腰上。
+  const gy = screenY(y)
   switch (cls) {
     case 'jianshi':
       // 剑侍：一道弯月刃光。**半径故意很小（18/26）**，它是落点上的一笔装饰，
@@ -783,7 +786,7 @@ function classFlourish(
       // 豪杰：斧子落地的扬尘 + 一道地裂
       wisps(scene, x, sy, 5, 0xbfae90, 16, 4, 420)
       {
-        const g = scene.add.graphics().setPosition(x, sy).setDepth(DEPTH_FX_GROUND)
+        const g = scene.add.graphics().setPosition(x, gy).setDepth(DEPTH_FX_GROUND)
         g.lineStyle(2.5, 0x4a3a28, 0.7)
         for (const k of [-0.5, 0, 0.55]) {
           g.lineBetween(0, 0, Math.cos(facing + k) * 26, Math.sin(facing + k) * 26 * Y_SCALE)
@@ -797,7 +800,7 @@ function classFlourish(
       wisps(scene, x, sy, 4, 0xffe08a, 22, 2.5, 400)
       {
         const scorch = scene.add
-          .ellipse(x, sy, 26, 26 * Y_SCALE, 0x2b1a10, 0.45)
+          .ellipse(x, gy, 26, 26 * Y_SCALE, 0x2b1a10, 0.45)
           .setDepth(DEPTH_FX_GROUND)
         fadeOut(scene, scorch, { alpha: 0, duration: 900 })
       }

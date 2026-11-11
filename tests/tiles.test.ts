@@ -36,6 +36,24 @@ describe('tileGrid', () => {
     expect(tiles.some((t) => t.x + t.w === w && t.y + t.h === h)).toBe(true)
   })
 
+  it('上限是小数时每块也不超过上限 —— 整数边长只能落到 floor(max)', () => {
+    // 用 max 直接算块数会切出超过 max 的块：total=5、max=2.5 时
+    // n=2、两块 3+2，其中 3 > 2.5。边长是整数，所以上限要按 floor(max) 算
+    for (const max of [1.1, 1.5, 2.3, 2.5, 3.7, 5.5, 7.9]) {
+      for (const [w, h] of [[5, 5], [10, 7], [13, 3]]) {
+        for (const t of tileGrid(w, h, max)) {
+          expect(t.w, `max=${max} ${w}×${h} 切出 ${t.w}`).toBeLessThanOrEqual(max)
+          expect(t.h, `max=${max} ${w}×${h} 切出 ${t.h}`).toBeLessThanOrEqual(max)
+        }
+      }
+    }
+    // 与生产同量级的小数上限（800.5 等价于 800）
+    for (const t of tileGrid(4800, 2880, 800.5)) {
+      expect(t.w).toBeLessThanOrEqual(800.5)
+      expect(t.h).toBeLessThanOrEqual(800.5)
+    }
+  })
+
   it('尺寸尽量均匀 —— 不留 4096 + 704 那种碎条', () => {
     const tiles = tileGrid(4800, 2880, 2048)
     const ws = [...new Set(tiles.map((t) => t.w))]

@@ -186,15 +186,19 @@ export function drawCreek(
   if (horiz) {
     for (let t = 4; t < o.w - 4; t += foamStep) {
       if (rng() < 0.35) continue                      // 断续的，不是一条实线
-      const yy = screenY(o.y + o.h) + 1
-      g.lineBetween(o.x + t, yy, o.x + t + foamStep * 0.55, yy)
+      // 两条长边都画：泡沫是「水拍岸」的痕迹，只画朝镜头那条会读成
+      // 只有近岸起泡沫。同一处 t 两边一起画，rng 序列不变，下游芦苇照旧
+      const len = foamStep * 0.55
+      g.lineBetween(o.x + t, screenY(o.y) - 1, o.x + t + len, screenY(o.y) - 1)
+      g.lineBetween(o.x + t, screenY(o.y + o.h) + 1, o.x + t + len, screenY(o.y + o.h) + 1)
     }
   } else {
     for (let t = 4; t < o.h - 4; t += foamStep) {
       if (rng() < 0.35) continue
-      const xx = o.x + o.w + 1
+      const len = foamStep * 0.55 * Y_SCALE
       const y0 = screenY(o.y + t)
-      g.lineBetween(xx, y0, xx, y0 + foamStep * 0.55 * Y_SCALE)
+      g.lineBetween(o.x - 1, y0, o.x - 1, y0 + len)
+      g.lineBetween(o.x + o.w + 1, y0, o.x + o.w + 1, y0 + len)
     }
   }
 
