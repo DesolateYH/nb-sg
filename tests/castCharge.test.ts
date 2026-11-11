@@ -34,6 +34,13 @@ describe('chargeProgress', () => {
   it('拿不到进度时给 null，不假装是 0 或 1', () => {
     expect(chargeProgress(null, 0.6)).toBe(null)
   })
+
+  it('非有限 remain/total 给 null，不把进度变成 NaN', () => {
+    expect(chargeProgress(NaN, 0.6)).toBe(null)
+    expect(chargeProgress(0.3, NaN)).toBe(null)
+    expect(chargeProgress(Infinity, 0.6)).toBe(null)
+    expect(chargeProgress(0.3, Infinity)).toBe(null)
+  })
 })
 
 describe('chargeMotes', () => {

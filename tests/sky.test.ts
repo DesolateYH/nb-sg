@@ -15,6 +15,11 @@ describe('dayTimeOf', () => {
     expect(dayTimeOf(oneDay * 3.25)).toBeCloseTo(0.25)
   })
 
+  it('非有限 tick 退化成 0，不把天色变成 NaN', () => {
+    expect(dayTimeOf(NaN)).toBe(0)
+    expect(Number.isFinite(dayTimeOf(Infinity))).toBe(true)
+  })
+
   it('永远落在 [0,1)', () => {
     for (const tick of [0, 1, 999, 123456, 7654321]) {
       const t = dayTimeOf(tick)

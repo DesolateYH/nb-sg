@@ -25,6 +25,14 @@ describe('bannerY', () => {
   })
 })
 
+describe('bannerY 非有限输入', () => {
+  it('NaN 视口或底部占用不把位置变成 NaN', () => {
+    expect(Number.isFinite(bannerY(NaN))).toBe(true)
+    expect(Number.isFinite(bannerY(720, NaN))).toBe(true)
+    expect(Number.isFinite(bannerY(NaN, NaN))).toBe(true)
+  })
+})
+
 describe('非有限帧间隔不伪造进度 —— NaN dt 当 0', () => {
   it('ZoneWatch 喂 NaN 不立即触发，之后满 700ms 才播报', () => {
     const zw = new ZoneWatch()

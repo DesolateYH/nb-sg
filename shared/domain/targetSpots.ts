@@ -78,7 +78,7 @@ export const BOARD_SPOT: TargetSpot = { x: BOARD.x, y: BOARD.y, radius: NPC_RANG
  * 但仍然过一遍 bountyOf：撤掉一张悬赏之后老存档里还留着它的 id。
  */
 export function bountySpots(b: BountyState | null): TargetSpots | null {
-  if (b === null) return null
+  if (b === null || typeof b !== 'object') return null
   const def = bountyOf(b.id)
   if (def === null) return null
   if (bountyDone(b)) {
