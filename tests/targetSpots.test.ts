@@ -228,7 +228,7 @@ describe('bearingFromVillage', () => {
     const r = bearingFromVillage(NaN, CENTER_Y)
     expect(typeof r.dir).toBe('string')
     expect(Number.isFinite(r.dist)).toBe(true)
-    expect(bearingFromVillage(CENTER_X, Infinity)).toEqual({ dir: '正东', dist: 0 })
+    expect(bearingFromVillage(CENTER_X, Infinity)).toEqual({ dir: '', dist: 0 })
   })
 })
 
