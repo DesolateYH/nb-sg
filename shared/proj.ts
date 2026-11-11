@@ -48,6 +48,12 @@ export function projPhysicalOf(kind: ProjKind): boolean {
 }
 
 export function projColorOf(kind: ProjKind): number {
+  // kind 必须是字符串且是表里的自有键：PROJ_COLOR 继承了 Object.prototype，
+  // 'toString' / '__proto__' 这类键取出来是函数或对象，`??` 拦不住，
+  // 返回非 number 会把渲染的填充色毒成不可用值
+  if (typeof kind !== 'string' || !Object.prototype.hasOwnProperty.call(PROJ_COLOR, kind)) {
+    return 0xffffff
+  }
   // 未知 kind（存档/协议脏数据）兜底白色：这里承诺 number，
   // 返回 undefined 会让渲染拿到不可用的填充色。
   return PROJ_COLOR[kind] ?? 0xffffff

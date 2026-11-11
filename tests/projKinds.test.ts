@@ -31,6 +31,10 @@ describe('弹道种类表', () => {
     expect(typeof fallback).toBe('number')
     expect(fallback).toBeGreaterThanOrEqual(0)
     expect(Number.isFinite(fallback)).toBe(true)
+    // 原型链上的键不能被当成颜色：PROJ_COLOR 继承了 Object.prototype.toString
+    expect(typeof projColorOf('toString' as unknown as ProjKind)).toBe('number')
+    expect(projColorOf('toString' as unknown as ProjKind)).toBe(0xffffff)
+    expect(projColorOf('__proto__' as unknown as ProjKind)).toBe(0xffffff)
     // 未知 kind 不能被误判为物理弹丸
     expect(projPhysicalOf('unknown' as unknown as ProjKind)).toBe(false)
   })

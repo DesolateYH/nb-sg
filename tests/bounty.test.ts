@@ -140,6 +140,8 @@ describe('悬赏纯函数', () => {
     expect(bountyOf('zhusun')).toBe(BOUNTIES.zhusun)
     expect(bountyOf('toString' as BountyId)).toBeNull()
     expect(bountyOf('__proto__' as BountyId)).toBeNull()
+    expect(bountyOf(['zhuyeqing'] as any)).toBeNull()
+    expect(bountyOf({ toString: () => 'zhuyeqing' } as any)).toBeNull()
   })
 
   it('bountyDone —— 打够 need 才算完成，差一个都不算', () => {

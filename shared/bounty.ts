@@ -111,6 +111,9 @@ export interface BountyState {
 }
 
 export function bountyOf(id: BountyId): BountyDef | null {
+  // id 必须是字符串：数组 ['zhuyeqing'] 在查表时会 ToPropertyKey 转成
+  // 'zhuyeqing' 字符串，从而绕过校验并查到真悬赏；对象同理
+  if (typeof id !== 'string') return null
   // 必须查自有属性：BOUNTIES 是普通对象，'toString' / '__proto__' 这类原型键
   // 取出来是函数或对象，`?? null` 拦不住；下游 bountyTargetName 会读到 undefined.name
   if (!Object.prototype.hasOwnProperty.call(BOUNTIES, id)) return null

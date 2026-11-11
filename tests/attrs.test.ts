@@ -89,6 +89,12 @@ describe('四属性派生', () => {
     }
   })
 
+  it('未知职业不抛错 —— 原型链键与脏 id 退回零属性', () => {
+    expect(attrsOf('toString' as any, 5)).toEqual(ZERO_ATTRS)
+    expect(attrsOf('__proto__' as any, 5)).toEqual(ZERO_ATTRS)
+    expect(mainAttrOf('toString' as any)).toBe('zhili')
+  })
+
   it('属性模板冻结：误改不会污染后续推导', () => {
     expect(Object.isFrozen(ATTRS_BASE)).toBe(true)
     expect(Object.isFrozen(ATTRS_GROWTH)).toBe(true)

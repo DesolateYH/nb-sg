@@ -83,6 +83,13 @@ describe('精英的数值', () => {
     }
   })
 
+  it('未知怪种不抛错 —— 原型链键与脏 id 应退化为 0', () => {
+    expect(eliteHpOf('toString' as any, true)).toBe(0)
+    expect(eliteHpOf('__proto__' as any, false)).toBe(0)
+    expect(eliteAtkOf('toString' as any, true)).toBe(0)
+    expect(eliteAtkOf('__proto__' as any, false)).toBe(0)
+  })
+
   it('newMob 把 elite 标记与血量一起建出来', () => {
     const m = newMob(sp)
     expect(m.elite).toBe(true)

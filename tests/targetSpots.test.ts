@@ -223,6 +223,13 @@ describe('bearingFromVillage', () => {
     expect(bearingFromVillage(CENTER_X + 300, CENTER_Y + 400).dist).toBe(500)
     expect(bearingFromVillage(CENTER_X, CENTER_Y).dist).toBe(0)
   })
+
+  it('非有限坐标不产出 undefined 方位或 NaN 距离', () => {
+    const r = bearingFromVillage(NaN, CENTER_Y)
+    expect(typeof r.dir).toBe('string')
+    expect(Number.isFinite(r.dist)).toBe(true)
+    expect(bearingFromVillage(CENTER_X, Infinity)).toEqual({ dir: '正东', dist: 0 })
+  })
 })
 
 describe('追踪条那一行', () => {
@@ -318,5 +325,11 @@ describe('地图下方那两行说明', () => {
     expect(s.what).toBe('圈出的是竹笋的采集点')
     expect(s.where).toBe('')
     expect(nearestSpot([], 0, 0)).toBeNull()
+  })
+
+  it('非有限坐标返回 null —— NaN 不该挑中某一处处', () => {
+    const spots = bountySpots({ id: 'zhuyeqing', killed: 0 })!.spots
+    expect(nearestSpot(spots, NaN, 0)).toBeNull()
+    expect(nearestSpot(spots, 0, Infinity)).toBeNull()
   })
 })
