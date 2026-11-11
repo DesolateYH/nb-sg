@@ -269,6 +269,7 @@ export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
  * 一慢一快则**相乘** —— 它们是两个方向的效果，不该互相吞掉。
  */
 export function moveMulOf(list: StatusInstance[]): number {
+  if (!Array.isArray(list)) return 1
   let slow = 1
   let haste = 1
   for (const s of list) {
