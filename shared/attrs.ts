@@ -24,8 +24,8 @@ export const ZERO_ATTRS: Attrs = { wuli: 0, zhili: 0, tizhi: 0, minjie: 0 }
 /** 逐条相加。等级属性 + 装备加成走这一条，两处相加的写法不重复 */
 export function sumAttrs(a: Attrs, b: Attrs): Attrs {
   const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
-  const x = (a && typeof a === 'object') ? (a as Record<string, unknown>) : {}
-  const y = (b && typeof b === 'object') ? (b as Record<string, unknown>) : {}
+  const x = (a && typeof a === 'object') ? (a as unknown as Record<string, unknown>) : {}
+  const y = (b && typeof b === 'object') ? (b as unknown as Record<string, unknown>) : {}
   return {
     wuli: num(x.wuli) + num(y.wuli),
     zhili: num(x.zhili) + num(y.zhili),
