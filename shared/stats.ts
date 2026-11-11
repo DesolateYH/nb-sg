@@ -67,5 +67,7 @@ export interface RankRow {
  * （renderRemotes 遍历的是同一个数组）。
  */
 export function rankPlayers<T extends RankRow>(rows: T[]): T[] {
-  return [...rows].sort((a, b) => (b.level - a.level) || (b.kills - a.kills))
+  const lv = (n: number): number => (Number.isFinite(n) ? n : 0)
+  const kl = (n: number): number => (Number.isFinite(n) ? n : 0)
+  return [...rows].sort((a, b) => (lv(b.level) - lv(a.level)) || (kl(b.kills) - kl(a.kills)))
 }
