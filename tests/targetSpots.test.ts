@@ -320,3 +320,12 @@ describe('地图下方那两行说明', () => {
     expect(nearestSpot([], 0, 0)).toBeNull()
   })
 })
+
+describe('bountySpots 非法输入', () => {
+  it('null 之外的坏值不抛，按无目标处理', () => {
+    expect(() => bountySpots(undefined as any)).not.toThrow()
+    expect(bountySpots(undefined as any)).toBeNull()
+    expect(() => bountySpots(42 as any)).not.toThrow()
+    expect(bountySpots(42 as any)).toBeNull()
+  })
+})
