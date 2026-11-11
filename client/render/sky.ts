@@ -44,6 +44,7 @@ const STOPS: SkyStop[] = [
 
 /** 从服务器 tick 算一天里的位置，0..1 */
 export function dayTimeOf(tick: number): number {
+  if (!Number.isFinite(tick)) return 0
   const period = TICK_RATE * DAY_LENGTH_S
   const t = (tick % period) / period
   return t < 0 ? t + 1 : t
@@ -57,6 +58,7 @@ function lerpColor(a: number, b: number, k: number): number {
 
 /** 这一刻该盖一层什么色、多浓 */
 export function skyOf(t: number): { color: number; alpha: number } {
+  if (!Number.isFinite(t)) return skyOf(0)
   const x = Math.max(0, Math.min(1, t))
   for (let i = 1; i < STOPS.length; i++) {
     const a = STOPS[i - 1]
