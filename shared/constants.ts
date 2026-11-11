@@ -73,8 +73,8 @@ export const CELL = 32                 // 寻路格边长，正好一个玩家�
  * 代价是横穿全图要 22 秒（剑侍 220 px/s）。这是知情的：三环递增本来就要求
  * 「往外走」是一段路程，而回城符与驿站是给这段路程配的解法。
  */
-export const MAP_W = 4800
-export const MAP_H = 4800
+export const MAP_W = 9600
+export const MAP_H = 9600
 export const GRID_W = MAP_W / CELL     // 150
 export const GRID_H = MAP_H / CELL     // 150
 export const CENTER_X = MAP_W / 2      // 中心村
@@ -93,9 +93,9 @@ export const CENTER_Y = MAP_H / 2
  * 代价是地带边界比原来规整一点；收益是最外那一带在轴向上仍有 138 px、
  * 在对角线上有 1100 px —— 是一整圈走得进去的地方，而不是一条缝。
  */
-export const RING_INNER = 750
-export const RING_MID = 1350
-export const RING_OUTER = 1950
+export const RING_INNER = 1500
+export const RING_MID = 2700
+export const RING_OUTER = 3900
 
 // 圆形实体
 // x/y 是圆心（横版时代是 AABB 左上角）。PLAYER_W/H 与 MOB_W/H 降级为渲染尺寸。

@@ -25,8 +25,8 @@ describe('constants', () => {
 
 describe('俯视角网格常量', () => {
   it('地图整除格子，格数与网格宽高一致', () => {
-    expect(MAP_W).toBe(4800)
-    expect(MAP_H).toBe(4800)
+    expect(MAP_W).toBe(9600)
+    expect(MAP_H).toBe(9600)
     expect(CELL).toBe(32)
     expect(MAP_W % CELL).toBe(0)
     expect(GRID_W).toBe(MAP_W / CELL)
