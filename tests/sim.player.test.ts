@@ -215,6 +215,14 @@ describe('clonePlayer', () => {
     expect(c.moveTarget).toBeNull()
     expect(c.castTarget).toBeNull()
   })
+
+  it('深拷贝 visited 数组 —— 探索进度变更不应污染原件', () => {
+    const p = mkPlayer('jianshi', { visited: ['cun', 'xigu1'] })
+    const c = clonePlayer(p)
+    c.visited.push('guji1')
+    c.visited[0] = 'x' as never
+    expect(p.visited).toEqual(['cun', 'xigu1'])
+  })
 })
 
 describe('技能：按槽位', () => {
