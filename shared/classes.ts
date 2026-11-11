@@ -440,7 +440,10 @@ export interface MoveDef {
  */
 export function skillsOf(cls: ClassId, level: number): MoveDef[] {
   if (!isClassId(cls)) return []
-  return CLASSES[cls].moves.filter((m) => m.level <= level)
+  // 非有限等级按 1 级处理：NaN 会让 filter 全部落空、Infinity 会把所有招式一次解锁。
+  // 和 attrsOf 的退化规则保持一致，存档被改坏时也不该崩或越权。
+  const lv = Number.isFinite(level) ? Math.max(1, level) : 1
+  return CLASSES[cls].moves.filter((m) => m.level <= lv)
 }
 
 /**

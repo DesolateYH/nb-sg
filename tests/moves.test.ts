@@ -234,3 +234,11 @@ describe('几条逐招的官方对照', () => {
     }
   })
 })
+
+describe('skillsOf 非法等级', () => {
+  it('NaN / Infinity / 负数等级按 1 级处理，不抛错也不解锁全部', () => {
+    expect(skillsOf('jianshi', NaN)).toEqual(skillsOf('jianshi', 1))
+    expect(skillsOf('jianshi', Infinity)).toEqual(skillsOf('jianshi', 1))
+    expect(skillsOf('jianshi', -5)).toEqual(skillsOf('jianshi', 1))
+  })
+})
