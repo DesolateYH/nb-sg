@@ -15,6 +15,7 @@ function state(phase: ConnPhase, extra: Partial<ConnState> = {}): ConnState {
     maxAttempt: RECONNECT_DELAYS_MS.length,
     code: null,
     message: null,
+    resumed: false,
     ...extra,
   }
 }
@@ -75,5 +76,26 @@ describe('文案', () => {
     expect(maskView(state('dial', { attempt: 1 })).detail).toContain('建连')
     expect(maskView(state('welcome', { attempt: 1 })).detail).toContain('入场')
     expect(maskView(state('first', { attempt: 1 })).detail).toContain('首帧')
+  })
+})
+
+describe('手动重试的一轮：遮罩不能闪没', () => {
+  // retry() 会把 attempt 清零（玩家重新起一轮，退避从头算），但玩家点是
+  // 「重试」——他已经见过终止遮罩了，这一轮就该一直盖着「正在接回」。
+  // 用 attempt === 0 当「第一次入场」会把手动重试误判成首次入场。
+  it('resumed 时 attempt 为 0 的三个阶段照样盖着', () => {
+    for (const p of ['dial', 'welcome', 'first'] as const) {
+      expect(maskView(state(p, { resumed: true })).show).toBe(true)
+    }
+  })
+
+  it('resumed 且还没轮到退避时不写「第 0 次」——那是首次入场的措辞', () => {
+    const v = maskView(state('dial', { resumed: true }))
+    expect(v.detail).toContain('建连')
+    expect(v.detail).not.toContain('第 0 次')
+  })
+
+  it('resumed 的终止态照样给手动入口', () => {
+    expect(maskView(state('stopped', { resumed: true, attempt: 0 })).manual).toBe(true)
   })
 })
