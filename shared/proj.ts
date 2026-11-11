@@ -50,5 +50,9 @@ export function projPhysicalOf(kind: ProjKind): boolean {
 export function projColorOf(kind: ProjKind): number {
   // 未知 kind（存档/协议脏数据）兜底白色：这里承诺 number，
   // 返回 undefined 会让渲染拿到不可用的填充色。
-  return PROJ_COLOR[kind] ?? 0xffffff
+  // 原型链上的键不算一种 kind：PROJ_COLOR 是普通对象，
+  // '__proto__' / 'toString' 读到的是原型链上的东西，不能当颜色。
+  if (typeof kind !== 'string'
+    || !Object.prototype.hasOwnProperty.call(PROJ_COLOR, kind)) return 0xffffff
+  return PROJ_COLOR[kind as ProjKind] ?? 0xffffff
 }
