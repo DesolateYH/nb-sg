@@ -178,3 +178,15 @@ export function drawMinimapBlips(
   }
   blip(g, p.x, p.y, 3, SELF)
 }
+
+
+/** 小地图缩放：把整张图放进视口，避免只显示左上角一块 */
+export function minimapScale(viewW: number, viewH: number, mapW: number, mapH: number): number {
+  const vw = Number.isFinite(viewW) && viewW > 0 ? viewW : 0
+  const vh = Number.isFinite(viewH) && viewH > 0 ? viewH : 0
+  const mw = Number.isFinite(mapW) && mapW > 0 ? mapW : 1
+  const mh = Number.isFinite(mapH) && mapH > 0 ? mapH : 1
+  const denom = Math.max(mw, mh)
+  if (denom <= 0) return 0
+  return Math.min(vw, vh) / denom
+}
