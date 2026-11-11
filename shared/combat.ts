@@ -92,13 +92,20 @@ export function nearestLockable(
   ax: number, ay: number, ar: number,
   range: number,
 ): string | null {
+  if (!Array.isArray(cands)) return null
+  if (!Number.isFinite(ax) || !Number.isFinite(ay)
+    || !Number.isFinite(ar) || !Number.isFinite(range)) return null
   let best: string | null = null
   let bestD = Infinity
   for (const c of cands) {
+    if (!c || typeof c !== 'object') continue
     if (c.dead) continue
+    if (!Number.isFinite(c.x) || !Number.isFinite(c.y)
+      || !Number.isFinite(c.r)) continue
+    if (typeof c.id !== 'string') continue
     if (!inRange(ax, ay, ar, c.x, c.y, c.r, range)) continue
     const d = Math.hypot(c.x - ax, c.y - ay)
-    if (d >= bestD) continue
+    if (!Number.isFinite(d) || d >= bestD) continue
     bestD = d
     best = c.id
   }
