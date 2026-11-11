@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CLASSES, CLASS_IDS, attackCdFor, attackRangeOf, castTimeOf, damageOf, isClassId, maxHpFor } from '../shared/classes'
+import { CLASSES, CLASS_IDS, attackCdFor, attackRangeOf, castTimeOf, damageOf, isClassId, maxHpFor, powerFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
 import type { ClassId, ItemId } from '../shared/types'
 
@@ -151,5 +151,12 @@ describe('attackCdFor 输入清洗', () => {
   it('未知职业返回 Infinity，不抛错且不会无限普攻', () => {
     expect(attackCdFor('nope' as any, 5)).toBe(Infinity)
     expect(attackCdFor(null as any, 5)).toBe(Infinity)
+  })
+})
+
+describe('powerFor 输入清洗', () => {
+  it('未知职业返回 0，不抛错', () => {
+    expect(powerFor('nope' as any, 5, 'phys')).toBe(0)
+    expect(powerFor(null as any, 5, 'magic')).toBe(0)
   })
 })

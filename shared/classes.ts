@@ -503,6 +503,7 @@ export function attackCdFor(cls: ClassId, level: number, bonus?: Attrs): number 
 
 /** 该职业该等级（含装备）的物理或法术伤害基数 */
 export function powerFor(cls: ClassId, level: number, t: DmgType, bonus?: Attrs): number {
+  if (!isClassId(cls)) return 0
   return powerOf(attrsWith(cls, level, bonus), t)
 }
 
