@@ -377,6 +377,50 @@ describe('Reconciler 和解', () => {
     }
   })
 
+  it('服务端一批里只留最后一条 moveTo 时，客户端仍与权威收敛（连点鼠标）', () => {
+    // server/net.ts 的 lastMoveIdx：同一批输入里只保留最后一条 moveTo，
+    // 前面的 moveTo 抹成 null。客户端是按子步逐条预测的，这里按 3 条一批
+    // 复现服务端的抹除，再逐批 ack，检查预测与权威是否收敛。
+    const r = new Reconciler()
+    const start = mkPlayer()
+    r.init(clonePlayer(start))
+    let srv = clonePlayer(start)
+    let seq = 0
+
+    for (let b = 0; b < 20; b++) {
+      const batch: Input[] = []
+      for (let i = 0; i < 3; i++) {
+        const cmd: Command | null = (i === 0 || i === 2) && b % 2 === 0 ? FAR : null
+        batch.push(mkInput(seq++, cmd))
+      }
+      for (const inp of batch) r.predict(inp, MAP, null)
+
+      let lastMove = -1
+      for (let i = 0; i < batch.length; i++) {
+        if (batch[i].cmd?.type === 'moveTo') lastMove = i
+      }
+      for (let i = 0; i < batch.length; i++) {
+        const inp = batch[i]
+        const cmd = inp.cmd?.type === 'moveTo' && i !== lastMove ? null : inp.cmd
+        stepPlayer(srv, cmd, CTX)
+      }
+
+      r.reconcile(toNet(srv), toSelf(srv), batch[batch.length - 1].seq, MAP, null)
+      expect(r.pendingCount).toBe(0)
+      expect(r.local.x).toBeCloseTo(srv.x, 6)
+      expect(r.local.y).toBeCloseTo(srv.y, 6)
+      expect(r.local.path).toEqual(srv.path)
+
+      // 再走 6 个空子步：路径若被恢复成「从纠偏前位置算出来的」，这里就会发散
+      for (let k = 0; k < 6; k++) {
+        r.predict(mkInput(seq++), MAP, null)
+        stepPlayer(srv, null, CTX)
+        expect(r.local.x, `batch ${b} 空子步 ${k}`).toBeCloseTo(srv.x, 6)
+        expect(r.local.y, `batch ${b} 空子步 ${k}`).toBeCloseTo(srv.y, 6)
+      }
+    }
+  })
+
   it('服务端下发一个本地没有的 moveTarget 时，从服务端位置重算路径', () => {
     r.predict(mkInput(0), MAP, null)
     const srv = clonePlayer(start)

@@ -52,6 +52,9 @@ export class ServerClock {
 
   /** 收到一帧快照。`localNow` 由调用方传（便于测试），一般是 performance.now() */
   push(tick: number, localNow: number): void {
+    // 非有限入参直接丢掉：一条 NaN 样本会把 best 变成 -Infinity，
+    // 之后 now() 一直返回非有限值，插值采样点就成了 NaN。
+    if (!Number.isFinite(tick) || !Number.isFinite(localNow)) return
     this.samples.push({ at: localNow, offset: ServerClock.timeOf(tick) - localNow })
     this.prune(localNow)
   }
@@ -63,6 +66,7 @@ export class ServerClock {
    * 时那些旧样本已经不能代表现在的延迟了，留着会让采样点停在过去。
    */
   now(localNow: number): number | null {
+    if (!Number.isFinite(localNow)) return null
     this.prune(localNow)
     return this.best === null ? null : localNow + this.best
   }
@@ -73,8 +77,12 @@ export class ServerClock {
     if (this.samples.length > 0 && this.samples[0].at < cutoff) {
       this.samples = this.samples.filter((s) => s.at >= cutoff)
     }
-    this.best = this.samples.length === 0
-      ? null
-      : this.samples.reduce((m, s) => (s.offset > m ? s.offset : m), -Infinity)
+    if (this.samples.length === 0) {
+      this.best = null
+      return
+    }
+    const best = this.samples.reduce((m, s) => (s.offset > m ? s.offset : m), -Infinity)
+    // 全是非有限 offset 时当作没有样本，而不是把 -Infinity 当成估计值
+    this.best = Number.isFinite(best) ? best : null
   }
 }

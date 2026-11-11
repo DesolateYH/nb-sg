@@ -59,8 +59,9 @@ export function maskView(s: ConnState): MaskView {
   }
   if (s.phase === 'online') return { show: false, title: '', detail: '', manual: false }
   // 第一次入场时 attempt 还是 0，那会儿画面本来就是空的，盖一层遮罩只会挡住
-  // 加载。**只有重试过至少一次**才说明玩家是从游戏里掉出来的
-  if (s.attempt === 0) return { show: false, title: '', detail: '', manual: false }
+  // 加载。**但手动重试的一轮不算首次入场** —— 玩家已经见过终止遮罩了，
+  // 重连途中遮罩得一直盖着，不能闪没（见 ConnState.resumed）
+  if (!s.resumed && s.attempt === 0) return { show: false, title: '', detail: '', manual: false }
   if (s.phase === 'retry') {
     return {
       show: true,
@@ -72,10 +73,11 @@ export function maskView(s: ConnState): MaskView {
   const step = s.phase === 'dial' ? '正在建连'
     : s.phase === 'welcome' ? '已建连，正在入场'
       : '已入场，正在等首帧'
+  // 手动重试刚点下去时 attempt 还是 0，那一刻没有「第几次」可报
   return {
     show: true,
     title: '正在接回',
-    detail: `${step}（第 ${s.attempt} 次）`,
+    detail: s.attempt > 0 ? `${step}（第 ${s.attempt} 次）` : step,
     manual: false,
   }
 }

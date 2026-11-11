@@ -79,6 +79,23 @@ describe('ServerClock', () => {
     expect(c.ready).toBe(true)
     expect(c.now(2625)).toBe(ServerClock.timeOf(100) + 25)
   })
+
+  it('非有限的 tick / localNow 不进样本 —— 一条 NaN 不该把时钟毒死', () => {
+    const c = new ServerClock()
+    c.push(NaN, 1000)
+    c.push(0, NaN)
+    expect(c.ready).toBe(false)
+    expect(c.sampleCount).toBe(0)
+    expect(c.now(1000)).toBeNull()
+  })
+
+  it('now() 收到非有限 localNow 时返回 null，不返回 NaN', () => {
+    const c = new ServerClock()
+    c.push(0, 0)
+    expect(c.now(NaN)).toBeNull()
+    expect(c.now(Infinity)).toBeNull()
+    expect(c.now(-Infinity)).toBeNull()
+  })
 })
 
 /**
