@@ -46,10 +46,10 @@ function floodFromVillage(): Set<number> {
 }
 
 describe('地图基本形状', () => {
-  it('巴郡东郊 4800×4800，出生点是中心村且可通行', () => {
+  it('巴郡东郊 9600×9600，出生点是中心村且可通行', () => {
     expect(MAP.id).toBe('bajun_east')
-    expect(MAP.width).toBe(4800)
-    expect(MAP.height).toBe(4800)
+    expect(MAP.width).toBe(9600)
+    expect(MAP.height).toBe(9600)
     expect(MAP.spawnX).toBe(CENTER_X)
     expect(MAP.spawnY).toBe(CENTER_Y)
     expect(blocked(MAP, MAP.spawnX, MAP.spawnY, MOB_R)).toBe(false)
@@ -151,11 +151,11 @@ describe('硬约束 3：怪种与所在环对应', () => {
   it('中心村是竹林、图角是乱石岗，四带由内到外都走得到', () => {
     expect(ringAt(CENTER_X, CENTER_Y)).toBe('bamboo')
     // 图角。半对角 2400×√2 ≈ 3394，远在外环 1950×1.16 = 2262 之外
-    expect(ringAt(CENTER_X + 2390, CENTER_Y + 2390)).toBe('scree')
+    expect(ringAt(CENTER_X + 4790, CENTER_Y + 4790)).toBe('scree')
     // 沿正东这条线往外走，四带应当按顺序各出现一次 —— 这一条钉住
     // 「四带是同心的、不会互相穿插」，也钉住每一带都真的有宽度
     const seen: string[] = []
-    for (let d = 0; d < 2390; d += 8) {
+    for (let d = 0; d < 4790; d += 8) {
       const t = ringAt(CENTER_X + d, CENTER_Y)
       if (seen[seen.length - 1] !== t) seen.push(t)
     }
@@ -346,6 +346,6 @@ describe('blocked 的非法输入', () => {
 
   it('负半径按 0 取，图外一点仍然挡住', () => {
     expect(blocked(MAP, -1, 2400, -5)).toBe(true)
-    expect(blocked(MAP, 4801, 2400, -5)).toBe(true)
+    expect(blocked(MAP, 9601, 2400, -5)).toBe(true)
   })
 })
