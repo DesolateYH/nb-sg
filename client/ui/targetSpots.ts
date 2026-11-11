@@ -95,6 +95,10 @@ export function spotsFoot(
 export function nearestSpot(
   spots: readonly TargetSpot[], x: number, y: number,
 ): TargetSpot | null {
+  // 玩家坐标不是有限数时没有「最近」这一说：NaN 距离下 Math.hypot 算出
+  // NaN，比较恒假，挑出的会是 spots 的第一项 —— 那是入参顺序的产物，
+  // 不是任何真实距离。把坏坐标当成「没坐标」，调用方据此不报方位。
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
   let best: TargetSpot | null = null
   let bestD = Infinity
   for (const s of spots) {
