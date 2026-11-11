@@ -125,7 +125,10 @@ Object.freeze(ZERO_ATTRS)
 
 /** 该职业吃哪条主属性。人物页与技能页据此决定怎么标注那条 0 */
 export function mainAttrOf(cls: ClassId): 'wuli' | 'zhili' {
-  return ATTRS_BASE[cls].wuli > 0 ? 'wuli' : 'zhili'
+  if (typeof cls !== 'string' || !Object.prototype.hasOwnProperty.call(ATTRS_BASE, cls)) {
+    return 'zhili'
+  }
+  return ATTRS_BASE[cls as ClassId].wuli > 0 ? 'wuli' : 'zhili'
 }
 
 /**
@@ -134,8 +137,11 @@ export function mainAttrOf(cls: ClassId): 'wuli' | 'zhili' {
  * 这和「路径不进协议」是同一个论证（见 README「架构一句话」）。
  */
 export function attrsOf(cls: ClassId, level: number): Attrs {
-  const b = ATTRS_BASE[cls]
-  const g = ATTRS_GROWTH[cls]
+  if (typeof cls !== 'string' || !Object.prototype.hasOwnProperty.call(ATTRS_BASE, cls)) {
+    return { ...ZERO_ATTRS }
+  }
+  const b = ATTRS_BASE[cls as ClassId]
+  const g = ATTRS_GROWTH[cls as ClassId]
   // 1 级是起点，更低的等级（存档被改坏、或调用方算错）夹回 1 级而不是负成长
   // 非有限等级（NaN / ±Infinity）同样退回 1 级：Math.floor(NaN) 是 NaN，
   // 不做这一步的话 Math.max(0, NaN) 还是 NaN，四条属性会一起烂掉
