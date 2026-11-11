@@ -105,7 +105,7 @@ const DIRS = ['正东', '东南', '正南', '西南', '正西', '西北', '正�
  */
 export function bearingFromVillage(x: number, y: number): { dir: string; dist: number } {
   if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    return { dir: DIRS[0], dist: 0 }
+    return { dir: '', dist: 0 }
   }
   const dx = x - CENTER_X
   const dy = y - CENTER_Y
