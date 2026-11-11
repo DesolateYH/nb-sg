@@ -223,6 +223,7 @@ export function applyStatus(
  * 预测 HP 必然发散），只借这个函数递减 remain 给图标计时用。
  */
 export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
+  if (!Array.isArray(list)) return []
   const ticks: StatusTick[] = []
   const step = Number.isFinite(dt) && dt > 0 ? dt : 0
   for (let i = list.length - 1; i >= 0; i--) {
@@ -275,6 +276,7 @@ export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
  * 一慢一快则**相乘** —— 它们是两个方向的效果，不该互相吞掉。
  */
 export function moveMulOf(list: StatusInstance[]): number {
+  if (!Array.isArray(list)) return 1
   let slow = 1
   let haste = 1
   for (const s of list) {
@@ -290,6 +292,7 @@ export function moveMulOf(list: StatusInstance[]): number {
 }
 
 export function actionBlockedOf(list: StatusInstance[]): boolean {
+  if (!Array.isArray(list)) return false
   return list.some((s) => !!s && typeof s.id === 'string'
     && Object.prototype.hasOwnProperty.call(STATUSES, s.id)
     && STATUSES[s.id].effect === 'actionBlock')
@@ -297,5 +300,6 @@ export function actionBlockedOf(list: StatusInstance[]): boolean {
 
 /** 深拷贝。和解会拿克隆当新基准再重放一遍，浅拷贝会改到原件上 */
 export function cloneStatuses(list: StatusInstance[]): StatusInstance[] {
+  if (!Array.isArray(list)) return []
   return list.map((s) => ({ ...s }))
 }
