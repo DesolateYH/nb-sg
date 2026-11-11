@@ -23,6 +23,9 @@ import type { Rect } from '../ui/hudLayout'
 
 /** 世界坐标 → 小地图局部坐标（0..size）。正投影，两轴同一个比例 */
 export function worldToMini(wx: number, wy: number, size: number): { x: number; y: number } {
+  if (!Number.isFinite(wx) || !Number.isFinite(wy) || !Number.isFinite(size)) {
+    return { x: 0, y: 0 }
+  }
   return { x: (wx / MAP_W) * size, y: (wy / MAP_H) * size }
 }
 
