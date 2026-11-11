@@ -497,6 +497,7 @@ export function maxHpFor(cls: ClassId, level: number, bonus?: Attrs): number {
 
 /** 该职业该等级（含装备）的攻速间隔（秒）。stepPlayer 的 ctx.attackCd 用它 */
 export function attackCdFor(cls: ClassId, level: number, bonus?: Attrs): number {
+  if (!isClassId(cls)) return Infinity
   return attackCdOf(attrsWith(cls, level, bonus))
 }
 
