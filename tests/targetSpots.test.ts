@@ -319,4 +319,10 @@ describe('地图下方那两行说明', () => {
     expect(s.where).toBe('')
     expect(nearestSpot([], 0, 0)).toBeNull()
   })
+
+  it('玩家坐标不是有限数时不算「离最近」——NaN 位置下挑出一个点是假信息', () => {
+    const spots = bountySpots({ id: 'zhuyeqing', killed: 0 })!
+    expect(nearestSpot(spots.spots, NaN, CENTER_Y)).toBeNull()
+    expect(nearestSpot(spots.spots, CENTER_X, Infinity)).toBeNull()
+  })
 })
