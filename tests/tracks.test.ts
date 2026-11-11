@@ -8,10 +8,10 @@ import { CENTER_X, CENTER_Y } from '../shared/constants'
  * 边界振幅上限 16%，这四个半径与相邻边界都留了远超 16% 的余量，
  * 所以不受方位角具体取值影响，稳定落在各自的环里。
  */
-const BAMBOO = { x: CENTER_X + 500, y: CENTER_Y }
-const CREEK = { x: CENTER_X + 1000, y: CENTER_Y }
-const RUINS = { x: CENTER_X + 1600, y: CENTER_Y }
-const SCREE = { x: CENTER_X + 2300, y: CENTER_Y }
+const BAMBOO = { x: CENTER_X + 1000, y: CENTER_Y }
+const CREEK = { x: CENTER_X + 2000, y: CENTER_Y }
+const RUINS = { x: CENTER_X + 3200, y: CENTER_Y }
+const SCREE = { x: CENTER_X + 4600, y: CENTER_Y }
 
 describe('strengthAt —— 脚印深浅按地带软硬走', () => {
   it('四个采样点确实落在各自预期的地带里（钉住测试自身的前提）', () => {

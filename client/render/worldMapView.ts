@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import { bakeMinimap } from './minimap'
 import type { MapDef } from '../../shared/map'
+import { MAP_H, MAP_W } from '../../shared/constants'
 import { GATHER_NODES } from '../../shared/gather'
 import type { BountyState } from '../../shared/bounty'
 import { bountySpots } from '../../shared/domain/targetSpots'
@@ -50,6 +51,12 @@ export interface WorldMapUpdate {
    * 所以在 update 的提前返回之后才现算。
    */
   bounty: BountyState | null
+}
+
+
+/** 全屏世界地图标题。尺寸取自地图常量，避免放大地图后标题还停在旧尺寸。 */
+export function worldMapTitle(got: number, all: number): string {
+  return `巴郡东郊　${MAP_W} × ${MAP_H}　驿站 ${got} / ${all}`
 }
 
 export class WorldMapView {
@@ -155,7 +162,7 @@ export class WorldMapView {
 
     const c = visitedCount(visited)
     this.title
-      .setText(`巴郡东郊　4800 × 4800　驿站 ${c.got} / ${c.all}`)
+      .setText(worldMapTitle(c.got, c.all))
       .setPosition(l.x + l.size / 2, l.titleY + 16)
       .setVisible(true)
 
