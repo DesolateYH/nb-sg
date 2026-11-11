@@ -47,7 +47,8 @@ export interface ChargeMote {
  *      「读完了」，而他其实还在读。宁可不画那根弧
  */
 export function chargeProgress(remain: number | null, total: number): number | null {
-  if (remain === null || total <= 0) return null
+  if (remain === null) return null
+  if (!Number.isFinite(remain) || !Number.isFinite(total) || total <= 0) return null
   return Math.max(0, Math.min(1, 1 - remain / total))
 }
 
