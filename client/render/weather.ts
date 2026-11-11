@@ -134,6 +134,7 @@ export function weatherVeil(w: Weather): { color: number; alpha: number } {
  * 这是天气**唯一**碰到的玩法之外的东西，而脚印本来就是纯客户端的表现。
  */
 export function trackFadeMul(w: Weather): number {
+  if (!w || typeof w !== 'object' || !Number.isFinite(w.strength)) return 1
   if (w.id === 'rain') return 1 + 1.6 * w.strength
   if (w.id === 'dust') return 1 + 1.1 * w.strength
   return 1

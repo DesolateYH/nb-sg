@@ -53,4 +53,9 @@ describe('stackLabels', () => {
   it('空表不报错', () => {
     expect(stackLabels([]).size).toBe(0)
   })
+
+  it('非有限坐标不当 NaN 漏进排版', () => {
+    const out = stackLabels([{ key: 'a', x: NaN, y: NaN, w: NaN }])
+    expect(Number.isFinite(out.get('a'))).toBe(true)
+  })
 })

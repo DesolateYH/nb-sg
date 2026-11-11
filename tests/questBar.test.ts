@@ -224,6 +224,13 @@ describe('落位规则', () => {
     })
     expect(wide.x + wide.w).toBeLessThanOrEqual(160)
   })
+
+  it('非有限输入不当 NaN 漏进矩形', () => {
+    const r = questRect({ ...base, viewW: NaN, blockedTop: 100 })
+    for (const k of ['x', 'y', 'w', 'h'] as const) {
+      expect(Number.isFinite(r[k]), k).toBe(true)
+    }
+  })
 })
 
 describe('controlsTopOf', () => {
@@ -254,6 +261,11 @@ describe('questInnerPad', () => {
     expect(questInnerPad(3)).toBe(0)
     expect(questInnerPad(2)).toBe(0)
     expect(questInnerPad(1)).toBe(0)
+  })
+
+  it('非有限宽度不当 NaN 漏进内边距', () => {
+    expect(questInnerPad(NaN)).toBe(0)
+    expect(questInnerPad(Infinity)).toBe(0)
   })
 })
 
