@@ -40,7 +40,12 @@ export class Mouse {
     if (p.wasTouch) return
     // 中键和侧键没有游戏绑定，不能当作左键确认技能落点。
     if (p.button !== 0 && p.button !== 2) return
-    const w = clampToMap(p.worldX, worldYOf(p.worldY))
+    const rawWx = p.worldX
+    const rawWy = worldYOf(p.worldY)
+    // 非有限坐标（NaN / ±Infinity）不入队：落点会变成真命令或真 cast，
+    // 而下游的 finiteNum / sim 守门本来就会把它丢掉，这里直接跳过更干净。
+    if (!Number.isFinite(rawWx) || !Number.isFinite(rawWy)) return
+    const w = clampToMap(rawWx, rawWy)
     this.presses.push({
       // button: 0 左键 / 2 右键
       button: p.button === 2 ? 'right' : 'left',

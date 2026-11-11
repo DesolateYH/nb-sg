@@ -57,4 +57,12 @@ describe('Mouse 的按钮采样', () => {
     down({ button: 2, wasTouch: true })
     expect(mouse.consume()).toEqual([])
   })
+
+  it('非有限的世界坐标不入队 —— NaN/Infinity 落点会变成真命令或真 cast，'
+    + '让下游的 finiteNum / sim 守门直接丢掉更干净', () => {
+    const { mouse, down } = harness()
+    down({ button: 0, worldX: NaN, worldY: 480 })
+    down({ button: 2, worldX: 1200, worldY: Infinity })
+    expect(mouse.consume()).toEqual([])
+  })
 })
