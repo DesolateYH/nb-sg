@@ -491,6 +491,7 @@ function attrsWith(cls: ClassId, level: number, bonus?: Attrs): Attrs {
 
 /** 该职业该等级（含装备）的生命上限 */
 export function maxHpFor(cls: ClassId, level: number, bonus?: Attrs): number {
+  if (!isClassId(cls)) return 0
   return maxHpOf(attrsWith(cls, level, bonus))
 }
 
