@@ -3,7 +3,7 @@ import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { handleDuelAccept, handleDuelRequest } from '../server/net'
 import { newMob } from '../server/spawner'
 import {
-  applyAllyHeal, applyDispel, applyMobStatusTick, applyPlayerStatusTick,
+  applyAllyArea, applyAllyHeal, applyDispel, applyMobStatusTick, applyPlayerStatusTick,
   placeTrapField, resolveMobAttack,
   resolvePlayerAction, stepFields, stepProjectiles,
 } from '../server/combatResolve'
@@ -631,6 +631,15 @@ describe('状态跳的结算', () => {
     expect(p.dead).toBe(true)
   })
 
+  it('再生跳回血 —— 状态系统是通用的，怪也不该只认 dot', () => {
+    // applyMobStatusTick 的注释声称「按 effect 分派而不是假定只有 dot」，
+    // 代码原来只写了 dot 分支：怪身上的再生跳会被静默丢掉。
+    const { room, m } = setup('jianshi')
+    m.hp = m.maxHp - 10
+    applyMobStatusTick(room, m, { id: 'zaisheng', effect: 'regen', amount: 5 })
+    expect(m.hp).toBe(m.maxHp - 5)
+  })
+
   it('炽炎袭命中后怪身上有追魂，之后不出手血也会掉', () => {
     const { room, p, m } = setup('yinyangshi')
     p.x = m.x - 120
@@ -804,5 +813,48 @@ describe('切磋期间的状态跳', () => {
     applyStatus(b.statuses, 'zhongdu', 6, 3)
     applyDispel(room, a, { kind: 'dispel', radius: 336 })
     expect(b.statuses.map((s) => s.id)).toContain('zhongdu')
+  })
+})
+
+describe('ally_area（己方群体瞬回）', () => {
+  /**
+   * 与太极清灵术同一条判据：切磋对手是敌人不是己方。
+   * `ally_area` 当前没有招式在用（官方天降甘霖未实现），但它是战斗结算表面
+   * 的一部分，下次有人加这一招时这条回归要挡住「白送对手一瓶药」。
+   */
+  it('不替切磋对手回血', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    a.x = 1200
+    a.y = 1200
+    b.x = 1240
+    b.y = 1200
+    a.hp = 10
+    b.hp = 10
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    handleDuelRequest(room, 'a', 'b')
+    handleDuelAccept(room, 'b')
+    applyAllyArea(room, a, { kind: 'ally_area', radius: 336, heal: 31 })
+    expect(a.hp).toBe(41)
+    expect(b.hp).toBe(10)
+  })
+
+  it('范围内多个己方都回血', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    a.x = 1200
+    a.y = 1200
+    b.x = 1240
+    b.y = 1200
+    a.hp = 10
+    b.hp = 20
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    applyAllyArea(room, a, { kind: 'ally_area', radius: 336, heal: 31 })
+    expect(a.hp).toBe(41)
+    expect(b.hp).toBe(51)
   })
 })

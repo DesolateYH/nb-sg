@@ -379,11 +379,14 @@ function applyGroundAoe(
   }
 }
 
-function applyAllyArea(
+export function applyAllyArea(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_area' }>,
 ): void {
+  const foeId = duelFoe(room, p)?.id
   for (const other of room.players.values()) {
     if (other.dead) continue
+    // 切磋对手是敌人不是己方：给他回血等于白送对手一瓶药（与 applyDispel 同一条判据）
+    if (foeId !== undefined && other.id === foeId) continue
     if (!circlesOverlap(p.x, p.y, spec.radius, other.x, other.y, PLAYER_R)) continue
     const before = other.hp
     other.hp = Math.min(other.maxHp, other.hp + spec.heal)
@@ -481,8 +484,17 @@ export function applyPlayerStatusTick(room: Room, p: PlayerState, t: StatusTick)
  */
 export function applyMobStatusTick(room: Room, m: MobState, t: StatusTick): void {
   if (m.dead) return
-  // 本轮没有给怪上再生的招式，但按 effect 分派而不是假定只有 dot
-  if (t.effect === 'dot') hurtMob(room, m, t.amount, m.lastHitBy ?? '')
+  // 本轮没有给怪上再生的招式，但按 effect 分派而不是假定只有 dot：
+  // 状态系统是通用的，再生跳在怪身上也要回血（原来只写 dot，再生被静默丢掉）
+  if (t.effect === 'dot') {
+    hurtMob(room, m, t.amount, m.lastHitBy ?? '')
+    return
+  }
+  const before = m.hp
+  m.hp = Math.min(m.maxHp, m.hp + t.amount)
+  if (m.hp > before) {
+    room.events.push({ type: 'heal', targetId: m.id, amount: m.hp - before, x: m.x, y: m.y })
+  }
 }
 
 /**

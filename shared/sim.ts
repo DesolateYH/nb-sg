@@ -110,6 +110,14 @@ function applyCommand(p: PlayerState, cmd: Command, ctx: StepCtx): SimAction[] {
         ? { x: cmd.x, y: cmd.y }
         : null
       if (landing) p.facing = Math.atan2(landing.y - p.y, landing.x - p.x)
+      // 锁定型招式（targeted / projectile）的实际方向是朝锁定目标的，不是朝
+      // 玩家当前朝向。不转过去的话，客户端沿 fx.facing 画的出膛闪光与刀光会
+      // 落在背后（W3-T1 发现的回归）。带落点的锁定招也以目标为准 ——
+      // 落点只是冗余输入，弹道与判定都走 targetId。
+      if (lockRangeOf(move.spec) !== null && p.targetId && ctx.targetPos
+        && Number.isFinite(ctx.targetPos.x) && Number.isFinite(ctx.targetPos.y)) {
+        p.facing = Math.atan2(ctx.targetPos.y - p.y, ctx.targetPos.x - p.x)
+      }
       if (move.castTime > 0) {
         p.castTarget = landing
         p.castSlot = cmd.slot
@@ -282,7 +290,9 @@ export function stepPlayer(
 
   // 本步出过招的话 anim 已经由出招分支设好，别覆盖。
   if (actions.length === 0) {
-    if (p.path.length > 0) p.anim = 'run'
+    // 用**实际位移**而不是 path 是否非空判断跑动：昏迷、移速归零、
+    // 被障碍顶住时 path 都还在，但人没动，摆跑步姿势是骗人。
+    if (Math.hypot(p.vx, p.vy) > 0.001) p.anim = 'run'
     else if (p.attackCd === 0) p.anim = 'idle'
   }
 
@@ -376,10 +386,13 @@ export function stepMob(
     m.y += m.vy * dt
     m.vx *= KNOCKBACK_FRICTION
     m.vy *= KNOCKBACK_FRICTION
-    if (Math.hypot(m.vx, m.vy) < 5) {
+    const speed = Math.hypot(m.vx, m.vy)
+    if (speed < 5) {
       m.vx = 0
       m.vy = 0
     }
+    // 速度归零之后不能再摆跑步姿势（昏迷时 vx/vy 本来就是 0）
+    m.anim = speed >= 5 ? 'run' : 'idle'
     settle(m, MOB_R, map)
     return actions
   }
