@@ -133,4 +133,10 @@ describe('trackFadeMul —— 脚印的褪色倍率', () => {
     expect(trackFadeMul({ id: 'rain', strength: 0.6 }))
       .toBeGreaterThan(trackFadeMul({ id: 'dust', strength: 0.6 }))
   })
+
+  it('非有限强度不当 NaN 漏进褪色 —— 坏强度按 1 处理', () => {
+    expect(trackFadeMul({ id: 'rain', strength: NaN })).toBe(1)
+    expect(trackFadeMul({ id: 'dust', strength: Infinity })).toBe(1)
+    expect(trackFadeMul({ id: 'rain', strength: -Infinity })).toBe(1)
+  })
 })
