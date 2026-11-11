@@ -310,6 +310,8 @@ export function clonePlayer(p: PlayerState): PlayerState {
     // bounty 同理：重放不会改它，但浅拷贝会让两份状态共用同一个对象
     bounty: p.bounty ? { ...p.bounty } : null,
     stats: { ...p.stats },
+    // visited 同理要深拷贝：和解重放或探索进度变更都不该改到原件
+    visited: [...p.visited],
     // skillCds 同理要深拷贝：重放会就地递减它
     skillCds: [...p.skillCds],
     // statuses 同理：重放会 tick 它、可能 splice 掉到期项
