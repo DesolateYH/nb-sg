@@ -104,6 +104,12 @@ const DIRS = ['正东', '东南', '正南', '西南', '正西', '西北', '正�
  * 距离**不带单位**，和驿站页那一列同一个量（见 Menu 的 stationRows）。
  */
 export function bearingFromVillage(x: number, y: number): { dir: string; dist: number } {
+  // 坏坐标没有「方向 / 距离」可言：NaN 传进 Math.atan2 得到 NaN，
+  // 数组下标 NaN 读出来是 undefined，整条说明就崩成「undefined 里 NaN」。
+  // 退化成中心村本身（正东 0 距离）比把 undefined 漏进 UI 安全。
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return { dir: '正东', dist: 0 }
+  }
   const dx = x - CENTER_X
   const dy = y - CENTER_Y
   const dist = Math.round(Math.hypot(dx, dy))
