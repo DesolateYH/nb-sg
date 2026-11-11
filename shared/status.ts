@@ -293,5 +293,6 @@ export function actionBlockedOf(list: StatusInstance[]): boolean {
 
 /** 深拷贝。和解会拿克隆当新基准再重放一遍，浅拷贝会改到原件上 */
 export function cloneStatuses(list: StatusInstance[]): StatusInstance[] {
+  if (!Array.isArray(list)) return []
   return list.map((s) => ({ ...s }))
 }
