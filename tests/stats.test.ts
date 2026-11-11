@@ -154,6 +154,11 @@ describe('rankPlayers', () => {
   it('空名单不炸', () => {
     expect(rankPlayers([])).toEqual([])
   })
+
+  it('非数组输入不炸', () => {
+    expect(rankPlayers(null as any)).toEqual([])
+    expect(rankPlayers(undefined as any)).toEqual([])
+  })
 })
 
 describe('战绩存档', () => {
