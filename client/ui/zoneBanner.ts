@@ -107,7 +107,9 @@ export class EdgeWatch {
  * 底边还要再往下 7.5px，留 36 才够那半个字。
  */
 export function bannerY(viewH: number, bottomUsed = SKILL_BAR_BOTTOM + 52): number {
-  return Math.max(1, Math.min(Math.max(140, viewH - bottomUsed - 66), viewH - 36))
+  if (!Number.isFinite(viewH)) return 1
+  const bu = Number.isFinite(bottomUsed) ? bottomUsed : SKILL_BAR_BOTTOM + 52
+  return Math.max(1, Math.min(Math.max(140, viewH - bu - 66), viewH - 36))
 }
 
 /** 横幅的不透明度。两头各占 22% 淡进淡出，硬切的横幅读作弹窗 */
