@@ -326,4 +326,10 @@ describe('地图下方那两行说明', () => {
     expect(s.where).toBe('')
     expect(nearestSpot([], 0, 0)).toBeNull()
   })
+
+  it('非有限坐标返回 null —— NaN 不该挑中某一处处', () => {
+    const spots = bountySpots({ id: 'zhuyeqing', killed: 0 })!.spots
+    expect(nearestSpot(spots, NaN, 0)).toBeNull()
+    expect(nearestSpot(spots, 0, Infinity)).toBeNull()
+  })
 })
