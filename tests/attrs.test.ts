@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  ATTRS_BASE, ATTRS_GROWTH, ZERO_ATTRS, attrsOf, attackCdOf, mainAttrOf, maxHpOf, powerOf,
+  ATTRS_BASE, ATTRS_GROWTH, ZERO_ATTRS, attrsOf, attackCdOf, mainAttrOf, maxHpOf, powerOf, sumAttrs,
 } from '../shared/attrs'
 import { CLASS_IDS } from '../shared/classes'
 import type { ClassId } from '../shared/types'
@@ -75,6 +75,21 @@ describe('四属性派生', () => {
     expect(attrsOf('jianshi', 0)).toEqual(attrsOf('jianshi', 1))
     expect(attrsOf('jianshi', -5)).toEqual(attrsOf('jianshi', 1))
   })
+
+describe('sumAttrs 输入清洗', () => {
+  it('空值或非对象一律当全零，不抛错', () => {
+    expect(sumAttrs(null as any, null as any)).toEqual(ZERO_ATTRS)
+    expect(sumAttrs(undefined as any, { wuli: 1, zhili: 2, tizhi: 3, minjie: 4 })).toEqual({
+      wuli: 1, zhili: 2, tizhi: 3, minjie: 4,
+    })
+  })
+
+  it('非有限字段当 0，不让 NaN 毒进属性', () => {
+    const a = { wuli: NaN, zhili: Infinity, tizhi: -Infinity, minjie: 2 } as any
+    const b = { wuli: 3, zhili: 4, tizhi: 5, minjie: NaN } as any
+    expect(sumAttrs(a, b)).toEqual({ wuli: 3, zhili: 4, tizhi: 5, minjie: 2 })
+  })
+})
 
   it('非有限等级退化成 1 级，不把整张属性表变成 NaN', () => {
     // Math.floor(NaN) 还是 NaN，原来的 Math.max(0, NaN) 也是 NaN，

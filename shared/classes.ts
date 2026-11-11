@@ -491,16 +491,19 @@ function attrsWith(cls: ClassId, level: number, bonus?: Attrs): Attrs {
 
 /** 该职业该等级（含装备）的生命上限 */
 export function maxHpFor(cls: ClassId, level: number, bonus?: Attrs): number {
+  if (!isClassId(cls)) return 0
   return maxHpOf(attrsWith(cls, level, bonus))
 }
 
 /** 该职业该等级（含装备）的攻速间隔（秒）。stepPlayer 的 ctx.attackCd 用它 */
 export function attackCdFor(cls: ClassId, level: number, bonus?: Attrs): number {
+  if (!isClassId(cls)) return Infinity
   return attackCdOf(attrsWith(cls, level, bonus))
 }
 
 /** 该职业该等级（含装备）的物理或法术伤害基数 */
 export function powerFor(cls: ClassId, level: number, t: DmgType, bonus?: Attrs): number {
+  if (!isClassId(cls)) return 0
   return powerOf(attrsWith(cls, level, bonus), t)
 }
 
