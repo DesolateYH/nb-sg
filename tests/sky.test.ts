@@ -23,6 +23,12 @@ describe('dayTimeOf', () => {
     }
   })
 
+  it('非有限 tick 退化成 0 —— NaN/Infinity 不该变成 NaN 的天色', () => {
+    expect(dayTimeOf(NaN)).toBe(0)
+    expect(dayTimeOf(Infinity)).toBe(0)
+    expect(dayTimeOf(-Infinity)).toBe(0)
+  })
+
   it('服务器刚起来时是**白天** —— 从半夜开局的话第一眼看到的是一片黑', () => {
     expect(skyOf(dayTimeOf(0)).alpha).toBeLessThan(0.05)
   })
@@ -58,6 +64,12 @@ describe('skyOf', () => {
       expect(c).toBeGreaterThanOrEqual(0)
       expect(c).toBeLessThanOrEqual(0xffffff)
     }
+  })
+
+  it('非有限输入退化成正午 —— NaN 不该漏成 NaN 的颜色与浓度', () => {
+    expect(skyOf(NaN)).toEqual(skyOf(0))
+    expect(skyOf(Infinity)).toEqual(skyOf(0))
+    expect(skyOf(-Infinity)).toEqual(skyOf(0))
   })
 
   it('夜里偏冷、黄昏偏暖 —— 两段用同一个色的话只剩明暗一维', () => {
