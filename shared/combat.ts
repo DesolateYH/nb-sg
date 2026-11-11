@@ -92,6 +92,7 @@ export function nearestLockable(
   ax: number, ay: number, ar: number,
   range: number,
 ): string | null {
+  if (!Array.isArray(cands)) return null
   let best: string | null = null
   let bestD = Infinity
   for (const c of cands) {
