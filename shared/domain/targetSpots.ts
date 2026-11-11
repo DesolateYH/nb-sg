@@ -104,6 +104,7 @@ const DIRS = ['正东', '东南', '正南', '西南', '正西', '西北', '正�
  * 距离**不带单位**，和驿站页那一列同一个量（见 Menu 的 stationRows）。
  */
 export function bearingFromVillage(x: number, y: number): { dir: string; dist: number } {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return { dir: '', dist: 0 }
   const dx = x - CENTER_X
   const dy = y - CENTER_Y
   const dist = Math.round(Math.hypot(dx, dy))
