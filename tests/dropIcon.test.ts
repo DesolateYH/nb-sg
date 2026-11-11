@@ -69,6 +69,18 @@ describe('ICON_OF', () => {
   })
 })
 
+describe('原型链上的名字不算数', () => {
+  it('tintOf 不把 Object.prototype 当成色号', () => {
+    expect(tintOf('__proto__' as never, 123)).toBe(123)
+    expect(tintOf('toString' as never, 456)).toBe(456)
+  })
+
+  it('isRareDrop 不把原型链键当成稀有物品', () => {
+    expect(isRareDrop('__proto__' as never)).toBe(false)
+    expect(isRareDrop('toString' as never)).toBe(false)
+  })
+})
+
 describe('isRareDrop', () => {
   it('秘籍与回城符发光 —— 不可堆叠 / 少见，值得一眼看见', () => {
     expect(isRareDrop('mj_bawangfu')).toBe(true)

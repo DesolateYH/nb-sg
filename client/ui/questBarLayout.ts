@@ -55,6 +55,7 @@ export function questFits(w: number): boolean {
  * 正常宽度（>= 22px）恒为 10px，桌面与手机的排版一个像素都不变。
  */
 export function questInnerPad(w: number): number {
+  if (!Number.isFinite(w)) return 0
   return Math.max(0, Math.min(QUEST_PAD_X, Math.floor((w - 2) / 2)))
 }
 
@@ -92,17 +93,24 @@ export function controlsTopOf(a: {
 }
 
 export function questRect(a: QuestRectArgs): Rect {
-  const safeW = a.viewW - a.insets.left - a.insets.right
+  const insets = a.insets && typeof a.insets === 'object' ? a.insets : NO_INSETS
+  const top = Number.isFinite(insets.top) ? insets.top : 0
+  const right = Number.isFinite(insets.right) ? insets.right : 0
+  const bottom = Number.isFinite(insets.bottom) ? insets.bottom : 0
+  const left = Number.isFinite(insets.left) ? insets.left : 0
+  const viewW = Number.isFinite(a.viewW) ? a.viewW : 0
+  const viewH = Number.isFinite(a.viewH) ? a.viewH : 0
+  const blockedTop = Number.isFinite(a.blockedTop) ? a.blockedTop : 0
+  const bottomUsed = Number.isFinite(a.bottomUsed as number) ? a.bottomUsed : null
+  const rows = Number.isFinite(a.rows) && a.rows > 0 ? Math.floor(a.rows) : 1
+  const safeW = viewW - left - right
   const w = Math.max(1, Math.min(QUEST_W, safeW - QUEST_MARGIN * 2))
-  const h = Math.max(1, a.rows) * QUEST_ROW_H + QUEST_PAD * 2
-  const controlsTop = controlsTopOf(a)
-  // 两个候选取小的：贴上方那块的下沿，但不许越过底部控件的上沿。
-  // 屏幕极矮时（两者已经交叠）取后者 —— 见文件头那条取舍
-  const y = Math.min(a.blockedTop + QUEST_MARGIN, controlsTop - QUEST_MARGIN - h)
+  const h = Math.max(1, rows) * QUEST_ROW_H + QUEST_PAD * 2
+  const controlsTop = controlsTopOf({ viewH, insets: { top, right, bottom, left }, bottomUsed })
+  const y = Math.min(blockedTop + QUEST_MARGIN, controlsTop - QUEST_MARGIN - h)
   return {
-    x: a.insets.left + QUEST_MARGIN,
-    // 再兜一道上边界：blockedTop 是量出来的，量到 0 或负数时不该钻进刘海
-    y: Math.max(a.insets.top + QUEST_MARGIN, y),
+    x: left + QUEST_MARGIN,
+    y: Math.max(top + QUEST_MARGIN, y),
     w,
     h,
   }

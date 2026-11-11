@@ -110,7 +110,9 @@ const TINT_OF: Partial<Record<ItemId, number>> = {
 
 /** 一件物品该用的主色。形状默认色由调用方传入 */
 export function tintOf(itemId: ItemId, fallback: number): number {
-  return TINT_OF[itemId] ?? fallback
+  if (typeof itemId !== 'string'
+    || !Object.prototype.hasOwnProperty.call(TINT_OF, itemId)) return fallback
+  return TINT_OF[itemId as ItemId] ?? fallback
 }
 
 /**
@@ -378,6 +380,8 @@ export function drawDropIcon(
 
 /** 这件东西该不该发光。给 GameScene 决定要不要另外加一层脉动用 */
 export function isRareDrop(itemId: ItemId): boolean {
+  if (typeof itemId !== 'string'
+    || !Object.prototype.hasOwnProperty.call(ICON_OF, itemId)) return false
   return GLOW[ICON_OF[itemId] ?? 'pill'] !== undefined
 }
 
