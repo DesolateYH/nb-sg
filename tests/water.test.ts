@@ -183,4 +183,10 @@ describe('insetOutline', () => {
       expect(Number.isFinite(p.y)).toBe(true)
     }
   })
+
+  it('非有限或非正尺寸退化为空数组，不产出 NaN/Infinity 坐标', () => {
+    for (const [w, h] of [[0, 40], [40, 0], [NaN, 40], [40, NaN], [Infinity, 40], [-5, 40]] as const) {
+      expect(waterOutline(0, 0, w as number, h as number, makeRng(1))).toEqual([])
+    }
+  })
 })
