@@ -295,6 +295,17 @@ describe('Reconciler 和解', () => {
     expect(r.local.y).toBeCloseTo(srvFull.y, 6)
   })
 
+  it('快照坐标非有限时整单丢掉 —— 坏基准不进本地状态，纠偏距离按 0（ignore）', () => {
+    const before = { x: r.local.x, y: r.local.y }
+    const net = toNet(start)
+    net.x = NaN
+    const drift = r.reconcile(net, toSelf(start), 0, MAP, null)
+    expect(drift).toBe(0)
+    expect(r.local.x).toBe(before.x)
+    expect(r.local.y).toBe(before.y)
+    expect(Number.isFinite(r.local.x)).toBe(true)
+  })
+
   it('带 targetId 的 cast 重放后纠偏距离仍为 0 —— 锁定由 input 携带，不是本地状态', () => {
     const inputs = [
       mkInput(0, FAR),

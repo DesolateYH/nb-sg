@@ -34,6 +34,9 @@ const DRIFT_SNAP_PX = 240
 
 /** 这次纠偏该怎么落地。判据抽出来是为了能断言，它在画面上只表现为「抖没抖」 */
 export function driftMode(drift: number): 'ignore' | 'smooth' | 'snap' {
+  // 非有限纠偏距离说明某端坐标已经坏了：量不出来就不该动。
+  // smooth 会把人往 NaN 里插一帧，snap 会把人钉到坏坐标上——都比不动更糟。
+  if (!Number.isFinite(drift)) return 'ignore'
   if (drift <= DRIFT_IGNORE_PX) return 'ignore'
   if (drift >= DRIFT_SNAP_PX) return 'snap'
   return 'smooth'
@@ -124,6 +127,11 @@ export class Reconciler {
     const prev = this.local
     const prevX = prev.x
     const prevY = prev.y
+
+    // 快照坐标坏了就整单丢掉：拿 NaN 当基准重放只会把本地状态也毒掉，
+    // 而这一单里其余字段（hp/状态等）同样来自同一个坏源，不值得部分采纳。
+    // 距离回 0（= driftMode 的 ignore），调用方什么都不做，等下一 tick 的新快照。
+    if (!Number.isFinite(net.x) || !Number.isFinite(net.y)) return 0
 
     const mark = this.marks.find((m) => m.seq === ackSeq) ?? null
     this.pending = this.pending.filter((i) => i.seq > ackSeq)

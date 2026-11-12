@@ -105,4 +105,10 @@ describe('driftMode', () => {
     + '横穿整张地图，读起来像开了挂', () => {
     expect(driftMode(1100)).toBe('snap')
   })
+
+  it('非有限纠偏距离直接忽略 —— 量不出来就不该动，smooth 会把人往 NaN 里插', () => {
+    expect(driftMode(NaN)).toBe('ignore')
+    expect(driftMode(Infinity)).toBe('ignore')
+    expect(driftMode(-Infinity)).toBe('ignore')
+  })
 })
