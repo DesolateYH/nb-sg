@@ -207,3 +207,13 @@ describe('Touch 取消触点', () => {
     expect(touch.moveVec).toEqual({ ux: 0, uy: -1 })
   })
 })
+
+describe('Touch 非有限战场坐标', () => {
+  it('非有限 worldX/worldY 的战场轻点不入队', () => {
+    const { input, touch } = setup()
+    // x=300 落在右半屏 => field 角色
+    input.emit('pointerdown', { id: 1, x: 300, y: 400, wasTouch: true, worldX: Infinity, worldY: 400 } as any)
+    input.emit('pointerdown', { id: 2, x: 320, y: 420, wasTouch: true, worldX: 320, worldY: NaN } as any)
+    expect(touch.consumeTaps()).toEqual([])
+  })
+})

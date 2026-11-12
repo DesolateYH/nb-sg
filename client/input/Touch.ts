@@ -109,6 +109,9 @@ export class Touch {
       this.at = { x: p.x, y: p.y }
       return
     }
+    // 非有限坐标不入队：与 Mouse.ts 同理，worldYOf 会把 Infinity 钳成 0，
+    // 钳成 0 之后反而成了合法落点。必须在转换前判原始屏幕坐标。
+    if (!Number.isFinite(p.worldX) || !Number.isFinite(p.worldY)) return
     const w = clampToMap(p.worldX, worldYOf(p.worldY))
     this.taps.push({ wx: w.x, wy: w.y })
   }
