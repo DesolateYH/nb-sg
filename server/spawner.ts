@@ -53,9 +53,11 @@ export function rollDrops(
 ): { itemId: ItemId; count: number }[] {
   const out: { itemId: ItemId; count: number }[] = []
   // type 来自怪状态（坏存档能污染到它），表里没有的怪一分不掉，
-  // 总比读 undefined.drops 直接抛错中断结算强
-  const cfg = MOBS[type]
-  if (!cfg) return out
+  // 总比读 undefined.drops 直接抛错中断结算强。
+  // 必须用 hasOwnProperty：MOBS['toString'] 这种原型链上的键是真值，
+  // 真值检查拦不住，cfg.drops 照样是 undefined
+  if (typeof type !== 'string' || !Object.prototype.hasOwnProperty.call(MOBS, type)) return out
+  const cfg = MOBS[type as MobType]
   // 精英把整张表滚两遍。只调一遍的话它掉的和普通红貂一模一样——
   // 打四倍血只换来一样的东西，那「往边上走」还是没有理由
   const rounds = elite ? 2 : 1
