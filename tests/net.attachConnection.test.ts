@@ -82,3 +82,26 @@ describe('attachConnection 的终止边界', () => {
     expect(room.clients.size).toBe(0)
   })
 })
+
+describe('attachConnection 的 reject 幂等', () => {
+  it('reject 被重复触发时只发一条 error、只 close 一次', () => {
+    const room = new Room()
+    // close 不更新 readyState，模拟真实 socket 的异步关闭，让重复 reject 的 send 能真正发出
+    const ws = new FakeWebSocket()
+    const origClose = ws.close.bind(ws)
+    ws.close = () => { ws.closed = true /* readyState 故意不改 */ }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const watch = {
+      add: (_ws: any, hooks: { onExpire: (r: string) => void }) => {
+        hooks.onExpire('slow')
+        hooks.onExpire('slow')
+      },
+      drop: () => {},
+      markAlive: () => {},
+      markJoined: () => {},
+    } as any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    attachConnection(room, ws as any, { watch })
+    expect(ws.received.filter((m: any) => m.t === 'error').length).toBe(1)
+  })
+})

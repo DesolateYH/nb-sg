@@ -726,6 +726,9 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
   }
 
   const reject = (code: ErrorCode, message: string): void => {
+    // 幂等：计时器、慢连接、消息处理可能在 close 完成前重复触发 reject，
+    // 第二次绝不能再发第二条 error 或重复 close。
+    if (ended) return
     ended = true
     send({ t: 'error', code, message })
     ws.close()
