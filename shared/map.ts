@@ -72,6 +72,9 @@ export function ringAt(x: number, y: number): Terrain {
  * ringAt 判定的边界错开，走到「看着还是竹林、地被物却已经是溪谷」的地方。
  */
 export function ringBoundary(base: number, steps = 128): Waypoint[] {
+  // 非有限 / 非整数 / 少于 3 步的 steps 无法构成闭合多边形；
+  // Infinity 会让循环永不结束，NaN/0 会让除法产出 NaN。统一退化成空数组。
+  if (!Number.isFinite(steps) || !Number.isInteger(steps) || steps < 3) return []
   const pts: Waypoint[] = []
   for (let i = 0; i < steps; i++) {
     const a = (Math.PI * 2 * i) / steps

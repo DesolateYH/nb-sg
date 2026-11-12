@@ -200,6 +200,13 @@ describe('地形不规则度', () => {
     expect(MAP_W / 2 - max).toBeGreaterThan(100)
   })
 
+  it('ringBoundary 的非法 steps 不死循环且返回空', () => {
+    expect(ringBoundary(RING_INNER, Infinity)).toEqual([])
+    expect(ringBoundary(RING_INNER, NaN)).toEqual([])
+    expect(ringBoundary(RING_INNER, 0)).toEqual([])
+    expect(ringBoundary(RING_INNER, 2)).toEqual([])
+  })
+
   it('ringBoundary 的每个点都正好压在地带交界上', () => {
     for (const base of [RING_INNER, RING_MID, RING_OUTER]) {
       for (const p of ringBoundary(base, 64)) {
