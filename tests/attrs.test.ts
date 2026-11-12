@@ -120,4 +120,14 @@ describe('sumAttrs 输入清洗', () => {
     expect(ATTRS_BASE.jianshi.wuli).toBe(12)
     expect(attrsOf('jianshi', 1).wuli).toBe(12)
   })
+
+  it('派生函数对 null/NaN Attrs 不抛错且不传播 NaN', () => {
+    expect(() => maxHpOf(null as any)).not.toThrow()
+    expect(maxHpOf(null as any)).toBe(40)
+    expect(maxHpOf({ tizhi: NaN } as any)).toBe(40)
+    expect(attackCdOf(null as any)).toBe(0.75)
+    expect(attackCdOf({ minjie: NaN } as any)).toBe(0.75)
+    expect(powerOf(null as any, 'phys')).toBe(0)
+    expect(powerOf({ wuli: NaN } as any, 'phys')).toBe(0)
+  })
 })

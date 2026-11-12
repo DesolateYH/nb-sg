@@ -59,17 +59,30 @@ const CD_MIN_CENTI = 12
 
 /** 生命上限 = 40 + 体质 × 5 */
 export function maxHpOf(a: Attrs): number {
-  return HP_BASE + a.tizhi * HP_PER_TIZHI
+  const tizhi = (a && typeof a === 'object')
+    ? (a as unknown as Record<string, unknown>).tizhi
+    : 0
+  const v = typeof tizhi === 'number' && Number.isFinite(tizhi) ? tizhi : 0
+  return HP_BASE + v * HP_PER_TIZHI
 }
 
 /** 攻速间隔（秒）= (75 − 敏捷 × 5) / 100，不低于 CD_MIN_CENTI */
 export function attackCdOf(a: Attrs): number {
-  return Math.max(CD_MIN_CENTI, CD_BASE_CENTI - a.minjie * CD_PER_MINJIE_CENTI) / 100
+  const minjie = (a && typeof a === 'object')
+    ? (a as unknown as Record<string, unknown>).minjie
+    : 0
+  const v = typeof minjie === 'number' && Number.isFinite(minjie) ? minjie : 0
+  return Math.max(CD_MIN_CENTI, CD_BASE_CENTI - v * CD_PER_MINJIE_CENTI) / 100
 }
 
 /** 一次出招的伤害基数：物理招式吃武力，法术招式吃智力 */
 export function powerOf(a: Attrs, t: DmgType): number {
-  return t === 'phys' ? a.wuli : a.zhili
+  const key = t === 'phys' ? 'wuli' : 'zhili'
+  const raw = (a && typeof a === 'object')
+    ? (a as unknown as Record<string, unknown>)[key]
+    : 0
+  const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0
+  return v
 }
 
 /**
