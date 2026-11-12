@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import http from 'node:http'
-import { startServer, type ServerHandle } from '../server/index'
+import { startServer, resolvePort, type ServerHandle } from '../server/index'
 
 /**
  * 启动失败的用例。和 serverShutdown.test.ts 一样，这里只碰内存库，
@@ -14,6 +14,25 @@ afterEach(async () => {
   handle = null
   errSpy?.mockRestore()
   errSpy = null
+})
+
+describe('PORT 解析', () => {
+  it('合法端口原样通过', () => {
+    expect(resolvePort('3000')).toBe(3000)
+    expect(resolvePort('1')).toBe(1)
+    expect(resolvePort('65535')).toBe(65535)
+  })
+
+  it('没给时回落到默认端口', () => {
+    expect(resolvePort(undefined)).toBe(3000)
+    expect(resolvePort(undefined, 8080)).toBe(8080)
+  })
+
+  it('垃圾输入回落到默认端口，不把 NaN 传给 listen', () => {
+    for (const bad of ['abc', '', '  ', 'NaN', '3.5', '-1', '0', '65536', '99999999']) {
+      expect(resolvePort(bad)).toBe(3000)
+    }
+  })
 })
 
 describe('启动失败', () => {

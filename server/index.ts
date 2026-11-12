@@ -346,8 +346,25 @@ function envInt(name: string): number | undefined {
   return Number.isInteger(n) && n > 0 ? n : undefined
 }
 
+/**
+ * PORT 环境变量：1–65535 的整数才合法，其余（没给、空串、NaN、小数、
+ * 负数、0、越界）一律回落到默认端口。`Number('abc')` 的 NaN 绝不能
+ * 直接进 `listen` —— 那里抛的是看不懂的底层错误，部署时查无对证。
+ */
+export function resolvePort(raw: string | undefined, fallback = 3000): number {
+  if (raw === undefined) return fallback
+  const t = raw.trim()
+  if (t === '') return fallback
+  const n = Number(t)
+  if (!Number.isInteger(n) || n < 1 || n > 65535) {
+    console.warn(`PORT=${JSON.stringify(raw)} 非法，回落到默认端口 ${fallback}`)
+    return fallback
+  }
+  return n
+}
+
 if (invokedDirectly) {
-  const port = Number(process.env.PORT ?? 3000)
+  const port = resolvePort(process.env.PORT)
   const dbPath = process.env.DB_PATH ?? 'sg.db'
   startServer(port, dbPath, {
     saveDeadlineMs: envInt('SAVE_DEADLINE_MS'),
