@@ -61,3 +61,17 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   解决（`Number.isFinite` 优于 `Number.isNaN`；`!s || !Number.isFinite(...)` 优于仅有限性检查）；
   冲突的测试断言以更严格的新行为为准，并同步更新旧测试。
 - 本轮未触碰 tier 4（部署/infra/schema/依赖），无 package.json/lock 变更。
+
+## 2026-11-12 自我迭代（5 轮）
+
+- **Touch 守门对齐 Mouse**：战场轻点必须在 `worldYOf` 转换**前**检查原始屏幕坐标
+  `p.worldX`/`p.worldY` 的有限性，否则 Infinity 会被 `worldYOf` 钳成 0 反而入队。
+  见 `client/input/Touch.ts`。
+- **ringBoundary 非法 steps**：`Infinity`/`NaN`/非整数/`<3` 的 steps 会死循环或产出 NaN，
+  统一退化为空数组；调用方需容忍空结果。见 `shared/map.ts`。
+- **waterOutline 非有限尺寸**：`w`/`h` 为非有限或非正时直接返回 `[]`，并额外守
+  `out.length === 0` 避免平滑阶段除以零。见 `client/render/water.ts`。
+- **reject 幂等**：`attachConnection` 的 `reject` 入口加 `if (ended) return`，重复触发
+  （计时器/慢连接/消息处理竞态）不会发第二条 error 或重复 close。见 `server/net.ts`。
+- **派生函数 null 守门**：`maxHpOf`/`attackCdOf`/`powerOf` 与 `sumAttrs` 同步，
+  对 `null`/非对象/非有限字段退化为基础值，不抛错也不传播 NaN。见 `shared/attrs.ts`。
