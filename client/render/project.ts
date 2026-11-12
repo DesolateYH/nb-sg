@@ -47,10 +47,12 @@ export function depthOf(worldY: number): number {
 export function inView(
   cam: Phaser.Cameras.Scene2D.Camera, x: number, y: number, margin = 0,
 ): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false
+  const m = Number.isFinite(margin) ? margin : 0
   const v = cam.worldView
   const sy = screenY(y)
-  return x >= v.x - margin && x <= v.right + margin
-    && sy >= v.y - margin && sy <= v.bottom + margin
+  return x >= v.x - m && x <= v.right + m
+    && sy >= v.y - m && sy <= v.bottom + m
 }
 
 /**
@@ -60,11 +62,13 @@ export function inView(
 export function fillWorldCircle(
   g: Phaser.GameObjects.Graphics, x: number, y: number, r: number,
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(r) || r <= 0) return
   g.fillEllipse(x, screenY(y), r * 2, r * 2 * Y_SCALE)
 }
 
 export function strokeWorldCircle(
   g: Phaser.GameObjects.Graphics, x: number, y: number, r: number,
 ): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(r) || r <= 0) return
   g.strokeEllipse(x, screenY(y), r * 2, r * 2 * Y_SCALE)
 }
