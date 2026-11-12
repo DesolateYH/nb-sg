@@ -93,3 +93,18 @@ describe('clampToRange 非有限射程', () => {
     }
   })
 })
+
+describe('clampToRange 非有限落点', () => {
+  it('NaN 落点当没带 —— 退化成沿朝向的射程端点', () => {
+    const want = at(undefined, undefined)
+    expect(at(NaN, CENTER_Y)).toEqual(want)
+    expect(at(CENTER_X, NaN)).toEqual(want)
+    expect(at(NaN, NaN)).toEqual(want)
+  })
+
+  it('Infinity 落点同样当没带', () => {
+    const want = at(undefined, undefined)
+    expect(at(Infinity, CENTER_Y)).toEqual(want)
+    expect(at(CENTER_X, -Infinity)).toEqual(want)
+  })
+})
