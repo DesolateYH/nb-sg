@@ -603,7 +603,13 @@ export function applyDispel(
     // 切磋对手是敌人不是己方：驱散替他清毒等于白送队友
     if (foeId !== undefined && other.id === foeId) continue
     if (Math.hypot(other.x - p.x, other.y - p.y) > spec.radius) continue
-    other.statuses = other.statuses.filter((s) => !STATUSES[s.id].harmful)
+    other.statuses = other.statuses.filter((s) => {
+      // 运行时 id 不受类型约束（旧存档/混版本快照）：未知 id 不清，
+      // 只清目录里明确标 harmful 的 —— 守卫与 tickStatuses 同式。
+      if (!s || typeof s.id !== 'string'
+        || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) return true
+      return !STATUSES[s.id].harmful
+    })
   }
 }
 

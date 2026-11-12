@@ -725,6 +725,17 @@ describe('dispel（太极清灵术）', () => {
     applyDispel(room, a, { kind: 'dispel', radius: 336 })
     expect(b.statuses.map((s) => s.id)).toEqual(['zhongdu'])
   })
+
+  it('状态里混进未知 id 也不抛错 —— 未知的保留，只清已知有害', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    room.addPlayer(a, ctx('a'))
+    applyStatus(a.statuses, 'zhongdu', 6, 3)      // 有害，该清
+    // 运行时快照/旧存档不受类型约束：未知 id 可能直接出现在列表里
+    a.statuses.push({ id: 'not_a_real_status', remain: 5, mag: 0, acc: 0, stacks: 1 } as any)
+    expect(() => applyDispel(room, a, { kind: 'dispel', radius: 336 })).not.toThrow()
+    expect(a.statuses.map((s) => s.id)).toEqual(['not_a_real_status'])
+  })
 })
 
 describe('trap_field（旋箭阵）', () => {
@@ -813,6 +824,14 @@ describe('切磋期间的状态跳', () => {
     applyStatus(b.statuses, 'zhongdu', 6, 3)
     applyDispel(room, a, { kind: 'dispel', radius: 336 })
     expect(b.statuses.map((s) => s.id)).toContain('zhongdu')
+  })
+
+  it('切磋结束清场外状态时未知 id 也不抛错 —— 未知的保留', () => {
+    const { room, a } = duelRoom()
+    applyStatus(a.statuses, 'zhongdu', 6, 3)
+    a.statuses.push({ id: 'not_a_real_status', remain: 5, mag: 0, acc: 0, stacks: 1 } as any)
+    expect(() => room.endDuel('a')).not.toThrow()
+    expect(a.statuses.map((s) => s.id)).toEqual(['not_a_real_status'])
   })
 })
 

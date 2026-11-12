@@ -239,8 +239,12 @@ export class Room {
       // dead=true 而 hp>0，客户端画出来的是一具满血的尸体。
       // 复活那条路自己会回满（见 shared/sim.ts 的死亡分支），不用这里管。
       if (p && state && !p.dead) p.hp = Math.min(state.hp0, p.maxHp)
-      // 切磋里挂上的中毒 / 减速不该带出场外
-      if (p) p.statuses = p.statuses.filter((s) => !STATUSES[s.id].harmful)
+      // 切磋里挂上的中毒 / 减速不该带出场外（未知 id 保留：判据与 applyDispel 同式）
+      if (p) p.statuses = p.statuses.filter((s) => {
+        if (!s || typeof s.id !== 'string'
+          || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) return true
+        return !STATUSES[s.id].harmful
+      })
     }
     // 对射的在途弹丸属于这一场；留下会在双方立即重新邀战后打进下一场。
     // 只收双方发向对手的弹丸，打怪和其他玩家的弹丸继续飞。
