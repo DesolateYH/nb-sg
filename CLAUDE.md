@@ -75,3 +75,20 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   （计时器/慢连接/消息处理竞态）不会发第二条 error 或重复 close。见 `server/net.ts`。
 - **派生函数 null 守门**：`maxHpOf`/`attackCdOf`/`powerOf` 与 `sumAttrs` 同步，
   对 `null`/非对象/非有限字段退化为基础值，不抛错也不传播 NaN。见 `shared/attrs.ts`。
+
+## 2026-11-12 自我迭代 beam-2-2（5 轮，10 个新测试）
+
+- **缓冲入口也要拷**：`Interpolator.push` 只在 `sample` 侧拷副本不够——调用方事后改
+  对象（复用/对象池）会绕过入队守门。入口 `filter + map({...e})`，与既有的「对外一律
+  给副本」对称。见 `client/net/Interpolator.ts`。
+- **修裸索引要 grep 同式**：`STATUSES[s.id].harmful` 裸读有两处（`applyDispel` 与
+  `Room.endDuel`），修一处会把未知 id 活着送进另一处。守卫与 `tickStatuses` 同式
+  （未知保留/清已知有害），未知 id 的回收归 `knownStatuses` 入口管。
+- **ignore 决策挡不住已提交的状态**：`driftMode` 判 ignore 时调用方是纯 no-op，但
+  `reconcile` 若已把坏坐标写进 `this.state`，本地仍中毒。守门必须放在改动
+  `pending/marks/state` 之前——坏快照整单丢弃回 0。见 `client/net/Reconciler.ts`。
+- **Infinity 纠偏直接 ignore**：坐标经地图钳制不可能是 1e308 量级，无限纠偏只来自
+  非有限坐标；snap 会把人钉到坏坐标上，smooth 会往 NaN 插一帧，都不如不动。
+- **文档漂移按衍生数验**：4800 时代的数字散在 README 与注释里（地图尺寸、半图宽/
+  环半径、横穿秒数 = 图边长/剑侍 220px/s）。`tiles.ts` 的 800px/24 块与显存数涉及
+  Y_SCALE 压扁后的分块语义，本轮未动，留待后轮。
