@@ -146,4 +146,36 @@ describe('Interpolator', () => {
     expect(interp.sample(1075)).toEqual([ent('a', 150, 0)])
     expect(interp.sample(Infinity)).toEqual([ent('a', 4000, 0)])
   })
+
+  it('timeMs 非有限的帧直接丢弃 —— 不污染括号定位', () => {
+    interp.push(100, [ent('a', 0, 0)])
+    interp.push(NaN, [ent('a', 999, 0)])
+    expect(interp.bufferSize).toBe(1)
+    // 最新有效帧仍是 100 那帧：钳到它，不该滑向 999
+    expect(interp.sample(9999)[0].x).toBe(0)
+  })
+
+  it('坐标非有限的实体在入队时剔掉 —— NaN 不透传给采样', () => {
+    interp.push(100, [ent('a', NaN, 0)])
+    interp.push(200, [ent('a', 100, 0)])
+    // 坏帧里 a 被剔掉，等于 200 帧新出现：直接取新位置，不插出 NaN
+    const out = interp.sample(150)[0].x
+    expect(Number.isFinite(out)).toBe(true)
+    expect(out).toBe(100)
+  })
+
+  it('Infinity 坐标同样剔掉 —— 不触发瞬移吸附误判', () => {
+    interp.push(100, [ent('a', 0, 0)])
+    interp.push(200, [ent('a', Infinity, 0)])
+    // 坏实体被剔掉后 200 帧里没有 a：采样里也不该有 a
+    expect(interp.sample(150).find((e) => e.id === 'a')).toBeUndefined()
+  })
+
+  it('入队后调用方再改实体，不污染缓冲区 —— 入队时拷一层', () => {
+    const e = ent('a', 0, 0)
+    interp.push(1000, [e])
+    e.x = NaN // 调用方复用对象：守门只看入队瞬间，之后再改必须影响不到缓冲
+    interp.push(1050, [ent('a', 100, 0)])
+    expect(interp.sample(1025)[0].x).toBeCloseTo(50, 6)
+  })
 })

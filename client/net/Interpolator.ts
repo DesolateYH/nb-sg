@@ -45,7 +45,17 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
   }
 
   push(timeMs: number, items: T[]): void {
-    this.frames.push({ timeMs, items })
+    // 非有限时刻没法参与括号定位：收进来只会污染新旧帧判断（NaN 比较恒假，
+    // 采样恒取同一帧），整帧丢弃 —— 与 ServerClock.push 的守门同理。
+    if (!Number.isFinite(timeMs)) return
+    // 坐标非有限的实体画不出来：留着只会把 NaN 插进采样结果，
+    // 在入队时剔掉（等于该帧里它消失，下一有效帧按新出现实体吸附）。
+    // 剔完**拷一层**再存：调用方手里还捏着原对象的引用，事后改一下
+    // （复用对象、对象池）就会绕过上面的守门直接毒化缓冲。
+    const clean = items
+      .filter((e) => e != null && Number.isFinite(e.x) && Number.isFinite(e.y))
+      .map((e) => ({ ...e }))
+    this.frames.push({ timeMs, items: clean })
     if (this.frames.length > MAX_FRAMES) {
       this.frames.splice(0, this.frames.length - MAX_FRAMES)
     }
