@@ -136,6 +136,17 @@ describe('怪攻击玩家', () => {
     resolveMobAttack(room, m)
     expect(room.events.filter((e) => e.type === 'damage')).toHaveLength(0)
   })
+
+  it('未知怪类型不抛错、不伤人：坏存档的怪被跳过', () => {
+    const { room, p, m } = setup()
+    p.x = m.x - 20
+    p.y = m.y
+    m.type = 'ghost' as never
+    const hp0 = p.hp
+    expect(() => resolveMobAttack(room, m)).not.toThrow()
+    expect(p.hp).toBe(hp0)
+    expect(room.events.filter((e) => e.type === 'damage')).toHaveLength(0)
+  })
 })
 
 describe('非有限坐标不穿过切磋距离守卫', () => {
