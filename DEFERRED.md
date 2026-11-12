@@ -88,3 +88,13 @@ rejected-but-real：`countOf` 双槽近 MAX 求和不精确、`parseEquipped` �
 
 - **ChatBox/Menu 对 `Keys.uiActive` 双写**：修法需引用计数 API（tier3）未做。
 - **Mouse/Touch 非有限指针坐标**、**ServerClock 非有限入参**、**guard 无卸载入口**、**SfxThrottle 时钟回退**：均可达性弱，defer。
+
+## 2026-11-12 第二批（5 轮，2398 → 2414 测试）
+
+- 本轮 5 轮均为 tier 1（单函数守卫/校验/钉死测试），未触碰 tier 4，未改 package.json/lock。
+- 已解决旧延后项：lane7「PORT 非数字产 NaN」（edf35f2，`resolvePort` 校验+回落+warn）。
+- 新发现、同模式待修：`killMob` 的 `MOBS[m.type].exp` 裸读（backlog id 20）——
+  原型链键（`toString` 等）是真值，下游 `Math.round(undefined * 3.5)` 会产出 NaN
+  经验。下轮照 `rollDrops` 的 `hasOwnProperty` 模式修。
+- 仍延后：lane6「`rollDrops` 的 `rand` 负数不夹下界」（`Math.min` 只夹上界；
+  生产源 `Math.random` 不产负数，注入源才可达）。

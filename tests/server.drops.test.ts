@@ -79,6 +79,45 @@ describe('rollDrops', () => {
       if (d.itemId !== 'wuzhu') expect(d.count).toBe(1)
     }
   })
+
+  it('退化的随机源返回 1 时数量夹回 max，不超出表', () => {
+    // 判定与数量各消费一次 rand：判定给 0（全中），数量给 1（顶满再多一档）
+    const seq = [0, 1]
+    let i = 0
+    const out = rollDrops('zhuyeqing', () => seq[(i++) % 2])
+    const wuzhu = out.find((d) => d.itemId === 'wuzhu')!
+    // min 10 max 20：不夹的话是 10 + floor(1 * 11) = 21
+    expect(wuzhu.count).toBe(20)
+    for (const d of out) {
+      if (d.itemId === 'wuzhu') continue
+      expect(d.count).toBe(1)
+    }
+  })
+
+  it('未知怪类型一分不掉，不抛错', () => {
+    expect(rollDrops('ghost' as never, () => 0)).toEqual([])
+  })
+
+  it('原型链上的名字同样一分不掉，不抛错', () => {
+    for (const bad of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) {
+      expect(rollDrops(bad as never, () => 0)).toEqual([])
+    }
+  })
+
+  it('精英五铢吃三倍且表滚两遍，普通怪不滚装备表', () => {
+    const elite = rollDrops('hongdiao', () => 0, true)
+    const wuzhu = elite.filter((d) => d.itemId === 'wuzhu')
+    // min 20 max 40：rand 0 取 min，× ELITE.wuzhu(3) = 60；滚两遍所以两条
+    expect(wuzhu).toHaveLength(2)
+    for (const w of wuzhu) expect(w.count).toBe(60)
+    // 装备表只归精英
+    expect(elite.some((d) => d.itemId === 'tiejian')).toBe(true)
+
+    const normal = rollDrops('hongdiao', () => 0, false)
+    expect(normal.filter((d) => d.itemId === 'wuzhu')).toHaveLength(1)
+    expect(normal[0].count).toBe(20)
+    expect(normal.some((d) => d.itemId === 'tiejian')).toBe(false)
+  })
 })
 
 describe('击杀生成掉落', () => {

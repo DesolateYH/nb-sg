@@ -92,3 +92,19 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **文档漂移按衍生数验**：4800 时代的数字散在 README 与注释里（地图尺寸、半图宽/
   环半径、横穿秒数 = 图边长/剑侍 220px/s）。`tiles.ts` 的 800px/24 块与显存数涉及
   Y_SCALE 压扁后的分块语义，本轮未动，留待后轮。
+
+## 2026-11-12 自我迭代（第二批 5 轮，2398 → 2414）
+
+- **查表守门一律 `hasOwnProperty`，不用真值检查**：`MOBS['toString']` 等原型链
+  键是真值（函数/对象），`if (!cfg)` 拦不住，下一步读 `.drops`/`.exp` 照样抛错。
+  `rollDrops` 已收紧（`server/spawner.ts`），同文件 `eliteAtkOf/eliteHpOf` 早就是
+  范例。`killMob` 的 `MOBS[m.type].exp` 仍是裸读（backlog id 20），下轮照同模式修。
+- **`rollDrops` 的 rand 注入消费两次**（概率判定一次、数量一次）：测上界夹回要喂
+  交替序列 `[0, 1]`，常量源测不出来。见 `tests/server.drops.test.ts`。
+- **`resolvePort(raw, fallback)`**：`PORT` 只有 1–65535 整数合法，其余回落默认并
+  `console.warn`（含 `PORT=0`——`listen(0)` 的随机端口在部署场景无意义）。
+  DEFERRED lane7 那条「PORT 非数字产 NaN」本轮已修（edf35f2）。
+- **Phaser 对象伪造**：测试环境是 node，`Graphics` 用
+  `{ fillEllipse: vi.fn() } as any` 即可断言「没调绘制」。
+- **变异验证三板斧**（实现已对、需钉死行为时）：逐个去掉守卫跑单文件，
+  每个变异应且只挂掉对应新测试；跑完 `git diff` 确认源文件无残留再 GREEN。

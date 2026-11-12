@@ -5,7 +5,7 @@ import { addItem, countOf } from '../server/inventory'
 import { INVENTORY_SLOTS, PLAYER_R } from '../shared/constants'
 import { BAJUN_EAST, blocked, pathTo } from '../shared/map'
 import { ITEMS } from '../shared/items'
-import { BUYBACK, MERCHANT, NPC_RANGE, STOCK, nearNpc } from '../shared/npc'
+import { BUYBACK, MERCHANT, NPC_RANGE, STOCK, isStockItem, nearNpc } from '../shared/npc'
 import { parseClientMsg } from '../shared/protocol'
 
 function ctx(id: string): ClientCtx {
@@ -100,6 +100,31 @@ describe('nearNpc', () => {
     expect(nearNpc(MERCHANT, MERCHANT.x + NPC_RANGE + 1, MERCHANT.y)).toBe(false)
     expect(nearNpc(null as any, MERCHANT.x, MERCHANT.y)).toBe(false)
     expect(nearNpc(MERCHANT, NaN, MERCHANT.y)).toBe(false)
+  })
+})
+
+describe('isStockItem', () => {
+  it('在售的几样为 true', () => {
+    for (const id of ['jinchuangyao', 'huichengfu', 'tiejian', 'huyufu']) {
+      expect(isStockItem(id)).toBe(true)
+    }
+  })
+
+  it('原型链上的名字一律为 false', () => {
+    for (const bad of ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf']) {
+      expect(isStockItem(bad)).toBe(false)
+    }
+  })
+
+  it('非字符串一律为 false', () => {
+    for (const bad of [null, undefined, 0, 30, [], {}, ['jinchuangyao']]) {
+      expect(isStockItem(bad)).toBe(false)
+    }
+  })
+
+  it('不在售的真实物品为 false', () => {
+    expect(isStockItem('diaopi')).toBe(false)
+    expect(isStockItem('')).toBe(false)
   })
 })
 

@@ -803,6 +803,8 @@ export function regenAll(room: Room): void {
 export function resolveMobAttack(room: Room, m: MobState): void {
   if (m.dead) return
   const cfg = MOBS[m.type]
+  // 坏存档/脏数据的怪没有配置：跳过，不能让整 tick 中断
+  if (!cfg) return
   // 伤害不能直接读 cfg.atk：精英吃乘数，而乘数只有 MobState 上那个标记知道
   const atk = eliteAtkOf(m.type, m.elite)
   for (const p of room.players.values()) {
