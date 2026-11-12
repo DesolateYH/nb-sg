@@ -16,6 +16,7 @@ import type { MapDef } from './map'
  *
  * 退化规则：**tx / ty 一起缺**才算没带落点，退化成「沿朝向的射程端点」。
  * 只给一半是非法输入（协议层已经把它当作不带落点），这里同样当没带。
+ * 非有限坐标（NaN / Infinity）同样当没带：坏读数不该透传成 NaN 落点。
  * 远端玩家蓄气时客户端拿不到落点（那是私有字段），走的就是这条退化路径。
  */
 export function clampToRange(
@@ -26,6 +27,7 @@ export function clampToRange(
   // 非有限或负射程按 0 处理：坏读数不该把落点抛到图外或 NaN
   if (!Number.isFinite(range) || range < 0) range = 0
   const has = tx !== undefined && ty !== undefined
+    && Number.isFinite(tx) && Number.isFinite(ty)
   const wantX = has ? tx : px + Math.cos(facing) * range
   const wantY = has ? ty : py + Math.sin(facing) * range
   const dx = wantX - px
