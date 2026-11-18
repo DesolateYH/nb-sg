@@ -108,3 +108,15 @@ describe('clampToRange 非有限落点', () => {
     expect(at(CENTER_X, -Infinity)).toEqual(want)
   })
 })
+
+describe('clampToRange 非有限施法者状态', () => {
+  it('NaN / Infinity 的 px / py / facing 退化为 0，不把 NaN 落点透传给寻路与渲染', () => {
+    const want = clampToRange(MAP, 0, 0, 0, 200)
+    expect(Number.isFinite(want.x) && Number.isFinite(want.y)).toBe(true)
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      expect(clampToRange(MAP, bad, 0, 0, 200), `px=${bad}`).toEqual(want)
+      expect(clampToRange(MAP, 0, bad, 0, 200), `py=${bad}`).toEqual(want)
+      expect(clampToRange(MAP, 0, 0, bad, 200), `facing=${bad}`).toEqual(want)
+    }
+  })
+})
