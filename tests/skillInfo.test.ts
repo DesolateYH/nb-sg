@@ -54,6 +54,15 @@ describe('招式说明', () => {
     expect(describeSpec(CLASSES.youxia.moves[0].spec).extra.join()).toContain('秒')
   })
 
+  it('可叠状态把官方的层数上限写进说明 —— 旋风箭的 10 层不能只躺在 README 里', () => {
+    const xuan = describeSpec(CLASSES.youxia.moves[1].spec).extra.join()
+    expect(xuan).toContain('追魂风箭')
+    expect(xuan).toContain('10 层')
+    // 不可叠的状态不该凭空多出「层」这个字
+    const buwang = describeSpec(CLASSES.haojie.moves[0].spec).extra.join()
+    expect(buwang).not.toContain('层')
+  })
+
   it('三个新原型都有说明', () => {
     // 回春术（ally_heal）、太极清灵术（dispel）、旋箭阵（trap_field）
     expect(describeSpec(CLASSES.xianshushi.moves[0].spec).proto).toContain('瞬回')

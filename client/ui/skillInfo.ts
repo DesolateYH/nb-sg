@@ -14,15 +14,20 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
     .filter((a) => Object.prototype.hasOwnProperty.call(STATUSES, a.id))
     .map((a) => {
       const def = STATUSES[a.id]
+      // 叠层上限是状态目录里的不变量，官方明写的那条（追魂风箭 10 层）
+      // 如果不出现在技能页，玩家只能从 README 才知道每跳为什么会越打越疼
+      const cap = def.maxStacks !== undefined && def.maxStacks > 1
+        ? `，最多 ${def.maxStacks} 层`
+        : ''
     switch (def.effect) {
       case 'dot':
-        return `${def.name} 每 ${def.interval} 秒 −${a.mag ?? 0}，持续 ${a.duration} 秒`
+        return `${def.name} 每 ${def.interval} 秒 −${a.mag ?? 0}，持续 ${a.duration} 秒${cap}`
       case 'regen':
-        return `${def.name} 每 ${def.interval} 秒 +${a.mag ?? 0}，持续 ${a.duration} 秒`
+        return `${def.name} 每 ${def.interval} 秒 +${a.mag ?? 0}，持续 ${a.duration} 秒${cap}`
       case 'moveMul':
-        return `${def.name} 移速 ×${a.mag ?? 1}，持续 ${a.duration} 秒`
+        return `${def.name} 移速 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}`
       case 'actionBlock':
-        return `${def.name} ${a.duration} 秒`
+        return `${def.name} ${a.duration} 秒${cap}`
     }
   })
 }
