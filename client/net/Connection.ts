@@ -253,6 +253,10 @@ export class Connection {
     this.setPhase('dial')
     this.lastMsgAt = this.deps.now()
     this.seenMsg = false
+    // maxGapMs 是「这一条连接上两条服务器消息之间的最大间隔」，只给
+    // reconnect-check 复核本轮的消息节奏。上一轮观测值留着会把握手/重连的空档
+    // 当成消息间隔报出去 —— 新的一轮从零开始
+    this.maxGapMs = 0
     const ws = this.deps.open(this.url)
     this.ws = ws
     ws.addEventListener('open', () => {
