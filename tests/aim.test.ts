@@ -108,3 +108,21 @@ describe('clampToRange 非有限落点', () => {
     expect(at(CENTER_X, -Infinity)).toEqual(want)
   })
 })
+
+describe('clampToRange 非有限施法者与朝向', () => {
+  const along = (facing: number, px = CENTER_X, py = CENTER_Y) =>
+    at(undefined, undefined, px, py, facing)
+
+  it('NaN / Infinity 朝向当 0 —— 退化落点仍是有限坐标', () => {
+    const facing0 = along(0)
+    expect(along(NaN)).toEqual(facing0)
+    expect(along(Infinity)).toEqual(facing0)
+  })
+
+  it('NaN / Infinity 施法坐标退化到地图中心，不把 NaN 毒进寻路', () => {
+    const cx = MAP.width / 2
+    const cy = MAP.height / 2
+    expect(along(0, NaN, CENTER_Y)).toEqual({ x: cx + 200, y: cy })
+    expect(along(0, CENTER_X, Infinity)).toEqual({ x: cx + 200, y: cy })
+  })
+})
