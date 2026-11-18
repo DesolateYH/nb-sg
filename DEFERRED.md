@@ -98,3 +98,18 @@ rejected-but-real：`countOf` 双槽近 MAX 求和不精确、`parseEquipped` �
   经验。下轮照 `rollDrops` 的 `hasOwnProperty` 模式修。
 - 仍延后：lane6「`rollDrops` 的 `rand` 负数不夹下界」（`Math.min` 只夹上界；
   生产源 `Math.random` 不产负数，注入源才可达）。
+
+## si-d（2026-11-18，10 轮，2424 → 2435 测试）
+
+本轮 10 项均为 tier 2/3，已全部提交；**未触碰 tier 4**（部署 / infra / 依赖 / schema），未改 package.json/lock。
+
+10 轮评审复用同一会话 `ses-falsify-si-d`（模型锁定 opencode-go/hy4-flash-free）通过 CLI `--session` 续跑，避免每轮冷加载；嵌套 subagent 受深度上限阻断，仍以 `opencode run` 作为 agent 通道。
+
+未选（分数低于已交付最弱项 0.80，留作下一轮候选）：
+
+- `loop.ts autoPickup`：每 drop 每 tick 建候选数组并排序，即使无人靠近（score 0.70，tier 2）。
+- `loop.ts separateMobs`：O(n²) 两两分离，40 怪约 780 次 hypot/tick（score 0.57，tier 3）。
+- `map.ts stringPull`：`O(n²·grid)` 的 LOS 回扫，无早退（score 0.41，tier 3，需构造长蛇形路径）。
+- `map.ts walkGrid`：WeakMap 按 MapDef 身份缓存，结构相同的临时地图会重烤整张网格（score 0.37，tier 3）。
+
+round 4 的两个被否决方案（均已丢弃、未提交）记录在 `.self-iteration/log.md`：直接 `return false` 会破坏既有零速瞬击测试；在 `stepProjectiles` 立即清理会提前删掉后来可命中的弹丸。最终改为按 dt 消耗寿命。

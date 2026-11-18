@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  ICON_COVERAGE, ICON_KINDS, ICON_OF, isRareDrop, tintOf,
+  ICON_COVERAGE, ICON_KINDS, ICON_OF, drawDropIcon, isRareDrop, tintOf,
 } from '../client/render/dropIcon'
 import { ITEMS } from '../shared/items'
 import { MOBS } from '../shared/mobs'
@@ -104,5 +104,14 @@ describe('isRareDrop', () => {
     const rare = ids.filter(isRareDrop).length
     expect(rare).toBeGreaterThan(0)
     expect(rare / ids.length).toBeLessThan(0.6)
+  })
+})
+
+describe('drawDropIcon 原型链 itemId', () => {
+  it('toString/constructor/__proto__ 不当成形状键，回落到丹丸而不是抛错', () => {
+    const pad: any = new Proxy({}, { get: () => (..._a: any[]) => pad })
+    for (const bad of ['toString', 'constructor', '__proto__'] as unknown as ItemId[]) {
+      expect(() => drawDropIcon(pad, bad, 10, 20)).not.toThrow()
+    }
   })
 })

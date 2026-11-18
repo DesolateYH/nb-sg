@@ -102,4 +102,13 @@ describe('iconRow', () => {
     }])
     expect(iconRow([known, unknown], 1)).toHaveLength(1)
   })
+
+  it('非有限 remain 不产生 NaN ratio —— 收缩条宽度不能是 NaN', () => {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      const row = iconRow([{ id: 'zhongdu', remain: bad, mag: 0, stacks: 1 } as StatusNet])
+      expect(Number.isFinite(row[0].ratio)).toBe(true)
+      expect(row[0].ratio).toBeGreaterThanOrEqual(0)
+      expect(row[0].ratio).toBeLessThanOrEqual(1)
+    }
+  })
 })

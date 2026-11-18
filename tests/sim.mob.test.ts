@@ -340,6 +340,20 @@ describe('stepProjectile 追踪弹道', () => {
     expect(alive).toBe(false)
   })
 
+  it('零速度弹丸按 dt 消耗寿命，到 maxRange 就销毁 —— 不永生但期间仍可被命中', () => {
+    const pr = mkProj({ vx: 0, vy: 0, maxRange: 100 })
+    const x0 = pr.x
+    const steps = Math.ceil(pr.maxRange / SIM_DT) + 10
+    let alive = true
+    for (let i = 0; i < steps && alive; i++) alive = stepProjectile(pr, SIM_DT, MAP, null)
+    expect(alive).toBe(false)
+    expect(pr.x).toBe(x0)
+    // 追踪也救不回速率，但同样按寿命回收，不会变成永生
+    const homing = mkProj({ vx: 0, vy: 0, maxRange: 100 })
+    expect(stepProjectile(homing, SIM_DT, MAP, { x: 2000, y: 2000 })).toBe(true)
+    expect(homing.traveled).toBeCloseTo(SIM_DT, 6)
+  })
+
   it('障碍不拦弹丸 —— 锁定必中，被墙挡下会自相矛盾', () => {
     // 中心村西北那间屋舍（x 1024..1144，y 1030..1104）横切在路上
     const pr = mkProj({ x: 1000, y: 1088, vx: 400, vy: 0, maxRange: 99999 })

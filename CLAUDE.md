@@ -108,3 +108,11 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   `{ fillEllipse: vi.fn() } as any` 即可断言「没调绘制」。
 - **变异验证三板斧**（实现已对、需钉死行为时）：逐个去掉守卫跑单文件，
   每个变异应且只挂掉对应新测试；跑完 `git diff` 确认源文件无残留再 GREEN。
+
+## 2026-11-18 si-d 自我迭代（10 轮，2424 → 2435）
+
+- **评审会话可复用**：嵌套 subagent 受深度上限阻断，改用 `opencode run --session ses-falsify-si-d --model opencode-go/hy4-flash-free --agent general --auto "<prompt>"`，从第二轮起全程复用同一会话，不再每轮冷加载（快很多）。prompt 仍只给 claim + diff + 逐字 RED/GREEN，绝不给推理或 backlog。
+- **Phaser Scene 复用 = 手动清理一切**：`Scene.restart()` 复用同一个实例，SHUTDOWN 时销毁全部 GameObject，但 ScaleManager 监听（游戏级）与按 Scene 存 WeakMap 的对象池不会自动清。GameScene 现在自己记下 5 个 scale 监听逐个 off，并在 SHUTDOWN 调 `disposeFxPool` 清池与 `fx*Live` 计数。新增场景级资源时照此模式挂 SHUTDOWN，否则重进几次就叠加回调 / 借到死对象。
+- **锁定弹的命中目标可直接查表**：`projectileCanHit` 已把锁定弹限制到 `pr.targetId` 那一个怪，而 `room.mobs.get(pr.targetId)` 在子步开头本就取过（追方向用）。命中结算直接用这一个，别再每子步遍历整张怪表。
+- **特效几何的 NaN 守门在纯数据函数里做**：`iconRow` 的 ratio 由 `remain / ICON_FULL_S` 得，非有限 remain 会在 `fillRect` 变成 NaN 宽却静默画坏；在纯函数里先把 remain 夹回 0 再除法，不要指望渲染层报错。
+- **TDD 的红必须针对最终实现**：零速弹丸那条先做了「直接 return false」（全量回归炸到既有瞬击测试），再做「stepProjectiles 立即清理」（评审发现会提前删掉后来可命中的弹丸），最终用「按 dt 消耗 traveled 寿命」才通过。方向改了就要重新回退实现、重新抓 RED，不能沿用旧方案的红。

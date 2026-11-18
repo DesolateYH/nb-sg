@@ -248,6 +248,11 @@ export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
       // 全额累进 acc 会让存活时间短于跳间隔的状态在到期前多跳一次。
       const active = Math.max(0, Math.min(step, inst.remain))
       inst.acc += active
+      // 正常路径下 acc 每轮都会被下面的 while 抽干，恒 < interval。存档 / 快照
+      // 若带进一个异常巨大的 acc，while 会空转出几十万条 tick 并把内存打爆；
+      // 夹到「本次可累积量 + 一个间隔」后，dt 跨多跳的合法行为不变，单轮跳数有界。
+      const accCap = active + def.interval
+      if (inst.acc > accCap) inst.acc = accCap
       while (inst.acc >= def.interval - EPS) {
         inst.acc -= def.interval
         ticks.push({

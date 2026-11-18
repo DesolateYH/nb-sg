@@ -497,6 +497,14 @@ export function stepProjectile(
   }
   dt = sanitizeDt(dt)
   const speed = Math.hypot(pr.vx, pr.vy)
+  if (speed === 0) {
+    // 零速度弹丸位置与 traveled 都不动，既不超程也不触界，会永远留在 projectiles
+    // 里泄漏。让它按 dt 消耗寿命（traveled 当存活时间用），到 maxRange 就销毁；
+    // 期间位置不变，仍能命中后来走进射程的目标，不会提前剥夺命中机会。
+    pr.traveled += dt
+    if (pr.traveled >= pr.maxRange) return false
+    return true
+  }
   if (targetPos && speed > 0) {
     const dx = targetPos.x - pr.x
     const dy = targetPos.y - pr.y

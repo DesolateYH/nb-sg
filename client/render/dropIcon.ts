@@ -364,7 +364,12 @@ export function drawDropIcon(
   g: Phaser.GameObjects.Graphics, itemId: ItemId, x: number, y: number, bob = 0,
 ): void {
   g.clear()
-  const kind = ICON_OF[itemId] ?? 'pill'
+  // ICON_OF 是普通对象：原型链键（toString/constructor/__proto__）读出的是函数，
+  // 真值判断挡不住，传给 DRAW[kind] 就会抛。和 tintOf/isRareDrop 一样查自有属性。
+  const kind = (typeof itemId === 'string'
+    && Object.prototype.hasOwnProperty.call(ICON_OF, itemId)
+    ? ICON_OF[itemId as ItemId]
+    : undefined) ?? 'pill'
   // 阴影钉在地面上，**不跟着 bob 动**。跟着动的话物件读作在平移而不是在浮
   softShadow(g, x + 1, y, 7, 0.3, 3)
   const glow = GLOW[kind]

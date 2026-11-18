@@ -519,3 +519,14 @@ describe('knownStatuses', () => {
     expect(knownStatuses([{ id: 'jiying' } as any])).toHaveLength(1)
   })
 })
+
+describe('tickStatuses 资源上限', () => {
+  it('异常巨大的 acc 不会一跳产出百万条 tick，也不会留下巨大 acc', () => {
+    const list: StatusInstance[] = [
+      { id: 'zhongdu', remain: 5, mag: 3, acc: 1e6, stacks: 1 },
+    ]
+    const ticks = tickStatuses(list, 0)
+    expect(ticks.length).toBeLessThan(10)
+    expect(list[0].acc).toBeLessThan(STATUSES.zhongdu.interval!)
+  })
+})

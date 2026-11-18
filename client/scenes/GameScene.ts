@@ -65,7 +65,7 @@ import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
   playKill, playSlam,
   groundAoeLanding, playHitSpark, playLevelUp, playProjectileBurst, popDamage,
-  drawProjectile, projColor, projGlow, spawnProjectileTrail, type CasterPose,
+  drawProjectile, projColor, projGlow, spawnProjectileTrail, disposeFxPool, type CasterPose,
 } from '../render/Effects'
 import { Hud } from '../ui/Hud'
 import { QuestBar } from '../ui/questBar'
@@ -214,6 +214,8 @@ export class GameScene extends Phaser.Scene {
   private connMask!: ConnMask
   private recon = new Reconciler()
   private interp = new Interpolator<PlayerNet>()
+  /** ScaleManager 是游戏级的，场景自己记下挂过的监听，SHUTDOWN 时逐个摘掉 */
+  private scaleHandlers: Array<[string, () => void]> = []
 
   private acc = 0
   private seq = 0
@@ -416,17 +418,23 @@ export class GameScene extends Phaser.Scene {
       if (this.scale.isFullscreen) this.scale.stopFullscreen()
       else this.scale.startFullscreen()
     })
+    // ScaleManager 是游戏级的，场景重启不会替我们摘监听。每条都记下来，
+    // SHUTDOWN 时逐个 off，否则重进一次就多一份 RESIZE / 全屏回调。
+    const onScale = (ev: string, fn: () => void) => {
+      this.scale.on(ev, fn)
+      this.scaleHandlers.push([ev, fn])
+    }
     for (const ev of [
       Phaser.Scale.Events.ENTER_FULLSCREEN, Phaser.Scale.Events.LEAVE_FULLSCREEN,
     ]) {
-      this.scale.on(ev, () => this.menu.setFullscreen(this.scale.isFullscreen))
+      onScale(ev, () => this.menu.setFullscreen(this.scale.isFullscreen))
     }
     // 有些环境（微信/QQ 的内置浏览器、部分 WebView）声称支持却会拒掉请求。
     // 不接这条的话，玩家点了按钮什么都不发生，还以为是游戏卡了
-    this.scale.on(Phaser.Scale.Events.FULLSCREEN_UNSUPPORTED, () => {
+    onScale(Phaser.Scale.Events.FULLSCREEN_UNSUPPORTED, () => {
       this.notice('这个浏览器不让全屏 —— 控件已按刘海与底部横条避让')
     })
-    this.scale.on(Phaser.Scale.Events.FULLSCREEN_FAILED, () => {
+    onScale(Phaser.Scale.Events.FULLSCREEN_FAILED, () => {
       this.notice('全屏被浏览器拒绝了')
     })
     // 小地图两层都活在**屏幕空间**：scrollFactor 0 才不会跟着摄像机跑掉。
@@ -570,13 +578,16 @@ export class GameScene extends Phaser.Scene {
     // 窗口尺寸变了要重排屏幕空间的 UI。HUD 与技能栏每帧按当前尺寸重画，
     // 只有提示是「加进来时定好位置、之后不动」的，所以单独接一下。
     // 安全区也在这里重读：横竖屏切换、进出全屏都会走到这条
-    this.scale.on(Phaser.Scale.Events.RESIZE, () => {
+    onScale(Phaser.Scale.Events.RESIZE, () => {
       this.refreshInsets()
       this.layoutNotices()
     })
     this.refreshInsets()
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      for (const [ev, fn] of this.scaleHandlers) this.scale.off(ev, fn)
+      this.scaleHandlers = []
+      disposeFxPool(this)
       this.keys.detach()
       this.mouse.detach(this)
       this.touch.detach(this)

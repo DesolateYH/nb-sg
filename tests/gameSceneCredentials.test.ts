@@ -56,7 +56,7 @@ function sceneForJoin(): GameScene {
   Object.assign(scene, {
     cameras: { main: { setBounds() {} } },
     add: { graphics: () => drawable, text: () => drawable, rectangle: () => drawable },
-    scale: { on() {} },
+    scale: { on() {}, off() {} },
     events: { once() {} },
     bakeStatic() {},
     refreshInsets() {},

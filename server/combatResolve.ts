@@ -651,9 +651,11 @@ export function stepFields(room: Room): void {
     let best = Infinity
     for (const m of room.mobs.values()) {
       if (m.dead) continue
+      // 先按圆形范围剔除，再给真正够得着的候选算距离：
+      // 远处几十只怪每 tick 都开方是纯浪费，选中谁的结果完全不变
+      if (!circlesOverlap(f.x, f.y, f.radius, m.x, m.y, MOB_R)) continue
       const d = Math.hypot(m.x - f.x, m.y - f.y)
       if (d >= best) continue
-      if (!circlesOverlap(f.x, f.y, f.radius, m.x, m.y, MOB_R)) continue
       best = d
       target = m
     }
@@ -720,7 +722,12 @@ export function stepProjectiles(room: Room): void {
         alive = false
         break
       }
-      for (const m of room.mobs.values()) {
+      // 锁定弹只可能命中出膛时那一个怪，而它上面已经用 get 取到了：
+      // 直接查这一个，不必每子步把整张怪表过一遍（40 怪 × 3 子步 × 每 tick）。
+      const candidates: Iterable<MobState> = pr.targetId
+        ? (t && !t.dead ? [t] : [])
+        : room.mobs.values()
+      for (const m of candidates) {
         if (m.dead) continue
         if (!projectileCanHit(pr, m.id)) continue
         if (!circlesOverlap(pr.x, pr.y, pr.radius, m.x, m.y, MOB_R)) continue
