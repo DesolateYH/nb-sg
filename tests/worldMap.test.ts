@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   legendItems, mapMarks, spotCircle, toMap, visitedCount, worldMapLayout,
-  NODE_COLOR, NPC_COLOR, bandMarks, markerLegend, worldStatusLine,
+  NODE_COLOR, NPC_COLOR, bandHint, bandMarks, markerLegend, worldStatusLine,
 } from '../client/ui/worldMap'
 import { ringAt } from '../shared/map'
 import { dayPhase, dayTimeOf } from '../client/render/sky'
@@ -350,6 +350,20 @@ describe('worldStatusLine', () => {
     const line = worldStatusLine(NaN, 'creek')
     expect(line.length).toBeGreaterThan(0)
     expect(line).not.toMatch(/NaN|undefined/)
+  })
+})
+
+describe('bandHint', () => {
+  it('四带各说清产什么、出什么怪 —— 从数据表现算，不另抄一份', () => {
+    expect(bandHint('bamboo')).toBe('竹笋 · 竹叶青')
+    expect(bandHint('creek')).toBe('芦根 · 小猕猴')
+    expect(bandHint('ruins')).toBe('残玉 · 红貂')
+    // 乱石岗的常驻怪是小红猪；守关精英红貂另算，不拿它当这一带的普通怪
+    expect(bandHint('scree')).toBe('赤铁矿 · 小红猪')
+  })
+
+  it('带标里带着这句提示，图上一处就能读出这带的产出与威胁', () => {
+    for (const m of bandMarks()) expect(m.hint).toBe(bandHint(m.band))
   })
 })
 

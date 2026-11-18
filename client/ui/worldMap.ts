@@ -2,13 +2,13 @@ import {
   CENTER_X, CENTER_Y, MAP_H, MAP_W, RING_INNER, RING_MID, RING_OUTER,
 } from '../../shared/constants'
 import { GATHER_NODES } from '../../shared/gather'
-import { MOB_SPAWNS } from '../../shared/mobs'
+import { MOBS, MOB_SPAWNS } from '../../shared/mobs'
 import { NPCS } from '../../shared/npc'
 import { WAYSTATIONS, type WaystationId } from '../../shared/waystation'
 import { ITEMS } from '../../shared/items'
 import type { ItemId } from '../../shared/types'
 import type { TargetSpot } from '../../shared/domain/targetSpots'
-import { ringRadiusAt, type Terrain } from '../../shared/map'
+import { ringAt, ringRadiusAt, type Terrain } from '../../shared/map'
 import { weatherAt, weatherName } from '../../shared/weather'
 import { dayPhase, dayTimeOf } from '../render/sky'
 import { zoneTitle } from './zoneBanner'
@@ -267,6 +267,22 @@ export interface BandMark {
   y: number
   band: Terrain
   label: string
+  /** 这一带产什么材料、出什么普通怪，挂在带名下面那一行 */
+  hint: string
+}
+
+/**
+ * 一带一句「产什么 · 出什么怪」，从数据表现算。
+ *
+ * 采集点坐标和刷怪点坐标都已按 ringAt 分好带，名字从 ITEMS / MOBS 取 ——
+ * 不另抄一份文案，免得改了物品名或怪名之后图上还说着旧名字。守关精英不算
+ * 常驻怪：它在四带都有，拿它当「这一带的怪」会把四条提示写成同一句。
+ */
+export function bandHint(terrain: Terrain): string {
+  const item = GATHER_NODES.find((n) => ringAt(n.x, n.y) === terrain)?.item
+  const mob = MOB_SPAWNS.find((s) => ringAt(s.x, s.y) === terrain && !s.elite)?.type
+  if (!item || !mob) return ''
+  return `${ITEMS[item].name} · ${MOBS[mob].name}`
 }
 
 /**
@@ -294,6 +310,7 @@ export function bandMarks(): BandMark[] {
       y: Math.round(CENTER_Y + Math.sin(d.angle) * r),
       band: d.band,
       label: d.label,
+      hint: bandHint(d.band),
     }
   })
 }

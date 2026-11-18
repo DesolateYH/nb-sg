@@ -234,6 +234,13 @@ export class WorldMapView {
         .setColor('#c9b78f')
         .setPosition(p.x, p.y)
         .setVisible(true)
+      // 带名底下挂一行「产什么 · 出什么怪」。颜色压一档，读起来是注解不是目标
+      const h = this.next()
+      h.setText(b.hint)
+        .setColor('#9a937f')
+        .setFontSize(10)
+        .setPosition(p.x, p.y + 15)
+        .setVisible(b.hint.length > 0)
     }
   }
 
