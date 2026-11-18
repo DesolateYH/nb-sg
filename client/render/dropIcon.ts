@@ -1,4 +1,5 @@
 import type Phaser from 'phaser'
+import { isCrafted } from '../../shared/craft'
 import { ITEMS } from '../../shared/items'
 import type { ItemId } from '../../shared/types'
 import { litColor, mix, shade } from './light'
@@ -129,6 +130,9 @@ const GLOW: Partial<Record<IconKind, number>> = {
   // 而装备的形（刀 / 甲 / 玉）本来就和别的物件截然不同，不靠光也认得出；
   // 六本秘籍是同一个卷轴形，只能靠光和色号分。
 }
+
+/** 打造装备的底衬光：比秘籍那档更暖更亮，只给精英掉的那一档三件 */
+const RARE_GLOW = 0xffb347
 
 const GOLD = 0xd8b24a
 const JADE = 0x7fc8a0
@@ -367,7 +371,7 @@ export function drawDropIcon(
   const kind = ICON_OF[itemId] ?? 'pill'
   // 阴影钉在地面上，**不跟着 bob 动**。跟着动的话物件读作在平移而不是在浮
   softShadow(g, x + 1, y, 7, 0.3, 3)
-  const glow = GLOW[kind]
+  const glow = lootTier(itemId) === 'rare' ? RARE_GLOW : GLOW[kind]
   if (glow !== undefined) {
     // 底衬光：三层由外到内。用光而不是描边——六件叠在一起时描边会变成一堆彩框
     for (let i = 3; i >= 1; i--) {
@@ -378,11 +382,24 @@ export function drawDropIcon(
   DRAW[kind](g, x, y - bob, tintOf(itemId, DEFAULT_TINT[kind]))
 }
 
+/**
+ * 掉落物的三档视觉分级。原来只有「发光 / 不发光」两档，而发光名额被秘籍
+ * 占满，于是**精英才掉、货郎不卖**的打造装备落到一个普通材料一模一样的档
+ * ——全表最稀有的一件掉在地上毫无动静。现在给它单独一档暖光，
+ * 秘籍 / 回城符仍是次一档，其余照旧不发光（「过半发光等于都不发光」不变）。
+ */
+export type LootTier = 'common' | 'notable' | 'rare'
+
+export function lootTier(itemId: ItemId): LootTier {
+  if (typeof itemId !== 'string'
+    || !Object.prototype.hasOwnProperty.call(ICON_OF, itemId)) return 'common'
+  if (isCrafted(itemId)) return 'rare'
+  return GLOW[ICON_OF[itemId] ?? 'pill'] !== undefined ? 'notable' : 'common'
+}
+
 /** 这件东西该不该发光。给 GameScene 决定要不要另外加一层脉动用 */
 export function isRareDrop(itemId: ItemId): boolean {
-  if (typeof itemId !== 'string'
-    || !Object.prototype.hasOwnProperty.call(ICON_OF, itemId)) return false
-  return GLOW[ICON_OF[itemId] ?? 'pill'] !== undefined
+  return lootTier(itemId) !== 'common'
 }
 
 /** ICON_OF 必须覆盖 ITEMS 的每一项，运行时兜底靠上面的 ?? 'pill' */
