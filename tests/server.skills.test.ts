@@ -707,6 +707,25 @@ describe('ally_heal（己方单体瞬回）', () => {
     expect(b.hp).toBe(10)
   })
 
+  it('场外的治疗者不能越过切磋给正在切磋的队友回血', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    const c = newPlayer('c', '丙', 'haojie', room.map)
+    a.hp = a.maxHp
+    b.hp = 10
+    c.hp = 20
+    b.x = a.x + 60
+    b.y = a.y
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    room.addPlayer(c, ctx('c'))
+    handleDuelRequest(room, 'b', 'c')
+    handleDuelAccept(room, 'c')
+    applyAllyHeal(room, a, { kind: 'ally_heal', range: 208, heal: 31 })
+    expect(b.hp).toBe(10)
+  })
+
   it('不超过上限，并发一条 heal 事件', () => {
     const room = new Room()
     const a = newPlayer('a', '甲', 'xianshushi', room.map)

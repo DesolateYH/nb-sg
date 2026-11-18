@@ -568,11 +568,12 @@ export function placeTrapField(
 export function applyAllyHeal(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_heal' }>,
 ): void {
-  // 切磋对手是敌人不是己方：按血量挑人时不能把残血对手选进来
-  // （applyDispel / applyAllyArea 早就有同一条判据）。旧的「最近恒是自己」
-  // 碰巧挡住了它，换成最残血之后必须显式排除。
-  const foeId = duelFoe(room, p)?.id
-  const cands = [...room.players.values()].filter((o) => o.id !== foeId)
+  // 治疗遵守切磋隔离：场外第三人不能隔着场次给正在切磋的队友回血，
+  // 切磋中的人只能治自己（对手是敌人，更不能被按血量挑进来）。
+  const casterDuel = room.duelOf(p.id)
+  const cands = [...room.players.values()].filter((o) => (
+    casterDuel ? o.id === p.id : !room.duelOf(o.id)
+  ))
   const targetId = pickHealTarget(cands, p.x, p.y, spec.range)
   if (!targetId) return
   const target = room.players.get(targetId)
