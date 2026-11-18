@@ -26,6 +26,7 @@ import type { Keys } from '../input/Keys'
 import { describeSpec, nextUnlockOf } from './skillInfo'
 import { inventorySummary } from './bagInfo'
 import { menuBadges, type MenuBadges } from './menuBadges'
+import { craftSummary } from './craftInfo'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -508,7 +509,12 @@ export class Menu {
    * 只写一句「材料不够」的话玩家得自己去背包一样一样数。
    */
   private renderCraft(v: MenuView): string {
+    // 三个方子逐条读太慢，先把「现在到底能不能造」压成一行
+    const sum = craftSummary(v.inventory, v.wuzhu, v.level, v.nearSmith)
     const head = `<h3>打造</h3>`
+      + `<p class="sub">共 ${sum.total} 个方子：可造 ${sum.craftable}`
+      + ` · 等级未到 ${sum.levelLocked} · 缺料 ${sum.shortMaterials}`
+      + ` · 缺钱 ${sum.shortMoney}</p>`
     const have = (id: string): number => v.inventory
       .filter((s) => s.itemId === id)
       .reduce((n, s) => n + s.count, 0)
