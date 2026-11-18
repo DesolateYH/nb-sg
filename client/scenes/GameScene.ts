@@ -71,6 +71,7 @@ import { Hud } from '../ui/Hud'
 import { QuestBar } from '../ui/questBar'
 import { Guide, bagPageOpen } from '../ui/guide'
 import { trackOf } from '../ui/targetSpots'
+import { worldStatusLine } from '../ui/worldMap'
 import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { TouchControls } from '../render/touchControls'
@@ -1341,6 +1342,9 @@ export class GameScene extends Phaser.Scene {
       selfX: this.recon.local.x,
       selfY: this.recon.local.y,
       bounty: this.lastSelf?.bounty ?? null,
+      status: worldStatusLine(
+        this.lastTick, ringAt(this.recon.local.x, this.recon.local.y),
+      ),
     })
 
     if (this.lastSelf) {

@@ -51,12 +51,16 @@ export interface WorldMapUpdate {
    * 所以在 update 的提前返回之后才现算。
    */
   bounty: BountyState | null
+  /** 标题上的「此刻 …」一行，由 GameScene 从 tick + 坐标现算 */
+  status: string
 }
 
 
 /** 全屏世界地图标题。尺寸取自地图常量，避免放大地图后标题还停在旧尺寸。 */
-export function worldMapTitle(got: number, all: number): string {
-  return `巴郡东郊　${MAP_W} × ${MAP_H}　驿站 ${got} / ${all}`
+export function worldMapTitle(got: number, all: number, status?: string): string {
+  const base = `巴郡东郊　${MAP_W} × ${MAP_H}　驿站 ${got} / ${all}`
+  // 没传 status 时逐字等于旧标题 —— 没打开地图的会话与旧调用一字不变
+  return status ? `${base}　·　${status}` : base
 }
 
 export class WorldMapView {
@@ -146,7 +150,7 @@ export class WorldMapView {
   /** 每帧一次。关着的时候立刻返回，一条指令都不发 */
   update(v: WorldMapUpdate): void {
     if (!this.shown) return
-    const { viewW: vw, viewH: vh, visited, selfX: sx, selfY: sy } = v
+    const { viewW: vw, viewH: vh, visited, selfX: sx, selfY: sy, status } = v
     const l = worldMapLayout(vw, vh)
     this.dim.setSize(vw, vh).setVisible(true)
 
@@ -162,7 +166,7 @@ export class WorldMapView {
 
     const c = visitedCount(visited)
     this.title
-      .setText(worldMapTitle(c.got, c.all))
+      .setText(worldMapTitle(c.got, c.all, status))
       .setPosition(l.x + l.size / 2, l.titleY + 16)
       .setVisible(true)
 

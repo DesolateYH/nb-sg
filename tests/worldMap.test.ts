@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   legendItems, mapMarks, spotCircle, toMap, visitedCount, worldMapLayout,
-  NODE_COLOR, NPC_COLOR,
+  NODE_COLOR, NPC_COLOR, worldStatusLine,
 } from '../client/ui/worldMap'
+import { dayPhase, dayTimeOf } from '../client/render/sky'
+import { weatherAt, weatherName } from '../shared/weather'
 import { GATHER_NODES } from '../shared/gather'
 import { BOARD, MERCHANT, NPCS, SMITH } from '../shared/npc'
 import { WAYSTATIONS } from '../shared/waystation'
@@ -303,6 +305,28 @@ describe('图例', () => {
     const kinds = new Set(GATHER_NODES.map((n) => n.item))
     for (const k of kinds) expect(NODE_COLOR[k], k).toBeDefined()
     expect(Object.keys(NODE_COLOR).length).toBe(kinds.size)
+  })
+})
+
+describe('worldStatusLine', () => {
+  it('从同一个 tick 算出时刻、天气与地带 —— 和天色一样不进协议', () => {
+    const line = worldStatusLine(12345, 'creek')
+    expect(line).toBe(worldStatusLine(12345, 'creek'))
+    expect(line).toContain(dayPhase(dayTimeOf(12345)))
+    expect(line).toContain(weatherName(weatherAt(12345).id))
+    expect(line).toContain('溪谷')
+  })
+
+  it('换地带读出不同的带名', () => {
+    expect(worldStatusLine(0, 'bamboo')).toContain('竹林')
+    expect(worldStatusLine(0, 'ruins')).toContain('古迹')
+    expect(worldStatusLine(0, 'scree')).toContain('乱石岗')
+  })
+
+  it('非有限 tick 也给出完整的行，不漏 NaN / undefined 给渲染层', () => {
+    const line = worldStatusLine(NaN, 'creek')
+    expect(line.length).toBeGreaterThan(0)
+    expect(line).not.toMatch(/NaN|undefined/)
   })
 })
 

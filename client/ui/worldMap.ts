@@ -6,6 +6,10 @@ import { WAYSTATIONS, type WaystationId } from '../../shared/waystation'
 import { ITEMS } from '../../shared/items'
 import type { ItemId } from '../../shared/types'
 import type { TargetSpot } from '../../shared/domain/targetSpots'
+import type { Terrain } from '../../shared/map'
+import { weatherAt, weatherName } from '../../shared/weather'
+import { dayPhase, dayTimeOf } from '../render/sky'
+import { zoneTitle } from './zoneBanner'
 
 /**
  * 全屏世界地图的**排版**。和 hudLayout.ts 同一条规矩：纯数据，不碰 Phaser，
@@ -216,4 +220,18 @@ export function visitedCount(visited: readonly string[]): { got: number; all: nu
     got: WAYSTATIONS.filter((w) => visited.includes(w.id)).length,
     all: WAYSTATIONS.length,
   }
+}
+
+/**
+ * 打开地图时读到的「此刻外面是什么天」。
+ *
+ * 昼夜、天气、地带都是纯函数从 tick / 坐标现算的，从前只在跨带或换天那一刻
+ * 闪一条 notice；可地图是**决定下一步去哪**的那一屏，那时候正好需要知道
+ * 现在什么时辰、什么天、脚下哪一带。把三者拼成一行搭在标题上，不进协议
+ * ——快照里本来就有 tick，两端从同一个 tick 算出同一句话。
+ */
+export function worldStatusLine(tick: number, terrain: Terrain): string {
+  const phase = dayPhase(dayTimeOf(tick))
+  const weather = weatherName(weatherAt(tick).id)
+  return `此刻 ${phase} · ${weather} · ${zoneTitle(terrain).name}`
 }

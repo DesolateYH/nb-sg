@@ -7,4 +7,10 @@ describe('worldMapTitle', () => {
     expect(t).toContain('9600 × 9600')
     expect(t).not.toContain('4800')
   })
+
+  it('不传此刻那一行时标题逐字不变，传了就接在后面', () => {
+    expect(worldMapTitle(2, 9)).toBe('巴郡东郊　9600 × 9600　驿站 2 / 9')
+    expect(worldMapTitle(2, 9, '此刻 夜 · 细雨 · 二带 · 溪谷'))
+      .toBe('巴郡东郊　9600 × 9600　驿站 2 / 9　·　此刻 夜 · 细雨 · 二带 · 溪谷')
+  })
 })
