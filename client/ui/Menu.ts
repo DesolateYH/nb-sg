@@ -23,7 +23,7 @@ import { STATUSES } from '../../shared/status'
 import { sfx } from '../audio/sfx'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
-import { describeSpec } from './skillInfo'
+import { describeSpec, nextUnlockOf } from './skillInfo'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -819,9 +819,14 @@ export class Menu {
       if (m.level <= v.level) learned.push(html)
       else locked.push(html)
     })
+    // 下一招直接写在开头：玩家最想知道的是「还要练几级」，而不是翻到未解锁区数
+    const next = nextUnlockOf(v.cls, v.level)
+    const nextText = next === null
+      ? '全部招式已解锁'
+      : `下一招 Lv.${next.level}《${esc(next.name)}》（第 ${next.slot} 格）`
     return `<h3>${esc(c.name)} 的招式</h3>`
       + `<p class="sub">共 ${c.moves.length} 招，已学 ${learned.length} 招。`
-      + `招式按等级解锁，级别照官方资料站</p>`
+      + `${nextText}。招式按等级解锁，级别照官方资料站</p>`
       + this.card(c.attack, '右键', v.level)
       + learned.join('')
       + (locked.length > 0

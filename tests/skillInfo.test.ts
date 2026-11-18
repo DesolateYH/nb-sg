@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { describeSpec } from '../client/ui/skillInfo'
+import { describeSpec, nextUnlockOf } from '../client/ui/skillInfo'
 import { CLASSES, CLASS_IDS } from '../shared/classes'
+import type { ClassId } from '../shared/types'
 
 /**
  * `OFFICIAL_MOVE` 第 2 轮删掉了 —— 官方级别与距离并进了 `MoveDef.official`，
@@ -80,5 +81,26 @@ describe('招式说明', () => {
     // 蓄气是招式的性质不是判定形状的性质，所以菜单那边单独列一行
     expect(describeSpec(CLASSES.yinyangshi.moves[1].spec).extra.join()).not.toContain('蓄气')
     expect(CLASSES.yinyangshi.moves[1].castTime).toBeGreaterThan(0)
+  })
+})
+
+describe('nextUnlockOf', () => {
+  it('下一招取自职业表按等级升序的槽位 —— 剑侍 1 级之后是第 3 格 5 级招', () => {
+    const n = nextUnlockOf('jianshi', 1)
+    expect(n).not.toBeNull()
+    expect(n!.slot).toBe(3)
+    expect(n!.level).toBe(5)
+    expect(n!.name).toBe(CLASSES.jianshi.moves[2].name)
+  })
+
+  it('满级与坏等级返回 null，不报一个不存在的下一招', () => {
+    expect(nextUnlockOf('jianshi', 25)).toBeNull()
+    expect(nextUnlockOf('jianshi', NaN)).toBeNull()
+    expect(nextUnlockOf('jianshi', -3)).toBeNull()
+  })
+
+  it('未知职业返回 null —— 快照职业比本地表新时不能让技能页抛错', () => {
+    expect(nextUnlockOf('nope' as unknown as ClassId, 1)).toBeNull()
+    expect(nextUnlockOf('toString' as unknown as ClassId, 1)).toBeNull()
   })
 })

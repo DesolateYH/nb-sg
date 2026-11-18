@@ -1,5 +1,6 @@
-import type { AttackSpec } from '../../shared/classes'
+import { CLASSES, type AttackSpec } from '../../shared/classes'
 import { STATUSES, type StatusApply } from '../../shared/status'
+import type { ClassId } from '../../shared/types'
 
 /**
  * 把 applies 翻成人话。名字、跳间隔、效果类别一律取自状态目录
@@ -25,6 +26,32 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
         return `${def.name} ${a.duration} 秒`
     }
   })
+}
+
+/**
+ * 下一招要几级解锁、叫什么、在第几格。技能页开头那句摘要用它，
+ * 免得玩家翻到「未解锁」那一区自己一格格数。
+ *
+ * 槽位取自 `CLASSES[cls].moves` 的顺序（按等级升序），几何与级别
+ * 一律现算，不在这儿写第二份表。未知职业 / 坏等级返回 null，
+ * 和 skillBarSlots 同一套防御：快照职业比本地表新时技能页不该抛错。
+ */
+export interface NextUnlock {
+  name: string
+  level: number
+  /** 数字键槽位，1 起 */
+  slot: number
+}
+
+export function nextUnlockOf(cls: ClassId, level: number): NextUnlock | null {
+  if (!Number.isFinite(level) || level < 1) return null
+  if (typeof cls !== 'string' || !Object.prototype.hasOwnProperty.call(CLASSES, cls)) return null
+  const def = CLASSES[cls]
+  if (!def || !Array.isArray(def.moves)) return null
+  const idx = def.moves.findIndex((m) => m.level > level)
+  if (idx < 0) return null
+  const m = def.moves[idx]!
+  return { name: m.name, level: m.level, slot: idx + 1 }
 }
 
 /**
