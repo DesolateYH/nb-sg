@@ -243,7 +243,7 @@ function scatterAround(
   })
 }
 
-function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
+export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
   if (p.dead) return
   p.combat = OUT_OF_COMBAT_S
   p.hp = Math.max(0, p.hp - amount)
@@ -258,6 +258,9 @@ function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
     p.stats.deaths += 1
     room.markDirty(p.id)
     room.events.push({ type: 'death', kind: 'player', id: p.id })
+    // 旁观者从 death 事件里只读到一个 id，不知道是谁倒下了。播报带昵称，
+    // 于是多窗口联机时另一扇窗也能看出「甲 被怪打死了」
+    room.noticeAll(`${p.nickname} 倒下了`)
   }
 }
 
