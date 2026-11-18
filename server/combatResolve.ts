@@ -191,8 +191,13 @@ export function killMob(
 
   // 精英的经验也吃乘数。取整：经验是整数，浮点会让升级门槛差一点点
   if (killerId) {
-    const exp = MOBS[m.type].exp * (m.elite ? ELITE.exp : 1)
-    grantKillExp(room, killerId, Math.round(exp), m.x, m.y)
+    // 坏存档/脏数据的怪可能没有配置；裸读 .exp 会抛错并中断整 tick（掉线全员）。
+    // 原型键（toString 等）同样不算配置 —— 自建属性检查，与 eliteAtkOf 同式。
+    const cfg = Object.prototype.hasOwnProperty.call(MOBS, m.type) ? MOBS[m.type] : null
+    if (cfg) {
+      const exp = cfg.exp * (m.elite ? ELITE.exp : 1)
+      grantKillExp(room, killerId, Math.round(exp), m.x, m.y)
+    }
     // 悬赏进度与战绩**只记击杀者**。分经验和记账是两件事：
     // 前者是「一起打的都有份」，后者是「这一只算谁头上」
     countBounty(room, killerId, m.type)
