@@ -943,6 +943,26 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
+   * HUD 面板右下角那行的目标名。和 targetPos 同一处判据（锁的是活怪或切磋对手），
+   * 但只读名字不读坐标 —— 名字来自怪物表/昵称，不必进协议。
+   */
+  private hudTargetName(): string | null {
+    const id = this.recon.local.targetId
+    if (!id) return null
+    const mob = this.latestMobs.find((e) => e.id === id && !e.dead)
+    if (mob) {
+      const cfg = Object.prototype.hasOwnProperty.call(MOBS, mob.type) ? MOBS[mob.type] : null
+      if (!cfg) return null
+      return `${mob.elite ? '精英 ' : ''}${cfg.name}`
+    }
+    if (id === this.lastSelf?.duelFoe) {
+      const foe = this.latestRemotes.find((e) => e.id === id && !e.dead)
+      return foe ? foe.nickname : null
+    }
+    return null
+  }
+
+  /**
    * 世界坐标下离点击最近的可打目标。半径给 10px 余量，不然小怪很难点中。
    *
    * 切磋中时**对手也算**，而且**只有对手算**——点别的玩家什么都不该发生，
@@ -1370,6 +1390,7 @@ export class GameScene extends Phaser.Scene {
         wuzhu: this.lastSelf.wuzhu,
         attackCd: p.attackCd, skillCds: p.skillCds,
         castRemain: p.castRemain, castSlot: p.castSlot,
+        targetName: this.hudTargetName(),
       })
       // 菜单降到 MENU_HZ。它每次 update 都要整块 innerHTML 重排，而
       // hp / exp / attackCd 每帧都在动，所以浅比较救不了「角色页开着」。

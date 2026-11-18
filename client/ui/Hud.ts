@@ -9,7 +9,7 @@ import {
 import type { ClassId } from '../../shared/types'
 import {
   ATTACK, CAST, DEPTH_UI, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
-  SKILL_BAR_BOTTOM, TITLE, WUZHU,
+  SKILL_BAR_BOTTOM, TITLE, WUZHU, targetLabel,
 } from './hudLayout'
 import { NO_INSETS, type Insets } from './safeArea'
 
@@ -26,6 +26,8 @@ export interface HudView {
   castRemain: number
   /** 正在蓄气的槽位，没在蓄气是 -1。蓄气条要按那一招的 castTime 归一化 */
   castSlot: number
+  /** 当前锁定的目标名，没锁是 null。面板右下角那行「→ 目标」用它 */
+  targetName: string | null
 }
 
 /**
@@ -73,6 +75,8 @@ export class Hud {
   private expText: Phaser.GameObjects.Text
   private wuzhuText: Phaser.GameObjects.Text
   private attackKey: Phaser.GameObjects.Text
+  /** 当前锁定目标。和等级同一列右对齐，占位固定，名字变了 panel 不跳 */
+  private targetKey: Phaser.GameObjects.Text
   private skillBar: SkillBarGfx
 
   constructor(scene: Phaser.Scene, cls: ClassId, nickname: string) {
@@ -105,6 +109,9 @@ export class Hud {
     this.expText = text(EXP_TEXT.x, EXP_TEXT.y, '11px', '#9fc4ff')
     this.wuzhuText = text(WUZHU.x, WUZHU.y, '12px', '#e8c86a')
     this.attackKey = text(ATTACK.x, ATTACK.y, '12px', '#cfd4e0')
+    // 目标名和等级同一列右对齐，空串时是看不见的空 Text，不占视觉位置
+    this.targetKey = text(LEVEL_RIGHT, PANEL.y + PANEL.h - 12, '10px', '#ff9f8a')
+    this.targetKey.setOrigin(1, 0)
     // 技能栏的格子数由职业决定，一次建好；唤灵只有 3 格
     this.skillBar = makeSkillBar(scene, CLASSES[cls].moves.length)
 
@@ -136,6 +143,7 @@ export class Hud {
       [this.title, TITLE], [this.level, { x: LEVEL_RIGHT, y: TITLE.y }],
       [this.hpText, HP_TEXT], [this.expText, EXP_TEXT],
       [this.wuzhuText, WUZHU], [this.attackKey, ATTACK],
+      [this.targetKey, { x: LEVEL_RIGHT, y: PANEL.y + PANEL.h - 12 }],
     ] as const) {
       t.setPosition(base.x + this.off.x, base.y + this.off.y)
     }
@@ -206,6 +214,11 @@ export class Hud {
         : `[右键] ${c.attack.name}`,
     )
     this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#cfd4e0')
+
+    // 锁定目标名。混战时不用抬头看世界里的血条也能知道在打谁
+    const target = targetLabel(v.targetName)
+    this.targetKey.setText(target)
+    this.targetKey.setVisible(target !== '')
 
     // 技能栏是**按传进去的宽度居中**的。要让它在安全区里居中，喂一个
     // 「等效宽度」`2×left + safeW`：(等效宽度 − 总宽)/2 正好等于

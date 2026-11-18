@@ -7,7 +7,7 @@ import type { BountyState } from '../../shared/bounty'
 import { bountySpots } from '../../shared/domain/targetSpots'
 import {
   NODE_COLOR, NPC_COLOR, bandMarks, legendItems, mapMarks, markerLegend, spotCircle, toMap, visitedCount,
-  worldMapLayout, type MapLayout, type NpcMarkKind,
+  worldMapLayout, zoneLegendItems, type MapLayout, type NpcMarkKind,
 } from '../ui/worldMap'
 import { nextWaystationFoot, spotsFoot, villageFoot } from '../ui/targetSpots'
 import { DEPTH_UI } from '../ui/hudLayout'
@@ -323,8 +323,8 @@ export class WorldMapView {
   }
 
   private drawLegend(l: MapLayout): void {
-    // 材料四色 + 标记四色共一排，标签都压在三个字以内，562 的图上每格 62 px 放得下
-    const items = [...legendItems(), ...markerLegend()]
+    // 材料一色 + 标记四色 + 四带底色共一排，标签都压在三个字以内
+    const items = [...legendItems(), ...markerLegend(), ...zoneLegendItems()]
     // 图例横着排开，整行在地图宽度里居中
     const step = l.size / (items.length + 1)
     items.forEach((it, i) => {

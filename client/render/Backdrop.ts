@@ -1,7 +1,8 @@
 import Phaser from 'phaser'
 import { CENTER_X, CENTER_Y, RING_INNER, RING_MID, RING_OUTER } from '../../shared/constants'
-import { ringBoundary, type MapDef, type Terrain } from '../../shared/map'
+import { ringBoundary, type MapDef } from '../../shared/map'
 import { screenY, Y_SCALE } from './project'
+import { ZONE_FILL as RING_FILL } from './zoneColors'
 
 /** 与 Sprites.ts 同一套确定式伪随机 */
 function makeRng(seed: number): () => number {
@@ -10,23 +11,6 @@ function makeRng(seed: number): () => number {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0
     return s / 4294967296
   }
-}
-
-const GRASS = 0x466b34
-const SAND = 0x8a7a55
-const RUIN_FLOOR = 0x6e6a5f
-/**
- * 乱石岗。**比古迹带更冷更暗**：它压在谷壁脚下，那儿是背光的碎石堆。
- * 古迹带是偏暖的灰（人住过的地方），这一带要偏青灰（没人管的地方）。
- * 两带挨着，色相不分开的话读作同一片地。
- */
-const SCREE_FLOOR = 0x565b5c
-
-const RING_FILL: Record<Terrain, number> = {
-  bamboo: GRASS,
-  creek: SAND,
-  ruins: RUIN_FLOOR,
-  scree: SCREE_FLOOR,
 }
 
 /**

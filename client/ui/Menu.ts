@@ -23,7 +23,10 @@ import { STATUSES } from '../../shared/status'
 import { sfx } from '../audio/sfx'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
-import { castHint, describeSpec } from './skillInfo'
+import { castHint, describeSpec, nextUnlockOf } from './skillInfo'
+import { inventorySummary } from './bagInfo'
+import { menuBadges, type MenuBadges } from './menuBadges'
+import { craftSummary } from './craftInfo'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -398,7 +401,24 @@ export class Menu {
 
   update(v: MenuView): void {
     this.last = v
+    this.markBadges(menuBadges(v))
     if (this.isOpen) this.render()
+  }
+
+  /** 有可交差的悬赏 / 待回应的邀请时，在对应页签与任务栏按钮上点一颗红点 */
+  private markBadges(b: MenuBadges): void {
+    const put = (sel: string, on: boolean): void => {
+      const nodes = [
+        ...this.root.querySelectorAll<HTMLElement>(`[data-tab="${sel}"]`),
+        ...this.bar.querySelectorAll<HTMLElement>(`[data-open="${sel}"]`),
+      ]
+      for (const el of nodes) {
+        if (on) el.setAttribute('data-badge', '1')
+        else el.removeAttribute('data-badge')
+      }
+    }
+    put('bounty', b.bounty)
+    put('party', b.party)
   }
 
   private render(): void {
@@ -507,7 +527,12 @@ export class Menu {
    * 只写一句「材料不够」的话玩家得自己去背包一样一样数。
    */
   private renderCraft(v: MenuView): string {
+    // 三个方子逐条读太慢，先把「现在到底能不能造」压成一行
+    const sum = craftSummary(v.inventory, v.wuzhu, v.level, v.nearSmith)
     const head = `<h3>打造</h3>`
+      + `<p class="sub">共 ${sum.total} 个方子：可造 ${sum.craftable}`
+      + ` · 等级未到 ${sum.levelLocked} · 缺料 ${sum.shortMaterials}`
+      + ` · 缺钱 ${sum.shortMoney}</p>`
     const have = (id: string): number => v.inventory
       .filter((s) => s.itemId === id)
       .reduce((n, s) => n + s.count, 0)
@@ -831,7 +856,12 @@ export class Menu {
         + `${i + 1}. ${esc(itemName(s.itemId))} ×${s.count}</button>`,
       )
     }
-    return `<h3>背包</h3><p class="sub">五铢 ${v.wuzhu}（货币不占格子）</p>`
+    // 占用与分类一眼可见：满包之前该知道，而不是等东西掉在地上收不进来
+    const sum = inventorySummary(v.inventory, v.level)
+    return `<h3>背包</h3><p class="sub">五铢 ${v.wuzhu}（货币不占格子）　`
+      + `占用 ${sum.used}/${sum.total}：消耗品 ${sum.consumables} · 装备 ${sum.equips}`
+      + ` · 材料 ${sum.materials}`
+      + `${sum.locked > 0 ? ` · 等级不足 ${sum.locked}` : ''}</p>`
       + `<div class="slots">${cells.join('')}</div>`
       + `<div class="note">点消耗品即使用（也可以按 D 直接喝金创药），点装备即穿上。`
       + `材料与秘籍只能放着或卖给货郎。</div>`
@@ -846,9 +876,14 @@ export class Menu {
       if (m.level <= v.level) learned.push(html)
       else locked.push(html)
     })
+    // 下一招直接写在开头：玩家最想知道的是「还要练几级」，而不是翻到未解锁区数
+    const next = nextUnlockOf(v.cls, v.level)
+    const nextText = next === null
+      ? '全部招式已解锁'
+      : `下一招 Lv.${next.level}《${esc(next.name)}》（第 ${next.slot} 格）`
     return `<h3>${esc(c.name)} 的招式</h3>`
       + `<p class="sub">共 ${c.moves.length} 招，已学 ${learned.length} 招。`
-      + `招式按等级解锁，级别照官方资料站</p>`
+      + `${nextText}。招式按等级解锁，级别照官方资料站</p>`
       + this.card(c.attack, '右键', v.level)
       + learned.join('')
       + (locked.length > 0

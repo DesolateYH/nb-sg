@@ -123,4 +123,16 @@ describe('触屏那一版说明', () => {
       expect(h.label.length).toBeGreaterThan(0)
     }
   })
+
+  it('列全九页菜单与用/图两颗动作 —— 只教五页的话手机玩家不知道另外四页存在', () => {
+    // 触屏任务栏实际有九页 + 用/图（见 client/index.html 的 #taskbar），
+    // 但入场说明里只写了五页。手机玩家看不到打造/悬赏/驿站/组队，
+    // 也不知道「用」是采集/打造/发车/接悬赏/买卖的唯一入口。
+    const text = rows.flat().map((h) => `${h.keys} ${h.label}`).join(' ')
+    for (const page of ['人物', '背包', '技能', '商店', '打造', '悬赏', '驿站', '组队', '设置']) {
+      expect(text, `触屏说明漏了菜单页「${page}」`).toContain(page)
+    }
+    expect(text, '触屏说明漏了「用」动作').toMatch(/用/)
+    expect(text, '触屏说明漏了「图」动作').toMatch(/图/)
+  })
 })

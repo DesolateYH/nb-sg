@@ -1,0 +1,53 @@
+import { INVENTORY_SLOTS } from '../../shared/constants'
+import { equipOf } from '../../shared/equip'
+import { ITEMS } from '../../shared/items'
+import type { InventorySlot } from '../../shared/types'
+
+/**
+ * 背包页开头那行摘要：**纯函数**，从背包格子现算，不另存一份状态。
+ *
+ * 原来只有「五铢 N（货币不占格子）」加一格格列表，玩家在满包前没有任何
+ * 读数 —— 而「快满了要不要先清理」正是背包页最该回答的问题。分类件数
+ * 也让「攒材料打造」这件事有进度可看，不用一格格点着数。
+ *
+ * 和 skillInfo.ts / targetSpots.ts 同一条规矩：数据现算、坏输入不抛错。
+ */
+export interface BagSummary {
+  /** 占了几格（含不认识的物品 —— 它仍然格着位） */
+  used: number
+  total: number
+  consumables: number
+  equips: number
+  materials: number
+  /** 装备里有几件等级还不够穿 */
+  locked: number
+}
+
+export function inventorySummary(
+  inv: readonly InventorySlot[] | null | undefined, level: number,
+): BagSummary {
+  // Array.isArray 会把 readonly 数组收窄成 any[]，这里显式收回元素类型
+  const slots: readonly InventorySlot[] = Array.isArray(inv)
+    ? inv as readonly InventorySlot[]
+    : []
+  const out: BagSummary = {
+    used: 0, total: INVENTORY_SLOTS, consumables: 0, equips: 0, materials: 0, locked: 0,
+  }
+  const lv = Number.isFinite(level) ? level : 1
+  for (const s of slots) {
+    if (!s || typeof s.itemId !== 'string') continue
+    out.used++
+    const def = Object.prototype.hasOwnProperty.call(ITEMS, s.itemId)
+      ? ITEMS[s.itemId]
+      : undefined
+    if (!def) continue
+    if (def.kind === 'consumable') out.consumables++
+    else if (def.kind === 'material') out.materials++
+    else if (def.kind === 'equip') {
+      out.equips++
+      const eq = equipOf(s.itemId)
+      if (eq && lv < eq.level) out.locked++
+    }
+  }
+  return out
+}

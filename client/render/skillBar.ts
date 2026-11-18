@@ -61,6 +61,20 @@ export function skillBarSlots(
   })
 }
 
+/**
+ * 格子上那一行冷却读数。**纯函数**，所以「临界值该印什么」能直接单测。
+ *
+ * 小于 0.05 秒时 `toFixed(1)` 会印出 `0.0`，而那时 ratio 仍 > 0、遮罩还在——
+ * 玩家读到 0 就等于被告知可以放，按下去却没反应。所以剩余时间只要还在走，
+ * 显示就永远不小于 0.1。这是「读数与就绪状态一致」而不是纯粹的数学四舍五入。
+ */
+export function formatCooldown(cdLeft: number, ratio: number): string {
+  if (!Number.isFinite(cdLeft) || !Number.isFinite(ratio) || ratio <= 0 || cdLeft <= 0) return ''
+  const cd = Math.max(0, cdLeft)
+  if (cd >= 10) return String(Math.ceil(cd))
+  return Math.max(0.1, cd).toFixed(1)
+}
+
 // ---------- Phaser 绘制（不进单测） ----------
 
 export const SLOT_W = 62
@@ -184,7 +198,7 @@ export function drawSkillBar(
       ct.setColor('#6f7688')
     } else {
       // 小于 10 秒给一位小数，那一位小数才让读数是活的
-      ct.setText(s.ratio > 0 ? (s.cdLeft >= 10 ? String(Math.ceil(s.cdLeft)) : s.cdLeft.toFixed(1)) : '')
+      ct.setText(formatCooldown(s.cdLeft, s.ratio))
       ct.setFontSize(15)
       ct.setColor('#ffd479')
     }

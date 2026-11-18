@@ -113,6 +113,16 @@ export function minimapRect(
  */
 export const DEPTH_UI = 900000
 
+/**
+ * HUD 面板右下角那行「当前锁定目标」。**纯函数**，没有目标时返回空串，
+ * 让调用方把 widget 藏起来 —— 混战时最想知道的是「我在打谁」，
+ * 而目标血条画在它自己头顶，HUD 这行只需要名字。
+ */
+export function targetLabel(name: string | null): string {
+  if (typeof name !== 'string' || name.length === 0) return ''
+  return `→ ${name}`
+}
+
 /** 两个矩形有没有重叠 */
 export function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h

@@ -11,6 +11,7 @@ import type { TargetSpot } from '../../shared/domain/targetSpots'
 import { ringAt, ringRadiusAt, type Terrain } from '../../shared/map'
 import { weatherAt, weatherName } from '../../shared/weather'
 import { dayPhase, dayTimeOf } from '../render/sky'
+import { ZONE_FILL } from '../render/zoneColors'
 import { zoneTitle } from './zoneBanner'
 
 /**
@@ -226,6 +227,20 @@ export function markerLegend(): LegendItem[] {
     { color: 0xd94f4f, text: '精英' },
     { color: 0xffe97a, text: '我' },
   ]
+}
+
+/**
+ * 图例里的四带色块。采集物有各自的颜色（见 legendItems），但**地面底色**
+ * 本身之前没有说法：玩家看见四种颜色从内到外铺开，却不知道那是四带、
+ * 更不知道越往外怪越强。色号直接取 Backdrop 的 ZONE_FILL，
+ * 名字取 zoneTitle —— 图例和脚下那片地、那句播报说的是同一件事。
+ */
+export function zoneLegendItems(): { color: number; text: string }[] {
+  const order: Terrain[] = ['bamboo', 'creek', 'ruins', 'scree']
+  return order.map((t) => ({
+    color: ZONE_FILL[t],
+    text: zoneTitle(t).name.split(' · ')[1] ?? zoneTitle(t).name,
+  }))
 }
 
 /**
