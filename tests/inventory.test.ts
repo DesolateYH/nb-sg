@@ -25,6 +25,14 @@ describe('countOf', () => {
     const p = player()
     expect(countOf(p, 'zhusun')).toBe(0)
   })
+
+  it('inventory 形状坏了不崩，按 0 个处理', () => {
+    for (const bad of [null, undefined, 42, 'inv', {}] as unknown[]) {
+      const p = player()
+      p.inventory = bad as never
+      expect(countOf(p, 'zhusun')).toBe(0)
+    }
+  })
 })
 
 describe('addItem', () => {
@@ -139,6 +147,17 @@ describe('addItem', () => {
     p.wuzhu = Number.MAX_SAFE_INTEGER
     expect(addItem(p, 'wuzhu', 1)).toBe(false)
     expect(p.wuzhu).toBe(Number.MAX_SAFE_INTEGER)
+  })
+})
+
+describe('consumeSlot 格子下标校验', () => {
+  it('非整数/负数/字符串下标一律拒绝，且不改背包', () => {
+    for (const bad of ['0' as never, -1, 1.5, NaN, Infinity]) {
+      const p = player()
+      p.inventory = [{ itemId: 'jinchuangyao', count: 2 }]
+      expect(consumeSlot(p, bad, 1)).toBe(false)
+      expect(p.inventory).toEqual([{ itemId: 'jinchuangyao', count: 2 }])
+    }
   })
 })
 

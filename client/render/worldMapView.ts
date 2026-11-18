@@ -56,7 +56,10 @@ export interface WorldMapUpdate {
 
 /** 全屏世界地图标题。尺寸取自地图常量，避免放大地图后标题还停在旧尺寸。 */
 export function worldMapTitle(got: number, all: number): string {
-  return `巴郡东郊　${MAP_W} × ${MAP_H}　驿站 ${got} / ${all}`
+  // 计数理论上从 visitedCount 现算，但坏快照里非有限值会把 NaN / Infinity
+  // 直接画进标题文本；退化成 0，比让玩家看见一串乱码好
+  const n = (v: number): number => (Number.isFinite(v) ? v : 0)
+  return `巴郡东郊　${MAP_W} × ${MAP_H}　驿站 ${n(got)} / ${n(all)}`
 }
 
 export class WorldMapView {

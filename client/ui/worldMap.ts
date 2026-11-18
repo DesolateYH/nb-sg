@@ -153,6 +153,9 @@ export const NPC_COLOR: Record<NpcMarkKind, number> = {
  * 一张四千八的图上唯一被标出来的中心村设施是驿站碑。
  */
 export function mapMarks(visited: readonly string[], selfX: number, selfY: number): MapMark[] {
+  // visited 来自快照的 self.visited，纯函数不该假设它一定是数组：坏快照里
+  // 一句 visited.includes 就会抛，整张地图连带 HUD 一起白屏。退化成空 = 全灰
+  const seen = Array.isArray(visited) ? visited : []
   const out: MapMark[] = []
   for (const n of GATHER_NODES) {
     out.push({ x: n.x, y: n.y, label: '', kind: 'node' })
@@ -162,7 +165,7 @@ export function mapMarks(visited: readonly string[], selfX: number, selfY: numbe
       x: w.x,
       y: w.y,
       label: w.name,
-      kind: visited.includes(w.id as WaystationId) ? 'station' : 'station-unknown',
+      kind: seen.includes(w.id as WaystationId) ? 'station' : 'station-unknown',
     })
   }
   // NPC 画在驿站**之后**：中心村驿的菱形和这三个三角离得只有十几像素，
@@ -199,15 +202,16 @@ export function legendItems(): { color: number; text: string }[] {
  */
 export function spotCircle(s: TargetSpot, l: MapLayout): { x: number; y: number; r: number } {
   const p = toMap(s.x, s.y, l)
-  // NaN 半径当 0，走下限 7：Math.max(7, NaN) 是 NaN，圈会画不出大小
-  const radius = Number.isNaN(s.radius) ? 0 : s.radius
+  // 非有限半径当 0，走下限 7：NaN 让圈画不出大小，Infinity 会让圈无限大
+  const radius = Number.isFinite(s.radius) ? s.radius : 0
   return { x: p.x, y: p.y, r: Math.max(7, (radius / MAP_W) * l.size) }
 }
 
 /** 已踏勘 / 未踏勘的驿站各几座。标题那一行要报「9 座里去过几座」 */
 export function visitedCount(visited: readonly string[]): { got: number; all: number } {
+  const seen = Array.isArray(visited) ? visited : []
   return {
-    got: WAYSTATIONS.filter((w) => visited.includes(w.id)).length,
+    got: WAYSTATIONS.filter((w) => seen.includes(w.id)).length,
     all: WAYSTATIONS.length,
   }
 }

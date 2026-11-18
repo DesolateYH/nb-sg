@@ -586,6 +586,11 @@ export const BAJUN_EAST: MapDef = {
 }
 
 export function cellOf(x: number, y: number): Cell {
+  // 非有限世界坐标（坏快照/坏读数）量化后会得到 NaN/Infinity 格子。
+  // 必须给一个**有限但在图外**的哨兵格 (-1,-1)：给 (0,0) 虽然也是有限格，
+  // 但那格是可通行的，clampToWalkable 会据此原样返回坏坐标，把实体毒成 NaN；
+  // (-1,-1) 让 inBounds 为假，下游照旧夹到出生点
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return { cx: -1, cy: -1 }
   return { cx: Math.floor(x / CELL), cy: Math.floor(y / CELL) }
 }
 

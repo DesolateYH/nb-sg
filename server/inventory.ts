@@ -3,6 +3,9 @@ import { ITEMS } from '../shared/items'
 import type { ItemId, PlayerState } from '../shared/types'
 
 export function countOf(p: PlayerState, itemId: ItemId): number {
+  // inventory 理论上恒是数组，但存档/快照是外部输入；for..of 遇到坏形状
+  // 会直接抛，连带消费/合成的整次结算中断。退化成 0 个
+  if (!Array.isArray(p.inventory)) return 0
   let n = 0
   for (const s of p.inventory) if (s.itemId === itemId) n += s.count
   return n
@@ -57,6 +60,9 @@ export function addItem(p: PlayerState, itemId: ItemId, count: number): boolean 
 /** 从指定格子扣掉正整数 n 个，格子空了就移除。返回是否扣成功 */
 export function consumeSlot(p: PlayerState, slot: number, n = 1): boolean {
   if (!Number.isInteger(n) || n <= 0) return false
+  // slot 是「第几格」：字符串 '0' 也能索引到数组元素并走 splice，
+  // 负数和 NaN 虽取不到元素却会让调用方以为扣成功。只认非负整数下标
+  if (!Number.isInteger(slot) || slot < 0) return false
   const s = p.inventory[slot]
   if (!s || s.count < n) return false
   s.count -= n

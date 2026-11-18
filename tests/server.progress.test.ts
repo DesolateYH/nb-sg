@@ -101,4 +101,12 @@ describe('升级', () => {
     expect(p.exp).toBe(0)
     expect(p.level).toBe(1)
   })
+
+  it('非有限经验直接忽略，不把玩家经验毒成 NaN', () => {
+    const { room, p } = setup()
+    grantExp(room, 'p1', NaN)
+    expect(p.exp).toBe(0)
+    expect(p.level).toBe(1)
+    expect(room.events.filter((e) => e.type === 'levelup')).toHaveLength(0)
+  })
 })

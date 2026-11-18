@@ -32,7 +32,9 @@ export interface TrackView {
 }
 
 export function trackOf(b: BountyState | null): TrackView | null {
-  if (b === null) return null
+  // b 是 SelfNet.bounty，坏快照/派生过程可能给出 undefined 或非对象形状；
+  // 一句 b.id 就会抛，连带追踪条所在的整块 UI 崩掉。退化成「没接」
+  if (b === null || typeof b !== 'object') return null
   const def = bountyOf(b.id)
   // 悬赏表里没有这一张（撤掉之后老存档里还留着 id）—— 追踪条整条不显示，
   // 比显示一条读不懂的空进度好
@@ -98,6 +100,9 @@ export function nearestSpot(
   // 非有限坐标 / 观察者时，所有距离都是 NaN；旧写法 `d >= bestD` 为 false，
   // 会把第一个候选当成「最近」挑出来。非法输入下没有最近可言，统一返回 null。
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  // spots 来自派生结果，坏数据可能给不出数组；for..of 会直接抛，
+  // 退化成空 = 没有最近目标，文案那一行留空即可
+  if (!Array.isArray(spots)) return null
   let best: TargetSpot | null = null
   let bestD = Infinity
   for (const s of spots) {

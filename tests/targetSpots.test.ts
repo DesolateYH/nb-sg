@@ -238,6 +238,12 @@ describe('追踪条那一行', () => {
     expect(trackOf({ id: 'chexiaole' as never, killed: 0 })).toBeNull()
   })
 
+  it('bounty 形状坏了也不崩，就当没接', () => {
+    for (const bad of [undefined, 42, 'zhuyeqing', true] as unknown[]) {
+      expect(trackOf(bad as never)).toBeNull()
+    }
+  })
+
   it('显示名称与进度，两者都从 SelfNet.bounty 现算', () => {
     const t = trackOf({ id: 'zhuyeqing', killed: 3 })!
     expect(t.title).toBe('清竹林')
@@ -340,6 +346,12 @@ describe('nearestSpot 非有限坐标', () => {
     expect(nearestSpot(spots, NaN, 0)).toBeNull()
     expect(nearestSpot(spots, 0, NaN)).toBeNull()
     expect(nearestSpot(spots, NaN, NaN)).toBeNull()
+  })
+
+  it('spots 不是数组时不崩，按没有目标处理', () => {
+    for (const bad of [null, undefined, 42, 'spot', {}] as unknown[]) {
+      expect(nearestSpot(bad as never, 0, 0)).toBeNull()
+    }
   })
 })
 

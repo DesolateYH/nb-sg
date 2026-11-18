@@ -263,6 +263,12 @@ describe('spotCircle', () => {
     expect(c.r).toBe(7)
   })
 
+  it('无穷半径也回下限 7 —— 否则画出一个无限大的圈', () => {
+    for (const r of [Infinity, -Infinity]) {
+      expect(spotCircle({ x: CENTER_X, y: CENTER_Y, radius: r }, l).r).toBe(7)
+    }
+  })
+
   it('三位的位置互不相同 —— 各自在出生点的三个方向上', () => {
     expect(new Set([BOARD.x, MERCHANT.x, SMITH.x]).size).toBeGreaterThan(1)
     expect(new Set([BOARD.y, MERCHANT.y, SMITH.y]).size).toBeGreaterThan(1)
@@ -293,5 +299,12 @@ describe('visitedCount', () => {
 
   it('表里没有的 id 不算进去 —— visited 来自存档，是外部输入', () => {
     expect(visitedCount(['cun', 'nope', '__proto__']).got).toBe(1)
+  })
+
+  it('visited 不是数组时不崩，退化成「一座都没踏勘」', () => {
+    for (const bad of [null, undefined, 'cun', 42, {}] as unknown[]) {
+      expect(visitedCount(bad as string[])).toEqual({ got: 0, all: WAYSTATIONS.length })
+      expect(() => mapMarks(bad as string[], 0, 0)).not.toThrow()
+    }
   })
 })

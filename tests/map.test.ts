@@ -344,6 +344,21 @@ describe('clampToWalkable', () => {
   })
 })
 
+describe('cellOf 非有限坐标', () => {
+  it('NaN / Infinity 不产出非有限格子', () => {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      const c = cellOf(bad, bad)
+      expect(Number.isFinite(c.cx)).toBe(true)
+      expect(Number.isFinite(c.cy)).toBe(true)
+    }
+  })
+
+  it('坏坐标仍被 clampToWalkable 夹到出生点，不当成合法格子', () => {
+    const out = clampToWalkable(MAP, NaN, NaN)
+    expect(out).toEqual({ x: MAP.spawnX, y: MAP.spawnY })
+  })
+})
+
 describe('blocked 的非法输入', () => {
   it('NaN 坐标或半径当作挡住，不当作空地', () => {
     expect(blocked(MAP, NaN, 2400, 16)).toBe(true)

@@ -131,7 +131,9 @@ function grantKillExp(
 
 export function grantExp(room: Room, playerId: string, amount: number): void {
   const p = room.players.get(playerId)
-  if (!p || p.dead || amount <= 0) return
+  // 非有限经验不能进累加：NaN 会把经验毒成 NaN 且永远升不了级，
+  // Infinity 更是让下面的 while 永不停止。坏数值当作没给
+  if (!p || p.dead || !Number.isFinite(amount) || amount <= 0) return
 
   p.exp += amount
   while (p.exp >= expToNext(p.level)) {
