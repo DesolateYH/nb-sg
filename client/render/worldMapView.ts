@@ -9,7 +9,7 @@ import {
   NODE_COLOR, NPC_COLOR, legendItems, mapMarks, spotCircle, toMap, visitedCount,
   worldMapLayout, type MapLayout, type NpcMarkKind,
 } from '../ui/worldMap'
-import { spotsFoot, villageFoot } from '../ui/targetSpots'
+import { nextWaystationFoot, spotsFoot, villageFoot } from '../ui/targetSpots'
 import { DEPTH_UI } from '../ui/hudLayout'
 
 /**
@@ -182,7 +182,11 @@ export class WorldMapView {
       // 名字挤不进去（见 client/ui/worldMap.ts 的 mapMarks）
       this.foot[0].setText(villageFoot()).setColor('#cbd3e6')
         .setPosition(l.footX, l.footY).setVisible(true)
-      this.foot[1].setVisible(false)
+      // 没在追悬赏时第二行让给「下一座未踏勘驿站」——追「走遍巴郡」时玩家
+      // 开这张图就是为了找它。全踏勘过了返回空串，那一行照旧不显示
+      const next = nextWaystationFoot(sx, sy, visited)
+      this.foot[1].setText(next).setColor('#cbd3e6')
+        .setPosition(l.footX, l.foot2Y).setVisible(next.length > 0)
       return
     }
     this.drawTarget(target.spots.map((s) => spotCircle(s, l)))

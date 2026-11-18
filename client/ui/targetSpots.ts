@@ -5,6 +5,7 @@ import { BOARD, MERCHANT, SMITH } from '../../shared/npc'
 import {
   bearingFromVillage, type TargetSpot, type TargetSpots,
 } from '../../shared/domain/targetSpots'
+import { nearestUnvisitedWaystation } from '../../shared/waystation'
 
 /**
  * 「目标位置」与悬赏追踪条的**文案**。规则在 shared/domain/targetSpots.ts
@@ -89,6 +90,22 @@ export function spotsFoot(
       ? `${s.targetName}在中心村${b.dir} ${b.dist}`
       : `离你最近的那一处在中心村${b.dir} ${b.dist}`,
   }
+}
+
+/**
+ * 全屏地图没在追悬赏时，第二行给一句「下一座该去踏勘的驿站」。
+ *
+ * 驿站页按离中心村排，那是静态顺序；玩家人在古迹时最近的一座未去驿站未必在
+ * 页首。这里按玩家当前位置算，直接指一句方位，把「走遍巴郡」那条成就变成
+ * 一个看得见的下一步。全踏勘过 / 非有限坐标返回空串，不占那一行。
+ */
+export function nextWaystationFoot(
+  x: number, y: number, visited: readonly string[],
+): string {
+  const w = nearestUnvisitedWaystation(x, y, visited)
+  if (w === null) return ''
+  const b = bearingFromVillage(w.x, w.y)
+  return `还没踏勘的驿站里最近的是${w.name}（中心村${b.dir} ${b.dist}）`
 }
 
 /** 离玩家最近的那一处。spots 为空时返回 null —— 怪种被删空时不该崩 */

@@ -104,3 +104,27 @@ export function nearWaystation(x: number, y: number): Waystation | null {
 export function distFromVillage(w: Waystation): number {
   return Math.hypot(w.x - CENTER_X, w.y - CENTER_Y)
 }
+
+/**
+ * 还没踏勘过的驿站里，离玩家最近的一座 —— 追「走遍巴郡」时用得上的下一步。
+ *
+ * 传送页按离中心村排，那是「由内往外」的静态顺序；玩家站在古迹为了去溪谷
+ * 没去过的那一座时，页首最近的那座反而可能在地图另一头。这里按**玩家当前
+ * 位置**算，补上那句「下一座往哪走」。只从 WAYSTATIONS 里挑真驿站，visited
+ * 来自存档是外部输入，未知名/重复名都不算踏勘过。
+ */
+export function nearestUnvisitedWaystation(
+  px: number, py: number, visited: readonly string[],
+): Waystation | null {
+  if (!Number.isFinite(px) || !Number.isFinite(py)) return null
+  let best: Waystation | null = null
+  let bestD = Infinity
+  for (const w of WAYSTATIONS) {
+    if (visited.includes(w.id)) continue
+    const d = Math.hypot(px - w.x, py - w.y)
+    if (!Number.isFinite(d) || d >= bestD) continue
+    bestD = d
+    best = w
+  }
+  return best
+}
