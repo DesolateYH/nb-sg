@@ -109,6 +109,24 @@ describe('restoreProfile 的恢复顺序', () => {
   })
 })
 
+describe('restoreProfile 的容器字段', () => {
+  it('背包 / 探索记录是 null 或非数组时退回空容器，不抛错也不漏掉中心村', () => {
+    const p = fresh()
+    expect(() => restoreProfile(p, {
+      ...TRAINED, inventory: null as never, visited: null as never,
+    })).not.toThrow()
+    expect(p.inventory).toEqual([])
+    expect(p.visited).toEqual(['cun'])
+
+    const p2 = fresh()
+    expect(() => restoreProfile(p2, {
+      ...TRAINED, inventory: 'bad' as never, visited: 42 as never,
+    })).not.toThrow()
+    expect(p2.inventory).toEqual([])
+    expect(p2.visited).toEqual(['cun'])
+  })
+})
+
 describe('restoreProfile 的进度数值', () => {
   it.each([0, -3, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])('非法等级 %s 不进入角色状态', (level) => {
     const p = fresh()

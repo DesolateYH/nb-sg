@@ -90,13 +90,15 @@ export function restoreProfile(p: PlayerState, saved: SavedProfile): void {
    */
   if (p.exp >= expToNext(p.level)) p.exp = expToNext(p.level) - 1
   p.wuzhu = Number.isSafeInteger(saved.wuzhu) && saved.wuzhu >= 0 ? saved.wuzhu : 0
-  p.inventory = saved.inventory.map((s) => ({ ...s }))
+  // 容器字段也可能被改坏：null / 非数组时 .map / 展开会直接抛在入场路径上。
+  // 退回空容器比崩掉整个 join 好 —— 背包与探索进度丢了，但角色还能进游戏。
+  p.inventory = Array.isArray(saved.inventory) ? saved.inventory.map((s) => ({ ...s })) : []
   p.equipped = { ...saved.equipped }
   p.bounty = saved.bounty ? { ...saved.bounty } : null
   p.stats = { ...saved.stats }
   // 踏勘过的驿站。漏掉这一行的后果是「走遍四带之后重登，传送页又只剩中心村」——
   // 而它是只增不减的探索进度，丢了没有任何补回来的途径
-  p.visited = [...saved.visited]
+  p.visited = Array.isArray(saved.visited) ? [...saved.visited] : []
   /**
    * **中心村永远在列表里。** 玩家一出生就站在那儿，存档里没有它（老存档、
    * 或者被改坏了）不该导致「连家都传不回去」—— 那是传送页唯一免费的目的地。
