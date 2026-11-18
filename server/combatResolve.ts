@@ -644,9 +644,11 @@ export function stepFields(room: Room): void {
     let best = Infinity
     for (const m of room.mobs.values()) {
       if (m.dead) continue
+      // 先按圆形范围剔除，再给真正够得着的候选算距离：
+      // 远处几十只怪每 tick 都开方是纯浪费，选中谁的结果完全不变
+      if (!circlesOverlap(f.x, f.y, f.radius, m.x, m.y, MOB_R)) continue
       const d = Math.hypot(m.x - f.x, m.y - f.y)
       if (d >= best) continue
-      if (!circlesOverlap(f.x, f.y, f.radius, m.x, m.y, MOB_R)) continue
       best = d
       target = m
     }

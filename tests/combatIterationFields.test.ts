@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { resolvePlayerAction, stepFields } from '../server/combatResolve'
 import { newPlayer, Room } from '../server/room'
 import { newMob } from '../server/spawner'
@@ -31,6 +31,33 @@ function addMob(room: Room, id: string, offset = 0) {
   room.mobs.set(mob.id, mob)
   return mob
 }
+
+describe('stepFields 只给命中候选算距离', () => {
+  it('范围外的怪不参与 Math.hypot —— 40 只远怪 + 1 只近怪每 tick 只算一次', () => {
+    const room = new Room()
+    const player = fieldPlayer(room)
+    const field = castField(room, player, 'arrow')
+    field.x = 4800
+    field.y = 4800
+    field.cd = 0
+
+    const near = newMob({ id: 'near', type: 'hongdiao', x: 4810, y: 4800 })
+    near.x = 4810
+    near.y = 4800
+    room.mobs.set(near.id, near)
+    for (let i = 0; i < 40; i++) {
+      const far = newMob({ id: `far-${i}`, type: 'hongdiao', x: 100 + i * 80, y: 100 })
+      far.x = 100 + i * 80
+      far.y = 100
+      room.mobs.set(far.id, far)
+    }
+
+    const spy = vi.spyOn(Math, 'hypot')
+    stepFields(room)
+    expect(spy).toHaveBeenCalledTimes(1)
+    spy.mockRestore()
+  })
+})
 
 describe('战斗迭代：阵法生命周期场景审计', () => {
   it.each([
