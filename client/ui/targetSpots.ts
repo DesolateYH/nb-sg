@@ -32,7 +32,9 @@ export interface TrackView {
 }
 
 export function trackOf(b: BountyState | null): TrackView | null {
-  if (b === null) return null
+  // b 是 SelfNet.bounty，坏快照/派生过程可能给出 undefined 或非对象形状；
+  // 一句 b.id 就会抛，连带追踪条所在的整块 UI 崩掉。退化成「没接」
+  if (b === null || typeof b !== 'object') return null
   const def = bountyOf(b.id)
   // 悬赏表里没有这一张（撤掉之后老存档里还留着 id）—— 追踪条整条不显示，
   // 比显示一条读不懂的空进度好
