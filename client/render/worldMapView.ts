@@ -230,6 +230,26 @@ export class WorldMapView {
         g.fillRect(p.x - 1.5, p.y - 1.5, 3, 3)
         continue
       }
+      if (m.kind === 'elite') {
+        // 守关精英：暗红的菱形 + 一圈更暗的边。形状和金色的驿站菱形分开，
+        // 色号沿用 eliteAura 的那对红 —— 这套画面里暗红只表示威胁
+        g.fillStyle(0x05070b, 0.7)
+        g.fillPoints([
+          { x: p.x, y: p.y - 8 }, { x: p.x + 8, y: p.y },
+          { x: p.x, y: p.y + 8 }, { x: p.x - 8, y: p.y },
+        ] as never[], true)
+        g.fillStyle(0x8a2f2f, 1)
+        g.fillPoints([
+          { x: p.x, y: p.y - 5.5 }, { x: p.x + 5.5, y: p.y },
+          { x: p.x, y: p.y + 5.5 }, { x: p.x - 5.5, y: p.y },
+        ] as never[], true)
+        g.fillStyle(0xd94f4f, 1)
+        g.fillPoints([
+          { x: p.x, y: p.y - 3 }, { x: p.x + 3, y: p.y },
+          { x: p.x, y: p.y + 3 }, { x: p.x - 3, y: p.y },
+        ] as never[], true)
+        continue
+      }
       if (m.kind === 'self') {
         g.fillStyle(0x000000, 0.6)
         g.fillCircle(p.x, p.y, 6)

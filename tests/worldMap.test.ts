@@ -6,6 +6,7 @@ import {
 import { GATHER_NODES } from '../shared/gather'
 import { BOARD, MERCHANT, NPCS, SMITH } from '../shared/npc'
 import { WAYSTATIONS } from '../shared/waystation'
+import { MOB_SPAWNS } from '../shared/mobs'
 import { MAP_H, MAP_W, CENTER_X, CENTER_Y, PATROL_RADIUS } from '../shared/constants'
 
 describe('worldMapLayout', () => {
@@ -207,6 +208,27 @@ describe('mapMarks', () => {
     }
     expect(marks.filter((m) => ['board', 'merchant', 'smith'].includes(m.kind)))
       .toHaveLength(3)
+  })
+
+  /**
+   * 六只守关精英贴着谷壁站，是「往边上走」的全部理由。图上从前只有驿站、
+   * 采集点和中心村三位 —— 最值得跑一趟的目标反倒没标。取 MOB_SPAWNS 里
+   * elite 的那几处，和悬赏取刷新点同一处出处，不另开坐标表。
+   */
+  it('六只守关精英也标在图上，坐标取自 MOB_SPAWNS 的 elite 刷新点', () => {
+    const marks = mapMarks([], 0, 0)
+    const elites = marks.filter((m) => m.kind === 'elite')
+    const spawns = MOB_SPAWNS.filter((s) => s.elite)
+    expect(elites).toHaveLength(spawns.length)
+    for (const s of spawns) {
+      expect(elites.some((m) => m.x === s.x && m.y === s.y), `${s.id}`).toBe(true)
+    }
+  })
+
+  it('守关精英不写字 —— 六个名字会糊在四角的谷壁上', () => {
+    for (const m of mapMarks([], 0, 0)) {
+      if (m.kind === 'elite') expect(m.label).toBe('')
+    }
   })
 
   it('三位都不写字 —— 三个名字挤在中心村那十几像素里必然叠成一团', () => {

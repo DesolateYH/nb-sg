@@ -1,5 +1,6 @@
 import { MAP_H, MAP_W } from '../../shared/constants'
 import { GATHER_NODES } from '../../shared/gather'
+import { MOB_SPAWNS } from '../../shared/mobs'
 import { NPCS } from '../../shared/npc'
 import { WAYSTATIONS, type WaystationId } from '../../shared/waystation'
 import { ITEMS } from '../../shared/items'
@@ -117,7 +118,7 @@ export interface MapMark {
   y: number
   /** 显示的文字。空串 = 只画点不写字 */
   label: string
-  kind: 'station' | 'station-unknown' | 'node' | 'self' | NpcMarkKind
+  kind: 'station' | 'station-unknown' | 'node' | 'elite' | 'self' | NpcMarkKind
 }
 
 /**
@@ -164,6 +165,11 @@ export function mapMarks(visited: readonly string[], selfX: number, selfY: numbe
       label: w.name,
       kind: visited.includes(w.id as WaystationId) ? 'station' : 'station-unknown',
     })
+  }
+  // 守关精英：六只贴着谷壁，是「往边上走」的理由，也是最该标在图上的目标。
+  // 坐标取自 MOB_SPAWNS 的 elite 刷新点，和悬赏取刷新点同一处出处，不另开表
+  for (const s of MOB_SPAWNS) {
+    if (s.elite) out.push({ x: s.x, y: s.y, label: '', kind: 'elite' })
   }
   // NPC 画在驿站**之后**：中心村驿的菱形和这三个三角离得只有十几像素，
   // 后画的压在上面 —— 而「木牌在哪」是新玩家要找的，驿站碑他已经站在跟前了
