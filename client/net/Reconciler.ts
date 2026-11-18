@@ -1,11 +1,11 @@
-import { CLASSES, attackCdFor, attackRangeOf, castTimeOf } from '../../shared/classes'
+import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, isClassId } from '../../shared/classes'
 import { SIM_DT } from '../../shared/constants'
 import { equipBonus } from '../../shared/equip'
 import { pathTo, type MapDef } from '../../shared/map'
 import type { PlayerNet, SelfNet } from '../../shared/protocol'
 import { clonePlayer, stepPlayer, type StepCtx } from '../../shared/sim'
 import { knownStatuses } from '../../shared/status'
-import type { Input, PlayerState, SimAction, Waypoint } from '../../shared/types'
+import type { ClassId, Input, PlayerState, SimAction, Waypoint } from '../../shared/types'
 
 /**
  * 一条 path 记账。和解要用 ackSeq 那一刻的 path 当重放基准——
@@ -62,6 +62,8 @@ export class Reconciler {
   private state: PlayerState | null = null
   private pending: Input[] = []
   private marks: PathMark[] = []
+  /** init 时的合法职业：快照若带来未知 cls，预测参数退回这一份 */
+  private localCls: ClassId = 'jianshi'
 
   init(p: PlayerState): void {
     // 先克隆再动：直接在 p 上改 statuses 等于改写调用方的对象，
@@ -70,6 +72,7 @@ export class Reconciler {
     // 首个快照/存档也可能来自比客户端新的服务端：未知 id 在入口就滤掉，
     // 否则下一帧 predict -> stepPlayer -> tickStatuses 会读 undefined 抛错。
     p.statuses = knownStatuses(p.statuses)
+    if (isClassId(p.cls)) this.localCls = p.cls
     this.state = p
     this.pending = []
     this.marks = []
@@ -85,13 +88,17 @@ export class Reconciler {
   }
 
   private ctxFor(p: PlayerState, map: MapDef, targetPos: Waypoint | null): StepCtx {
-    const cfg = CLASSES[p.cls]
+    // 快照里的 cls 没经过入职校验（协议只校验上行消息）：未知 id 会让
+    // CLASSES[p.cls] 为 undefined，下一帧预测直接崩在 .speed。退回 init
+    // 时的合法职业参数，让坏快照只影响显示、不打断整个消息回调。
+    const cls = isClassId(p.cls) ? p.cls : this.localCls
+    const cfg = CLASSES[cls]
     return {
       dt: SIM_DT,
       map,
       speed: cfg.speed,
-      attackCd: attackCdFor(p.cls, p.level, equipBonus(p.equipped)),
-      attackRange: attackRangeOf(p.cls),
+      attackCd: attackCdFor(cls, p.level, equipBonus(p.equipped)),
+      attackRange: attackRangeOf(cls),
       // **客户端一律 0。** 服务端那侧填 RANGE_SLACK，比这边宽 ——
       // 于是「本地认为够得着」蕴含「服务端也够得着」，空挥消失。
       // 反过来给客户端加 slack 就等于本地射程变长，那才是真的假动作

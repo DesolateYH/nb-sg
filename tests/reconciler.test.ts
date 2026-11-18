@@ -120,6 +120,15 @@ describe('Reconciler 预测', () => {
   })
 })
 
+describe('Reconciler 非法职业', () => {
+  it('快照带来未知职业时预测不抛错 —— 退回到 init 时的合法职业参数', () => {
+    const r = new Reconciler()
+    r.init(mkPlayer())
+    r.local.cls = 'ghost' as never
+    expect(() => r.predict(mkInput(0), MAP, null)).not.toThrow()
+  })
+})
+
 describe('Reconciler 待确认输入生命周期', () => {
   it('未初始化的预测抛错，但不留下待重放输入', () => {
     const r = new Reconciler()
