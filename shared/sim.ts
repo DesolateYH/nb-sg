@@ -221,6 +221,16 @@ export function stepPlayer(
     return []
   }
 
+  // 昏迷 / 眩晕打断蓄气：官方「无法行动」包含正在读的条。
+  // 不打断的话玩家被打晕 2 秒，醒来那一下照样把晕之前按的招放出来。
+  // 这里整条丢掉（CD 已在起手时扣过，不退还），与死亡打断同式。
+  if (actionBlockedOf(p.statuses) && p.castRemain > 0) {
+    p.castRemain = 0
+    p.castSlot = -1
+    p.castTarget = null
+    p.anim = 'idle'
+  }
+
   // 蓄气中：不可移动、不可再出招，走完产生 castDone
   if (p.castRemain > 0) {
     const before = p.castRemain
