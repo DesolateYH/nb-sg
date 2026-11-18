@@ -30,9 +30,20 @@ beforeEach(() => {
 })
 
 describe('引导步骤的顺序', () => {
-  it('五条，先动起来再打，最后才是悬赏那一整圈', () => {
-    expect([...GUIDE_ORDER]).toEqual(['move', 'attack', 'bag', 'bounty', 'claim'])
-    expect(GUIDE_TOTAL).toBe(5)
+  it('六条，先动起来再打，最后教探索：全屏地图与未踏勘的驿站', () => {
+    expect([...GUIDE_ORDER]).toEqual(['move', 'attack', 'bag', 'bounty', 'claim', 'map'])
+    expect(GUIDE_TOTAL).toBe(6)
+  })
+
+  it('最后一条引导教全屏地图，键盘与触屏各说一次怎么开', () => {
+    expect(isGuideStepId('map')).toBe(true)
+    expect(guideStepNo('map')).toBe(6)
+    expect(guideText('map', false)).toContain('地图')
+    expect(guideText('map', true)).toContain('图')
+    expect(guideText('map', true)).not.toContain('按 ')
+    expect(nextGuideStep({
+      done: ['move', 'attack', 'bag', 'bounty', 'claim'], skipped: false,
+    })).toBe('map')
   })
 
   it('一条都没做过时给第一条', () => {
@@ -182,9 +193,9 @@ describe('Guide', () => {
     g.bind('tok-new')
     g.seed({ level: 1, kills: 0, bounties: 0 })
     expect(g.step).toBe('move')
-    expect(g.hint(false)).toBe(`引导 1/5 · ${guideText('move', false)}`)
+    expect(g.hint(false)).toBe(`引导 1/6 · ${guideText('move', false)}`)
     // 三个字以内 —— 菜单里那一列只有 3.5em 宽，长了会折成两行
-    expect(g.statusText).toBe('1/5')
+    expect(g.statusText).toBe('1/6')
     expect(g.statusText.length).toBeLessThanOrEqual(3)
   })
 
