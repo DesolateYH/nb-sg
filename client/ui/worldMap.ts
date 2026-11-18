@@ -235,7 +235,7 @@ export function markerLegend(): LegendItem[] {
  * 更不知道越往外怪越强。色号直接取 Backdrop 的 ZONE_FILL，
  * 名字取 zoneTitle —— 图例和脚下那片地、那句播报说的是同一件事。
  */
-export function zoneLegendItems(): { color: number; text: string }[] {
+export function zoneLegendItems(): LegendItem[] {
   const order: Terrain[] = ['bamboo', 'creek', 'ruins', 'scree']
   return order.map((t) => ({
     color: ZONE_FILL[t],
