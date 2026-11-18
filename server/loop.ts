@@ -424,15 +424,18 @@ export function runTick(room: Room): void {
   autoPickup(room)
 
   // 世界那份只算一次；逐客户端补 self / ackSeq，再按各自的位置裁一遍视野。
-  // 裁剪是 O(人数 × 实体数) 的距离比较，比重新 map 一遍便宜一个量级
-  const world = buildWorld(room)
-  for (const [id, c] of room.clients) {
-    const me = room.players.get(id)
-    if (!me) continue
-    c.send({
-      t: 'snapshot', ackSeq: c.lastAckSeq, self: buildSelf(room, id),
-      ...cullWorld(world, me.x, me.y),
-    })
+  // 裁剪是 O(人数 × 实体数) 的距离比较，比重新 map 一遍便宜一个量级。
+  // 空房（开局尚未有人、或全员掉线到停机）没有人收快照，整份世界不必构建。
+  if (room.clients.size > 0) {
+    const world = buildWorld(room)
+    for (const [id, c] of room.clients) {
+      const me = room.players.get(id)
+      if (!me) continue
+      c.send({
+        t: 'snapshot', ackSeq: c.lastAckSeq, self: buildSelf(room, id),
+        ...cullWorld(world, me.x, me.y),
+      })
+    }
   }
   // 一 tick 一条，而不是一条事件一条消息 —— 见 protocol.ts 上 `events` 的说明
   if (room.events.length > 0) room.broadcast({ t: 'events', evs: room.events })

@@ -151,3 +151,20 @@ describe('runTick 发出的快照已经裁过', () => {
     expect(ids).not.toContain('faraway')
   })
 })
+
+describe('runTick 空房', () => {
+  it('没有客户端时不构建世界快照 —— 不读 gatherCd，仍推进 tick', () => {
+    const room = new Room()
+    // gatherCd 只被 buildWorld 读（其余读写都在 net.ts 的采集处理里）。
+    // 用记录型 trap 顶掉它：runTick 若还去构建世界就会读到，从而暴露浪费。
+    const trap = new Map<string, number>()
+    let read = false
+    const keys = trap.keys.bind(trap)
+    trap.keys = () => { read = true; return keys() }
+    ;(room as { gatherCd: Map<string, number> }).gatherCd = trap
+
+    expect(() => runTick(room)).not.toThrow()
+    expect(read).toBe(false)
+    expect(room.tick).toBe(1)
+  })
+})
