@@ -87,3 +87,21 @@ export function itemName(id: ItemId): string {
   if (!Object.prototype.hasOwnProperty.call(ITEMS, id)) return '未知物品'
   return ITEMS[id].name
 }
+
+/**
+ * 自动拾取时**要不要为该物品刷一行字**，以及刷什么。
+ *
+ * 原来自动拾取只出声，地上那一闪捡到了什么全凭音效猜 —— 装备与秘籍这类
+ * 「捡到就该知道」的东西尤其吃亏。但也不能什么都刷：一只精英滚两遍掉落表，
+ * 钱 / 药 / 材料一趟六件，每行都报就成刷屏。只报**值得停下看一眼**的：
+ * 装备、秘籍、回城符。钱和药有音、材料有图标，不必再占一行。
+ *
+ * 纯函数，两端共用同一份判据；坏 id 与原型链键返回空串。
+ */
+export function pickupNoticeText(id: ItemId): string {
+  if (typeof id !== 'string'
+    || !Object.prototype.hasOwnProperty.call(ITEMS, id)) return ''
+  const def = ITEMS[id]
+  const notable = def.kind === 'equip' || id === 'huichengfu' || id.startsWith('mj_')
+  return notable ? `拾得 ${def.name}` : ''
+}
