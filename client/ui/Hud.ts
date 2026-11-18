@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { CLASSES, castTimeOf } from '../../shared/classes'
+import { levelProgress } from '../../shared/constants'
 import { drawHpBar } from '../render/hpbar'
 import { mix, shade } from '../render/light'
 import {
@@ -153,6 +154,7 @@ export class Hud {
 
   update(v: HudView): void {
     const c = CLASSES[this.cls]
+    const xp = levelProgress(v.level, v.exp)
     this.title.setText(`${c.name} · ${this.nickname}`)
     this.level.setText(`Lv.${v.level}`)
 
@@ -171,7 +173,7 @@ export class Hud {
     g.fillRect(EXP.x - 1, EXP.y - 1, EXP.w + 2, EXP.h + 2)
     g.fillStyle(0x232936, 0.9)
     g.fillRect(EXP.x, EXP.y, EXP.w, EXP.h)
-    const k = Math.max(0, Math.min(1, v.exp / Math.max(1, v.expNext)))
+    const k = xp.ratio
     if (k > 0) {
       g.fillStyle(shade(EXP_FILL, 0.75), 1)
       g.fillRect(EXP.x, EXP.y, EXP.w * k, EXP.h)
@@ -195,7 +197,7 @@ export class Hud {
     }
 
     this.hpText.setText(`${v.hp} / ${v.maxHp}`)
-    this.expText.setText(`${v.exp} / ${v.expNext}`)
+    this.expText.setText(xp.text)
     this.wuzhuText.setText(`五铢 ${v.wuzhu}`)
 
     this.attackKey.setText(
