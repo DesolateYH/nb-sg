@@ -1,4 +1,5 @@
 import type { Keys } from '../input/Keys'
+import { CHAT_MAX_LEN } from '../../shared/constants'
 
 /**
  * 聊天输入用原生 <input>，因为 Phaser 的 canvas 内没有真正的文本输入，
@@ -10,6 +11,10 @@ export class ChatBox {
 
   constructor(private onSend: (text: string) => void, private keys: Keys) {
     this.el = document.getElementById('chat-input') as HTMLInputElement
+    // index.html 里那个 maxlength="100" 只是无 JS 时的兜底；真正生效的上限
+    // 必须从常量来，否则服务端一改 CHAT_MAX_LEN，客户端还在按旧长度收字，
+    // 玩家打了一长段发出去才发现被截掉
+    this.el.maxLength = CHAT_MAX_LEN
     this.el.addEventListener('keydown', (e) => {
       e.stopPropagation()
       // Enter / Escape 也用于确认或取消输入法候选；229 兼容未标 isComposing 的事件。
