@@ -1,0 +1,22 @@
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { MAP_H, MAP_W } from '../shared/constants'
+
+/**
+ * 文档漂移护栏：地图从 2400 → 4800 → 9600 扩过两轮，注释里还留着旧尺寸的
+ * 地方会误导后来人（尤其"HUD 深度只要 2401 就够"这种带结论的）。本文件把
+ * "注释里的地图尺寸/派生上界不得落后于当前常量"钉成可执行断言。
+ */
+function read(rel: string): string {
+  return readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
+}
+
+describe('文档里的地图尺寸不能落后于常量', () => {
+  it('hudLayout 的"高于世界"上界不小于当前地图高度', () => {
+    const src = read('../client/ui/hudLayout.ts')
+    const m = src.match(/高于世界（≤(\d+)）/)
+    expect(m, '未找到 DEPTH_UI 的"高于世界"注释').not.toBeNull()
+    expect(Number(m![1])).toBeGreaterThanOrEqual(MAP_H)
+  })
+})
