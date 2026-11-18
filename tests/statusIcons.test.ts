@@ -17,6 +17,14 @@ describe('iconRow', () => {
     expect(iconRow([])).toEqual([])
   })
 
+  it('可叠状态在图标上带层数，不可叠状态保持原形状', () => {
+    const stacked = iconRow([{ id: 'zhuihunfengjian', remain: ICON_FULL_S, mag: 5, stacks: 7 }])
+    expect(stacked[0].stacks).toBe(7)
+    // 不可叠的别多塞一个字段：快照里绝大多数状态都是 1 层
+    expect(iconRow([{ id: 'zhongdu', remain: ICON_FULL_S, mag: 3, stacks: 1 }])[0])
+      .not.toHaveProperty('stacks')
+  })
+
   it('超过上限就截断 —— 头顶糊成一片反而什么都看不出来', () => {
     const many: StatusNet[] = (['zhongdu', 'zhuihun', 'hunmi', 'jiansu', 'zaisheng'] as const)
       .map((id) => ({ id, remain: 3, mag: 1, stacks: 1 }))

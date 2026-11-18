@@ -19,6 +19,13 @@ export interface StatusIcon {
   color: number
   /** 收缩条的比例，0~1 */
   ratio: number
+  /**
+   * 叠层数。**只在 > 1 时出现**：快照里绝大多数状态不可叠，
+   * 给每个图标都塞一个 `stacks: 1` 会让调用方多一层无意义的数据。
+   * 追魂风箭最多 10 层，而每跳伤害 = mag × stacks —— 不画出来玩家
+   * 就读不出「这一跳为什么这么疼」。
+   */
+  stacks?: number
 }
 
 /**
@@ -45,11 +52,15 @@ export function iconRow(list: StatusNet[], max = ICON_MAX): StatusIcon[] {
   })
   return sorted.slice(0, limit).map((s) => {
     const def = STATUSES[s.id]
-    return {
+    const icon: StatusIcon = {
       glyph: def.glyph,
       color: def.color,
       ratio: Math.max(0, Math.min(1, s.remain / ICON_FULL_S)),
     }
+    // 坏读数（NaN/Infinity/负数）与 1 层一样不画：层数只在真的叠起来时才有信息量
+    const n = Number.isFinite(s.stacks) ? Math.floor(s.stacks) : 1
+    if (n > 1) icon.stacks = n
+    return icon
   })
 }
 
@@ -87,7 +98,9 @@ export function drawStatusIcons(
     g.fillRect(cx - ICON_W / 2 + 1, y - 4, (ICON_W - 2) * ic.ratio, 2)
     texts[i].setVisible(true)
     texts[i].setColor(`#${ic.color.toString(16).padStart(6, '0')}`)
-    texts[i].setText(ic.glyph)
+    // 叠层直接跟在字形后面（「风7」）。图标只有 12px 宽，另起一处 Text
+    // 要管复用与位置，读起来反而散
+    texts[i].setText(ic.stacks !== undefined ? `${ic.glyph}${ic.stacks}` : ic.glyph)
     texts[i].setPosition(cx, y - 16)
   }
 }
