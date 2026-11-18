@@ -25,6 +25,14 @@ describe('countOf', () => {
     const p = player()
     expect(countOf(p, 'zhusun')).toBe(0)
   })
+
+  it('inventory 形状坏了不崩，按 0 个处理', () => {
+    for (const bad of [null, undefined, 42, 'inv', {}] as unknown[]) {
+      const p = player()
+      p.inventory = bad as never
+      expect(countOf(p, 'zhusun')).toBe(0)
+    }
+  })
 })
 
 describe('addItem', () => {

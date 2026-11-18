@@ -3,6 +3,9 @@ import { ITEMS } from '../shared/items'
 import type { ItemId, PlayerState } from '../shared/types'
 
 export function countOf(p: PlayerState, itemId: ItemId): number {
+  // inventory 理论上恒是数组，但存档/快照是外部输入；for..of 遇到坏形状
+  // 会直接抛，连带消费/合成的整次结算中断。退化成 0 个
+  if (!Array.isArray(p.inventory)) return 0
   let n = 0
   for (const s of p.inventory) if (s.itemId === itemId) n += s.count
   return n
