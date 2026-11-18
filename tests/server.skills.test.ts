@@ -676,6 +676,37 @@ describe('ally_heal（己方单体瞬回）', () => {
     expect(b.hp).toBe(10)
   })
 
+  it('满血的治疗者不再把治疗浪费在自己身上，改给射程内血最少的队友', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    a.hp = a.maxHp
+    b.hp = 10
+    b.x = a.x + 60
+    b.y = a.y
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    applyAllyHeal(room, a, { kind: 'ally_heal', range: 208, heal: 31 })
+    expect(a.hp).toBe(a.maxHp)
+    expect(b.hp).toBe(41)
+  })
+
+  it('切磋对手是敌人：残血对手不会被己方单体治疗选中', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    a.hp = a.maxHp
+    b.hp = 10
+    b.x = a.x + 60
+    b.y = a.y
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    handleDuelRequest(room, 'a', 'b')
+    handleDuelAccept(room, 'b')
+    applyAllyHeal(room, a, { kind: 'ally_heal', range: 208, heal: 31 })
+    expect(b.hp).toBe(10)
+  })
+
   it('不超过上限，并发一条 heal 事件', () => {
     const room = new Room()
     const a = newPlayer('a', '甲', 'xianshushi', room.map)

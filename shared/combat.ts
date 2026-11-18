@@ -115,6 +115,50 @@ export function nearestLockable(
   return best
 }
 
+/** pickHealTarget 的候选。只取治疗会用到的字段，避免 helper 依赖 PlayerState */
+export interface HealCandidate {
+  id: string
+  x: number
+  y: number
+  hp: number
+  maxHp: number
+  dead: boolean
+}
+
+/**
+ * 己方单体治疗挑谁。按**当前生命最少**挑，不是按距离——原来的「最近」
+ * 恒等于施法者自己（自己距离 0），满血奶妈按回春术只会给自己加一管空气，
+ * 残血队友站在身边一点都吃不到。设计文档 2.1 节复现过这个缺陷。
+ *
+ * 平局先取距离近的、再取 id 小的：结果只取决于候选集合，不随 Map 迭代顺序抖动。
+ * 射程外、死了的、血量坏读数的都不参与；一个都没有时返回 null（调用方不进账）。
+ */
+export function pickHealTarget(
+  cands: readonly HealCandidate[], px: number, py: number, range: number,
+): string | null {
+  if (!Array.isArray(cands)) return null
+  if (!Number.isFinite(px) || !Number.isFinite(py)
+    || !Number.isFinite(range) || range < 0) return null
+  let best: HealCandidate | null = null
+  let bestHp = Infinity
+  let bestD = Infinity
+  for (const c of cands) {
+    if (!c || typeof c !== 'object' || c.dead) continue
+    if (typeof c.id !== 'string' || !Number.isFinite(c.x) || !Number.isFinite(c.y)
+      || !Number.isFinite(c.hp) || !Number.isFinite(c.maxHp) || c.maxHp <= 0) continue
+    const d = Math.hypot(c.x - px, c.y - py)
+    if (!Number.isFinite(d) || d > range) continue
+    if (c.hp < bestHp
+      || (c.hp === bestHp && (d < bestD
+        || (d === bestD && (best === null || c.id < best.id))))) {
+      best = c
+      bestHp = c.hp
+      bestD = d
+    }
+  }
+  return best ? best.id : null
+}
+
 export function inLine(
   ax: number, ay: number, facing: number,
   range: number, width: number,

@@ -7,7 +7,7 @@ import {
   REGEN_INTERVAL_S, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
 } from '../shared/constants'
 import { rollDrops } from './spawner'
-import { circlesOverlap, inLine, inRange } from '../shared/combat'
+import { circlesOverlap, inLine, inRange, pickHealTarget } from '../shared/combat'
 import { equipBonus } from '../shared/equip'
 import { blocked, type MapDef } from '../shared/map'
 import { ELITE, MOBS, eliteAtkOf, SLAM_MUL, SLAM_RADIUS,
@@ -568,15 +568,14 @@ export function placeTrapField(
 export function applyAllyHeal(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_heal' }>,
 ): void {
-  let target: PlayerState | null = null
-  let best = Infinity
-  for (const other of room.players.values()) {
-    if (other.dead) continue
-    const d = Math.hypot(other.x - p.x, other.y - p.y)
-    if (d > spec.range || d >= best) continue
-    best = d
-    target = other
-  }
+  // 切磋对手是敌人不是己方：按血量挑人时不能把残血对手选进来
+  // （applyDispel / applyAllyArea 早就有同一条判据）。旧的「最近恒是自己」
+  // 碰巧挡住了它，换成最残血之后必须显式排除。
+  const foeId = duelFoe(room, p)?.id
+  const cands = [...room.players.values()].filter((o) => o.id !== foeId)
+  const targetId = pickHealTarget(cands, p.x, p.y, spec.range)
+  if (!targetId) return
+  const target = room.players.get(targetId)
   if (!target) return
   const before = target.hp
   target.hp = Math.min(target.maxHp, target.hp + spec.heal)
