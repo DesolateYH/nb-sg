@@ -598,6 +598,7 @@ export function applyDispel(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'dispel' }>,
 ): void {
   const foeId = duelFoe(room, p)?.id
+  let cleared = 0
   for (const other of room.players.values()) {
     if (other.dead) continue
     // 切磋对手是敌人不是己方：驱散替他清毒等于白送队友
@@ -608,7 +609,16 @@ export function applyDispel(
       // 只清目录里明确标 harmful 的 —— 守卫与 tickStatuses 同式。
       if (!s || typeof s.id !== 'string'
         || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) return true
-      return !STATUSES[s.id].harmful
+      const harmful = STATUSES[s.id].harmful
+      if (harmful) cleared++
+      return !harmful
+    })
+  }
+  // 20 秒 CD 的一招，清没清干净玩家原来完全看不出来（血条上少个图标没人会注意）。
+  // 报一句实际清掉的数量，一个都没清时不刷空提示
+  if (cleared > 0) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `太极清灵术清除了 ${cleared} 个不利状态`,
     })
   }
 }

@@ -763,6 +763,20 @@ describe('dispel（太极清灵术）', () => {
     expect(a.statuses.map((s) => s.id)).toEqual(['zaisheng'])
   })
 
+  it('清掉不利状态后给施法者报一句，20 秒 CD 的技能不能毫无反馈', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    applyStatus(a.statuses, 'zhongdu', 6, 3)
+    applyStatus(a.statuses, 'fuzu', 5, 0.5)
+    applyStatus(a.statuses, 'zaisheng', 12, 18)
+    room.addPlayer(a, ctx('a'))
+    applyDispel(room, a, { kind: 'dispel', radius: 336 })
+    const notices = room.events.filter((e) => e.type === 'notice')
+    expect(notices).toHaveLength(1)
+    expect(notices[0]).toMatchObject({ playerId: 'a' })
+    if (notices[0].type === 'notice') expect(notices[0].text).toContain('2')
+  })
+
   it('范围外的队友不受影响', () => {
     const room = new Room()
     const a = newPlayer('a', '甲', 'xianshushi', room.map)
