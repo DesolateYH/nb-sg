@@ -43,3 +43,32 @@ export function partyShare(amount: number, n: number): number {
   if (n <= 1) return amount
   return Math.round((amount * PARTY_TOTAL_MUL) / n)
 }
+
+/**
+ * 组队页用的「分账预览」：把抽象的 1.3 倍换算成具体一句话 ——
+ * 「2 人队每人多少、全队一共多少」。只解释规则，不改任何结算；
+ * 每人所得直接调 partyShare，所以预览与真实分账永远一致。
+ *
+ * total 用 each×人数而不是 amount×倍率：整数取整后的零头也得如实呈现，
+ * 四人队每人 33、全队 132 才是玩家真能拿到的数。
+ */
+export interface PartySharePreview {
+  base: number
+  members: number
+  each: number
+  total: number
+  text: string
+}
+
+export function partySharePreview(amount: number, n: number): PartySharePreview {
+  const members = Number.isFinite(n) ? Math.max(1, Math.floor(n)) : 1
+  const each = partyShare(amount, members)
+  const total = each * members
+  return {
+    base: amount,
+    members,
+    each,
+    total,
+    text: `${members} 人队：每人 ${each}，全队共 ${total}`,
+  }
+}

@@ -15,7 +15,7 @@ import {
   WAYSTATIONS, distFromVillage, type Waystation,
 } from '../../shared/waystation'
 import { MOBS } from '../../shared/mobs'
-import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL } from '../../shared/party'
+import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL, partySharePreview } from '../../shared/party'
 import { rankPlayers, type Stats } from '../../shared/stats'
 import { ACHIEVEMENTS, achieveCount } from '../../shared/achievement'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
@@ -420,6 +420,8 @@ export class Menu {
     const head = `<h3>组队</h3>`
       + `<p class="sub">同队一起打怪，经验按 ${PARTY_TOTAL_MUL} 倍总量分账；`
       + `离得太远（${PARTY_SHARE_RANGE} 以上）或者躺着的不算</p>`
+      + `<p class="sub">以一只${esc(MOBS.zhuyeqing.name)}（${MOBS.zhuyeqing.exp} 经验）为例：`
+      + `${esc(partySharePreview(MOBS.zhuyeqing.exp, 2).text)}</p>`
 
     const invite = v.invitedBy
       ? `<div class="row"><span class="k">${esc(nameOf(v.invitedBy))}</span>`
