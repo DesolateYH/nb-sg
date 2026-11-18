@@ -138,7 +138,15 @@ export function bountyDone(b: BountyState): boolean {
  */
 export function bountyTargetName(def: BountyDef): string {
   if (!def || typeof def !== 'object') return ''
-  return def.kind === 'mob' ? (MOBS[def.mob]?.name ?? '') : def.kind === 'item' ? (ITEMS[def.item]?.name ?? '') : ''
+  // MOBS / ITEMS 是普通对象，'toString' 这类原型链键取出来是函数，
+  // `.name` 会得到 'toString' 而不是空 —— 和 bountyOf 一样只认自有属性
+  if (def.kind === 'mob') {
+    return Object.prototype.hasOwnProperty.call(MOBS, def.mob) ? (MOBS[def.mob]?.name ?? '') : ''
+  }
+  if (def.kind === 'item') {
+    return Object.prototype.hasOwnProperty.call(ITEMS, def.item) ? (ITEMS[def.item]?.name ?? '') : ''
+  }
+  return ''
 }
 
 /** 打 / 采一个这样的东西，算不算这张悬赏的进度 */
