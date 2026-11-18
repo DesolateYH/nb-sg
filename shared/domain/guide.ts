@@ -15,14 +15,16 @@
  * 所以这里是纯函数：喂「已经做过哪几件」，答「下一条是什么」。
  */
 
-export type GuideStepId = 'move' | 'attack' | 'bag' | 'bounty' | 'claim'
+export type GuideStepId = 'move' | 'attack' | 'bag' | 'bounty' | 'claim' | 'map'
 
 /**
- * 五条的顺序。**先动起来，再打，再看背包，最后才是悬赏那一整圈**：
+ * 六条的顺序。**先动起来，再打，再看背包，接着是悬赏那一整圈，最后教探索**：
  * 反过来把「接悬赏」放最前面的话，新玩家得先走到木牌前 —— 而他还不会走。
+ * 全屏地图放在最后：走完一整圈之后才需要回答「接下来往哪走」，那时候它才
+ * 是个真问题。
  */
 export const GUIDE_ORDER: readonly GuideStepId[] = [
-  'move', 'attack', 'bag', 'bounty', 'claim',
+  'move', 'attack', 'bag', 'bounty', 'claim', 'map',
 ]
 
 export function isGuideStepId(v: unknown): v is GuideStepId {

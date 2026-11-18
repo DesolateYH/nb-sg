@@ -71,6 +71,7 @@ import { Hud } from '../ui/Hud'
 import { QuestBar } from '../ui/questBar'
 import { Guide, bagPageOpen } from '../ui/guide'
 import { trackOf } from '../ui/targetSpots'
+import { worldStatusLine } from '../ui/worldMap'
 import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { TouchControls } from '../render/touchControls'
@@ -1356,6 +1357,9 @@ export class GameScene extends Phaser.Scene {
       selfX: this.recon.local.x,
       selfY: this.recon.local.y,
       bounty: this.lastSelf?.bounty ?? null,
+      status: worldStatusLine(
+        this.lastTick, ringAt(this.recon.local.x, this.recon.local.y),
+      ),
     })
 
     if (this.lastSelf) {
@@ -1432,6 +1436,9 @@ export class GameScene extends Phaser.Scene {
     if (bagPageOpen()) this.guide.record('bag')
     if (self.bounty !== null) this.guide.record('bounty')
     if (self.stats.bounties > 0) this.guide.record('claim')
+    // 认「地图开着」这个状态而不是某颗键：键盘 M、触屏「图」、追踪条「查看位置」
+    // 三条路都算做到，按过哪个键从来不是这条引导要教的事
+    if (this.worldMap.isOpen) this.guide.record('map')
     this.quest.update({
       guide: this.guide.hint(this.touchSeen),
       // 追踪条的内容从 `SelfNet.bounty` 现算，不存第二份任务进度 ——

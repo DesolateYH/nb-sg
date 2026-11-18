@@ -8,7 +8,7 @@ import { GATHER_NODES } from '../shared/gather'
 import { ITEMS } from '../shared/items'
 import { BOARD, NPC_RANGE, nearNpc } from '../shared/npc'
 import { CENTER_X, CENTER_Y, PATROL_RADIUS } from '../shared/constants'
-import { nearestSpot, spotsFoot, trackOf, villageFoot } from '../client/ui/targetSpots'
+import { nearestSpot, nextWaystationFoot, spotsFoot, trackOf, villageFoot } from '../client/ui/targetSpots'
 import { Room, newPlayer } from '../server/room'
 import { handleBountyClaim, handleBountyTake, handleGather } from '../server/net'
 import { killMob } from '../server/combatResolve'
@@ -361,5 +361,24 @@ describe('bountySpots 非法输入', () => {
     expect(bountySpots(undefined as any)).toBeNull()
     expect(() => bountySpots(42 as any)).not.toThrow()
     expect(bountySpots(42 as any)).toBeNull()
+  })
+})
+
+describe('nextWaystationFoot', () => {
+  it('没在追悬赏时，地图下方给出「下一座未踏勘驿站」的方位', () => {
+    const line = nextWaystationFoot(CENTER_X, CENTER_Y, ['cun'])
+    expect(line).toContain('驿站')
+    expect(line).toContain('踏勘')
+    // 方位取自 bearingFromVillage，距离是个正整数
+    expect(line).toMatch(/\d+/)
+  })
+
+  it('全踏勘过就是空串 —— 没有下一座可去时不占那一行', () => {
+    expect(nextWaystationFoot(0, 0, ['cun', 'xigu1', 'xigu2', 'xigu3', 'xigu4',
+      'guji1', 'guji2', 'guji3', 'guji4'])).toBe('')
+  })
+
+  it('非有限坐标给空串，不产出 NaN 方位', () => {
+    expect(nextWaystationFoot(NaN, 0, ['cun'])).toBe('')
   })
 })

@@ -102,6 +102,17 @@ describe('触屏那一版说明', () => {
     expect(all).toContain('拾取')
   })
 
+  /**
+   * 手机上开全屏地图靠任务栏那颗「图」（键盘是 M）。入场说明那一屏只出现一次，
+   * 漏了这颗键，手机玩家可能整局都不知道背包里那张全屏地图怎么开 —— 而驿站
+   * 「还有哪没去过」正是那张图才能读出来的信息。
+   */
+  it('讲清了任务栏的「图」= 全屏地图', () => {
+    const mapHint = rows.flat().find((h) => h.keys.includes('图'))
+    expect(mapHint, '触屏说明里没有「图」这颗按钮').toBeDefined()
+    expect(mapHint!.label).toContain('地图')
+  })
+
   it('讲清了要瞄的技能怎么放 —— 那是触屏上唯一不显然的一步', () => {
     expect(all).toContain('指示圈')
   })

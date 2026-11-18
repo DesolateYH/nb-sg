@@ -6,10 +6,10 @@ import { GATHER_NODES } from '../../shared/gather'
 import type { BountyState } from '../../shared/bounty'
 import { bountySpots } from '../../shared/domain/targetSpots'
 import {
-  NODE_COLOR, NPC_COLOR, legendItems, mapMarks, spotCircle, toMap, visitedCount,
+  NODE_COLOR, NPC_COLOR, bandMarks, legendItems, mapMarks, markerLegend, spotCircle, toMap, visitedCount,
   worldMapLayout, type MapLayout, type NpcMarkKind,
 } from '../ui/worldMap'
-import { spotsFoot, villageFoot } from '../ui/targetSpots'
+import { nextWaystationFoot, spotsFoot, villageFoot } from '../ui/targetSpots'
 import { DEPTH_UI } from '../ui/hudLayout'
 
 /**
@@ -51,15 +51,19 @@ export interface WorldMapUpdate {
    * 所以在 update 的提前返回之后才现算。
    */
   bounty: BountyState | null
+  /** 标题上的「此刻 …」一行，由 GameScene 从 tick + 坐标现算 */
+  status: string
 }
 
 
 /** 全屏世界地图标题。尺寸取自地图常量，避免放大地图后标题还停在旧尺寸。 */
-export function worldMapTitle(got: number, all: number): string {
+export function worldMapTitle(got: number, all: number, status?: string): string {
   // 计数理论上从 visitedCount 现算，但坏快照里非有限值会把 NaN / Infinity
   // 直接画进标题文本；退化成 0，比让玩家看见一串乱码好
   const n = (v: number): number => (Number.isFinite(v) ? v : 0)
-  return `巴郡东郊　${MAP_W} × ${MAP_H}　驿站 ${n(got)} / ${n(all)}`
+  const base = `巴郡东郊　${MAP_W} × ${MAP_H}　驿站 ${n(got)} / ${n(all)}`
+  // 没传 status 时逐字等于旧标题 —— 没打开地图的会话与旧调用一字不变
+  return status ? `${base}　·　${status}` : base
 }
 
 export class WorldMapView {
@@ -149,7 +153,7 @@ export class WorldMapView {
   /** 每帧一次。关着的时候立刻返回，一条指令都不发 */
   update(v: WorldMapUpdate): void {
     if (!this.shown) return
-    const { viewW: vw, viewH: vh, visited, selfX: sx, selfY: sy } = v
+    const { viewW: vw, viewH: vh, visited, selfX: sx, selfY: sy, status } = v
     const l = worldMapLayout(vw, vh)
     this.dim.setSize(vw, vh).setVisible(true)
 
@@ -165,16 +169,18 @@ export class WorldMapView {
 
     const c = visitedCount(visited)
     this.title
-      .setText(worldMapTitle(c.got, c.all))
+      .setText(worldMapTitle(c.got, c.all, status))
       .setPosition(l.x + l.size / 2, l.titleY + 16)
       .setVisible(true)
 
     this.used = 0
     this.g.clear()
     this.g.setVisible(true)
+    // 带名的字标先画，采集点/驿站的小方块压在它上面
+    this.drawBands(l)
     this.drawMarks(l, visited, sx, sy)
     this.drawLegend(l)
-    // 这一帧没用上的全藏起来。**放在两个 draw 之后**：它们共用同一个计数
+    // 这一帧没用上的全藏起来。**放在这些 draw 之后**：它们共用同一个计数
     for (let i = this.used; i < this.texts.length; i++) this.texts[i].setVisible(false)
 
     // 目标高亮**画在最后**：它压在采集点与驿站之上。圈里那几个小方点照样看得见
@@ -185,7 +191,11 @@ export class WorldMapView {
       // 名字挤不进去（见 client/ui/worldMap.ts 的 mapMarks）
       this.foot[0].setText(villageFoot()).setColor('#cbd3e6')
         .setPosition(l.footX, l.footY).setVisible(true)
-      this.foot[1].setVisible(false)
+      // 没在追悬赏时第二行让给「下一座未踏勘驿站」——追「走遍巴郡」时玩家
+      // 开这张图就是为了找它。全踏勘过了返回空串，那一行照旧不显示
+      const next = nextWaystationFoot(sx, sy, visited)
+      this.foot[1].setText(next).setColor('#cbd3e6')
+        .setPosition(l.footX, l.foot2Y).setVisible(next.length > 0)
       return
     }
     this.drawTarget(target.spots.map((s) => spotCircle(s, l)))
@@ -218,6 +228,25 @@ export class WorldMapView {
     }
   }
 
+  /** 四带的字标。淡金色压在底图上，读起来是「地名」而不是「目标」 */
+  private drawBands(l: MapLayout): void {
+    for (const b of bandMarks()) {
+      const p = toMap(b.x, b.y, l)
+      const t = this.next()
+      t.setText(b.label)
+        .setColor('#c9b78f')
+        .setPosition(p.x, p.y)
+        .setVisible(true)
+      // 带名底下挂一行「产什么 · 出什么怪」。颜色压一档，读起来是注解不是目标
+      const h = this.next()
+      h.setText(b.hint)
+        .setColor('#9a937f')
+        .setFontSize(10)
+        .setPosition(p.x, p.y + 15)
+        .setVisible(b.hint.length > 0)
+    }
+  }
+
   private drawMarks(
     l: MapLayout, visited: readonly string[], sx: number, sy: number,
   ): void {
@@ -231,6 +260,26 @@ export class WorldMapView {
         g.fillRect(p.x - 2.5, p.y - 2.5, 5, 5)
         g.fillStyle((item && NODE_COLOR[item]) ?? 0xffffff, 0.95)
         g.fillRect(p.x - 1.5, p.y - 1.5, 3, 3)
+        continue
+      }
+      if (m.kind === 'elite') {
+        // 守关精英：暗红的菱形 + 一圈更暗的边。形状和金色的驿站菱形分开，
+        // 色号沿用 eliteAura 的那对红 —— 这套画面里暗红只表示威胁
+        g.fillStyle(0x05070b, 0.7)
+        g.fillPoints([
+          { x: p.x, y: p.y - 8 }, { x: p.x + 8, y: p.y },
+          { x: p.x, y: p.y + 8 }, { x: p.x - 8, y: p.y },
+        ] as never[], true)
+        g.fillStyle(0x8a2f2f, 1)
+        g.fillPoints([
+          { x: p.x, y: p.y - 5.5 }, { x: p.x + 5.5, y: p.y },
+          { x: p.x, y: p.y + 5.5 }, { x: p.x - 5.5, y: p.y },
+        ] as never[], true)
+        g.fillStyle(0xd94f4f, 1)
+        g.fillPoints([
+          { x: p.x, y: p.y - 3 }, { x: p.x + 3, y: p.y },
+          { x: p.x, y: p.y + 3 }, { x: p.x - 3, y: p.y },
+        ] as never[], true)
         continue
       }
       if (m.kind === 'self') {
@@ -274,14 +323,15 @@ export class WorldMapView {
   }
 
   private drawLegend(l: MapLayout): void {
-    const items = legendItems()
+    // 材料四色 + 标记四色共一排，标签都压在三个字以内，562 的图上每格 62 px 放得下
+    const items = [...legendItems(), ...markerLegend()]
     // 图例横着排开，整行在地图宽度里居中
     const step = l.size / (items.length + 1)
     items.forEach((it, i) => {
       const x = l.x + step * (i + 1) - 26
       this.g.fillStyle(0x000000, 0.5)
       this.g.fillRect(x - 4, l.legendY - 4, 8, 8)
-      this.g.fillStyle(it.color, 1)
+      this.g.fillStyle(it.color, it.alpha ?? 1)
       this.g.fillRect(x - 2.5, l.legendY - 2.5, 5, 5)
       const t = this.next()
       t.setText(it.text)

@@ -1,10 +1,17 @@
-import { MAP_H, MAP_W } from '../../shared/constants'
+import {
+  CENTER_X, CENTER_Y, MAP_H, MAP_W, RING_INNER, RING_MID, RING_OUTER,
+} from '../../shared/constants'
 import { GATHER_NODES } from '../../shared/gather'
+import { MOBS, MOB_SPAWNS } from '../../shared/mobs'
 import { NPCS } from '../../shared/npc'
 import { WAYSTATIONS, type WaystationId } from '../../shared/waystation'
 import { ITEMS } from '../../shared/items'
 import type { ItemId } from '../../shared/types'
 import type { TargetSpot } from '../../shared/domain/targetSpots'
+import { ringAt, ringRadiusAt, type Terrain } from '../../shared/map'
+import { weatherAt, weatherName } from '../../shared/weather'
+import { dayPhase, dayTimeOf } from '../render/sky'
+import { zoneTitle } from './zoneBanner'
 
 /**
  * 全屏世界地图的**排版**。和 hudLayout.ts 同一条规矩：纯数据，不碰 Phaser，
@@ -117,7 +124,7 @@ export interface MapMark {
   y: number
   /** 显示的文字。空串 = 只画点不写字 */
   label: string
-  kind: 'station' | 'station-unknown' | 'node' | 'self' | NpcMarkKind
+  kind: 'station' | 'station-unknown' | 'node' | 'elite' | 'self' | NpcMarkKind
 }
 
 /**
@@ -168,6 +175,11 @@ export function mapMarks(visited: readonly string[], selfX: number, selfY: numbe
       kind: seen.includes(w.id as WaystationId) ? 'station' : 'station-unknown',
     })
   }
+  // 守关精英：六只贴着谷壁，是「往边上走」的理由，也是最该标在图上的目标。
+  // 坐标取自 MOB_SPAWNS 的 elite 刷新点，和悬赏取刷新点同一处出处，不另开表
+  for (const s of MOB_SPAWNS) {
+    if (s.elite) out.push({ x: s.x, y: s.y, label: '', kind: 'elite' })
+  }
   // NPC 画在驿站**之后**：中心村驿的菱形和这三个三角离得只有十几像素，
   // 后画的压在上面 —— 而「木牌在哪」是新玩家要找的，驿站碑他已经站在跟前了
   for (const n of NPCS) {
@@ -187,10 +199,33 @@ export const NODE_COLOR: Partial<Record<ItemId, number>> = {
   chitiekuang: 0xa55b40,
 }
 
+/** 图例项。`alpha` 给压暗的那一档（没去过的驿站）用 */
+export interface LegendItem {
+  color: number
+  text: string
+  alpha?: number
+}
+
 /** 图例。一行四项，与 NODE_COLOR 一一对应 —— 只画点不写字的那些靠它认 */
-export function legendItems(): { color: number; text: string }[] {
+export function legendItems(): LegendItem[] {
   return (Object.keys(NODE_COLOR) as ItemId[])
     .map((id) => ({ color: NODE_COLOR[id]!, text: ITEMS[id].name }))
+}
+
+/**
+ * 标记图例：金菱形是踏勘过的驿站、压暗的是没去过的、暗红是守关精英、黄点是自己。
+ *
+ * 从前图例只讲四种材料色，图上另外几种小符号玩家得自己猜 —— 尤其「金色 vs
+ * 压暗的金色」是「去过 vs 没去过」这条整张图最重要的信息，不说清楚等于没画。
+ * 色号与 drawMarks 用同一批，不另起一套。
+ */
+export function markerLegend(): LegendItem[] {
+  return [
+    { color: 0xe0a53c, text: '驿站' },
+    { color: 0xe0a53c, text: '未踏', alpha: 0.45 },
+    { color: 0xd94f4f, text: '精英' },
+    { color: 0xffe97a, text: '我' },
+  ]
 }
 
 /**
@@ -214,4 +249,72 @@ export function visitedCount(visited: readonly string[]): { got: number; all: nu
     got: WAYSTATIONS.filter((w) => seen.includes(w.id)).length,
     all: WAYSTATIONS.length,
   }
+}
+
+/**
+ * 打开地图时读到的「此刻外面是什么天」。
+ *
+ * 昼夜、天气、地带都是纯函数从 tick / 坐标现算的，从前只在跨带或换天那一刻
+ * 闪一条 notice；可地图是**决定下一步去哪**的那一屏，那时候正好需要知道
+ * 现在什么时辰、什么天、脚下哪一带。把三者拼成一行搭在标题上，不进协议
+ * ——快照里本来就有 tick，两端从同一个 tick 算出同一句话。
+ */
+export function worldStatusLine(tick: number, terrain: Terrain): string {
+  const phase = dayPhase(dayTimeOf(tick))
+  const weather = weatherName(weatherAt(tick).id)
+  return `此刻 ${phase} · ${weather} · ${zoneTitle(terrain).name}`
+}
+
+/** 四带在图上的字标。字写在哪里，由 ringRadiusAt 现算，不手摆坐标 */
+export interface BandMark {
+  x: number
+  y: number
+  band: Terrain
+  label: string
+  /** 这一带产什么材料、出什么普通怪，挂在带名下面那一行 */
+  hint: string
+}
+
+/**
+ * 一带一句「产什么 · 出什么怪」，从数据表现算。
+ *
+ * 采集点坐标和刷怪点坐标都已按 ringAt 分好带，名字从 ITEMS / MOBS 取 ——
+ * 不另抄一份文案，免得改了物品名或怪名之后图上还说着旧名字。守关精英不算
+ * 常驻怪：它在四带都有，拿它当「这一带的怪」会把四条提示写成同一句。
+ */
+export function bandHint(terrain: Terrain): string {
+  const item = GATHER_NODES.find((n) => ringAt(n.x, n.y) === terrain)?.item
+  const mob = MOB_SPAWNS.find((s) => ringAt(s.x, s.y) === terrain && !s.elite)?.type
+  if (!item || !mob) return ''
+  return `${ITEMS[item].name} · ${MOBS[mob].name}`
+}
+
+/**
+ * 四带各一个锚点，分散在北 / 东 / 南 / 西四个方位。
+ *
+ * 从前图上只有四条轮廓线和四个颜色的小方点，带名只在跨过去那一瞬闪 2.4 秒；
+ * 玩家决定往哪走时读不出来。半径按 ringRadiusAt 现算 —— 边界是不规则瓣状，
+ * 手写的坐标一旦改地图参数就可能落到邻带，而测试用 ringAt 钉死这件事。
+ */
+export function bandMarks(): BandMark[] {
+  const defs: { band: Terrain; label: string; angle: number; radius: (a: number) => number }[] = [
+    { band: 'bamboo', label: '竹林', angle: -Math.PI / 2,
+      radius: (a) => ringRadiusAt(RING_INNER, a) * 0.5 },
+    { band: 'creek', label: '溪谷', angle: 0,
+      radius: (a) => (ringRadiusAt(RING_INNER, a) + ringRadiusAt(RING_MID, a)) / 2 },
+    { band: 'ruins', label: '古迹', angle: Math.PI / 2,
+      radius: (a) => (ringRadiusAt(RING_MID, a) + ringRadiusAt(RING_OUTER, a)) / 2 },
+    { band: 'scree', label: '乱石岗', angle: Math.PI,
+      radius: (a) => ringRadiusAt(RING_OUTER, a) + 300 },
+  ]
+  return defs.map((d) => {
+    const r = d.radius(d.angle)
+    return {
+      x: Math.round(CENTER_X + Math.cos(d.angle) * r),
+      y: Math.round(CENTER_Y + Math.sin(d.angle) * r),
+      band: d.band,
+      label: d.label,
+      hint: bandHint(d.band),
+    }
+  })
 }

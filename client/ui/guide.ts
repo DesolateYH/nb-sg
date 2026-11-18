@@ -116,6 +116,10 @@ export function guideText(id: GuideStepId, touch: boolean): string {
       return `到中心村正西的${BOARD.name}接一张悬赏`
     case 'claim':
       return `打够数回${BOARD.name}交差`
+    case 'map':
+      // 手机端没有 M，开图靠任务栏那颗「图」；这一条必须在两份说法里各自说清
+      return touch ? '点任务栏的「图」打开全屏地图，看哪座驿站还没去过'
+        : `按 ${keyLabel(KEY.map)} 打开全屏地图，看哪座驿站还没去过`
   }
 }
 
