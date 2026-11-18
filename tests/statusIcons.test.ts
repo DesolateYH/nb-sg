@@ -17,6 +17,13 @@ describe('iconRow', () => {
     expect(iconRow([])).toEqual([])
   })
 
+  it('长时状态在图标上带剩余整秒数，短状态保持原形状', () => {
+    const long = iconRow([{ id: 'zhongdu', remain: 9.7, mag: 3, stacks: 1 }])
+    expect(long[0].seconds).toBe(9)
+    const short = iconRow([{ id: 'zhongdu', remain: ICON_FULL_S / 2, mag: 3, stacks: 1 }])
+    expect(short[0]).not.toHaveProperty('seconds')
+  })
+
   it('可叠状态在图标上带层数，不可叠状态保持原形状', () => {
     const stacked = iconRow([{ id: 'zhuihunfengjian', remain: ICON_FULL_S, mag: 5, stacks: 7 }])
     expect(stacked[0].stacks).toBe(7)

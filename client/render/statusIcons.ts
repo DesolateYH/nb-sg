@@ -26,6 +26,11 @@ export interface StatusIcon {
    * 就读不出「这一跳为什么这么疼」。
    */
   stacks?: number
+  /**
+   * 长时状态的剩余整秒数。**只在 remain ≥ ICON_FULL_S 时出现**：
+   * 短状态由收缩条表达「快结束了」，再印数字只是噪音。
+   */
+  seconds?: number
 }
 
 /**
@@ -60,6 +65,9 @@ export function iconRow(list: StatusNet[], max = ICON_MAX): StatusIcon[] {
     // 坏读数（NaN/Infinity/负数）与 1 层一样不画：层数只在真的叠起来时才有信息量
     const n = Number.isFinite(s.stacks) ? Math.floor(s.stacks) : 1
     if (n > 1) icon.stacks = n
+    if (Number.isFinite(s.remain) && s.remain > ICON_FULL_S) {
+      icon.seconds = Math.floor(s.remain)
+    }
     return icon
   })
 }
@@ -98,9 +106,12 @@ export function drawStatusIcons(
     g.fillRect(cx - ICON_W / 2 + 1, y - 4, (ICON_W - 2) * ic.ratio, 2)
     texts[i].setVisible(true)
     texts[i].setColor(`#${ic.color.toString(16).padStart(6, '0')}`)
-    // 叠层直接跟在字形后面（「风7」）。图标只有 12px 宽，另起一处 Text
-    // 要管复用与位置，读起来反而散
-    texts[i].setText(ic.stacks !== undefined ? `${ic.glyph}${ic.stacks}` : ic.glyph)
+    // 图标只有 12px 宽，附加信息只留一个：叠层数优先（每跳伤害按它放大），
+    // 其次才是长状态的剩余秒数（「毒9s」）。两者都有时不叠字，避免读成一串数字
+    const badge = ic.stacks !== undefined
+      ? String(ic.stacks)
+      : ic.seconds !== undefined ? `${ic.seconds}s` : ''
+    texts[i].setText(badge ? `${ic.glyph}${badge}` : ic.glyph)
     texts[i].setPosition(cx, y - 16)
   }
 }
