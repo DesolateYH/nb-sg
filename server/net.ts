@@ -677,7 +677,15 @@ export function handleDuelRequest(room: Room, fromId: string, targetId: string):
   const from = room.players.get(fromId)
   const target = room.players.get(targetId)
   if (!from || !target || fromId === targetId) return
-  if (from.dead || target.dead) return
+  if (from.dead) return
+  if (target.dead) {
+    // 与组队邀请同一条：躺着的人不能应战，但发起人不该对着沉默的界面干等
+    room.events.push({
+      type: 'notice', playerId: fromId,
+      text: `${target.nickname} 躺在地上，等他起来再切磋`,
+    })
+    return
+  }
   if (room.duelOf(fromId) || room.duelOf(targetId)) {
     room.events.push({ type: 'notice', playerId: fromId, text: '有人正在切磋中' })
     return
