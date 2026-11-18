@@ -25,6 +25,7 @@ import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { describeSpec, nextUnlockOf } from './skillInfo'
 import { inventorySummary } from './bagInfo'
+import { menuBadges, type MenuBadges } from './menuBadges'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -385,7 +386,24 @@ export class Menu {
 
   update(v: MenuView): void {
     this.last = v
+    this.markBadges(menuBadges(v))
     if (this.isOpen) this.render()
+  }
+
+  /** 有可交差的悬赏 / 待回应的邀请时，在对应页签与任务栏按钮上点一颗红点 */
+  private markBadges(b: MenuBadges): void {
+    const put = (sel: string, on: boolean): void => {
+      const nodes = [
+        ...this.root.querySelectorAll<HTMLElement>(`[data-tab="${sel}"]`),
+        ...this.bar.querySelectorAll<HTMLElement>(`[data-open="${sel}"]`),
+      ]
+      for (const el of nodes) {
+        if (on) el.setAttribute('data-badge', '1')
+        else el.removeAttribute('data-badge')
+      }
+    }
+    put('bounty', b.bounty)
+    put('party', b.party)
   }
 
   private render(): void {
