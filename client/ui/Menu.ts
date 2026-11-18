@@ -2,7 +2,7 @@ import { attrsOf, attackCdOf, mainAttrOf, maxHpOf, type Attrs } from '../../shar
 import { CLASSES, attackRangeOf, type MoveDef } from '../../shared/classes'
 import { INVENTORY_SLOTS } from '../../shared/constants'
 import { ITEMS, itemName } from '../../shared/items'
-import { BUYBACK, MERCHANT, SMITH, STOCK } from '../../shared/npc'
+import { BUYBACK, MERCHANT, SMITH, STOCK, liquidationValue } from '../../shared/npc'
 import { RECIPES, craftSourceHint } from '../../shared/craft'
 import {
   EQUIPS, EQUIP_PARTS, PART_NAME, equipBonus, equipOf, type Equipped,
@@ -705,6 +705,7 @@ export class Menu {
     return head
       + `<h3 style="margin-top:6px">他卖</h3>${buys}`
       + `<h3 style="margin-top:14px">他收</h3>`
+      + `<p class="sub">背包里这些全卖掉，可得 ${liquidationValue(v.inventory)} 五铢</p>`
       + (sells || `<div class="row"><span class="d">背包里没有他要的东西</span></div>`)
       + `<div class="note">价钱是 demo 自定的：一只竹叶青的期望收益约 25 五铢，`
       + `金创药 30 —— 「打一只怪够买一瓶药」是这套定价想表达的唯一关系。</div>`

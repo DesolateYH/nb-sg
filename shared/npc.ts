@@ -172,6 +172,32 @@ export const BUYBACK: Partial<Record<ItemId, number>> & {
   mj_jianzhen: 90,
 }
 
+/**
+ * 「把背包里货郎收的东西全卖了，一共值多少」。这是一个**报价估计**，
+ * 不取代任何一次真实成交（那要走 handleShopSell 的距离与格子校验）；
+ * 它回答的是玩家看着一背包杂物时最先冒出来的那个问题：这一堆到底值不值一趟。
+ *
+ * 只用收购价，与逐格「卖全部」按钮完全同一张表，不会报出一个卖不到的数。
+ * 不收的东西（货币、造物）与原型链键算 0；件数非正整数也当 0。
+ */
+export function liquidationValue(
+  inventory: readonly { itemId: ItemId; count: number }[],
+): number {
+  if (!Array.isArray(inventory)) return 0
+  // Array.isArray 会把参数收窄成 any[]，显式绑定回原类型才能安全索引 BUYBACK
+  const items: readonly { itemId: ItemId; count: number }[] = inventory
+  let total = 0
+  for (const s of items) {
+    if (!s || typeof s.itemId !== 'string'
+      || !Object.prototype.hasOwnProperty.call(BUYBACK, s.itemId)) continue
+    if (!Number.isSafeInteger(s.count) || s.count <= 0) continue
+    const price = BUYBACK[s.itemId]
+    if (price === undefined || !Number.isFinite(price)) continue
+    total += price * s.count
+  }
+  return Number.isSafeInteger(total) ? total : 0
+}
+
 /** 玩家站得够近吗。服务端与客户端共用这一条，UI 上的「太远」不会和服务端判的不一样 */
 export function nearNpc(npc: NpcDef, x: number, y: number): boolean {
   if (!npc || typeof npc !== 'object') return false
