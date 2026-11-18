@@ -70,6 +70,12 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
     // 直接返回内部数组/对象的引用，调用方改一下就会把缓冲区一起改掉
     // （调用方按实体 id 反查、排序都是现成的事）。对外一律给副本。
     if (this.frames.length === 1) return copyItems(this.frames[0].items)
+    // NaN 既不会命中两端钳制、也不会命中括号定位：t 算成 NaN 后每个插值
+    // 实体的坐标都是 NaN。退化到最新帧（与 +Infinity 同一口径），但不改变
+    // -Infinity 钳到最旧帧的既有行为。
+    if (Number.isNaN(renderTimeMs)) {
+      return copyItems(this.frames[this.frames.length - 1].items)
+    }
 
     const oldest = this.frames[0]
     const newest = this.frames[this.frames.length - 1]
