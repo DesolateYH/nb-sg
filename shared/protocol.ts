@@ -131,9 +131,12 @@ export type ClientMsg =
   /** 接受收到的那封邀请 */
   | { t: 'partyAccept' }
   | { t: 'partyLeave' }
+  /** 婉拒收到的组队邀请。没有拒绝路径的话邀请会一直挂在界面上 */
+  | { t: 'partyDecline' }
   /** 向某人邀战（切磋） */
   | { t: 'duelRequest'; id: string }
   | { t: 'duelAccept' }
+  | { t: 'duelDecline' }
   | { t: 'duelLeave' }
 
 // ---------- 服务器 → 客户端 ----------
@@ -568,12 +571,16 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return { t: 'partyAccept' }
     case 'partyLeave':
       return { t: 'partyLeave' }
+    case 'partyDecline':
+      return { t: 'partyDecline' }
     case 'duelRequest': {
       if (typeof o.id !== 'string' || o.id.length === 0 || o.id.length > 64) return null
       return { t: 'duelRequest', id: o.id }
     }
     case 'duelAccept':
       return { t: 'duelAccept' }
+    case 'duelDecline':
+      return { t: 'duelDecline' }
     case 'duelLeave':
       return { t: 'duelLeave' }
     default:

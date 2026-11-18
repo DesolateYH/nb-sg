@@ -206,6 +206,16 @@ export class Room {
     this.parties.set(pid, members)
   }
 
+  /**
+   * 逐人推送的全局播报。`notice` 事件带 `playerId`，客户端只显示发给自己的那条，
+   * 所以要让所有人看见一句话，就得给在场的每个人各推一条（见 protocol.ts）。
+   */
+  noticeAll(text: string): void {
+    for (const id of this.players.keys()) {
+      this.events.push({ type: 'notice', playerId: id, text })
+    }
+  }
+
   /** 我在和谁切磋。没有就是 null */
   duelOf(playerId: string): DuelState | null {
     return this.duels.get(playerId) ?? null
@@ -254,6 +264,9 @@ export class Room {
         this.projectiles.delete(projId)
       }
     }
+    // 收手、超时、死亡、断线都走这一个收场口。全场播报放在这里，
+    // 既不会漏掉某一种结束方式，也不会在调用方各处重复发一遍
+    this.noticeAll('切磋结束')
     return ids
   }
 

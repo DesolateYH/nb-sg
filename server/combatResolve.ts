@@ -210,6 +210,11 @@ export function killMob(
       // 而玩家读那个数时想的是「一共打了多少只」
       if (m.elite) killer.stats.elites += 1
       room.markDirty(killerId)
+      // 精英是「往边上走」的理由，打下来是整张图的一件大事。只写在击杀者
+      // 自己的战绩里，别的窗口看不出发生了什么；普通怪不报，免得刷屏
+      if (m.elite) {
+        room.noticeAll(`${killer.nickname} 击败了守关精英 ${MOBS[m.type].name}`)
+      }
     }
   }
 
@@ -250,7 +255,7 @@ function scatterAround(
   })
 }
 
-function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
+export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
   if (p.dead) return
   p.combat = OUT_OF_COMBAT_S
   p.hp = Math.max(0, p.hp - amount)
@@ -265,6 +270,9 @@ function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
     p.stats.deaths += 1
     room.markDirty(p.id)
     room.events.push({ type: 'death', kind: 'player', id: p.id })
+    // 旁观者从 death 事件里只读到一个 id，不知道是谁倒下了。播报带昵称，
+    // 于是多窗口联机时另一扇窗也能看出「甲 被怪打死了」
+    room.noticeAll(`${p.nickname} 倒下了`)
   }
 }
 
@@ -792,6 +800,7 @@ export function tickDuels(room: Room): void {
     for (const x of room.endDuel(id)) {
       room.events.push({ type: 'notice', playerId: x, text: '切磋时间到，结束' })
     }
+    room.noticeAll('一场切磋时间到，自动收场')
   }
 }
 

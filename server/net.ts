@@ -575,7 +575,16 @@ export function handlePartyInvite(room: Room, fromId: string, targetId: string):
   const target = room.players.get(targetId)
   // 死人不能发起或接受社交：与 handleDuelRequest 同一条规矩。
   // 躺在地上的角色点邀请，对面会收到一条来自尸体的通知
-  if (!from || !target || fromId === targetId || from.dead || target.dead) return
+  if (!from || !target || fromId === targetId || from.dead) return
+  if (target.dead) {
+    // 原来和「目标不存在」「自己邀自己」一起静默 return，邀请人点完按钮
+    // 什么都没发生，以为发出去了。躺着的人不能接受社交，但要说清为什么。
+    room.events.push({
+      type: 'notice', playerId: fromId,
+      text: `${target.nickname} 躺在地上，等他起来再邀请`,
+    })
+    return
+  }
   if (room.inParty(targetId)) {
     room.events.push({
       type: 'notice', playerId: fromId, text: `${target.nickname} 已经在队伍里了`,
@@ -615,12 +624,47 @@ export function handlePartyAccept(room: Room, playerId: string): void {
 export function handlePartyLeave(room: Room, playerId: string): void {
   if (!room.inParty(playerId)) return
   const me = room.players.get(playerId)
-  const others = room.partyOf(playerId).filter((id) => id !== playerId)
+  const members = room.partyOf(playerId)
+  const wasLeader = members[0] === playerId
+  const others = members.filter((id) => id !== playerId)
   room.leaveParty(playerId)
   room.events.push({ type: 'notice', playerId, text: '已退出队伍' })
+  // 队长走了才需要交代「谁接任」。队员走了队长没变，多说一句只会让人以为换人了。
+  // 只剩一人时队伍已经解散，也没有队长可接任。
+  const newLeaderId = wasLeader && others.length > 0 && room.inParty(others[0])
+    ? room.partyOf(others[0])[0]
+    : null
+  const newLeader = newLeaderId ? room.players.get(newLeaderId) : null
   for (const id of others) {
     room.events.push({
       type: 'notice', playerId: id, text: `${me?.nickname ?? '有人'} 离开了队伍`,
+    })
+    if (newLeader) {
+      room.events.push({
+        type: 'notice', playerId: id, text: `${newLeader.nickname ?? '有人'} 成为队长`,
+      })
+    }
+  }
+}
+
+/**
+ * 婉拒组队邀请。**只清自己收到的那一封**：房间按被邀请者 id 各存一封，
+ * 删别人的邀请等于替别人做决定。邀请人可能已经断线（那时候邀请已被清理），
+ * 所以通知只在他人还在房间里时发。
+ */
+export function handlePartyDecline(room: Room, playerId: string): void {
+  const hostId = room.invites.get(playerId)
+  if (hostId === undefined) return
+  // 与 handlePartyAccept 同一条规矩：躺着的人不能做社交决定，邀请要留到复活后
+  // 还能接受（tests/party.test.ts 钉住了接受路径的这条行为）。拒绝也不该例外。
+  const me = room.players.get(playerId)
+  if (!me || me.dead) return
+  room.invites.delete(playerId)
+  room.events.push({ type: 'notice', playerId, text: '已拒绝组队邀请' })
+  if (room.players.has(hostId)) {
+    room.events.push({
+      type: 'notice', playerId: hostId,
+      text: `${me?.nickname ?? '有人'} 拒绝了你的组队邀请`,
     })
   }
 }
@@ -633,7 +677,15 @@ export function handleDuelRequest(room: Room, fromId: string, targetId: string):
   const from = room.players.get(fromId)
   const target = room.players.get(targetId)
   if (!from || !target || fromId === targetId) return
-  if (from.dead || target.dead) return
+  if (from.dead) return
+  if (target.dead) {
+    // 与组队邀请同一条：躺着的人不能应战，但发起人不该对着沉默的界面干等
+    room.events.push({
+      type: 'notice', playerId: fromId,
+      text: `${target.nickname} 躺在地上，等他起来再切磋`,
+    })
+    return
+  }
   if (room.duelOf(fromId) || room.duelOf(targetId)) {
     room.events.push({ type: 'notice', playerId: fromId, text: '有人正在切磋中' })
     return
@@ -678,6 +730,8 @@ export function handleDuelAccept(room: Room, playerId: string): void {
       text: `切磋开始 —— 对手 ${other.nickname}（打不死人，结束后回到开打时的血）`,
     })
   }
+  // 两个人打起来是全场都看得见的事，旁观者也该知道这场切磋是怎么回事
+  room.noticeAll(`${me.nickname} 与 ${foe.nickname} 开始切磋`)
 }
 
 export function handleDuelLeave(room: Room, playerId: string): void {
@@ -686,6 +740,25 @@ export function handleDuelLeave(room: Room, playerId: string): void {
   for (const id of room.endDuel(playerId)) {
     room.events.push({
       type: 'notice', playerId: id, text: `${me?.nickname ?? '有人'} 收手，切磋结束`,
+    })
+  }
+}
+
+/**
+ * 婉拒邀战。**只删自己收到的那一封**，不能调用 `clearDuelInvites(playerId)`——
+ * 那个方法连自己发出去的邀战一起撤，等于替玩家收回他向别人下的战书。
+ * 死人不能做社交决定：与 handlePartyDecline 同一条规矩，邀请留着等复活。
+ */
+export function handleDuelDecline(room: Room, playerId: string): void {
+  const fromId = room.duelInvites.get(playerId)
+  if (fromId === undefined) return
+  const me = room.players.get(playerId)
+  if (!me || me.dead) return
+  room.duelInvites.delete(playerId)
+  room.events.push({ type: 'notice', playerId, text: '已婉拒切磋' })
+  if (room.players.has(fromId)) {
+    room.events.push({
+      type: 'notice', playerId: fromId, text: `${me.nickname} 婉拒了你的切磋`,
     })
   }
 }
@@ -985,11 +1058,17 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
       case 'partyLeave':
         handlePartyLeave(room, playerId)
         break
+      case 'partyDecline':
+        handlePartyDecline(room, playerId)
+        break
       case 'duelRequest':
         handleDuelRequest(room, playerId, msg.id)
         break
       case 'duelAccept':
         handleDuelAccept(room, playerId)
+        break
+      case 'duelDecline':
+        handleDuelDecline(room, playerId)
         break
       case 'duelLeave':
         handleDuelLeave(room, playerId)
