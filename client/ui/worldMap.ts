@@ -5,6 +5,9 @@ import { WAYSTATIONS, type WaystationId } from '../../shared/waystation'
 import { ITEMS } from '../../shared/items'
 import type { ItemId } from '../../shared/types'
 import type { TargetSpot } from '../../shared/domain/targetSpots'
+import type { Terrain } from '../../shared/map'
+import { ZONE_FILL } from '../render/zoneColors'
+import { zoneTitle } from './zoneBanner'
 
 /**
  * 全屏世界地图的**排版**。和 hudLayout.ts 同一条规矩：纯数据，不碰 Phaser，
@@ -188,6 +191,20 @@ export const NODE_COLOR: Partial<Record<ItemId, number>> = {
 export function legendItems(): { color: number; text: string }[] {
   return (Object.keys(NODE_COLOR) as ItemId[])
     .map((id) => ({ color: NODE_COLOR[id]!, text: ITEMS[id].name }))
+}
+
+/**
+ * 图例里的四带色块。采集物有各自的颜色（见 legendItems），但**地面底色**
+ * 本身之前没有说法：玩家看见四种颜色从内到外铺开，却不知道那是四带、
+ * 更不知道越往外怪越强。色号直接取 Backdrop 的 ZONE_FILL，
+ * 名字取 zoneTitle —— 图例和脚下那片地、那句播报说的是同一件事。
+ */
+export function zoneLegendItems(): { color: number; text: string }[] {
+  const order: Terrain[] = ['bamboo', 'creek', 'ruins', 'scree']
+  return order.map((t) => ({
+    color: ZONE_FILL[t],
+    text: zoneTitle(t).name.split(' · ')[1] ?? zoneTitle(t).name,
+  }))
 }
 
 /**

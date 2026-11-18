@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { zoneLegendItems } from '../client/ui/worldMap'
 import {
   legendItems, mapMarks, spotCircle, toMap, visitedCount, worldMapLayout,
   NODE_COLOR, NPC_COLOR,
@@ -281,6 +282,17 @@ describe('图例', () => {
     const kinds = new Set(GATHER_NODES.map((n) => n.item))
     for (const k of kinds) expect(NODE_COLOR[k], k).toBeDefined()
     expect(Object.keys(NODE_COLOR).length).toBe(kinds.size)
+  })
+
+  it('还标出四带底色 —— 图只看得见颜色，不说哪一带是哪一带就读不出难度递增', () => {
+    const zones = zoneLegendItems()
+    expect(zones.map((i) => i.text)).toEqual(['竹林', '溪谷', '古迹', '乱石岗'])
+    expect(new Set(zones.map((i) => i.color)).size).toBe(4)
+    // 色号取自 Backdrop 的地面底色，不是另编一套 —— 图例和地面必须同色
+    expect(zones[0].color).toBe(0x466b34)
+    expect(zones[1].color).toBe(0x8a7a55)
+    expect(zones[2].color).toBe(0x6e6a5f)
+    expect(zones[3].color).toBe(0x565b5c)
   })
 })
 

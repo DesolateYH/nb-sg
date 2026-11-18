@@ -7,7 +7,7 @@ import type { BountyState } from '../../shared/bounty'
 import { bountySpots } from '../../shared/domain/targetSpots'
 import {
   NODE_COLOR, NPC_COLOR, legendItems, mapMarks, spotCircle, toMap, visitedCount,
-  worldMapLayout, type MapLayout, type NpcMarkKind,
+  worldMapLayout, zoneLegendItems, type MapLayout, type NpcMarkKind,
 } from '../ui/worldMap'
 import { spotsFoot, villageFoot } from '../ui/targetSpots'
 import { DEPTH_UI } from '../ui/hudLayout'
@@ -271,7 +271,7 @@ export class WorldMapView {
   }
 
   private drawLegend(l: MapLayout): void {
-    const items = legendItems()
+    const items = [...legendItems(), ...zoneLegendItems()]
     // 图例横着排开，整行在地图宽度里居中
     const step = l.size / (items.length + 1)
     items.forEach((it, i) => {
