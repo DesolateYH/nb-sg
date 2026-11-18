@@ -692,7 +692,7 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * 事件坐标在不在视野内。屏幕外的**表现**一律不做 —— 见 render/project.ts
-   * 的 inView：地图 2400×2400、视口 1280×720，八个人散开时房间里绝大多数
+   * 的 inView：地图 9600×9600、视口 1280×720，八个人散开时房间里绝大多数
    * 伤害事件都在屏幕外，而每一条原来都要 new 一个 Text（Phaser 的 Text
    * 每次新建都要建 canvas 纹理并上传）、一个 Graphics、一个 tween 加一次音效。
    *

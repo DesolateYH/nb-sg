@@ -27,4 +27,12 @@ describe('文档里的地图尺寸不能落后于常量', () => {
     expect(Number(m![1])).toBe(MAP_W)
     expect(Number(m![2])).toBe(MAP_H)
   })
+
+  it('GameScene.visible 注释里的地图尺寸等于当前常量', () => {
+    const src = read('../client/scenes/GameScene.ts')
+    const m = src.match(/地图\s*(\d+)[×x](\d+)/)
+    expect(m, '未找到 visible 注释里的地图尺寸').not.toBeNull()
+    expect(Number(m![1])).toBe(MAP_W)
+    expect(Number(m![2])).toBe(MAP_H)
+  })
 })
