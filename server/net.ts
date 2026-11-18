@@ -615,13 +615,26 @@ export function handlePartyAccept(room: Room, playerId: string): void {
 export function handlePartyLeave(room: Room, playerId: string): void {
   if (!room.inParty(playerId)) return
   const me = room.players.get(playerId)
-  const others = room.partyOf(playerId).filter((id) => id !== playerId)
+  const members = room.partyOf(playerId)
+  const wasLeader = members[0] === playerId
+  const others = members.filter((id) => id !== playerId)
   room.leaveParty(playerId)
   room.events.push({ type: 'notice', playerId, text: '已退出队伍' })
+  // 队长走了才需要交代「谁接任」。队员走了队长没变，多说一句只会让人以为换人了。
+  // 只剩一人时队伍已经解散，也没有队长可接任。
+  const newLeaderId = wasLeader && others.length > 0 && room.inParty(others[0])
+    ? room.partyOf(others[0])[0]
+    : null
+  const newLeader = newLeaderId ? room.players.get(newLeaderId) : null
   for (const id of others) {
     room.events.push({
       type: 'notice', playerId: id, text: `${me?.nickname ?? '有人'} 离开了队伍`,
     })
+    if (newLeader) {
+      room.events.push({
+        type: 'notice', playerId: id, text: `${newLeader.nickname ?? '有人'} 成为队长`,
+      })
+    }
   }
 }
 
