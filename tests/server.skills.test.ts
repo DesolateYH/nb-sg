@@ -4,7 +4,7 @@ import { handleDuelAccept, handleDuelRequest } from '../server/net'
 import { newMob } from '../server/spawner'
 import {
   applyAllyArea, applyAllyHeal, applyDispel, applyMobStatusTick, applyPlayerStatusTick,
-  placeTrapField, resolveMobAttack,
+  placeArrowField, placeTrapField, resolveMobAttack,
   resolvePlayerAction, stepFields, stepProjectiles,
 } from '../server/combatResolve'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
@@ -676,6 +676,56 @@ describe('ally_heal（己方单体瞬回）', () => {
     expect(b.hp).toBe(10)
   })
 
+  it('满血的治疗者不再把治疗浪费在自己身上，改给射程内血最少的队友', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    a.hp = a.maxHp
+    b.hp = 10
+    b.x = a.x + 60
+    b.y = a.y
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    applyAllyHeal(room, a, { kind: 'ally_heal', range: 208, heal: 31 })
+    expect(a.hp).toBe(a.maxHp)
+    expect(b.hp).toBe(41)
+  })
+
+  it('切磋对手是敌人：残血对手不会被己方单体治疗选中', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    a.hp = a.maxHp
+    b.hp = 10
+    b.x = a.x + 60
+    b.y = a.y
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    handleDuelRequest(room, 'a', 'b')
+    handleDuelAccept(room, 'b')
+    applyAllyHeal(room, a, { kind: 'ally_heal', range: 208, heal: 31 })
+    expect(b.hp).toBe(10)
+  })
+
+  it('场外的治疗者不能越过切磋给正在切磋的队友回血', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    const c = newPlayer('c', '丙', 'haojie', room.map)
+    a.hp = a.maxHp
+    b.hp = 10
+    c.hp = 20
+    b.x = a.x + 60
+    b.y = a.y
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    room.addPlayer(c, ctx('c'))
+    handleDuelRequest(room, 'b', 'c')
+    handleDuelAccept(room, 'c')
+    applyAllyHeal(room, a, { kind: 'ally_heal', range: 208, heal: 31 })
+    expect(b.hp).toBe(10)
+  })
+
   it('不超过上限，并发一条 heal 事件', () => {
     const room = new Room()
     const a = newPlayer('a', '甲', 'xianshushi', room.map)
@@ -701,6 +751,28 @@ describe('ally_heal（己方单体瞬回）', () => {
   })
 })
 
+describe('切磋中的阵法', () => {
+  it('切磋里箭阵也会射对手 —— 否则游侠这一招在切磋里是空按钮', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'youxia', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    a.x = 1000
+    a.y = 1000
+    b.x = 1040
+    b.y = 1000
+    const hp0 = b.hp
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    handleDuelRequest(room, 'a', 'b')
+    handleDuelAccept(room, 'b')
+    const spec = CLASSES.youxia.moves[0].spec
+    if (spec.kind !== 'arrow_field') throw new Error('应为 arrow_field')
+    placeArrowField(room, a, spec, 1040, 1000)
+    stepFields(room)
+    expect(b.hp).toBeLessThan(hp0)
+  })
+})
+
 describe('dispel（太极清灵术）', () => {
   it('清掉范围内己方的不利状态，留下有益的', () => {
     const room = new Room()
@@ -711,6 +783,20 @@ describe('dispel（太极清灵术）', () => {
     applyStatus(a.statuses, 'zaisheng', 12, 18)   // 有益
     applyDispel(room, a, { kind: 'dispel', radius: 336 })
     expect(a.statuses.map((s) => s.id)).toEqual(['zaisheng'])
+  })
+
+  it('清掉不利状态后给施法者报一句，20 秒 CD 的技能不能毫无反馈', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'xianshushi', room.map)
+    applyStatus(a.statuses, 'zhongdu', 6, 3)
+    applyStatus(a.statuses, 'fuzu', 5, 0.5)
+    applyStatus(a.statuses, 'zaisheng', 12, 18)
+    room.addPlayer(a, ctx('a'))
+    applyDispel(room, a, { kind: 'dispel', radius: 336 })
+    const notices = room.events.filter((e) => e.type === 'notice')
+    expect(notices).toHaveLength(1)
+    expect(notices[0]).toMatchObject({ playerId: 'a' })
+    if (notices[0].type === 'notice') expect(notices[0].text).toContain('2')
   })
 
   it('范围外的队友不受影响', () => {

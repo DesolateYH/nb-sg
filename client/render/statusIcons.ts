@@ -19,6 +19,18 @@ export interface StatusIcon {
   color: number
   /** 收缩条的比例，0~1 */
   ratio: number
+  /**
+   * 叠层数。**只在 > 1 时出现**：快照里绝大多数状态不可叠，
+   * 给每个图标都塞一个 `stacks: 1` 会让调用方多一层无意义的数据。
+   * 追魂风箭最多 10 层，而每跳伤害 = mag × stacks —— 不画出来玩家
+   * 就读不出「这一跳为什么这么疼」。
+   */
+  stacks?: number
+  /**
+   * 长时状态的剩余整秒数。**只在 remain ≥ ICON_FULL_S 时出现**：
+   * 短状态由收缩条表达「快结束了」，再印数字只是噪音。
+   */
+  seconds?: number
 }
 
 /**
@@ -48,11 +60,18 @@ export function iconRow(list: StatusNet[], max = ICON_MAX): StatusIcon[] {
     // 快照里 remain 可能是 NaN / Infinity（旧服务端、坏读数）。直接相除会得
     // NaN ratio，喂给 fillRect 就是一条 NaN 宽的条 —— 静默画坏，先夹回有限。
     const remain = Number.isFinite(s.remain) ? s.remain : 0
-    return {
+    const icon: StatusIcon = {
       glyph: def.glyph,
       color: def.color,
       ratio: Math.max(0, Math.min(1, remain / ICON_FULL_S)),
     }
+    // 坏读数（NaN/Infinity/负数）与 1 层一样不画：层数只在真的叠起来时才有信息量
+    const n = Number.isFinite(s.stacks) ? Math.floor(s.stacks) : 1
+    if (n > 1) icon.stacks = n
+    if (Number.isFinite(s.remain) && s.remain > ICON_FULL_S) {
+      icon.seconds = Math.floor(s.remain)
+    }
+    return icon
   })
 }
 
@@ -90,7 +109,12 @@ export function drawStatusIcons(
     g.fillRect(cx - ICON_W / 2 + 1, y - 4, (ICON_W - 2) * ic.ratio, 2)
     texts[i].setVisible(true)
     texts[i].setColor(`#${ic.color.toString(16).padStart(6, '0')}`)
-    texts[i].setText(ic.glyph)
+    // 图标只有 12px 宽，附加信息只留一个：叠层数优先（每跳伤害按它放大），
+    // 其次才是长状态的剩余秒数（「毒9s」）。两者都有时不叠字，避免读成一串数字
+    const badge = ic.stacks !== undefined
+      ? String(ic.stacks)
+      : ic.seconds !== undefined ? `${ic.seconds}s` : ''
+    texts[i].setText(badge ? `${ic.glyph}${badge}` : ic.glyph)
     texts[i].setPosition(cx, y - 16)
   }
 }

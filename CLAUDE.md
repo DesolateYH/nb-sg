@@ -116,3 +116,17 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **锁定弹的命中目标可直接查表**：`projectileCanHit` 已把锁定弹限制到 `pr.targetId` 那一个怪，而 `room.mobs.get(pr.targetId)` 在子步开头本就取过（追方向用）。命中结算直接用这一个，别再每子步遍历整张怪表。
 - **特效几何的 NaN 守门在纯数据函数里做**：`iconRow` 的 ratio 由 `remain / ICON_FULL_S` 得，非有限 remain 会在 `fillRect` 变成 NaN 宽却静默画坏；在纯函数里先把 remain 夹回 0 再除法，不要指望渲染层报错。
 - **TDD 的红必须针对最终实现**：零速弹丸那条先做了「直接 return false」（全量回归炸到既有瞬击测试），再做「stepProjectiles 立即清理」（评审发现会提前删掉后来可命中的弹丸），最终用「按 dt 消耗 traveled 寿命」才通过。方向改了就要重新回退实现、重新抓 RED，不能沿用旧方案的红。
+## 2026-11-18 si-f 自我迭代（战斗/技能域 10 轮，10 提交）
+
+- **评审可复用一个会话**：嵌套 `subagent` 受深度上限阻断，改用
+  `opencode run --session ses-falsify-si-f --model opencode-go/hy4-flash-free --agent general --auto`，
+  后续每轮带同一个 `--session` 续跑，免去每轮冷加载 MCP。会话 ID 记在
+  `.self-iteration/falsifier-session.txt`。评审会真跑测试、也会留下临时探针文件
+  （如 `tests/_falsify.test.ts`），提交前先看 `git status` 清掉。
+- **改「最近」为「最残血」会暴露隐含假设**：`applyAllyHeal` 原来恒挑施法者自己
+  （距离 0），所以 foe 守卫/切磋隔离从来没被真正触发过。改成按血量挑之后
+  必须显式排除对手、正在切磋的第三方，否则评审会用「残血对手被回血」打回。
+- **昏迷打断蓄气要放在 cast 分支之前**：`stepPlayer` 里删除 castRemain 的守门
+  必须在 `if (p.castRemain > 0)` 那段之前，否则已在读条的招照常 castDone。
+- **切磋里的阵法曾经是空按钮**：`stepFields` 只遍历 `room.mobs`，对手不在其中；
+  箭阵/旋箭阵要靠 `duelFoe(room, owner)` 才打得中人。

@@ -335,6 +335,19 @@ describe('技能：按槽位', () => {
     expect(p.castSlot).toBe(-1)
   })
 
+  it('昏迷打断蓄气：被打断的招不产生 castDone，醒来也不会续放', () => {
+    const p = mkPlayer('yinyangshi', { level: 1 })
+    const ctx = mkCtx('yinyangshi')
+    run(p, ctx, { type: 'cast', slot: 1, x: CENTER_X + 150, y: CENTER_Y })
+    expect(p.castRemain).toBeGreaterThan(0)
+    applyStatus(p.statuses, 'hunmi', 2)
+    const steps = Math.ceil(CLASSES.yinyangshi.moves[1].castTime / SIM_DT) + 1
+    const acts = run(p, ctx, null, steps)
+    expect(acts.filter((a) => a.type === 'castDone')).toEqual([])
+    expect(p.castRemain).toBe(0)
+    expect(p.castSlot).toBe(-1)
+  })
+
   it('cast 非有限落点按无落点扱：朝向不变，castTarget 为空，castDone 不带 NaN', () => {
     const p = mkPlayer('yinyangshi', { level: 1 })
     const ctx = mkCtx('yinyangshi')

@@ -1,4 +1,4 @@
-import type { AttackSpec } from '../../shared/classes'
+import type { AttackSpec, MoveDef } from '../../shared/classes'
 import { STATUSES, type StatusApply } from '../../shared/status'
 
 /**
@@ -14,17 +14,32 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
     .filter((a) => Object.prototype.hasOwnProperty.call(STATUSES, a.id))
     .map((a) => {
       const def = STATUSES[a.id]
+      // 叠层上限是状态目录里的不变量，官方明写的那条（追魂风箭 10 层）
+      // 如果不出现在技能页，玩家只能从 README 才知道每跳为什么会越打越疼
+      const cap = def.maxStacks !== undefined && def.maxStacks > 1
+        ? `，最多 ${def.maxStacks} 层`
+        : ''
     switch (def.effect) {
       case 'dot':
-        return `${def.name} 每 ${def.interval} 秒 −${a.mag ?? 0}，持续 ${a.duration} 秒`
+        return `${def.name} 每 ${def.interval} 秒 −${a.mag ?? 0}，持续 ${a.duration} 秒${cap}`
       case 'regen':
-        return `${def.name} 每 ${def.interval} 秒 +${a.mag ?? 0}，持续 ${a.duration} 秒`
+        return `${def.name} 每 ${def.interval} 秒 +${a.mag ?? 0}，持续 ${a.duration} 秒${cap}`
       case 'moveMul':
-        return `${def.name} 移速 ×${a.mag ?? 1}，持续 ${a.duration} 秒`
+        return `${def.name} 移速 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}`
       case 'actionBlock':
-        return `${def.name} ${a.duration} 秒`
+        return `${def.name} ${a.duration} 秒${cap}`
     }
   })
+}
+
+/**
+ * 蓄气这一行写什么。只报「蓄气 N 秒」会让玩家以为那只是个短暂的出手延迟，
+ * 实际上这段时间人钉在原地、挨控还会整条丢失（招式页是唯一能提前说清的地方）。
+ * 纯函数，菜单卡片直接拿返回值拼行。
+ */
+export function castHint(move: MoveDef): string | null {
+  if (!Number.isFinite(move.castTime) || move.castTime <= 0) return null
+  return `蓄气 ${move.castTime} 秒，期间不能移动，被打断整条丢失`
 }
 
 /**
@@ -93,7 +108,9 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
       return {
         proto: '己方单体瞬回',
         range: `射程 ${spec.range}`,
-        extra: [`回复 ${spec.heal} 点`],
+        // 选谁不是「最近的」，而是射程内生命最少的那个 —— 规则改过之后
+        // 技能页不说清楚，玩家会以为奶妈按了却没给自己加血是 bug
+        extra: [`回复 ${spec.heal} 点`, '优先治疗射程内生命最少的队友'],
       }
     case 'dispel':
       return {

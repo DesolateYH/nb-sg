@@ -7,7 +7,7 @@ import {
   REGEN_INTERVAL_S, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
 } from '../shared/constants'
 import { rollDrops } from './spawner'
-import { circlesOverlap, inLine, inRange } from '../shared/combat'
+import { circlesOverlap, inLine, inRange, pickHealTarget } from '../shared/combat'
 import { equipBonus } from '../shared/equip'
 import { blocked, type MapDef } from '../shared/map'
 import { ELITE, MOBS, eliteAtkOf, SLAM_MUL, SLAM_RADIUS,
@@ -575,15 +575,15 @@ export function placeTrapField(
 export function applyAllyHeal(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_heal' }>,
 ): void {
-  let target: PlayerState | null = null
-  let best = Infinity
-  for (const other of room.players.values()) {
-    if (other.dead) continue
-    const d = Math.hypot(other.x - p.x, other.y - p.y)
-    if (d > spec.range || d >= best) continue
-    best = d
-    target = other
-  }
+  // 治疗遵守切磋隔离：场外第三人不能隔着场次给正在切磋的队友回血，
+  // 切磋中的人只能治自己（对手是敌人，更不能被按血量挑进来）。
+  const casterDuel = room.duelOf(p.id)
+  const cands = [...room.players.values()].filter((o) => (
+    casterDuel ? o.id === p.id : !room.duelOf(o.id)
+  ))
+  const targetId = pickHealTarget(cands, p.x, p.y, spec.range)
+  if (!targetId) return
+  const target = room.players.get(targetId)
   if (!target) return
   const before = target.hp
   target.hp = Math.min(target.maxHp, target.hp + spec.heal)
@@ -605,6 +605,7 @@ export function applyDispel(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'dispel' }>,
 ): void {
   const foeId = duelFoe(room, p)?.id
+  let cleared = 0
   for (const other of room.players.values()) {
     if (other.dead) continue
     // 切磋对手是敌人不是己方：驱散替他清毒等于白送队友
@@ -615,7 +616,16 @@ export function applyDispel(
       // 只清目录里明确标 harmful 的 —— 守卫与 tickStatuses 同式。
       if (!s || typeof s.id !== 'string'
         || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) return true
-      return !STATUSES[s.id].harmful
+      const harmful = STATUSES[s.id].harmful
+      if (harmful) cleared++
+      return !harmful
+    })
+  }
+  // 20 秒 CD 的一招，清没清干净玩家原来完全看不出来（血条上少个图标没人会注意）。
+  // 报一句实际清掉的数量，一个都没清时不刷空提示
+  if (cleared > 0) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `太极清灵术清除了 ${cleared} 个不利状态`,
     })
   }
 }
@@ -632,8 +642,19 @@ export function stepFields(room: Room): void {
       room.fields.delete(id)
       continue
     }
+    // 阵法属于施法者：切磋里对手是合法的敌方目标，不认它的话游侠的
+    // 箭阵 / 旋箭阵在切磋中整个原型都变成空按钮
+    const owner = room.players.get(f.ownerId)
+    const foe = owner ? duelFoe(room, owner) : null
     if (f.kind === 'trap') {
-      // 触碰即挂状态、阵法立刻消失（官方明文）。一次只吃一个踩上来的
+      // 触碰即挂状态、阵法立刻消失（官方明文）。切磋对手也算「敌人」
+      if (foe && !foe.dead
+        && circlesOverlap(f.x, f.y, f.radius, foe.x, foe.y, PLAYER_R)) {
+        applyAll(foe, f.applies)
+        room.fields.delete(id)
+        continue
+      }
+      // 一次只吃一个踩上来的
       for (const m of room.mobs.values()) {
         if (m.dead) continue
         if (!circlesOverlap(f.x, f.y, f.radius, m.x, m.y, MOB_R)) continue
@@ -647,6 +668,13 @@ export function stepFields(room: Room): void {
     f.cd = f.cd > TICK_DT ? f.cd - TICK_DT : 0
     if (f.cd > 0) continue
 
+    // 切磋对手先判（与 stepProjectiles 同式）：自动炮台一 tick 只射一个
+    if (foe && !foe.dead
+      && circlesOverlap(f.x, f.y, f.radius, foe.x, foe.y, PLAYER_R)) {
+      f.cd = f.cdMax
+      hurtDuel(room, foe, f.damage)
+      continue
+    }
     let target: MobState | null = null
     let best = Infinity
     for (const m of room.mobs.values()) {

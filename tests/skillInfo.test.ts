@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { describeSpec } from '../client/ui/skillInfo'
+import { castHint, describeSpec } from '../client/ui/skillInfo'
 import { CLASSES, CLASS_IDS } from '../shared/classes'
 
 /**
@@ -54,6 +54,21 @@ describe('招式说明', () => {
     expect(describeSpec(CLASSES.youxia.moves[0].spec).extra.join()).toContain('秒')
   })
 
+  it('可叠状态把官方的层数上限写进说明 —— 旋风箭的 10 层不能只躺在 README 里', () => {
+    const xuan = describeSpec(CLASSES.youxia.moves[1].spec).extra.join()
+    expect(xuan).toContain('追魂风箭')
+    expect(xuan).toContain('10 层')
+    // 不可叠的状态不该凭空多出「层」这个字
+    const buwang = describeSpec(CLASSES.haojie.moves[0].spec).extra.join()
+    expect(buwang).not.toContain('层')
+  })
+
+  it('单体治疗说明要写清挑谁 —— 满血奶妈给自己加血的旧行为已经改了', () => {
+    const healer = describeSpec(CLASSES.xianshushi.moves[0].spec)
+    expect(healer.proto).toContain('瞬回')
+    expect(healer.extra.join()).toContain('生命最少')
+  })
+
   it('三个新原型都有说明', () => {
     // 回春术（ally_heal）、太极清灵术（dispel）、旋箭阵（trap_field）
     expect(describeSpec(CLASSES.xianshushi.moves[0].spec).proto).toContain('瞬回')
@@ -74,6 +89,14 @@ describe('招式说明', () => {
     expect(() => describeSpec(spec)).not.toThrow()
     // 已知的照常用，陌生的那条不出现也不许挣占位
     expect(describeSpec(spec).extra.join()).toContain('减速')
+  })
+
+  it('蓄气提示说清代价：期间不能移动，被打断整条丢失', () => {
+    const hint = castHint(CLASSES.yinyangshi.moves[1])
+    expect(hint).not.toBeNull()
+    expect(hint).toContain('不能移动')
+    expect(hint).toContain('打断')
+    expect(castHint(CLASSES.jianshi.moves[0])).toBeNull()
   })
 
   it('蓄气不在 describeSpec 里 —— 它搬到 MoveDef.castTime 了', () => {
