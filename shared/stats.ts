@@ -24,6 +24,33 @@ export function emptyStats(): Stats {
   return { kills: 0, elites: 0, deaths: 0, bounties: 0 }
 }
 
+/**
+ * 战绩在人物页上的三行文案。原来四行 `row(...)` 的 label / value / desc / off
+ * 都写在 UI 里，抽成纯函数后要用同一份文案的地方（人物页、分享、未来的总结页）
+ * 不必各写一遍。精英不单独占一行 —— 它本来就是击杀那行的注脚。
+ *
+ * 面板数字不漂亮地画成 NaN：坏值一律归零，与 parseStats 的净化口径一致。
+ */
+export interface StatsLine {
+  label: string
+  value: string
+  desc: string
+  off: boolean
+}
+
+export function statsLines(s: Stats): StatsLine[] {
+  const n = (v: number): number => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0)
+  const kills = n(s?.kills)
+  const elites = n(s?.elites)
+  const deaths = n(s?.deaths)
+  const bounties = n(s?.bounties)
+  return [
+    { label: '击杀', value: String(kills), desc: `其中守关精英 ${elites} 只`, off: false },
+    { label: '阵亡', value: String(deaths), desc: deaths === 0 ? '一次都没倒下' : '', off: true },
+    { label: '悬赏', value: String(bounties), desc: '张已交差', off: false },
+  ]
+}
+
 const KEYS: (keyof Stats)[] = ['kills', 'elites', 'deaths', 'bounties']
 
 /**

@@ -16,7 +16,7 @@ import {
 } from '../../shared/waystation'
 import { MOBS } from '../../shared/mobs'
 import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL, partySharePreview } from '../../shared/party'
-import { rankPlayers, type Stats } from '../../shared/stats'
+import { rankPlayers, statsLines, type Stats } from '../../shared/stats'
 import { ACHIEVEMENTS, achieveCount } from '../../shared/achievement'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
 import { STATUSES } from '../../shared/status'
@@ -744,9 +744,7 @@ export class Menu {
       + `<h3 style="margin-top:14px">装备</h3>`
       + this.renderGear(v)
       + `<h3 style="margin-top:14px">战绩</h3>`
-      + row('击杀', v.stats.kills, `其中守关精英 ${v.stats.elites} 只`)
-      + row('阵亡', v.stats.deaths, v.stats.deaths === 0 ? '一次都没倒下' : '', true)
-      + row('悬赏', v.stats.bounties, '张已交差')
+      + statsLines(v.stats).map((r) => row(r.label, r.value, r.desc, r.off)).join('')
       + this.renderAchievements(v)
       + `<div class="note">移速 ${c.speed}　普攻射程 ${attackRangeOf(v.cls)}`
       + `　—— 这两项来自职业，不由属性驱动<br />`
