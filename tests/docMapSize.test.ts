@@ -42,4 +42,15 @@ describe('文档里的地图尺寸不能落后于常量', () => {
     expect(m, '未找到 README 深度分层那一行').not.toBeNull()
     expect(Number(m![1])).toBeGreaterThanOrEqual(MAP_H)
   })
+
+  // 这几处都用了现在时（"世界已经是" / "是" / "整张"），不是在讲历史版本
+  for (const rel of [
+    '../client/ui/worldMap.ts',
+    '../shared/domain/targetSpots.ts',
+    '../client/render/rim.ts',
+  ]) {
+    it(`${rel} 不再把当前地图说成 4800×4800`, () => {
+      expect(read(rel)).not.toContain('4800×4800')
+    })
+  }
 })
