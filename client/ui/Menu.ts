@@ -3,7 +3,7 @@ import { CLASSES, attackRangeOf, type MoveDef } from '../../shared/classes'
 import { INVENTORY_SLOTS } from '../../shared/constants'
 import { ITEMS, itemName } from '../../shared/items'
 import { BUYBACK, MERCHANT, SMITH, STOCK } from '../../shared/npc'
-import { RECIPES } from '../../shared/craft'
+import { RECIPES, craftSourceHint } from '../../shared/craft'
 import {
   EQUIPS, EQUIP_PARTS, PART_NAME, equipBonus, equipOf, type Equipped,
 } from '../../shared/equip'
@@ -500,8 +500,9 @@ export class Menu {
       const costs = r.costs.map((c) => {
         const n = have(c.itemId)
         const ok = n >= c.count
+        const src = craftSourceHint(c.itemId)
         return `<span class="${ok ? '' : 'lack'}">${esc(itemName(c.itemId))}`
-          + ` ${n}/${c.count}</span>`
+          + ` ${n}/${c.count}${src ? `（${esc(src)}）` : ''}</span>`
       }).join('　')
       const moneyOk = v.wuzhu >= r.wuzhu
       const ok = lvOk && moneyOk && r.costs.every((c) => have(c.itemId) >= c.count)
