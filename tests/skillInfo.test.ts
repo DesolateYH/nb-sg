@@ -63,6 +63,12 @@ describe('招式说明', () => {
     expect(buwang).not.toContain('层')
   })
 
+  it('单体治疗说明要写清挑谁 —— 满血奶妈给自己加血的旧行为已经改了', () => {
+    const healer = describeSpec(CLASSES.xianshushi.moves[0].spec)
+    expect(healer.proto).toContain('瞬回')
+    expect(healer.extra.join()).toContain('生命最少')
+  })
+
   it('三个新原型都有说明', () => {
     // 回春术（ally_heal）、太极清灵术（dispel）、旋箭阵（trap_field）
     expect(describeSpec(CLASSES.xianshushi.moves[0].spec).proto).toContain('瞬回')

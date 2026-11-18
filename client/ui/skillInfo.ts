@@ -108,7 +108,9 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
       return {
         proto: '己方单体瞬回',
         range: `射程 ${spec.range}`,
-        extra: [`回复 ${spec.heal} 点`],
+        // 选谁不是「最近的」，而是射程内生命最少的那个 —— 规则改过之后
+        // 技能页不说清楚，玩家会以为奶妈按了却没给自己加血是 bug
+        extra: [`回复 ${spec.heal} 点`, '优先治疗射程内生命最少的队友'],
       }
     case 'dispel':
       return {
