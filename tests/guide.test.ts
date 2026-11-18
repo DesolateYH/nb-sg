@@ -174,6 +174,15 @@ describe('五条的文案', () => {
     expect(guideText('bounty', false)).toContain('正西')
     expect(guideText('bounty', false)).toContain('悬赏木牌')
   })
+
+  it('接/交悬赏的触屏文案要说「用」按钮 —— 手机上它是交互的唯一入口', () => {
+    // 手机上没有 E 键：采集、打造、发车、接悬赏、买卖全走任务栏那颗「用」。
+    // 照搬键盘那份只说「到木牌接一张」，玩家走到跟前不知道点哪里。
+    for (const id of ['bounty', 'claim'] as const) {
+      expect(guideText(id, true), id).toContain('用')
+      expect(guideText(id, true), id).not.toBe(guideText(id, false))
+    }
+  })
 })
 
 describe('Guide', () => {

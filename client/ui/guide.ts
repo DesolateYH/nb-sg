@@ -113,9 +113,15 @@ export function guideText(id: GuideStepId, touch: boolean): string {
     case 'bag':
       return touch ? '点左上一排的「背包」看看' : `按 ${keyLabel(KEY.bag)} 打开背包`
     case 'bounty':
-      return `到中心村正西的${BOARD.name}接一张悬赏`
+      // 手机上没有 E 键：任务栏那颗「用」是接悬赏/采集/打造/发车/买卖的唯一入口。
+      // 只说「到木牌接一张」的话，玩家走到跟前仍不知道点哪里才算交互。
+      return touch
+        ? `走到中心村正西的${BOARD.name}前，点「用」接一张悬赏`
+        : `到中心村正西的${BOARD.name}接一张悬赏`
     case 'claim':
-      return `打够数回${BOARD.name}交差`
+      return touch
+        ? `打够数回${BOARD.name}前，点「用」交差`
+        : `打够数回${BOARD.name}交差`
   }
 }
 
