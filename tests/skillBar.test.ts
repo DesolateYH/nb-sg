@@ -1,9 +1,24 @@
-import { describe, it, expect } from 'vitest'
-import { skillBarSlots } from '../client/render/skillBar'
+import { describe, it, expect, vi } from 'vitest'
+import { drawSkillBar, skillBarSlots } from '../client/render/skillBar'
 import { CLASSES } from '../shared/classes'
 import type { ClassId } from '../shared/types'
 
 const zeros = (n: number): number[] => Array.from({ length: n }, () => 0)
+
+function fakeGfx(count: number): any {
+  const text = (): any => ({
+    setPosition: vi.fn(), setText: vi.fn(), setColor: vi.fn(), setFontSize: vi.fn(),
+  })
+  return {
+    g: {
+      clear: vi.fn(), fillStyle: vi.fn(), fillRoundedRect: vi.fn(), fillRect: vi.fn(),
+      lineStyle: vi.fn(), strokeRoundedRect: vi.fn(),
+    },
+    labels: Array.from({ length: count }, text),
+    keys: Array.from({ length: count }, text),
+    cds: Array.from({ length: count }, text),
+  }
+}
 
 describe('skillBarSlots', () => {
   it('格子数 = 该职业招式总数，未解锁的也占位', () => {
@@ -88,6 +103,28 @@ describe('cdLeft', () => {
   it('cdLeft > 0 与 ratio > 0 同进同退 —— 不同步会出现「有秒数但没遮罩」', () => {
     const slots = skillBarSlots('jianshi', 25, [0, 2, 0, 0.001, 0, 0, 0], 0, -1)
     for (const s of slots) expect(s.cdLeft > 0).toBe(s.ratio > 0)
+  })
+})
+
+describe('冷却读数的显示', () => {
+  it('CD 只剩 0.04 秒时不印「0.0」 —— 看着像好了、按下去却没反应', () => {
+    // toFixed(1) 会把 0.04 打印成 0.0，而 ratio 仍 > 0（遮罩还在）。
+    // 玩家读到 0.0 就等于被告知可以放，结果白按一次。
+    const gfx = fakeGfx(7)
+    const slots = skillBarSlots('jianshi', 25, [0.04, 0, 0, 0, 0, 0, 0], 0, -1)
+    drawSkillBar(gfx, 800, 600, slots)
+    const shown = gfx.cds[0].setText.mock.calls.map((c: string[]) => c[0])
+    expect(shown, '0.0 会被读成「已就绪」').not.toContain('0.0')
+    expect(shown).toContain('0.1')
+  })
+
+  it('10 秒以上取整秒、10 秒以下保留一位小数', () => {
+    const gfx = fakeGfx(7)
+    const slots = skillBarSlots('jianshi', 25, [12.3, 3.46, 0, 0, 0, 0, 0], 0, -1)
+    drawSkillBar(gfx, 800, 600, slots)
+    expect(gfx.cds[0].setText).toHaveBeenCalledWith('13')
+    expect(gfx.cds[1].setText).toHaveBeenCalledWith('3.5')
+    expect(gfx.cds[2].setText).toHaveBeenCalledWith('')
   })
 })
 
