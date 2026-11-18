@@ -1,4 +1,6 @@
-import { MAP_H, MAP_W } from '../../shared/constants'
+import {
+  CENTER_X, CENTER_Y, MAP_H, MAP_W, RING_INNER, RING_MID, RING_OUTER,
+} from '../../shared/constants'
 import { GATHER_NODES } from '../../shared/gather'
 import { MOB_SPAWNS } from '../../shared/mobs'
 import { NPCS } from '../../shared/npc'
@@ -6,7 +8,7 @@ import { WAYSTATIONS, type WaystationId } from '../../shared/waystation'
 import { ITEMS } from '../../shared/items'
 import type { ItemId } from '../../shared/types'
 import type { TargetSpot } from '../../shared/domain/targetSpots'
-import type { Terrain } from '../../shared/map'
+import { ringRadiusAt, type Terrain } from '../../shared/map'
 import { weatherAt, weatherName } from '../../shared/weather'
 import { dayPhase, dayTimeOf } from '../render/sky'
 import { zoneTitle } from './zoneBanner'
@@ -234,4 +236,41 @@ export function worldStatusLine(tick: number, terrain: Terrain): string {
   const phase = dayPhase(dayTimeOf(tick))
   const weather = weatherName(weatherAt(tick).id)
   return `此刻 ${phase} · ${weather} · ${zoneTitle(terrain).name}`
+}
+
+/** 四带在图上的字标。字写在哪里，由 ringRadiusAt 现算，不手摆坐标 */
+export interface BandMark {
+  x: number
+  y: number
+  band: Terrain
+  label: string
+}
+
+/**
+ * 四带各一个锚点，分散在北 / 东 / 南 / 西四个方位。
+ *
+ * 从前图上只有四条轮廓线和四个颜色的小方点，带名只在跨过去那一瞬闪 2.4 秒；
+ * 玩家决定往哪走时读不出来。半径按 ringRadiusAt 现算 —— 边界是不规则瓣状，
+ * 手写的坐标一旦改地图参数就可能落到邻带，而测试用 ringAt 钉死这件事。
+ */
+export function bandMarks(): BandMark[] {
+  const defs: { band: Terrain; label: string; angle: number; radius: (a: number) => number }[] = [
+    { band: 'bamboo', label: '竹林', angle: -Math.PI / 2,
+      radius: (a) => ringRadiusAt(RING_INNER, a) * 0.5 },
+    { band: 'creek', label: '溪谷', angle: 0,
+      radius: (a) => (ringRadiusAt(RING_INNER, a) + ringRadiusAt(RING_MID, a)) / 2 },
+    { band: 'ruins', label: '古迹', angle: Math.PI / 2,
+      radius: (a) => (ringRadiusAt(RING_MID, a) + ringRadiusAt(RING_OUTER, a)) / 2 },
+    { band: 'scree', label: '乱石岗', angle: Math.PI,
+      radius: (a) => ringRadiusAt(RING_OUTER, a) + 300 },
+  ]
+  return defs.map((d) => {
+    const r = d.radius(d.angle)
+    return {
+      x: Math.round(CENTER_X + Math.cos(d.angle) * r),
+      y: Math.round(CENTER_Y + Math.sin(d.angle) * r),
+      band: d.band,
+      label: d.label,
+    }
+  })
 }

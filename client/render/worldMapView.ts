@@ -6,7 +6,7 @@ import { GATHER_NODES } from '../../shared/gather'
 import type { BountyState } from '../../shared/bounty'
 import { bountySpots } from '../../shared/domain/targetSpots'
 import {
-  NODE_COLOR, NPC_COLOR, legendItems, mapMarks, spotCircle, toMap, visitedCount,
+  NODE_COLOR, NPC_COLOR, bandMarks, legendItems, mapMarks, spotCircle, toMap, visitedCount,
   worldMapLayout, type MapLayout, type NpcMarkKind,
 } from '../ui/worldMap'
 import { nextWaystationFoot, spotsFoot, villageFoot } from '../ui/targetSpots'
@@ -173,9 +173,11 @@ export class WorldMapView {
     this.used = 0
     this.g.clear()
     this.g.setVisible(true)
+    // 带名的字标先画，采集点/驿站的小方块压在它上面
+    this.drawBands(l)
     this.drawMarks(l, visited, sx, sy)
     this.drawLegend(l)
-    // 这一帧没用上的全藏起来。**放在两个 draw 之后**：它们共用同一个计数
+    // 这一帧没用上的全藏起来。**放在这些 draw 之后**：它们共用同一个计数
     for (let i = this.used; i < this.texts.length; i++) this.texts[i].setVisible(false)
 
     // 目标高亮**画在最后**：它压在采集点与驿站之上。圈里那几个小方点照样看得见
@@ -220,6 +222,18 @@ export class WorldMapView {
       g.lineStyle(1, TARGET_COLOR, 0.8)
       g.lineBetween(c.x - 3, c.y, c.x + 3, c.y)
       g.lineBetween(c.x, c.y - 3, c.x, c.y + 3)
+    }
+  }
+
+  /** 四带的字标。淡金色压在底图上，读起来是「地名」而不是「目标」 */
+  private drawBands(l: MapLayout): void {
+    for (const b of bandMarks()) {
+      const p = toMap(b.x, b.y, l)
+      const t = this.next()
+      t.setText(b.label)
+        .setColor('#c9b78f')
+        .setPosition(p.x, p.y)
+        .setVisible(true)
     }
   }
 

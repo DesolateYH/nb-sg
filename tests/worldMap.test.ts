@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   legendItems, mapMarks, spotCircle, toMap, visitedCount, worldMapLayout,
-  NODE_COLOR, NPC_COLOR, worldStatusLine,
+  NODE_COLOR, NPC_COLOR, bandMarks, worldStatusLine,
 } from '../client/ui/worldMap'
+import { ringAt } from '../shared/map'
 import { dayPhase, dayTimeOf } from '../client/render/sky'
 import { weatherAt, weatherName } from '../shared/weather'
 import { GATHER_NODES } from '../shared/gather'
@@ -305,6 +306,28 @@ describe('图例', () => {
     const kinds = new Set(GATHER_NODES.map((n) => n.item))
     for (const k of kinds) expect(NODE_COLOR[k], k).toBeDefined()
     expect(Object.keys(NODE_COLOR).length).toBe(kinds.size)
+  })
+})
+
+describe('bandMarks', () => {
+  it('四带各一处锚点，每处都真的落在自己那一带 —— ringAt 是唯一判据', () => {
+    const marks = bandMarks()
+    expect(marks).toHaveLength(4)
+    expect(new Set(marks.map((m) => m.band)).size).toBe(4)
+    for (const m of marks) {
+      expect(ringAt(m.x, m.y), `${m.band} @ ${m.x},${m.y}`).toBe(m.band)
+      expect(m.label.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('四处锚点两两离得够远，不会叠在中心村那一簇上', () => {
+    const marks = bandMarks()
+    for (let i = 0; i < marks.length; i++) {
+      for (let j = i + 1; j < marks.length; j++) {
+        const d = Math.hypot(marks[i].x - marks[j].x, marks[i].y - marks[j].y)
+        expect(d, `${marks[i].band} / ${marks[j].band}`).toBeGreaterThan(1000)
+      }
+    }
   })
 })
 
