@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { describeSpec } from '../client/ui/skillInfo'
+import { castHint, describeSpec } from '../client/ui/skillInfo'
 import { CLASSES, CLASS_IDS } from '../shared/classes'
 
 /**
@@ -83,6 +83,14 @@ describe('招式说明', () => {
     expect(() => describeSpec(spec)).not.toThrow()
     // 已知的照常用，陌生的那条不出现也不许挣占位
     expect(describeSpec(spec).extra.join()).toContain('减速')
+  })
+
+  it('蓄气提示说清代价：期间不能移动，被打断整条丢失', () => {
+    const hint = castHint(CLASSES.yinyangshi.moves[1])
+    expect(hint).not.toBeNull()
+    expect(hint).toContain('不能移动')
+    expect(hint).toContain('打断')
+    expect(castHint(CLASSES.jianshi.moves[0])).toBeNull()
   })
 
   it('蓄气不在 describeSpec 里 —— 它搬到 MoveDef.castTime 了', () => {

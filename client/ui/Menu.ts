@@ -23,7 +23,7 @@ import { STATUSES } from '../../shared/status'
 import { sfx } from '../audio/sfx'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
-import { describeSpec } from './skillInfo'
+import { castHint, describeSpec } from './skillInfo'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -840,7 +840,7 @@ export class Menu {
       `${d.proto}　${d.range}`,
       m.cd > 0 ? `冷却 ${m.cd} 秒　${power}` : power,
       // 蓄气单独列一行：阴阳士每一招都蓄气，这是它的职业特征
-      ...(m.castTime > 0 ? [`蓄气 ${m.castTime} 秒`] : []),
+      ...(castHint(m) ? [castHint(m)!] : []),
       ...d.extra,
     ]
     const isLocked = m.level > level

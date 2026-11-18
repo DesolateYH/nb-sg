@@ -1,4 +1,4 @@
-import type { AttackSpec } from '../../shared/classes'
+import type { AttackSpec, MoveDef } from '../../shared/classes'
 import { STATUSES, type StatusApply } from '../../shared/status'
 
 /**
@@ -30,6 +30,16 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
         return `${def.name} ${a.duration} 秒${cap}`
     }
   })
+}
+
+/**
+ * 蓄气这一行写什么。只报「蓄气 N 秒」会让玩家以为那只是个短暂的出手延迟，
+ * 实际上这段时间人钉在原地、挨控还会整条丢失（招式页是唯一能提前说清的地方）。
+ * 纯函数，菜单卡片直接拿返回值拼行。
+ */
+export function castHint(move: MoveDef): string | null {
+  if (!Number.isFinite(move.castTime) || move.castTime <= 0) return null
+  return `蓄气 ${move.castTime} 秒，期间不能移动，被打断整条丢失`
 }
 
 /**
