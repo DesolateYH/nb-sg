@@ -1,4 +1,5 @@
 import { JINCHUANGYAO_HEAL } from './constants'
+import { equipOf, PART_NAME } from './equip'
 import type { ItemId } from './types'
 
 export type ItemKind = 'currency' | 'consumable' | 'material' | 'equip'
@@ -104,4 +105,46 @@ export function pickupNoticeText(id: ItemId): string {
   const def = ITEMS[id]
   const notable = def.kind === 'equip' || id === 'huichengfu' || id.startsWith('mj_')
   return notable ? `拾得 ${def.name}` : ''
+}
+
+/**
+ * 一件东西「是什么、有什么用」的统一说明，供背包与商店的悬停提示共用。
+ * 名字 / 种类 / 用法 / 装备信息都从既有表里现取，不另写一份会 drift 的文案。
+ * 认不出的 id 返回 null（与 equipOf / bountyOf 同口径）。
+ */
+export interface ItemDetail {
+  name: string
+  kind: ItemKind
+  kindLabel: string
+  /** 消耗品的用法；其余为空 */
+  useText: string
+  /** 装备的部位、门槛与加成；其余为空 */
+  equipText: string
+}
+
+const KIND_LABEL: Record<ItemKind, string> = {
+  currency: '货币', consumable: '消耗品', material: '材料', equip: '装备',
+}
+const ATTR_LABEL: Record<string, string> = {
+  wuli: '武力', zhili: '智力', tizhi: '体质', minjie: '敏捷',
+}
+
+export function itemDetail(id: ItemId): ItemDetail | null {
+  if (typeof id !== 'string'
+    || !Object.prototype.hasOwnProperty.call(ITEMS, id)) return null
+  const def = ITEMS[id]
+  let useText = ''
+  if (def.use) {
+    useText = def.use.kind === 'heal'
+      ? `恢复 ${def.use.amount} 点生命`
+      : '传回中心村'
+  }
+  let equipText = ''
+  const eq = equipOf(id)
+  if (eq) {
+    const bonus = (Object.entries(eq.bonus) as [string, number][])
+      .map(([k, n]) => `${ATTR_LABEL[k] ?? k} +${n}`).join(' ')
+    equipText = `${PART_NAME[eq.part]} · ${eq.level} 级 · ${bonus}`
+  }
+  return { name: def.name, kind: def.kind, kindLabel: KIND_LABEL[def.kind], useText, equipText }
 }

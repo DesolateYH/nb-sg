@@ -1,7 +1,7 @@
 import { attrsOf, attackCdOf, mainAttrOf, maxHpOf, type Attrs } from '../../shared/attrs'
 import { CLASSES, attackRangeOf, type MoveDef } from '../../shared/classes'
 import { INVENTORY_SLOTS } from '../../shared/constants'
-import { ITEMS, itemName } from '../../shared/items'
+import { ITEMS, itemDetail, itemName } from '../../shared/items'
 import { BUYBACK, MERCHANT, SMITH, STOCK, liquidationValue } from '../../shared/npc'
 import { RECIPES, craftSourceHint } from '../../shared/craft'
 import {
@@ -90,6 +90,12 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string
   ))
+}
+
+/** 悬停提示：把 itemDetail 压成一句短文本，背包与商店共用 */
+function itemTip(id: string): string {
+  const d = itemDetail(id as never)
+  return d ? esc([d.kindLabel, d.useText, d.equipText].filter(Boolean).join(' · ')) : ''
 }
 
 /**
@@ -680,7 +686,9 @@ export class Menu {
 
     const buys = Object.entries(STOCK).map(([id, price]) => {
       const afford = v.wuzhu >= price
-      return `<div class="row"><span class="k">${esc(itemName(id as never))}</span>`
+      const tip = itemTip(id)
+      return `<div class="row"><span class="k"${tip ? ` title="${tip}"` : ''}>`
+        + `${esc(itemName(id as never))}</span>`
         + `<span class="v">${price}</span>`
         + `<span class="d">`
         + `<button type="button" class="mini" data-buy="${id}" data-count="1"`
@@ -796,16 +804,20 @@ export class Menu {
       const def = equipOf(s.itemId)
       if (def) {
         const locked = v.level < def.level
+        const tip = itemTip(s.itemId)
         cells.push(
-          `<button type="button" data-equip="${i}"${locked ? ' disabled' : ''}>`
+          `<button type="button" data-equip="${i}"${locked ? ' disabled' : ''}`
+          + `${tip ? ` title="${tip}"` : ''}>`
           + `${i + 1}. ${esc(itemName(s.itemId))}`
           + `${locked ? `（${def.level} 级）` : '　[穿]'}</button>`,
         )
         continue
       }
       const usable = ITEMS[s.itemId].kind === 'consumable'
+      const tip = itemTip(s.itemId)
       cells.push(
-        `<button type="button" data-slot="${i}"${usable ? '' : ' disabled'}>`
+        `<button type="button" data-slot="${i}"${usable ? '' : ' disabled'}`
+        + `${tip ? ` title="${tip}"` : ''}>`
         + `${i + 1}. ${esc(itemName(s.itemId))} ×${s.count}</button>`,
       )
     }
