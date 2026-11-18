@@ -47,14 +47,18 @@ export const GUIDE_TOTAL = GUIDE_ORDER.length
  */
 export function nextGuideStep(a: { done: readonly string[]; skipped: boolean }): GuideStepId | null {
   if (a.skipped) return null
-  return GUIDE_ORDER.find((id) => !a.done.includes(id)) ?? null
+  // done 来自用户能直接改的 localStorage，parseGuidePrefs 会挡住非数组，
+  // 但纯函数被直接调用时也该退化为「一条都没做过」，而不是把字符串当数组
+  const done = Array.isArray(a.done) ? a.done : []
+  return GUIDE_ORDER.find((id) => !done.includes(id)) ?? null
 }
 
 /** 记一条做过了。已经有就原样返回，省掉一次无谓的落盘 */
 export function withGuideDone(
   done: readonly GuideStepId[], id: GuideStepId,
 ): GuideStepId[] {
-  return done.includes(id) ? [...done] : [...done, id]
+  const safe = Array.isArray(done) ? done : []
+  return safe.includes(id) ? [...safe] : [...safe, id]
 }
 
 /**
