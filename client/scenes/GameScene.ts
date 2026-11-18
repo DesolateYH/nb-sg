@@ -65,7 +65,7 @@ import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
   playKill, playSlam,
   groundAoeLanding, playHitSpark, playLevelUp, playProjectileBurst, popDamage,
-  drawProjectile, projColor, projGlow, spawnProjectileTrail, type CasterPose,
+  drawProjectile, projColor, projGlow, spawnProjectileTrail, disposeFxPool, type CasterPose,
 } from '../render/Effects'
 import { Hud } from '../ui/Hud'
 import { QuestBar } from '../ui/questBar'
@@ -587,6 +587,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       for (const [ev, fn] of this.scaleHandlers) this.scale.off(ev, fn)
       this.scaleHandlers = []
+      disposeFxPool(this)
       this.keys.detach()
       this.mouse.detach(this)
       this.touch.detach(this)

@@ -116,6 +116,16 @@ function returnGraphics(scene: Phaser.Scene, g: Phaser.GameObjects.Graphics): vo
 }
 
 /**
+ * 场景 shutdown 时调用。Phaser 复用 Scene 实例，重进后池里那些 GameObject
+ * 已被销毁，继续借会拿到死对象；live 计数不清零也会让池永远建不出新对象。
+ */
+export function disposeFxPool(scene: Phaser.Scene): void {
+  pools.delete(scene)
+  scene.data?.set('fxTextLive', 0)
+  scene.data?.set('fxGfxLive', 0)
+}
+
+/**
  * 弹丸配色，renderProjectiles 与枪口特效共用一处。
  * **表在 shared/proj.ts** —— 配色与「是不是物理弹丸」是招式表的性质，
  * 放在那边才能由测试和 dmgType 钉在一起。

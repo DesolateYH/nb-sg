@@ -130,6 +130,7 @@ vi.mock('../client/render/Effects', () => ({
   playLevelUp() {},
   playProjectileBurst: effects.playProjectileBurst,
   popDamage() {},
+  disposeFxPool() {},
   drawProjectile() {},
   projColor: () => 0,
   projGlow: () => 0,
