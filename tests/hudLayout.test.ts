@@ -5,7 +5,7 @@ import { NO_INSETS } from '../client/ui/safeArea'
 import {
   ATTACK, CAST, DEPTH_UI, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT,
   MINIMAP_MARGIN, MINIMAP_SIZE, PANEL, PANEL_BARS, SKILL_BAR_BOTTOM, TITLE, WUZHU,
-  contains, minimapRect, overlaps, type Rect,
+  contains, minimapRect, overlaps, targetLabel, type Rect,
 } from '../client/ui/hudLayout'
 
 /** 文字锚点当成一个小方块看，判它落在哪儿 */
@@ -165,5 +165,19 @@ describe('DEPTH_UI', () => {
 
   it('留出足够余量给 +1 / +2 那两层，不会撞到提示层', () => {
     expect(DEPTH_UI + 2).toBeLessThan(1000000)
+  })
+})
+
+describe('targetLabel', () => {
+  it('锁定目标时给一行指向符 + 名字，没锁时空串 —— 空串让 widget 自己隐藏', () => {
+    expect(targetLabel('竹叶青')).toBe('→ 竹叶青')
+    expect(targetLabel('精英 红貂')).toBe('→ 精英 红貂')
+    expect(targetLabel(null)).toBe('')
+    expect(targetLabel('')).toBe('')
+  })
+
+  it('坏输入不炸也不画出「→ undefined」', () => {
+    expect(targetLabel(undefined as never)).toBe('')
+    expect(targetLabel(0 as never)).toBe('')
   })
 })
