@@ -35,4 +35,11 @@ describe('文档里的地图尺寸不能落后于常量', () => {
     expect(Number(m![1])).toBe(MAP_W)
     expect(Number(m![2])).toBe(MAP_H)
   })
+
+  it('README 的深度分层上界不小于当前地图高度', () => {
+    const src = read('../README.md')
+    const m = src.match(/0\.\.(\d+)\s+角色与有体积的场景元素/)
+    expect(m, '未找到 README 深度分层那一行').not.toBeNull()
+    expect(Number(m![1])).toBeGreaterThanOrEqual(MAP_H)
+  })
 })
