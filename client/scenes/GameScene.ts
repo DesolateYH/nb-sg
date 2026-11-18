@@ -466,7 +466,7 @@ export class GameScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(800000)
     // 天气两层，都活在**屏幕空间**（scrollFactor 0）：雨与雾是镜头与世界之间
-    // 的那层空气，不是世界里的物件 —— 世界空间画的话 4800×4800 要铺满全图。
+    // 的那层空气，不是世界里的物件 —— 世界空间画的话 9600×9600 要铺满全图。
     // 色罩压在天色之下（799998 < 800000）：天色是「几点了」，天气是
     // 「这会儿什么天」，反过来会把黄昏的暖橙洗掉
     this.weatherVeilRect = this.add

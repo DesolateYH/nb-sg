@@ -53,4 +53,21 @@ describe('文档里的地图尺寸不能落后于常量', () => {
       expect(read(rel)).not.toContain('4800×4800')
     })
   }
+
+  it('noise/grain 注释不再把当前地面说成 2400×1440', () => {
+    expect(read('../client/render/noise.ts')).not.toContain('2400×1440')
+    expect(read('../client/render/grain.ts')).not.toContain('2400×1440')
+  })
+
+  it('weather/GameScene 注释不再说地图放大到 4800', () => {
+    expect(read('../client/render/weather.ts')).not.toContain('地图放大到 4800')
+    expect(read('../client/scenes/GameScene.ts')).not.toContain('4800×4800 要铺满全图')
+  })
+
+  it('foliage 的格子数按当前地图边长算', () => {
+    const src = read('../client/render/foliage.ts')
+    expect(src).not.toContain('4800/96 = 50×50 = 2500')
+    // 当前 9600/96 = 100×100 = 10000
+    expect(src).toContain('9600/96 = 100×100 = 10000')
+  })
 })
