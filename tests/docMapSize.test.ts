@@ -19,4 +19,12 @@ describe('文档里的地图尺寸不能落后于常量', () => {
     expect(m, '未找到 DEPTH_UI 的"高于世界"注释').not.toBeNull()
     expect(Number(m![1])).toBeGreaterThanOrEqual(MAP_H)
   })
+
+  it('project.ts inView 注释里的地图尺寸等于当前常量', () => {
+    const src = read('../client/render/project.ts')
+    const m = src.match(/地图\s*(\d+)[×x](\d+)/)
+    expect(m, '未找到 inView 注释里的地图尺寸').not.toBeNull()
+    expect(Number(m![1])).toBe(MAP_W)
+    expect(Number(m![2])).toBe(MAP_H)
+  })
 })
