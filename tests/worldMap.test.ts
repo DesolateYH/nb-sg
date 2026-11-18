@@ -294,4 +294,11 @@ describe('visitedCount', () => {
   it('表里没有的 id 不算进去 —— visited 来自存档，是外部输入', () => {
     expect(visitedCount(['cun', 'nope', '__proto__']).got).toBe(1)
   })
+
+  it('visited 不是数组时不崩，退化成「一座都没踏勘」', () => {
+    for (const bad of [null, undefined, 'cun', 42, {}] as unknown[]) {
+      expect(visitedCount(bad as string[])).toEqual({ got: 0, all: WAYSTATIONS.length })
+      expect(() => mapMarks(bad as string[], 0, 0)).not.toThrow()
+    }
+  })
 })
