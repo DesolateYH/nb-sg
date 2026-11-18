@@ -492,7 +492,7 @@ describe('GameScene 重连遗留', () => {
         },
       },
       add: { graphics: () => drawable, text: () => drawable, rectangle: () => drawable },
-      scale: { on() {}, width: 1280, height: 720, isFullscreen: false },
+      scale: { on() {}, off() {}, width: 1280, height: 720, isFullscreen: false },
       events: { once() {} },
       tweens: { add() {}, killTweensOf() {} },
       time: { now: 0 },
@@ -561,5 +561,63 @@ describe('GameScene 重连遗留', () => {
     expect(tail.destroy).toHaveBeenCalledOnce()
     expect(scene.dropViews.size).toBe(0)
     expect(scene.bubbles.size).toBe(0)
+  })
+})
+
+describe('GameScene 缩放监听生命周期', () => {
+  function sceneWithCountingScale(): { scene: any; scale: any; shutdown: () => void } {
+    const scene = newScene()
+    const listeners = new Map<string, Set<() => void>>()
+    let shutdown: () => void = () => {}
+    const scale = {
+      isFullscreen: false, width: 1280, height: 720,
+      on(ev: string, fn: () => void) {
+        if (!listeners.has(ev)) listeners.set(ev, new Set())
+        listeners.get(ev)!.add(fn)
+      },
+      off(ev: string, fn: () => void) { listeners.get(ev)?.delete(fn) },
+      count(ev: string) { return listeners.get(ev)?.size ?? 0 },
+      emit(ev: string) { for (const fn of listeners.get(ev) ?? []) fn() },
+    }
+    const drawable = new Proxy({}, { get: () => () => drawable })
+    Object.assign(scene, {
+      cameras: {
+        main: {
+          setBounds() {}, centerOn() {}, scrollX: 0, scrollY: 0,
+          width: 1280, height: 720, zoom: 1, worldView: {},
+        },
+      },
+      add: { graphics: () => drawable, text: () => drawable, rectangle: () => drawable },
+      scale,
+      events: { once(_ev: string, fn: () => void) { shutdown = fn } },
+      tweens: { add() {}, killTweensOf() {} },
+      time: { now: 0 },
+      game: { loop: { delta: 16 } },
+      bakeStatic() {},
+      refreshInsets: vi.fn(),
+      layoutNotices: vi.fn(),
+      notice: vi.fn(),
+    })
+    vi.spyOn(scene.keys, 'attach').mockImplementation(() => {})
+    vi.spyOn(scene.mouse, 'attach').mockImplementation(() => {})
+    vi.spyOn(scene.touch, 'attach').mockImplementation(() => {})
+    vi.stubGlobal('window', { location: { search: '' } })
+    vi.stubGlobal('navigator', { maxTouchPoints: 0 })
+    scene.init({ nickname: '缩放测试', cls: 'jianshi' })
+    scene.create()
+    return { scene, scale, shutdown }
+  }
+
+  it('SHUTDOWN 后摘掉全部 scale 监听，重进游戏不会叠加 RESIZE 回调', () => {
+    const { scale, shutdown } = sceneWithCountingScale()
+    expect(scale.count('resize')).toBeGreaterThan(0)
+
+    shutdown()
+
+    expect(scale.count('resize')).toBe(0)
+    expect(scale.count('enter')).toBe(0)
+    expect(scale.count('leave')).toBe(0)
+    expect(scale.count('unsupported')).toBe(0)
+    expect(scale.count('failed')).toBe(0)
   })
 })
