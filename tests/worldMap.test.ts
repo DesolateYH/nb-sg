@@ -263,6 +263,12 @@ describe('spotCircle', () => {
     expect(c.r).toBe(7)
   })
 
+  it('无穷半径也回下限 7 —— 否则画出一个无限大的圈', () => {
+    for (const r of [Infinity, -Infinity]) {
+      expect(spotCircle({ x: CENTER_X, y: CENTER_Y, radius: r }, l).r).toBe(7)
+    }
+  })
+
   it('三位的位置互不相同 —— 各自在出生点的三个方向上', () => {
     expect(new Set([BOARD.x, MERCHANT.x, SMITH.x]).size).toBeGreaterThan(1)
     expect(new Set([BOARD.y, MERCHANT.y, SMITH.y]).size).toBeGreaterThan(1)

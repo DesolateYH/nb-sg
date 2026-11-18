@@ -202,8 +202,8 @@ export function legendItems(): { color: number; text: string }[] {
  */
 export function spotCircle(s: TargetSpot, l: MapLayout): { x: number; y: number; r: number } {
   const p = toMap(s.x, s.y, l)
-  // NaN 半径当 0，走下限 7：Math.max(7, NaN) 是 NaN，圈会画不出大小
-  const radius = Number.isNaN(s.radius) ? 0 : s.radius
+  // 非有限半径当 0，走下限 7：NaN 让圈画不出大小，Infinity 会让圈无限大
+  const radius = Number.isFinite(s.radius) ? s.radius : 0
   return { x: p.x, y: p.y, r: Math.max(7, (radius / MAP_W) * l.size) }
 }
 
