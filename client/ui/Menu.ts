@@ -1,22 +1,22 @@
 import { attrsOf, attackCdOf, mainAttrOf, maxHpOf, type Attrs } from '../../shared/attrs'
 import { CLASSES, attackRangeOf, type MoveDef } from '../../shared/classes'
 import { INVENTORY_SLOTS } from '../../shared/constants'
-import { ITEMS, itemName } from '../../shared/items'
-import { BUYBACK, MERCHANT, SMITH, STOCK } from '../../shared/npc'
-import { RECIPES } from '../../shared/craft'
+import { ITEMS, itemDetail, itemName } from '../../shared/items'
+import { BUYBACK, MERCHANT, SMITH, STOCK, liquidationValue } from '../../shared/npc'
+import { RECIPES, craftSourceHint } from '../../shared/craft'
 import {
   EQUIPS, EQUIP_PARTS, PART_NAME, equipBonus, equipOf, type Equipped,
 } from '../../shared/equip'
 import { sumAttrs } from '../../shared/attrs'
 import {
-  BOUNTIES, bountyDone, bountyOf, bountyTargetName, bountyUnit, type BountyState,
+  BOUNTIES, bountyDone, bountyOf, bountyRewardText, bountyTargetName, bountyUnit, type BountyState,
 } from '../../shared/bounty'
 import {
   WAYSTATIONS, distFromVillage, type Waystation,
 } from '../../shared/waystation'
 import { MOBS } from '../../shared/mobs'
-import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL } from '../../shared/party'
-import { rankPlayers, type Stats } from '../../shared/stats'
+import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL, partySharePreview } from '../../shared/party'
+import { rankPlayers, statsLines, type Stats } from '../../shared/stats'
 import { ACHIEVEMENTS, achieveCount } from '../../shared/achievement'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
 import { STATUSES } from '../../shared/status'
@@ -90,6 +90,12 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string
   ))
+}
+
+/** 悬停提示：把 itemDetail 压成一句短文本，背包与商店共用 */
+function itemTip(id: string): string {
+  const d = itemDetail(id as never)
+  return d ? esc([d.kindLabel, d.useText, d.equipText].filter(Boolean).join(' · ')) : ''
 }
 
 /**
@@ -414,6 +420,8 @@ export class Menu {
     const head = `<h3>组队</h3>`
       + `<p class="sub">同队一起打怪，经验按 ${PARTY_TOTAL_MUL} 倍总量分账；`
       + `离得太远（${PARTY_SHARE_RANGE} 以上）或者躺着的不算</p>`
+      + `<p class="sub">以一只${esc(MOBS.zhuyeqing.name)}（${MOBS.zhuyeqing.exp} 经验）为例：`
+      + `${esc(partySharePreview(MOBS.zhuyeqing.exp, 2).text)}</p>`
 
     const invite = v.invitedBy
       ? `<div class="row"><span class="k">${esc(nameOf(v.invitedBy))}</span>`
@@ -500,8 +508,9 @@ export class Menu {
       const costs = r.costs.map((c) => {
         const n = have(c.itemId)
         const ok = n >= c.count
+        const src = craftSourceHint(c.itemId)
         return `<span class="${ok ? '' : 'lack'}">${esc(itemName(c.itemId))}`
-          + ` ${n}/${c.count}</span>`
+          + ` ${n}/${c.count}${src ? `（${esc(src)}）` : ''}</span>`
       }).join('　')
       const moneyOk = v.wuzhu >= r.wuzhu
       const ok = lvOk && moneyOk && r.costs.every((c) => have(c.itemId) >= c.count)
@@ -604,9 +613,12 @@ export class Menu {
 
     const rows = Object.values(BOUNTIES).map((b) => {
       const ok = v.level >= b.level && v.nearBoard
+      // 报酬整句放进可伸缩的 .d 列：.v 只有 3.5em，塞「90 五铢 · 60 经验」
+      // 会折成几行、把这一行的按钮挤出面板。.v 留空由 .d 一句话说完。
       return `<div class="row"><span class="k">${esc(b.title)}</span>`
-        + `<span class="v">${b.wuzhu}</span>`
-        + `<span class="d">${esc(bountyTargetName(b))} ×${b.need}　${b.level} 级`
+        + `<span class="v"></span>`
+        + `<span class="d">${esc(bountyRewardText(b))}　`
+        + `${esc(bountyTargetName(b))} ×${b.need}　${b.level} 级`
         + `<button type="button" class="mini" data-take="${b.id}"${ok ? '' : ' disabled'}>`
         + `接下</button></span></div>`
     }).join('')
@@ -676,7 +688,9 @@ export class Menu {
 
     const buys = Object.entries(STOCK).map(([id, price]) => {
       const afford = v.wuzhu >= price
-      return `<div class="row"><span class="k">${esc(itemName(id as never))}</span>`
+      const tip = itemTip(id)
+      return `<div class="row"><span class="k"${tip ? ` title="${tip}"` : ''}>`
+        + `${esc(itemName(id as never))}</span>`
         + `<span class="v">${price}</span>`
         + `<span class="d">`
         + `<button type="button" class="mini" data-buy="${id}" data-count="1"`
@@ -701,6 +715,7 @@ export class Menu {
     return head
       + `<h3 style="margin-top:6px">他卖</h3>${buys}`
       + `<h3 style="margin-top:14px">他收</h3>`
+      + `<p class="sub">背包里这些全卖掉，可得 ${liquidationValue(v.inventory)} 五铢</p>`
       + (sells || `<div class="row"><span class="d">背包里没有他要的东西</span></div>`)
       + `<div class="note">价钱是 demo 自定的：一只竹叶青的期望收益约 25 五铢，`
       + `金创药 30 —— 「打一只怪够买一瓶药」是这套定价想表达的唯一关系。</div>`
@@ -729,9 +744,7 @@ export class Menu {
       + `<h3 style="margin-top:14px">装备</h3>`
       + this.renderGear(v)
       + `<h3 style="margin-top:14px">战绩</h3>`
-      + row('击杀', v.stats.kills, `其中守关精英 ${v.stats.elites} 只`)
-      + row('阵亡', v.stats.deaths, v.stats.deaths === 0 ? '一次都没倒下' : '', true)
-      + row('悬赏', v.stats.bounties, '张已交差')
+      + statsLines(v.stats).map((r) => row(r.label, r.value, r.desc, r.off)).join('')
       + this.renderAchievements(v)
       + `<div class="note">移速 ${c.speed}　普攻射程 ${attackRangeOf(v.cls)}`
       + `　—— 这两项来自职业，不由属性驱动<br />`
@@ -791,16 +804,20 @@ export class Menu {
       const def = equipOf(s.itemId)
       if (def) {
         const locked = v.level < def.level
+        const tip = itemTip(s.itemId)
         cells.push(
-          `<button type="button" data-equip="${i}"${locked ? ' disabled' : ''}>`
+          `<button type="button" data-equip="${i}"${locked ? ' disabled' : ''}`
+          + `${tip ? ` title="${tip}"` : ''}>`
           + `${i + 1}. ${esc(itemName(s.itemId))}`
           + `${locked ? `（${def.level} 级）` : '　[穿]'}</button>`,
         )
         continue
       }
       const usable = ITEMS[s.itemId].kind === 'consumable'
+      const tip = itemTip(s.itemId)
       cells.push(
-        `<button type="button" data-slot="${i}"${usable ? '' : ' disabled'}>`
+        `<button type="button" data-slot="${i}"${usable ? '' : ' disabled'}`
+        + `${tip ? ` title="${tip}"` : ''}>`
         + `${i + 1}. ${esc(itemName(s.itemId))} ×${s.count}</button>`,
       )
     }

@@ -333,3 +333,32 @@ export function expToNext(level: number): number {
   const lv = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1
   return 100 * lv
 }
+
+/**
+ * 升级进度的统一口径。HUD 那条经验条与文字、人物页那行「经验 x / y」原本
+ * 各算各的，抽成纯函数后两端共用一份：要加「还差多少」这类提示也只改一处。
+ *
+ * 文案刻意沿用 HUD 现在的「当前 / 门槛」写法，**不把 cur 夹到 need** ——
+ * 快照里若带进一个超额的 exp，玩家看到的数字不该被函数悄悄改写；
+ * 只把 ratio 夹在 0..1、remain 不小于 0，免得经验条画出格。
+ */
+export interface LevelProgress {
+  cur: number
+  need: number
+  remain: number
+  ratio: number
+  text: string
+}
+
+export function levelProgress(level: number, exp: number): LevelProgress {
+  const lv = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1
+  const need = expToNext(lv)
+  const cur = Number.isFinite(exp) && exp > 0 ? Math.floor(exp) : 0
+  return {
+    cur,
+    need,
+    remain: Math.max(0, need - cur),
+    ratio: Math.max(0, Math.min(1, need > 0 ? cur / need : 0)),
+    text: `${cur} / ${need}`,
+  }
+}

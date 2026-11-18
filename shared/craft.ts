@@ -95,3 +95,27 @@ export function recipeOf(out: string): Recipe | null {
 export function isCrafted(id: ItemId): boolean {
   return BY_OUT.has(id)
 }
+
+/**
+ * 一味配方材料**去哪儿弄**。打造页照着这张表给每种材料标一句出处 ——
+ * 只显示「残玉 0/2」的话，新玩家得自己去猜残玉是打怪还是采集、在哪一带，
+ * 而配方本身就是「往外走」的引导，缺了这句引导等于指了路又没说完。
+ *
+ * 地名取自 README「采集点」一节（竹林 / 溪谷 / 古迹 / 乱石岗），
+ * 怪名取自 shared/mobs.ts 的掉落表。都是**现成事实的复述**，不含新数值。
+ * 不是配方材料的 id（含原型链键）返回空串，调用方据此不画那一行。
+ */
+const SOURCE_OF: Partial<Record<ItemId, string>> = {
+  zhusun: '竹林采集',
+  lugen: '溪谷采集',
+  canyu: '古迹采集',
+  chitiekuang: '乱石岗采集',
+  dongwupi: '猕猴、红貂掉落',
+  diaopi: '红貂、红猪掉落',
+}
+
+export function craftSourceHint(id: ItemId): string {
+  if (typeof id !== 'string'
+    || !Object.prototype.hasOwnProperty.call(SOURCE_OF, id)) return ''
+  return SOURCE_OF[id] ?? ''
+}

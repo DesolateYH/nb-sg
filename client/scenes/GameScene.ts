@@ -6,7 +6,7 @@ import {
   PLAYER_H, PLAYER_R, PLAYER_W, SIM_DT,
 } from '../../shared/constants'
 import { inRange, lockRangeOf, nearestLockable, type Lockable } from '../../shared/combat'
-import { itemName } from '../../shared/items'
+import { itemName, pickupNoticeText } from '../../shared/items'
 import { BAJUN_EAST, pathTo, ringAt, type MapDef } from '../../shared/map'
 import { BOARD, MERCHANT, SMITH, nearNpc } from '../../shared/npc'
 import { nearWaystation } from '../../shared/waystation'
@@ -809,6 +809,10 @@ export class GameScene extends Phaser.Scene {
       // 自动拾取是服务端替我捡的，本地没有「按下 C」那一刻可以出声。
       // 音效与手动那条路完全一样，两条路听起来就是同一件事
       sfx.play(ev.itemId === 'wuzhu' ? 'coin' : 'pickup')
+      // 值得停一眼的（装备 / 秘籍 / 回城符）再报一行名字；钱药材料只出声，
+      // 免得精英一次掉六件刷一屏。判据在共享纯函数里，与两端一致
+      const line = pickupNoticeText(ev.itemId)
+      if (line) this.notice(line)
     }
     if (ev.type === 'notice' && ev.playerId === this.myId) {
       this.notice(ev.text)
