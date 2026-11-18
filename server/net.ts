@@ -626,6 +626,28 @@ export function handlePartyLeave(room: Room, playerId: string): void {
 }
 
 /**
+ * 婉拒组队邀请。**只清自己收到的那一封**：房间按被邀请者 id 各存一封，
+ * 删别人的邀请等于替别人做决定。邀请人可能已经断线（那时候邀请已被清理），
+ * 所以通知只在他人还在房间里时发。
+ */
+export function handlePartyDecline(room: Room, playerId: string): void {
+  const hostId = room.invites.get(playerId)
+  if (hostId === undefined) return
+  // 与 handlePartyAccept 同一条规矩：躺着的人不能做社交决定，邀请要留到复活后
+  // 还能接受（tests/party.test.ts 钉住了接受路径的这条行为）。拒绝也不该例外。
+  const me = room.players.get(playerId)
+  if (!me || me.dead) return
+  room.invites.delete(playerId)
+  room.events.push({ type: 'notice', playerId, text: '已拒绝组队邀请' })
+  if (room.players.has(hostId)) {
+    room.events.push({
+      type: 'notice', playerId: hostId,
+      text: `${me?.nickname ?? '有人'} 拒绝了你的组队邀请`,
+    })
+  }
+}
+
+/**
  * 发起切磋。**只登记一封待处理的请求**，和组队邀请同一个套路：
  * 要对方点头才开始，所以不存在被偷袭。
  */
@@ -984,6 +1006,9 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
         break
       case 'partyLeave':
         handlePartyLeave(room, playerId)
+        break
+      case 'partyDecline':
+        handlePartyDecline(room, playerId)
         break
       case 'duelRequest':
         handleDuelRequest(room, playerId, msg.id)

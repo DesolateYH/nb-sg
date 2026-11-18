@@ -257,6 +257,10 @@ export class Menu {
         this.send({ t: 'partyAccept' })
         return
       }
+      if (el.closest<HTMLButtonElement>('[data-party-decline]')) {
+        this.send({ t: 'partyDecline' })
+        return
+      }
       if (el.closest<HTMLButtonElement>('[data-party-leave]')) {
         this.send({ t: 'partyLeave' })
         return
@@ -419,6 +423,7 @@ export class Menu {
       ? `<div class="row"><span class="k">${esc(nameOf(v.invitedBy))}</span>`
         + `<span class="v">邀请</span><span class="d">邀你组队`
         + `<button type="button" class="mini" data-party-accept="1">接受</button>`
+        + `<button type="button" class="mini" data-party-decline="1">拒绝</button>`
         + `</span></div>`
       : ''
 
