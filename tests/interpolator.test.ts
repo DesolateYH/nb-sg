@@ -171,6 +171,15 @@ describe('Interpolator', () => {
     expect(interp.sample(150).find((e) => e.id === 'a')).toBeUndefined()
   })
 
+  it('sample(NaN) 退化到最新帧 —— 否则 t=NaN 让所有插值坐标变成 NaN', () => {
+    interp.push(1000, [ent('a', 0, 0)])
+    interp.push(1100, [ent('a', 100, 0)])
+    const out = interp.sample(NaN)
+    expect(out).toHaveLength(1)
+    expect(Number.isFinite(out[0].x)).toBe(true)
+    expect(out[0].x).toBe(100)
+  })
+
   it('入队后调用方再改实体，不污染缓冲区 —— 入队时拷一层', () => {
     const e = ent('a', 0, 0)
     interp.push(1000, [e])

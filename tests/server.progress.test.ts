@@ -53,6 +53,14 @@ describe('击杀给经验', () => {
     const { room, m } = setup()
     expect(() => killMob(room, m, '不存在的人')).not.toThrow()
   })
+
+  it('未知怪种被击杀时不抛错、不中断整 tick —— 坏存档的怪没有经验配置', () => {
+    const { room, p, m } = setup()
+    m.type = 'ghost' as never
+    expect(() => killMob(room, m, 'p1', () => 0.99)).not.toThrow()
+    expect(m.dead).toBe(true)
+    expect(p.exp).toBe(0)
+  })
 })
 
 describe('升级', () => {

@@ -207,6 +207,11 @@ describe('inLine（前方线形判定，唤灵 灵脉结络）', () => {
     expect(inLine(0, 0, 0, RANGE, WIDTH, 100, 57, MOB_R)).toBe(false)
   })
 
+  it('射程或半径是 Infinity 时不该让远处目标也命中', () => {
+    expect(inLine(0, 0, 0, Infinity, WIDTH, 1000, 0, MOB_R)).toBe(false)
+    expect(inLine(0, 0, 0, RANGE, WIDTH, 1000, 0, Infinity)).toBe(false)
+  })
+
   it('朝向转过去之后，原来打不到的目标就打得到了', () => {
     // 目标在正下方
     expect(inLine(0, 0, 0, RANGE, WIDTH, 0, 120, MOB_R)).toBe(false)

@@ -848,6 +848,25 @@ describe('快照与事件的形状：场景那一侧无条件解引用，缺字�
     expect(h.seen.lastSnapshot?.players).toEqual([{ id: 'p1' }])
   })
 
+  it('其余五个数组里的空项也要过滤 —— 场景对它们同样无条件解引用', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    const m = full()
+    m.mobs = [null, { id: 'm1' }]
+    m.drops = [null, { id: 'd1' }]
+    m.projectiles = [null, { id: 'pr1' }]
+    m.fields = [null, { id: 'f1' }]
+    m.gathered = [null, 'g1']
+    expect(() => h.live().fireMessage(m)).not.toThrow()
+    expect(h.seen.lastSnapshot?.mobs).toEqual([{ id: 'm1' }])
+    expect(h.seen.lastSnapshot?.drops).toEqual([{ id: 'd1' }])
+    expect(h.seen.lastSnapshot?.projectiles).toEqual([{ id: 'pr1' }])
+    expect(h.seen.lastSnapshot?.fields).toEqual([{ id: 'f1' }])
+    expect(h.seen.lastSnapshot?.gathered).toEqual(['g1'])
+  })
+
   it('缺 evs 的 events 当没收到 —— 场景的 for-of 会崩', () => {
     const h = harness()
     goOnline(h)
