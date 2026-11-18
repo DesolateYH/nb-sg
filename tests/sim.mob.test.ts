@@ -390,3 +390,25 @@ describe('stepProjectile 追踪弹道', () => {
     expect(dead.respawn).toBe(10)
   })
 })
+
+describe('stepMob 未知怪种', () => {
+  const target: Waypoint = { x: 200, y: 300 }
+
+  it('类型不在 MOBS 表里时不抛错、不产生 NaN 坐标 —— 一个坏怪不能拖垮整帧', () => {
+    const m = mk('zhuyeqing', { type: 'ghost' as MobState['type'] })
+    expect(() => stepMob(m, SIM_DT, MAP, target)).not.toThrow()
+    expect(Number.isFinite(m.x)).toBe(true)
+    expect(Number.isFinite(m.y)).toBe(true)
+    expect(Number.isFinite(m.vx)).toBe(true)
+  })
+
+  it('原型链键（toString）也不该被当成怪配置 —— 否则 NaN 坐标会被 settle 洗成出生点瞬移', () => {
+    const m = mk('zhuyeqing', { type: 'toString' as MobState['type'] })
+    const x0 = m.x
+    const y0 = m.y
+    expect(() => stepMob(m, SIM_DT, MAP, target)).not.toThrow()
+    expect(m.x).toBe(x0)
+    expect(m.y).toBe(y0)
+    expect(Number.isFinite(m.vx)).toBe(true)
+  })
+})

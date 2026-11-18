@@ -344,7 +344,11 @@ export function stepMob(
   m: MobState, dt: number, map: MapDef, target: Waypoint | null,
 ): MobAction[] {
   const actions: MobAction[] = []
-  const cfg = MOBS[m.type]
+  // 怪种来自配置表；坏存档/未来新调用方可能塞进未知键或 toString 这类原型键。
+  // 原型键是真值，真值判断挡不住，必须查自有属性 —— 否则 cfg.senseRange 抛错
+  // 或 cfg.speed 为 undefined 算出 NaN 坐标被 settle 洗成出生点瞬移。
+  const cfg = Object.prototype.hasOwnProperty.call(MOBS, m.type) ? MOBS[m.type] : null
+  if (!cfg) return []
   dt = sanitizeDt(dt)
 
   m.attackCd = tickDown(m.attackCd, dt)
