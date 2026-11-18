@@ -70,4 +70,31 @@ describe('文档里的地图尺寸不能落后于常量', () => {
     // 当前 9600/96 = 100×100 = 10000
     expect(src).toContain('9600/96 = 100×100 = 10000')
   })
+
+  it('GameScene/ground 注释不再用旧的 4800 尺寸与 55 MB 举例', () => {
+    expect(read('../client/scenes/GameScene.ts')).not.toContain('4800 × 2880 全烤出来是 55 MB')
+    expect(read('../client/render/ground.ts')).not.toContain('图放大到 4800×4800')
+  })
+
+  it('tiles 的分块举例按当前地图算（9600×5760）', () => {
+    const src = read('../client/render/tiles.ts')
+    expect(src).not.toContain('4800×2880 只切出 6 块')
+    expect(src).not.toContain('800 切出 24 块')
+    expect(src).toContain('9600×5760 只切出 15 块')
+    expect(src).toContain('800 切出 96 块')
+  })
+
+  it('map/gather 注释不再说"图放大到 4800"', () => {
+    expect(read('../shared/map.ts')).not.toContain('图放大到 4800')
+    expect(read('../shared/gather.ts')).not.toContain('图放大到 4800')
+  })
+
+  it('ground 注释里的派生比例与贴图块数按当前地图算', () => {
+    const src = read('../client/render/ground.ts')
+    expect(src).not.toContain('占全图 6.7%')
+    expect(src).not.toContain('按 24 块贴图各重放一遍')
+    // 1280×1200 / 9600² = 1.67%；9600×5760 / 800 → 12×8 = 96 块
+    expect(src).toContain('占全图 1.7%')
+    expect(src).toContain('按 96 块贴图各重放一遍')
+  })
 })
