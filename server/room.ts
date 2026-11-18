@@ -264,6 +264,9 @@ export class Room {
         this.projectiles.delete(projId)
       }
     }
+    // 收手、超时、死亡、断线都走这一个收场口。全场播报放在这里，
+    // 既不会漏掉某一种结束方式，也不会在调用方各处重复发一遍
+    this.noticeAll('切磋结束')
     return ids
   }
 

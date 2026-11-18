@@ -722,6 +722,8 @@ export function handleDuelAccept(room: Room, playerId: string): void {
       text: `切磋开始 —— 对手 ${other.nickname}（打不死人，结束后回到开打时的血）`,
     })
   }
+  // 两个人打起来是全场都看得见的事，旁观者也该知道这场切磋是怎么回事
+  room.noticeAll(`${me.nickname} 与 ${foe.nickname} 开始切磋`)
 }
 
 export function handleDuelLeave(room: Room, playerId: string): void {

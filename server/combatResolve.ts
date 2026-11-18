@@ -753,6 +753,7 @@ export function tickDuels(room: Room): void {
     for (const x of room.endDuel(id)) {
       room.events.push({ type: 'notice', playerId: x, text: '切磋时间到，结束' })
     }
+    room.noticeAll('一场切磋时间到，自动收场')
   }
 }
 
