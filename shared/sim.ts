@@ -344,7 +344,12 @@ export function stepMob(
   m: MobState, dt: number, map: MapDef, target: Waypoint | null,
 ): MobAction[] {
   const actions: MobAction[] = []
-  const cfg = MOBS[m.type]
+  // 坏存档 / 脏数据可能带着 MOBS 里没有的 type：`MOBS['toString']` 这种原型链
+  // 键是真值（函数），直接读 cfg.senseRange / cfg.speed 会得到 undefined，进而
+  // 把 NaN 写进坐标、settle 后瞬移到地图边缘。与 resolveMobAttack 同口径：
+  // 没有合法配置就当成这一帧什么都没做。
+  const cfg = typeof m.type === 'string'
+    && Object.prototype.hasOwnProperty.call(MOBS, m.type) ? MOBS[m.type] : undefined
   dt = sanitizeDt(dt)
 
   m.attackCd = tickDown(m.attackCd, dt)
@@ -415,6 +420,8 @@ export function stepMob(
     if (m.windup === 0) actions.push({ type: 'slam' })
     return actions
   }
+
+  if (!cfg) return actions
 
   const dist = target ? Math.hypot(target.x - m.x, target.y - m.y) : Infinity
 
