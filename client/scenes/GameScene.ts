@@ -474,7 +474,7 @@ export class GameScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(800000)
     // 天气两层，都活在**屏幕空间**（scrollFactor 0）：雨与雾是镜头与世界之间
-    // 的那层空气，不是世界里的物件 —— 世界空间画的话 4800×4800 要铺满全图。
+    // 的那层空气，不是世界里的物件 —— 世界空间画的话 9600×9600 要铺满全图。
     // 色罩压在天色之下（799998 < 800000）：天色是「几点了」，天气是
     // 「这会儿什么天」，反过来会把黄昏的暖橙洗掉
     this.weatherVeilRect = this.add
@@ -703,7 +703,7 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * 事件坐标在不在视野内。屏幕外的**表现**一律不做 —— 见 render/project.ts
-   * 的 inView：地图 2400×2400、视口 1280×720，八个人散开时房间里绝大多数
+   * 的 inView：地图 9600×9600、视口 1280×720，八个人散开时房间里绝大多数
    * 伤害事件都在屏幕外，而每一条原来都要 new 一个 Text（Phaser 的 Text
    * 每次新建都要建 canvas 纹理并上传）、一个 Graphics、一个 tween 加一次音效。
    *
@@ -1863,7 +1863,7 @@ export class GameScene extends Phaser.Scene {
       drawGroundDetail(this, map),
       scenery.flat,
     ]
-    // **按需烤，不一次全烤。** 4800 × 2880 全烤出来是 55 MB 显存常驻；
+    // **按需烤，不一次全烤。** 9600 × 5760 全烤出来是 220 MB 显存常驻；
     // 而任何一刻真正看得见的只有两三块。改成「进了视野外扩一屏的范围才烤、
     // 走远了就销毁」之后，常驻的块数与地图大小无关 —— 地图再翻一倍也是这几块。
     //

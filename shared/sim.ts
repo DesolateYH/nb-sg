@@ -344,11 +344,12 @@ export function stepMob(
   m: MobState, dt: number, map: MapDef, target: Waypoint | null,
 ): MobAction[] {
   const actions: MobAction[] = []
-  // 怪种来自配置表；坏存档/未来新调用方可能塞进未知键或 toString 这类原型键。
-  // 原型键是真值，真值判断挡不住，必须查自有属性 —— 否则 cfg.senseRange 抛错
-  // 或 cfg.speed 为 undefined 算出 NaN 坐标被 settle 洗成出生点瞬移。
-  const cfg = Object.prototype.hasOwnProperty.call(MOBS, m.type) ? MOBS[m.type] : null
-  if (!cfg) return []
+  // 坏存档 / 脏数据可能带着 MOBS 里没有的 type：`MOBS['toString']` 这种原型链
+  // 键是真值（函数），直接读 cfg.senseRange / cfg.speed 会得到 undefined，进而
+  // 把 NaN 写进坐标、settle 后瞬移到地图边缘。与 resolveMobAttack 同口径：
+  // 没有合法配置就当成这一帧什么都没做。
+  const cfg = typeof m.type === 'string'
+    && Object.prototype.hasOwnProperty.call(MOBS, m.type) ? MOBS[m.type] : undefined
   dt = sanitizeDt(dt)
 
   m.attackCd = tickDown(m.attackCd, dt)
@@ -419,6 +420,8 @@ export function stepMob(
     if (m.windup === 0) actions.push({ type: 'slam' })
     return actions
   }
+
+  if (!cfg) return actions
 
   const dist = target ? Math.hypot(target.x - m.x, target.y - m.y) : Infinity
 
@@ -497,14 +500,6 @@ export function stepProjectile(
   }
   dt = sanitizeDt(dt)
   const speed = Math.hypot(pr.vx, pr.vy)
-  if (speed === 0) {
-    // 零速度弹丸位置与 traveled 都不动，既不超程也不触界，会永远留在 projectiles
-    // 里泄漏。让它按 dt 消耗寿命（traveled 当存活时间用），到 maxRange 就销毁；
-    // 期间位置不变，仍能命中后来走进射程的目标，不会提前剥夺命中机会。
-    pr.traveled += dt
-    if (pr.traveled >= pr.maxRange) return false
-    return true
-  }
   if (targetPos && speed > 0) {
     const dx = targetPos.x - pr.x
     const dy = targetPos.y - pr.y

@@ -9,7 +9,7 @@ import { noiseTileData, type TileOpts } from './noise'
  *   - 细层：格点多、瓦片小，读作草籽土粒那一级的颗粒
  * 一层的话调粗了近看是马赛克，调细了远看还是纯色。
  *
- * 铺法用 TileSprite：一次绘制调用就铺满 2400×1440，而不是自己循环 60 次
+ * 铺法用 TileSprite：一次绘制调用就铺满整张 9600×9600 地面，而不是自己循环几百次
  * drawImage。铺完立刻烤进静态 RenderTexture（见 GameScene.bakeStatic），
  * 所以运行时开销是零。
  */

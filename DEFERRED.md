@@ -113,3 +113,42 @@ rejected-but-real：`countOf` 双槽近 MAX 求和不精确、`parseEquipped` �
 - `map.ts walkGrid`：WeakMap 按 MapDef 身份缓存，结构相同的临时地图会重烤整张网格（score 0.37，tier 3）。
 
 round 4 的两个被否决方案（均已丢弃、未提交）记录在 `.self-iteration/log.md`：直接 `return false` 会破坏既有零速瞬击测试；在 `stepProjectiles` 立即清理会提前删掉后来可命中的弹丸。最终改为按 dt 消耗寿命。
+## 2026-11-18 自我迭代 E/5（10 轮）
+
+**未触碰 tier 4**（并发重构 / 公开 API / schema / 部署 / 依赖升级），
+无 package.json / lock 变更，无 push / 远端 / 生产操作。
+
+### 未删的未引用导出（dead-code 候选，红线约束）
+
+只读扫描发现这些导出在 client/server/shared/tests 全仓只有定义、没有引用：
+
+- `shared/craft.ts` `CRAFT_RANGE`（90，与服务端 `NPC_RANGE` 同值——见更早 lane2 延后项）
+- `shared/constants.ts` `MOB_H`
+- `client/render/props.ts` `BAMBOO_PROPS` / `CREEK_PROPS`
+- `client/render/skillBar.ts` `destroySkillBar`
+- `client/render/Sprites.ts` `makeShadow`
+- `shared/gather.ts` `nodeDistFromVillage`
+
+红线规定「不删除不是自己创建的东西」，故全部留着，仅记在此处。
+若人工确认无外部消费者，可在隔离提交里统一删除并跑全量测试。
+
+### 已核验为假阳性、未修的候选（造不出 RED）
+
+- `killMob` 裸读 `MOBS[m.type].exp`：未知 type 确实产 NaN，但
+  `grantKillExp → partyShare` 已用 `!Number.isFinite(amount) || amount <= 0`
+  滤成 0，玩家 exp 不受影响。
+- `hpColor(NaN)`：`client/render/light.ts` 的 `mix()` 已把 NaN 的 t 当 0，
+  返回有限颜色，不会把 Phaser 的 fillStyle 毒成 NaN。
+
+### 仍保留的历史性尺寸表述（非漂移，未改）
+
+`tiles.ts` 开头「2400×1440 时没问题，4800×2880 时不行」、`shared/aoi.ts`
+「图只有 2400×2400 的时候」、`Sprites.ts`「上一版烤成 2400×1440 大贴图」
+都是在讲旧版本，不是对当前地图的陈述。`map.ts` 的「半图宽 4800」、
+`gather.ts` 的 x=4800 坐标字面量同样正确。
+
+### 已知测试环境怪象
+
+冷跑 `tests/sim.respawn.test.ts` 偶发一次「Test timed out in 5000ms」
+（与本轮改动无关的玩家复活用例），同文件复跑 4/4 通过；依 CLAUDE.md
+既有判定，不算回归。
