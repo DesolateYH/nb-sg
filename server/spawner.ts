@@ -68,9 +68,10 @@ export function rollDrops(
       const max = d.max ?? min
       const raw = min + Math.floor(rand() * (max - min + 1))
       // 概率判定已经消费过一次 rand，第二次数量只该在 [min, max] 里：
-      // 退化的注入源返回 1 的话 floor 正好多一档（max + 1，超出表），
-      // 夹回上界（[0,1) 的源永远走不到这里，结果不变）
-      const base = Math.min(max, raw)
+      // 退化的注入源返回 1 会多一档（max + 1），返回负数会得到 0 甚至负数
+      // （负掉落进背包会变成倒扣库存），所以上下界都要夹。
+      // [0,1) 的源永远走不到这里，结果不变。
+      const base = Math.max(min, Math.min(max, raw))
       out.push({ itemId: d.itemId, count: d.itemId === 'wuzhu' && elite ? base * ELITE.wuzhu : base })
     }
   }

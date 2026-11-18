@@ -94,6 +94,15 @@ describe('rollDrops', () => {
     }
   })
 
+  it('注入的 rand 返回负数时数量不低于 min —— 只夹上界会产出 0 或负掉落', () => {
+    const seq = [0, -1]
+    let i = 0
+    const out = rollDrops('zhuyeqing', () => seq[(i++) % 2])
+    for (const d of out) expect(d.count).toBeGreaterThan(0)
+    const wuzhu = out.find((d) => d.itemId === 'wuzhu')!
+    expect(wuzhu.count).toBeGreaterThanOrEqual(10)
+  })
+
   it('未知怪类型一分不掉，不抛错', () => {
     expect(rollDrops('ghost' as never, () => 0)).toEqual([])
   })
