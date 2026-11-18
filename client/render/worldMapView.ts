@@ -6,7 +6,7 @@ import { GATHER_NODES } from '../../shared/gather'
 import type { BountyState } from '../../shared/bounty'
 import { bountySpots } from '../../shared/domain/targetSpots'
 import {
-  NODE_COLOR, NPC_COLOR, bandMarks, legendItems, mapMarks, spotCircle, toMap, visitedCount,
+  NODE_COLOR, NPC_COLOR, bandMarks, legendItems, mapMarks, markerLegend, spotCircle, toMap, visitedCount,
   worldMapLayout, type MapLayout, type NpcMarkKind,
 } from '../ui/worldMap'
 import { nextWaystationFoot, spotsFoot, villageFoot } from '../ui/targetSpots'
@@ -313,14 +313,15 @@ export class WorldMapView {
   }
 
   private drawLegend(l: MapLayout): void {
-    const items = legendItems()
+    // 材料四色 + 标记四色共一排，标签都压在三个字以内，562 的图上每格 62 px 放得下
+    const items = [...legendItems(), ...markerLegend()]
     // 图例横着排开，整行在地图宽度里居中
     const step = l.size / (items.length + 1)
     items.forEach((it, i) => {
       const x = l.x + step * (i + 1) - 26
       this.g.fillStyle(0x000000, 0.5)
       this.g.fillRect(x - 4, l.legendY - 4, 8, 8)
-      this.g.fillStyle(it.color, 1)
+      this.g.fillStyle(it.color, it.alpha ?? 1)
       this.g.fillRect(x - 2.5, l.legendY - 2.5, 5, 5)
       const t = this.next()
       t.setText(it.text)

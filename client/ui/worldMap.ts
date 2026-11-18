@@ -196,10 +196,33 @@ export const NODE_COLOR: Partial<Record<ItemId, number>> = {
   chitiekuang: 0xa55b40,
 }
 
+/** 图例项。`alpha` 给压暗的那一档（没去过的驿站）用 */
+export interface LegendItem {
+  color: number
+  text: string
+  alpha?: number
+}
+
 /** 图例。一行四项，与 NODE_COLOR 一一对应 —— 只画点不写字的那些靠它认 */
-export function legendItems(): { color: number; text: string }[] {
+export function legendItems(): LegendItem[] {
   return (Object.keys(NODE_COLOR) as ItemId[])
     .map((id) => ({ color: NODE_COLOR[id]!, text: ITEMS[id].name }))
+}
+
+/**
+ * 标记图例：金菱形是踏勘过的驿站、压暗的是没去过的、暗红是守关精英、黄点是自己。
+ *
+ * 从前图例只讲四种材料色，图上另外几种小符号玩家得自己猜 —— 尤其「金色 vs
+ * 压暗的金色」是「去过 vs 没去过」这条整张图最重要的信息，不说清楚等于没画。
+ * 色号与 drawMarks 用同一批，不另起一套。
+ */
+export function markerLegend(): LegendItem[] {
+  return [
+    { color: 0xe0a53c, text: '驿站' },
+    { color: 0xe0a53c, text: '未踏', alpha: 0.45 },
+    { color: 0xd94f4f, text: '精英' },
+    { color: 0xffe97a, text: '我' },
+  ]
 }
 
 /**

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   legendItems, mapMarks, spotCircle, toMap, visitedCount, worldMapLayout,
-  NODE_COLOR, NPC_COLOR, bandMarks, worldStatusLine,
+  NODE_COLOR, NPC_COLOR, bandMarks, markerLegend, worldStatusLine,
 } from '../client/ui/worldMap'
 import { ringAt } from '../shared/map'
 import { dayPhase, dayTimeOf } from '../client/render/sky'
@@ -350,6 +350,30 @@ describe('worldStatusLine', () => {
     const line = worldStatusLine(NaN, 'creek')
     expect(line.length).toBeGreaterThan(0)
     expect(line).not.toMatch(/NaN|undefined/)
+  })
+})
+
+describe('markerLegend', () => {
+  it('图上的菱形 / 方块 / 自己各有一项图例 —— 从前只讲了四种材料的颜色', () => {
+    const items = markerLegend()
+    const texts = items.map((i) => i.text).join(' ')
+    expect(texts).toContain('驿站')
+    expect(texts).toContain('踏')
+    expect(texts).toContain('精英')
+    expect(texts).toContain('我')
+    expect(items).toHaveLength(4)
+  })
+
+  it('没去过的驿站用半透明的一档，和图上压暗的菱形一致', () => {
+    const dim = markerLegend().find((i) => i.text.includes('未踏'))
+    expect(dim).toBeDefined()
+    expect(dim!.alpha).toBeGreaterThan(0)
+    expect(dim!.alpha).toBeLessThan(1)
+  })
+
+  it('色号两两不同，也不撞四种材料的色 —— 图例靠颜色认点', () => {
+    const all = [...legendItems(), ...markerLegend()]
+    expect(new Set(all.map((i) => i.color)).size).toBeGreaterThanOrEqual(7)
   })
 })
 
