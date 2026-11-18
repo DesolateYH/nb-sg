@@ -85,6 +85,8 @@ export class ConnectionWatch {
   private readonly slowGraceMs: number
   private readonly closeGraceMs: number
   private readonly now: () => number
+  /** 上一次读到的时钟。用来识别 NTP 回拨 */
+  private lastNow: number | null = null
   private readonly entries = new Map<WatchedSocket, Entry>()
 
   constructor(args: ConnectionWatchArgs = {}) {
@@ -97,6 +99,31 @@ export class ConnectionWatch {
     this.now = args.now ?? Date.now
   }
 
+  /**
+   * 取当前时刻，并把时钟回拨的影响消化掉。
+   *
+   * 期限都存成绝对时刻，回拨后 `t - openedAt` 会变成负数，所有判定失效：
+   * 正在关闭的连接再也到不了 killAt，占着房间名额和 token，重连的人收到
+   * ALREADY_JOINED。回拨多少就把所有期限整体平移多少 —— 已经走过的等待
+   * 保住，之后照常推进。和 AttemptLimiter.take 里 `dt = max(0, t - at)`
+   * 是同一条规矩：时间可以倒流，已经等过的时间不能倒流。
+   */
+  private stamp(): number {
+    const raw = this.now()
+    if (this.lastNow !== null && raw < this.lastNow) {
+      const shift = this.lastNow - raw
+      for (const e of this.entries.values()) {
+        e.openedAt -= shift
+        e.lastPingAt -= shift
+        e.lastPongAt -= shift
+        if (e.overSince !== null) e.overSince -= shift
+        if (e.killAt !== null) e.killAt -= shift
+      }
+    }
+    this.lastNow = raw
+    return raw
+  }
+
   add(ws: WatchedSocket, hooks: WatchHooks): void {
     const existing = this.entries.get(ws)
     if (existing) {
@@ -106,7 +133,7 @@ export class ConnectionWatch {
       existing.hooks = hooks
       return
     }
-    const t = this.now()
+    const t = this.stamp()
     this.entries.set(ws, {
       ws, hooks, openedAt: t, joined: false,
       // 建连那一刻当作刚回过 pong：第一次 ping 要等一个间隔之后才发，
@@ -119,7 +146,7 @@ export class ConnectionWatch {
   /** 收到 pong。上层在 `ws.on('pong')` 里调 */
   markAlive(ws: WatchedSocket): void {
     const e = this.entries.get(ws)
-    if (e) e.lastPongAt = this.now()
+    if (e) e.lastPongAt = this.stamp()
   }
 
   /** 入场成功。之后不再看入场期限 */
@@ -144,7 +171,7 @@ export class ConnectionWatch {
    * （它是唯一一条还想跟对面说句话的）。
    */
   sweep(): void {
-    const t = this.now()
+    const t = this.stamp()
     for (const e of [...this.entries.values()]) {
       if (e.ws.readyState === CLOSED) {
         this.entries.delete(e.ws)

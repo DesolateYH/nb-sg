@@ -120,6 +120,31 @@ describe('失活（ping / pong）', () => {
   })
 })
 
+describe('时钟回拨', () => {
+  it('NTP 回拨后按已走过的等待强关 CLOSING 连接 —— 名额和 token 不被占死', () => {
+    const { c, watch, ws } = setup()
+    c.advance(10_000); watch.sweep() // 入场期限到，close 后排 1 秒强关
+    expect(ws.closed).toBe(true)
+    c.advance(500); watch.sweep()
+    expect(ws.terminated).toBe(false)
+    c.advance(-300_000); watch.sweep() // 时钟回拨 5 分钟，下一次扫描马上看到
+    c.advance(500); watch.sweep() // 已经等够 1 秒
+    expect(ws.terminated).toBe(true)
+    expect(watch.size).toBe(0)
+  })
+
+  it('回拨后失活期限照常生效，不会把连接永远留在表里', () => {
+    const { c, watch, ws } = setup()
+    watch.markJoined(ws)
+    c.advance(20_000); watch.sweep()
+    expect(ws.terminated).toBe(false)
+    c.advance(-300_000); watch.sweep() // 回拨被下一次扫描看到
+    c.advance(10_000); watch.sweep() // 合计 30 秒没回 pong
+    expect(ws.terminated).toBe(true)
+    expect(watch.size).toBe(0)
+  })
+})
+
 describe('慢连接', () => {
   it('缓冲持续超上限才算，偶尔冒尖不算', () => {
     // 健康连接的 bufferedAmount 本来就不总是 0：zlib 走线程池，
