@@ -45,10 +45,13 @@ export function iconRow(list: StatusNet[], max = ICON_MAX): StatusIcon[] {
   })
   return sorted.slice(0, limit).map((s) => {
     const def = STATUSES[s.id]
+    // 快照里 remain 可能是 NaN / Infinity（旧服务端、坏读数）。直接相除会得
+    // NaN ratio，喂给 fillRect 就是一条 NaN 宽的条 —— 静默画坏，先夹回有限。
+    const remain = Number.isFinite(s.remain) ? s.remain : 0
     return {
       glyph: def.glyph,
       color: def.color,
-      ratio: Math.max(0, Math.min(1, s.remain / ICON_FULL_S)),
+      ratio: Math.max(0, Math.min(1, remain / ICON_FULL_S)),
     }
   })
 }
