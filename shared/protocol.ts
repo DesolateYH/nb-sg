@@ -136,6 +136,7 @@ export type ClientMsg =
   /** 向某人邀战（切磋） */
   | { t: 'duelRequest'; id: string }
   | { t: 'duelAccept' }
+  | { t: 'duelDecline' }
   | { t: 'duelLeave' }
 
 // ---------- 服务器 → 客户端 ----------
@@ -578,6 +579,8 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     }
     case 'duelAccept':
       return { t: 'duelAccept' }
+    case 'duelDecline':
+      return { t: 'duelDecline' }
     case 'duelLeave':
       return { t: 'duelLeave' }
     default:

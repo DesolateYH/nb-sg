@@ -713,6 +713,25 @@ export function handleDuelLeave(room: Room, playerId: string): void {
 }
 
 /**
+ * 婉拒邀战。**只删自己收到的那一封**，不能调用 `clearDuelInvites(playerId)`——
+ * 那个方法连自己发出去的邀战一起撤，等于替玩家收回他向别人下的战书。
+ * 死人不能做社交决定：与 handlePartyDecline 同一条规矩，邀请留着等复活。
+ */
+export function handleDuelDecline(room: Room, playerId: string): void {
+  const fromId = room.duelInvites.get(playerId)
+  if (fromId === undefined) return
+  const me = room.players.get(playerId)
+  if (!me || me.dead) return
+  room.duelInvites.delete(playerId)
+  room.events.push({ type: 'notice', playerId, text: '已婉拒切磋' })
+  if (room.players.has(fromId)) {
+    room.events.push({
+      type: 'notice', playerId: fromId, text: `${me.nickname} 婉拒了你的切磋`,
+    })
+  }
+}
+
+/**
  * 一条消息在线路上占多少字节。**先看字节数再解码**：一条超大消息不该先被
  * 拼成字符串再丢掉，那正是它想让服务器付的代价。
  */
@@ -1015,6 +1034,9 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
         break
       case 'duelAccept':
         handleDuelAccept(room, playerId)
+        break
+      case 'duelDecline':
+        handleDuelDecline(room, playerId)
         break
       case 'duelLeave':
         handleDuelLeave(room, playerId)

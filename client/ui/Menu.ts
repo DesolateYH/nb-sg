@@ -280,6 +280,10 @@ export class Menu {
         this.send({ t: 'duelAccept' })
         return
       }
+      if (el.closest<HTMLButtonElement>('[data-duel-decline]')) {
+        this.send({ t: 'duelDecline' })
+        return
+      }
       if (el.closest<HTMLButtonElement>('[data-duel-leave]')) {
         this.send({ t: 'duelLeave' })
       }
@@ -467,6 +471,7 @@ export class Menu {
       ? `<div class="row"><span class="k">${esc(nameOf(v.duelInvitedBy))}</span>`
         + `<span class="v">邀战</span><span class="d">邀你切磋`
         + `<button type="button" class="mini" data-duel-accept="1">应战</button>`
+        + `<button type="button" class="mini" data-duel-decline="1">婉拒</button>`
         + `</span></div>`
       : ''
     const duelNow = v.duelFoe
