@@ -65,7 +65,10 @@ check('WS 握手成功（反代透传了 Upgrade）', a.err === null && b.err ==
 check('收到 welcome', !!a.id && !!b.id)
 check('收到快照', a.snaps.length > 0, `${a.snaps.length} 个`)
 
-if (!a.id || a.snaps.length === 0) {
+// 两个客户端都要拿到 welcome + 快照才往下走。只守 A 的话，B 被房间满 /
+// 版本不符拒掉时 b.snaps 是空的，后面的 lastB.players 会抛 TypeError ——
+// 而那正是这个脚本要诊断的「部署好了但有人连不进来」场景
+if (!a.id || a.snaps.length === 0 || !b.id || b.snaps.length === 0) {
   console.log(`\n${failed} 项失败，后续检查跳过`)
   process.exit(1)
 }
