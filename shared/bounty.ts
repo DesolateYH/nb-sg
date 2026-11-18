@@ -155,3 +155,16 @@ export function bountyUnit(def: BountyDef): string {
   if (!def || typeof def !== 'object') return ''
   return def.kind === 'mob' ? '只' : def.kind === 'item' ? '份' : ''
 }
+
+/**
+ * 一张悬赏的**完整报酬**。木牌的列表原本只列赏钱，经验要接下之后才在
+ * 「手上这一张」里看到 —— 而挑哪张跑一趟正是要比较这两项，列表缺一半
+ * 等于逼玩家先接了再退。两类悬赏共用，坏 def 返回空串。
+ */
+export function bountyRewardText(def: BountyDef): string {
+  if (!def || typeof def !== 'object') return ''
+  // 两个字段都得是有限数才认这是一张悬赏：空对象 / 存档里缺字段的半张表
+  // 不该被画成「0 五铢 · 0 经验」骗人，按认不出处理
+  if (!Number.isFinite(def.wuzhu) || !Number.isFinite(def.exp)) return ''
+  return `${Math.floor(def.wuzhu)} 五铢 · ${Math.floor(def.exp)} 经验`
+}

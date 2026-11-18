@@ -9,7 +9,7 @@ import {
 } from '../../shared/equip'
 import { sumAttrs } from '../../shared/attrs'
 import {
-  BOUNTIES, bountyDone, bountyOf, bountyTargetName, bountyUnit, type BountyState,
+  BOUNTIES, bountyDone, bountyOf, bountyRewardText, bountyTargetName, bountyUnit, type BountyState,
 } from '../../shared/bounty'
 import {
   WAYSTATIONS, distFromVillage, type Waystation,
@@ -605,9 +605,12 @@ export class Menu {
 
     const rows = Object.values(BOUNTIES).map((b) => {
       const ok = v.level >= b.level && v.nearBoard
+      // 报酬整句放进可伸缩的 .d 列：.v 只有 3.5em，塞「90 五铢 · 60 经验」
+      // 会折成几行、把这一行的按钮挤出面板。.v 留空由 .d 一句话说完。
       return `<div class="row"><span class="k">${esc(b.title)}</span>`
-        + `<span class="v">${b.wuzhu}</span>`
-        + `<span class="d">${esc(bountyTargetName(b))} ×${b.need}　${b.level} 级`
+        + `<span class="v"></span>`
+        + `<span class="d">${esc(bountyRewardText(b))}　`
+        + `${esc(bountyTargetName(b))} ×${b.need}　${b.level} 级`
         + `<button type="button" class="mini" data-take="${b.id}"${ok ? '' : ' disabled'}>`
         + `接下</button></span></div>`
     }).join('')
