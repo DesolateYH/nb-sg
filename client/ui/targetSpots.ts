@@ -100,6 +100,9 @@ export function nearestSpot(
   // 非有限坐标 / 观察者时，所有距离都是 NaN；旧写法 `d >= bestD` 为 false，
   // 会把第一个候选当成「最近」挑出来。非法输入下没有最近可言，统一返回 null。
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  // spots 来自派生结果，坏数据可能给不出数组；for..of 会直接抛，
+  // 退化成空 = 没有最近目标，文案那一行留空即可
+  if (!Array.isArray(spots)) return null
   let best: TargetSpot | null = null
   let bestD = Infinity
   for (const s of spots) {

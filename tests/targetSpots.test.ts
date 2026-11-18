@@ -347,6 +347,12 @@ describe('nearestSpot 非有限坐标', () => {
     expect(nearestSpot(spots, 0, NaN)).toBeNull()
     expect(nearestSpot(spots, NaN, NaN)).toBeNull()
   })
+
+  it('spots 不是数组时不崩，按没有目标处理', () => {
+    for (const bad of [null, undefined, 42, 'spot', {}] as unknown[]) {
+      expect(nearestSpot(bad as never, 0, 0)).toBeNull()
+    }
+  })
 })
 
 describe('bountySpots 非法输入', () => {
