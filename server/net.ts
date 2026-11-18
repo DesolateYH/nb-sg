@@ -575,7 +575,16 @@ export function handlePartyInvite(room: Room, fromId: string, targetId: string):
   const target = room.players.get(targetId)
   // 死人不能发起或接受社交：与 handleDuelRequest 同一条规矩。
   // 躺在地上的角色点邀请，对面会收到一条来自尸体的通知
-  if (!from || !target || fromId === targetId || from.dead || target.dead) return
+  if (!from || !target || fromId === targetId || from.dead) return
+  if (target.dead) {
+    // 原来和「目标不存在」「自己邀自己」一起静默 return，邀请人点完按钮
+    // 什么都没发生，以为发出去了。躺着的人不能接受社交，但要说清为什么。
+    room.events.push({
+      type: 'notice', playerId: fromId,
+      text: `${target.nickname} 躺在地上，等他起来再邀请`,
+    })
+    return
+  }
   if (room.inParty(targetId)) {
     room.events.push({
       type: 'notice', playerId: fromId, text: `${target.nickname} 已经在队伍里了`,
