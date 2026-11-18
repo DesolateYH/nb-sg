@@ -203,6 +203,11 @@ export function killMob(
       // 而玩家读那个数时想的是「一共打了多少只」
       if (m.elite) killer.stats.elites += 1
       room.markDirty(killerId)
+      // 精英是「往边上走」的理由，打下来是整张图的一件大事。只写在击杀者
+      // 自己的战绩里，别的窗口看不出发生了什么；普通怪不报，免得刷屏
+      if (m.elite) {
+        room.noticeAll(`${killer.nickname} 击败了守关精英 ${MOBS[m.type].name}`)
+      }
     }
   }
 
