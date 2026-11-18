@@ -166,6 +166,15 @@ describe('悬赏纯函数', () => {
     expect(bountyTargetName(itemDef)).toBe(ITEMS[itemDef.item].name)
   })
 
+  it('bountyTargetName 的原型链键算未知目标 —— 不能把 Object.prototype.toString.name 当怪名', () => {
+    for (const key of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+      const badMob = { kind: 'mob', id: 'x', mob: key } as unknown as BountyDef
+      const badItem = { kind: 'item', id: 'x', item: key } as unknown as BountyDef
+      expect(bountyTargetName(badMob), `mob ${key}`).toBe('')
+      expect(bountyTargetName(badItem), `item ${key}`).toBe('')
+    }
+  })
+
   it('bountyCountsMob —— 只认同一种怪，采集类悬赏永远不算', () => {
     expect(bountyCountsMob(mobDef, mobDef.mob)).toBe(true)
     expect(bountyCountsMob(mobDef, 'xiaomihou')).toBe(false)

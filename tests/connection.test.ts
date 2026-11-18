@@ -906,6 +906,27 @@ describe('maxGapMs 只量两条服务器消息之间的间隔', () => {
     h.live().fireMessage(snapshotMsg(['p2']))
     expect(h.conn.maxGapMs).toBe(80)
   })
+
+  it('新一轮连接清零上一轮观测值 —— 复核脚本读到的必须是这一轮的间隔', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg())
+    h.clock.advance(500)
+    h.live().fireMessage(snapshotMsg(['p1']))
+    expect(h.conn.maxGapMs).toBe(500)
+
+    // 自动重连
+    h.live().fireClose()
+    h.clock.advance(RECONNECT_DELAYS_MS[0] + 1)
+    h.live().fireOpen()
+    expect(h.conn.maxGapMs, '重连').toBe(0)
+
+    // 手动重开的一轮
+    h.conn.close()
+    h.conn.open({ nickname: '乙', cls: 'haojie' })
+    expect(h.conn.maxGapMs, '手动重开').toBe(0)
+  })
 })
 
 // 审计/测试强化，未修复产品代码。

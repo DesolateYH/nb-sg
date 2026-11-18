@@ -74,6 +74,13 @@ describe('引导步骤的顺序', () => {
     expect(withGuideDone(['move'], 'move')).toEqual(['move'])
     expect(withGuideDone(['move'], 'attack')).toEqual(['move', 'attack'])
   })
+
+  it('done 不是数组时按没做过处理 —— 纯函数被直接调用也不该抛或把字符串拆成字符', () => {
+    for (const done of ['move', null, 7, {}]) {
+      expect(nextGuideStep({ done: done as never, skipped: false }), String(done)).toBe('move')
+      expect(withGuideDone(done as never, 'move'), String(done)).toEqual(['move'])
+    }
+  })
 })
 
 describe('老角色判定', () => {

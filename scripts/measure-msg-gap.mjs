@@ -24,6 +24,12 @@ const arg = (k, d) => {
 }
 const SECONDS = Number(arg('seconds', '20'))
 const GROUPS = String(arg('players', '1,10,20')).split(',').map(Number)
+// 空串、0、NaN 都会让下面的 for 循环一个 bot 都不建，然后在 bots[0].st 抛栈。
+// 这是定失活期限的脚本，参数写错要先说人话，而不是甩一个 TypeError
+if (GROUPS.length === 0 || GROUPS.some((n) => !Number.isInteger(n) || n <= 0)) {
+  console.error('参数错误：--players 至少给一个正整数，例如 --players=1,10,20')
+  process.exit(1)
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const pct = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))]
@@ -82,6 +88,11 @@ for (const n of GROUPS) {
   for (const b of bots) b.stop()
   await sleep(200)
   await h.close()
+  // 观测量为空时 pct(...) 是 undefined，.toFixed 会抛 TypeError —— 同样先说人话
+  if (sorted.length === 0) {
+    console.error(`${n} 人在 ${SECONDS}s 内没收到可观测消息，无法计算间隔`)
+    process.exit(1)
+  }
   const row = {
     players: n,
     收到消息: st.msgs,

@@ -26,6 +26,11 @@ export function clampToRange(
 ): { x: number; y: number } {
   // 非有限或负射程按 0 处理：坏读数不该把落点抛到图外或 NaN
   if (!Number.isFinite(range) || range < 0) range = 0
+  // 施法者自己的坐标 / 朝向坏了也不能把 NaN 透传出去：NaN 会一路毒到
+  // 寻路与渲染。退化成原点、朝向 0，和射程的守门同一条理由
+  if (!Number.isFinite(px)) px = 0
+  if (!Number.isFinite(py)) py = 0
+  if (!Number.isFinite(facing)) facing = 0
   const has = tx !== undefined && ty !== undefined
     && Number.isFinite(tx) && Number.isFinite(ty)
   const wantX = has ? tx : px + Math.cos(facing) * range
