@@ -328,8 +328,15 @@ export class Connection {
           || !Array.isArray(msg.projectiles) || !Array.isArray(msg.fields)
           || !Array.isArray(msg.drops) || !Array.isArray(msg.gathered)
           || !isFiniteNumber(msg.tick) || !isFiniteNumber(msg.ackSeq)) return
-        // players 里混进空项时跳过空项：场景的 find / filter 不防空项
-        const players = msg.players.filter((p): p is PlayerNet => isRecord(p))
+        // 六个数组里混进空项时都要跳过：场景对它们一律无条件解引用 / 遍历，
+        // 只守 players 会让 mobs/drops/projectiles/fields 里的 null 崩在同一帧。
+        const keepRecords = <T>(xs: T[]): T[] => xs.filter((x): x is T => isRecord(x))
+        const players = keepRecords(msg.players)
+        const mobs = keepRecords(msg.mobs)
+        const drops = keepRecords(msg.drops)
+        const projectiles = keepRecords(msg.projectiles)
+        const fields = keepRecords(msg.fields)
+        const gathered = msg.gathered.filter((g): g is string => typeof g === 'string')
         // 表第三行：收到**当前角色**的快照才算进入在线。只看「收到快照」是不够的——
         // 刚建连那几帧里服务端可能还没把我加进世界，那时候的快照里没有我，
         // 本地预测没有可对齐的权威位置，恢复输入就是让人在原地凭空走
@@ -337,7 +344,9 @@ export class Connection {
           this.attempt = 0
           this.setPhase('online')
         }
-        this.handlers.onSnapshot({ ...msg, players })
+        this.handlers.onSnapshot({
+          ...msg, players, mobs, drops, projectiles, fields, gathered,
+        })
         return
       }
       case 'chat':
