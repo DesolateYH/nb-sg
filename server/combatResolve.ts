@@ -635,8 +635,19 @@ export function stepFields(room: Room): void {
       room.fields.delete(id)
       continue
     }
+    // 阵法属于施法者：切磋里对手是合法的敌方目标，不认它的话游侠的
+    // 箭阵 / 旋箭阵在切磋中整个原型都变成空按钮
+    const owner = room.players.get(f.ownerId)
+    const foe = owner ? duelFoe(room, owner) : null
     if (f.kind === 'trap') {
-      // 触碰即挂状态、阵法立刻消失（官方明文）。一次只吃一个踩上来的
+      // 触碰即挂状态、阵法立刻消失（官方明文）。切磋对手也算「敌人」
+      if (foe && !foe.dead
+        && circlesOverlap(f.x, f.y, f.radius, foe.x, foe.y, PLAYER_R)) {
+        applyAll(foe, f.applies)
+        room.fields.delete(id)
+        continue
+      }
+      // 一次只吃一个踩上来的
       for (const m of room.mobs.values()) {
         if (m.dead) continue
         if (!circlesOverlap(f.x, f.y, f.radius, m.x, m.y, MOB_R)) continue
@@ -650,6 +661,13 @@ export function stepFields(room: Room): void {
     f.cd = f.cd > TICK_DT ? f.cd - TICK_DT : 0
     if (f.cd > 0) continue
 
+    // 切磋对手先判（与 stepProjectiles 同式）：自动炮台一 tick 只射一个
+    if (foe && !foe.dead
+      && circlesOverlap(f.x, f.y, f.radius, foe.x, foe.y, PLAYER_R)) {
+      f.cd = f.cdMax
+      hurtDuel(room, foe, f.damage)
+      continue
+    }
     let target: MobState | null = null
     let best = Infinity
     for (const m of room.mobs.values()) {

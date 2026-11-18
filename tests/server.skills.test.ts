@@ -4,7 +4,7 @@ import { handleDuelAccept, handleDuelRequest } from '../server/net'
 import { newMob } from '../server/spawner'
 import {
   applyAllyArea, applyAllyHeal, applyDispel, applyMobStatusTick, applyPlayerStatusTick,
-  placeTrapField, resolveMobAttack,
+  placeArrowField, placeTrapField, resolveMobAttack,
   resolvePlayerAction, stepFields, stepProjectiles,
 } from '../server/combatResolve'
 import { MOBS, MOB_SPAWNS } from '../shared/mobs'
@@ -748,6 +748,28 @@ describe('ally_heal（己方单体瞬回）', () => {
     room.addPlayer(b, ctx('b'))
     applyAllyHeal(room, a, { kind: 'ally_heal', range: 208, heal: 31 })
     expect(b.hp).toBe(10)
+  })
+})
+
+describe('切磋中的阵法', () => {
+  it('切磋里箭阵也会射对手 —— 否则游侠这一招在切磋里是空按钮', () => {
+    const room = new Room()
+    const a = newPlayer('a', '甲', 'youxia', room.map)
+    const b = newPlayer('b', '乙', 'haojie', room.map)
+    a.x = 1000
+    a.y = 1000
+    b.x = 1040
+    b.y = 1000
+    const hp0 = b.hp
+    room.addPlayer(a, ctx('a'))
+    room.addPlayer(b, ctx('b'))
+    handleDuelRequest(room, 'a', 'b')
+    handleDuelAccept(room, 'b')
+    const spec = CLASSES.youxia.moves[0].spec
+    if (spec.kind !== 'arrow_field') throw new Error('应为 arrow_field')
+    placeArrowField(room, a, spec, 1040, 1000)
+    stepFields(room)
+    expect(b.hp).toBeLessThan(hp0)
   })
 })
 
