@@ -9,7 +9,8 @@ import {
 import type { ClassId } from '../../shared/types'
 import {
   ATTACK, CAST, DEPTH_UI, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
-  SKILL_BAR_BOTTOM, TITLE, WUZHU, attackKeyLabel, castBarLabel, targetLabel,
+  SKILL_BAR_BOTTOM, TITLE, WUZHU, attackKeyLabel, castBarLabel, hpPercentText,
+  targetLabel,
 } from './hudLayout'
 import { NO_INSETS, type Insets } from './safeArea'
 
@@ -216,7 +217,8 @@ export class Hud {
     this.castKey.setText(castName)
     this.castKey.setVisible(castName !== '')
 
-    this.hpText.setText(`${v.hp} / ${v.maxHp}`)
+    const pct = hpPercentText(v.hp, v.maxHp)
+    this.hpText.setText(`${v.hp} / ${v.maxHp}${pct ? `　${pct}` : ''}`)
     this.expText.setText(xp.text)
     this.wuzhuText.setText(`五铢 ${v.wuzhu}`)
 

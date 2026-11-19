@@ -69,6 +69,16 @@ export function attackKeyLabel(touch: boolean, name: string, cd: number): string
 export const CAST: Rect = { x: PANEL.x + PAD, y: PANEL.y + PANEL.h + 6, w: 200, h: 8 }
 
 /**
+ * 血条上那行百分比。**纯函数**：血条数字只有「45 / 90」时还得自己换算
+ * 还剩几成，混战时一眼想知道的是「快没血了没有」。坏读数返回空串。
+ */
+export function hpPercentText(hp: number, maxHp: number): string {
+  if (!Number.isFinite(hp) || !Number.isFinite(maxHp) || maxHp <= 0) return ''
+  const ratio = Math.max(0, Math.min(1, hp / maxHp))
+  return `${Math.round(ratio * 100)}%`
+}
+
+/**
  * 蓄气条旁边那行招式名。**纯函数**，从 moveOf 现算，和技能栏同一处出处
  * —— 不手写第二份招式名表。条本身只是橙色进度，不说是哪一招；桌面上
  * 技能栏那一格会高亮，可触屏端桌面技能栏是隐藏的，手机上蓄气时得靠这行
