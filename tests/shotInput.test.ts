@@ -25,4 +25,11 @@ describe('shot.mjs 的数值参数边界', () => {
     expect(out).toMatch(/bounty-killed/)
     expect(out).not.toMatch(/NaN/)
   }, 150_000)
+
+  it('--at 非法时干净报错退出，不把 NaN 坐标摆进快照', async () => {
+    const { status, out } = await run(['--at', 'abc'])
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/--at/)
+    expect(out).not.toMatch(/NaN/)
+  }, 150_000)
 })

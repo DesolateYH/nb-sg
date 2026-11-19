@@ -130,6 +130,13 @@ if (!Number.isInteger(OPT.bountyKilled) || OPT.bountyKilled < 0) {
   console.error('参数错误：--bounty-killed 必须是非负整数')
   process.exit(1)
 }
+if (OPT.at !== null) {
+  const parts = String(OPT.at).split(',')
+  if (parts.length !== 2 || parts.some((v) => v.trim() === '' || !Number.isFinite(Number(v)))) {
+    console.error('参数错误：--at 形如 2400,2400（世界坐标 x,y）')
+    process.exit(1)
+  }
+}
 
 
 const CHROME = findChromium()
