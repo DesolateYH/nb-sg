@@ -537,7 +537,7 @@ export function placeArrowField(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'arrow_field' }>,
   tx?: number, ty?: number,
 ): void {
-  clearOwnFields(room, p.id)
+  tellReplacedField(room, p.id, clearOwnFields(room, p.id))
   const { x, y } = clampToRange(room, p, spec.range, tx, ty)
   const id = room.nextFieldId()
   room.fields.set(id, {
@@ -558,11 +558,30 @@ export function placeArrowField(
 
 /**
  * 清掉这个玩家已有的阵法。官方明文「召唤其他阵法会让该阵法消失」，
- * 所以一人同时只有一座，**两种阵法共享这条规则**。
+ * 所以一人同时只有一座，**两种阵法共享这条规则**。返回被清掉的数量，
+ * 供调用方决定要不要给一句提示。
  */
-function clearOwnFields(room: Room, ownerId: string): void {
+function clearOwnFields(room: Room, ownerId: string): number {
+  let n = 0
   for (const [id, f] of room.fields) {
-    if (f.ownerId === ownerId) room.fields.delete(id)
+    if (f.ownerId === ownerId) {
+      room.fields.delete(id)
+      n++
+    }
+  }
+  return n
+}
+
+/**
+ * 顶掉旧阵法时给施法者一句提示。互斥规则原本是静默的：玩家连按两次放阵，
+ * 画面上只看到新阵出现，完全不知道旧阵已经没了——而「阵法互斥」是官方明文，
+ * 该让玩家读得到。没顶掉（第一次放、旧阵已到期）就不刷空提示。
+ */
+function tellReplacedField(room: Room, playerId: string, cleared: number): void {
+  if (cleared > 0) {
+    room.events.push({
+      type: 'notice', playerId, text: '旧阵法已消失，新阵法已放置',
+    })
   }
 }
 
@@ -574,7 +593,7 @@ export function placeTrapField(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'trap_field' }>,
   tx?: number, ty?: number,
 ): void {
-  clearOwnFields(room, p.id)
+  tellReplacedField(room, p.id, clearOwnFields(room, p.id))
   const { x, y } = clampToRange(room, p, spec.range, tx, ty)
   const id = room.nextFieldId()
   room.fields.set(id, {
