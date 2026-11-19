@@ -40,8 +40,11 @@ export const PARTY_SHARE_RANGE = 600
 export function partyShare(amount: number, n: number): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0
   if (!Number.isFinite(n) || n < 1) return 0
-  if (n <= 1) return amount
-  return Math.round((amount * PARTY_TOTAL_MUL) / n)
+  // preview 早就把 n 夹成整数人数了，这里若还用小数去除，
+  // 「预览与真实分账永远一致」就是一句空话。分母统一取 floor
+  const members = Math.floor(n)
+  if (members <= 1) return amount
+  return Math.round((amount * PARTY_TOTAL_MUL) / members)
 }
 
 /**
