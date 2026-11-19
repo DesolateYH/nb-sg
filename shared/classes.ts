@@ -1,7 +1,7 @@
 import {
   attackCdOf, attrsOf, maxHpOf, powerOf, sumAttrs, type Attrs, type DmgType,
 } from './attrs'
-import { scaleOfficial, type StatusApply } from './status'
+import { scaleOfficial, type StatusApply, type StatusId } from './status'
 import type { ClassId, ProjKind } from './types'
 
 /**
@@ -18,7 +18,11 @@ import type { ClassId, ProjKind } from './types'
  * 就是「一个判定原型 + 一张 applies 表」，加内容不用碰引擎。
  */
 export type AttackSpec =
-  | { kind: 'targeted'; range: number; dmgMul: number; dmgType: DmgType; applies?: StatusApply[] }
+  | {
+      kind: 'targeted'; range: number; dmgMul: number; dmgType: DmgType; applies?: StatusApply[]
+      /** 按目标身上的状态层数追加伤害，命中后整条消耗（游侠 60 级追风逐电） */
+      consumeStacks?: { id: StatusId; dmgPerStack: number }
+    }
   | { kind: 'self_aoe'; radius: number; dmgMul: number; dmgType: DmgType; knockback: number }
   | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; dmgType: DmgType; maxRange: number; applies?: StatusApply[] }
   /**
@@ -416,6 +420,13 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'trap_field', range: 264, radius: 70,
           applies: [{ id: 'xuanyun', duration: 2 }], duration: 12 },
         official: { level: 25, range: null } },
+      // 官方 60 级追风逐电「按追魂风箭层数追加伤害（触发后该状态消失）」。
+      // 每层加 5（与旋风箭每跳 mag 同档，demo 自创）。形状用 targeted，
+      // 因为官方写的是「按层数追加伤害」的单体追击招。
+      { name: '追风逐电', level: 60, cd: 10, castTime: 0,
+        spec: { kind: 'targeted', range: 264, dmgMul: 1.5, dmgType: 'phys',
+          consumeStacks: { id: 'zhuihunfengjian', dmgPerStack: 5 } },
+        official: { level: 60, range: 330 } },
       // 官方 70 级日月如箭「无力（造成伤害降低，叠 3 层）+ 多目标」。
       // 330 → 264 照例 ×0.8；每层 0.8 是 demo 自创。形状沿用疾如雷电的前方线形。
       { name: '日月如箭', level: 70, cd: 10, castTime: 0,

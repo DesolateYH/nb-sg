@@ -327,6 +327,27 @@ export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
   }
 }
 
+/**
+ * 单体招式的伤害：基础值 + 目标身上指定状态的层数加成，命中后整条消耗。
+ * 游侠 60 级追风逐电「按追魂风箭层数追加伤害（触发后该状态消失）」用。
+ * 只在真的打中（射程内、目标存在）之后才调用，所以不会白消耗层数。
+ */
+function targetedDamage(
+  p: PlayerState, spec: Extract<AttackSpec, { kind: 'targeted' }>,
+  target: { statuses: StatusInstance[] },
+): number {
+  const base = playerDamage(p, spec.dmgType, spec.dmgMul)
+  const cs = spec.consumeStacks
+  if (!cs || !Object.prototype.hasOwnProperty.call(STATUSES, cs.id)) return base
+  const inst = target.statuses.find((s) => s.id === cs.id)
+  if (!inst) return base
+  const cap = STATUSES[cs.id].maxStacks ?? 1
+  const raw = Number.isFinite(inst.stacks) ? Math.floor(inst.stacks) : 1
+  const stacks = Math.min(Math.max(1, raw), cap)
+  target.statuses = target.statuses.filter((s) => s !== inst)
+  return base + Math.round(stacks * cs.dmgPerStack)
+}
+
 /** 锁定必中：目标还活着且在射程内就吃伤害，没有任何几何判定 */
 function applyTargeted(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'targeted' }>,
@@ -337,14 +358,14 @@ function applyTargeted(
   if (foe && p.targetId === foe.id) {
     if (!inRange(p.x, p.y, PLAYER_R, foe.x, foe.y, PLAYER_R, spec.range)) return
     applyAll(foe, spec.applies)
-    hurtDuel(room, foe, playerDamage(p, spec.dmgType, spec.dmgMul))
+    hurtDuel(room, foe, targetedDamage(p, spec, foe))
     return
   }
   const m = room.mobs.get(p.targetId)
   if (!m || m.dead) return
   if (!inRange(p.x, p.y, PLAYER_R, m.x, m.y, MOB_R, spec.range)) return
   applyAll(m, spec.applies)
-  hurtMob(room, m, playerDamage(p, spec.dmgType, spec.dmgMul), p.id)
+  hurtMob(room, m, targetedDamage(p, spec, m), p.id)
 }
 
 function applySelfAoe(
