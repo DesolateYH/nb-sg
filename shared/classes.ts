@@ -473,7 +473,11 @@ export function isClassId(v: unknown): v is ClassId {
  */
 export function damageOf(atk: number, dmgMul: number): number {
   if (!Number.isFinite(atk) || !Number.isFinite(dmgMul) || atk < 0 || dmgMul < 0) return 0
-  return Math.round(atk * dmgMul)
+  // 两个入参各自有限，乘积仍可能溢出成 Infinity（MAX_VALUE × 2）：
+  // 那个 Infinity 会绕过上面的守门直接写进血量，之后所有比较都恒假。
+  const dmg = atk * dmgMul
+  if (!Number.isFinite(dmg)) return 0
+  return Math.round(dmg)
 }
 
 /**
