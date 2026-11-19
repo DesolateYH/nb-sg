@@ -130,3 +130,22 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   必须在 `if (p.castRemain > 0)` 那段之前，否则已在读条的招照常 castDone。
 - **切磋里的阵法曾经是空按钮**：`stepFields` 只遍历 `room.mobs`，对手不在其中；
   箭阵/旋箭阵要靠 `duelFoe(room, owner)` 才打得中人。
+
+## 2026-11-19 si-k 自我迭代（错误处理与输入校验域 30 轮，2606 → 2637）
+
+- **spawn 型参数测试会自己变成全量负载源**：每个用 `spawn('npx',['tsx',script])`
+  的测试在全量并行时都多起一个 npx+tsx（冷启 5–40s，受同机其它 lane 的
+  load average 影响极大）。两个专门修假失败的提交：
+  `tests/measureMsgGapInput.test.ts` 把 helper kill timer/vitest 超时提为
+  90s/120s 且保持 `TEST_MS > KILL_MS`（helper 的可读拒绝要先于 vitest 触发）；
+  `tests/renderEnvironmentAudit.test.ts` 用顶层 `vi.setConfig({ testTimeout })`
+  把整文件提到 30s。后续再加 spawn 测试要算上叠加负载。
+- **`|| 1` 挡不住 NaN**：`Math.hypot(NaN,NaN) || 1 === 1`（NaN 是 falsy），
+  所以 `len=rx||1; dx=rx/len` 仍产出 NaN。非有限守门必须在计算前用
+  `Number.isFinite(x) ? x : fallback`（见 `Actors.ts` 的 `dirOf`）。
+- **数值参数校验要放在起浏览器/服务端之前**：shot.mjs / perf.mjs / measure-route.mjs
+  的坏参数在启动后才变成 NaN 进快照/指标，脚本还 exit 0。把校验块紧跟 `OPT` 定义，
+  用 `process.exit(1)` + 点名参数的中文报错，既快又不污染产物。
+- **templates 里的死分支别硬凑测试**：非导出私有函数（如 `Actors.ts` 的 `spine`）
+  若所有调用方传入的实参都是合法常量，造不出可达 RED，按 TDD 放弃并记 DEFERRED，
+  不要为了提交去导出私有函数或改调用方。
