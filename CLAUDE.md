@@ -130,3 +130,32 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   必须在 `if (p.castRemain > 0)` 那段之前，否则已在读条的招照常 castDone。
 - **切磋里的阵法曾经是空按钮**：`stepFields` 只遍历 `room.mobs`，对手不在其中；
   箭阵/旋箭阵要靠 `duelFoe(room, owner)` 才打得中人。
+
+## 2026-11-19 si-m 自我迭代（战斗/技能域 30 轮）
+
+- **全量 `npm test` 的 5s 超时绝大多数是环境 flake，不是回归**：并行 lane 抢 CPU 时
+  `tests/measureMsgGapInput.test.ts`、`renderEnvironmentAudit`、`sceneryGeometryAudit`、
+  `server.{chat,connection,join}.test.ts` 会撞 5000ms 默认 testTimeout。判定前先
+  `npx vitest run tests/<name>.test.ts --testTimeout 60000` 单文件复跑；通过就不算回归。
+  baseline.json 的 `failing_at_start` 只收那两条 measureMsgGapInput flake。
+- **新增一招要同步改的隐性契约（本轮踩过三次）**：`tests/classesSkillSlots.test.ts` 的
+  `UNLOCKS`、`skillBarSlots` 的格数断言、`tests/moves.test.ts` 的招式总数与 `moveOf` 越界下标、`tests/skillInfo.test.ts`
+  的原型数量、`client/render/Effects.ts` 的 never 穷尽 switch、`scripts/smoke-*.mjs` 里
+  写死的 slot。最稳的做法是测试里**按名字取槽位**（`moves.find(m => m.name === '…')`），
+  新增招式排在同等级已有招式之后，避免已有 slot 漂移。
+- **`MAX_SKILL_SLOTS` 不是纯 UI 常量**：它是协议层 `cast.slot` 的合法上界
+  （`shared/protocol.ts`），新增第 N 招时要一起放宽，否则合法技能被协议层丢掉；
+  协议形状不变，只是 slot 范围变大。
+- **乘算状态统一走 `statusMulOf`**（`shared/status.ts`）：`damageTakenMulOf` /
+  `healTakenMulOf` / `damageDealtMulOf` 三个方向共用「同向取最强、异向相乘、
+  叠层按次数复利、脏数据跳过」一套规则。新增乘算效果只需加 StatusId/effect 与
+  一个包装函数，别另写一份循环。
+- **受伤结算顺序是固定管线**：`amount × damageTakenMulOf` → `consumeAbsorb`（盾）
+  → `Math.min(hp, real)` 扣血 → 发 damage 事件（报实际扣血）。玩家/怪/切磋三条路径
+  都要按这个顺序，漏一条就会被 falsifier 用「某路径不吃易伤/盾」打回。
+- **护盾用 `StatusInstance.mag` 就地当盾量**（`absorb` 效果），不新增协议或存档字段；
+  归零即整条移除。要做「带来源的跨场次状态」才需要 schema 变更（见 DEFERRED.md）。
+- **评审复用 `ses-falsify-si-m` 会话**，`opencode run --session … --model
+  opencode-go/hy4-flash-free --agent general --auto`，每轮只给 claim + diff + 逐字
+  RED/GREEN。评审会真跑全量测试并留下 `tests/_probe_*.test.ts`，提交前 `git status` 清掉。
+  评审偶尔因全量复跑超时而中断，续问一句 "Return your final verdict JSON now" 即可拿到结论。
