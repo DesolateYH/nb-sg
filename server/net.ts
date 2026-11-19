@@ -760,6 +760,18 @@ export function handleDuelRequest(room: Room, fromId: string, targetId: string):
     })
     return
   }
+  // 与组队邀请同一条规矩：只留一封，后到者顶掉先到者。
+  // 先到那位原以为对方会应战，没人告诉他战书已经被别人取代
+  const previousId = room.duelInvites.get(targetId)
+  if (previousId !== undefined && previousId !== fromId) {
+    const previous = room.players.get(previousId)
+    if (previous && !previous.dead) {
+      room.events.push({
+        type: 'notice', playerId: previousId,
+        text: `你向 ${target.nickname} 的切磋邀战被 ${from.nickname} 顶替了`,
+      })
+    }
+  }
   room.duelInvites.set(targetId, fromId)
   room.events.push({
     type: 'notice', playerId: fromId, text: `已向 ${target.nickname} 邀战`,
