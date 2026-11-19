@@ -55,6 +55,8 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   actionBlock: 'block',
   // 减伤是护体类效果，先复用「护住」那一档光环；有了专门的盾画法再拆开
   dmgTakenMul: 'block',
+  // 重伤是有害的持续减益，复用「掉血」那一档红调
+  healTakenMul: 'dot',
 }
 
 /**

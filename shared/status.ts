@@ -11,9 +11,10 @@
 export type StatusId =
   | 'zhuihun' | 'hunmi' | 'jiansu' | 'zaisheng' | 'zhongdu'
   | 'shehun' | 'zhisi' | 'zhuihunfengjian' | 'fuzu' | 'jiying' | 'xuanyun'
-  | 'xiandun'
+  | 'xiandun' | 'zhongshang'
 
-export type StatusEffect = 'dot' | 'regen' | 'moveMul' | 'actionBlock' | 'dmgTakenMul'
+export type StatusEffect =
+  | 'dot' | 'regen' | 'moveMul' | 'actionBlock' | 'dmgTakenMul' | 'healTakenMul'
 
 export interface StatusDef {
   /** 官方叫法 */
@@ -107,6 +108,14 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   // mag 是**受伤乘数**：< 1 减伤、> 1 易伤；漏传时默认 1（不受影响）。
   // 有益状态所以 harmful=false：驱散不清它，切磋结束按既有规则也不清有益状态。
   xiandun: { name: '玄盾', glyph: '盾', color: 0x5fb4e8, harmful: false, effect: 'dmgTakenMul' },
+
+  // 官方游侠 20 级疾如雷电「重伤（受治疗降低，叠 3 层）+ 多目标」。
+  // 官方只给了叠层上限，没给每层的削减幅度——demo 取每层 ×0.8（三层约 ×0.512），
+  // 幅度是自创，与 STATUS_SCALE 无关，不许拿官方 DoT 那套换算硬套。
+  zhongshang: {
+    name: '重伤', glyph: '伤', color: 0xd94f4f, harmful: true,
+    effect: 'healTakenMul', maxStacks: 3,
+  },
 }
 
 /**
@@ -201,7 +210,8 @@ export function applyStatus(
   // 缺省幅度按效果解释：移速与乘算类减伤缺省是「原价」（1），
   // 其余（dot/regen/actionBlock）是 0。一律缺省 0 会把漏传 mag 的减速当成原地不动，
   // 也会把漏传 mag 的玄盾当成「受到 0 倍伤害」= 无敌。
-  const fallback = def.effect === 'moveMul' || def.effect === 'dmgTakenMul' ? 1 : 0
+  const fallback = def.effect === 'moveMul' || def.effect === 'dmgTakenMul'
+    || def.effect === 'healTakenMul' ? 1 : 0
   const raw = Number.isFinite(mag) ? (mag as number) : fallback
   const m = Math.max(0, raw)
   const cur = list.find((s) => s.id === id)
@@ -316,7 +326,7 @@ export function moveMulOf(list: StatusInstance[]): number {
  * 快照与存档的 id 不受类型约束，未知 id 不能把乘数变成 0（= 免伤）。
  */
 export function statusMulOf(
-  list: StatusInstance[], effect: 'dmgTakenMul',
+  list: StatusInstance[], effect: 'dmgTakenMul' | 'healTakenMul',
 ): number {
   if (!Array.isArray(list)) return 1
   let weaken = 1
@@ -339,6 +349,11 @@ export function statusMulOf(
 /** 受到的伤害乘数。没有玄盾 / 易伤时恒为 1，受伤计算逐位不变 */
 export function damageTakenMulOf(list: StatusInstance[]): number {
   return statusMulOf(list, 'dmgTakenMul')
+}
+
+/** 受到的治疗乘数。重伤叠满才明显，单层 0.8、三层约 0.512 */
+export function healTakenMulOf(list: StatusInstance[]): number {
+  return statusMulOf(list, 'healTakenMul')
 }
 
 export function actionBlockedOf(list: StatusInstance[]): boolean {

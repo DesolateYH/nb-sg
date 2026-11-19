@@ -14,7 +14,7 @@ import { ELITE, MOBS, eliteAtkOf, SLAM_MUL, SLAM_RADIUS,
 } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
 import {
-  STATUSES, applyStatus, damageTakenMulOf,
+  STATUSES, applyStatus, damageTakenMulOf, healTakenMulOf,
   type StatusApply, type StatusInstance, type StatusTick,
 } from '../shared/status'
 import {
@@ -410,7 +410,9 @@ export function applyAllyArea(
     if (foeId !== undefined && other.id === foeId) continue
     if (!circlesOverlap(p.x, p.y, spec.radius, other.x, other.y, PLAYER_R)) continue
     const before = other.hp
-    other.hp = Math.min(other.maxHp, other.hp + spec.heal)
+    // 重伤削减的是「受到的」治疗，所以乘数取自目标身上而不是施法者
+    const heal = Math.round(spec.heal * healTakenMulOf(other.statuses))
+    other.hp = Math.min(other.maxHp, other.hp + heal)
     room.events.push({
       type: 'heal', targetId: other.id,
       amount: other.hp - before, x: other.x, y: other.y,
@@ -495,7 +497,8 @@ export function applyPlayerStatusTick(room: Room, p: PlayerState, t: StatusTick)
     return
   }
   const before = p.hp
-  p.hp = Math.min(p.maxHp, p.hp + t.amount)
+  const heal = Math.round(t.amount * healTakenMulOf(p.statuses))
+  p.hp = Math.min(p.maxHp, p.hp + heal)
   if (p.hp > before) {
     room.events.push({
       type: 'heal', targetId: p.id,
@@ -518,7 +521,8 @@ export function applyMobStatusTick(room: Room, m: MobState, t: StatusTick): void
     return
   }
   const before = m.hp
-  m.hp = Math.min(m.maxHp, m.hp + t.amount)
+  const heal = Math.round(t.amount * healTakenMulOf(m.statuses))
+  m.hp = Math.min(m.maxHp, m.hp + heal)
   if (m.hp > before) {
     room.events.push({ type: 'heal', targetId: m.id, amount: m.hp - before, x: m.x, y: m.y })
   }
@@ -606,7 +610,8 @@ export function applyAllyHeal(
   const target = room.players.get(targetId)
   if (!target) return
   const before = target.hp
-  target.hp = Math.min(target.maxHp, target.hp + spec.heal)
+  const heal = Math.round(spec.heal * healTakenMulOf(target.statuses))
+  target.hp = Math.min(target.maxHp, target.hp + heal)
   if (target.hp > before) {
     room.events.push({
       type: 'heal', targetId: target.id,
@@ -845,7 +850,8 @@ export function regenAll(room: Room): void {
     }
     if (!due(p) || p.hp >= p.maxHp) continue
     const before = p.hp
-    p.hp = Math.min(p.maxHp, p.hp + regenTickAmount(p.maxHp))
+    const heal = Math.round(regenTickAmount(p.maxHp) * healTakenMulOf(p.statuses))
+    p.hp = Math.min(p.maxHp, p.hp + heal)
     // 走已有的 heal 事件，客户端那侧的绿色飘字一行都不用改
     room.events.push({
       type: 'heal', targetId: p.id, amount: p.hp - before, x: p.x, y: p.y,
@@ -859,7 +865,8 @@ export function regenAll(room: Room): void {
       continue
     }
     if (!due(m) || m.hp >= m.maxHp) continue
-    m.hp = Math.min(m.maxHp, m.hp + regenTickAmount(m.maxHp))
+    const heal = Math.round(regenTickAmount(m.maxHp) * healTakenMulOf(m.statuses))
+    m.hp = Math.min(m.maxHp, m.hp + heal)
   }
 }
 

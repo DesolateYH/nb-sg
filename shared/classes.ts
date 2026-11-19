@@ -372,10 +372,11 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9,
           dmgMul: 1.5, dmgType: 'phys', maxRange: 264 },
         official: { level: 15, range: 330 } },
-      // 官方「重伤（受治疗降低，叠 3 层）+ 多目标」。**重伤待第 3 轮**。
+      // 官方「重伤（受治疗降低，叠 3 层）+ 多目标」。每层 ×0.8（幅度 demo 自创）。
       // 官方只写「多目标」没写形状，做成前方线形是 demo 的选择
       { name: '疾如雷电', level: 20, cd: 10, castTime: 0,
-        spec: { kind: 'line_aoe', range: 264, width: 90, dmgMul: 1.45, dmgType: 'phys' },
+        spec: { kind: 'line_aoe', range: 264, width: 90, dmgMul: 1.45, dmgType: 'phys',
+          applies: [{ id: 'zhongshang', duration: 9, mag: 0.8 }] },
         official: { level: 20, range: 330 } },
       // 官方「放置在地上，敌人触碰后眩晕，同时阵法立刻消失」。不带伤害
       { name: '旋箭阵', level: 25, cd: 12, castTime: 0,
