@@ -247,8 +247,9 @@ export const WS_MAX_PAYLOAD_BYTES = 32 * 1024
  *   已经堆着的快照后面：按下面 SEND_BUFFER_MAX_BYTES 那个上限、线上 78 KB/s
  *   的上行算，最多压后 0.9 秒；本机回环这一跳实测中位 0.92ms、最大 6.85ms。
  * - **太长会把人锁在自己的角色外面。** 半开连接没被清掉之前，它还占着那个
- *   token，玩家重连过来收到的是 `ALREADY_JOINED` —— 而那个码是「停止重试」。
- *   30 秒是「掉线后最多多久才能用回自己的角色」。
+ *   token，玩家重连过来收到的是 `ALREADY_JOINED`。那个码现在归为可重试
+ *   （见 protocol.ts 的 errorRetry）：客户端会退避等旧连接退场再用同一凭据
+ *   重登，那时才能拿到最新存档。30 秒是「掉线后最多多久才能用回自己的角色」。
  */
 export const PING_INTERVAL_MS = 10_000
 export const PONG_TIMEOUT_MS = 30_000
