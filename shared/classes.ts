@@ -433,6 +433,13 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
           applies: [{ id: 'huanmeng', duration: 9, mag: 0.8 }],
           shieldBonus: { perShield: 0.5 } },
         official: { level: 140, range: 280 } },
+      // 官方 150 级罡风唤雪铃「摄魂刷新；召唤雪铃持续攻击」。
+      // 这里实现摄魂刷新（同名状态刷新时长、不叠层）；召唤雪铃属新增实体，
+      // 要动协议与场景实体，留给人工。射程官方未公布，借 240 档。
+      { name: '罡风唤雪铃', level: 150, cd: 12, castTime: 0,
+        spec: { kind: 'targeted', range: 192, dmgMul: 2.2, dmgType: 'magic',
+          applies: [{ id: 'shehun', duration: 12, mag: 8 }] },
+        official: { level: 150, range: null } },
     ],
   },
 
