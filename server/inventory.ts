@@ -1,13 +1,27 @@
 import { INVENTORY_SLOTS } from '../shared/constants'
 import { ITEMS } from '../shared/items'
-import type { ItemId, PlayerState } from '../shared/types'
+import type { InventorySlot, ItemId, PlayerState } from '../shared/types'
+
+/**
+ * 一格背包的形状守门。容器是数组还不够：存档/快照里可能混进 null、字符串
+ * 或 count 为 '3' 这类坏槽位，读 s.itemId / s.count 会抛，'3' 还会被 `+=`
+ * 拼成字符串。所有遍历背包的入口都先过这一关，坏格子当不存在。
+ */
+function validSlot(s: unknown): s is InventorySlot {
+  if (typeof s !== 'object' || s === null) return false
+  const slot = s as InventorySlot
+  return typeof slot.itemId === 'string'
+    && Number.isSafeInteger(slot.count) && slot.count > 0
+}
 
 export function countOf(p: PlayerState, itemId: ItemId): number {
   // inventory 理论上恒是数组，但存档/快照是外部输入；for..of 遇到坏形状
   // 会直接抛，连带消费/合成的整次结算中断。退化成 0 个
   if (!Array.isArray(p.inventory)) return 0
   let n = 0
-  for (const s of p.inventory) if (s.itemId === itemId) n += s.count
+  for (const s of p.inventory) {
+    if (validSlot(s) && s.itemId === itemId) n += s.count
+  }
   return n
 }
 
@@ -33,7 +47,7 @@ export function addItem(p: PlayerState, itemId: ItemId, count: number): boolean 
   }
 
   if (ITEMS[itemId].stackable) {
-    const slot = p.inventory.find((s) => s.itemId === itemId)
+    const slot = p.inventory.find((s) => validSlot(s) && s.itemId === itemId)
     if (slot) {
       // 已有的一格 + 这一笔超出安全整数时整笔不加 —— 溢出后买/卖按错数算，
       // 存档这一格也会因为不安全被读回时整条丢掉
@@ -64,7 +78,7 @@ export function consumeSlot(p: PlayerState, slot: number, n = 1): boolean {
   // 负数和 NaN 虽取不到元素却会让调用方以为扣成功。只认非负整数下标
   if (!Number.isInteger(slot) || slot < 0) return false
   const s = p.inventory[slot]
-  if (!s || s.count < n) return false
+  if (!validSlot(s) || s.count < n) return false
   s.count -= n
   if (s.count === 0) p.inventory.splice(slot, 1)
   return true
@@ -85,7 +99,7 @@ export function consumeItem(p: PlayerState, itemId: ItemId, n: number): boolean 
   let left = n
   for (let i = p.inventory.length - 1; i >= 0 && left > 0; i--) {
     const s = p.inventory[i]
-    if (s.itemId !== itemId) continue
+    if (!validSlot(s) || s.itemId !== itemId) continue
     const take = Math.min(s.count, left)
     s.count -= take
     left -= take
