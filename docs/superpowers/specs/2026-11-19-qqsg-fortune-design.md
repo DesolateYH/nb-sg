@@ -36,12 +36,14 @@
 - 独立项目放宿主机 `/root/qqsg-fortune`，不进 nb-sg git 仓库
 - 宿主已具备 Node v20.18.0 + npm 10.8.2
 - 唯一运行时依赖 `lunar-javascript@1.7.x`（农历、节气、干支）；`npm install --omit=dev` 直连 npm registry
-- systemd 单元 `qqsg-fortune.service`：`Restart=always`，监听 `127.0.0.1:8765`
-- nginx：在 `market.conf` 的 server 块里、`location /sg/` 之前加（前缀更长者优先）：
+- systemd 单元 `qqsg-fortune.service`：`Restart=always`，`Environment=HOST=172.19.0.1`，服务绑定 docker 网关 `172.19.0.1:8765`
+- nginx：在 `market.conf` 的 server 块里、`location /sg/` 之前加（前缀更长者优先）。nginx 跑在 `market-web-1` 容器内，容器里 `127.0.0.1` 是它自己的 loopback，**必须走 docker 网关**（与现有 `/hermes/` → `172.19.0.1:8090` 同款）：
 
 ```nginx
+location = /sg/fortune { return 301 /sg/fortune/; }   # 无尾斜杠访问补斜杠
+
 location /sg/fortune/ {
-    proxy_pass http://127.0.0.1:8765/;   # 末尾斜杠：剥掉 /sg/fortune/ 前缀
+    proxy_pass http://172.19.0.1:8765/;   # 末尾斜杠：剥掉 /sg/fortune/ 前缀
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

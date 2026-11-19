@@ -874,6 +874,7 @@ Type=simple
 WorkingDirectory=/root/qqsg-fortune
 Environment=TZ=Asia/Shanghai
 Environment=PORT=8765
+Environment=HOST=172.19.0.1
 ExecStart=/usr/local/bin/node /root/qqsg-fortune/src/server.js
 Restart=always
 RestartSec=3
@@ -889,8 +890,10 @@ WantedBy=multi-user.target
 ```nginx
 # 粘进 /root/market/deploy/nginx/conf.d/market.conf 的 server 块内，
 # 放在 location /sg/ 之前（前缀更长者优先）。
+location = /sg/fortune { return 301 /sg/fortune/; }
+
 location /sg/fortune/ {
-    proxy_pass http://127.0.0.1:8765/;
+    proxy_pass http://172.19.0.1:8765/;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
