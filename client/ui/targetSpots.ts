@@ -41,9 +41,12 @@ export function trackOf(b: BountyState | null): TrackView | null {
   // 比显示一条读不懂的空进度好
   if (def === null) return null
   const done = bountyDone(b)
+  // killed 是存档快照里的数，可能是小数 / 负数 / NaN，而 bountyDone 只认整数。
+  // 不净化就会画出「竹叶青 2.5 / 5」「NaN / 5」这种永远交不了的进度
+  const killed = Number.isFinite(b.killed) && b.killed > 0 ? Math.floor(b.killed) : 0
   return {
     title: def.title,
-    progress: `${bountyTargetName(def)} ${b.killed} / ${def.need}`,
+    progress: `${bountyTargetName(def)} ${killed} / ${def.need}`,
     action: done ? '回木牌交差' : '查看位置',
     done,
   }
