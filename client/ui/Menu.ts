@@ -1,7 +1,7 @@
 import { attrsOf, attackCdOf, mainAttrOf, maxHpOf, type Attrs } from '../../shared/attrs'
 import { CLASSES, attackRangeOf, type MoveDef } from '../../shared/classes'
 import { INVENTORY_SLOTS } from '../../shared/constants'
-import { ITEMS, itemDetail, itemName } from '../../shared/items'
+import { itemDetail, itemName } from '../../shared/items'
 import { BUYBACK, MERCHANT, SMITH, STOCK, liquidationValue } from '../../shared/npc'
 import { RECIPES, craftSourceHint } from '../../shared/craft'
 import {
@@ -23,7 +23,7 @@ import { sfx } from '../audio/sfx'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { castHint, describeSpec, nextUnlockOf } from './skillInfo'
-import { bagFillState, inventorySummary } from './bagInfo'
+import { bagFillState, inventorySummary, itemKindOf } from './bagInfo'
 import { menuBadges, type MenuBadges } from './menuBadges'
 import { bountySummary } from './bountyInfo'
 import { statusRows } from './statusInfo'
@@ -845,7 +845,7 @@ export class Menu {
         )
         continue
       }
-      const usable = ITEMS[s.itemId].kind === 'consumable'
+      const usable = itemKindOf(s.itemId) === 'consumable'
       const tip = itemTip(s.itemId)
       cells.push(
         `<button type="button" data-slot="${i}"${usable ? '' : ' disabled'}`

@@ -1,6 +1,7 @@
 import { INVENTORY_SLOTS } from '../../shared/constants'
 import { equipOf } from '../../shared/equip'
-import { ITEMS } from '../../shared/items'
+import { ITEMS, type ItemKind } from '../../shared/items'
+import type { ItemId } from '../../shared/types'
 import type { InventorySlot } from '../../shared/types'
 
 /**
@@ -50,6 +51,18 @@ export function inventorySummary(
     }
   }
   return out
+}
+
+/**
+ * 物品 id → 它的 kind。**纯函数**，坏 id（坏快照、滚动发布的新物品、原型键）
+ * 退化成 `'unknown'` 而不是让 `ITEMS[id].kind` 把整页打白。背包页靠它决定
+ * 一格能不能点「使用」。
+ */
+export function itemKindOf(id: string | null | undefined): ItemKind | 'unknown' {
+  if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(ITEMS, id)) {
+    return 'unknown'
+  }
+  return ITEMS[id as ItemId]?.kind ?? 'unknown'
 }
 
 /**
