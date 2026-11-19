@@ -29,7 +29,7 @@
 - **时区**：UTC+8（中国无夏令时，固定偏移 +08:00），不依赖 ICU 时区数据
 - **时间基准**：服务端收到请求时刻 `Date.now()`，客户端不可指定
 - **角色 id**：非空字符串，长度 1..64。数字和 `R`：数字字符取面值（`charCode - 48`），其余字符取 `charCode % 10`；对纯数字 id 即各位数字之和（如 `123` → 6）
-- **可测性**：核心函数 `divine(roleId, method, place, now: Date)` 为纯函数，`now` 可注入；HTTP 层传真实当前时间
+- **可测性**：核心函数 `divine(input, now: Date)` 为纯函数，`input = { roleId, method, place }`，`now` 可注入；HTTP 层传真实当前时间
 
 ## 4. 部署
 
