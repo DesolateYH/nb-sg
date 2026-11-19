@@ -683,10 +683,16 @@ export function handlePartyLeave(room: Room, playerId: string): void {
     ? room.partyOf(others[0])[0]
     : null
   const newLeader = newLeaderId ? room.players.get(newLeaderId) : null
+  // 两队人走成一个，Room.leaveParty 会整支解散。剩下那位只听到「X 离开了队伍」，
+  // 会继续按有队友的预期去等分账。明确说一句解散，别让人惦记一份不存在的收益。
+  const disbanded = others.length > 0 && !room.inParty(others[0])
   for (const id of others) {
     room.events.push({
       type: 'notice', playerId: id, text: `${me?.nickname ?? '有人'} 离开了队伍`,
     })
+    if (disbanded) {
+      room.events.push({ type: 'notice', playerId: id, text: '队伍已解散' })
+    }
     if (newLeader) {
       room.events.push({
         type: 'notice', playerId: id, text: `${newLeader.nickname ?? '有人'} 成为队长`,
