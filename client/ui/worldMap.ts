@@ -117,7 +117,14 @@ export function worldMapLayout(vw: number, vh: number): MapLayout {
 
 /** 世界坐标 → 全屏地图上的像素。正投影，两轴同一个比例 */
 export function toMap(wx: number, wy: number, l: MapLayout): { x: number; y: number } {
-  return { x: l.x + (wx / MAP_W) * l.size, y: l.y + (wy / MAP_H) * l.size }
+  // 坏快照里的非有限坐标会算出 NaN 像素，喂给 Graphics 静默画坏。
+  // 逐轴退化成地图左上角：好坐标照常投影，坏的那个轴停在图边。
+  const ox = Number.isFinite(l.x) ? l.x : 0
+  const oy = Number.isFinite(l.y) ? l.y : 0
+  const size = Number.isFinite(l.size) ? l.size : 0
+  const x = Number.isFinite(wx) ? wx : 0
+  const y = Number.isFinite(wy) ? wy : 0
+  return { x: ox + (x / MAP_W) * size, y: oy + (y / MAP_H) * size }
 }
 
 /**
