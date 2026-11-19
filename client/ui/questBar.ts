@@ -1,5 +1,6 @@
 import {
-  QUEST_PAD, QUEST_ROW_H, defaultBlockedTop, questFits, questInnerPad, questRect,
+  QUEST_PAD, QUEST_ROW_H, defaultBlockedTop, questFits, questFoldState,
+  questInnerPad, questRect,
 } from './questBarLayout'
 import type { Rect } from './hudLayout'
 import type { Insets } from './safeArea'
@@ -182,6 +183,10 @@ export class QuestBar {
       this.hide()
       return
     }
+    // 收起按钮的字一次算清：只有引导、没有悬赏时展开分支也得写「收起」
+    const fold = questFoldState(this.folded, v.guide !== null, v.track !== null)
+    this.setFold(fold.label)
+    this.foldBtn.style.display = fold.visible ? 'inline-block' : 'none'
     const rows = this.folded ? 1 : (v.guide === null ? 0 : 1) + (v.track === null ? 0 : 1)
     const rect = questRect({
       viewW: v.viewW,
@@ -202,7 +207,6 @@ export class QuestBar {
       this.set('track', this.trackText, v.track
         ? `${v.track.title}　${v.track.progress}`
         : (v.guide ?? ''))
-      this.setFold('展开')
       return
     }
     this.guideRow.style.display = v.guide === null ? 'none' : 'flex'
@@ -215,7 +219,6 @@ export class QuestBar {
         this.last.action = v.track.action
         this.spotsBtn.textContent = v.track.action
       }
-      this.setFold('收起')
     }
   }
 
