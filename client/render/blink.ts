@@ -41,6 +41,10 @@ export function blinkOpen(t: number, seed: number): number {
  * 频率固定 0.42Hz（约 25 次/分钟），比人快一点，符合小型动物。
  */
 export function breathe(t: number, seed: number): number {
-  const off = ((Math.abs(seed) * 0.7548777) % 1) * Math.PI * 2
-  return Math.sin(t * 0.42 * Math.PI * 2 + off)
+  // 与 blinkOpen 同源的守门：非有限 t/seed 会让 sin 的参数变 NaN，
+  // 起伏变 NaN 后躯干缩放整层画不出来。按 0 退化成固定相位。
+  const s = Number.isFinite(seed) ? seed : 0
+  const tt = Number.isFinite(t) ? t : 0
+  const off = ((Math.abs(s) * 0.7548777) % 1) * Math.PI * 2
+  return Math.sin(tt * 0.42 * Math.PI * 2 + off)
 }

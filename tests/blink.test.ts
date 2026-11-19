@@ -98,4 +98,13 @@ describe('breathe', () => {
       expect(breathe(period, seed)).toBeCloseTo(breathe(0, seed), 6)
     }
   })
+
+  it('非有限的 t/seed 仍落在 -1..1，不返回 NaN 起伏', () => {
+    for (const [t, seed] of [[0, NaN], [0, Infinity], [NaN, 5], [Infinity, 5]] as const) {
+      const v = breathe(t, seed)
+      expect(Number.isFinite(v), `t=${t} seed=${seed}`).toBe(true)
+      expect(v, `t=${t} seed=${seed}`).toBeGreaterThanOrEqual(-1)
+      expect(v, `t=${t} seed=${seed}`).toBeLessThanOrEqual(1)
+    }
+  })
 })
