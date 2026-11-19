@@ -4,7 +4,7 @@ import {
 import {
   DROP_SCATTER_R, DROP_TTL_S, KNOCKBACK_STUN_S,
   MOB_R, MOB_RESPAWN_S, OUT_OF_COMBAT_S, PLAYER_R, PLAYER_RESPAWN_S,
-  REGEN_INTERVAL_S, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
+  RANGE_SLACK, REGEN_INTERVAL_S, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
 } from '../shared/constants'
 import { rollDrops } from './spawner'
 import { circlesOverlap, inLine, inRange, pickHealTarget } from '../shared/combat'
@@ -276,22 +276,31 @@ export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
   }
 }
 
-/** 锁定必中：目标还活着且在射程内就吃伤害，没有任何几何判定 */
+/**
+ * 锁定必中：目标还活着且在射程内就吃伤害，没有任何几何判定。
+ *
+ * `slack` 只由普攻传入。开火闸在 shared/sim 里给服务端普攻加了 RANGE_SLACK
+ * （客户端看到的是 100ms 前的插值位置，两端判定必须错开一点），但伤害结算
+ * 原来还在用严格射程 —— 目标落在那段死区时会出招、播动画、扣 CD，怪却一点
+ * 血不掉，正是 slack 想消灭的「空挥」。两处必须用同一个宽度。
+ * 技能没有这层容差（起手与结算都走严格射程），所以默认 0，不放宽。
+ */
 function applyTargeted(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'targeted' }>,
+  slack = 0,
 ): void {
   if (!p.targetId) return
   // 锁定的可能是切磋对手。**只认对手本人**——锁定别的玩家什么都不该发生
   const foe = duelFoe(room, p)
   if (foe && p.targetId === foe.id) {
-    if (!inRange(p.x, p.y, PLAYER_R, foe.x, foe.y, PLAYER_R, spec.range)) return
+    if (!inRange(p.x, p.y, PLAYER_R, foe.x, foe.y, PLAYER_R, spec.range + slack)) return
     applyAll(foe, spec.applies)
     hurtDuel(room, foe, damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul))
     return
   }
   const m = room.mobs.get(p.targetId)
   if (!m || m.dead) return
-  if (!inRange(p.x, p.y, PLAYER_R, m.x, m.y, MOB_R, spec.range)) return
+  if (!inRange(p.x, p.y, PLAYER_R, m.x, m.y, MOB_R, spec.range + slack)) return
   applyAll(m, spec.applies)
   hurtMob(room, m, damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul), p.id)
 }
@@ -717,7 +726,8 @@ export function resolvePlayerAction(
   const spec: AttackSpec = move.spec
 
   switch (spec.kind) {
-    case 'targeted': applyTargeted(room, p, spec); break
+    // 普攻（slot = -1）才带 slack：与 sim 的开火闸同一口径；技能不带。
+    case 'targeted': applyTargeted(room, p, spec, slot < 0 ? RANGE_SLACK : 0); break
     case 'self_aoe': applySelfAoe(room, p, spec); break
     case 'projectile': spawnProjectile(room, p, spec); break
     case 'ground_aoe': applyGroundAoe(room, p, spec, tx, ty); break
