@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import type { ClassId, ProjKind } from '../../shared/types'
-import { CLASSES, moveOf } from '../../shared/classes'
+import { CLASSES, isClassId, moveOf } from '../../shared/classes'
 import { clampToRange } from '../../shared/aim'
 import { BAJUN_EAST } from '../../shared/map'
 import { Y_SCALE, depthOf, screenY } from './project'
@@ -96,7 +96,11 @@ export function markForCast(ev: {
   tx?: number
   ty?: number
 }): CastMark | null {
-  const move = ev.slot < 0 ? CLASSES[ev.cls].attack : moveOf(ev.cls, ev.slot)
+  // 普攻那一支原来裸读 CLASSES[ev.cls].attack：滚动发布下事件可能带来本地
+  // 还没有的职业 id，读 undefined.attack 会把整帧渲染抛掉。不认识就当没痕。
+  const move = ev.slot < 0
+    ? (isClassId(ev.cls) ? CLASSES[ev.cls].attack : null)
+    : moveOf(ev.cls, ev.slot)
   if (!move) return null
   const spec = move.spec
   // 弹丸出招时不留痕：痕在飞到头炸开的那一处落，走 markOfProj
