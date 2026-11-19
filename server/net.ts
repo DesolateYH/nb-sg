@@ -563,7 +563,14 @@ export function handleBountyTake(room: Room, playerId: string, id: BountyId): vo
     return
   }
   const def = bountyOf(id)
-  if (!def) return
+  // 木牌上只列真悬赏，坏 id 只可能来自伪造消息或撤掉的旧表项。
+  // 给一句说明，别让玩家对着木牌点了没反应
+  if (!def) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: '认不出的悬赏，接不了',
+    })
+    return
+  }
   if (p.level < def.level) {
     room.events.push({
       type: 'notice', playerId: p.id, text: `${def.title} 需要 ${def.level} 级`,
