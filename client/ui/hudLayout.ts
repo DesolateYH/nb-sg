@@ -7,6 +7,8 @@
  * 底下是草地而看不清。把坐标收成一张表之后，重叠是可断言的。
  */
 
+import { moveOf } from '../../shared/classes'
+import type { ClassId } from '../../shared/types'
 import { NO_INSETS, type Insets } from './safeArea'
 
 export interface Rect {
@@ -54,6 +56,17 @@ export const ATTACK = { x: PANEL.x + PAD + 86, y: PANEL.y + 58 }
  * 那块是空的、面板显得缺一块；而面板高度跟着伸缩会让上面所有东西跳动。
  */
 export const CAST: Rect = { x: PANEL.x + PAD, y: PANEL.y + PANEL.h + 6, w: 200, h: 8 }
+
+/**
+ * 蓄气条旁边那行招式名。**纯函数**，从 moveOf 现算，和技能栏同一处出处
+ * —— 不手写第二份招式名表。条本身只是橙色进度，不说是哪一招；桌面上
+ * 技能栏那一格会高亮，可触屏端桌面技能栏是隐藏的，手机上蓄气时得靠这行
+ * 才知道在蓄什么。没在蓄气 / 槽位坏 / 未知职业返回空串。
+ */
+export function castBarLabel(cls: ClassId, castSlot: number): string {
+  const move = moveOf(cls, castSlot)
+  return move === null ? '' : `${move.name} · 蓄气中`
+}
 
 /** 技能栏离屏幕底边多远 */
 export const SKILL_BAR_BOTTOM = 64
