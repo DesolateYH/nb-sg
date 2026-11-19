@@ -87,5 +87,7 @@ const NAME: Record<WeatherId, string> = {
 }
 
 export function weatherName(id: WeatherId): string {
-  return NAME[id] ?? NAME.clear
+  // 原型链上的键（toString / __proto__ 等）是真值，?? 拦不住 —— 会把函数
+  // 或对象当成名字返回。只认天气表里自己的键。
+  return Object.prototype.hasOwnProperty.call(NAME, id) ? NAME[id] : NAME.clear
 }
