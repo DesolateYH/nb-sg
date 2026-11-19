@@ -546,17 +546,23 @@ function applyLineAoe(
     const dy = ty - p.y
     if (Math.hypot(dx, dy) > 0.001) facing = Math.atan2(dy, dx)
   }
-  const dmg = playerDamage(p, spec.dmgType, spec.dmgMul)
+  const base = playerDamage(p, spec.dmgType, spec.dmgMul)
+  // 按盾加伤要按**每个目标各自的盾量**算，不能在循环外算一个公用伤害
+  const dmgFor = (target: { statuses: StatusInstance[] }): number => {
+    if (!spec.shieldBonus) return base
+    const shield = absorbOf(target.statuses)
+    return shield > 0 ? base + Math.round(shield * spec.shieldBonus.perShield) : base
+  }
   const foe = duelFoe(room, p)
   if (foe && inLine(p.x, p.y, facing, spec.range, spec.width, foe.x, foe.y, PLAYER_R)) {
     applyAll(foe, spec.applies)
-    hurtDuel(room, foe, dmg)
+    hurtDuel(room, foe, dmgFor(foe))
   }
   for (const m of room.mobs.values()) {
     if (m.dead) continue
     if (!inLine(p.x, p.y, facing, spec.range, spec.width, m.x, m.y, MOB_R)) continue
     applyAll(m, spec.applies)
-    hurtMob(room, m, dmg, p.id)
+    hurtMob(room, m, dmgFor(m), p.id)
   }
 }
 

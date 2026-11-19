@@ -51,7 +51,12 @@ export type AttackSpec =
    * 目标造成伤害，并降低移动速度」。range 是线长，width 是线宽。
    * 与 ground_aoe 的区别：不落点、不蓄气，方向由点击决定，打的是一条带子。
    */
-  | { kind: 'line_aoe'; range: number; width: number; dmgMul: number; dmgType: DmgType; applies?: StatusApply[] }
+  | {
+      kind: 'line_aoe'; range: number; width: number; dmgMul: number; dmgType: DmgType
+      applies?: StatusApply[]
+      /** 目标有吸收盾时按盾量追加伤害（唤灵 140 级灵蝶翩幻梦） */
+      shieldBonus?: { perShield: number }
+    }
   /**
    * 阵法：往地上放一块会自己攻击附近敌人的场域。游侠「箭阵」用的原型——
    * 官方原文「阵法：可自动攻击附近敌人的阵法（召唤其他阵法会让该阵法消失）」。
@@ -393,10 +398,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
           breakShield: { bonus: 30 } },
         official: { level: 100, range: 240 } },
       // 官方 140 级灵蝶翩幻梦「有盾时按盾加伤；幻梦（减速，叠 3 层眩晕 2 秒）」。
-      // 这里实现幻梦；按盾加伤留待后续。射程 280 × 0.8 = 224。
+      // 幻梦 + 按盾加伤两个官方效果都在这里。比例官方未公布，demo 取每点盾 +0.5 伤害。
+      // 射程 280 × 0.8 = 224。
       { name: '灵蝶翩幻梦', level: 140, cd: 12, castTime: 0,
         spec: { kind: 'line_aoe', range: 224, width: 76, dmgMul: 2.0, dmgType: 'magic',
-          applies: [{ id: 'huanmeng', duration: 9, mag: 0.8 }] },
+          applies: [{ id: 'huanmeng', duration: 9, mag: 0.8 }],
+          shieldBonus: { perShield: 0.5 } },
         official: { level: 140, range: 280 } },
     ],
   },
