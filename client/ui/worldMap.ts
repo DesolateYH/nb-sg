@@ -120,6 +120,16 @@ export function toMap(wx: number, wy: number, l: MapLayout): { x: number; y: num
   return { x: l.x + (wx / MAP_W) * l.size, y: l.y + (wy / MAP_H) * l.size }
 }
 
+/**
+ * 全屏地图上「我」那个点的朝向须。**纯函数**：角度是非有限读数、长度非正时
+ * 退化成零向量（不画 NaN）。小地图早就有朝向须，全屏图原来只是一个圆点 ——
+ * 打开地图决定往哪走时读不出自己正朝哪边。世界地图是正投影，不压 Y_SCALE。
+ */
+export function facingRay(angle: number, len: number): { dx: number; dy: number } {
+  if (!Number.isFinite(angle) || !Number.isFinite(len) || len <= 0) return { dx: 0, dy: 0 }
+  return { dx: Math.cos(angle) * len, dy: Math.sin(angle) * len }
+}
+
 export interface MapMark {
   x: number
   y: number

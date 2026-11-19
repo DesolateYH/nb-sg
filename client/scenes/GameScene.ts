@@ -1389,6 +1389,7 @@ export class GameScene extends Phaser.Scene {
       visited: this.recon.local.visited,
       selfX: this.recon.local.x,
       selfY: this.recon.local.y,
+      facing: this.recon.local.facing,
       bounty: this.lastSelf?.bounty ?? null,
       status: worldStatusLine(
         this.lastTick, ringAt(this.recon.local.x, this.recon.local.y),
