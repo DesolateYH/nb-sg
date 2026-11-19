@@ -118,6 +118,7 @@ function renderStatuses(list: StatusNet[]): string {
       case 'dmgTakenMul': d = `受伤 ×${s.mag}`; break
       case 'healTakenMul': d = `受治疗 ×${s.mag}（${s.stacks} 层）`; break
       case 'attrDown': d = `${(def.attrs ?? []).join('/')} −${s.mag}`; break
+      case 'dmgDealtMul': d = `造成伤害 ×${s.mag}（${s.stacks} 层）`; break
     }
     return row(def.name, `${s.remain.toFixed(1)}s`, d, !def.harmful)
   }).join('')

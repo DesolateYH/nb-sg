@@ -59,6 +59,8 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   healTakenMul: 'dot',
   // 衰弱是有害的属性减益，同样走红调
   attrDown: 'dot',
+  // 无力是有害的输出减益，走红调
+  dmgDealtMul: 'dot',
 }
 
 /**

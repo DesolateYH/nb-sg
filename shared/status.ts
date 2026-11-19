@@ -11,11 +11,11 @@
 export type StatusId =
   | 'zhuihun' | 'hunmi' | 'jiansu' | 'zaisheng' | 'zhongdu'
   | 'shehun' | 'zhisi' | 'zhuihunfengjian' | 'fuzu' | 'jiying' | 'xuanyun'
-  | 'xiandun' | 'zhongshang' | 'shuairuo'
+  | 'xiandun' | 'zhongshang' | 'shuairuo' | 'wuli'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
-  | 'dmgTakenMul' | 'healTakenMul' | 'attrDown'
+  | 'dmgTakenMul' | 'healTakenMul' | 'attrDown' | 'dmgDealtMul'
 
 export interface StatusDef {
   /** 官方叫法 */
@@ -126,6 +126,13 @@ export const STATUSES: Record<StatusId, StatusDef> = {
     name: '衰弱', glyph: '衰', color: 0x9b6fd4, harmful: true,
     effect: 'attrDown', attrs: ['wuli', 'zhili'],
   },
+
+  // 官方游侠 70 级日月如箭「无力（造成伤害降低，叠 3 层）+ 多目标」。
+  // 每层 ×0.8（三层约 ×0.512）是 demo 自创，官方只给了叠层上限。
+  wuli: {
+    name: '无力', glyph: '无', color: 0x8a94a6, harmful: true,
+    effect: 'dmgDealtMul', maxStacks: 3,
+  },
 }
 
 /**
@@ -221,7 +228,7 @@ export function applyStatus(
   // 其余（dot/regen/actionBlock）是 0。一律缺省 0 会把漏传 mag 的减速当成原地不动，
   // 也会把漏传 mag 的玄盾当成「受到 0 倍伤害」= 无敌。
   const fallback = def.effect === 'moveMul' || def.effect === 'dmgTakenMul'
-    || def.effect === 'healTakenMul' ? 1 : 0
+    || def.effect === 'healTakenMul' || def.effect === 'dmgDealtMul' ? 1 : 0
   const raw = Number.isFinite(mag) ? (mag as number) : fallback
   const m = Math.max(0, raw)
   const cur = list.find((s) => s.id === id)
@@ -336,7 +343,7 @@ export function moveMulOf(list: StatusInstance[]): number {
  * 快照与存档的 id 不受类型约束，未知 id 不能把乘数变成 0（= 免伤）。
  */
 export function statusMulOf(
-  list: StatusInstance[], effect: 'dmgTakenMul' | 'healTakenMul',
+  list: StatusInstance[], effect: 'dmgTakenMul' | 'healTakenMul' | 'dmgDealtMul',
 ): number {
   if (!Array.isArray(list)) return 1
   let weaken = 1
@@ -364,6 +371,11 @@ export function damageTakenMulOf(list: StatusInstance[]): number {
 /** 受到的治疗乘数。重伤叠满才明显，单层 0.8、三层约 0.512 */
 export function healTakenMulOf(list: StatusInstance[]): number {
   return statusMulOf(list, 'healTakenMul')
+}
+
+/** 造成的伤害乘数。读施法者身上的无力，读目标身上的没有意义 */
+export function damageDealtMulOf(list: StatusInstance[]): number {
+  return statusMulOf(list, 'dmgDealtMul')
 }
 
 /** 四条属性的削减量。返回负值，直接交给 sumAttrs 与等级/装备属性相加 */

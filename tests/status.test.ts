@@ -323,11 +323,13 @@ describe('新增的六个状态', () => {
     expect(scaleOfficial(50)).toBe(13)
   })
 
-  it('能叠层的只有两个：追魂风箭 10 层、重伤 3 层（都是官方明写）', () => {
+  it('能叠层的是三个：追魂风箭 10 层、重伤与无力各 3 层（官方明写）', () => {
     expect(STATUSES.zhuihunfengjian.maxStacks).toBe(10)
     expect(STATUSES.zhongshang.maxStacks).toBe(3)
+    expect(STATUSES.wuli.maxStacks).toBe(3)
+    const stacking = new Set(['zhuihunfengjian', 'zhongshang', 'wuli'])
     for (const [id, def] of Object.entries(STATUSES)) {
-      if (id === 'zhuihunfengjian' || id === 'zhongshang') continue
+      if (stacking.has(id)) continue
       expect(def.maxStacks ?? 1, id).toBe(1)
     }
   })

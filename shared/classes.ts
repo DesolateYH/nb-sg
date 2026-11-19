@@ -384,6 +384,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'trap_field', range: 264, radius: 70,
           applies: [{ id: 'xuanyun', duration: 2 }], duration: 12 },
         official: { level: 25, range: null } },
+      // 官方 70 级日月如箭「无力（造成伤害降低，叠 3 层）+ 多目标」。
+      // 330 → 264 照例 ×0.8；每层 0.8 是 demo 自创。形状沿用疾如雷电的前方线形。
+      { name: '日月如箭', level: 70, cd: 10, castTime: 0,
+        spec: { kind: 'line_aoe', range: 264, width: 90, dmgMul: 1.8, dmgType: 'phys',
+          applies: [{ id: 'wuli', duration: 9, mag: 0.8 }] },
+        official: { level: 70, range: 330 } },
     ],
   },
 }
