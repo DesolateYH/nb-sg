@@ -271,7 +271,9 @@ export function spotCircle(s: TargetSpot, l: MapLayout): { x: number; y: number;
   const p = toMap(s.x, s.y, l)
   // 非有限半径当 0，走下限 7：NaN 让圈画不出大小，Infinity 会让圈无限大
   const radius = Number.isFinite(s.radius) ? s.radius : 0
-  return { x: p.x, y: p.y, r: Math.max(7, (radius / MAP_W) * l.size) }
+  // 坏布局尺寸同样会算出 NaN 半径，夹成 0 走下限，圈至少还在
+  const size = Number.isFinite(l.size) ? l.size : 0
+  return { x: p.x, y: p.y, r: Math.max(7, (radius / MAP_W) * size) }
 }
 
 /** 已踏勘 / 未踏勘的驿站各几座。标题那一行要报「9 座里去过几座」 */
