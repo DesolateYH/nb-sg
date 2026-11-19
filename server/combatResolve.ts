@@ -108,7 +108,10 @@ function hurtDuel(room: Room, target: PlayerState, amount: number): void {
   }
 }
 
-function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
+export function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
+  // 0 / 负 / 非有限伤害不是「一次命中」：不该刷 0 点飘字，也不该把双方拖进战斗。
+  // 状态跳 mag=0（中毒被清干净但状态还没到期）与脏存档都会走到这条。
+  if (!Number.isFinite(amount) || amount <= 0) return
   if (m.dead) return
   // **打人也算进战斗**。只算挨打的话，站着输出的远程职业永远在回血
   const attacker = room.players.get(byId)
@@ -279,6 +282,8 @@ function scatterAround(
 }
 
 export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
+  // 与 hurtMob 同式：0 点 DoT 跳不该打断脱战回血，也不该刷一条空飘字。
+  if (!Number.isFinite(amount) || amount <= 0) return
   if (p.dead) return
   // 玄盾减伤 / 易伤放大统一在这里结算。没有这类状态时乘数恒为 1、round 后逐位不变；
   // 飘字报的是扣掉的实际血量，不能继续报原始金额（否则盾吃掉的那一截会凭空消失）。
