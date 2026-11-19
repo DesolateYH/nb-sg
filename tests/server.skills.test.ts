@@ -22,7 +22,7 @@ import type { ClassId, PlayerState, ProjectileState } from '../shared/types'
  * 顺带记下各自的解锁等级 —— resolvePlayerAction 会查 move.level > p.level。
  */
 const SKILL_SLOT: Record<ClassId, number> = {
-  jianshi: 6, haojie: 0, yinyangshi: 1, xianshushi: 2, huanling: 0, youxia: 0,
+  jianshi: 6, haojie: 0, yinyangshi: 1, xianshushi: 2, huanling: 1, youxia: 0,
 }
 const SKILL_LEVEL: Record<ClassId, number> = {
   jianshi: 25, haojie: 1, yinyangshi: 1, xianshushi: 5, huanling: 5, youxia: 1,
@@ -411,7 +411,7 @@ describe('等级不够时', () => {
 describe('唤灵 灵脉结络（line_aoe）', () => {
   it('前方线上的怪受伤并被减速', () => {
     const { room, p, m } = setup('huanling')
-    const spec = CLASSES.huanling.moves[0].spec
+    const spec = CLASSES.huanling.moves.find((m) => m.name === '灵脉结络')!.spec
     if (spec.kind !== 'line_aoe') throw new Error('应为 line_aoe')
     p.x = m.x - 100
     p.y = m.y
@@ -453,7 +453,7 @@ describe('唤灵 灵脉结络（line_aoe）', () => {
    */
   it('谎报很远的方向点也拉不长射程', () => {
     const { room, p, m } = setup('huanling')
-    const spec = CLASSES.huanling.moves[0].spec
+    const spec = CLASSES.huanling.moves.find((m) => m.name === '灵脉结络')!.spec
     if (spec.kind !== 'line_aoe') throw new Error('应为 line_aoe')
     // 怪放在射程之外
     p.x = m.x - (spec.range + MOB_R + 40)

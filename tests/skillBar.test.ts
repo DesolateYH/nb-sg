@@ -40,10 +40,12 @@ describe('skillBarSlots', () => {
     expect(v[2].unlockLevel).toBe(5)
   })
 
-  it('唤灵 1 级全部锁着 —— 它的第一招是 5 级', () => {
+  it('唤灵 1 级只有真言灵障解锁，攻击招灵脉结络仍锁到 5 级', () => {
     const v = skillBarSlots('huanling', 1, zeros(CLASSES.huanling.moves.length), 0, -1)
-    expect(v.every((s) => s.locked)).toBe(true)
-    expect(v[0].unlockLevel).toBe(5)
+    expect(v[0].name).toBe('真言灵障')
+    expect(v[0].locked).toBe(false)
+    expect(v.slice(1).every((s) => s.locked)).toBe(true)
+    expect(v[1].unlockLevel).toBe(5)
   })
 
   it('CD 比例按各自招式的 cd 归一化', () => {

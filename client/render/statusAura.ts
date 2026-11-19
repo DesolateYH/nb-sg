@@ -61,6 +61,8 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   attrDown: 'dot',
   // 无力是有害的输出减益，走红调
   dmgDealtMul: 'dot',
+  // 唤灵之盾是护体类效果，复用「护住」那一档光环
+  absorb: 'block',
 }
 
 /**

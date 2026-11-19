@@ -11,11 +11,11 @@
 export type StatusId =
   | 'zhuihun' | 'hunmi' | 'jiansu' | 'zaisheng' | 'zhongdu'
   | 'shehun' | 'zhisi' | 'zhuihunfengjian' | 'fuzu' | 'jiying' | 'xuanyun'
-  | 'xiandun' | 'zhongshang' | 'shuairuo' | 'wuli' | 'xuruo'
+  | 'xiandun' | 'zhongshang' | 'shuairuo' | 'wuli' | 'xuruo' | 'huanlingzhi'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
-  | 'dmgTakenMul' | 'healTakenMul' | 'attrDown' | 'dmgDealtMul'
+  | 'dmgTakenMul' | 'healTakenMul' | 'attrDown' | 'dmgDealtMul' | 'absorb'
 
 export interface StatusDef {
   /** 官方叫法 */
@@ -141,6 +141,13 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   xuruo: {
     name: '虚弱', glyph: '虚', color: 0x8f7bb5, harmful: true,
     effect: 'attrDown', attrs: ['wuli', 'zhili', 'tizhi', 'minjie'],
+  },
+
+  // 官方唤灵 1 级真言灵障「伤害部分转换为可吸收伤害的唤灵之盾」。
+  // mag 在这里不是乘数也不是跳量，而是**剩余盾量**，会随受击递减（见 consumeAbsorb）。
+  // 官方未公布转化比例/盾额上限，demo 用固定盾量 30、持续 12 秒，明标自创。
+  huanlingzhi: {
+    name: '唤灵之盾', glyph: '盾', color: 0xf0c94b, harmful: false, effect: 'absorb',
   },
 }
 
@@ -414,6 +421,48 @@ export function attrPenaltyOf(list: StatusInstance[]): AttrPenalty {
     for (const key of def.attrs) out[key] = Math.min(out[key], -s.mag)
   }
   return out
+}
+
+/** 当前剩余盾量之和。脏数据不溶解；盾是可消耗资源，不是常驻乘数 */
+export function absorbOf(list: StatusInstance[]): number {
+  if (!Array.isArray(list)) return 0
+  let total = 0
+  for (const s of list) {
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    if (STATUSES[s.id].effect !== 'absorb') continue
+    if (!Number.isFinite(s.mag) || s.mag <= 0) continue
+    total += s.mag
+  }
+  return Number.isFinite(total) ? total : 0
+}
+
+/**
+ * 从状态列表里扣盾，返回实际吸收量。就地改 mag（盾量随受击下降），
+ * 盾归零时整条移除；不新增协议字段，也不碰 hp。
+ */
+export function consumeAbsorb(list: StatusInstance[], amount: number): number {
+  if (!Array.isArray(list) || !Number.isFinite(amount) || amount <= 0) return 0
+  let left = amount
+  let absorbed = 0
+  for (const s of list) {
+    if (left <= 0) break
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    if (STATUSES[s.id].effect !== 'absorb') continue
+    if (!Number.isFinite(s.mag) || s.mag <= 0) continue
+    const used = Math.min(s.mag, left)
+    s.mag -= used
+    left -= used
+    absorbed += used
+  }
+  for (let i = list.length - 1; i >= 0; i--) {
+    const s = list[i]
+    if (s && typeof s.id === 'string'
+      && Object.prototype.hasOwnProperty.call(STATUSES, s.id)
+      && STATUSES[s.id].effect === 'absorb' && s.mag <= 0) list.splice(i, 1)
+  }
+  return absorbed
 }
 
 export function actionBlockedOf(list: StatusInstance[]): boolean {

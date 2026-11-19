@@ -239,7 +239,7 @@ describe('inLine（前方线形判定，唤灵 灵脉结络）', () => {
     { name: '向左', facing: Math.PI, fx: -1, fy: 0, sx: 0, sy: -1 },
     { name: '向上', facing: -Math.PI / 2, fx: 0, fy: -1, sx: 1, sy: 0 },
   ])('出生点$name施法时，前后、双侧与端点按同一范围判定', ({ facing, fx, fy, sx, sy }) => {
-    const spec = CLASSES.huanling.moves[0].spec
+    const spec = CLASSES.huanling.moves.find((m) => m.name === '灵脉结络')!.spec
     if (spec.kind !== 'line_aoe') throw new Error('灵脉结络应为 line_aoe')
     const { spawnX: ax, spawnY: ay } = BAJUN_EAST
     // 用四向整数轴放置目标，不用被测函数的三角投影计算期望值。

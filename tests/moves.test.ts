@@ -64,9 +64,9 @@ describe('moves 的结构不变量', () => {
     }
   })
 
-  it('招式总数 40，各职业 7/7/7/8/4/7', () => {
-    expect(CLASS_IDS.map((id) => CLASSES[id].moves.length)).toEqual([7, 7, 7, 8, 4, 7])
-    expect(CLASS_IDS.reduce((n, id) => n + CLASSES[id].moves.length, 0)).toBe(40)
+  it('招式总数 41，各职业 7/7/7/8/5/7', () => {
+    expect(CLASS_IDS.map((id) => CLASSES[id].moves.length)).toEqual([7, 7, 7, 8, 5, 7])
+    expect(CLASS_IDS.reduce((n, id) => n + CLASSES[id].moves.length, 0)).toBe(41)
   })
 
   it('同职业内招式名不重复，普攻也不和技能同名', () => {
@@ -80,7 +80,7 @@ describe('moves 的结构不变量', () => {
     expect(moveOf('jianshi', 0)).not.toBeNull()
     expect(moveOf('jianshi', -1)).toBeNull()
     expect(moveOf('jianshi', 99)).toBeNull()
-    expect(moveOf('huanling', 4)).toBeNull()   // 唤灵只有 4 招
+    expect(moveOf('huanling', 5)).toBeNull()   // 唤灵只有 5 招
   })
 })
 
@@ -197,11 +197,12 @@ describe('几条逐招的官方对照', () => {
     expect(STATUSES.zhuihunfengjian.maxStacks).toBe(10)
   })
 
-  it('唤灵的第一招是 5 级的灵脉结络 —— 1~4 级一招技能都没有', () => {
-    expect(CLASSES.huanling.moves[0].name).toBe('灵脉结络')
-    expect(CLASSES.huanling.moves[0].level).toBe(5)
-    expect(skillsOf('huanling', 4)).toEqual([])
-    expect(skillsOf('huanling', 5)).toHaveLength(1)
+  it('唤灵 1 级只有真言灵障，5 级才解锁第一个攻击招灵脉结络', () => {
+    expect(CLASSES.huanling.moves[0].name).toBe('真言灵障')
+    expect(CLASSES.huanling.moves[1].name).toBe('灵脉结络')
+    expect(CLASSES.huanling.moves[1].level).toBe(5)
+    expect(skillsOf('huanling', 4).map((m) => m.name)).toEqual(['真言灵障'])
+    expect(skillsOf('huanling', 5)).toHaveLength(2)
   })
 
   it('太极清灵术是 dispel，半径借天降甘霖那一档', () => {

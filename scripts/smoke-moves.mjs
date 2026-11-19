@@ -116,10 +116,11 @@ check('越界 slot 不产生任何效果（协议层就拒了整条 input）',
   JSON.stringify(js.snap.self.skillCds.map((c) => c > 0)) === JSON.stringify(before),
   JSON.stringify(js.snap.self.skillCds))
 
-// ---- 4. 唤灵 1~4 级一招都没有（官方分布的直接后果）----
-check('唤灵 4 级还是一招技能都没有', skillsOf('huanling', 4).length === 0)
-check('唤灵 5 级才有第一招（灵脉结络）',
-  skillsOf('huanling', 5).length === 1 && skillsOf('huanling', 5)[0].name === '灵脉结络')
+// ---- 4. 唤灵 1 级只有真言灵障，5 级才有第一个攻击技能 ----
+check('唤灵 4 级只有真言灵障这一招', 
+  skillsOf('huanling', 4).length === 1 && skillsOf('huanling', 4)[0].name === '真言灵障')
+check('唤灵 5 级解锁灵脉结络',
+  skillsOf('huanling', 5).length === 2 && skillsOf('huanling', 5)[1].name === '灵脉结络')
 
 js.ws.close()
 await h.close()

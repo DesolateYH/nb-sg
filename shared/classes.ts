@@ -343,6 +343,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
     // 官方给唤灵 ≤25 级只有五条，其中 1 级那两条是普攻（铃鸣）与纯护盾招
     // （真言灵障，主体是吸收盾，第 3 轮才做）。这是官方分布的直接后果，不做补偿
     moves: [
+      // 官方 1 级真言灵障「伤害部分转换为可吸收伤害的唤灵之盾」。
+      // 官方未公布转化比例和盾额，demo 用固定盾量 30、持续 12 秒（明标自创）。
+      { name: '真言灵障', level: 1, cd: 12, castTime: 0,
+        spec: { kind: 'ally_buff', range: 0,
+          applies: [{ id: 'huanlingzhi', duration: 12, mag: 30 }] },
+        official: { level: 1, range: null } },
       { name: '灵脉结络', level: 5, cd: 10, castTime: 0,
         spec: { kind: 'line_aoe', range: 208, width: 76, dmgMul: 1.5, dmgType: 'magic',
           applies: [{ id: 'jiansu', duration: 2, mag: 0.5 }] },

@@ -13,7 +13,7 @@ import type { ClassId, Command, MobState } from '../shared/types'
  * 顺带记下各自的解锁等级 —— resolvePlayerAction 会查 move.level > p.level。
  */
 const SKILL_SLOT: Record<ClassId, number> = {
-  jianshi: 6, haojie: 0, yinyangshi: 1, xianshushi: 2, huanling: 0, youxia: 0,
+  jianshi: 6, haojie: 0, yinyangshi: 1, xianshushi: 2, huanling: 1, youxia: 0,
 }
 const SKILL_LEVEL: Record<ClassId, number> = {
   jianshi: 25, haojie: 1, yinyangshi: 1, xianshushi: 5, huanling: 5, youxia: 1,

@@ -49,7 +49,7 @@ describe('招式说明', () => {
 
   it('状态、击退、阵法时长都进了 extra', () => {
     expect(describeSpec(CLASSES.haojie.moves[0].spec).extra.join()).toContain('昏迷')
-    expect(describeSpec(CLASSES.huanling.moves[0].spec).extra.join()).toContain('减速')
+    expect(describeSpec(CLASSES.huanling.moves.find((m) => m.name === '灵脉结络')!.spec).extra.join()).toContain('减速')
     expect(describeSpec(CLASSES.jianshi.moves[6].spec).extra.join()).toContain('击退')
     expect(describeSpec(CLASSES.jianshi.moves[0].spec).extra.join()).toContain('追魂')
     expect(describeSpec(CLASSES.youxia.moves[0].spec).extra.join()).toContain('秒')

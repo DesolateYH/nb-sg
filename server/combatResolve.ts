@@ -14,7 +14,7 @@ import { ELITE, MOBS, eliteAtkOf, SLAM_MUL, SLAM_RADIUS,
 } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
 import {
-  STATUSES, applyStatus, damageTakenMulOf, healTakenMulOf, attrPenaltyOf, damageDealtMulOf,
+  STATUSES, applyStatus, damageTakenMulOf, healTakenMulOf, attrPenaltyOf, damageDealtMulOf, consumeAbsorb,
   type StatusApply, type StatusInstance, type StatusTick,
 } from '../shared/status'
 import type { DmgType } from '../shared/attrs'
@@ -101,7 +101,9 @@ function hurtDuel(room: Room, target: PlayerState, amount: number): void {
   // 切磋里挨打同样吃减伤（玄盾）。先按乘数缩伤害，再走 duelDamage 的下限夹血，
   // 顺序不能颠倒：先把血夹到 1 再打折，会让 0.5 倍伤害也恰好把人打到认输线。
   const scaled = Math.max(0, Math.round(amount * damageTakenMulOf(target.statuses)))
-  const real = duelDamage(target.hp, scaled)
+  // 唤灵之盾先于血量吸收，切磋里也一样；盾吃满时 duelDamage 收到 0，不扣血
+  const toHp = scaled - consumeAbsorb(target.statuses, scaled)
+  const real = duelDamage(target.hp, toHp)
   if (real > 0) {
     target.hp -= real
     room.events.push({
@@ -129,11 +131,14 @@ export function hurtMob(room: Room, m: MobState, amount: number, byId: string): 
   const attacker = room.players.get(byId)
   if (attacker) attacker.combat = OUT_OF_COMBAT_S
   m.combat = OUT_OF_COMBAT_S
-  m.hp = Math.max(0, m.hp - amount)
+  // 盾先于血量吸收；盾吃满时这一下不扣血、不刷飘字、也不记 lastHitBy
+  const real = amount - consumeAbsorb(m.statuses, amount)
+  if (real <= 0) return
+  m.hp = Math.max(0, m.hp - real)
   m.lastHitBy = byId
   room.events.push({
     type: 'damage', targetKind: 'mob', targetId: m.id,
-    amount, x: m.x, y: m.y,
+    amount: real, x: m.x, y: m.y,
   })
   if (m.hp === 0) killMob(room, m, byId)
 }
@@ -299,8 +304,11 @@ export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
   if (p.dead) return
   // 玄盾减伤 / 易伤放大统一在这里结算。没有这类状态时乘数恒为 1、round 后逐位不变；
   // 飘字报的是扣掉的实际血量，不能继续报原始金额（否则盾吃掉的那一截会凭空消失）。
-  const real = Math.max(0, Math.round(amount * damageTakenMulOf(p.statuses)))
+  const raw = Math.max(0, Math.round(amount * damageTakenMulOf(p.statuses)))
   p.combat = OUT_OF_COMBAT_S
+  // 唤灵之盾先于血量吸收。盾吃满时玩家仍算「在战斗中」，只是不掉血、不刷飘字
+  const real = raw - consumeAbsorb(p.statuses, raw)
+  if (real <= 0) return
   p.hp = Math.max(0, p.hp - real)
   room.events.push({
     type: 'damage', targetKind: 'player', targetId: p.id,
