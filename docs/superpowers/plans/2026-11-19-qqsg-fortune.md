@@ -588,10 +588,13 @@ import { qimenChart } from './qimen.js'
 
 const METHODS = new Set(['meihua', 'qimen'])
 
-/** 角色 id → 数字和（UTF-16 code unit % 10） */
+/** 角色 id → 数字和：数字取面值，其余字符取 code % 10 */
 export function roleDigitSum(roleId) {
   let sum = 0
-  for (let i = 0; i < roleId.length; i++) sum += roleId.charCodeAt(i) % 10
+  for (let i = 0; i < roleId.length; i++) {
+    const code = roleId.charCodeAt(i)
+    sum += code >= 48 && code <= 57 ? code - 48 : code % 10
+  }
   return sum
 }
 
@@ -632,6 +635,8 @@ Run: `cd /Users/ws.qiu/orca/projects/qqsg-fortune && npm test`
 Expected: PASS
 
 > 注意 `formatTarget` 用 `setMinutes` 在本地时区上改分钟；因已强制 TZ=Asia/Shanghai，与 `now` 的墙上时间一致。
+>
+> **实施中修正（2026-11-19）**：原代码用 `charCodeAt(i) % 10`，对数字 `'1'` 得 9，导致 `roleDigitSum('123')=10` 而非 6，所有固定用例时间都错。现已改为数字取面值（`code - 48`）、非数字取 `code % 10`。spec §3 已同步。
 
 ---
 
