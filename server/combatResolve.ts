@@ -901,6 +901,8 @@ export function stepFields(room: Room): void {
       continue
     }
     if (f.kind === 'burn') {
+      // 施法者离场后残留的阵法不该继续伤害场上的人（与 guard 分支同判据）
+      if (!owner) continue
       // 燃烧阵每 tick 给场内敌人续状态（DoT/缚足），不自动打直伤，触碰也不消耗。
       // 切磋对手是敌人不是队友，不认的话这一招在切磋里只剩落地一击。
       if (foe && !foe.dead
