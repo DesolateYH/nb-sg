@@ -94,4 +94,13 @@ describe('roofLines', () => {
     expect(b.wallH / a.wallH).toBeCloseTo(2, 9)
     expect(b.roofH / a.roofH).toBeCloseTo(2, 9)
   })
+
+  it('非有限的 h 不产出 NaN 几何', () => {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      const L = roofLines(HOUSES[0], bad)
+      for (const [name, v] of Object.entries(L)) {
+        expect(Number.isFinite(v), `h=${bad} ${name}`).toBe(true)
+      }
+    }
+  })
 })
