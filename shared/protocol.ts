@@ -449,11 +449,12 @@ function parseCommand(v: unknown): Command | null {
 function parseInput(v: unknown): Input | null {
   if (typeof v !== 'object' || v === null) return null
   const o = v as Record<string, unknown>
-  // **上界必须是安全整数。** Number.isInteger(1e308) 是 true，而这样一个 seq
-  // 会把 lastSeqAccepted 顶到 1e308，之后这条连接收到的每个正常 seq 都被
-  // 当成旧包丢掉 —— 一次坏输入就能把连接永久砖掉
+  // **上界必须是安全整数，而且 MAX_SAFE_INTEGER 本身也不能放行。** 用 `>`
+  // 的话恰好等于 9007199254740991 的包会被接受，把 lastSeqAccepted 顶到顶格，
+  // 之后每个正常 seq 都 <= 它、全被当成旧包丢掉 —— 一次坏输入就把连接砖掉。
+  // 1e308 那种值同理。真实客户端一辈子到不了这个数，留作哨兵即可。
   if (!Number.isInteger(o.seq) || (o.seq as number) < 0
-    || (o.seq as number) > Number.MAX_SAFE_INTEGER) return null
+    || (o.seq as number) >= Number.MAX_SAFE_INTEGER) return null
   const seq = o.seq as number
   // 绝大多数子步没有命令，缺字段与显式 null 等价
   if (o.cmd === null || o.cmd === undefined) return { seq, cmd: null }
