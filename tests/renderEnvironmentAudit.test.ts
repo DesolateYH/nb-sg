@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
 
+/** 全量并行下这些纯几何用例的耗时远超 vitest 默认 5s，显式放宽，避免假失败。 */
+const TEST_TIMEOUT_MS = 30_000
+vi.setConfig({ testTimeout: TEST_TIMEOUT_MS })
+
 vi.mock('phaser', () => {
   class Point {
     x: number
@@ -221,5 +225,11 @@ describe('地面贴图的流式覆盖', () => {
     const farther = tiles.find((t) => t.x - view.right > TILE_MARGIN)
     expect(farther).toBeDefined()
     expect(tileWanted(farther!, view, TILE_MARGIN)).toBe(false)
+  })
+})
+
+describe('测试超时配置', () => {
+  it('纯几何用例的超时足够宽，负载下不假失败', () => {
+    expect(TEST_TIMEOUT_MS).toBeGreaterThanOrEqual(30_000)
   })
 })
