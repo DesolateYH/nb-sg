@@ -617,9 +617,16 @@ export function handlePartyAccept(room: Room, playerId: string): void {
   if (hostId === undefined) return
   const me = room.players.get(playerId)
   const host = room.players.get(hostId)
-  // 邀请人可能已经断线了。**先判活人再消费邀请**：死了的接受不成立，
-  // 但邀请要留着 —— 三秒后复活还能接受同一封，而不是被这一次误点吞掉
+  // 邀请人可能已经断线 / 倒下了。**先判活人再消费邀请**：死了的一方
+  // 都不成立，但邀请要留着 —— 三秒后复活还能接受同一封，而不是被这一次误点吞掉。
+  // 原来只查 me.dead，邀请人倒下后发出的邀请仍能把活人拉进队伍。
   if (!me || !host || me.dead || room.inParty(playerId)) return
+  if (host.dead) {
+    room.events.push({
+      type: 'notice', playerId, text: '邀请人倒下了，等他起来再接受',
+    })
+    return
+  }
   room.invites.delete(playerId)
   if (!room.joinParty(hostId, playerId)) {
     room.events.push({ type: 'notice', playerId, text: '那支队伍已经满了' })
