@@ -393,7 +393,11 @@ export function handleShopSell(
   const p = tradeReady(room, playerId)
   if (!p) return
   const s = p.inventory[slot]
-  if (!s) return
+  // 与「用道具」同一条：背包页画的是上一帧，空格子再点一次要有回音
+  if (!s) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '这一格是空的' })
+    return
+  }
 
   // BUYBACK 同样是普通对象，卖掉背包里的 'toString' 会取到函数，
   // price*count 算出 NaN 毒掉五铢。先查自有键，不收就是不收。
