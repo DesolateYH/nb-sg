@@ -189,10 +189,12 @@ healer.skillCds.fill(0)
 friend.hp = 30
 friend.x = healer.x + 60
 friend.y = healer.y
-const xsBuff = CLASSES.xianshushi.moves[1].spec.applies[0]
+// 招式槽位会随官方新招补入而移动，按名字取，别写死 1（玄冰护盾插入后真元入体在 2）
+const xsSlot = CLASSES.xianshushi.moves.findIndex((m) => m.name === '真元入体')
+const xsBuff = CLASSES.xianshushi.moves[xsSlot].spec.applies[0]
 const xsInterval = STATUSES.zaisheng.interval
 
-send(xss, { type: 'cast', slot: 1, slot: 1 })
+send(xss, { type: 'cast', slot: xsSlot })
 await idle(xss, 2)
 check('真元入体只挂在一个目标上（官方是「己方单体」）',
   healer.statuses.some((s) => s.id === 'zaisheng') && friend.statuses.length === 0,

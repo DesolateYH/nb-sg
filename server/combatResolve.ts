@@ -660,6 +660,25 @@ export function applyAllyHeal(
 }
 
 /**
+ * 己方多人持续增益（仙术士 玄冰护盾）。官方「令己方多人处于玄盾状态，
+ * 受伤 −10%」，所以按半径覆盖所有存活己方，不是挑最近的一个。
+ *
+ * 切磋对手是敌人不是己方：给他减伤等于白送对手一层护体（与 applyDispel 同判据）。
+ * 施法者自己站在圆心，必然被覆盖。
+ */
+function applyAllyAreaBuff(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_area_buff' }>,
+): void {
+  const foeId = duelFoe(room, p)?.id
+  for (const other of room.players.values()) {
+    if (other.dead) continue
+    if (foeId !== undefined && other.id === foeId) continue
+    if (!circlesOverlap(p.x, p.y, spec.radius, other.x, other.y, PLAYER_R)) continue
+    applyAll(other, spec.applies)
+  }
+}
+
+/**
  * 清除范围内己方的不利状态（仙术士 太极清灵术）。官方原文
  * 「为本屏范围内己方清除不利异常状态」。
  *
@@ -784,6 +803,7 @@ export function resolvePlayerAction(
     case 'dispel': applyDispel(room, p, spec); break
     case 'trap_field': placeTrapField(room, p, spec, tx, ty); break
     case 'ally_buff': applyAllyBuff(room, p, spec); break
+    case 'ally_area_buff': applyAllyAreaBuff(room, p, spec); break
   }
 }
 

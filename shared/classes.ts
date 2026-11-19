@@ -66,6 +66,12 @@ export type AttackSpec =
    */
   | { kind: 'dispel'; radius: number }
   /**
+   * 己方**多人**持续增益。仙术士 1 级玄冰护盾用——官方原文
+   * 「令己方多人处于玄盾状态，受伤 −10%」。与 ally_buff 的区别：
+   * 那个按最近挑一个，这个按半径覆盖施法者周围所有存活己方（切磋对手除外）。
+   */
+  | { kind: 'ally_area_buff'; radius: number; applies: StatusApply[] }
+  /**
    * 陷阱阵法：放在地上，敌人触碰即挂上 applies 里的状态，**阵法立刻消失**
    * （官方游侠旋箭阵原文）。与 arrow_field 的区别是「触碰即消耗」而不是
    * 「按 interval 自动攻击」。
@@ -278,6 +284,13 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
       official: { level: 1, range: 210 },
     },
     moves: [
+      // 官方 1 级「玄冰护盾：令己方多人处于玄盾状态，受伤 −10%」。
+      // 半径官方未公布，借同职业技能太极清灵术（「本屏」→ 336）的一半，
+      // 免得一个 1 级招盖住大半张图；−10% 是官方数，照写 0.9。
+      { name: '玄冰护盾', level: 1, cd: 12, castTime: 0,
+        spec: { kind: 'ally_area_buff', radius: 168,
+          applies: [{ id: 'xiandun', duration: 15, mag: 0.9 }] },
+        official: { level: 1, range: null } },
       // 官方「回复己方单体生命，回复力 125」。125 ÷ K = 31。
       // 距离是官方的「回复距离 260」
       { name: '回春术', level: 1, cd: 8, castTime: 0,

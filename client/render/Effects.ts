@@ -845,6 +845,26 @@ function classFlourish(
   }
 }
 
+/**
+ * 己方多人玄盾（玄冰护盾）。范围铺一层淡蓝底盘 + 两道外扩环，
+ * 与单体再生的「往上飘点」、瞬回的「往内收环」都不同——
+ * 玩家要能一眼看出这是一次覆盖一片的护体，不是给某一个人回血。
+ */
+function allyShieldFx(
+  scene: Phaser.Scene, fx: CastFx,
+  spec: Extract<AttackSpec, { kind: 'ally_area_buff' }>,
+): void {
+  const jade = 0x5fb4e8
+  const disc = worldDisc(scene, fx.x, fx.y, spec.radius, jade, 0.08)
+  disc.setDepth(DEPTH_FX_GROUND).setScale(0.2)
+  fadeOut(scene, disc, { scale: 1, alpha: 0, duration: 520, ease: 'Cubic.easeOut' })
+  for (const [delay, w] of [[0, 4], [160, 2]] as const) {
+    const ring = worldRing(scene, fx.x, fx.y, spec.radius, w, jade)
+    ring.setDepth(DEPTH_FX_GROUND).setScale(0.05)
+    fadeOut(scene, ring, { scale: 1, alpha: 0, delay, duration: 560, ease: 'Cubic.easeOut' })
+  }
+}
+
 export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
   const cfg = CLASSES[fx.cls]
   // 普攻是 slot = -1；技能按槽位从 CLASSES 取
@@ -857,6 +877,7 @@ export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
     case 'ground_aoe': groundAoeFx(scene, fx, spec); break
     case 'ally_area': allyAreaFx(scene, fx, spec); break
     case 'ally_buff': allyRegenFx(scene, fx, spec); break
+    case 'ally_area_buff': allyShieldFx(scene, fx, spec); break
     case 'projectile': projectileFx(scene, fx, spec); break
     case 'line_aoe': lineAoeFx(scene, fx, spec, cfg.tint); break
     case 'arrow_field': arrowFieldFx(scene, fx, spec, cfg.tint); break

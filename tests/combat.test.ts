@@ -14,7 +14,7 @@ import type { ClassId } from '../shared/types'
  * 顺带记下各自的解锁等级 —— resolvePlayerAction 会查 move.level > p.level。
  */
 const SKILL_SLOT: Record<ClassId, number> = {
-  jianshi: 6, haojie: 0, yinyangshi: 1, xianshushi: 1, huanling: 0, youxia: 0,
+  jianshi: 6, haojie: 0, yinyangshi: 1, xianshushi: 2, huanling: 0, youxia: 0,
 }
 const SKILL_LEVEL: Record<ClassId, number> = {
   jianshi: 25, haojie: 1, yinyangshi: 1, xianshushi: 5, huanling: 5, youxia: 1,
@@ -145,8 +145,8 @@ describe('伤害类型', () => {
     for (const id of CLASS_IDS) {
       for (const spec of [CLASSES[id].attack.spec, CLASSES[id].moves[SKILL_SLOT[id]].spec]) {
         if (spec.kind === 'ally_buff' || spec.kind === 'ally_area'
-          || spec.kind === 'ally_heal' || spec.kind === 'dispel'
-          || spec.kind === 'trap_field') {
+          || spec.kind === 'ally_area_buff' || spec.kind === 'ally_heal'
+          || spec.kind === 'dispel' || spec.kind === 'trap_field') {
           expect('dmgType' in spec).toBe(false)
         } else {
           expect(spec.dmgType === 'phys' || spec.dmgType === 'magic').toBe(true)
@@ -177,8 +177,8 @@ describe('伤害类型', () => {
     for (const id of CLASS_IDS) {
       for (const spec of [CLASSES[id].attack.spec, CLASSES[id].moves[SKILL_SLOT[id]].spec]) {
         if (spec.kind === 'ally_buff' || spec.kind === 'ally_area'
-          || spec.kind === 'ally_heal' || spec.kind === 'dispel'
-          || spec.kind === 'trap_field') continue
+          || spec.kind === 'ally_area_buff' || spec.kind === 'ally_heal'
+          || spec.kind === 'dispel' || spec.kind === 'trap_field') continue
         expect(powerFor(id, 1, spec.dmgType)).toBeGreaterThan(0)
       }
     }

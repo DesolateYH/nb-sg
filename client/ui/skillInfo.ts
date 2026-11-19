@@ -139,6 +139,12 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
         range: `射程 ${spec.range}`,
         extra: describeApplies(spec.applies),
       }
+    case 'ally_area_buff':
+      return {
+        proto: '己方范围增益',
+        range: `半径 ${spec.radius}`,
+        extra: describeApplies(spec.applies),
+      }
     case 'ally_heal':
       return {
         proto: '己方单体瞬回',
