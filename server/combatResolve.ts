@@ -213,7 +213,10 @@ export function killMob(
       // 精英是「往边上走」的理由，打下来是整张图的一件大事。只写在击杀者
       // 自己的战绩里，别的窗口看不出发生了什么；普通怪不报，免得刷屏
       if (m.elite) {
-        room.noticeAll(`${killer.nickname} 击败了守关精英 ${MOBS[m.type].name}`)
+        // 用上面那次自有键检查的结果，别在这里再裸读一次 MOBS[m.type]：
+        // 坏怪的 type 认不出时 cfg 是 null，再读 .name 会抛错中断整 tick，
+        // 全场都收不到那一帧。名字认不出就报「未知」，击杀本身照常结算。
+        room.noticeAll(`${killer.nickname} 击败了守关精英 ${cfg?.name ?? '未知'}`)
       }
     }
   }
