@@ -69,6 +69,15 @@ export function attackKeyLabel(touch: boolean, name: string, cd: number): string
 export const CAST: Rect = { x: PANEL.x + PAD, y: PANEL.y + PANEL.h + 6, w: 200, h: 8 }
 
 /**
+ * 蓄气条上的剩余秒数。**纯函数**：条只给进度，玩家不知道还要站多久 ——
+ * 而被打断整条丢失时，这个数正是决定要不要躲的关键信息。
+ */
+export function castRemainText(remain: number): string {
+  if (!Number.isFinite(remain) || remain <= 0) return ''
+  return `${remain.toFixed(1)}s`
+}
+
+/**
  * 血条上那行百分比。**纯函数**：血条数字只有「45 / 90」时还得自己换算
  * 还剩几成，混战时一眼想知道的是「快没血了没有」。坏读数返回空串。
  */

@@ -9,8 +9,8 @@ import {
 import type { ClassId } from '../../shared/types'
 import {
   ATTACK, CAST, DEPTH_UI, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
-  SKILL_BAR_BOTTOM, TITLE, WUZHU, attackKeyLabel, castBarLabel, hpPercentText,
-  targetLabel,
+  SKILL_BAR_BOTTOM, TITLE, WUZHU, attackKeyLabel, castBarLabel, castRemainText,
+  hpPercentText, targetLabel,
 } from './hudLayout'
 import { NO_INSETS, type Insets } from './safeArea'
 
@@ -214,7 +214,8 @@ export class Hud {
     }
     // 蓄气时把招式名摆在条右边。没在蓄气就藏起来，面板不跳
     const castName = v.castRemain > 0 && castTime > 0 ? castBarLabel(this.cls, v.castSlot) : ''
-    this.castKey.setText(castName)
+    const castRemain = castRemainText(v.castRemain)
+    this.castKey.setText(castName ? `${castName}${castRemain ? `　${castRemain}` : ''}` : '')
     this.castKey.setVisible(castName !== '')
 
     const pct = hpPercentText(v.hp, v.maxHp)
