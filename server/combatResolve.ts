@@ -338,7 +338,7 @@ export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
  */
 function targetedDamage(
   p: PlayerState, spec: Extract<AttackSpec, { kind: 'targeted' }>,
-  target: { statuses: StatusInstance[] },
+  target: { statuses: StatusInstance[]; hp: number; maxHp: number },
 ): number {
   let base = playerDamage(p, spec.dmgType, spec.dmgMul)
   // 铃引秘箓：目标有吸收盾就整盾击破，并追加一份伤害（数额 demo 自创）。
@@ -348,6 +348,14 @@ function targetedDamage(
     if (shield > 0) {
       consumeAbsorb(target.statuses, shield)
       base += spec.breakShield.bonus
+    }
+  }
+  // 星火长羽：按目标当前生命比例决定是否追加伤害。坏读数一律不加成
+  if (spec.lowHpBonus) {
+    const { threshold, bonus } = spec.lowHpBonus
+    if (Number.isFinite(target.hp) && Number.isFinite(target.maxHp)
+      && target.maxHp > 0 && target.hp >= 0 && target.hp / target.maxHp <= threshold) {
+      base += bonus
     }
   }
   const cs = spec.consumeStacks

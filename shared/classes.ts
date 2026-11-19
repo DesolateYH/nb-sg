@@ -26,6 +26,8 @@ export type AttackSpec =
       lifesteal?: { id: StatusId; base: number; perStack: number }
       /** 目标有吸收盾时直接击破并追加伤害（唤灵 100 级铃引秘箓） */
       breakShield?: { bonus: number }
+      /** 目标生命比例低于阈值时追加伤害（游侠 80 级星火长羽） */
+      lowHpBonus?: { threshold: number; bonus: number }
     }
   | { kind: 'self_aoe'; radius: number; dmgMul: number; dmgType: DmgType; knockback: number }
   | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; dmgType: DmgType; maxRange: number; applies?: StatusApply[] }
@@ -481,6 +483,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'line_aoe', range: 264, width: 90, dmgMul: 1.8, dmgType: 'phys',
           applies: [{ id: 'wuli', duration: 9, mag: 0.8 }] },
         official: { level: 70, range: 330 } },
+      // 官方 80 级星火长羽「对低生命目标额外伤害」。
+      // 阈值 30% 与加成 40 点官方未公布，demo 自创。
+      { name: '星火长羽', level: 80, cd: 10, castTime: 0,
+        spec: { kind: 'targeted', range: 264, dmgMul: 1.8, dmgType: 'phys',
+          lowHpBonus: { threshold: 0.3, bonus: 40 } },
+        official: { level: 80, range: 330 } },
     ],
   },
 }
