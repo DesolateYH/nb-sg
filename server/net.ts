@@ -24,6 +24,7 @@ import { MIN_CLIENT_VERSION, PROTOCOL_VERSION, isEmptyChatFrame, parseClientMsg 
 import type { ErrorCode, ServerMsg } from '../shared/protocol'
 import type { DropState, PlayerState } from '../shared/types'
 import { addItem, consumeItem, consumeSlot, countOf, wuzhuAddSafe } from './inventory'
+import { bumpStat } from '../shared/stats'
 import { newPlayer, type Room } from './room'
 import type { ConnectionLimits } from './infrastructure/attemptLimiter'
 import type { ConnectionWatch } from './infrastructure/connectionWatch'
@@ -582,7 +583,7 @@ export function handleBountyClaim(room: Room, playerId: string): void {
   }
   p.wuzhu += def.wuzhu
   p.bounty = null
-  p.stats.bounties += 1
+  p.stats.bounties = bumpStat(p.stats.bounties)
   room.events.push({
     type: 'notice', playerId: p.id,
     text: `交差：${def.title}，得 ${def.wuzhu} 五铢、${def.exp} 经验`,

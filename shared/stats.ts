@@ -25,6 +25,19 @@ export function emptyStats(): Stats {
 }
 
 /**
+ * 战绩 +1，封顶在安全整数。
+ *
+ * 四处战绩原来直接 `+= 1`，逼近 MAX_SAFE_INTEGER 时结果丢精度，
+ * 存档读回又因不安全被 parseStats 整条丢弃 —— 玩家一夜的战绩归零。
+ * 与 parseStats 同口径：坏值归一成 0 后 +1，上限不再往上加。
+ */
+export function bumpStat(v: number): number {
+  if (v === Infinity) return Number.MAX_SAFE_INTEGER
+  const cur = Number.isSafeInteger(v) && v > 0 ? v : 0
+  return Math.min(Number.MAX_SAFE_INTEGER, cur + 1)
+}
+
+/**
  * 战绩在人物页上的三行文案。原来四行 `row(...)` 的 label / value / desc / off
  * 都写在 UI 里，抽成纯函数后要用同一份文案的地方（人物页、分享、未来的总结页）
  * 不必各写一遍。精英不单独占一行 —— 它本来就是击杀那行的注脚。
