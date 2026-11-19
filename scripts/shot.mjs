@@ -124,6 +124,12 @@ const OPT = {
   // 表达式里可以用 game（Phaser.Game）与 scene（game 场景）。
   probe: arg('probe', null),
 }
+// 数值参数写错会变成 NaN 并直接进入快照/截图（悬赏进度、坐标、朝向、世界时钟），
+// 脚本还照样 exit 0。在起浏览器之前先说人话退出。
+if (!Number.isInteger(OPT.bountyKilled) || OPT.bountyKilled < 0) {
+  console.error('参数错误：--bounty-killed 必须是非负整数')
+  process.exit(1)
+}
 
 
 const CHROME = findChromium()
