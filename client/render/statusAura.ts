@@ -74,9 +74,12 @@ export function auraFor(list: StatusNet[], max = AURA_MAX): Aura[] {
     const def = STATUSES[s.id]
     const kind = KIND_OF[def.effect]
     const maxStacks = def.maxStacks ?? 1
+    // 快照里的 stacks 可能是 NaN/Infinity/负数（旧客户端或坏包）。
+    // 非有限或不足一层按一层算，别让 NaN 强度传进 auraMotes 变成 0 个点。
+    const stacks = Number.isFinite(s.stacks) && s.stacks >= 1 ? s.stacks : 1
     const intensity = maxStacks > 1
       // 叠层进强度：一层起步就比不可叠的淡一点，满层到 1
-      ? Math.min(1, 0.3 + 0.7 * (Math.min(s.stacks, maxStacks) / maxStacks))
+      ? Math.min(1, 0.3 + 0.7 * (Math.min(stacks, maxStacks) / maxStacks))
       : BASE_INTENSITY
     const cur = best.get(kind)
     // 同一种画法只留一条。取「更有害 → 更浓」的那条，并列时按 id 定序，

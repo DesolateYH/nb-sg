@@ -50,4 +50,12 @@ describe('nearestUnvisitedWaystation', () => {
     expect(w).not.toBeNull()
     expect(w!.id).not.toBe('cun')
   })
+
+  it('visited 不是数组（存档损坏）时不抛错，也不把字符串当已踏勘集合', () => {
+    const bad = [null, undefined, 'cun', 42] as unknown as readonly string[][]
+    for (const v of bad) {
+      expect(() => nearestUnvisitedWaystation(CENTER_X, CENTER_Y, v)).not.toThrow()
+      expect(nearestUnvisitedWaystation(CENTER_X, CENTER_Y, v)!.id).toBe('cun')
+    }
+  })
 })

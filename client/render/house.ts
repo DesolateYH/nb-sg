@@ -59,10 +59,12 @@ export interface RoofLines {
 }
 
 export function roofLines(o: Rect, h: number): RoofLines {
+  // 非有限高度会把整组屋脊/墙高都算成 NaN，屋顶整层静默消失。按 0 退化成无屋顶。
+  const hh = Number.isFinite(h) && h > 0 ? h : 0
   const backY = screenY(o.y)
   const frontY = screenY(o.y + o.h)
-  const wallH = h * WALL_RATIO
-  const roofH = h - wallH
+  const wallH = hh * WALL_RATIO
+  const roofH = hh - wallH
   const back = backY - wallH - roofH
   const front = frontY - wallH
   return {

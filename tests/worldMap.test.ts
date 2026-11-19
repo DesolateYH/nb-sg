@@ -159,6 +159,14 @@ describe('toMap', () => {
     const b = toMap(0, 1000, l)
     expect(a.x - l.x).toBeCloseTo(b.y - l.y, 6)
   })
+
+  it('非有限世界坐标给出有限像素坐标，不让标记静默消失', () => {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      const p = toMap(bad, bad, l)
+      expect(Number.isFinite(p.x), `x ${bad}`).toBe(true)
+      expect(Number.isFinite(p.y), `y ${bad}`).toBe(true)
+    }
+  })
 })
 
 describe('mapMarks', () => {

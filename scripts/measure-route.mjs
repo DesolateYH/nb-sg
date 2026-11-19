@@ -63,6 +63,22 @@ const has = (name) => argv.includes(`--${name}`)
 
 const ONLY = flag('only')
 const REPEAT = Number(flag('repeat', '1'))
+// --repeat 写错会变成 NaN：for 循环一圈都不跑，最后打印「单配置 ×NaN」还报成功。
+// 参数写错先说人话退出，别把空结果当成测量完成。
+if (!Number.isInteger(REPEAT) || REPEAT <= 0) {
+  console.error('参数错误：--repeat 必须是正整数')
+  process.exit(1)
+}
+// --only 写错时 Number(lv) 是 NaN，会把经验/等级运算整条链污染成 NaN 还报成功。
+if (ONLY) {
+  const [cls, lv, mode] = ONLY.split(':')
+  const level = Number(lv)
+  if (!CLASS_IDS.includes(cls) || !Number.isInteger(level) || level <= 0
+    || (mode !== 'solo' && mode !== 'party')) {
+    console.error('参数错误：--only 形如 jianshi:12:solo（职业:正整数等级:solo|party）')
+    process.exit(1)
+  }
+}
 const MATERIALS_ONLY = has('materials')
 /**
  * 两套角色配置。

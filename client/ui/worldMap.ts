@@ -117,7 +117,11 @@ export function worldMapLayout(vw: number, vh: number): MapLayout {
 
 /** 世界坐标 → 全屏地图上的像素。正投影，两轴同一个比例 */
 export function toMap(wx: number, wy: number, l: MapLayout): { x: number; y: number } {
-  return { x: l.x + (wx / MAP_W) * l.size, y: l.y + (wy / MAP_H) * l.size }
+  // 首帧快照可能带非有限坐标；NaN 像素会让标记静默消失，Infinity 会把它甩出屏幕。
+  // 与 worldMapLayout 对坏视口的处理一致：非有限按 0 算，画得出、点得到。
+  const x = Number.isFinite(wx) ? wx : 0
+  const y = Number.isFinite(wy) ? wy : 0
+  return { x: l.x + (x / MAP_W) * l.size, y: l.y + (y / MAP_H) * l.size }
 }
 
 export interface MapMark {

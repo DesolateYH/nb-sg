@@ -24,6 +24,12 @@ const arg = (k, d) => {
 }
 const SECONDS = Number(arg('seconds', '20'))
 const GROUPS = String(arg('players', '1,10,20')).split(',').map(Number)
+// --seconds 写错会变成 NaN：sleep(NaN) 立即返回，一个间隔都采不到，
+// 最后报一句「NaNs 内没收到可观测消息」——参数名都没提。先说人话退出。
+if (!Number.isFinite(SECONDS) || SECONDS <= 0) {
+  console.error('参数错误：--seconds 必须是正数秒，例如 --seconds=20')
+  process.exit(1)
+}
 // 空串、0、NaN 都会让下面的 for 循环一个 bot 都不建，然后在 bots[0].st 抛栈。
 // 这是定失活期限的脚本，参数写错要先说人话，而不是甩一个 TypeError
 if (GROUPS.length === 0 || GROUPS.some((n) => !Number.isInteger(n) || n <= 0)) {

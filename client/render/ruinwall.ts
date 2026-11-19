@@ -48,16 +48,20 @@ const MIN_KEEP = 0.42
  * 每堵墙至少有一个明显豁口——一段都不缺的话它还是一堵完整的墙。
  */
 export function wallProfile(w: number, h: number, rng: () => number): WallSeg[] {
-  const n = Math.max(2, Math.round(w / SEG_W))
+  // 坏视口可能把宽高算成 NaN/Infinity：w=NaN 让段数为 NaN、循环一圈不跑，
+  // 随后 segs[lo].h 抛错；h=NaN 则静默产出 NaN 几何。都按 0 退化成空墙。
+  const width = Number.isFinite(w) && w > 0 ? w : 0
+  const height = Number.isFinite(h) && h > 0 ? h : 0
+  const n = Math.max(2, Math.round(width / SEG_W))
   const segs: WallSeg[] = []
   for (let i = 0; i < n; i++) {
     const r = rng()
     // r² 让分布压向 0，于是 1 - r²·0.58 压向 1（满高）
     const k = 1 - r * r * (1 - MIN_KEEP)
     segs.push({
-      x0: (w * i) / n,
-      x1: (w * (i + 1)) / n,
-      h: h * k,
+      x0: (width * i) / n,
+      x1: (width * (i + 1)) / n,
+      h: height * k,
       gap: k < MIN_KEEP + 0.16,
     })
   }
@@ -65,7 +69,7 @@ export function wallProfile(w: number, h: number, rng: () => number): WallSeg[] 
   if (!segs.some((s) => s.gap)) {
     let lo = 0
     for (let i = 1; i < segs.length; i++) if (segs[i].h < segs[lo].h) lo = i
-    segs[lo].h = h * (MIN_KEEP + 0.05)
+    segs[lo].h = height * (MIN_KEEP + 0.05)
     segs[lo].gap = true
   }
   return segs

@@ -89,4 +89,14 @@ describe('wallProfile', () => {
     const b = wallProfile(220, 160, makeRng(11))
     for (let i = 0; i < a.length; i++) expect(b[i].h).toBeCloseTo(a[i].h * 2, 9)
   })
+
+  it('非有限宽高不抛错，也不产出 NaN 几何', () => {
+    for (const [w, h] of [[NaN, H], [Infinity, H], [220, NaN], [220, Infinity]]) {
+      const segs = wallProfile(w, h, makeRng(3))
+      expect(segs.length).toBeGreaterThanOrEqual(2)
+      for (const s of segs) {
+        expect(Number.isFinite(s.x0) && Number.isFinite(s.x1) && Number.isFinite(s.h)).toBe(true)
+      }
+    }
+  })
 })

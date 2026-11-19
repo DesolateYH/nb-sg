@@ -95,8 +95,12 @@ export function waterOutline(
  * d 会被夹到短边的一半以内：内缩过头会让轮廓自交，填出来是个蝴蝶结。
  */
 export function insetOutline(pts: Pt[], d: number, w: number, h: number): Pt[] {
-  const cap = Math.max(0, Math.min(w, h) / 2 - 1.5)
-  const k = Math.min(d, cap)
+  // 坏尺寸/坏内缩量会算出 NaN 的 cap 或 k，沿法线把每个点都毒成 NaN，
+  // 水面整层静默消失。非有限按 0 处理：尺寸退成零带宽，内缩量退成不缩。
+  const sw = Number.isFinite(w) && w > 0 ? w : 0
+  const sh = Number.isFinite(h) && h > 0 ? h : 0
+  const cap = Math.max(0, Math.min(sw, sh) / 2 - 1.5)
+  const k = Number.isFinite(d) ? Math.min(d, cap) : 0
   return pts.map((p) => ({ ...p, x: p.x - p.nx * k, y: p.y - p.ny * k }))
 }
 

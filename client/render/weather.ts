@@ -125,7 +125,9 @@ export function drawWeather(
 
 /** 这一刻的全屏色罩。与 sky 那层叠在一起 —— 两层各说一件事：天色与天气 */
 export function weatherVeil(w: Weather): { color: number; alpha: number } {
-  const v = VEIL[w.id]
+  // 与天气名同源的守门：未知 id / 原型链键在 VEIL 上取不到配置，
+  // 裸读 v.color 会抛错中断整层渲染。退化成晴罩（全透明）即可。
+  const v = Object.prototype.hasOwnProperty.call(VEIL, w.id) ? VEIL[w.id] : VEIL.clear
   return { color: v.color, alpha: v.alpha * w.strength }
 }
 

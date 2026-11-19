@@ -152,6 +152,12 @@ describe('markForCast', () => {
     expect(at('yinyangshi', 99)).toBe(null)
   })
 
+  it('未知职业的普攻不抛错，返回 null（滚动发布时的新职业）', () => {
+    const cls = '__future_class__' as ClassId
+    expect(() => at(cls, -1)).not.toThrow()
+    expect(at(cls, -1)).toBe(null)
+  })
+
   /**
    * 痕迹要落在**实际结算的那个点**上。服务端用 shared/aim 的 clampToRange
    * 把落点夹到射程内，客户端画圈那一处（Effects.groundAoeLanding）也走同一个函数

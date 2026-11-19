@@ -124,6 +124,26 @@ const OPT = {
   // 表达式里可以用 game（Phaser.Game）与 scene（game 场景）。
   probe: arg('probe', null),
 }
+// 数值参数写错会变成 NaN 并直接进入快照/截图（悬赏进度、坐标、朝向、世界时钟），
+// 脚本还照样 exit 0。在起浏览器之前先说人话退出。
+if (!Number.isInteger(OPT.bountyKilled) || OPT.bountyKilled < 0) {
+  console.error('参数错误：--bounty-killed 必须是非负整数')
+  process.exit(1)
+}
+if (OPT.at !== null) {
+  const parts = String(OPT.at).split(',')
+  if (parts.length !== 2 || parts.some((v) => v.trim() === '' || !Number.isFinite(Number(v)))) {
+    console.error('参数错误：--at 形如 2400,2400（世界坐标 x,y）')
+    process.exit(1)
+  }
+}
+if (OPT.daytime !== null) {
+  const t = Number(OPT.daytime)
+  if (!Number.isFinite(t) || t < 0 || t > 1) {
+    console.error('参数错误：--daytime 必须是 0..1 的数')
+    process.exit(1)
+  }
+}
 
 
 const CHROME = findChromium()

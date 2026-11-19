@@ -76,7 +76,9 @@ export interface RimRock extends RimPt { r: number }
  * 的大尺度起伏，那个才读得出是山脊。
  */
 export function rimProfile(len: number, rng: () => number): RimPt[] {
-  const step = Math.max(18, len / 78)
+  // 非有限长度会让 step=NaN、循环不跑，最后 push(len) 把 NaN 塞进轮廓。
+  const safeLen = Number.isFinite(len) && len > 0 ? len : 0
+  const step = Math.max(18, safeLen / 78)
   const pts: RimPt[] = []
   const push = (t: number): void => {
     const wave = 0.42 * Math.sin(t * 0.0072 + 0.9)
@@ -85,8 +87,8 @@ export function rimProfile(len: number, rng: () => number): RimPt[] {
     const ridge = Math.max(0, Math.min(1, 0.5 + wave * 0.6 + (rng() - 0.5) * 0.34))
     pts.push({ t, o: RIM_DEPTH * (0.34 + 0.32 * ridge) })
   }
-  for (let t = 0; t < len - 1e-9; t += step) push(t)
-  push(len)
+  for (let t = 0; t < safeLen - 1e-9; t += step) push(t)
+  push(safeLen)
   return pts
 }
 
@@ -99,17 +101,20 @@ export function rimProfile(len: number, rng: () => number): RimPt[] {
 export function rimRidge(
   len: number, rng: () => number, lo: number, hi: number, seedPhase: number,
 ): RimPt[] {
-  const step = Math.max(26, len / 46)
+  // 与 rimProfile 同源：非有限长度/相位会把 NaN 塞进 t/o。
+  const safeLen = Number.isFinite(len) && len > 0 ? len : 0
+  const phase = Number.isFinite(seedPhase) ? seedPhase : 0
+  const step = Math.max(26, safeLen / 46)
   const pts: RimPt[] = []
   const push = (t: number): void => {
-    const wave = 0.5 * Math.sin(t * 0.0031 + seedPhase)
-      + 0.28 * Math.sin(t * 0.0089 + seedPhase * 2.3)
-      + 0.14 * Math.sin(t * 0.021 - seedPhase)
+    const wave = 0.5 * Math.sin(t * 0.0031 + phase)
+      + 0.28 * Math.sin(t * 0.0089 + phase * 2.3)
+      + 0.14 * Math.sin(t * 0.021 - phase)
     const k = Math.max(0, Math.min(1, 0.5 + wave * 0.72 + (rng() - 0.5) * 0.12))
     pts.push({ t, o: RIM_DEPTH * (lo + (hi - lo) * k) })
   }
-  for (let t = 0; t < len - 1e-9; t += step) push(t)
-  push(len)
+  for (let t = 0; t < safeLen - 1e-9; t += step) push(t)
+  push(safeLen)
   return pts
 }
 
@@ -118,8 +123,11 @@ export function rimRidge(
  * 那块石头就落在玩家能站的地方，读作「站在石头里」。
  */
 export function rimRocks(len: number, rng: () => number): RimRock[] {
-  const n = Math.max(4, Math.round(len / 54))
-  const gap = len / n
+  // 非有限长度会让 n 变 NaN（Array.from 长度 NaN → 空数组）或 Infinity（RangeError）。
+  // 按 0 退化成带宽为零的一组石头，几何仍是有限值。
+  const safeLen = Number.isFinite(len) && len > 0 ? len : 0
+  const n = Math.max(4, Math.round(safeLen / 54))
+  const gap = safeLen / n
   return Array.from({ length: n }, (_, i) => {
     const r = 12 + rng() * 22
     return {

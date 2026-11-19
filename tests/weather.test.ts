@@ -114,6 +114,12 @@ describe('weatherName', () => {
     expect(weatherName(null as never)).toBe('晴')
     expect(weatherName(undefined as never)).toBe('晴')
   })
+
+  it('原型链上的键不算天气名，退化成晴名', () => {
+    for (const key of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+      expect(weatherName(key as never), key).toBe('晴')
+    }
+  })
 })
 
 describe('trackFadeMul —— 脚印的褪色倍率', () => {

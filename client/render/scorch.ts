@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import type { ClassId, ProjKind } from '../../shared/types'
-import { CLASSES, moveOf } from '../../shared/classes'
+import { CLASSES, isClassId, moveOf } from '../../shared/classes'
 import { clampToRange } from '../../shared/aim'
 import { BAJUN_EAST } from '../../shared/map'
 import { Y_SCALE, depthOf, screenY } from './project'
@@ -96,6 +96,9 @@ export function markForCast(ev: {
   tx?: number
   ty?: number
 }): CastMark | null {
+  // 滚动发布时服务端可能发来新职业的 cast 事件。普攻那条分支直接查 CLASSES，
+  // 不像 moveOf 自带 isClassId 守门 —— 在这里统一挡掉，别让一帧渲染整层抛错。
+  if (!isClassId(ev.cls)) return null
   const move = ev.slot < 0 ? CLASSES[ev.cls].attack : moveOf(ev.cls, ev.slot)
   if (!move) return null
   const spec = move.spec

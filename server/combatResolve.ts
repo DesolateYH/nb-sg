@@ -212,8 +212,10 @@ export function killMob(
       room.markDirty(killerId)
       // 精英是「往边上走」的理由，打下来是整张图的一件大事。只写在击杀者
       // 自己的战绩里，别的窗口看不出发生了什么；普通怪不报，免得刷屏
-      if (m.elite) {
-        room.noticeAll(`${killer.nickname} 击败了守关精英 ${MOBS[m.type].name}`)
+      // 公告也要用上面那份已校验的 cfg。坏 type 时 cfg 为 null，
+      // 裸读 MOBS[m.type].name 会抛错中断整 tick（全员掉线），却只为了一句公告。
+      if (m.elite && cfg) {
+        room.noticeAll(`${killer.nickname} 击败了守关精英 ${cfg.name}`)
       }
     }
   }

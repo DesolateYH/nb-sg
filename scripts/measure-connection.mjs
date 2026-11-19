@@ -29,7 +29,6 @@ WebSocketServer.prototype.emit = function patched(ev, ...args) {
   }
   return origEmit.call(this, ev, ...args)
 }
-const { startServer } = await import('../server/index.ts')
 
 const argv = process.argv.slice(2)
 const arg = (n, d) => {
@@ -38,6 +37,16 @@ const arg = (n, d) => {
 }
 const BOTS = Number(arg('bots', 20))
 const SEC = Number(arg('sec', 10))
+const STALL = Number(arg('stall', 60))
+// 参数写错要在启动服务端之前就说人话退出：否则要跑满一分钟才在 samples.at(-1)
+// 抛 TypeError，更早的几段还会先用 NaN 参数把指标污染成 NaN/-Infinity。
+for (const [name, value] of [['bots', BOTS], ['sec', SEC], ['stall', STALL]]) {
+  if (!Number.isInteger(value) || value <= 0) {
+    console.error(`参数错误：--${name} 必须是正整数`)
+    process.exit(1)
+  }
+}
+const { startServer } = await import('../server/index.ts')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const bytes = (s) => Buffer.byteLength(s, 'utf8')
 
@@ -205,7 +214,7 @@ victim.ws._socket.pause() // 不再从 TCP 读：内核窗口填满之后服务�
 const before = others.map((b) => b.snaps)
 const vStart = performance.now()
 const samples = []
-for (let i = 0; i < Number(arg('stall', 60)); i++) {
+for (let i = 0; i < STALL; i++) {
   await sleep(1000)
   samples.push([
     (performance.now() - vStart) / 1000,

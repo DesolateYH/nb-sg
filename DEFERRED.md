@@ -167,3 +167,31 @@ round 4 的两个被否决方案（均已丢弃、未提交）记录在 `.self-i
 - **F08 追魂风箭叠层变化通知**：需要协议新增层数变化事件供客户端出提示，属
   协议变更（tier 4），本轮未碰；图标上已能看到层数（F01）。
 
+## si-k（2026-11-19，错误处理与输入校验域 30 轮，2606 → 2637 测试，29 提交 + 1 丢弃）
+
+**未触碰 tier 4**（并发重构 / 公开 API / schema / 部署 / 依赖升级），
+无 package.json / lock 变更，无 push / 远端 / 生产操作。29 个提交全部本地分支 `si-k-iteration`。
+
+### 被拒绝（造不出 RED）
+
+- **`client/render/Actors.ts` `spine()` 的 n=1 除零**（backlog id 20）：
+  `k = i/(n-1)` 在 n=1 时确实得 NaN，但 spine 是非导出私有函数，三处调用
+  （`:919` 蛇、`:1029`/`:1124` 貂/兽）传入的 n 恒为 9/4/4，没有可达输入能让它为 1。
+  按 TDD「造不出 RED 就不提交」放弃，未改动代码。
+
+### 评审指出但在声明范围外的残留（未修，非回归）
+
+- `fbm` / `breathe` 在**有限但极大**的入参（如 octaves=1e308、t=1e308）下仍可能
+  RangeError / sin 参数溢出为 NaN —— 旧代码同样如此，且无真实调用方可达
+  （快照tick 与层数都是小整数），本轮守门只针对「非有限」输入。
+- `rimRocks(len=1e308)`（有限长度）新旧同样抛 `Invalid array length`；非本轮声明范围。
+
+### 值得下一轮看的地方
+
+- `scripts/shot.mjs` 还有若干数值参数未校验（`--freeze`、`--wait`、`--face`、`--drag`
+  等），坏值会让截图脚本静默产出 NaN 坐标/时钟；本轮已校验 `--bounty-killed`、
+  `--at`、`--daytime` 三个，其余同模式可照做。
+- 多个 spawn 型参数测试（measure-msg-gap / perf / shot / measure-route）在全量并行时
+  自身就是负载源；本轮已把 helper kill timer 与 vitest 超时分别提到 90s/120s、
+  renderEnvironmentAudit 提到 30s，后续再加此类测试要留意叠加负载。
+

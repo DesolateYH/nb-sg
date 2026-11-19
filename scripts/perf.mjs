@@ -63,6 +63,23 @@ const OPT = {
   // 「卡」和「瞬移」（快照挤成一批到达）。这个开关就是用来验它的。
   remote: arg('remote', null),
 }
+// 数值参数写错会变成 NaN：sleep(NaN) 立即返回、for 循环一圈不跑、
+// NaN 与阈值比恒为 false —— 一整套指标和回归门全是假的。先说人话退出。
+const numericArgs = [
+  ['bots', OPT.bots, (v) => Number.isInteger(v) && v > 0],
+  ['sec', OPT.seconds, (v) => Number.isFinite(v) && v > 0],
+  ['tick-min', OPT.tickHzMin, (v) => Number.isFinite(v) && v >= 0],
+  ['frame-p95-max', OPT.frameP95Max, (v) => Number.isFinite(v) && v >= 0],
+  ['block-max', OPT.blockMax, (v) => Number.isFinite(v) && v >= 0],
+  ['kb-max', OPT.kbMax, (v) => Number.isFinite(v) && v >= 0],
+  ['gap-p95-max', OPT.gapP95Max, (v) => Number.isFinite(v) && v >= 0],
+]
+for (const [name, value, ok] of numericArgs) {
+  if (!ok(value)) {
+    console.error(`参数错误：--${name} 必须是有效数字`)
+    process.exit(1)
+  }
+}
 
 // ---------- 小工具 ----------
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
