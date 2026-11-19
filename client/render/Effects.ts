@@ -846,6 +846,20 @@ function classFlourish(
 }
 
 /**
+ * 御箭阵（guard_field）：地上一个淡金持续护圈，与箭阵的攻击圈区分开——
+ * 这一圈的作用是「站在里面的人受伤更低」，所以画的是静止的护罩边而不是箭雨。
+ */
+function guardFieldFx(
+  scene: Phaser.Scene, fx: CastFx,
+  spec: Extract<AttackSpec, { kind: 'guard_field' }>,
+): void {
+  const gold = 0xf0c94b
+  const ring = worldRing(scene, fx.x, fx.y, spec.radius, 3, gold)
+  ring.setDepth(DEPTH_FX_GROUND).setAlpha(0.4)
+  fadeOut(scene, ring, { alpha: 0, duration: 520 })
+}
+
+/**
  * 己方多人玄盾（玄冰护盾）。范围铺一层淡蓝底盘 + 两道外扩环，
  * 与单体再生的「往上飘点」、瞬回的「往内收环」都不同——
  * 玩家要能一眼看出这是一次覆盖一片的护体，不是给某一个人回血。
@@ -884,6 +898,7 @@ export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
     case 'ally_heal': allyHealFx(scene, fx, spec); break
     case 'dispel': dispelFx(scene, fx, spec); break
     case 'trap_field': trapFieldFx(scene, fx, spec, cfg.tint); break
+    case 'guard_field': guardFieldFx(scene, fx, spec); break
     default: {
       // **穷尽检查。** 这个 switch 漏过三个分支（ally_heal / dispel /
       // trap_field），后果是四招放出来一个像素都没有，而且完全没人报错 ——

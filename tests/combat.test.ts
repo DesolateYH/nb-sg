@@ -146,7 +146,8 @@ describe('伤害类型', () => {
       for (const spec of [CLASSES[id].attack.spec, CLASSES[id].moves[SKILL_SLOT[id]].spec]) {
         if (spec.kind === 'ally_buff' || spec.kind === 'ally_area'
           || spec.kind === 'ally_area_buff' || spec.kind === 'ally_heal'
-          || spec.kind === 'dispel' || spec.kind === 'trap_field') {
+          || spec.kind === 'dispel' || spec.kind === 'trap_field'
+          || spec.kind === 'guard_field') {
           expect('dmgType' in spec).toBe(false)
         } else {
           expect(spec.dmgType === 'phys' || spec.dmgType === 'magic').toBe(true)
@@ -178,7 +179,8 @@ describe('伤害类型', () => {
       for (const spec of [CLASSES[id].attack.spec, CLASSES[id].moves[SKILL_SLOT[id]].spec]) {
         if (spec.kind === 'ally_buff' || spec.kind === 'ally_area'
           || spec.kind === 'ally_area_buff' || spec.kind === 'ally_heal'
-          || spec.kind === 'dispel' || spec.kind === 'trap_field') continue
+          || spec.kind === 'dispel' || spec.kind === 'trap_field'
+          || spec.kind === 'guard_field') continue
         expect(powerFor(id, 1, spec.dmgType)).toBeGreaterThan(0)
       }
     }

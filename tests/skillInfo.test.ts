@@ -26,12 +26,12 @@ describe('招式说明', () => {
     }
   })
 
-  it('39 招 + 6 普攻用到 11 种原型，天降甘霖终于用上了 ally_area', () => {
+  it('43 招 + 6 普攻用到 13 种原型，天降甘霖与御箭阵不再留空原型', () => {
     const seen = new Set<string>()
     for (const id of CLASS_IDS) for (const spec of specsOf(id)) seen.add(spec.kind)
-    // 天降甘霖（官方 40 级）补上后，群体瞬回原型不再空置
     expect(seen.has('ally_area')).toBe(true)
-    expect(seen.size).toBe(12)
+    expect(seen.has('guard_field')).toBe(true)
+    expect(seen.size).toBe(13)
   })
 
   it('射程数字现算自 spec，不写死', () => {

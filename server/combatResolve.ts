@@ -678,6 +678,32 @@ export function placeTrapField(
 }
 
 /**
+ * 放一座减伤阵法（游侠 御箭阵）。官方「降低附近队友受伤」，
+ * 所以复用以己方为对象的 stepFields guard 分支，不自动攻击、触碰也不消耗。
+ */
+export function placeGuardField(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'guard_field' }>,
+  tx?: number, ty?: number,
+): void {
+  tellReplacedField(room, p.id, clearOwnFields(room, p.id))
+  const { x, y } = clampToRange(room, p, spec.range, tx, ty)
+  const id = room.nextFieldId()
+  room.fields.set(id, {
+    id,
+    ownerId: p.id,
+    kind: 'guard',
+    x,
+    y,
+    radius: spec.radius,
+    damage: 0,
+    cd: 0,
+    cdMax: 0,
+    ttl: spec.duration,
+    applies: spec.applies.map((a) => ({ ...a })),
+  })
+}
+
+/**
  * 己方单体瞬回（仙术士 回春术 / 续命诀）。挑射程内离自己最近的一个己方目标
  * （含自己）——与 applyAllyBuff 同一套挑法，官方原文是「己方单体」。
  */
@@ -766,6 +792,18 @@ export function stepFields(room: Room): void {
     // 箭阵 / 旋箭阵在切磋中整个原型都变成空按钮
     const owner = room.players.get(f.ownerId)
     const foe = owner ? duelFoe(room, owner) : null
+    if (f.kind === 'guard') {
+      // 御箭阵：每 tick 给阵内己方续上减伤（applies 存在 FieldState 里，
+      // 不新增协议字段）。切磋隔离与友方支援同判据：对手是敌人不是队友。
+      if (owner) {
+        for (const other of room.players.values()) {
+          if (!canReceiveSupport(room, owner, other)) continue
+          if (!circlesOverlap(f.x, f.y, f.radius, other.x, other.y, PLAYER_R)) continue
+          applyAll(other, f.applies)
+        }
+      }
+      continue
+    }
     if (f.kind === 'trap') {
       // 触碰即挂状态、阵法立刻消失（官方明文）。切磋对手也算「敌人」
       if (foe && !foe.dead
@@ -839,6 +877,7 @@ export function resolvePlayerAction(
     case 'ally_heal': applyAllyHeal(room, p, spec); break
     case 'dispel': applyDispel(room, p, spec); break
     case 'trap_field': placeTrapField(room, p, spec, tx, ty); break
+    case 'guard_field': placeGuardField(room, p, spec, tx, ty); break
     case 'ally_buff': applyAllyBuff(room, p, spec); break
     case 'ally_area_buff': applyAllyAreaBuff(room, p, spec); break
   }

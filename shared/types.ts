@@ -290,7 +290,7 @@ export interface FieldState {
    * **互斥规则（一人一座）对两种共同生效** —— 官方明文
    * 「召唤其他阵法会让该阵法消失」。
    */
-  kind: 'arrow' | 'trap'
+  kind: 'arrow' | 'trap' | 'guard'
   x: number
   y: number
   radius: number

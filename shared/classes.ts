@@ -85,6 +85,13 @@ export type AttackSpec =
    * 第 1 轮已经把「哪一招挂什么异常」统一到 applies 上了。
    */
   | { kind: 'trap_field'; range: number; radius: number; applies: StatusApply[]; duration: number }
+  /**
+   * 持续给阵内己方挂增益的场域（游侠 10 级御箭阵「降低附近队友受伤」）。
+   * 与 arrow_field 的区别：打的是己方不是怪，不自动攻击；与 trap_field 的区别：
+   * 触碰不消耗，一直续到阵法到期。复用 FieldState.applies 存增益，
+   * 不新增协议/存档字段。
+   */
+  | { kind: 'guard_field'; range: number; radius: number; applies: StatusApply[]; duration: number }
 
 /**
  * 职业配置。**maxHp / atk / attackCd 三个字段已经不在这里了**——
@@ -405,6 +412,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
           applies: [{ id: 'zhuihunfengjian', duration: 12, mag: 5 }] },
         official: { level: 5, range: 330 } },
       // 官方带颤栗，**待第 3 轮**
+      // 官方 10 级御箭阵「降低附近队友受伤」。幅度官方未公布，
+      // demo 借同为减伤的玄盾 0.9；放置半径与时长也是 demo 自创。
+      { name: '御箭阵', level: 10, cd: 12, castTime: 0,
+        spec: { kind: 'guard_field', range: 264, radius: 140,
+          applies: [{ id: 'xiandun', duration: 1.5, mag: 0.9 }], duration: 10 },
+        official: { level: 10, range: null } },
       { name: '飞羽弩箭', level: 15, cd: 6, castTime: 0,
         spec: { kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9,
           dmgMul: 1.5, dmgType: 'phys', maxRange: 264 },

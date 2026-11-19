@@ -171,6 +171,12 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
           ...describeApplies(spec.applies),
         ],
       }
+    case 'guard_field':
+      return {
+        proto: '阵法·己方减伤',
+        range: `放置距离 ${spec.range} · 半径 ${spec.radius}`,
+        extra: [`存活 ${spec.duration} 秒`, ...describeApplies(spec.applies)],
+      }
     case 'ally_area':
       return {
         proto: '群体瞬回',
