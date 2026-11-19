@@ -101,12 +101,22 @@ export function worldMapLayout(vw: number, vh: number): MapLayout {
   // 两行说明也要留在屏幕里：第二行顶到 H-12，第一行再压在它上面 16 px。
   // 再兜一道 0：1×1 里连第二行都放不下，坐标也不能变成负数。
   const clampedFoot2Y = Math.max(0, Math.min(foot2Y, H - 12))
+  // 极矮窗口里 head 分不到 46px，legendY 的 -10 会把图例推到标题上方。
+  // 有标题带可用时把它夹进 [0, y-1]，并让标题不越过图例；正常尺寸下 head=46，
+  // 两者仍是 top+12 与 top+36，一个像素都不变。
+  // 1×1 / 0×0 连一行都放不下：那里保留原来的负 legendY（既有测试钉住
+  // 「legendY < y」这个纵序），只保证 titleY 不为负、坐标有限。
+  const rawLegendY = Math.min(top + head - 10, y - 1)
+  const legendY = y > 0 ? Math.max(0, rawLegendY) : rawLegendY
+  const titleY = y > 0
+    ? Math.min(Math.max(0, top + Math.min(12, head)), legendY)
+    : Math.max(0, top + Math.min(12, head))
   return {
     size,
     x: Math.max(0, Math.round((W - size) / 2)),
     y,
-    titleY: Math.max(0, top + Math.min(12, head)),
-    legendY: Math.min(top + head - 10, y - 1),
+    titleY,
+    legendY,
     // 贴着地图底边下方 8 px。**留白只能给这么多**：窗口矮到 240 时地图本身
     // 已经贴着下界，底下只剩三十几像素放这两行
     footY: Math.max(0, Math.min(footY, clampedFoot2Y - 16)),
