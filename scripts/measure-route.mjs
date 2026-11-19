@@ -63,6 +63,12 @@ const has = (name) => argv.includes(`--${name}`)
 
 const ONLY = flag('only')
 const REPEAT = Number(flag('repeat', '1'))
+// --repeat 写错会变成 NaN：for 循环一圈都不跑，最后打印「单配置 ×NaN」还报成功。
+// 参数写错先说人话退出，别把空结果当成测量完成。
+if (!Number.isInteger(REPEAT) || REPEAT <= 0) {
+  console.error('参数错误：--repeat 必须是正整数')
+  process.exit(1)
+}
 const MATERIALS_ONLY = has('materials')
 /**
  * 两套角色配置。
