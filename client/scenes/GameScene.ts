@@ -1080,6 +1080,7 @@ export class GameScene extends Phaser.Scene {
       skillCds: p.skillCds,
       skillMax: cls.moves.map((m) => m.cd),
       locked: cls.moves.map((m) => m.level > p.level),
+      unlockLevels: cls.moves.map((m) => m.level),
       attackCd: p.attackCd,
       attackMax: attackCdFor(p.cls, p.level, equipBonus(p.equipped)),
       canPick: this.latestDrops.some(

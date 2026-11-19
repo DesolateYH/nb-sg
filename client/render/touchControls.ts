@@ -28,6 +28,8 @@ export interface TouchView {
   skillMax: number[]
   /** 这一槽学会了没有。没学会的画成灰的，而不是干脆不画 —— 位置要稳定 */
   locked: boolean[]
+  /** 每一槽的解锁等级，锁着的格子要把它印出来（和桌面技能栏一致） */
+  unlockLevels: number[]
   attackCd: number
   attackMax: number
   /** 脚边有没有能捡的东西。没有就把拾取按钮压暗 */
@@ -61,6 +63,27 @@ export function touchCooldownTexts(
     const max = Number.isFinite(m) ? Math.max(0, m as number) : 0
     const ratio = max > 0 ? Math.min(1, remain / max) : 0
     out.push(formatCooldown(remain, ratio))
+  }
+  return out
+}
+
+/**
+ * 每颗锁着的技能按钮该印的解锁等级。**纯函数**，和桌面技能栏锁格上的
+ * `Lv.N` 同一件事 —— 触屏那颗原来只是变灰 + 槽位号，看不出还要练几级。
+ * 没锁或等级坏读数都不印。
+ */
+export function touchLockLevels(
+  v: Pick<TouchView, 'locked' | 'unlockLevels'>,
+): string[] {
+  const locked = Array.isArray(v?.locked) ? v.locked : []
+  const levels = Array.isArray(v?.unlockLevels) ? v.unlockLevels : []
+  const n = Math.max(locked.length, levels.length)
+  const out: string[] = []
+  for (let i = 0; i < n; i++) {
+    const lv = levels[i]
+    out.push(locked[i] === true && Number.isFinite(lv) && (lv as number) > 0
+      ? `Lv.${lv}`
+      : '')
   }
   return out
 }
@@ -179,6 +202,7 @@ export class TouchControls {
     // 冷却秒数：和桌面技能栏同一把读数规则。只有技能槽有数字，
     // 攻/药/拾那几颗留空（普攻有扇形、其余没有冷却）
     const texts = touchCooldownTexts(v)
+    const lockTexts = touchLockLevels(v)
     this.cds.forEach((t, i) => {
       const b = l.buttons[i]
       if (!b || b.slot < 0) {
@@ -186,7 +210,8 @@ export class TouchControls {
         return
       }
       const off = v.locked[b.slot] === true
-      t.setText(off ? '' : (texts[b.slot] ?? ''))
+      // 锁着印解锁等级，解锁后印冷却秒数 —— 两者互斥，共用同一行
+      t.setText(off ? (lockTexts[b.slot] ?? '') : (texts[b.slot] ?? ''))
       t.setAlpha(off ? 0.35 : 1)
     })
   }
