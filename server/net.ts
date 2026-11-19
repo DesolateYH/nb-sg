@@ -821,6 +821,9 @@ export function handleDuelAccept(room: Room, playerId: string): void {
     return
   }
   if (foe.dead) return
+  // 活人真的点了一次「应战」就消费自己那封邀请（失败也不得重来）——
+  // 与 socialIteration 既有契约一致；死者上面的提前 return 不走到这里，邀请保留。
+  room.duelInvites.delete(playerId)
   if (room.duelOf(playerId) || room.duelOf(fromId)) return
   // 从发起到应战之间人可能走远了，这里再判一次
   if (!(Math.hypot(me.x - foe.x, me.y - foe.y) <= DUEL_RANGE)) {

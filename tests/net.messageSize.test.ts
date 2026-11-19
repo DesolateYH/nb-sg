@@ -12,7 +12,8 @@ function largestLegalInput(): string {
   return JSON.stringify({
     t: 'input',
     inputs: Array.from({ length: 60 }, () => ({
-      seq: Number.MAX_SAFE_INTEGER,
+      // seq 上界 MAX_SAFE_INTEGER 本身已被协议拒绝（毒包守卫），取最大的合法值
+      seq: Number.MAX_SAFE_INTEGER - 1,
       cmd: {
         type: 'cast', slot: MAX_SKILL_SLOTS - 1,
         x: -1234.5678901234567, y: -1234.5678901234567,
