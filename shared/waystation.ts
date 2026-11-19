@@ -117,10 +117,16 @@ export function nearestUnvisitedWaystation(
   px: number, py: number, visited: readonly string[],
 ): Waystation | null {
   if (!Number.isFinite(px) || !Number.isFinite(py)) return null
+  // visited 来自存档，是外部输入：损坏的存档可能给 null 或字符串。
+  // 字符串的 includes 是子串匹配（'xigu1' 会把 'xigu10' 也算已踏勘），
+  // null 更是直接抛错。统一收成「字符串 id 的集合」，其它形状按空集合处理。
+  const seen = new Set(
+    Array.isArray(visited) ? visited.filter((v): v is string => typeof v === 'string') : [],
+  )
   let best: Waystation | null = null
   let bestD = Infinity
   for (const w of WAYSTATIONS) {
-    if (visited.includes(w.id)) continue
+    if (seen.has(w.id)) continue
     const d = Math.hypot(px - w.x, py - w.y)
     if (!Number.isFinite(d) || d >= bestD) continue
     bestD = d
