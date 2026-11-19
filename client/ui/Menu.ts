@@ -26,6 +26,7 @@ import type { Keys } from '../input/Keys'
 import { castHint, describeSpec, nextUnlockOf } from './skillInfo'
 import { bagFillState, inventorySummary } from './bagInfo'
 import { menuBadges, type MenuBadges } from './menuBadges'
+import { bountySummary } from './bountyInfo'
 import { craftSummary } from './craftInfo'
 import { travelSummary } from './travelInfo'
 import {
@@ -661,8 +662,10 @@ export class Menu {
         + `接下</button></span></div>`
     }).join('')
 
+    const summary = bountySummary(v.level, false)
     return head
       + `<p class="sub">一次只能接一张。赏金另加经验，打完回木牌前交差</p>`
+      + (summary ? `<p class="sub">${esc(summary)}</p>` : '')
       + rows
       + (v.nearBoard
         ? `<div class="note">悬赏是「顺手多拿一份」，不是唯一的收入 ——`
