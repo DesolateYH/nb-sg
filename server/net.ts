@@ -277,7 +277,12 @@ export function handleUseItem(room: Room, playerId: string, slot: number): void 
   const p = room.players.get(playerId)
   if (!p || p.dead) return
   const s = p.inventory[slot]
-  if (!s) return
+  // 背包页是按上一帧快照画的，东西被用掉后那一格已经空了；
+  // 玩家再点一次不该像没点到一样 —— 明说这一格空了
+  if (!s) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '这一格是空的' })
+    return
+  }
 
   // 判据是「有没有效果」而不是「kind 是不是 consumable」。两者由 items.ts
   // 保证同时成立，但**只查一处**才不会有一天它们对不上。
