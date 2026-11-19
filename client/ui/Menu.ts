@@ -24,7 +24,7 @@ import { sfx } from '../audio/sfx'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { castHint, describeSpec, nextUnlockOf } from './skillInfo'
-import { inventorySummary } from './bagInfo'
+import { bagFillState, inventorySummary } from './bagInfo'
 import { menuBadges, type MenuBadges } from './menuBadges'
 import { craftSummary } from './craftInfo'
 import { travelSummary } from './travelInfo'
@@ -861,10 +861,12 @@ export class Menu {
     }
     // 占用与分类一眼可见：满包之前该知道，而不是等东西掉在地上收不进来
     const sum = inventorySummary(v.inventory, v.level)
+    const fill = bagFillState(sum)
     return `<h3>背包</h3><p class="sub">五铢 ${v.wuzhu}（货币不占格子）　`
       + `占用 ${sum.used}/${sum.total}：消耗品 ${sum.consumables} · 装备 ${sum.equips}`
       + ` · 材料 ${sum.materials}`
       + `${sum.locked > 0 ? ` · 等级不足 ${sum.locked}` : ''}</p>`
+      + (fill.text ? `<div class="note">${esc(fill.text)}</div>` : '')
       + `<div class="slots">${cells.join('')}</div>`
       + `<div class="note">点消耗品即使用（也可以按 D 直接喝金创药），点装备即穿上。`
       + `材料与秘籍只能放着或卖给货郎。</div>`
