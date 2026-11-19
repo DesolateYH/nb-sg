@@ -102,7 +102,13 @@ function hurtDuel(room: Room, target: PlayerState, amount: number): void {
   // 顺序不能颠倒：先把血夹到 1 再打折，会让 0.5 倍伤害也恰好把人打到认输线。
   const scaled = Math.max(0, Math.round(amount * damageTakenMulOf(target.statuses)))
   // 唤灵之盾先于血量吸收，切磋里也一样；盾吃满时 duelDamage 收到 0，不扣血
-  const toHp = scaled - consumeAbsorb(target.statuses, scaled)
+  const absorbed = consumeAbsorb(target.statuses, scaled)
+  const toHp = scaled - absorbed
+  if (absorbed > 0) {
+    room.events.push({
+      type: 'notice', playerId: target.id, text: `唤灵之盾吸收了 ${absorbed} 点伤害`,
+    })
+  }
   const real = duelDamage(target.hp, toHp)
   if (real > 0) {
     target.hp -= real
@@ -133,7 +139,13 @@ export function hurtMob(room: Room, m: MobState, amount: number, byId: string): 
   m.combat = OUT_OF_COMBAT_S
   // 与玩家受击同一条规则：先按易伤/玄盾乘数缩放，再由盾吸收，最后才扣血
   const raw = Math.max(0, Math.round(amount * damageTakenMulOf(m.statuses)))
-  const real = raw - consumeAbsorb(m.statuses, raw)
+  const absorbed = consumeAbsorb(m.statuses, raw)
+  const real = raw - absorbed
+  if (absorbed > 0 && attacker) {
+    room.events.push({
+      type: 'notice', playerId: attacker.id, text: `唤灵之盾吸收了 ${absorbed} 点伤害`,
+    })
+  }
   if (real <= 0) return 0
   const dealt = Math.min(m.hp, real)
   m.hp = Math.max(0, m.hp - real)
@@ -311,7 +323,13 @@ export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
   const raw = Math.max(0, Math.round(amount * damageTakenMulOf(p.statuses)))
   p.combat = OUT_OF_COMBAT_S
   // 唤灵之盾先于血量吸收。盾吃满时玩家仍算「在战斗中」，只是不掉血、不刷飘字
-  const real = raw - consumeAbsorb(p.statuses, raw)
+  const absorbed = consumeAbsorb(p.statuses, raw)
+  if (absorbed > 0) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `唤灵之盾吸收了 ${absorbed} 点伤害`,
+    })
+  }
+  const real = raw - absorbed
   if (real <= 0) return
   p.hp = Math.max(0, p.hp - real)
   room.events.push({

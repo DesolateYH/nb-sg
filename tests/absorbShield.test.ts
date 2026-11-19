@@ -68,7 +68,7 @@ describe('护盾在受伤结算里先于血量', () => {
     applyStatus(p.statuses, 'huanlingzhi', 12, 10)
     hurtPlayer(room, p, 25)
     expect(p.hp).toBe(35)
-    expect(room.events).toMatchObject([{ type: 'damage', amount: 15 }])
+    expect(room.events.filter((e) => e.type === 'damage')).toMatchObject([{ type: 'damage', amount: 15 }])
   })
 
   it('怪身上的盾也能吸收玩家伤害', () => {
