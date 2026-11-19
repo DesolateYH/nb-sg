@@ -611,6 +611,19 @@ export function handlePartyInvite(room: Room, fromId: string, targetId: string):
     })
     return
   }
+  // 只保留一封邀请，后到者会顶掉先到者。原来先到那位毫无察觉，
+  // 以为对方还没回应，于是一直等。告诉他邀请已经被谁顶了；
+  // 已断线 / 已倒下的旧邀请人不需要这条 —— 他不处在能回应的状态。
+  const previousId = room.invites.get(targetId)
+  if (previousId !== undefined && previousId !== fromId) {
+    const previous = room.players.get(previousId)
+    if (previous && !previous.dead) {
+      room.events.push({
+        type: 'notice', playerId: previousId,
+        text: `你给 ${target.nickname} 的组队邀请被 ${from.nickname} 顶替了`,
+      })
+    }
+  }
   room.invites.set(targetId, fromId)
   room.events.push({
     type: 'notice', playerId: fromId, text: `已邀请 ${target.nickname}`,
