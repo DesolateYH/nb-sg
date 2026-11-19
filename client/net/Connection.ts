@@ -290,15 +290,6 @@ export class Connection {
   }
 
   private onMessage(ev: unknown): void {
-    const now = this.deps.now()
-    // 第一条消息不算间隔：那是握手 + 回包，不是「两条服务器消息之间」
-    if (this.seenMsg) {
-      const gap = now - this.lastMsgAt
-      if (gap > this.maxGapMs) this.maxGapMs = gap
-    }
-    this.seenMsg = true
-    this.lastMsgAt = now
-
     let parsed: unknown
     try {
       parsed = JSON.parse(String((ev as { data?: unknown }).data))
@@ -307,6 +298,20 @@ export class Connection {
     }
     // 非对象（含 JSON null）不是消息：直接读 msg.t 会抛错打断消息泵
     if (typeof parsed !== 'object' || parsed === null) return
+
+    // **只有解析成功的报文才算「收到服务器消息」。** 这一记必须在解析之后：
+    // 对面如果停止发有效快照、线路上却还在滴进乱码或 42 这种标量，提前记
+    // lastMsgAt 会让失活判定永远看到 sinceLastMsg≈0，连接停在 online ——
+    // 快照不再更新、画面冻在最后一帧，而本地预测仍在往 pending 里堆输入。
+    // 能解析的对象一律算数（包括 t 不认识的消息）：前向兼容不该被失活判定掐断。
+    const now = this.deps.now()
+    // 第一条消息不算间隔：那是握手 + 回包，不是「两条服务器消息之间」
+    if (this.seenMsg) {
+      const gap = now - this.lastMsgAt
+      if (gap > this.maxGapMs) this.maxGapMs = gap
+    }
+    this.seenMsg = true
+    this.lastMsgAt = now
     const msg = parsed as ServerMsg
     switch (msg.t) {
       case 'welcome':
