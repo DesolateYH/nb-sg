@@ -845,6 +845,17 @@ function classFlourish(
   }
 }
 
+/** 炙火长箭的燃烧地圈：橙红持续火环，与金色护圈一眼分得开 */
+function burnFieldFx(
+  scene: Phaser.Scene, fx: CastFx,
+  spec: Extract<AttackSpec, { kind: 'burn_field' }>,
+): void {
+  const fire = 0xff7a3d
+  const ring = worldRing(scene, fx.x, fx.y, spec.radius, 3, fire)
+  ring.setDepth(DEPTH_FX_GROUND).setAlpha(0.5)
+  fadeOut(scene, ring, { alpha: 0, duration: 520 })
+}
+
 /**
  * 御箭阵（guard_field）：地上一个淡金持续护圈，与箭阵的攻击圈区分开——
  * 这一圈的作用是「站在里面的人受伤更低」，所以画的是静止的护罩边而不是箭雨。
@@ -899,6 +910,7 @@ export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
     case 'dispel': dispelFx(scene, fx, spec); break
     case 'trap_field': trapFieldFx(scene, fx, spec, cfg.tint); break
     case 'guard_field': guardFieldFx(scene, fx, spec); break
+    case 'burn_field': burnFieldFx(scene, fx, spec); break
     default: {
       // **穷尽检查。** 这个 switch 漏过三个分支（ally_heal / dispel /
       // trap_field），后果是四招放出来一个像素都没有，而且完全没人报错 ——

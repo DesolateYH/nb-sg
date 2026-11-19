@@ -146,9 +146,9 @@ export const INVENTORY_SLOTS = 8
  * 技能栏格子上限。当前最长的职业有 7 招（剑侍 / 豪杰 / 阴阳士），留一格余量。
  * **协议层用它做 cast.slot 的边界检查** —— slot 是不受信任的输入。
  */
-// 游侠补入御箭阵、风驰箭走、箭无虚发、星火长羽后达到 12 招，槽位上限跟着放宽。
-// 协议形状不变，只是合法的 cast.slot 范围从 0..7 变成 0..11。
-export const MAX_SKILL_SLOTS = 12
+// 游侠补入御箭阵、炙火长箭、风驰箭走、箭无虚发、星火长羽后达到 13 招。
+// 协议形状不变，只是合法的 cast.slot 范围从 0..7 变成 0..12。
+export const MAX_SKILL_SLOTS = 13
 export const PLAYER_RESPAWN_S = 3
 
 /**

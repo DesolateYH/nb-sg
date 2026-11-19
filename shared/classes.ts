@@ -105,6 +105,15 @@ export type AttackSpec =
    * 不新增协议/存档字段。
    */
   | { kind: 'guard_field'; range: number; radius: number; applies: StatusApply[]; duration: number }
+  /**
+   * 落地持续燃烧的场域（游侠 50 级炙火长箭「落地持续燃烧，DoT + 缚足」）。
+   * 与 trap_field 的区别：触碰不消失；与 arrow_field 的区别：不自动射箭，
+   * 靠每 tick 续上的 applies（DoT/缚足）造成伤害。
+   */
+  | {
+      kind: 'burn_field'; range: number; radius: number
+      dmgMul: number; dmgType: DmgType; applies: StatusApply[]; duration: number
+    }
 
 /**
  * 职业配置。**maxHp / atk / attackCd 三个字段已经不在这里了**——
@@ -472,6 +481,13 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'targeted', range: 264, dmgMul: 1.4, dmgType: 'phys',
           lifesteal: { id: 'zhuihunfengjian', base: 0.1, perStack: 0.05 } },
         official: { level: 45, range: 330 } },
+      // 官方 50 级炙火长箭「向前射火焰箭，落地持续燃烧，DoT + 缚足」。
+      // 幅度/时长官方未公布，DoT 借中毒、缚足取 −50%，都是 demo 自创。
+      { name: '炙火长箭', level: 50, cd: 12, castTime: 0,
+        spec: { kind: 'burn_field', range: 264, radius: 80, dmgMul: 1.2, dmgType: 'phys',
+          applies: [{ id: 'zhongdu', duration: 3, mag: 10 }, { id: 'fuzu', duration: 3, mag: 0.5 }],
+          duration: 8 },
+        official: { level: 50, range: 330 } },
       // 官方 55 级箭无虚发「易伤（叠 3 层）+ 多目标」。
       // 330 → 264；每层 ×1.2 是 demo 自创。做成前方线形与另两个群攻一致。
       { name: '箭无虚发', level: 55, cd: 10, castTime: 0,

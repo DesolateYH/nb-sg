@@ -202,6 +202,12 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
           ...describeApplies(spec.applies),
         ],
       }
+    case 'burn_field':
+      return {
+        proto: '阵法·持续燃烧',
+        range: `放置距离 ${spec.range} · 半径 ${spec.radius}`,
+        extra: [`存活 ${spec.duration} 秒`, `落地伤害 ×${spec.dmgMul}`, ...describeApplies(spec.applies)],
+      }
     case 'guard_field':
       return {
         proto: '阵法·己方减伤',

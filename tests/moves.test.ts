@@ -21,6 +21,7 @@ function rangeOf(m: MoveDef): number | null {
     case 'ally_heal': return s.range
     case 'trap_field': return s.range
     case 'guard_field': return s.range
+    case 'burn_field': return s.range
     case 'dispel': return s.radius
   }
 }
@@ -65,9 +66,9 @@ describe('moves 的结构不变量', () => {
     }
   })
 
-  it('招式总数 49，各职业 7/7/7/8/8/12', () => {
-    expect(CLASS_IDS.map((id) => CLASSES[id].moves.length)).toEqual([7, 7, 7, 8, 8, 12])
-    expect(CLASS_IDS.reduce((n, id) => n + CLASSES[id].moves.length, 0)).toBe(49)
+  it('招式总数 50，各职业 7/7/7/8/8/13', () => {
+    expect(CLASS_IDS.map((id) => CLASSES[id].moves.length)).toEqual([7, 7, 7, 8, 8, 13])
+    expect(CLASS_IDS.reduce((n, id) => n + CLASSES[id].moves.length, 0)).toBe(50)
   })
 
   it('同职业内招式名不重复，普攻也不和技能同名', () => {

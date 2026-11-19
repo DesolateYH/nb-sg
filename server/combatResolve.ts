@@ -771,6 +771,35 @@ export function placeGuardField(
 }
 
 /**
+ * 放一座燃烧场（游侠 炙火长箭）。落地那一瞬先打一次直伤，
+ * 之后每 tick 给场内敌人续上 DoT 与缚足，直到阵法到期。
+ */
+export function placeBurnField(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'burn_field' }>,
+  tx?: number, ty?: number,
+): void {
+  tellReplacedField(room, p.id, clearOwnFields(room, p.id))
+  const { x, y } = clampToRange(room, p, spec.range, tx, ty)
+  const damage = playerDamage(p, spec.dmgType, spec.dmgMul)
+  const foe = duelFoe(room, p)
+  if (foe && !foe.dead && circlesOverlap(x, y, spec.radius, foe.x, foe.y, PLAYER_R)) {
+    applyAll(foe, spec.applies)
+    hurtDuel(room, foe, damage)
+  }
+  for (const m of room.mobs.values()) {
+    if (m.dead || !circlesOverlap(x, y, spec.radius, m.x, m.y, MOB_R)) continue
+    applyAll(m, spec.applies)
+    hurtMob(room, m, damage, p.id)
+  }
+  const id = room.nextFieldId()
+  room.fields.set(id, {
+    id, ownerId: p.id, kind: 'burn', x, y, radius: spec.radius,
+    damage, cd: 0, cdMax: 0, ttl: spec.duration,
+    applies: spec.applies.map((a) => ({ ...a })),
+  })
+}
+
+/**
  * 己方单体瞬回（仙术士 回春术 / 续命诀）。挑射程内离自己最近的一个己方目标
  * （含自己）——与 applyAllyBuff 同一套挑法，官方原文是「己方单体」。
  */
@@ -871,6 +900,19 @@ export function stepFields(room: Room): void {
       }
       continue
     }
+    if (f.kind === 'burn') {
+      // 燃烧阵每 tick 给场内敌人续状态（DoT/缚足），不自动打直伤，触碰也不消耗。
+      // 切磋对手是敌人不是队友，不认的话这一招在切磋里只剩落地一击。
+      if (foe && !foe.dead
+        && circlesOverlap(f.x, f.y, f.radius, foe.x, foe.y, PLAYER_R)) {
+        applyAll(foe, f.applies)
+      }
+      for (const m of room.mobs.values()) {
+        if (m.dead || !circlesOverlap(f.x, f.y, f.radius, m.x, m.y, MOB_R)) continue
+        applyAll(m, f.applies)
+      }
+      continue
+    }
     if (f.kind === 'trap') {
       // 触碰即挂状态、阵法立刻消失（官方明文）。切磋对手也算「敌人」
       if (foe && !foe.dead
@@ -945,6 +987,7 @@ export function resolvePlayerAction(
     case 'dispel': applyDispel(room, p, spec); break
     case 'trap_field': placeTrapField(room, p, spec, tx, ty); break
     case 'guard_field': placeGuardField(room, p, spec, tx, ty); break
+    case 'burn_field': placeBurnField(room, p, spec, tx, ty); break
     case 'ally_buff': applyAllyBuff(room, p, spec); break
     case 'ally_area_buff': applyAllyAreaBuff(room, p, spec); break
   }

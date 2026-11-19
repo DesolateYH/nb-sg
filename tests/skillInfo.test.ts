@@ -26,12 +26,13 @@ describe('招式说明', () => {
     }
   })
 
-  it('43 招 + 6 普攻用到 13 种原型，天降甘霖与御箭阵不再留空原型', () => {
+  it('50 招 + 6 普攻用到 14 种原型', () => {
     const seen = new Set<string>()
     for (const id of CLASS_IDS) for (const spec of specsOf(id)) seen.add(spec.kind)
     expect(seen.has('ally_area')).toBe(true)
     expect(seen.has('guard_field')).toBe(true)
-    expect(seen.size).toBe(13)
+    expect(seen.has('burn_field')).toBe(true)
+    expect(seen.size).toBe(14)
   })
 
   it('射程数字现算自 spec，不写死', () => {
