@@ -20,17 +20,20 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
       const cap = def.maxStacks !== undefined && def.maxStacks > 1
         ? `，最多 ${def.maxStacks} 层`
         : ''
+      const trigger = def.trigger
+        ? `，叠满 ${def.maxStacks ?? 1} 层触发${STATUSES[def.trigger.id]?.name ?? def.trigger.id} ${def.trigger.duration} 秒`
+        : ''
     switch (def.effect) {
       case 'dot':
-        return `${def.name} 每 ${def.interval} 秒 −${a.mag ?? 0}，持续 ${a.duration} 秒${cap}`
+        return `${def.name} 每 ${def.interval} 秒 −${a.mag ?? 0}，持续 ${a.duration} 秒${cap}${trigger}`
       case 'regen':
-        return `${def.name} 每 ${def.interval} 秒 +${a.mag ?? 0}，持续 ${a.duration} 秒${cap}`
+        return `${def.name} 每 ${def.interval} 秒 +${a.mag ?? 0}，持续 ${a.duration} 秒${cap}${trigger}`
       case 'moveMul':
-        return `${def.name} 移速 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}`
+        return `${def.name} 移速 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}${trigger}`
       case 'actionBlock':
-        return `${def.name} ${a.duration} 秒${cap}`
+        return `${def.name} ${a.duration} 秒${cap}${trigger}`
       case 'dmgTakenMul':
-        return `${def.name} 受伤 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}`
+        return `${def.name} 受伤 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}${trigger}`
       case 'healTakenMul':
         return `${def.name} 受治疗 ×${a.mag ?? 1}，最多 ${def.maxStacks ?? 1} 层，持续 ${a.duration} 秒`
       case 'attrDown':
