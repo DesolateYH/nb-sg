@@ -393,12 +393,16 @@ export function isEmptyChatFrame(raw: string): boolean {
 }
 
 export function sanitizeChat(s: string): string {
-  return s
+  const cut = s
     .replace(BIDI_RE, '')
     .replace(CONTROL_RE, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, CHAT_MAX_LEN)
+  // slice 按 UTF-16 码元数截，恰好切在一个 emoji 的两个代理项之间时
+  // 会留下孤立高位代理项，Phaser 画出来是替换字符。丢掉这半个字符，
+  // 宁可短一格也不画坏。
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut
 }
 
 /**
