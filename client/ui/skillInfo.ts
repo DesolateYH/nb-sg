@@ -84,6 +84,31 @@ export function nextUnlockOf(cls: ClassId, level: number): NextUnlock | null {
  * 沿用 client/render/Effects.ts 那条铁律：改了 shared/classes.ts 的数值，
  * 技能页会自动跟着变。
  */
+/**
+ * 单体招的「附加战斗效果」字段。都是这轮补官方招式时加进 AttackSpec 的，
+ * 技能页不说清楚的话玩家只能从伤害数字反推，等于白做。
+ */
+function describeTargetedExtras(
+  spec: Extract<AttackSpec, { kind: 'targeted' }>,
+): string[] {
+  const out: string[] = []
+  if (spec.consumeStacks) {
+    const name = STATUSES[spec.consumeStacks.id]?.name ?? spec.consumeStacks.id
+    out.push(`按目标${name}层数每层 +${spec.consumeStacks.dmgPerStack}，命中后消耗该状态`)
+  }
+  if (spec.lifesteal) {
+    out.push(`按伤害吸血 ${Math.round(spec.lifesteal.base * 100)}%，目标层数越多吸得越多（每层 +${Math.round(spec.lifesteal.perStack * 100)}%）`)
+  }
+  if (spec.lowHpBonus) {
+    out.push(`目标生命低于 ${Math.round(spec.lowHpBonus.threshold * 100)}% 时额外 +${spec.lowHpBonus.bonus}`)
+  }
+  if (spec.highHpBonus) {
+    out.push(`目标生命高于 ${Math.round(spec.highHpBonus.threshold * 100)}% 时额外 +${spec.highHpBonus.bonus}`)
+  }
+  if (spec.breakShield) out.push(`击破目标护盾并追加 ${spec.breakShield.bonus}`)
+  return out
+}
+
 export interface SpecInfo {
   /** 判定原型的中文名 */
   proto: string
@@ -99,7 +124,10 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
       return {
         proto: '锁定必中',
         range: `射程 ${spec.range}`,
-        extra: describeApplies(spec.applies),
+        extra: [
+          ...describeApplies(spec.applies),
+          ...describeTargetedExtras(spec),
+        ],
       }
     case 'self_aoe':
       return {
@@ -124,7 +152,10 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
       return {
         proto: '前方线形群攻',
         range: `线长 ${spec.range} · 线宽 ${spec.width}`,
-        extra: describeApplies(spec.applies),
+        extra: [
+          ...describeApplies(spec.applies),
+          ...(spec.shieldBonus ? [`目标每点护盾加伤 ${spec.shieldBonus.perShield}`] : []),
+        ],
       }
     case 'arrow_field':
       return {
