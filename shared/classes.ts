@@ -28,6 +28,8 @@ export type AttackSpec =
       breakShield?: { bonus: number }
       /** 目标生命比例低于阈值时追加伤害（游侠 80 级星火长羽） */
       lowHpBonus?: { threshold: number; bonus: number }
+      /** 目标生命比例高于阈值时追加伤害（唤灵 80 级灵飞尊威） */
+      highHpBonus?: { threshold: number; bonus: number }
     }
   | { kind: 'self_aoe'; radius: number; dmgMul: number; dmgType: DmgType; knockback: number }
   | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; dmgType: DmgType; maxRange: number; applies?: StatusApply[] }
@@ -393,6 +395,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'line_aoe', range: 192, width: 76, dmgMul: 1.8, dmgType: 'magic',
           applies: [{ id: 'xuruo', duration: 9, mag: 3 }] },
         official: { level: 70, range: null } },
+      // 官方 80 级灵飞尊威「对高生命目标伤害提升」。
+      // 阈值 70% 与加成 40 点官方未公布，demo 自创。
+      { name: '灵飞尊威', level: 80, cd: 10, castTime: 0,
+        spec: { kind: 'targeted', range: 192, dmgMul: 1.8, dmgType: 'magic',
+          highHpBonus: { threshold: 0.7, bonus: 40 } },
+        official: { level: 80, range: 240 } },
       // 官方 100 级铃引秘箓「目标有吸收护盾则直接击破并追加伤害」。
       // 追加伤害的数额官方未公布，demo 取固定 30。
       { name: '铃引秘箓', level: 100, cd: 12, castTime: 0,

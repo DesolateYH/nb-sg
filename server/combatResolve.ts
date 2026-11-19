@@ -358,6 +358,14 @@ function targetedDamage(
       base += bonus
     }
   }
+  // 灵飞尊威：反向条件，目标生命比例高于阈值才加成；坏读数同样不加成
+  if (spec.highHpBonus) {
+    const { threshold, bonus } = spec.highHpBonus
+    if (Number.isFinite(target.hp) && Number.isFinite(target.maxHp)
+      && target.maxHp > 0 && target.hp >= 0 && target.hp / target.maxHp >= threshold) {
+      base += bonus
+    }
+  }
   const cs = spec.consumeStacks
   if (!cs || !Object.prototype.hasOwnProperty.call(STATUSES, cs.id)) return base
   const inst = target.statuses.find((s) => s.id === cs.id)
