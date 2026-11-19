@@ -14,6 +14,15 @@ export interface MenuBadges {
   party: boolean
 }
 
+/**
+ * 打造页角标：站在铁匠炉前且至少有一件造得出来时才亮。和悬赏/组队那两颗
+ * 一样，只告诉玩家「这一页现在有事」，不替他做决定。craftable 来自
+ * craftSummary，坏读数按「造不了」处理。
+ */
+export function craftBadgeOf(craftable: number): boolean {
+  return Number.isFinite(craftable) && craftable > 0
+}
+
 export function menuBadges(v: {
   bounty: BountyState | null
   invitedBy: string | null

@@ -24,7 +24,7 @@ import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { castHint, describeSpec, nextUnlockOf } from './skillInfo'
 import { bagFillState, inventorySummary, itemKindOf } from './bagInfo'
-import { menuBadges, type MenuBadges } from './menuBadges'
+import { craftBadgeOf, menuBadges, type MenuBadges } from './menuBadges'
 import { bountySummary } from './bountyInfo'
 import { statusRows } from './statusInfo'
 import { classNameOf } from './classInfo'
@@ -395,12 +395,14 @@ export class Menu {
 
   update(v: MenuView): void {
     this.last = v
-    this.markBadges(menuBadges(v))
+    this.markBadges(menuBadges(v), craftBadgeOf(
+      craftSummary(v.inventory, v.wuzhu, v.level, v.nearSmith).craftable,
+    ))
     if (this.isOpen) this.render()
   }
 
   /** 有可交差的悬赏 / 待回应的邀请时，在对应页签与任务栏按钮上点一颗红点 */
-  private markBadges(b: MenuBadges): void {
+  private markBadges(b: MenuBadges, craft: boolean): void {
     const put = (sel: string, on: boolean): void => {
       const nodes = [
         ...this.root.querySelectorAll<HTMLElement>(`[data-tab="${sel}"]`),
@@ -413,6 +415,7 @@ export class Menu {
     }
     put('bounty', b.bounty)
     put('party', b.party)
+    put('craft', craft)
   }
 
   private render(): void {
