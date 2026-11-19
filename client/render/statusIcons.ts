@@ -48,7 +48,10 @@ export function iconRow(list: StatusNet[], max = ICON_MAX): StatusIcon[] {
   const limit = Number.isFinite(max) ? Math.max(0, Math.floor(max)) : 0
   // 滚动发布时客户端可能比服务端旧，快照里会出现本地状态表没有的 id。
   // 先过滤掉未知 id：否则读 STATUSES[id].harmful 会让整帧渲染直接抛错。
-  const known = list.filter((s) => Object.prototype.hasOwnProperty.call(STATUSES, s.id))
+  // 先过形状再读 id：快照数组里混进 null / 标量时 s.id 会当场抛错，
+  // 整帧渲染中断。与 Connection 对快照数组的 keepRecords 同一口径。
+  const known = list.filter((s) => s !== null && typeof s === 'object'
+    && Object.prototype.hasOwnProperty.call(STATUSES, s.id))
   const sorted = [...known].sort((a, b) => {
     const ha = STATUSES[a.id].harmful ? 0 : 1
     const hb = STATUSES[b.id].harmful ? 0 : 1
