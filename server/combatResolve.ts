@@ -170,8 +170,16 @@ function countBounty(room: Room, killerId: string, type: MobType): void {
 export function bumpBounty(room: Room, p: PlayerState): void {
   if (p.bounty === null) return
   const def = bountyOf(p.bounty.id)
-  if (!def || p.bounty.killed >= def.need) return
-  p.bounty.killed += 1
+  if (!def) return
+  // killed 可能来自绕过存档解析的坏输入：字符串 '4' 会被 `+= 1` 拼成 '41'，
+  // NaN 与负数则永远达不到 need —— 两种都能让这张悬赏永远交不掉。归成
+  // [0, need] 内的整数再推进；已够数的照旧早退（与 Store.parseBounty 同口径）。
+  const raw = p.bounty.killed
+  const killed = Number.isInteger(raw) && raw >= 0
+    ? Math.min(raw, def.need)
+    : 0
+  if (killed >= def.need) return
+  p.bounty.killed = killed + 1
   room.markDirty(p.id)
   if (p.bounty.killed === def.need) {
     room.events.push({
