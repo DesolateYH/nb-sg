@@ -4,6 +4,7 @@ import {
   stickKnob, touchLayout, type TouchButton, type TouchLayout,
 } from '../ui/touchLayout'
 import { NO_INSETS, type Insets } from '../ui/safeArea'
+import { formatCooldown } from './skillBar'
 
 /**
  * 触屏控件的画面部分。排版全部来自 `ui/touchLayout.ts`（纯函数、可单测），
@@ -35,9 +36,40 @@ export interface TouchView {
   aiming: number
 }
 
+/**
+ * 每颗技能按钮该印的冷却秒数。**纯函数**，好让「临界值印什么」能在 node 里
+ * 钉住。桌面技能栏早就在格子里印剩余秒数（formatCooldown），触屏那颗只有
+ * 一块扇形 —— 同一个信息两个端两种读法，手机上读不出「还剩几秒」。
+ * 这里复用同一把读数规则，坏读数（NaN/Infinity/缺项）退化成不印。
+ */
+export function touchCooldownTexts(
+  v: Pick<TouchView, 'skillCds' | 'skillMax' | 'locked'>,
+): string[] {
+  const cds = Array.isArray(v?.skillCds) ? v.skillCds : []
+  const maxs = Array.isArray(v?.skillMax) ? v.skillMax : []
+  const locked = Array.isArray(v?.locked) ? v.locked : []
+  const n = Math.max(cds.length, maxs.length, locked.length)
+  const out: string[] = []
+  for (let i = 0; i < n; i++) {
+    if (locked[i] === true) {
+      out.push('')
+      continue
+    }
+    const raw = cds[i]
+    const remain = Number.isFinite(raw) ? Math.max(0, raw as number) : 0
+    const m = maxs[i]
+    const max = Number.isFinite(m) ? Math.max(0, m as number) : 0
+    const ratio = max > 0 ? Math.min(1, remain / max) : 0
+    out.push(formatCooldown(remain, ratio))
+  }
+  return out
+}
+
 export class TouchControls {
   private g: Phaser.GameObjects.Graphics
   private labels: Phaser.GameObjects.Text[] = []
+  /** 每颗按钮的冷却秒数。和 labels 一一对应，只有技能槽会印字 */
+  private cds: Phaser.GameObjects.Text[] = []
   private layoutCache: TouchLayout
   private slots: number
 
@@ -54,6 +86,15 @@ export class TouchControls {
         .setOrigin(0.5, 0.5)
         .setScrollFactor(0)
         .setDepth(DEPTH_UI + 4))
+      // 冷却秒数印在按钮下半部、标签下方；小字+描边，窄屏上也读得出
+      this.cds.push(scene.add
+        .text(b.x, b.y + 10, '', {
+          fontSize: '11px', color: '#ffd479',
+          stroke: '#05070b', strokeThickness: 3,
+        })
+        .setOrigin(0.5, 0.5)
+        .setScrollFactor(0)
+        .setDepth(DEPTH_UI + 4))
     }
   }
 
@@ -62,13 +103,17 @@ export class TouchControls {
     this.layoutCache = touchLayout(
       this.scene.scale.width, this.scene.scale.height, this.slots, insets,
     )
-    this.layoutCache.buttons.forEach((b, i) => this.labels[i]?.setPosition(b.x, b.y))
+    this.layoutCache.buttons.forEach((b, i) => {
+      this.labels[i]?.setPosition(b.x, b.y)
+      this.cds[i]?.setPosition(b.x, b.y + 10)
+    })
     return this.layoutCache
   }
 
   setVisible(v: boolean): void {
     this.g.setVisible(v)
     for (const t of this.labels) t.setVisible(v)
+    for (const t of this.cds) t.setVisible(v)
   }
 
   private button(b: TouchButton, ready: boolean, dim: boolean, hot: boolean): void {
@@ -129,6 +174,20 @@ export class TouchControls {
       if (!b) return
       const off = b.slot >= 0 && v.locked[b.slot] === true
       t.setAlpha(off || (b.id === 'pick' && !v.canPick) ? 0.35 : 1)
+    })
+
+    // 冷却秒数：和桌面技能栏同一把读数规则。只有技能槽有数字，
+    // 攻/药/拾那几颗留空（普攻有扇形、其余没有冷却）
+    const texts = touchCooldownTexts(v)
+    this.cds.forEach((t, i) => {
+      const b = l.buttons[i]
+      if (!b || b.slot < 0) {
+        t.setText('')
+        return
+      }
+      const off = v.locked[b.slot] === true
+      t.setText(off ? '' : (texts[b.slot] ?? ''))
+      t.setAlpha(off ? 0.35 : 1)
     })
   }
 }
