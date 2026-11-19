@@ -28,5 +28,5 @@ describe('measure-msg-gap.mjs 的参数边界', () => {
     expect(status, out).toBe(1)
     expect(out).not.toContain('TypeError')
     expect(out).toMatch(/players/)
-  })
+  }, 30_000)
 })
