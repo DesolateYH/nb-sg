@@ -88,6 +88,17 @@ export function touchLockLevels(
   return out
 }
 
+/**
+ * 触屏「攻」按钮该印的冷却秒数。**纯函数**，复用桌面技能栏的 formatCooldown
+ * —— 技能按钮已经印了秒数，普攻那颗只有一块扇形，是同一个信息两种读法。
+ */
+export function attackCdText(cd: number, max: number): string {
+  const remain = Number.isFinite(cd) ? Math.max(0, cd) : 0
+  const total = Number.isFinite(max) ? Math.max(0, max) : 0
+  const ratio = total > 0 ? Math.min(1, remain / total) : 0
+  return formatCooldown(remain, ratio)
+}
+
 export class TouchControls {
   private g: Phaser.GameObjects.Graphics
   private labels: Phaser.GameObjects.Text[] = []
@@ -206,7 +217,9 @@ export class TouchControls {
     this.cds.forEach((t, i) => {
       const b = l.buttons[i]
       if (!b || b.slot < 0) {
-        t.setText('')
+        // 普攻那一颗也印秒数，和技能按钮同一套读数
+        t.setText(b && b.id === 'atk' ? attackCdText(v.attackCd, v.attackMax) : '')
+        t.setAlpha(1)
         return
       }
       const off = v.locked[b.slot] === true
