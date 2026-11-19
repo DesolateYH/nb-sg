@@ -14,9 +14,10 @@ import { ELITE, MOBS, eliteAtkOf, SLAM_MUL, SLAM_RADIUS,
 } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
 import {
-  STATUSES, applyStatus, damageTakenMulOf, healTakenMulOf,
+  STATUSES, applyStatus, damageTakenMulOf, healTakenMulOf, attrPenaltyOf,
   type StatusApply, type StatusInstance, type StatusTick,
 } from '../shared/status'
+import type { DmgType } from '../shared/attrs'
 import {
   bountyCountsMob, bountyOf, bountyUnit,
 } from '../shared/bounty'
@@ -34,6 +35,16 @@ import { projectileCanHit } from '../shared/proj'
  * 把一招的 applies 落到目标身上。**招式与状态系统的唯一衔接点**——
  * 玩家的招式、弹丸的命中、怪的攻击三条路都走这里。
  */
+/**
+ * 玩家这一击的伤害基数。装备加成与「衰弱」属性削减都在这里现算——
+ * 属性不进协议、状态也不进协议，两端都从 level/equipped/statuses 推同一份。
+ */
+function playerPower(p: PlayerState, dmgType: DmgType): number {
+  return powerFor(
+    p.cls, p.level, dmgType, equipBonus(p.equipped), attrPenaltyOf(p.statuses),
+  )
+}
+
 function applyAll(
   target: { statuses: StatusInstance[] }, list: StatusApply[] | undefined,
 ): void {
@@ -292,20 +303,20 @@ function applyTargeted(
   if (foe && p.targetId === foe.id) {
     if (!inRange(p.x, p.y, PLAYER_R, foe.x, foe.y, PLAYER_R, spec.range)) return
     applyAll(foe, spec.applies)
-    hurtDuel(room, foe, damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul))
+    hurtDuel(room, foe, damageOf(playerPower(p, spec.dmgType), spec.dmgMul))
     return
   }
   const m = room.mobs.get(p.targetId)
   if (!m || m.dead) return
   if (!inRange(p.x, p.y, PLAYER_R, m.x, m.y, MOB_R, spec.range)) return
   applyAll(m, spec.applies)
-  hurtMob(room, m, damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul), p.id)
+  hurtMob(room, m, damageOf(playerPower(p, spec.dmgType), spec.dmgMul), p.id)
 }
 
 function applySelfAoe(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'self_aoe' }>,
 ): void {
-  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul)
+  const dmg = damageOf(playerPower(p, spec.dmgType), spec.dmgMul)
   for (const m of room.mobs.values()) {
     if (m.dead) continue
     if (!circlesOverlap(p.x, p.y, spec.radius, m.x, m.y, MOB_R)) continue
@@ -356,7 +367,7 @@ function spawnProjectile(
     vx: (dx / d) * spec.speed,
     vy: (dy / d) * spec.speed,
     radius: spec.radius,
-    damage: damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul),
+    damage: damageOf(playerPower(p, spec.dmgType), spec.dmgMul),
     // 命中时挂什么，出膛时就定下来带走
     applies: spec.applies ? spec.applies.map((a) => ({ ...a })) : [],
     traveled: 0,
@@ -388,7 +399,7 @@ function applyGroundAoe(
 ): void {
   const { x: lx, y: ly } = clampToRange(room, p, spec.range, tx, ty)
 
-  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul)
+  const dmg = damageOf(playerPower(p, spec.dmgType), spec.dmgMul)
   const foe = duelFoe(room, p)
   if (foe && circlesOverlap(lx, ly, spec.radius, foe.x, foe.y, PLAYER_R)) {
     hurtDuel(room, foe, dmg)
@@ -435,7 +446,7 @@ function applyLineAoe(
     const dy = ty - p.y
     if (Math.hypot(dx, dy) > 0.001) facing = Math.atan2(dy, dx)
   }
-  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul)
+  const dmg = damageOf(playerPower(p, spec.dmgType), spec.dmgMul)
   const foe = duelFoe(room, p)
   if (foe && inLine(p.x, p.y, facing, spec.range, spec.width, foe.x, foe.y, PLAYER_R)) {
     applyAll(foe, spec.applies)
@@ -547,7 +558,7 @@ export function placeArrowField(
     x,
     y,
     radius: spec.radius,
-    damage: damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul),
+    damage: damageOf(playerPower(p, spec.dmgType), spec.dmgMul),
     // 放下就先射一箭，不然玩家要等一个 interval 才看到反应
     cd: 0,
     cdMax: spec.interval,

@@ -57,6 +57,8 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   dmgTakenMul: 'block',
   // 重伤是有害的持续减益，复用「掉血」那一档红调
   healTakenMul: 'dot',
+  // 衰弱是有害的属性减益，同样走红调
+  attrDown: 'dot',
 }
 
 /**

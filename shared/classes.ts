@@ -205,10 +205,11 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'targeted', range: 60, dmgMul: 1.25, dmgType: 'phys',
           applies: [{ id: 'zhuihun', duration: 9, mag: 20 }] },
         official: { level: 10, range: 75 } },
-      // cd 12 是官方明写的「间隔 12 秒」。官方还带衰弱（武力智力 −5），**待第 3 轮**
+      // cd 12 是官方明写的「间隔 12 秒」。官方还带衰弱（武力智力 −5），
+      // 时长未公布取 9 秒（demo 自创）
       { name: '神工鬼斧', level: 15, cd: 12, castTime: 0,
         spec: { kind: 'targeted', range: 60, dmgMul: 1.5, dmgType: 'phys',
-          applies: [{ id: 'hunmi', duration: 2 }] },
+          applies: [{ id: 'hunmi', duration: 2 }, { id: 'shuairuo', duration: 9, mag: 5 }] },
         official: { level: 15, range: 75 } },
       { name: '力斩千钧', level: 20, cd: 6, castTime: 0,
         spec: { kind: 'targeted', range: 60, dmgMul: 1.65, dmgType: 'phys' },
@@ -513,9 +514,14 @@ export function attackCdFor(cls: ClassId, level: number, bonus?: Attrs): number 
 }
 
 /** 该职业该等级（含装备）的物理或法术伤害基数 */
-export function powerFor(cls: ClassId, level: number, t: DmgType, bonus?: Attrs): number {
+export function powerFor(
+  cls: ClassId, level: number, t: DmgType, bonus?: Attrs, penalty?: Attrs,
+): number {
   if (!isClassId(cls)) return 0
-  return powerOf(attrsWith(cls, level, bonus), t)
+  const base = attrsWith(cls, level, bonus)
+  // 衰弱（武力/智力 −5）这类属性削减在出招时现算。老调用不传 penalty，
+  // sumAttrs 会原样返回基础属性，逐位不变。
+  return powerOf(penalty ? sumAttrs(base, penalty) : base, t)
 }
 
 /** 该槽位招式的蓄气时间。越界或没这一招返回 0 */

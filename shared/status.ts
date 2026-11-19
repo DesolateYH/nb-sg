@@ -11,10 +11,11 @@
 export type StatusId =
   | 'zhuihun' | 'hunmi' | 'jiansu' | 'zaisheng' | 'zhongdu'
   | 'shehun' | 'zhisi' | 'zhuihunfengjian' | 'fuzu' | 'jiying' | 'xuanyun'
-  | 'xiandun' | 'zhongshang'
+  | 'xiandun' | 'zhongshang' | 'shuairuo'
 
 export type StatusEffect =
-  | 'dot' | 'regen' | 'moveMul' | 'actionBlock' | 'dmgTakenMul' | 'healTakenMul'
+  | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
+  | 'dmgTakenMul' | 'healTakenMul' | 'attrDown'
 
 export interface StatusDef {
   /** 官方叫法 */
@@ -32,6 +33,8 @@ export interface StatusDef {
    * 官方明写「最大叠 10 层」，别的官方状态都没给层数上限。
    */
   maxStacks?: number
+  /** 仅 attrDown：mag 扣在哪几条属性上。官方「衰弱＝武力智力−5」就填这两条 */
+  attrs?: readonly ('wuli' | 'zhili' | 'tizhi' | 'minjie')[]
 }
 
 /**
@@ -115,6 +118,13 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   zhongshang: {
     name: '重伤', glyph: '伤', color: 0xd94f4f, harmful: true,
     effect: 'healTakenMul', maxStacks: 3,
+  },
+
+  // 官方豪杰 15 级神工鬼斧「昏迷 + 衰弱（武力智力 −5）」。
+  // −5 是官方明写的属性点数；持续时长官方未公布，demo 取 9 秒。
+  shuairuo: {
+    name: '衰弱', glyph: '衰', color: 0x9b6fd4, harmful: true,
+    effect: 'attrDown', attrs: ['wuli', 'zhili'],
   },
 }
 
@@ -354,6 +364,35 @@ export function damageTakenMulOf(list: StatusInstance[]): number {
 /** 受到的治疗乘数。重伤叠满才明显，单层 0.8、三层约 0.512 */
 export function healTakenMulOf(list: StatusInstance[]): number {
   return statusMulOf(list, 'healTakenMul')
+}
+
+/** 四条属性的削减量。返回负值，直接交给 sumAttrs 与等级/装备属性相加 */
+export interface AttrPenalty {
+  wuli: number
+  zhili: number
+  tizhi: number
+  minjie: number
+}
+
+/**
+ * 属性削减量。同名多条只取最强的一档（与移速/减伤同规则，不相加），
+ * 只扣 StatusDef.attrs 指定的那几条属性。
+ *
+ * 返回负值而不是「扣多少」的正数，是为了能直接喂给 sumAttrs：
+ * `sumAttrs(sumAttrs(attrsOf, equipBonus), penalty)` 就是当前有效属性。
+ */
+export function attrPenaltyOf(list: StatusInstance[]): AttrPenalty {
+  const out: AttrPenalty = { wuli: 0, zhili: 0, tizhi: 0, minjie: 0 }
+  if (!Array.isArray(list)) return out
+  for (const s of list) {
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    const def = STATUSES[s.id]
+    if (def.effect !== 'attrDown' || !def.attrs) continue
+    if (!Number.isFinite(s.mag) || s.mag <= 0) continue
+    for (const key of def.attrs) out[key] = Math.min(out[key], -s.mag)
+  }
+  return out
 }
 
 export function actionBlockedOf(list: StatusInstance[]): boolean {

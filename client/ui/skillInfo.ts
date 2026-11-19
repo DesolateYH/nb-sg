@@ -33,6 +33,8 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
         return `${def.name} 受伤 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}`
       case 'healTakenMul':
         return `${def.name} 受治疗 ×${a.mag ?? 1}，最多 ${def.maxStacks ?? 1} 层，持续 ${a.duration} 秒`
+      case 'attrDown':
+        return `${def.name} ${(def.attrs ?? []).join('/')} −${a.mag ?? 0}，持续 ${a.duration} 秒`
     }
   })
 }
