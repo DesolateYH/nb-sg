@@ -392,6 +392,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'targeted', range: 192, dmgMul: 2.0, dmgType: 'magic',
           breakShield: { bonus: 30 } },
         official: { level: 100, range: 240 } },
+      // 官方 140 级灵蝶翩幻梦「有盾时按盾加伤；幻梦（减速，叠 3 层眩晕 2 秒）」。
+      // 这里实现幻梦；按盾加伤留待后续。射程 280 × 0.8 = 224。
+      { name: '灵蝶翩幻梦', level: 140, cd: 12, castTime: 0,
+        spec: { kind: 'line_aoe', range: 224, width: 76, dmgMul: 2.0, dmgType: 'magic',
+          applies: [{ id: 'huanmeng', duration: 9, mag: 0.8 }] },
+        official: { level: 140, range: 280 } },
     ],
   },
 

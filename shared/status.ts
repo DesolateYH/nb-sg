@@ -12,6 +12,7 @@ export type StatusId =
   | 'zhuihun' | 'hunmi' | 'jiansu' | 'zaisheng' | 'zhongdu'
   | 'shehun' | 'zhisi' | 'zhuihunfengjian' | 'fuzu' | 'jiying' | 'xuanyun'
   | 'xiandun' | 'zhongshang' | 'shuairuo' | 'wuli' | 'xuruo' | 'huanlingzhi' | 'yishang'
+  | 'huanmeng'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
@@ -35,6 +36,8 @@ export interface StatusDef {
   maxStacks?: number
   /** 仅 attrDown：mag 扣在哪几条属性上。官方「衰弱＝武力智力−5」就填这两条 */
   attrs?: readonly ('wuli' | 'zhili' | 'tizhi' | 'minjie')[]
+  /** 叠到 maxStacks 时自动挂上的另一个状态（官方「幻梦叠 3 层眩晕 2 秒」） */
+  trigger?: { id: StatusId; duration: number }
 }
 
 /**
@@ -157,6 +160,13 @@ export const STATUSES: Record<StatusId, StatusDef> = {
     name: '易伤', glyph: '伤', color: 0xe86a4f, harmful: true,
     effect: 'dmgTakenMul', maxStacks: 3,
   },
+
+  // 官方唤灵 140 级灵蝶翩幻梦「幻梦（减速，叠 3 层眩晕 2 秒）」。
+  // 减速幅度官方未公布，demo 取每层 ×0.8；叠满触发的眩晕是官方明文。
+  huanmeng: {
+    name: '幻梦', glyph: '梦', color: 0xb58fe0, harmful: true,
+    effect: 'moveMul', maxStacks: 3, trigger: { id: 'xuanyun', duration: 2 },
+  },
 }
 
 /**
@@ -264,9 +274,14 @@ export function applyStatus(
     const curStacks = Number.isFinite(cur.stacks) && cur.stacks >= 1 ? Math.floor(cur.stacks) : 0
     // 叠层：涨到上限就不再涨。不可叠的状态 maxStacks 缺省 1，所以恒为 1
     cur.stacks = Math.min(curStacks + 1, def.maxStacks ?? 1)
+    if (def.trigger && cur.stacks >= (def.maxStacks ?? 1)) {
+      applyStatus(list, def.trigger.id, def.trigger.duration)
+    }
     return
   }
   list.push({ id, remain: duration, mag: m, acc: 0, stacks: 1 })
+  const cap = def.maxStacks ?? 1
+  if (def.trigger && cap <= 1) applyStatus(list, def.trigger.id, def.trigger.duration)
 }
 
 /**
