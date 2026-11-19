@@ -7,7 +7,7 @@ import {
 import { CLASSES, maxHpFor } from '../shared/classes'
 import { ITEMS, itemName } from '../shared/items'
 import { BOARD, BUYBACK, MERCHANT, SMITH, STOCK, nearNpc } from '../shared/npc'
-import { recipeOf } from '../shared/craft'
+import { craftMissingText, recipeOf } from '../shared/craft'
 import {
   bountyCountsItem, bountyDone, bountyOf, bountyTargetName, bountyUnit, type BountyId,
 } from '../shared/bounty'
@@ -245,12 +245,9 @@ export function handleCraft(room: Room, playerId: string, out: string): void {
     })
     return
   }
-  const missing = r.costs.find((c) => countOf(p, c.itemId) < c.count)
-  if (missing) {
-    room.events.push({
-      type: 'notice', playerId: p.id,
-      text: `${itemName(missing.itemId)}不够，还差 ${missing.count - countOf(p, missing.itemId)}`,
-    })
+  const missingText = craftMissingText(r, p.inventory)
+  if (missingText) {
+    room.events.push({ type: 'notice', playerId: p.id, text: missingText })
     return
   }
   if (p.wuzhu < r.wuzhu) {
