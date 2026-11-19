@@ -22,6 +22,8 @@ export type AttackSpec =
       kind: 'targeted'; range: number; dmgMul: number; dmgType: DmgType; applies?: StatusApply[]
       /** 按目标身上的状态层数追加伤害，命中后整条消耗（游侠 60 级追风逐电） */
       consumeStacks?: { id: StatusId; dmgPerStack: number }
+      /** 按实际造成的伤害吸血，目标某状态层数越多吸得越多（游侠 45 级风驰箭走） */
+      lifesteal?: { id: StatusId; base: number; perStack: number }
     }
   | { kind: 'self_aoe'; radius: number; dmgMul: number; dmgType: DmgType; knockback: number }
   | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; dmgType: DmgType; maxRange: number; applies?: StatusApply[] }
@@ -433,6 +435,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'trap_field', range: 264, radius: 70,
           applies: [{ id: 'xuanyun', duration: 2 }], duration: 12 },
         official: { level: 25, range: null } },
+      // 官方 45 级风驰箭走「按伤害吸血，目标追魂风箭层数越多吸得越多」。
+      // 比例（基数 10%、每层 +5%）官方未公布，demo 自创。层数不消耗。
+      { name: '风驰箭走', level: 45, cd: 8, castTime: 0,
+        spec: { kind: 'targeted', range: 264, dmgMul: 1.4, dmgType: 'phys',
+          lifesteal: { id: 'zhuihunfengjian', base: 0.1, perStack: 0.05 } },
+        official: { level: 45, range: 330 } },
       // 官方 60 级追风逐电「按追魂风箭层数追加伤害（触发后该状态消失）」。
       // 每层加 5（与旋风箭每跳 mag 同档，demo 自创）。形状用 targeted，
       // 因为官方写的是「按层数追加伤害」的单体追击招。

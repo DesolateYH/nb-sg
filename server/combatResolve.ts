@@ -122,18 +122,19 @@ function hurtDuel(room: Room, target: PlayerState, amount: number): void {
   }
 }
 
-export function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
+export function hurtMob(room: Room, m: MobState, amount: number, byId: string): number {
   // 0 / 负 / 非有限伤害不是「一次命中」：不该刷 0 点飘字，也不该把双方拖进战斗。
   // 状态跳 mag=0（中毒被清干净但状态还没到期）与脏存档都会走到这条。
-  if (!Number.isFinite(amount) || amount <= 0) return
-  if (m.dead) return
+  if (!Number.isFinite(amount) || amount <= 0) return 0
+  if (m.dead) return 0
   // **打人也算进战斗**。只算挨打的话，站着输出的远程职业永远在回血
   const attacker = room.players.get(byId)
   if (attacker) attacker.combat = OUT_OF_COMBAT_S
   m.combat = OUT_OF_COMBAT_S
   // 盾先于血量吸收；盾吃满时这一下不扣血、不刷飘字、也不记 lastHitBy
   const real = amount - consumeAbsorb(m.statuses, amount)
-  if (real <= 0) return
+  if (real <= 0) return 0
+  const dealt = Math.min(m.hp, real)
   m.hp = Math.max(0, m.hp - real)
   m.lastHitBy = byId
   room.events.push({
@@ -141,6 +142,8 @@ export function hurtMob(room: Room, m: MobState, amount: number, byId: string): 
     amount: real, x: m.x, y: m.y,
   })
   if (m.hp === 0) killMob(room, m, byId)
+  // 返回**实际扣血**，供吸血按伤害结算（盾吸收 / 溢出部分不算吸血来源）
+  return dealt
 }
 
 /**
@@ -348,6 +351,35 @@ function targetedDamage(
   return base + Math.round(stacks * cs.dmgPerStack)
 }
 
+/**
+ * 按实际扣血吸血（游侠 45 级风驰箭走）。目标身上指定状态的层数越高，
+ * 吸血比例越高；层数不消耗。盾吸收与溢出伤害不算吸血来源。
+ */
+function applyLifesteal(
+  room: Room, p: PlayerState, dealt: number,
+  target: { statuses: StatusInstance[] }, spec: Extract<AttackSpec, { kind: 'targeted' }>,
+): void {
+  const ls = spec.lifesteal
+  if (!ls || dealt <= 0 || p.dead) return
+  let stacks = 0
+  if (Object.prototype.hasOwnProperty.call(STATUSES, ls.id)) {
+    const st = target.statuses.find((s) => s.id === ls.id)
+    const raw = st && Number.isFinite(st.stacks) ? Math.floor(st.stacks) : 0
+    stacks = Math.min(Math.max(0, raw), STATUSES[ls.id].maxStacks ?? 1)
+  }
+  const ratio = ls.base + stacks * ls.perStack
+  if (!Number.isFinite(ratio) || ratio <= 0) return
+  const heal = Math.round(dealt * ratio)
+  if (heal <= 0 || p.hp >= p.maxHp) return
+  const before = p.hp
+  p.hp = Math.min(p.maxHp, p.hp + heal)
+  if (p.hp > before) {
+    room.events.push({
+      type: 'heal', targetId: p.id, amount: p.hp - before, x: p.x, y: p.y,
+    })
+  }
+}
+
 /** 锁定必中：目标还活着且在射程内就吃伤害，没有任何几何判定 */
 function applyTargeted(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'targeted' }>,
@@ -358,14 +390,17 @@ function applyTargeted(
   if (foe && p.targetId === foe.id) {
     if (!inRange(p.x, p.y, PLAYER_R, foe.x, foe.y, PLAYER_R, spec.range)) return
     applyAll(foe, spec.applies)
+    const dealt0 = foe.hp
     hurtDuel(room, foe, targetedDamage(p, spec, foe))
+    applyLifesteal(room, p, dealt0 - foe.hp, foe, spec)
     return
   }
   const m = room.mobs.get(p.targetId)
   if (!m || m.dead) return
   if (!inRange(p.x, p.y, PLAYER_R, m.x, m.y, MOB_R, spec.range)) return
   applyAll(m, spec.applies)
-  hurtMob(room, m, targetedDamage(p, spec, m), p.id)
+  const dealt = hurtMob(room, m, targetedDamage(p, spec, m), p.id)
+  applyLifesteal(room, p, dealt, m, spec)
 }
 
 function applySelfAoe(
