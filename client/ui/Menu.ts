@@ -27,6 +27,7 @@ import { castHint, describeSpec, nextUnlockOf } from './skillInfo'
 import { inventorySummary } from './bagInfo'
 import { menuBadges, type MenuBadges } from './menuBadges'
 import { craftSummary } from './craftInfo'
+import { travelSummary } from './travelInfo'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -584,7 +585,9 @@ export class Menu {
    * 点一张接不了的悬赏是白跑一趟，而看见一座没去过的驿站是一条线索。
    */
   private renderTravel(v: MenuView): string {
+    // 页首一眼看出走了几座：下面那张九行清单要逐行数「还没到过」才知道进度
     const head = `<h3>驿站</h3>`
+      + `<p class="sub">${esc(travelSummary(v.visited).text)}</p>`
     if (!v.atStation) {
       return head
         + `<div class="note">要站在驿站碑前才能发车。碑上挑着一面黄幡，`
