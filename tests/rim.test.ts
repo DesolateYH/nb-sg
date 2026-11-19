@@ -54,6 +54,14 @@ describe('rimProfile', () => {
     const b = rimProfile(LEN, makeRng(11))
     expect(b).toEqual(a)
   })
+
+  it('非有限长度不产出 NaN 轮廓', () => {
+    for (const len of [NaN, Infinity, -Infinity]) {
+      const pts = rimProfile(len, makeRng(11))
+      expect(pts.length).toBeGreaterThanOrEqual(1)
+      for (const p of pts) expect(Number.isFinite(p.t) && Number.isFinite(p.o)).toBe(true)
+    }
+  })
 })
 
 describe('rimRidge', () => {
@@ -93,6 +101,18 @@ describe('rimRidge', () => {
 
   it('同种子同结果', () => {
     expect(ridge()).toEqual(ridge())
+  })
+
+  it('非有限长度/相位不产出 NaN 轮廓', () => {
+    for (const len of [NaN, Infinity, -Infinity]) {
+      const pts = rimRidge(len, makeRng(31), 0.6, 0.8, 0.4)
+      expect(pts.length).toBeGreaterThanOrEqual(1)
+      for (const p of pts) expect(Number.isFinite(p.t) && Number.isFinite(p.o)).toBe(true)
+    }
+    for (const phase of [NaN, Infinity, -Infinity]) {
+      const pts = rimRidge(LEN, makeRng(31), 0.6, 0.8, phase)
+      for (const p of pts) expect(Number.isFinite(p.o)).toBe(true)
+    }
   })
 })
 
