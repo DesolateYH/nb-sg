@@ -259,6 +259,16 @@ describe('drawPlayer / drawMob 几何', () => {
       }
     }
   })
+
+  it('非有限朝向不产出 NaN 几何', () => {
+    for (const facing of [NaN, Infinity, -Infinity]) {
+      const p = pose('idle', 0)
+      p.facing = facing
+      const pad = makePad()
+      drawPlayer(pad as never, CLASSES_ALL[0], p)
+      assertFinite(pad.calls, `drawPlayer facing=${facing}`)
+    }
+  })
 })
 
 describe('drawProjectile 几何', () => {

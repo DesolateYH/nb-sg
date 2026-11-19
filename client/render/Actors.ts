@@ -219,12 +219,15 @@ interface Dir {
  * 指出去的角度和角色实际走的方向对不上。
  */
 function dirOf(facing: number): Dir {
-  const rx = Math.cos(facing)
-  const ry = Math.sin(facing) * Y_SCALE
+  // 快照里的朝向可能是 NaN/Infinity：cos/sin 得 NaN 后整只角色的几何都是 NaN。
+  // `|| 1` 只挡得住 len 为 0，挡不住 NaN —— 在计算前先把非有限朝向归一成 0。
+  const f = Number.isFinite(facing) ? facing : 0
+  const rx = Math.cos(f)
+  const ry = Math.sin(f) * Y_SCALE
   const len = Math.hypot(rx, ry) || 1
   const dx = rx / len
   const dy = ry / len
-  return { dx, dy, px: -dy, py: dx, toward: Math.sin(facing), side: Math.cos(facing) }
+  return { dx, dy, px: -dy, py: dx, toward: Math.sin(f), side: Math.cos(f) }
 }
 
 /**
