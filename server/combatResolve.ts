@@ -774,6 +774,21 @@ export function placeGuardField(
  * 放一座燃烧场（游侠 炙火长箭）。落地那一瞬先打一次直伤，
  * 之后每 tick 给场内敌人续上 DoT 与缚足，直到阵法到期。
  */
+export function placeRainField(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'rain_field' }>,
+  tx?: number, ty?: number,
+): void {
+  tellReplacedField(room, p.id, clearOwnFields(room, p.id))
+  const { x, y } = clampToRange(room, p, spec.range, tx, ty)
+  const id = room.nextFieldId()
+  room.fields.set(id, {
+    id, ownerId: p.id, kind: 'rain', x, y, radius: spec.radius,
+    damage: playerDamage(p, spec.dmgType, spec.dmgMul),
+    cd: 0, cdMax: spec.interval, ttl: spec.duration,
+    applies: spec.applies.map((a) => ({ ...a })),
+  })
+}
+
 export function placeBurnField(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'burn_field' }>,
   tx?: number, ty?: number,
@@ -915,6 +930,23 @@ export function stepFields(room: Room): void {
       }
       continue
     }
+    if (f.kind === 'rain') {
+      if (!owner) continue
+      f.cd = f.cd > TICK_DT ? f.cd - TICK_DT : 0
+      if (f.cd > 0) continue
+      f.cd = f.cdMax
+      if (foe && !foe.dead
+        && circlesOverlap(f.x, f.y, f.radius, foe.x, foe.y, PLAYER_R)) {
+        applyAll(foe, f.applies)
+        hurtDuel(room, foe, f.damage)
+      }
+      for (const m of room.mobs.values()) {
+        if (m.dead || !circlesOverlap(f.x, f.y, f.radius, m.x, m.y, MOB_R)) continue
+        applyAll(m, f.applies)
+        hurtMob(room, m, f.damage, f.ownerId)
+      }
+      continue
+    }
     if (f.kind === 'trap') {
       // 触碰即挂状态、阵法立刻消失（官方明文）。切磋对手也算「敌人」
       if (foe && !foe.dead
@@ -990,6 +1022,7 @@ export function resolvePlayerAction(
     case 'trap_field': placeTrapField(room, p, spec, tx, ty); break
     case 'guard_field': placeGuardField(room, p, spec, tx, ty); break
     case 'burn_field': placeBurnField(room, p, spec, tx, ty); break
+    case 'rain_field': placeRainField(room, p, spec, tx, ty); break
     case 'ally_buff': applyAllyBuff(room, p, spec); break
     case 'ally_area_buff': applyAllyAreaBuff(room, p, spec); break
   }

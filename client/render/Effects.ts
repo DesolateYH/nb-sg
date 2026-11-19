@@ -911,6 +911,7 @@ export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
     case 'trap_field': trapFieldFx(scene, fx, spec, cfg.tint); break
     case 'guard_field': guardFieldFx(scene, fx, spec); break
     case 'burn_field': burnFieldFx(scene, fx, spec); break
+    case 'rain_field': guardFieldFx(scene, fx, { kind: 'guard_field', range: spec.range, radius: spec.radius, applies: spec.applies, duration: spec.duration }); break
     default: {
       // **穷尽检查。** 这个 switch 漏过三个分支（ally_heal / dispel /
       // trap_field），后果是四招放出来一个像素都没有，而且完全没人报错 ——

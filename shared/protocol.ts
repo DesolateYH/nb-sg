@@ -262,7 +262,7 @@ export interface FieldNet {
   x: number
   y: number
   radius: number
-  kind: 'arrow' | 'trap' | 'guard' | 'burn'
+  kind: 'arrow' | 'trap' | 'guard' | 'burn' | 'rain'
 }
 
 export interface ProjNet {

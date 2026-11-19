@@ -114,6 +114,15 @@ export type AttackSpec =
       kind: 'burn_field'; range: number; radius: number
       dmgMul: number; dmgType: DmgType; applies: StatusApply[]; duration: number
     }
+  /**
+   * 前方区域持续落箭（游侠 90 级万箭穿心）。按 interval 对整块区域造成伤害，
+   * 并给命中者挂 applies（缚足）。与 arrow_field 的区别是群伤而非单体炮台。
+   */
+  | {
+      kind: 'rain_field'; range: number; radius: number
+      dmgMul: number; dmgType: DmgType; interval: number; duration: number
+      applies: StatusApply[]
+    }
 
 /**
  * 职业配置。**maxHp / atk / attackCd 三个字段已经不在这里了**——
@@ -513,6 +522,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'targeted', range: 264, dmgMul: 1.8, dmgType: 'phys',
           lowHpBonus: { threshold: 0.3, bonus: 40 } },
         official: { level: 80, range: 330 } },
+      // 官方 90 级万箭穿心「前方区域持续落箭 + 缚足」。
+      // 半径/间隔/时长官方未公布，demo 自创；缚足取 −50%。
+      { name: '万箭穿心', level: 90, cd: 14, castTime: 0,
+        spec: { kind: 'rain_field', range: 264, radius: 110, dmgMul: 0.9, dmgType: 'phys',
+          interval: 0.8, duration: 6, applies: [{ id: 'fuzu', duration: 2, mag: 0.5 }] },
+        official: { level: 90, range: 330 } },
     ],
   },
 }
