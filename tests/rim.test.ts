@@ -118,6 +118,16 @@ describe('rimRocks', () => {
   it('同种子同结果', () => {
     expect(rimRocks(LEN, makeRng(29))).toEqual(rimRocks(LEN, makeRng(29)))
   })
+
+  it('非有限长度不抛错也不产出 NaN 石头', () => {
+    for (const len of [NaN, Infinity, -Infinity]) {
+      const rocks = rimRocks(len, makeRng(29))
+      expect(rocks.length).toBeGreaterThanOrEqual(4)
+      for (const r of rocks) {
+        expect(Number.isFinite(r.t) && Number.isFinite(r.o) && Number.isFinite(r.r)).toBe(true)
+      }
+    }
+  })
 })
 
 describe('rimCameraBounds', () => {

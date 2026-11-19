@@ -118,8 +118,11 @@ export function rimRidge(
  * 那块石头就落在玩家能站的地方，读作「站在石头里」。
  */
 export function rimRocks(len: number, rng: () => number): RimRock[] {
-  const n = Math.max(4, Math.round(len / 54))
-  const gap = len / n
+  // 非有限长度会让 n 变 NaN（Array.from 长度 NaN → 空数组）或 Infinity（RangeError）。
+  // 按 0 退化成带宽为零的一组石头，几何仍是有限值。
+  const safeLen = Number.isFinite(len) && len > 0 ? len : 0
+  const n = Math.max(4, Math.round(safeLen / 54))
+  const gap = safeLen / n
   return Array.from({ length: n }, (_, i) => {
     const r = 12 + rng() * 22
     return {
