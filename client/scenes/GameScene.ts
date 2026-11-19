@@ -74,6 +74,7 @@ import { trackOf } from '../ui/targetSpots'
 import { worldStatusLine } from '../ui/worldMap'
 import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
+import { minimapLegendText } from '../ui/minimapLegend'
 import { edgeArrow } from '../render/edgeArrow'
 import { TouchControls } from '../render/touchControls'
 import { NpcLayer } from '../render/npc'
@@ -281,6 +282,8 @@ export class GameScene extends Phaser.Scene {
   /** 锁定目标出画时的边缘箭头与距离（屏幕空间）。见 render/edgeArrow.ts */
   private targetArrowG!: Phaser.GameObjects.Graphics
   private targetArrowText!: Phaser.GameObjects.Text
+  /** 小地图方框下方的颜色图例，和小地图一起显隐 */
+  private miniLegend!: Phaser.GameObjects.Text
   /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
   private notices: Phaser.GameObjects.Text[] = []
   private lastSelf: SelfNet | null = null
@@ -447,6 +450,10 @@ export class GameScene extends Phaser.Scene {
     this.miniBase = bakeMinimap(this, map, MINIMAP_SIZE)
       .setScrollFactor(0).setDepth(DEPTH_UI)
     this.miniBlips = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 1)
+    this.miniLegend = this.add.text(0, 0, minimapLegendText(), {
+      fontSize: '10px', color: '#cbd3e6',
+      stroke: '#05070b', strokeThickness: 2,
+    }).setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH_UI + 2)
     // 锁定目标出画的边缘箭头。和小地图同一深度带，但盖在它上面一档
     this.targetArrowG = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 5)
     this.targetArrowText = this.add.text(0, 0, '', {
@@ -1551,10 +1558,12 @@ export class GameScene extends Phaser.Scene {
     if (!rect) {
       this.miniBase.setVisible(false)
       this.miniBlips.setVisible(false).clear()
+      this.miniLegend.setVisible(false)
       return
     }
     this.miniBase.setVisible(true).setPosition(rect.x, rect.y)
     this.miniBlips.setVisible(true)
+    this.miniLegend.setVisible(true).setPosition(rect.x + rect.w, rect.y + rect.h + 4)
 
     const p = this.recon.local
     const blips: MiniBlip[] = [
