@@ -15,7 +15,6 @@ function setup(dist: number) {
   p.targetId = 'm1'
   room.players.set(p.id, p)
   const m = newMob({ id: 'm1', type: 'zhuyeqing', x: CENTER_X + dist, y: CENTER_Y })
-  // newMob 把传入坐标当巡逻圆心、出生在圆心右方 PATROL_RADIUS 处，这里要精确距离
   m.x = CENTER_X + dist
   m.y = CENTER_Y
   m.hp = 999999
@@ -28,16 +27,16 @@ function setup(dist: number) {
   return { room, p, m, ctx }
 }
 
-describe('射程容差要一直贯到伤害结算', () => {
-  it('slack 死区内出招后，怪必须掉血——不能只出动画', () => {
+describe('射程容差只在开火闸，不进伤害结算', () => {
+  it('slack 死区内会出招，但伤害仍按严格射程判 —— 超出就不掉血', () => {
     const { room, p, m, ctx } = setup(REACH + RANGE_SLACK / 2)
     expect(stepPlayer(p, null, ctx).some((a) => a.type === 'attack')).toBe(true)
     const before = m.hp
     resolvePlayerAction(room, p, -1)
-    expect(m.hp).toBeLessThan(before)
+    expect(m.hp).toBe(before)
   })
 
-  it('超出 slack 仍然既不出招也不掉血，射程没有被无限放宽', () => {
+  it('超出 slack 仍然既不出招也不掉血', () => {
     const { room, p, m, ctx } = setup(REACH + RANGE_SLACK + 10)
     expect(stepPlayer(p, null, ctx).some((a) => a.type === 'attack')).toBe(false)
     const before = m.hp
@@ -45,7 +44,7 @@ describe('射程容差要一直贯到伤害结算', () => {
     expect(m.hp).toBe(before)
   })
 
-  it('严格射程内行为不变', () => {
+  it('严格射程内正常出招且掉血', () => {
     const { room, p, m, ctx } = setup(REACH - 1)
     expect(stepPlayer(p, null, ctx).some((a) => a.type === 'attack')).toBe(true)
     const before = m.hp

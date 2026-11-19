@@ -4,7 +4,7 @@ import {
 import {
   DROP_SCATTER_R, DROP_TTL_S, KNOCKBACK_STUN_S,
   MOB_R, MOB_RESPAWN_S, OUT_OF_COMBAT_S, PLAYER_R, PLAYER_RESPAWN_S,
-  RANGE_SLACK, REGEN_INTERVAL_S, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
+  REGEN_INTERVAL_S, SIM_DT, SUBSTEPS_PER_TICK, TICK_DT, expToNext,
 } from '../shared/constants'
 import { rollDrops } from './spawner'
 import { circlesOverlap, inLine, inRange, pickHealTarget } from '../shared/combat'
@@ -290,28 +290,26 @@ export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
 /**
  * 锁定必中：目标还活着且在射程内就吃伤害，没有任何几何判定。
  *
- * `slack` 只由普攻传入。开火闸在 shared/sim 里给服务端普攻加了 RANGE_SLACK
- * （客户端看到的是 100ms 前的插值位置，两端判定必须错开一点），但伤害结算
- * 原来还在用严格射程 —— 目标落在那段死区时会出招、播动画、扣 CD，怪却一点
- * 血不掉，正是 slack 想消灭的「空挥」。两处必须用同一个宽度。
- * 技能没有这层容差（起手与结算都走严格射程），所以默认 0，不放宽。
+ * 伤害结算用**严格射程**：sim 的开火闸虽然给服务端普攻加了 RANGE_SLACK，
+ * 那是为客户端插值位置的滞后留余地（让它能出招），不代表伤害可以越过配置
+ * 的射程。「超出射程不结算」是既有不变量，tests/server.skills.test.ts 钉着，
+ * 容差不许渗进这里 —— 否则 5px 外的目标也会掉血。
  */
 function applyTargeted(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'targeted' }>,
-  slack = 0,
 ): void {
   if (!p.targetId) return
   // 锁定的可能是切磋对手。**只认对手本人**——锁定别的玩家什么都不该发生
   const foe = duelFoe(room, p)
   if (foe && p.targetId === foe.id) {
-    if (!inRange(p.x, p.y, PLAYER_R, foe.x, foe.y, PLAYER_R, spec.range + slack)) return
+    if (!inRange(p.x, p.y, PLAYER_R, foe.x, foe.y, PLAYER_R, spec.range)) return
     applyAll(foe, spec.applies)
     hurtDuel(room, foe, damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul))
     return
   }
   const m = room.mobs.get(p.targetId)
   if (!m || m.dead) return
-  if (!inRange(p.x, p.y, PLAYER_R, m.x, m.y, MOB_R, spec.range + slack)) return
+  if (!inRange(p.x, p.y, PLAYER_R, m.x, m.y, MOB_R, spec.range)) return
   applyAll(m, spec.applies)
   hurtMob(room, m, damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul), p.id)
 }
@@ -737,8 +735,7 @@ export function resolvePlayerAction(
   const spec: AttackSpec = move.spec
 
   switch (spec.kind) {
-    // 普攻（slot = -1）才带 slack：与 sim 的开火闸同一口径；技能不带。
-    case 'targeted': applyTargeted(room, p, spec, slot < 0 ? RANGE_SLACK : 0); break
+    case 'targeted': applyTargeted(room, p, spec); break
     case 'self_aoe': applySelfAoe(room, p, spec); break
     case 'projectile': spawnProjectile(room, p, spec); break
     case 'ground_aoe': applyGroundAoe(room, p, spec, tx, ty); break
