@@ -119,6 +119,15 @@ describe('fbm', () => {
   it('单层就退化成 valueNoise', () => {
     expect(fbm(0.3, 0.7, 11, 4, 1)).toBeCloseTo(valueNoise(0.3, 0.7, 4, 11), 10)
   })
+
+  it('层数为 0/负数/非有限时不除零产出 NaN', () => {
+    for (const octaves of [0, -1, NaN, Infinity, -Infinity]) {
+      const v = fbm(0.3, 0.7, 11, 4, octaves)
+      expect(Number.isFinite(v), `octaves=${octaves}`).toBe(true)
+      expect(v, `octaves=${octaves}`).toBeGreaterThanOrEqual(0)
+      expect(v, `octaves=${octaves}`).toBeLessThanOrEqual(1)
+    }
+  })
 })
 
 describe('noiseTileData', () => {

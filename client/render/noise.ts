@@ -71,10 +71,13 @@ export function valueNoise(x: number, y: number, period: number, seed: number): 
 export function fbm(
   x: number, y: number, seed: number, base = 4, octaves = 4,
 ): number {
+  // 层数 0/负数/非有限会让循环一圈都不跑、norm 停在 0，最后 0/0 得 NaN。
+  // 至少叠一层，语义与单层退化一致。
+  const n = Number.isFinite(octaves) ? Math.max(1, Math.floor(octaves)) : 1
   let sum = 0
   let amp = 1
   let norm = 0
-  for (let k = 0; k < octaves; k++) {
+  for (let k = 0; k < n; k++) {
     // 每层换一个 seed，否则各层在格点上同相，叠出来是放大的同一张图
     sum += valueNoise(x, y, base << k, seed + k * 7919) * amp
     norm += amp
