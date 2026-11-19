@@ -19,7 +19,6 @@ import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL, partySharePreview } from
 import { rankPlayers, statsLines, type Stats } from '../../shared/stats'
 import { ACHIEVEMENTS, achieveCount } from '../../shared/achievement'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
-import { STATUSES } from '../../shared/status'
 import { sfx } from '../audio/sfx'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
@@ -27,6 +26,7 @@ import { castHint, describeSpec, nextUnlockOf } from './skillInfo'
 import { bagFillState, inventorySummary } from './bagInfo'
 import { menuBadges, type MenuBadges } from './menuBadges'
 import { bountySummary } from './bountyInfo'
+import { statusRows } from './statusInfo'
 import { craftSummary } from './craftInfo'
 import { travelSummary } from './travelInfo'
 import {
@@ -108,18 +108,9 @@ function itemTip(id: string): string {
  * ——和 skillInfo.ts 的 describeApplies 同一条规矩。
  */
 function renderStatuses(list: StatusNet[]): string {
-  if (list.length === 0) return `<div class="row"><span class="d">无</span></div>`
-  return list.map((s) => {
-    const def = STATUSES[s.id]
-    let d: string
-    switch (def.effect) {
-      case 'dot': d = `每 ${def.interval} 秒 −${s.mag}`; break
-      case 'regen': d = `每 ${def.interval} 秒 +${s.mag}`; break
-      case 'moveMul': d = `移速 ×${s.mag}`; break
-      case 'actionBlock': d = '无法行动'; break
-    }
-    return row(def.name, `${s.remain.toFixed(1)}s`, d, !def.harmful)
-  }).join('')
+  const rows = statusRows(list)
+  if (rows.length === 0) return `<div class="row"><span class="d">无</span></div>`
+  return rows.map((r) => row(r.name, r.remain, r.desc, r.off)).join('')
 }
 
 function row(k: string, v: string | number, d: string, off = false): string {
