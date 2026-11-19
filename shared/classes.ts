@@ -1,7 +1,7 @@
 import {
   attackCdOf, attrsOf, maxHpOf, powerOf, sumAttrs, type Attrs, type DmgType,
 } from './attrs'
-import { scaleOfficial, type StatusApply } from './status'
+import { scaleOfficial, type StatusApply, type StatusId } from './status'
 import type { ClassId, ProjKind } from './types'
 
 /**
@@ -18,7 +18,19 @@ import type { ClassId, ProjKind } from './types'
  * 就是「一个判定原型 + 一张 applies 表」，加内容不用碰引擎。
  */
 export type AttackSpec =
-  | { kind: 'targeted'; range: number; dmgMul: number; dmgType: DmgType; applies?: StatusApply[] }
+  | {
+      kind: 'targeted'; range: number; dmgMul: number; dmgType: DmgType; applies?: StatusApply[]
+      /** 按目标身上的状态层数追加伤害，命中后整条消耗（游侠 60 级追风逐电） */
+      consumeStacks?: { id: StatusId; dmgPerStack: number }
+      /** 按实际造成的伤害吸血，目标某状态层数越多吸得越多（游侠 45 级风驰箭走） */
+      lifesteal?: { id: StatusId; base: number; perStack: number }
+      /** 目标有吸收盾时直接击破并追加伤害（唤灵 100 级铃引秘箓） */
+      breakShield?: { bonus: number }
+      /** 目标生命比例低于阈值时追加伤害（游侠 80 级星火长羽） */
+      lowHpBonus?: { threshold: number; bonus: number }
+      /** 目标生命比例高于阈值时追加伤害（唤灵 80 级灵飞尊威） */
+      highHpBonus?: { threshold: number; bonus: number }
+    }
   | { kind: 'self_aoe'; radius: number; dmgMul: number; dmgType: DmgType; knockback: number }
   | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; dmgType: DmgType; maxRange: number; applies?: StatusApply[] }
   /**
@@ -43,7 +55,12 @@ export type AttackSpec =
    * 目标造成伤害，并降低移动速度」。range 是线长，width 是线宽。
    * 与 ground_aoe 的区别：不落点、不蓄气，方向由点击决定，打的是一条带子。
    */
-  | { kind: 'line_aoe'; range: number; width: number; dmgMul: number; dmgType: DmgType; applies?: StatusApply[] }
+  | {
+      kind: 'line_aoe'; range: number; width: number; dmgMul: number; dmgType: DmgType
+      applies?: StatusApply[]
+      /** 目标有吸收盾时按盾量追加伤害（唤灵 140 级灵蝶翩幻梦） */
+      shieldBonus?: { perShield: number }
+    }
   /**
    * 阵法：往地上放一块会自己攻击附近敌人的场域。游侠「箭阵」用的原型——
    * 官方原文「阵法：可自动攻击附近敌人的阵法（召唤其他阵法会让该阵法消失）」。
@@ -66,6 +83,12 @@ export type AttackSpec =
    */
   | { kind: 'dispel'; radius: number }
   /**
+   * 己方**多人**持续增益。仙术士 1 级玄冰护盾用——官方原文
+   * 「令己方多人处于玄盾状态，受伤 −10%」。与 ally_buff 的区别：
+   * 那个按最近挑一个，这个按半径覆盖施法者周围所有存活己方（切磋对手除外）。
+   */
+  | { kind: 'ally_area_buff'; radius: number; applies: StatusApply[] }
+  /**
    * 陷阱阵法：放在地上，敌人触碰即挂上 applies 里的状态，**阵法立刻消失**
    * （官方游侠旋箭阵原文）。与 arrow_field 的区别是「触碰即消耗」而不是
    * 「按 interval 自动攻击」。
@@ -75,6 +98,31 @@ export type AttackSpec =
    * 第 1 轮已经把「哪一招挂什么异常」统一到 applies 上了。
    */
   | { kind: 'trap_field'; range: number; radius: number; applies: StatusApply[]; duration: number }
+  /**
+   * 持续给阵内己方挂增益的场域（游侠 10 级御箭阵「降低附近队友受伤」）。
+   * 与 arrow_field 的区别：打的是己方不是怪，不自动攻击；与 trap_field 的区别：
+   * 触碰不消耗，一直续到阵法到期。复用 FieldState.applies 存增益，
+   * 不新增协议/存档字段。
+   */
+  | { kind: 'guard_field'; range: number; radius: number; applies: StatusApply[]; duration: number }
+  /**
+   * 落地持续燃烧的场域（游侠 50 级炙火长箭「落地持续燃烧，DoT + 缚足」）。
+   * 与 trap_field 的区别：触碰不消失；与 arrow_field 的区别：不自动射箭，
+   * 靠每 tick 续上的 applies（DoT/缚足）造成伤害。
+   */
+  | {
+      kind: 'burn_field'; range: number; radius: number
+      dmgMul: number; dmgType: DmgType; applies: StatusApply[]; duration: number
+    }
+  /**
+   * 前方区域持续落箭（游侠 90 级万箭穿心）。按 interval 对整块区域造成伤害，
+   * 并给命中者挂 applies（缚足）。与 arrow_field 的区别是群伤而非单体炮台。
+   */
+  | {
+      kind: 'rain_field'; range: number; radius: number
+      dmgMul: number; dmgType: DmgType; interval: number; duration: number
+      applies: StatusApply[]
+    }
 
 /**
  * 职业配置。**maxHp / atk / attackCd 三个字段已经不在这里了**——
@@ -205,10 +253,11 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'targeted', range: 60, dmgMul: 1.25, dmgType: 'phys',
           applies: [{ id: 'zhuihun', duration: 9, mag: 20 }] },
         official: { level: 10, range: 75 } },
-      // cd 12 是官方明写的「间隔 12 秒」。官方还带衰弱（武力智力 −5），**待第 3 轮**
+      // cd 12 是官方明写的「间隔 12 秒」。官方还带衰弱（武力智力 −5），
+      // 时长未公布取 9 秒（demo 自创）
       { name: '神工鬼斧', level: 15, cd: 12, castTime: 0,
         spec: { kind: 'targeted', range: 60, dmgMul: 1.5, dmgType: 'phys',
-          applies: [{ id: 'hunmi', duration: 2 }] },
+          applies: [{ id: 'hunmi', duration: 2 }, { id: 'shuairuo', duration: 9, mag: 5 }] },
         official: { level: 15, range: 75 } },
       { name: '力斩千钧', level: 20, cd: 6, castTime: 0,
         spec: { kind: 'targeted', range: 60, dmgMul: 1.65, dmgType: 'phys' },
@@ -277,6 +326,13 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
       official: { level: 1, range: 210 },
     },
     moves: [
+      // 官方 1 级「玄冰护盾：令己方多人处于玄盾状态，受伤 −10%」。
+      // 半径官方未公布，借同职业技能太极清灵术（「本屏」→ 336）的一半，
+      // 免得一个 1 级招盖住大半张图；−10% 是官方数，照写 0.9。
+      { name: '玄冰护盾', level: 1, cd: 12, castTime: 0,
+        spec: { kind: 'ally_area_buff', radius: 168,
+          applies: [{ id: 'xiandun', duration: 15, mag: 0.9 }] },
+        official: { level: 1, range: null } },
       // 官方「回复己方单体生命，回复力 125」。125 ÷ K = 31。
       // 距离是官方的「回复距离 260」
       { name: '回春术', level: 1, cd: 8, castTime: 0,
@@ -309,6 +365,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
       { name: '太极清灵术', level: 25, cd: 20, castTime: 0,
         spec: { kind: 'dispel', radius: 336 },
         official: { level: 25, range: null } },
+      // 官方 40 级天降甘霖「范围 420，己方多人，回复力 280」。
+      // 420 × 0.8 = 336；280 ÷ K = 70。这才是官方的群体瞬回，
+      // 之前 ally_area 原型一直空着等这一招。
+      { name: '天降甘霖', level: 40, cd: 20, castTime: 0,
+        spec: { kind: 'ally_area', radius: 336, heal: 70 },
+        official: { level: 40, range: 420 } },
     ],
   },
 
@@ -323,6 +385,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
     // 官方给唤灵 ≤25 级只有五条，其中 1 级那两条是普攻（铃鸣）与纯护盾招
     // （真言灵障，主体是吸收盾，第 3 轮才做）。这是官方分布的直接后果，不做补偿
     moves: [
+      // 官方 1 级真言灵障「伤害部分转换为可吸收伤害的唤灵之盾」。
+      // 官方未公布转化比例和盾额，demo 用固定盾量 30、持续 12 秒（明标自创）。
+      { name: '真言灵障', level: 1, cd: 12, castTime: 0,
+        spec: { kind: 'ally_buff', range: 0,
+          applies: [{ id: 'huanlingzhi', duration: 12, mag: 30 }] },
+        official: { level: 1, range: null } },
       { name: '灵脉结络', level: 5, cd: 10, castTime: 0,
         spec: { kind: 'line_aoe', range: 208, width: 76, dmgMul: 1.5, dmgType: 'magic',
           applies: [{ id: 'jiansu', duration: 2, mag: 0.5 }] },
@@ -338,6 +406,40 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'projectile', proj: 'lingming', speed: 400, radius: 11,
           dmgMul: 1.65, dmgType: 'magic', maxRange: 192 },
         official: { level: 20, range: 240 } },
+      // 官方 70 级百川激铃「多目标；虚弱（全属性 −3）」。
+      // 形状沿用唤灵唯一的群攻（灵脉结络的前方线形）；官方 70 级未公布距离，
+      // 借唤灵主力档 240 × 0.8 = 192。持续时长 demo 自创。
+      { name: '百川激铃', level: 70, cd: 10, castTime: 0,
+        spec: { kind: 'line_aoe', range: 192, width: 76, dmgMul: 1.8, dmgType: 'magic',
+          applies: [{ id: 'xuruo', duration: 9, mag: 3 }] },
+        official: { level: 70, range: null } },
+      // 官方 80 级灵飞尊威「对高生命目标伤害提升」。
+      // 阈值 70% 与加成 40 点官方未公布，demo 自创。
+      { name: '灵飞尊威', level: 80, cd: 10, castTime: 0,
+        spec: { kind: 'targeted', range: 192, dmgMul: 1.8, dmgType: 'magic',
+          highHpBonus: { threshold: 0.7, bonus: 40 } },
+        official: { level: 80, range: 240 } },
+      // 官方 100 级铃引秘箓「目标有吸收护盾则直接击破并追加伤害」。
+      // 追加伤害的数额官方未公布，demo 取固定 30。
+      { name: '铃引秘箓', level: 100, cd: 12, castTime: 0,
+        spec: { kind: 'targeted', range: 192, dmgMul: 2.0, dmgType: 'magic',
+          breakShield: { bonus: 30 } },
+        official: { level: 100, range: 240 } },
+      // 官方 140 级灵蝶翩幻梦「有盾时按盾加伤；幻梦（减速，叠 3 层眩晕 2 秒）」。
+      // 幻梦 + 按盾加伤两个官方效果都在这里。比例官方未公布，demo 取每点盾 +0.5 伤害。
+      // 射程 280 × 0.8 = 224。
+      { name: '灵蝶翩幻梦', level: 140, cd: 12, castTime: 0,
+        spec: { kind: 'line_aoe', range: 224, width: 76, dmgMul: 2.0, dmgType: 'magic',
+          applies: [{ id: 'huanmeng', duration: 9, mag: 0.8 }],
+          shieldBonus: { perShield: 0.5 } },
+        official: { level: 140, range: 280 } },
+      // 官方 150 级罡风唤雪铃「摄魂刷新；召唤雪铃持续攻击」。
+      // 这里实现摄魂刷新（同名状态刷新时长、不叠层）；召唤雪铃属新增实体，
+      // 要动协议与场景实体，留给人工。射程官方未公布，借 240 档。
+      { name: '罡风唤雪铃', level: 150, cd: 12, castTime: 0,
+        spec: { kind: 'targeted', range: 192, dmgMul: 2.2, dmgType: 'magic',
+          applies: [{ id: 'shehun', duration: 12, mag: 8 }] },
+        official: { level: 150, range: null } },
     ],
   },
 
@@ -354,6 +456,13 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'arrow_field', range: 264, radius: 110, dmgMul: 0.7,
           dmgType: 'phys', interval: 0.8, duration: 8 },
         official: { level: 1, range: null } },
+      // 官方 1 级「箭神护体：降低自己受到的伤害」。官方未公布幅度，
+      // demo 取受伤乘数 0.9（减伤 10%），与仙术士玄冰护盾同档。
+      // range=0 在 applyAllyBuff 里表示「只作用于自己」，见那处注释。
+      { name: '箭神护体', level: 1, cd: 12, castTime: 0,
+        spec: { kind: 'ally_buff', range: 0,
+          applies: [{ id: 'xiandun', duration: 15, mag: 0.9 }] },
+        official: { level: 1, range: null } },
       // 官方「追魂风箭，最大叠 10 层」。每跳量官方未公布，取 5，demo 自创
       { name: '旋风箭', level: 5, cd: 7, castTime: 0,
         spec: { kind: 'projectile', proj: 'xuanfeng', speed: 520, radius: 9,
@@ -361,20 +470,71 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
           applies: [{ id: 'zhuihunfengjian', duration: 12, mag: 5 }] },
         official: { level: 5, range: 330 } },
       // 官方带颤栗，**待第 3 轮**
+      // 官方 10 级御箭阵「降低附近队友受伤」。幅度官方未公布，
+      // demo 借同为减伤的玄盾 0.9；放置半径与时长也是 demo 自创。
+      { name: '御箭阵', level: 10, cd: 12, castTime: 0,
+        spec: { kind: 'guard_field', range: 264, radius: 140,
+          applies: [{ id: 'xiandun', duration: 1.5, mag: 0.9 }], duration: 10 },
+        official: { level: 10, range: null } },
       { name: '飞羽弩箭', level: 15, cd: 6, castTime: 0,
         spec: { kind: 'projectile', proj: 'baiyujian', speed: 520, radius: 9,
           dmgMul: 1.5, dmgType: 'phys', maxRange: 264 },
         official: { level: 15, range: 330 } },
-      // 官方「重伤（受治疗降低，叠 3 层）+ 多目标」。**重伤待第 3 轮**。
+      // 官方「重伤（受治疗降低，叠 3 层）+ 多目标」。每层 ×0.8（幅度 demo 自创）。
       // 官方只写「多目标」没写形状，做成前方线形是 demo 的选择
       { name: '疾如雷电', level: 20, cd: 10, castTime: 0,
-        spec: { kind: 'line_aoe', range: 264, width: 90, dmgMul: 1.45, dmgType: 'phys' },
+        spec: { kind: 'line_aoe', range: 264, width: 90, dmgMul: 1.45, dmgType: 'phys',
+          applies: [{ id: 'zhongshang', duration: 9, mag: 0.8 }] },
         official: { level: 20, range: 330 } },
       // 官方「放置在地上，敌人触碰后眩晕，同时阵法立刻消失」。不带伤害
       { name: '旋箭阵', level: 25, cd: 12, castTime: 0,
         spec: { kind: 'trap_field', range: 264, radius: 70,
           applies: [{ id: 'xuanyun', duration: 2 }], duration: 12 },
         official: { level: 25, range: null } },
+      // 官方 45 级风驰箭走「按伤害吸血，目标追魂风箭层数越多吸得越多」。
+      // 比例（基数 10%、每层 +5%）官方未公布，demo 自创。层数不消耗。
+      { name: '风驰箭走', level: 45, cd: 8, castTime: 0,
+        spec: { kind: 'targeted', range: 264, dmgMul: 1.4, dmgType: 'phys',
+          lifesteal: { id: 'zhuihunfengjian', base: 0.1, perStack: 0.05 } },
+        official: { level: 45, range: 330 } },
+      // 官方 50 级炙火长箭「向前射火焰箭，落地持续燃烧，DoT + 缚足」。
+      // 幅度/时长官方未公布，DoT 借中毒、缚足取 −50%，都是 demo 自创。
+      { name: '炙火长箭', level: 50, cd: 12, castTime: 0,
+        spec: { kind: 'burn_field', range: 264, radius: 80, dmgMul: 1.2, dmgType: 'phys',
+          applies: [{ id: 'zhongdu', duration: 3, mag: 10 }, { id: 'fuzu', duration: 3, mag: 0.5 }],
+          duration: 8 },
+        official: { level: 50, range: 330 } },
+      // 官方 55 级箭无虚发「易伤（叠 3 层）+ 多目标」。
+      // 330 → 264；每层 ×1.2 是 demo 自创。做成前方线形与另两个群攻一致。
+      { name: '箭无虚发', level: 55, cd: 10, castTime: 0,
+        spec: { kind: 'line_aoe', range: 264, width: 90, dmgMul: 1.7, dmgType: 'phys',
+          applies: [{ id: 'yishang', duration: 9, mag: 1.2 }] },
+        official: { level: 55, range: 330 } },
+      // 官方 60 级追风逐电「按追魂风箭层数追加伤害（触发后该状态消失）」。
+      // 每层加 5（与旋风箭每跳 mag 同档，demo 自创）。形状用 targeted，
+      // 因为官方写的是「按层数追加伤害」的单体追击招。
+      { name: '追风逐电', level: 60, cd: 10, castTime: 0,
+        spec: { kind: 'targeted', range: 264, dmgMul: 1.5, dmgType: 'phys',
+          consumeStacks: { id: 'zhuihunfengjian', dmgPerStack: 5 } },
+        official: { level: 60, range: 330 } },
+      // 官方 70 级日月如箭「无力（造成伤害降低，叠 3 层）+ 多目标」。
+      // 330 → 264 照例 ×0.8；每层 0.8 是 demo 自创。形状沿用疾如雷电的前方线形。
+      { name: '日月如箭', level: 70, cd: 10, castTime: 0,
+        spec: { kind: 'line_aoe', range: 264, width: 90, dmgMul: 1.8, dmgType: 'phys',
+          applies: [{ id: 'wuli', duration: 9, mag: 0.8 }] },
+        official: { level: 70, range: 330 } },
+      // 官方 80 级星火长羽「对低生命目标额外伤害」。
+      // 阈值 30% 与加成 40 点官方未公布，demo 自创。
+      { name: '星火长羽', level: 80, cd: 10, castTime: 0,
+        spec: { kind: 'targeted', range: 264, dmgMul: 1.8, dmgType: 'phys',
+          lowHpBonus: { threshold: 0.3, bonus: 40 } },
+        official: { level: 80, range: 330 } },
+      // 官方 90 级万箭穿心「前方区域持续落箭 + 缚足」。
+      // 半径/间隔/时长官方未公布，demo 自创；缚足取 −50%。
+      { name: '万箭穿心', level: 90, cd: 14, castTime: 0,
+        spec: { kind: 'rain_field', range: 264, radius: 110, dmgMul: 0.9, dmgType: 'phys',
+          interval: 0.8, duration: 6, applies: [{ id: 'fuzu', duration: 2, mag: 0.5 }] },
+        official: { level: 90, range: 330 } },
     ],
   },
 }
@@ -509,9 +669,14 @@ export function attackCdFor(cls: ClassId, level: number, bonus?: Attrs): number 
 }
 
 /** 该职业该等级（含装备）的物理或法术伤害基数 */
-export function powerFor(cls: ClassId, level: number, t: DmgType, bonus?: Attrs): number {
+export function powerFor(
+  cls: ClassId, level: number, t: DmgType, bonus?: Attrs, penalty?: Attrs,
+): number {
   if (!isClassId(cls)) return 0
-  return powerOf(attrsWith(cls, level, bonus), t)
+  const base = attrsWith(cls, level, bonus)
+  // 衰弱（武力/智力 −5）这类属性削减在出招时现算。老调用不传 penalty，
+  // sumAttrs 会原样返回基础属性，逐位不变。
+  return powerOf(penalty ? sumAttrs(base, penalty) : base, t)
 }
 
 /** 该槽位招式的蓄气时间。越界或没这一招返回 0 */

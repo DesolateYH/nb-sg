@@ -29,7 +29,7 @@ import { Y_SCALE, screenY } from './project'
 /** 同时画几种。三种以上就糊了 */
 export const AURA_MAX = 2
 
-export type AuraKind = 'dot' | 'regen' | 'slow' | 'block'
+export type AuraKind = 'dot' | 'regen' | 'slow' | 'block' | 'shield'
 
 export interface Aura {
   kind: AuraKind
@@ -53,6 +53,16 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   regen: 'regen',
   moveMul: 'slow',
   actionBlock: 'block',
+  // 减伤是护体类效果，先复用「护住」那一档光环；有了专门的盾画法再拆开
+  dmgTakenMul: 'block',
+  // 重伤是有害的持续减益，复用「掉血」那一档红调
+  healTakenMul: 'dot',
+  // 衰弱是有害的属性减益，同样走红调
+  attrDown: 'dot',
+  // 无力是有害的输出减益，走红调
+  dmgDealtMul: 'dot',
+  // 唤灵之盾有自己的护罩光环，不与昏迷的「转星」混为一谈
+  absorb: 'shield',
 }
 
 /**
@@ -60,7 +70,7 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
  * 被 AURA_MAX 挤掉时先保留威胁最大的信息 —— 和 iconRow「有害的排前面」
  * 是同一个道理，只是这里的档位更细。
  */
-const PRIORITY: Record<AuraKind, number> = { block: 0, dot: 1, slow: 2, regen: 3 }
+const PRIORITY: Record<AuraKind, number> = { block: 0, shield: 1, dot: 1, slow: 2, regen: 3 }
 
 /** 不可叠的状态用这个中间档。太淡看不见，太浓会盖住角色 */
 const BASE_INTENSITY = 0.55
@@ -146,6 +156,17 @@ export function auraMotes(aura: Aura, timeMs: number): Mote[] {
           dy: Math.sin(a) * 16 * Y_SCALE,
           r: 3.2,
           alpha: Math.min(1, 1.3 * aura.intensity),
+        })
+        break
+      }
+      case 'shield': {
+        // 护罩：贴身绕一圈稳稳转动的金色光点，不上升——读作「挡在身前」
+        const a = (timeMs / 1400) * Math.PI * 2 * 0.5 + (i / n) * Math.PI * 2
+        out.push({
+          dx: Math.cos(a) * 20,
+          dy: Math.sin(a) * 20 * Y_SCALE - 8,
+          r: 3.6,
+          alpha: Math.min(1, 1.2 * aura.intensity),
         })
         break
       }

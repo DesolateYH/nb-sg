@@ -20,15 +20,28 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
       const cap = def.maxStacks !== undefined && def.maxStacks > 1
         ? `，最多 ${def.maxStacks} 层`
         : ''
+      const trigger = def.trigger
+        ? `，叠满 ${def.maxStacks ?? 1} 层触发${STATUSES[def.trigger.id]?.name ?? def.trigger.id} ${def.trigger.duration} 秒`
+        : ''
     switch (def.effect) {
       case 'dot':
-        return `${def.name} 每 ${def.interval} 秒 −${a.mag ?? 0}，持续 ${a.duration} 秒${cap}`
+        return `${def.name} 每 ${def.interval} 秒 −${a.mag ?? 0}，持续 ${a.duration} 秒${cap}${trigger}`
       case 'regen':
-        return `${def.name} 每 ${def.interval} 秒 +${a.mag ?? 0}，持续 ${a.duration} 秒${cap}`
+        return `${def.name} 每 ${def.interval} 秒 +${a.mag ?? 0}，持续 ${a.duration} 秒${cap}${trigger}`
       case 'moveMul':
-        return `${def.name} 移速 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}`
+        return `${def.name} 移速 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}${trigger}`
       case 'actionBlock':
-        return `${def.name} ${a.duration} 秒${cap}`
+        return `${def.name} ${a.duration} 秒${cap}${trigger}`
+      case 'dmgTakenMul':
+        return `${def.name} 受伤 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'healTakenMul':
+        return `${def.name} 受治疗 ×${a.mag ?? 1}，最多 ${def.maxStacks ?? 1} 层，持续 ${a.duration} 秒`
+      case 'attrDown':
+        return `${def.name} ${(def.attrs ?? []).join('/')} −${a.mag ?? 0}，持续 ${a.duration} 秒`
+      case 'dmgDealtMul':
+        return `${def.name} 造成伤害 ×${a.mag ?? 1}，最多 ${def.maxStacks ?? 1} 层，持续 ${a.duration} 秒`
+      case 'absorb':
+        return `${def.name} 可吸收 ${a.mag ?? 0} 点伤害，持续 ${a.duration} 秒`
     }
   })
 }
@@ -74,6 +87,31 @@ export function nextUnlockOf(cls: ClassId, level: number): NextUnlock | null {
  * 沿用 client/render/Effects.ts 那条铁律：改了 shared/classes.ts 的数值，
  * 技能页会自动跟着变。
  */
+/**
+ * 单体招的「附加战斗效果」字段。都是这轮补官方招式时加进 AttackSpec 的，
+ * 技能页不说清楚的话玩家只能从伤害数字反推，等于白做。
+ */
+function describeTargetedExtras(
+  spec: Extract<AttackSpec, { kind: 'targeted' }>,
+): string[] {
+  const out: string[] = []
+  if (spec.consumeStacks) {
+    const name = STATUSES[spec.consumeStacks.id]?.name ?? spec.consumeStacks.id
+    out.push(`按目标${name}层数每层 +${spec.consumeStacks.dmgPerStack}，命中后消耗该状态`)
+  }
+  if (spec.lifesteal) {
+    out.push(`按伤害吸血 ${Math.round(spec.lifesteal.base * 100)}%，目标层数越多吸得越多（每层 +${Math.round(spec.lifesteal.perStack * 100)}%）`)
+  }
+  if (spec.lowHpBonus) {
+    out.push(`目标生命低于 ${Math.round(spec.lowHpBonus.threshold * 100)}% 时额外 +${spec.lowHpBonus.bonus}`)
+  }
+  if (spec.highHpBonus) {
+    out.push(`目标生命高于 ${Math.round(spec.highHpBonus.threshold * 100)}% 时额外 +${spec.highHpBonus.bonus}`)
+  }
+  if (spec.breakShield) out.push(`击破目标护盾并追加 ${spec.breakShield.bonus}`)
+  return out
+}
+
 export interface SpecInfo {
   /** 判定原型的中文名 */
   proto: string
@@ -89,7 +127,10 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
       return {
         proto: '锁定必中',
         range: `射程 ${spec.range}`,
-        extra: describeApplies(spec.applies),
+        extra: [
+          ...describeApplies(spec.applies),
+          ...describeTargetedExtras(spec),
+        ],
       }
     case 'self_aoe':
       return {
@@ -114,7 +155,10 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
       return {
         proto: '前方线形群攻',
         range: `线长 ${spec.range} · 线宽 ${spec.width}`,
-        extra: describeApplies(spec.applies),
+        extra: [
+          ...describeApplies(spec.applies),
+          ...(spec.shieldBonus ? [`目标每点护盾加伤 ${spec.shieldBonus.perShield}`] : []),
+        ],
       }
     case 'arrow_field':
       return {
@@ -129,6 +173,12 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
       return {
         proto: '己方单体增益',
         range: `射程 ${spec.range}`,
+        extra: describeApplies(spec.applies),
+      }
+    case 'ally_area_buff':
+      return {
+        proto: '己方范围增益',
+        range: `半径 ${spec.radius}`,
         extra: describeApplies(spec.applies),
       }
     case 'ally_heal':
@@ -154,6 +204,24 @@ export function describeSpec(spec: AttackSpec): SpecInfo {
           '敌人触碰即触发，阵法随即消失（官方规则）',
           ...describeApplies(spec.applies),
         ],
+      }
+    case 'rain_field':
+      return {
+        proto: '阵法·持续落箭',
+        range: `放置距离 ${spec.range} · 半径 ${spec.radius}`,
+        extra: [`每 ${spec.interval} 秒落一轮，存活 ${spec.duration} 秒`, ...describeApplies(spec.applies)],
+      }
+    case 'burn_field':
+      return {
+        proto: '阵法·持续燃烧',
+        range: `放置距离 ${spec.range} · 半径 ${spec.radius}`,
+        extra: [`存活 ${spec.duration} 秒`, `落地伤害 ×${spec.dmgMul}`, ...describeApplies(spec.applies)],
+      }
+    case 'guard_field':
+      return {
+        proto: '阵法·己方减伤',
+        range: `放置距离 ${spec.range} · 半径 ${spec.radius}`,
+        extra: [`存活 ${spec.duration} 秒`, ...describeApplies(spec.applies)],
       }
     case 'ally_area':
       return {

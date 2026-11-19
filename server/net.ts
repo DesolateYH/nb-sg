@@ -17,6 +17,7 @@ import {
   GATHER_MAX, GATHER_MIN, GATHER_RANGE, GATHER_RESPAWN_S, gatherNodeOf,
 } from '../shared/gather'
 import { MOBS } from '../shared/mobs'
+import { healTakenMulOf } from '../shared/status'
 import { bumpBounty, grantExp } from './combatResolve'
 import { restoreProfile } from '../shared/domain/player/profile'
 import { PART_NAME, equipBonus, equipOf, type EquipPart } from '../shared/equip'
@@ -313,7 +314,9 @@ export function handleUseItem(room: Room, playerId: string, slot: number): void 
   switch (use.kind) {
     case 'heal': {
       const before = p.hp
-      p.hp = Math.min(p.maxHp, p.hp + use.amount)
+      // 重伤削减「受到的治疗」，喝药也算治疗。没有重伤时乘数为 1，逐位不变
+      const heal = Math.round(use.amount * healTakenMulOf(p.statuses))
+      p.hp = Math.min(p.maxHp, p.hp + heal)
       room.events.push({
         type: 'heal', targetId: p.id,
         amount: p.hp - before, x: p.x, y: p.y,

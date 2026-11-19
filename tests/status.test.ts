@@ -48,10 +48,10 @@ describe('状态目录', () => {
     }
   })
 
-  it('有益状态只有再生与疾影', () => {
+  it('有益状态是再生、疾影、玄盾与唤灵之盾', () => {
     const benign = Object.entries(STATUSES).filter(([, d]) => !d.harmful).map(([k]) => k)
-    // 第 2 轮加了疾影（移速加成），所以有益状态变成两个
-    expect(benign).toEqual(['zaisheng', 'jiying'])
+    // 移速加成（疾影）、减伤（玄盾）、吸收盾（唤灵之盾）都是有益状态，驱散不碰
+    expect(benign).toEqual(['zaisheng', 'jiying', 'xiandun', 'huanlingzhi'])
   })
 })
 
@@ -323,10 +323,15 @@ describe('新增的六个状态', () => {
     expect(scaleOfficial(50)).toBe(13)
   })
 
-  it('只有追魂风箭能叠层，上限 10（官方明写）', () => {
+  it('能叠层的是五个：追魂风箭 10 层，重伤/无力/易伤/幻梦各 3 层（官方明写）', () => {
     expect(STATUSES.zhuihunfengjian.maxStacks).toBe(10)
+    expect(STATUSES.zhongshang.maxStacks).toBe(3)
+    expect(STATUSES.wuli.maxStacks).toBe(3)
+    expect(STATUSES.yishang.maxStacks).toBe(3)
+    expect(STATUSES.huanmeng.maxStacks).toBe(3)
+    const stacking = new Set(['zhuihunfengjian', 'zhongshang', 'wuli', 'yishang', 'huanmeng'])
     for (const [id, def] of Object.entries(STATUSES)) {
-      if (id === 'zhuihunfengjian') continue
+      if (stacking.has(id)) continue
       expect(def.maxStacks ?? 1, id).toBe(1)
     }
   })

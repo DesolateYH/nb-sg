@@ -115,6 +115,11 @@ function renderStatuses(list: StatusNet[]): string {
       case 'regen': d = `每 ${def.interval} 秒 +${s.mag}`; break
       case 'moveMul': d = `移速 ×${s.mag}`; break
       case 'actionBlock': d = '无法行动'; break
+      case 'dmgTakenMul': d = `受伤 ×${s.mag}`; break
+      case 'healTakenMul': d = `受治疗 ×${s.mag}（${s.stacks} 层）`; break
+      case 'attrDown': d = `${(def.attrs ?? []).join('/')} −${s.mag}`; break
+      case 'dmgDealtMul': d = `造成伤害 ×${s.mag}（${s.stacks} 层）`; break
+      case 'absorb': d = `剩余可吸收 ${s.mag}`; break
     }
     return row(def.name, `${s.remain.toFixed(1)}s`, d, !def.harmful)
   }).join('')

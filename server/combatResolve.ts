@@ -14,9 +14,10 @@ import { ELITE, MOBS, eliteAtkOf, SLAM_MUL, SLAM_RADIUS,
 } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
 import {
-  STATUSES, applyStatus,
+  STATUSES, applyStatus, damageTakenMulOf, healTakenMulOf, attrPenaltyOf, damageDealtMulOf, consumeAbsorb, absorbOf,
   type StatusApply, type StatusInstance, type StatusTick,
 } from '../shared/status'
+import type { DmgType } from '../shared/attrs'
 import {
   bountyCountsMob, bountyOf, bountyUnit,
 } from '../shared/bounty'
@@ -34,6 +35,25 @@ import { projectileCanHit } from '../shared/proj'
  * 把一招的 applies 落到目标身上。**招式与状态系统的唯一衔接点**——
  * 玩家的招式、弹丸的命中、怪的攻击三条路都走这里。
  */
+/**
+ * 玩家这一击的伤害基数。装备加成与「衰弱」属性削减都在这里现算——
+ * 属性不进协议、状态也不进协议，两端都从 level/equipped/statuses 推同一份。
+ */
+function playerPower(p: PlayerState, dmgType: DmgType): number {
+  return powerFor(
+    p.cls, p.level, dmgType, equipBonus(p.equipped), attrPenaltyOf(p.statuses),
+  )
+}
+
+/**
+ * 玩家这一击的最终伤害：属性（含衰弱）→ 招式倍率 → 无力削减。
+ * 与受伤乘数（玄盾）分属两个方向：一个看施法者身上的状态，一个看承受者身上的。
+ */
+function playerDamage(p: PlayerState, dmgType: DmgType, dmgMul: number): number {
+  const raw = damageOf(playerPower(p, dmgType), dmgMul)
+  return Math.max(0, Math.round(raw * damageDealtMulOf(p.statuses)))
+}
+
 function applyAll(
   target: { statuses: StatusInstance[] }, list: StatusApply[] | undefined,
 ): void {
@@ -45,6 +65,18 @@ function applyAll(
 
 /** 判落点能不能放东西时给的半径。掉落物没有碰撞体，取那个 14px 方块的半宽 */
 const DROP_R = 7
+
+/**
+ * 一个玩家能不能接受施法者的友方支援（治疗 / 增益 / 驱散）。
+ * 与单体治疗同一套规则：施法者在切磋中只能帮自己；施法者在场外时，
+ * 任何正在切磋的人都是局外人，不能隔着场次被奶、被加盾、被清毒。
+ * 抽成一处是因为五个友方原型各自写一份的话，迟早有一份漏掉切磋判断。
+ */
+function canReceiveSupport(room: Room, caster: PlayerState, other: PlayerState): boolean {
+  if (other.dead) return false
+  if (room.duelOf(caster.id)) return other.id === caster.id
+  return !room.duelOf(other.id)
+}
 
 /**
  * 施法者当前的切磋对手。**没在切磋时返回 null**，于是下面几段新增的循环体
@@ -66,7 +98,18 @@ function hurtDuel(room: Room, target: PlayerState, amount: number): void {
   const attacker = duelFoe(room, target)
   if (attacker) attacker.combat = OUT_OF_COMBAT_S
   target.combat = OUT_OF_COMBAT_S
-  const real = duelDamage(target.hp, amount)
+  // 切磋里挨打同样吃减伤（玄盾）。先按乘数缩伤害，再走 duelDamage 的下限夹血，
+  // 顺序不能颠倒：先把血夹到 1 再打折，会让 0.5 倍伤害也恰好把人打到认输线。
+  const scaled = Math.max(0, Math.round(amount * damageTakenMulOf(target.statuses)))
+  // 唤灵之盾先于血量吸收，切磋里也一样；盾吃满时 duelDamage 收到 0，不扣血
+  const absorbed = consumeAbsorb(target.statuses, scaled)
+  const toHp = scaled - absorbed
+  if (absorbed > 0) {
+    room.events.push({
+      type: 'notice', playerId: target.id, text: `唤灵之盾吸收了 ${absorbed} 点伤害`,
+    })
+  }
+  const real = duelDamage(target.hp, toHp)
   if (real > 0) {
     target.hp -= real
     room.events.push({
@@ -85,19 +128,35 @@ function hurtDuel(room: Room, target: PlayerState, amount: number): void {
   }
 }
 
-function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
-  if (m.dead) return
+export function hurtMob(room: Room, m: MobState, amount: number, byId: string): number {
+  // 0 / 负 / 非有限伤害不是「一次命中」：不该刷 0 点飘字，也不该把双方拖进战斗。
+  // 状态跳 mag=0（中毒被清干净但状态还没到期）与脏存档都会走到这条。
+  if (!Number.isFinite(amount) || amount <= 0) return 0
+  if (m.dead) return 0
   // **打人也算进战斗**。只算挨打的话，站着输出的远程职业永远在回血
   const attacker = room.players.get(byId)
   if (attacker) attacker.combat = OUT_OF_COMBAT_S
   m.combat = OUT_OF_COMBAT_S
-  m.hp = Math.max(0, m.hp - amount)
+  // 与玩家受击同一条规则：先按易伤/玄盾乘数缩放，再由盾吸收，最后才扣血
+  const raw = Math.max(0, Math.round(amount * damageTakenMulOf(m.statuses)))
+  const absorbed = consumeAbsorb(m.statuses, raw)
+  const real = raw - absorbed
+  if (absorbed > 0 && attacker) {
+    room.events.push({
+      type: 'notice', playerId: attacker.id, text: `唤灵之盾吸收了 ${absorbed} 点伤害`,
+    })
+  }
+  if (real <= 0) return 0
+  const dealt = Math.min(m.hp, real)
+  m.hp = Math.max(0, m.hp - real)
   m.lastHitBy = byId
   room.events.push({
     type: 'damage', targetKind: 'mob', targetId: m.id,
-    amount, x: m.x, y: m.y,
+    amount: real, x: m.x, y: m.y,
   })
   if (m.hp === 0) killMob(room, m, byId)
+  // 返回**实际扣血**，供吸血按伤害结算（盾吸收 / 溢出部分不算吸血来源）
+  return dealt
 }
 
 /**
@@ -267,12 +326,26 @@ function scatterAround(
 }
 
 export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
+  // 与 hurtMob 同式：0 点 DoT 跳不该打断脱战回血，也不该刷一条空飘字。
+  if (!Number.isFinite(amount) || amount <= 0) return
   if (p.dead) return
+  // 玄盾减伤 / 易伤放大统一在这里结算。没有这类状态时乘数恒为 1、round 后逐位不变；
+  // 飘字报的是扣掉的实际血量，不能继续报原始金额（否则盾吃掉的那一截会凭空消失）。
+  const raw = Math.max(0, Math.round(amount * damageTakenMulOf(p.statuses)))
   p.combat = OUT_OF_COMBAT_S
-  p.hp = Math.max(0, p.hp - amount)
+  // 唤灵之盾先于血量吸收。盾吃满时玩家仍算「在战斗中」，只是不掉血、不刷飘字
+  const absorbed = consumeAbsorb(p.statuses, raw)
+  if (absorbed > 0) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: `唤灵之盾吸收了 ${absorbed} 点伤害`,
+    })
+  }
+  const real = raw - absorbed
+  if (real <= 0) return
+  p.hp = Math.max(0, p.hp - real)
   room.events.push({
     type: 'damage', targetKind: 'player', targetId: p.id,
-    amount, x: p.x, y: p.y,
+    amount: real, x: p.x, y: p.y,
   })
   if (p.hp === 0) {
     p.dead = true
@@ -295,6 +368,81 @@ export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
  * 的射程。「超出射程不结算」是既有不变量，tests/server.skills.test.ts 钉着，
  * 容差不许渗进这里 —— 否则 5px 外的目标也会掉血。
  */
+
+/**
+ * 单体招式的伤害：基础值 + 目标身上指定状态的层数加成，命中后整条消耗。
+ * 游侠 60 级追风逐电「按追魂风箭层数追加伤害（触发后该状态消失）」用。
+ * 只在真的打中（射程内、目标存在）之后才调用，所以不会白消耗层数。
+ */
+function targetedDamage(
+  p: PlayerState, spec: Extract<AttackSpec, { kind: 'targeted' }>,
+  target: { statuses: StatusInstance[]; hp: number; maxHp: number },
+): number {
+  let base = playerDamage(p, spec.dmgType, spec.dmgMul)
+  // 铃引秘箓：目标有吸收盾就整盾击破，并追加一份伤害（数额 demo 自创）。
+  // 击破发生在伤害之前——否则盾会先把追加伤害也吸收掉，读起来像没生效。
+  if (spec.breakShield) {
+    const shield = absorbOf(target.statuses)
+    if (shield > 0) {
+      consumeAbsorb(target.statuses, shield)
+      base += spec.breakShield.bonus
+    }
+  }
+  // 星火长羽：按目标当前生命比例决定是否追加伤害。坏读数一律不加成
+  if (spec.lowHpBonus) {
+    const { threshold, bonus } = spec.lowHpBonus
+    if (Number.isFinite(target.hp) && Number.isFinite(target.maxHp)
+      && target.maxHp > 0 && target.hp >= 0 && target.hp / target.maxHp <= threshold) {
+      base += bonus
+    }
+  }
+  // 灵飞尊威：反向条件，目标生命比例高于阈值才加成；坏读数同样不加成
+  if (spec.highHpBonus) {
+    const { threshold, bonus } = spec.highHpBonus
+    if (Number.isFinite(target.hp) && Number.isFinite(target.maxHp)
+      && target.maxHp > 0 && target.hp >= 0 && target.hp / target.maxHp >= threshold) {
+      base += bonus
+    }
+  }
+  const cs = spec.consumeStacks
+  if (!cs || !Object.prototype.hasOwnProperty.call(STATUSES, cs.id)) return base
+  const inst = target.statuses.find((s) => s.id === cs.id)
+  if (!inst) return base
+  const cap = STATUSES[cs.id].maxStacks ?? 1
+  const raw = Number.isFinite(inst.stacks) ? Math.floor(inst.stacks) : 1
+  const stacks = Math.min(Math.max(1, raw), cap)
+  target.statuses = target.statuses.filter((s) => s !== inst)
+  return base + Math.round(stacks * cs.dmgPerStack)
+}
+
+/**
+ * 按实际扣血吸血（游侠 45 级风驰箭走）。目标身上指定状态的层数越高，
+ * 吸血比例越高；层数不消耗。盾吸收与溢出伤害不算吸血来源。
+ */
+function applyLifesteal(
+  room: Room, p: PlayerState, dealt: number,
+  target: { statuses: StatusInstance[] }, spec: Extract<AttackSpec, { kind: 'targeted' }>,
+): void {
+  const ls = spec.lifesteal
+  if (!ls || dealt <= 0 || p.dead) return
+  let stacks = 0
+  if (Object.prototype.hasOwnProperty.call(STATUSES, ls.id)) {
+    const st = target.statuses.find((s) => s.id === ls.id)
+    const raw = st && Number.isFinite(st.stacks) ? Math.floor(st.stacks) : 0
+    stacks = Math.min(Math.max(0, raw), STATUSES[ls.id].maxStacks ?? 1)
+  }
+  const ratio = ls.base + stacks * ls.perStack
+  if (!Number.isFinite(ratio) || ratio <= 0) return
+  const heal = Math.round(dealt * ratio)
+  if (heal <= 0 || p.hp >= p.maxHp) return
+  const before = p.hp
+  p.hp = Math.min(p.maxHp, p.hp + heal)
+  if (p.hp > before) {
+    room.events.push({
+      type: 'heal', targetId: p.id, amount: p.hp - before, x: p.x, y: p.y,
+    })
+  }
+}
 function applyTargeted(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'targeted' }>,
 ): void {
@@ -304,20 +452,23 @@ function applyTargeted(
   if (foe && p.targetId === foe.id) {
     if (!inRange(p.x, p.y, PLAYER_R, foe.x, foe.y, PLAYER_R, spec.range)) return
     applyAll(foe, spec.applies)
-    hurtDuel(room, foe, damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul))
+    const dealt0 = foe.hp
+    hurtDuel(room, foe, targetedDamage(p, spec, foe))
+    applyLifesteal(room, p, dealt0 - foe.hp, foe, spec)
     return
   }
   const m = room.mobs.get(p.targetId)
   if (!m || m.dead) return
   if (!inRange(p.x, p.y, PLAYER_R, m.x, m.y, MOB_R, spec.range)) return
   applyAll(m, spec.applies)
-  hurtMob(room, m, damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul), p.id)
+  const dealt = hurtMob(room, m, targetedDamage(p, spec, m), p.id)
+  applyLifesteal(room, p, dealt, m, spec)
 }
 
 function applySelfAoe(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'self_aoe' }>,
 ): void {
-  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul)
+  const dmg = playerDamage(p, spec.dmgType, spec.dmgMul)
   for (const m of room.mobs.values()) {
     if (m.dead) continue
     if (!circlesOverlap(p.x, p.y, spec.radius, m.x, m.y, MOB_R)) continue
@@ -368,7 +519,7 @@ function spawnProjectile(
     vx: (dx / d) * spec.speed,
     vy: (dy / d) * spec.speed,
     radius: spec.radius,
-    damage: damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul),
+    damage: playerDamage(p, spec.dmgType, spec.dmgMul),
     // 命中时挂什么，出膛时就定下来带走
     applies: spec.applies ? spec.applies.map((a) => ({ ...a })) : [],
     traveled: 0,
@@ -400,7 +551,7 @@ function applyGroundAoe(
 ): void {
   const { x: lx, y: ly } = clampToRange(room, p, spec.range, tx, ty)
 
-  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul)
+  const dmg = playerDamage(p, spec.dmgType, spec.dmgMul)
   const foe = duelFoe(room, p)
   if (foe && circlesOverlap(lx, ly, spec.radius, foe.x, foe.y, PLAYER_R)) {
     hurtDuel(room, foe, dmg)
@@ -415,14 +566,16 @@ function applyGroundAoe(
 export function applyAllyArea(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_area' }>,
 ): void {
-  const foeId = duelFoe(room, p)?.id
   for (const other of room.players.values()) {
-    if (other.dead) continue
-    // 切磋对手是敌人不是己方：给他回血等于白送对手一瓶药（与 applyDispel 同一条判据）
-    if (foeId !== undefined && other.id === foeId) continue
+    // 治疗遵守完整的切磋隔离，不只是排除对手本人
+    if (!canReceiveSupport(room, p, other)) continue
     if (!circlesOverlap(p.x, p.y, spec.radius, other.x, other.y, PLAYER_R)) continue
     const before = other.hp
-    other.hp = Math.min(other.maxHp, other.hp + spec.heal)
+    // 重伤削减的是「受到的」治疗，所以乘数取自目标身上而不是施法者
+    const heal = Math.round(spec.heal * healTakenMulOf(other.statuses))
+    other.hp = Math.min(other.maxHp, other.hp + heal)
+    // 满血的人别推 amount=0 的飘字——与 applyAllyHeal、状态跳同一条规矩
+    if (other.hp === before) continue
     room.events.push({
       type: 'heal', targetId: other.id,
       amount: other.hp - before, x: other.x, y: other.y,
@@ -445,17 +598,23 @@ function applyLineAoe(
     const dy = ty - p.y
     if (Math.hypot(dx, dy) > 0.001) facing = Math.atan2(dy, dx)
   }
-  const dmg = damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul)
+  const base = playerDamage(p, spec.dmgType, spec.dmgMul)
+  // 按盾加伤要按**每个目标各自的盾量**算，不能在循环外算一个公用伤害
+  const dmgFor = (target: { statuses: StatusInstance[] }): number => {
+    if (!spec.shieldBonus) return base
+    const shield = absorbOf(target.statuses)
+    return shield > 0 ? base + Math.round(shield * spec.shieldBonus.perShield) : base
+  }
   const foe = duelFoe(room, p)
   if (foe && inLine(p.x, p.y, facing, spec.range, spec.width, foe.x, foe.y, PLAYER_R)) {
     applyAll(foe, spec.applies)
-    hurtDuel(room, foe, dmg)
+    hurtDuel(room, foe, dmgFor(foe))
   }
   for (const m of room.mobs.values()) {
     if (m.dead) continue
     if (!inLine(p.x, p.y, facing, spec.range, spec.width, m.x, m.y, MOB_R)) continue
     applyAll(m, spec.applies)
-    hurtMob(room, m, dmg, p.id)
+    hurtMob(room, m, dmgFor(m), p.id)
   }
 }
 
@@ -469,10 +628,16 @@ function applyLineAoe(
 function applyAllyBuff(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_buff' }>,
 ): void {
+  // range = 0 是「只给自己」的约定（游侠 箭神护体）。
+  // 不能靠「距离 0 最近」来挑：另一个玩家正好站在同一格时会按 Map 迭代顺序抢走 buff。
+  if (spec.range === 0) {
+    applyAll(p, spec.applies)
+    return
+  }
   let target: PlayerState | null = null
   let best = Infinity
   for (const other of room.players.values()) {
-    if (other.dead) continue
+    if (!canReceiveSupport(room, p, other)) continue
     const d = Math.hypot(other.x - p.x, other.y - p.y)
     if (d > spec.range || d >= best) continue
     best = d
@@ -501,7 +666,8 @@ export function applyPlayerStatusTick(room: Room, p: PlayerState, t: StatusTick)
     return
   }
   const before = p.hp
-  p.hp = Math.min(p.maxHp, p.hp + t.amount)
+  const heal = Math.round(t.amount * healTakenMulOf(p.statuses))
+  p.hp = Math.min(p.maxHp, p.hp + heal)
   if (p.hp > before) {
     room.events.push({
       type: 'heal', targetId: p.id,
@@ -524,7 +690,8 @@ export function applyMobStatusTick(room: Room, m: MobState, t: StatusTick): void
     return
   }
   const before = m.hp
-  m.hp = Math.min(m.maxHp, m.hp + t.amount)
+  const heal = Math.round(t.amount * healTakenMulOf(m.statuses))
+  m.hp = Math.min(m.maxHp, m.hp + heal)
   if (m.hp > before) {
     room.events.push({ type: 'heal', targetId: m.id, amount: m.hp - before, x: m.x, y: m.y })
   }
@@ -539,7 +706,7 @@ export function placeArrowField(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'arrow_field' }>,
   tx?: number, ty?: number,
 ): void {
-  clearOwnFields(room, p.id)
+  tellReplacedField(room, p.id, clearOwnFields(room, p.id))
   const { x, y } = clampToRange(room, p, spec.range, tx, ty)
   const id = room.nextFieldId()
   room.fields.set(id, {
@@ -549,7 +716,7 @@ export function placeArrowField(
     x,
     y,
     radius: spec.radius,
-    damage: damageOf(powerFor(p.cls, p.level, spec.dmgType, equipBonus(p.equipped)), spec.dmgMul),
+    damage: playerDamage(p, spec.dmgType, spec.dmgMul),
     // 放下就先射一箭，不然玩家要等一个 interval 才看到反应
     cd: 0,
     cdMax: spec.interval,
@@ -560,11 +727,30 @@ export function placeArrowField(
 
 /**
  * 清掉这个玩家已有的阵法。官方明文「召唤其他阵法会让该阵法消失」，
- * 所以一人同时只有一座，**两种阵法共享这条规则**。
+ * 所以一人同时只有一座，**两种阵法共享这条规则**。返回被清掉的数量，
+ * 供调用方决定要不要给一句提示。
  */
-function clearOwnFields(room: Room, ownerId: string): void {
+function clearOwnFields(room: Room, ownerId: string): number {
+  let n = 0
   for (const [id, f] of room.fields) {
-    if (f.ownerId === ownerId) room.fields.delete(id)
+    if (f.ownerId === ownerId) {
+      room.fields.delete(id)
+      n++
+    }
+  }
+  return n
+}
+
+/**
+ * 顶掉旧阵法时给施法者一句提示。互斥规则原本是静默的：玩家连按两次放阵，
+ * 画面上只看到新阵出现，完全不知道旧阵已经没了——而「阵法互斥」是官方明文，
+ * 该让玩家读得到。没顶掉（第一次放、旧阵已到期）就不刷空提示。
+ */
+function tellReplacedField(room: Room, playerId: string, cleared: number): void {
+  if (cleared > 0) {
+    room.events.push({
+      type: 'notice', playerId, text: '旧阵法已消失，新阵法已放置',
+    })
   }
 }
 
@@ -576,7 +762,7 @@ export function placeTrapField(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'trap_field' }>,
   tx?: number, ty?: number,
 ): void {
-  clearOwnFields(room, p.id)
+  tellReplacedField(room, p.id, clearOwnFields(room, p.id))
   const { x, y } = clampToRange(room, p, spec.range, tx, ty)
   const id = room.nextFieldId()
   room.fields.set(id, {
@@ -595,29 +781,113 @@ export function placeTrapField(
 }
 
 /**
+ * 放一座减伤阵法（游侠 御箭阵）。官方「降低附近队友受伤」，
+ * 所以复用以己方为对象的 stepFields guard 分支，不自动攻击、触碰也不消耗。
+ */
+export function placeGuardField(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'guard_field' }>,
+  tx?: number, ty?: number,
+): void {
+  tellReplacedField(room, p.id, clearOwnFields(room, p.id))
+  const { x, y } = clampToRange(room, p, spec.range, tx, ty)
+  const id = room.nextFieldId()
+  room.fields.set(id, {
+    id,
+    ownerId: p.id,
+    kind: 'guard',
+    x,
+    y,
+    radius: spec.radius,
+    damage: 0,
+    cd: 0,
+    cdMax: 0,
+    ttl: spec.duration,
+    applies: spec.applies.map((a) => ({ ...a })),
+  })
+}
+
+/**
+ * 放一座燃烧场（游侠 炙火长箭）。落地那一瞬先打一次直伤，
+ * 之后每 tick 给场内敌人续上 DoT 与缚足，直到阵法到期。
+ */
+export function placeRainField(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'rain_field' }>,
+  tx?: number, ty?: number,
+): void {
+  tellReplacedField(room, p.id, clearOwnFields(room, p.id))
+  const { x, y } = clampToRange(room, p, spec.range, tx, ty)
+  const id = room.nextFieldId()
+  room.fields.set(id, {
+    id, ownerId: p.id, kind: 'rain', x, y, radius: spec.radius,
+    damage: playerDamage(p, spec.dmgType, spec.dmgMul),
+    cd: 0, cdMax: spec.interval, ttl: spec.duration,
+    applies: spec.applies.map((a) => ({ ...a })),
+  })
+}
+
+export function placeBurnField(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'burn_field' }>,
+  tx?: number, ty?: number,
+): void {
+  tellReplacedField(room, p.id, clearOwnFields(room, p.id))
+  const { x, y } = clampToRange(room, p, spec.range, tx, ty)
+  const damage = playerDamage(p, spec.dmgType, spec.dmgMul)
+  const foe = duelFoe(room, p)
+  if (foe && !foe.dead && circlesOverlap(x, y, spec.radius, foe.x, foe.y, PLAYER_R)) {
+    applyAll(foe, spec.applies)
+    hurtDuel(room, foe, damage)
+  }
+  for (const m of room.mobs.values()) {
+    if (m.dead || !circlesOverlap(x, y, spec.radius, m.x, m.y, MOB_R)) continue
+    applyAll(m, spec.applies)
+    hurtMob(room, m, damage, p.id)
+  }
+  const id = room.nextFieldId()
+  room.fields.set(id, {
+    id, ownerId: p.id, kind: 'burn', x, y, radius: spec.radius,
+    damage, cd: 0, cdMax: 0, ttl: spec.duration,
+    applies: spec.applies.map((a) => ({ ...a })),
+  })
+}
+
+/**
  * 己方单体瞬回（仙术士 回春术 / 续命诀）。挑射程内离自己最近的一个己方目标
  * （含自己）——与 applyAllyBuff 同一套挑法，官方原文是「己方单体」。
  */
 export function applyAllyHeal(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_heal' }>,
 ): void {
-  // 治疗遵守切磋隔离：场外第三人不能隔着场次给正在切磋的队友回血，
-  // 切磋中的人只能治自己（对手是敌人，更不能被按血量挑进来）。
-  const casterDuel = room.duelOf(p.id)
-  const cands = [...room.players.values()].filter((o) => (
-    casterDuel ? o.id === p.id : !room.duelOf(o.id)
-  ))
+  // 与范围治疗/增益/驱散共用同一套切磋隔离判据
+  const cands = [...room.players.values()].filter((o) => canReceiveSupport(room, p, o))
   const targetId = pickHealTarget(cands, p.x, p.y, spec.range)
   if (!targetId) return
   const target = room.players.get(targetId)
   if (!target) return
   const before = target.hp
-  target.hp = Math.min(target.maxHp, target.hp + spec.heal)
+  const heal = Math.round(spec.heal * healTakenMulOf(target.statuses))
+  target.hp = Math.min(target.maxHp, target.hp + heal)
   if (target.hp > before) {
     room.events.push({
       type: 'heal', targetId: target.id,
       amount: target.hp - before, x: target.x, y: target.y,
     })
+  }
+}
+
+/**
+ * 己方多人持续增益（仙术士 玄冰护盾）。官方「令己方多人处于玄盾状态，
+ * 受伤 −10%」，所以按半径覆盖所有存活己方，不是挑最近的一个。
+ *
+ * 切磋对手是敌人不是己方：给他减伤等于白送对手一层护体（与 applyDispel 同判据）。
+ * 施法者自己站在圆心，必然被覆盖。
+ */
+function applyAllyAreaBuff(
+  room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_area_buff' }>,
+): void {
+  for (const other of room.players.values()) {
+    if (!canReceiveSupport(room, p, other)) continue
+    if (!circlesOverlap(p.x, p.y, spec.radius, other.x, other.y, PLAYER_R)) continue
+    applyAll(other, spec.applies)
   }
 }
 
@@ -630,12 +900,9 @@ export function applyAllyHeal(
 export function applyDispel(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'dispel' }>,
 ): void {
-  const foeId = duelFoe(room, p)?.id
   let cleared = 0
   for (const other of room.players.values()) {
-    if (other.dead) continue
-    // 切磋对手是敌人不是己方：驱散替他清毒等于白送队友
-    if (foeId !== undefined && other.id === foeId) continue
+    if (!canReceiveSupport(room, p, other)) continue
     if (Math.hypot(other.x - p.x, other.y - p.y) > spec.radius) continue
     other.statuses = other.statuses.filter((s) => {
       // 运行时 id 不受类型约束（旧存档/混版本快照）：未知 id 不清，
@@ -672,6 +939,50 @@ export function stepFields(room: Room): void {
     // 箭阵 / 旋箭阵在切磋中整个原型都变成空按钮
     const owner = room.players.get(f.ownerId)
     const foe = owner ? duelFoe(room, owner) : null
+    if (f.kind === 'guard') {
+      // 御箭阵：每 tick 给阵内己方续上减伤（applies 存在 FieldState 里，
+      // 不新增协议字段）。切磋隔离与友方支援同判据：对手是敌人不是队友。
+      if (owner) {
+        for (const other of room.players.values()) {
+          if (!canReceiveSupport(room, owner, other)) continue
+          if (!circlesOverlap(f.x, f.y, f.radius, other.x, other.y, PLAYER_R)) continue
+          applyAll(other, f.applies)
+        }
+      }
+      continue
+    }
+    if (f.kind === 'burn') {
+      // 施法者离场后残留的阵法不该继续伤害场上的人（与 guard 分支同判据）
+      if (!owner) continue
+      // 燃烧阵每 tick 给场内敌人续状态（DoT/缚足），不自动打直伤，触碰也不消耗。
+      // 切磋对手是敌人不是队友，不认的话这一招在切磋里只剩落地一击。
+      if (foe && !foe.dead
+        && circlesOverlap(f.x, f.y, f.radius, foe.x, foe.y, PLAYER_R)) {
+        applyAll(foe, f.applies)
+      }
+      for (const m of room.mobs.values()) {
+        if (m.dead || !circlesOverlap(f.x, f.y, f.radius, m.x, m.y, MOB_R)) continue
+        applyAll(m, f.applies)
+      }
+      continue
+    }
+    if (f.kind === 'rain') {
+      if (!owner) continue
+      f.cd = f.cd > TICK_DT ? f.cd - TICK_DT : 0
+      if (f.cd > 0) continue
+      f.cd = f.cdMax
+      if (foe && !foe.dead
+        && circlesOverlap(f.x, f.y, f.radius, foe.x, foe.y, PLAYER_R)) {
+        applyAll(foe, f.applies)
+        hurtDuel(room, foe, f.damage)
+      }
+      for (const m of room.mobs.values()) {
+        if (m.dead || !circlesOverlap(f.x, f.y, f.radius, m.x, m.y, MOB_R)) continue
+        applyAll(m, f.applies)
+        hurtMob(room, m, f.damage, f.ownerId)
+      }
+      continue
+    }
     if (f.kind === 'trap') {
       // 触碰即挂状态、阵法立刻消失（官方明文）。切磋对手也算「敌人」
       if (foe && !foe.dead
@@ -745,7 +1056,11 @@ export function resolvePlayerAction(
     case 'ally_heal': applyAllyHeal(room, p, spec); break
     case 'dispel': applyDispel(room, p, spec); break
     case 'trap_field': placeTrapField(room, p, spec, tx, ty); break
+    case 'guard_field': placeGuardField(room, p, spec, tx, ty); break
+    case 'burn_field': placeBurnField(room, p, spec, tx, ty); break
+    case 'rain_field': placeRainField(room, p, spec, tx, ty); break
     case 'ally_buff': applyAllyBuff(room, p, spec); break
+    case 'ally_area_buff': applyAllyAreaBuff(room, p, spec); break
   }
 }
 
@@ -851,7 +1166,8 @@ export function regenAll(room: Room): void {
     }
     if (!due(p) || p.hp >= p.maxHp) continue
     const before = p.hp
-    p.hp = Math.min(p.maxHp, p.hp + regenTickAmount(p.maxHp))
+    const heal = Math.round(regenTickAmount(p.maxHp) * healTakenMulOf(p.statuses))
+    p.hp = Math.min(p.maxHp, p.hp + heal)
     // 走已有的 heal 事件，客户端那侧的绿色飘字一行都不用改
     room.events.push({
       type: 'heal', targetId: p.id, amount: p.hp - before, x: p.x, y: p.y,
@@ -865,7 +1181,8 @@ export function regenAll(room: Room): void {
       continue
     }
     if (!due(m) || m.hp >= m.maxHp) continue
-    m.hp = Math.min(m.maxHp, m.hp + regenTickAmount(m.maxHp))
+    const heal = Math.round(regenTickAmount(m.maxHp) * healTakenMulOf(m.statuses))
+    m.hp = Math.min(m.maxHp, m.hp + heal)
   }
 }
 

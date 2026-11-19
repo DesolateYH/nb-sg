@@ -11,8 +11,12 @@
 export type StatusId =
   | 'zhuihun' | 'hunmi' | 'jiansu' | 'zaisheng' | 'zhongdu'
   | 'shehun' | 'zhisi' | 'zhuihunfengjian' | 'fuzu' | 'jiying' | 'xuanyun'
+  | 'xiandun' | 'zhongshang' | 'shuairuo' | 'wuli' | 'xuruo' | 'huanlingzhi' | 'yishang'
+  | 'huanmeng'
 
-export type StatusEffect = 'dot' | 'regen' | 'moveMul' | 'actionBlock'
+export type StatusEffect =
+  | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
+  | 'dmgTakenMul' | 'healTakenMul' | 'attrDown' | 'dmgDealtMul' | 'absorb'
 
 export interface StatusDef {
   /** 官方叫法 */
@@ -30,6 +34,10 @@ export interface StatusDef {
    * 官方明写「最大叠 10 层」，别的官方状态都没给层数上限。
    */
   maxStacks?: number
+  /** 仅 attrDown：mag 扣在哪几条属性上。官方「衰弱＝武力智力−5」就填这两条 */
+  attrs?: readonly ('wuli' | 'zhili' | 'tizhi' | 'minjie')[]
+  /** 叠到 maxStacks 时自动挂上的另一个状态（官方「幻梦叠 3 层眩晕 2 秒」） */
+  trigger?: { id: StatusId; duration: number }
 }
 
 /**
@@ -100,6 +108,65 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   // 但官方是两个不同的词（昏迷来自豪杰斧类招式，眩晕来自游侠旋箭阵与
   // 唤灵灵蝶翩幻梦），判据同缚足 vs 减速
   xuanyun: { name: '眩晕', glyph: '眩', color: 0xe8a13a, harmful: true, effect: 'actionBlock' },
+
+  // 官方仙术士 1 级「玄冰护盾：令己方多人处于玄盾状态，受伤 −10%」，
+  // 与游侠 1 级「箭神护体：降低自己受到的伤害」（幅度官方未公布，demo 取 0.9）。
+  // mag 是**受伤乘数**：< 1 减伤、> 1 易伤；漏传时默认 1（不受影响）。
+  // 有益状态所以 harmful=false：驱散不清它，切磋结束按既有规则也不清有益状态。
+  xiandun: { name: '玄盾', glyph: '盾', color: 0x5fb4e8, harmful: false, effect: 'dmgTakenMul' },
+
+  // 官方游侠 20 级疾如雷电「重伤（受治疗降低，叠 3 层）+ 多目标」。
+  // 官方只给了叠层上限，没给每层的削减幅度——demo 取每层 ×0.8（三层约 ×0.512），
+  // 幅度是自创，与 STATUS_SCALE 无关，不许拿官方 DoT 那套换算硬套。
+  zhongshang: {
+    name: '重伤', glyph: '伤', color: 0xd94f4f, harmful: true,
+    effect: 'healTakenMul', maxStacks: 3,
+  },
+
+  // 官方豪杰 15 级神工鬼斧「昏迷 + 衰弱（武力智力 −5）」。
+  // −5 是官方明写的属性点数；持续时长官方未公布，demo 取 9 秒。
+  shuairuo: {
+    name: '衰弱', glyph: '衰', color: 0x9b6fd4, harmful: true,
+    effect: 'attrDown', attrs: ['wuli', 'zhili'],
+  },
+
+  // 官方游侠 70 级日月如箭「无力（造成伤害降低，叠 3 层）+ 多目标」。
+  // 每层 ×0.8（三层约 ×0.512）是 demo 自创，官方只给了叠层上限。
+  wuli: {
+    name: '无力', glyph: '无', color: 0x8a94a6, harmful: true,
+    effect: 'dmgDealtMul', maxStacks: 3,
+  },
+
+  // 官方唤灵 70 级百川激铃「多目标；虚弱（全属性 −3）」。
+  // −3 是官方明写，四条属性都记进 attrPenaltyOf；本 demo 的出伤基数按
+  // 削减后的武力/智力现算，体质/敏捷派生（血上限/攻速）仍按既有结算时点，
+  // 不做逐 tick 的动态改血——那会在减益到期时留下一个「血上限忽高忽低」的界面问题。
+  xuruo: {
+    name: '虚弱', glyph: '虚', color: 0x8f7bb5, harmful: true,
+    effect: 'attrDown', attrs: ['wuli', 'zhili', 'tizhi', 'minjie'],
+  },
+
+  // 官方唤灵 1 级真言灵障「伤害部分转换为可吸收伤害的唤灵之盾」。
+  // mag 在这里不是乘数也不是跳量，而是**剩余盾量**，会随受击递减（见 consumeAbsorb）。
+  // 官方未公布转化比例/盾额上限，demo 用固定盾量 30、持续 12 秒，明标自创。
+  huanlingzhi: {
+    name: '唤灵之盾', glyph: '盾', color: 0xf0c94b, harmful: false, effect: 'absorb',
+  },
+
+  // 官方游侠 55 级箭无虚发「易伤（叠 3 层），概率叠 1–3 层」。
+  // 每层 ×1.2（三层 ×1.728）是 demo 自创，官方只给了叠层上限。
+  // 与玄盾 ×0.9 一减一增，按 statusMulOf 的规则相乘。
+  yishang: {
+    name: '易伤', glyph: '伤', color: 0xe86a4f, harmful: true,
+    effect: 'dmgTakenMul', maxStacks: 3,
+  },
+
+  // 官方唤灵 140 级灵蝶翩幻梦「幻梦（减速，叠 3 层眩晕 2 秒）」。
+  // 减速幅度官方未公布，demo 取每层 ×0.8；叠满触发的眩晕是官方明文。
+  huanmeng: {
+    name: '幻梦', glyph: '梦', color: 0xb58fe0, harmful: true,
+    effect: 'moveMul', maxStacks: 3, trigger: { id: 'xuanyun', duration: 2 },
+  },
 }
 
 /**
@@ -191,9 +258,11 @@ export function applyStatus(
   if (!Object.prototype.hasOwnProperty.call(STATUSES, id)) return
   if (!Number.isFinite(duration) || duration <= 0) return
   const def = STATUSES[id]
-  // 缺省幅度按效果解释：移速状态缺省是「原速」（1），其余（dot/regen/actionBlock）是 0。
-  // 一律缺省 0 会把漏传 mag 的减速当成 mag = 0，moveMulOf 算出来就是原地不动。
-  const fallback = def.effect === 'moveMul' ? 1 : 0
+  // 缺省幅度按效果解释：移速与乘算类减伤缺省是「原价」（1），
+  // 其余（dot/regen/actionBlock）是 0。一律缺省 0 会把漏传 mag 的减速当成原地不动，
+  // 也会把漏传 mag 的玄盾当成「受到 0 倍伤害」= 无敌。
+  const fallback = def.effect === 'moveMul' || def.effect === 'dmgTakenMul'
+    || def.effect === 'healTakenMul' || def.effect === 'dmgDealtMul' ? 1 : 0
   const raw = Number.isFinite(mag) ? (mag as number) : fallback
   const m = Math.max(0, raw)
   const cur = list.find((s) => s.id === id)
@@ -205,9 +274,14 @@ export function applyStatus(
     const curStacks = Number.isFinite(cur.stacks) && cur.stacks >= 1 ? Math.floor(cur.stacks) : 0
     // 叠层：涨到上限就不再涨。不可叠的状态 maxStacks 缺省 1，所以恒为 1
     cur.stacks = Math.min(curStacks + 1, def.maxStacks ?? 1)
+    if (def.trigger && cur.stacks >= (def.maxStacks ?? 1)) {
+      applyStatus(list, def.trigger.id, def.trigger.duration)
+    }
     return
   }
   list.push({ id, remain: duration, mag: m, acc: 0, stacks: 1 })
+  const cap = def.maxStacks ?? 1
+  if (def.trigger && cap <= 1) applyStatus(list, def.trigger.id, def.trigger.duration)
 }
 
 /**
@@ -294,6 +368,124 @@ export function moveMulOf(list: StatusInstance[]): number {
     if (m > 1 && m > haste) haste = m
   }
   return slow * haste
+}
+
+/**
+ * 乘算类状态的统一读取入口。mag 是乘数（>1 增强、<1 减弱），叠层按次数复利：
+ * 一层 0.8 就是 ×0.8，三层就是 ×0.8³。
+ *
+ * 同方向取最强而不是相乘：与 moveMulOf 同一条规则——官方没给合并规则，
+ * 相乘会让两个 0.9 叠成 0.81，三个叠成 0.729，很快就刀枪不入。
+ * 一减一增是两股力量，相乘保留两者的效果。
+ *
+ * 脏数据一律跳过（未知 id、非有限 / ≤0 的 mag），全无效时返回 1。
+ * 快照与存档的 id 不受类型约束，未知 id 不能把乘数变成 0（= 免伤）。
+ */
+export function statusMulOf(
+  list: StatusInstance[], effect: 'dmgTakenMul' | 'healTakenMul' | 'dmgDealtMul',
+): number {
+  if (!Array.isArray(list)) return 1
+  let weaken = 1
+  let strengthen = 1
+  for (const s of list) {
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    if (STATUSES[s.id].effect !== effect) continue
+    if (!Number.isFinite(s.mag) || s.mag <= 0) continue
+    const stacks = Number.isFinite(s.stacks) && s.stacks >= 1
+      ? Math.min(Math.floor(s.stacks), STATUSES[s.id].maxStacks ?? 1) : 1
+    const raw = Math.pow(s.mag, Math.max(1, stacks))
+    if (!Number.isFinite(raw) || raw <= 0) continue
+    if (raw < 1 && raw < weaken) weaken = raw
+    if (raw > 1 && raw > strengthen) strengthen = raw
+  }
+  return weaken * strengthen
+}
+
+/** 受到的伤害乘数。没有玄盾 / 易伤时恒为 1，受伤计算逐位不变 */
+export function damageTakenMulOf(list: StatusInstance[]): number {
+  return statusMulOf(list, 'dmgTakenMul')
+}
+
+/** 受到的治疗乘数。重伤叠满才明显，单层 0.8、三层约 0.512 */
+export function healTakenMulOf(list: StatusInstance[]): number {
+  return statusMulOf(list, 'healTakenMul')
+}
+
+/** 造成的伤害乘数。读施法者身上的无力，读目标身上的没有意义 */
+export function damageDealtMulOf(list: StatusInstance[]): number {
+  return statusMulOf(list, 'dmgDealtMul')
+}
+
+/** 四条属性的削减量。返回负值，直接交给 sumAttrs 与等级/装备属性相加 */
+export interface AttrPenalty {
+  wuli: number
+  zhili: number
+  tizhi: number
+  minjie: number
+}
+
+/**
+ * 属性削减量。同名多条只取最强的一档（与移速/减伤同规则，不相加），
+ * 只扣 StatusDef.attrs 指定的那几条属性。
+ *
+ * 返回负值而不是「扣多少」的正数，是为了能直接喂给 sumAttrs：
+ * `sumAttrs(sumAttrs(attrsOf, equipBonus), penalty)` 就是当前有效属性。
+ */
+export function attrPenaltyOf(list: StatusInstance[]): AttrPenalty {
+  const out: AttrPenalty = { wuli: 0, zhili: 0, tizhi: 0, minjie: 0 }
+  if (!Array.isArray(list)) return out
+  for (const s of list) {
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    const def = STATUSES[s.id]
+    if (def.effect !== 'attrDown' || !def.attrs) continue
+    if (!Number.isFinite(s.mag) || s.mag <= 0) continue
+    for (const key of def.attrs) out[key] = Math.min(out[key], -s.mag)
+  }
+  return out
+}
+
+/** 当前剩余盾量之和。脏数据不溶解；盾是可消耗资源，不是常驻乘数 */
+export function absorbOf(list: StatusInstance[]): number {
+  if (!Array.isArray(list)) return 0
+  let total = 0
+  for (const s of list) {
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    if (STATUSES[s.id].effect !== 'absorb') continue
+    if (!Number.isFinite(s.mag) || s.mag <= 0) continue
+    total += s.mag
+  }
+  return Number.isFinite(total) ? total : 0
+}
+
+/**
+ * 从状态列表里扣盾，返回实际吸收量。就地改 mag（盾量随受击下降），
+ * 盾归零时整条移除；不新增协议字段，也不碰 hp。
+ */
+export function consumeAbsorb(list: StatusInstance[], amount: number): number {
+  if (!Array.isArray(list) || !Number.isFinite(amount) || amount <= 0) return 0
+  let left = amount
+  let absorbed = 0
+  for (const s of list) {
+    if (left <= 0) break
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    if (STATUSES[s.id].effect !== 'absorb') continue
+    if (!Number.isFinite(s.mag) || s.mag <= 0) continue
+    const used = Math.min(s.mag, left)
+    s.mag -= used
+    left -= used
+    absorbed += used
+  }
+  for (let i = list.length - 1; i >= 0; i--) {
+    const s = list[i]
+    if (s && typeof s.id === 'string'
+      && Object.prototype.hasOwnProperty.call(STATUSES, s.id)
+      && STATUSES[s.id].effect === 'absorb' && s.mag <= 0) list.splice(i, 1)
+  }
+  return absorbed
 }
 
 export function actionBlockedOf(list: StatusInstance[]): boolean {
