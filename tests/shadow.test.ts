@@ -61,6 +61,20 @@ describe('shadowRings', () => {
       expect(r.ry).toBeGreaterThan(0)
     }
   })
+
+  it('非有限层数/浓度不抛错也不产出 NaN', () => {
+    for (const layers of [NaN, Infinity, -Infinity]) {
+      const rings = shadowRings(20, 12, 0.3, layers)
+      expect(rings.length).toBeGreaterThanOrEqual(1)
+      for (const r of rings) {
+        expect(Number.isFinite(r.rx) && Number.isFinite(r.ry) && Number.isFinite(r.alpha)).toBe(true)
+      }
+    }
+    for (const alpha of [NaN, Infinity, -Infinity]) {
+      const rings = shadowRings(20, 12, alpha, 4)
+      for (const r of rings) expect(Number.isFinite(r.alpha)).toBe(true)
+    }
+  })
 })
 
 describe('compositeAlpha', () => {

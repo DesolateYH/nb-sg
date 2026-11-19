@@ -43,8 +43,10 @@ const DEFAULT_LAYERS = 6
 export function shadowRings(
   rx: number, ry: number, alpha: number, layers = DEFAULT_LAYERS,
 ): ShadowRing[] {
-  const n = Math.max(1, Math.round(layers))
-  const t = Math.min(1, Math.max(0, alpha))
+  // 非有限层数会算出 NaN 或 Infinity 的 Array.from 长度（前者空数组、后者 RangeError），
+  // 非有限浓度会让反解的 alpha 变 NaN。都退化成安全值：默认层数 / 不显示。
+  const n = Math.max(1, Number.isFinite(layers) ? Math.round(layers) : DEFAULT_LAYERS)
+  const t = Number.isFinite(alpha) ? Math.min(1, Math.max(0, alpha)) : 0
   // 反解每层的 alpha，使 n 层叠加后正好是 t
   const a = n === 1 ? t : 1 - Math.pow(1 - t, 1 / n)
   return Array.from({ length: n }, (_, i) => {
