@@ -23,7 +23,7 @@ import { PART_NAME, equipBonus, equipOf, type EquipPart } from '../shared/equip'
 import { MIN_CLIENT_VERSION, PROTOCOL_VERSION, parseClientMsg } from '../shared/protocol'
 import type { ErrorCode, ServerMsg } from '../shared/protocol'
 import type { DropState, PlayerState } from '../shared/types'
-import { addItem, consumeItem, consumeSlot, countOf } from './inventory'
+import { addItem, consumeItem, consumeSlot, countOf, wuzhuAddSafe } from './inventory'
 import { newPlayer, type Room } from './room'
 import type { ConnectionLimits } from './infrastructure/attemptLimiter'
 import type { ConnectionWatch } from './infrastructure/connectionWatch'
@@ -397,6 +397,14 @@ export function handleShopSell(
     return
   }
 
+  // 加完会溢出就不成交：先扣货再加钱的话，钱丢了精度、存档读回整条丢弃。
+  // 守门放在扣货之前，失败时背包原封不动，不需要事后回滚
+  if (!wuzhuAddSafe(p.wuzhu, price * count)) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: '五铢已达上限，先花掉一些再卖',
+    })
+    return
+  }
   // 数量不够就整笔不做。部分成交会让 UI 上的数字和实际对不上，
   // 而 UI 是按上一帧的快照画的，玩家看不出自己少卖了几件
   if (!consumeSlot(p, slot, count)) return
@@ -546,6 +554,12 @@ export function handleBountyClaim(room: Room, playerId: string): void {
     room.events.push({
       type: 'notice', playerId: p.id,
       text: `${def.title} 还差 ${def.need - p.bounty.killed} ${bountyUnit(def)}`,
+    })
+    return
+  }
+  if (!wuzhuAddSafe(p.wuzhu, def.wuzhu)) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: '五铢已达上限，先花掉一些再交差',
     })
     return
   }
