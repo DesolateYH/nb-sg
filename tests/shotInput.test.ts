@@ -32,4 +32,11 @@ describe('shot.mjs 的数值参数边界', () => {
     expect(out).toMatch(/--at/)
     expect(out).not.toMatch(/NaN/)
   }, 150_000)
+
+  it('--daytime 非法时干净报错退出，不把 NaN tick 拨进房间', async () => {
+    const { status, out } = await run(['--daytime', 'abc'])
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/daytime/)
+    expect(out).not.toMatch(/NaN/)
+  }, 150_000)
 })

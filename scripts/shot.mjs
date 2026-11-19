@@ -137,6 +137,13 @@ if (OPT.at !== null) {
     process.exit(1)
   }
 }
+if (OPT.daytime !== null) {
+  const t = Number(OPT.daytime)
+  if (!Number.isFinite(t) || t < 0 || t > 1) {
+    console.error('参数错误：--daytime 必须是 0..1 的数')
+    process.exit(1)
+  }
+}
 
 
 const CHROME = findChromium()
