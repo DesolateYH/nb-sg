@@ -352,6 +352,14 @@ export function handleShopBuy(
   const price = STOCK[itemId]
   if (price === undefined) return
 
+  // count 在协议层有 1..99 的校验，但 handler 也被测试/内部路径直接调用。
+  // 非法数量算出的 cost 是 0 或 NaN，会被后面的 addItem 失败误报成「背包已满」。
+  if (!Number.isInteger(count) || count < 1 || count > 99) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: '购买数量不对，一次买 1 到 99 件',
+    })
+    return
+  }
   const cost = price * count
   if (p.wuzhu < cost) {
     room.events.push({
