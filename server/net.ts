@@ -1005,7 +1005,16 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
         break
       }
       case 'chat': {
-        if (c.chatCooldown > 0) return
+        // 冷却中的消息原来直接 return，发送者看不到任何反馈，会以为消息丢了、
+        // 于是连按发送——而重发并不缩短冷却。给一句带剩余秒数的提示，
+        // 既解释为什么没发出去，也告诉玩家还要等多久。注意**不重置冷却**。
+        if (c.chatCooldown > 0) {
+          room.events.push({
+            type: 'notice', playerId,
+            text: `说话太快了，${c.chatCooldown.toFixed(1)} 秒后再发`,
+          })
+          return
+        }
         c.chatCooldown = CHAT_COOLDOWN_S
         const p = room.players.get(playerId)
         if (!p) return
