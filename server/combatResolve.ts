@@ -14,7 +14,7 @@ import { ELITE, MOBS, eliteAtkOf, SLAM_MUL, SLAM_RADIUS,
 } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
 import {
-  STATUSES, applyStatus, damageTakenMulOf, healTakenMulOf, attrPenaltyOf, damageDealtMulOf, consumeAbsorb,
+  STATUSES, applyStatus, damageTakenMulOf, healTakenMulOf, attrPenaltyOf, damageDealtMulOf, consumeAbsorb, absorbOf,
   type StatusApply, type StatusInstance, type StatusTick,
 } from '../shared/status'
 import type { DmgType } from '../shared/attrs'
@@ -340,7 +340,16 @@ function targetedDamage(
   p: PlayerState, spec: Extract<AttackSpec, { kind: 'targeted' }>,
   target: { statuses: StatusInstance[] },
 ): number {
-  const base = playerDamage(p, spec.dmgType, spec.dmgMul)
+  let base = playerDamage(p, spec.dmgType, spec.dmgMul)
+  // 铃引秘箓：目标有吸收盾就整盾击破，并追加一份伤害（数额 demo 自创）。
+  // 击破发生在伤害之前——否则盾会先把追加伤害也吸收掉，读起来像没生效。
+  if (spec.breakShield) {
+    const shield = absorbOf(target.statuses)
+    if (shield > 0) {
+      consumeAbsorb(target.statuses, shield)
+      base += spec.breakShield.bonus
+    }
+  }
   const cs = spec.consumeStacks
   if (!cs || !Object.prototype.hasOwnProperty.call(STATUSES, cs.id)) return base
   const inst = target.statuses.find((s) => s.id === cs.id)

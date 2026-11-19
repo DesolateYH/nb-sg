@@ -24,6 +24,8 @@ export type AttackSpec =
       consumeStacks?: { id: StatusId; dmgPerStack: number }
       /** 按实际造成的伤害吸血，目标某状态层数越多吸得越多（游侠 45 级风驰箭走） */
       lifesteal?: { id: StatusId; base: number; perStack: number }
+      /** 目标有吸收盾时直接击破并追加伤害（唤灵 100 级铃引秘箓） */
+      breakShield?: { bonus: number }
     }
   | { kind: 'self_aoe'; radius: number; dmgMul: number; dmgType: DmgType; knockback: number }
   | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; dmgType: DmgType; maxRange: number; applies?: StatusApply[] }
@@ -384,6 +386,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'line_aoe', range: 192, width: 76, dmgMul: 1.8, dmgType: 'magic',
           applies: [{ id: 'xuruo', duration: 9, mag: 3 }] },
         official: { level: 70, range: null } },
+      // 官方 100 级铃引秘箓「目标有吸收护盾则直接击破并追加伤害」。
+      // 追加伤害的数额官方未公布，demo 取固定 30。
+      { name: '铃引秘箓', level: 100, cd: 12, castTime: 0,
+        spec: { kind: 'targeted', range: 192, dmgMul: 2.0, dmgType: 'magic',
+          breakShield: { bonus: 30 } },
+        official: { level: 100, range: 240 } },
     ],
   },
 
