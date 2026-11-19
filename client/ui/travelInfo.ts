@@ -1,4 +1,5 @@
 import { visitedCount } from './worldMap'
+import { nextWaystationFoot } from './targetSpots'
 
 /**
  * 驿站页开头那行进度摘要。**纯函数，从 visited 现算，不另存一份状态。**
@@ -16,6 +17,19 @@ export interface TravelSummary {
   got: number
   all: number
   text: string
+}
+
+/**
+ * 驿站页「下一步去哪座」。复用全屏地图那句 nextWaystationFoot（按玩家当前
+ * 位置算离得最近的未踏勘驿站），没得可去时给一句收尾，不占空行。坏快照
+ * 里 visited 可能不是数组，先夹一下再去查。
+ */
+export function travelNextHint(
+  visited: readonly string[] | null | undefined, x: number, y: number,
+): string {
+  const seen = Array.isArray(visited) ? visited : []
+  const hint = nextWaystationFoot(x, y, seen)
+  return hint === '' ? '九座驿站都踏勘过了' : hint
 }
 
 export function travelSummary(visited: readonly string[] | null | undefined): TravelSummary {

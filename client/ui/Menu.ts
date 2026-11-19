@@ -29,7 +29,7 @@ import { bountySummary } from './bountyInfo'
 import { statusRows } from './statusInfo'
 import { classNameOf } from './classInfo'
 import { craftSummary } from './craftInfo'
-import { travelSummary } from './travelInfo'
+import { travelNextHint, travelSummary } from './travelInfo'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -62,6 +62,9 @@ export interface MenuView {
   nearSmith: boolean
   /** 踏勘过的驿站 id。没踏勘过的那几行置灰 */
   visited: string[]
+  /** 自己当前位置。驿站页用它指一句「下一座该去哪」 */
+  selfX: number
+  selfY: number
   /** 自己的 id。组队页要把「我」从名单里区分出来 */
   myId: string
   /** 队友 id（含自己）。空数组 = 没组队 */
@@ -584,6 +587,7 @@ export class Menu {
     // 页首一眼看出走了几座：下面那张九行清单要逐行数「还没到过」才知道进度
     const head = `<h3>驿站</h3>`
       + `<p class="sub">${esc(travelSummary(v.visited).text)}</p>`
+      + `<p class="sub">${esc(travelNextHint(v.visited, v.selfX, v.selfY))}</p>`
     if (!v.atStation) {
       return head
         + `<div class="note">要站在驿站碑前才能发车。碑上挑着一面黄幡，`

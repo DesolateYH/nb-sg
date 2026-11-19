@@ -1438,6 +1438,7 @@ export class GameScene extends Phaser.Scene {
         nearBoard: nearNpc(BOARD, p.x, p.y),
         atStation: nearWaystation(p.x, p.y),
         visited: p.visited,
+        selfX: p.x, selfY: p.y,
         myId: this.myId,
         party: this.lastSelf.party,
         invitedBy: this.lastSelf.invitedBy,
