@@ -26,4 +26,11 @@ describe('measure-route.mjs 的参数边界', () => {
     expect(out).toMatch(/repeat/)
     expect(out).not.toMatch(/×NaN/)
   }, 120_000)
+
+  it('--only 的等级非法时干净报错退出，不跑出 NaN 经验', async () => {
+    const { status, out } = await run(['--only', 'jianshi:abc:solo'])
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/only/)
+    expect(out).not.toMatch(/NaN/)
+  }, 120_000)
 })
