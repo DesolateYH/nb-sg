@@ -480,11 +480,20 @@ export function qimenChart(now, R) {
   // 用神宫：报数取宫
   const gong = (R % 9) + 1
 
-  // 用神宫上的星、神（中宫寄坤2）
+  // 用神宫上的星、神（中宫寄坤2）。八神走外环 1,2,3,4,6,7,8,9，跳过中宫。
   const starGong = gong === 5 ? 2 : gong
   const star = STARS[starGong] ?? ''
-  const godIndex = ((((gong - fuGong) % 8) + 8) % 8)
-  const god = GODS[yinyang === '阳遁' ? godIndex : (8 - godIndex) % 8]
+  const GOD_RING = [1, 2, 3, 4, 6, 7, 8, 9]
+  const ringIdx = p => GOD_RING.indexOf(p === 5 ? 2 : p)
+  const start = ringIdx(fuGong)
+  const target = ringIdx(gong)
+  const godIndex = yinyang === '阳遁'
+    ? ((target - start) % 8 + 8) % 8
+    : ((start - target) % 8 + 8) % 8
+  const god = GODS[godIndex]
+
+  // 值使门落中宫时门为死门（原始宫 2），应期按原始宫计，不能用 5
+  const menOriginalGong = menGong === 5 ? 2 : menGong
 
   return {
     method: 'qimen',
@@ -496,7 +505,7 @@ export function qimenChart(now, R) {
     menGong, men, star, god,
     R, gong,
     direction: GONG_DIRECTION[gong],
-    hours: (gong + menGong + ju) * 2,
+    hours: (gong + menOriginalGong + ju) * 2,
     minute: (ju * 10) % 60,
   }
 }
@@ -508,6 +517,8 @@ Run: `cd /Users/ws.qiu/orca/projects/qqsg-fortune && npm test`
 Expected: PASS
 
 > 若 `立冬` 用例的 `fuGong`/`menGong` 与预期不符，先用 `node -e` 打印 `qimenChart(...)` 全量结果，对照 §7.2 的规则逐项核对移位方向（阳顺阴逆）与起算基数（时支序数），修正实现而非改测试期望。
+>
+> **实施中修正（2026-11-19）**：代码审查发现两处未覆盖分支的错误并已修复——八神必须走外环 `[1,2,3,4,6,7,8,9]`（跳过中宫，中宫寄坤2），不能用 1..9 裸宫号取模；值使门落中宫时 `d` 应取死门的原始宫 2，不能用 5 算应期。上面的实现代码已同步修正，并补了对应测试。
 
 ---
 
