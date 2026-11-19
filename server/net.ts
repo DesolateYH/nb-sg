@@ -139,9 +139,15 @@ export function handleTravel(room: Room, playerId: string, to: string): void {
     })
     return
   }
-  // 认不出的 id 只可能来自伪造的消息（协议层已经收窄过一遍），一声不响地拒掉
+  // 认不出的 id 只可能来自伪造的消息（协议层已经收窄过一遍）。
+  // 无声拒绝会让客户端传送页点了没反应；给一句说明，也不影响任何合法目的地
   const dest = waystationOf(to)
-  if (!dest) return
+  if (!dest) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: '认不出的驿站，发车取消',
+    })
+    return
+  }
   if (dest.id === here.id) {
     room.events.push({
       type: 'notice', playerId: p.id, text: `你就在${dest.name}`,
