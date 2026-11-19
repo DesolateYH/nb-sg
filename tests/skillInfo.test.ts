@@ -26,12 +26,12 @@ describe('招式说明', () => {
     }
   })
 
-  it('38 招 + 6 普攻用到 11 种原型 —— 只有 ally_area 没人用', () => {
+  it('39 招 + 6 普攻用到 11 种原型，天降甘霖终于用上了 ally_area', () => {
     const seen = new Set<string>()
     for (const id of CLASS_IDS) for (const spec of specsOf(id)) seen.add(spec.kind)
-    // ally_area 是群体瞬回，官方对应 40 级天降甘霖，本 demo 不实现
-    expect(seen.has('ally_area')).toBe(false)
-    expect(seen.size).toBe(11)
+    // 天降甘霖（官方 40 级）补上后，群体瞬回原型不再空置
+    expect(seen.has('ally_area')).toBe(true)
+    expect(seen.size).toBe(12)
   })
 
   it('射程数字现算自 spec，不写死', () => {

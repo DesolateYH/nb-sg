@@ -23,7 +23,7 @@ const UNLOCKS: Record<ClassId, readonly (readonly [name: string, level: number])
   ],
   xianshushi: [
     ['玄冰护盾', 1], ['回春术', 1], ['真元入体', 5], ['燕行术', 10],
-    ['寒冰刺', 15], ['续命诀', 20], ['太极清灵术', 25],
+    ['寒冰刺', 15], ['续命诀', 20], ['太极清灵术', 25], ['天降甘霖', 40],
   ],
   huanling: [['灵脉结络', 5], ['流金焕铃', 10], ['铃鸣三啸', 20]],
   youxia: [

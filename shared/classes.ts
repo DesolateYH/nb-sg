@@ -323,6 +323,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
       { name: '太极清灵术', level: 25, cd: 20, castTime: 0,
         spec: { kind: 'dispel', radius: 336 },
         official: { level: 25, range: null } },
+      // 官方 40 级天降甘霖「范围 420，己方多人，回复力 280」。
+      // 420 × 0.8 = 336；280 ÷ K = 70。这才是官方的群体瞬回，
+      // 之前 ally_area 原型一直空着等这一招。
+      { name: '天降甘霖', level: 40, cd: 20, castTime: 0,
+        spec: { kind: 'ally_area', radius: 336, heal: 70 },
+        official: { level: 40, range: 420 } },
     ],
   },
 

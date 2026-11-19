@@ -433,6 +433,8 @@ export function applyAllyArea(
     // 重伤削减的是「受到的」治疗，所以乘数取自目标身上而不是施法者
     const heal = Math.round(spec.heal * healTakenMulOf(other.statuses))
     other.hp = Math.min(other.maxHp, other.hp + heal)
+    // 满血的人别推 amount=0 的飘字——与 applyAllyHeal、状态跳同一条规矩
+    if (other.hp === before) continue
     room.events.push({
       type: 'heal', targetId: other.id,
       amount: other.hp - before, x: other.x, y: other.y,
