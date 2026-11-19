@@ -19,11 +19,15 @@ const BLINK_FRACTION = 0.045
  * period 由 seed 决定，所以一屏几只怪不会同步眨眼（同步眨眼一眼就看出是程序）。
  */
 export function blinkOpen(t: number, seed: number): number {
+  // 非有限 seed/t 会让取模得 NaN，period/ph 全 NaN，开合度也变 NaN（眼睛画不出来）。
+  // 退化成 seed=0、t=0：周期与相位仍确定，只是这只怪落在固定相位上。
+  const s = Number.isFinite(seed) ? seed : 0
+  const tt = Number.isFinite(t) ? t : 0
   // 周期 2.6~5.2 秒。用 seed 的小数位取，整数 seed 也能散开
-  const period = 2.6 + ((Math.abs(seed) * 0.618034) % 1) * 2.6
+  const period = 2.6 + ((Math.abs(s) * 0.618034) % 1) * 2.6
   // 相位也按 seed 错开，否则所有怪在 t=0 一起眨
-  const off = ((Math.abs(seed) * 0.381966) % 1) * period
-  let ph = ((t + off) / period) % 1
+  const off = ((Math.abs(s) * 0.381966) % 1) * period
+  let ph = ((tt + off) / period) % 1
   if (ph < 0) ph += 1
   if (ph > BLINK_FRACTION) return 1
   // 三角波：1 → 0 → 1
