@@ -23,7 +23,7 @@ import { sfx } from '../audio/sfx'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { castHint, describeSpec, nextUnlockOf } from './skillInfo'
-import { bagFillState, inventorySummary, itemKindOf } from './bagInfo'
+import { bagFillState, inventorySummary, itemKindOf, ownedCount } from './bagInfo'
 import { craftBadgeOf, menuBadges, type MenuBadges } from './menuBadges'
 import { bountySummary } from './bountyInfo'
 import { statusRows } from './statusInfo'
@@ -726,7 +726,8 @@ export class Menu {
       const afford = v.wuzhu >= price
       const tip = itemTip(id)
       return `<div class="row"><span class="k"${tip ? ` title="${tip}"` : ''}>`
-        + `${esc(itemName(id as never))}</span>`
+        + `${esc(itemName(id as never))}`
+        + `（已有 ${ownedCount(v.inventory, id as never)}）</span>`
         + `<span class="v">${price}</span>`
         + `<span class="d">`
         + `<button type="button" class="mini" data-buy="${id}" data-count="1"`

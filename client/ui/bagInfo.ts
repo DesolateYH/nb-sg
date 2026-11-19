@@ -66,6 +66,23 @@ export function itemKindOf(id: string | null | undefined): ItemKind | 'unknown' 
 }
 
 /**
+ * 背包里某种物品一共有几件。**纯函数，从背包现算**：商店页「买」那一行
+ * 要顺手报出「已有 N」，省得玩家为了知道自己有几瓶药来回翻背包。
+ * 同一物品多行累加，坏读数与坏快照按 0 处理。
+ */
+export function ownedCount(
+  inv: readonly InventorySlot[] | null | undefined, id: ItemId,
+): number {
+  if (!Array.isArray(inv)) return 0
+  let n = 0
+  for (const s of inv) {
+    if (!s || s.itemId !== id) continue
+    n += Number.isFinite(s.count) ? Math.max(0, Math.floor(s.count)) : 0
+  }
+  return n
+}
+
+/**
  * 背包占用摘要 → 要不要预警、写什么。**纯函数**。
  *
  * 摘要里已经有「占用 N/M」，但那是个静态数字，玩家得自己换算「还剩几格、
