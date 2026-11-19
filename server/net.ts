@@ -709,10 +709,13 @@ export function handleDuelRequest(room: Room, fromId: string, targetId: string):
 export function handleDuelAccept(room: Room, playerId: string): void {
   const fromId = room.duelInvites.get(playerId)
   if (fromId === undefined) return
-  room.duelInvites.delete(playerId)
   const me = room.players.get(playerId)
   const foe = room.players.get(fromId)
+  // **先判活人再消费邀请**：与 handlePartyAccept / handleDuelDecline 同一条规矩。
+  // 躺着的人不能应战，但邀请要留到复活后还能接受 —— 在这里提前 delete 的话，
+  // 误点一次就把别人的战书吞了，发起人只能重发一遍。
   if (!me || !foe || me.dead || foe.dead) return
+  room.duelInvites.delete(playerId)
   if (room.duelOf(playerId) || room.duelOf(fromId)) return
   // 从发起到应战之间人可能走远了，这里再判一次
   if (!(Math.hypot(me.x - foe.x, me.y - foe.y) <= DUEL_RANGE)) {
