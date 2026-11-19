@@ -40,8 +40,12 @@ export const PARTY_SHARE_RANGE = 600
 export function partyShare(amount: number, n: number): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0
   if (!Number.isFinite(n) || n < 1) return 0
-  if (n <= 1) return amount
-  return Math.round((amount * PARTY_TOTAL_MUL) / n)
+  // 人数只认整数，与 partySharePreview 的 Math.floor 同口径：小数人数若直接
+  // 进分母，预览说 2 人、结算却按 2.5 人算，数字对不上。单人那份也要取整，
+  // 否则返回的带小数经验会破坏「经验是整数」的约定。
+  const members = Math.floor(n)
+  if (members === 1) return Math.round(amount)
+  return Math.round((amount * PARTY_TOTAL_MUL) / members)
 }
 
 /**
