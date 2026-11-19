@@ -77,6 +77,11 @@ export function errorRetry(code: string): 'retry' | 'stop' {
     case 'ROOM_FULL':
     case 'INTERNAL_ERROR':
     case 'SLOW_CONNECTION':
+    // 同凭据重连撞上旧连接还没关完的窗口时会收到它。旧连接一关就会 retire，
+    // 那时再重登才能拿到最新存档（在旧连接还占着房间时放行，会 recover 到
+    // 库里的旧档、随后被新连接覆盖 —— 那是真丢进度）。所以让客户端退避后
+    // 再试，而不是把它当成永久失败当场停掉自动重连。
+    case 'ALREADY_JOINED':
       return 'retry'
     default:
       return 'stop'
@@ -444,11 +449,12 @@ function parseCommand(v: unknown): Command | null {
 function parseInput(v: unknown): Input | null {
   if (typeof v !== 'object' || v === null) return null
   const o = v as Record<string, unknown>
-  // **上界必须是安全整数。** Number.isInteger(1e308) 是 true，而这样一个 seq
-  // 会把 lastSeqAccepted 顶到 1e308，之后这条连接收到的每个正常 seq 都被
-  // 当成旧包丢掉 —— 一次坏输入就能把连接永久砖掉
+  // **上界必须是安全整数，而且 MAX_SAFE_INTEGER 本身也不能放行。** 用 `>`
+  // 的话恰好等于 9007199254740991 的包会被接受，把 lastSeqAccepted 顶到顶格，
+  // 之后每个正常 seq 都 <= 它、全被当成旧包丢掉 —— 一次坏输入就把连接砖掉。
+  // 1e308 那种值同理。真实客户端一辈子到不了这个数，留作哨兵即可。
   if (!Number.isInteger(o.seq) || (o.seq as number) < 0
-    || (o.seq as number) > Number.MAX_SAFE_INTEGER) return null
+    || (o.seq as number) >= Number.MAX_SAFE_INTEGER) return null
   const seq = o.seq as number
   // 绝大多数子步没有命令，缺字段与显式 null 等价
   if (o.cmd === null || o.cmd === undefined) return { seq, cmd: null }

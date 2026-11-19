@@ -1,7 +1,7 @@
 import { maxHpFor } from '../../classes'
 import { expToNext } from '../../constants'
-import { equipBonus, type Equipped } from '../../equip'
-import type { BountyState } from '../../bounty'
+import { EQUIP_PARTS, equipBonus, equipOf, type Equipped } from '../../equip'
+import { bountyOf, isBountyId, type BountyState } from '../../bounty'
 import type { Stats } from '../../stats'
 import { HOME_STATION, type WaystationId } from '../../waystation'
 import type { ClassId, InventorySlot, PlayerState } from '../../types'
@@ -94,7 +94,28 @@ export function restoreProfile(p: PlayerState, saved: SavedProfile): void {
   // 退回空容器比崩掉整个 join 好 —— 背包与探索进度丢了，但角色还能进游戏。
   p.inventory = Array.isArray(saved.inventory) ? saved.inventory.map((s) => ({ ...s })) : []
   p.equipped = { ...saved.equipped }
-  p.bounty = saved.bounty ? { ...saved.bounty } : null
+  // 等级闸也要在领域入口守。仓储的 parseEquipped 只认得装备 id 与部位，
+  // 没拿角色等级去比；存档被改成「1 级拿着 12 级武器」时，handleEquip 的
+  // 「需要 12 级」就被绕过了，战力直接翻倍。离线待保存那份是 profileOf 的
+  // 原样拷贝、不经过仓储解析，所以只有这里守得住。认不出或等级不够都脱下。
+  for (const part of EQUIP_PARTS) {
+    const id = p.equipped[part]
+    if (id === null) continue
+    const def = equipOf(id)
+    if (!def || def.part !== part || def.level > p.level) p.equipped[part] = null
+  }
+  // 悬赏也按外部输入校验，与 Store.parseBounty 同一套规则。领域入口不能只靠
+  // 仓储挡：离线待保存那份是 profileOf 的原样拷贝，绕过 parseBounty 直接进来。
+  // 认不出的 id（含 toString 这类原型键）与非整数/负进度一律当作没接，
+  // 超上限的夹回 need —— 否则幽灵悬赏会卡住接新任务，离谱进度能白领赏金。
+  const b = saved.bounty
+  p.bounty = null
+  if (b && typeof b === 'object' && isBountyId(b.id)) {
+    const def = bountyOf(b.id)
+    if (def && Number.isInteger(b.killed) && b.killed >= 0) {
+      p.bounty = { id: b.id, killed: Math.min(b.killed, def.need) }
+    }
+  }
   p.stats = { ...saved.stats }
   // 踏勘过的驿站。漏掉这一行的后果是「走遍四带之后重登，传送页又只剩中心村」——
   // 而它是只增不减的探索进度，丢了没有任何补回来的途径

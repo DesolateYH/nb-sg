@@ -145,7 +145,8 @@ export function pickHealTarget(
   for (const c of cands) {
     if (!c || typeof c !== 'object' || c.dead) continue
     if (typeof c.id !== 'string' || !Number.isFinite(c.x) || !Number.isFinite(c.y)
-      || !Number.isFinite(c.hp) || !Number.isFinite(c.maxHp) || c.maxHp <= 0) continue
+      || !Number.isFinite(c.hp) || c.hp <= 0
+      || !Number.isFinite(c.maxHp) || c.maxHp <= 0 || c.hp >= c.maxHp) continue
     const d = Math.hypot(c.x - px, c.y - py)
     if (!Number.isFinite(d) || d > range) continue
     if (c.hp < bestHp

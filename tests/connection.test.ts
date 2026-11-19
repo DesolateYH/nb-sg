@@ -453,7 +453,9 @@ describe('断开 → 按退避序列有限重试', () => {
 })
 
 describe('错误码决定停还是继续', () => {
-  for (const code of ['ALREADY_JOINED', 'BAD_MESSAGE', 'NOT_JOINED', 'VERSION_MISMATCH']) {
+  // ALREADY_JOINED 不在这张表里：同凭据重连撞上旧连接尚未关完的窗口时会收到它，
+  // 属于暂时冲突，退避后重来才能拿到旧连接 retire 出来的最新存档（见 net.reconnectCloseWindow.test.ts）。
+  for (const code of ['BAD_MESSAGE', 'NOT_JOINED', 'VERSION_MISMATCH']) {
     it(`${code} 立刻终止自动重试，并显示原因与手动入口`, () => {
       const h = harness()
       h.conn.open({ nickname: '甲', cls: 'jianshi' })

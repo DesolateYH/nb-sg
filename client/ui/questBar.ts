@@ -164,9 +164,11 @@ export class QuestBar {
    * 十一颗按钮在窄屏上要换两三行，行数只有浏览器算得出来 —— 所以量，不猜。
    */
   private taskbarBottom(v: QuestBarView): number {
-    const key = `${v.viewW}x${v.viewH}`
-    if (this.measured.key === key) return this.measured.bottom
     const bar = document.getElementById('taskbar') as HTMLDivElement | null
+    // 菜单开合会切 taskbar.hidden，底边随之在「默认高度」与实测高度之间跳，
+    // 而视口尺寸没变。key 必须带上这个状态，否则整段菜单开合期间一直复用旧值。
+    const key = `${v.viewW}x${v.viewH}:${bar?.hidden === true ? 'hidden' : 'shown'}`
+    if (this.measured.key === key) return this.measured.bottom
     const bottom = bar === null || bar.hidden
       ? defaultBlockedTop(v.insets)
       : bar.getBoundingClientRect().bottom

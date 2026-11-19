@@ -149,3 +149,19 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **templates 里的死分支别硬凑测试**：非导出私有函数（如 `Actors.ts` 的 `spine`）
   若所有调用方传入的实参都是合法常量，造不出可达 RED，按 TDD 放弃并记 DEFERRED，
   不要为了提交去导出私有函数或改调用方。
+## 2026-11-19 Lane L/5 自我迭代沉淀（30 轮）
+
+- **RANGE_SLACK 只在开火闸，不进伤害结算**：`shared/sim.ts` 给服务端普攻加 24px 容差是为了
+  客户端插值位置滞后时仍能出招；`server/combatResolve.ts` 的 `applyTargeted` 必须按严格射程，
+  否则「超出射程不结算」（tests/server.skills.test.ts）被打挂。两端职责不同，别统一。
+- **测试环境机器会被多个 lane 占满**：全量 `npm test` 偶发 vitest worker 启动超时 / 5s 超时 /
+  ws 404；判据仍是单文件复跑全绿 + `npm run typecheck` + `redline-check.sh --tests <n>`。
+- **改了测试断言形状要重抓 RED**：用 `git show HEAD:<file> > <file>` 临时回退实现、跑测试抓原文、
+  再拷回修复版。这样 log 里的 RED 才对应最终测试。
+- **`newMob` 把传入 x 当巡逻圆心**：出生 x = 圆心 + PATROL_RADIUS(120)。要精确距离的用例
+  创建后必须显式 `m.x = ...`。
+- **私有方法可用 `Object.create(Class.prototype) as unknown as {...}` 单测**，不必搭整套 DOM，
+  然后 stub `document.getElementById` 即可（见 tests/questBottomCache.test.ts）。
+- **评审会话固定复用**：`opencode run --session ses-falsify-si-l --model opencode-go/hy4-flash-free
+  --agent general --auto`，只给 claim + diff + 逐字 RED/GREEN，不给推理/backlog。嵌套 subagent
+  会因深度上限被阻断，一律走 CLI。

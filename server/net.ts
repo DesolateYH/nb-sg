@@ -609,11 +609,14 @@ export function handlePartyAccept(room: Room, playerId: string): void {
   // 邀请人可能已经断线了。**先判活人再消费邀请**：死了的接受不成立，
   // 但邀请要留着 —— 三秒后复活还能接受同一封，而不是被这一次误点吞掉
   if (!me || !host || me.dead || room.inParty(playerId)) return
-  room.invites.delete(playerId)
+  // **先成队再消费邀请**：满员这一次接受失败，邀请要留着——空位出来后
+  // 被邀请人点同一封就能进，不必让邀请人再发一遍。与 handlePartyAccept
+  // 的死亡/已在队闸、handlePartyDecline 同属一条「拒绝不算用掉邀请」的规矩。
   if (!room.joinParty(hostId, playerId)) {
     room.events.push({ type: 'notice', playerId, text: '那支队伍已经满了' })
     return
   }
+  room.invites.delete(playerId)
   for (const id of room.partyOf(playerId)) {
     room.events.push({
       type: 'notice', playerId: id, text: `${me.nickname} 加入了队伍`,
@@ -709,10 +712,13 @@ export function handleDuelRequest(room: Room, fromId: string, targetId: string):
 export function handleDuelAccept(room: Room, playerId: string): void {
   const fromId = room.duelInvites.get(playerId)
   if (fromId === undefined) return
-  room.duelInvites.delete(playerId)
   const me = room.players.get(playerId)
   const foe = room.players.get(fromId)
+  // **先判活人再消费邀请**：与 handlePartyAccept / handleDuelDecline 同一条规矩。
+  // 躺着的人不能应战，但邀请要留到复活后还能接受 —— 在这里提前 delete 的话，
+  // 误点一次就把别人的战书吞了，发起人只能重发一遍。
   if (!me || !foe || me.dead || foe.dead) return
+  room.duelInvites.delete(playerId)
   if (room.duelOf(playerId) || room.duelOf(fromId)) return
   // 从发起到应战之间人可能走远了，这里再判一次
   if (!(Math.hypot(me.x - foe.x, me.y - foe.y) <= DUEL_RANGE)) {

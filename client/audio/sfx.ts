@@ -149,6 +149,9 @@ export class SfxThrottle {
   private last = new Map<SfxId, number>()
 
   allow(id: SfxId, now: number): boolean {
+    // 非有限时钟绝不入表：一次 NaN 会让之后每次 now - NaN 都是 NaN，
+    // `< 60` 恒假 → 节流永久失效，每次受击都叠一层音。
+    if (!Number.isFinite(now)) return false
     const t = this.last.get(id)
     if (t !== undefined && now - t < SFX_THROTTLE_MS) return false
     this.last.set(id, now)

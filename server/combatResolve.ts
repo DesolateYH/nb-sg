@@ -170,8 +170,16 @@ function countBounty(room: Room, killerId: string, type: MobType): void {
 export function bumpBounty(room: Room, p: PlayerState): void {
   if (p.bounty === null) return
   const def = bountyOf(p.bounty.id)
-  if (!def || p.bounty.killed >= def.need) return
-  p.bounty.killed += 1
+  if (!def) return
+  // killed 可能来自绕过存档解析的坏输入：字符串 '4' 会被 `+= 1` 拼成 '41'，
+  // NaN 与负数则永远达不到 need —— 两种都能让这张悬赏永远交不掉。归成
+  // [0, need] 内的整数再推进；已够数的照旧早退（与 Store.parseBounty 同口径）。
+  const raw = p.bounty.killed
+  const killed = Number.isInteger(raw) && raw >= 0
+    ? Math.min(raw, def.need)
+    : 0
+  if (killed >= def.need) return
+  p.bounty.killed = killed + 1
   room.markDirty(p.id)
   if (p.bounty.killed === def.need) {
     room.events.push({
@@ -212,10 +220,11 @@ export function killMob(
       room.markDirty(killerId)
       // 精英是「往边上走」的理由，打下来是整张图的一件大事。只写在击杀者
       // 自己的战绩里，别的窗口看不出发生了什么；普通怪不报，免得刷屏
-      // 公告也要用上面那份已校验的 cfg。坏 type 时 cfg 为 null，
-      // 裸读 MOBS[m.type].name 会抛错中断整 tick（全员掉线），却只为了一句公告。
-      if (m.elite && cfg) {
-        room.noticeAll(`${killer.nickname} 击败了守关精英 ${cfg.name}`)
+      if (m.elite) {
+        // 用上面那次自有键检查的结果，别在这里再裸读一次 MOBS[m.type]：
+        // 坏怪的 type 认不出时 cfg 是 null，再读 .name 会抛错中断整 tick，
+        // 全场都收不到那一帧。名字认不出就报「未知」，击杀本身照常结算。
+        room.noticeAll(`${killer.nickname} 击败了守关精英 ${cfg?.name ?? '未知'}`)
       }
     }
   }
@@ -278,7 +287,14 @@ export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
   }
 }
 
-/** 锁定必中：目标还活着且在射程内就吃伤害，没有任何几何判定 */
+/**
+ * 锁定必中：目标还活着且在射程内就吃伤害，没有任何几何判定。
+ *
+ * 伤害结算用**严格射程**：sim 的开火闸虽然给服务端普攻加了 RANGE_SLACK，
+ * 那是为客户端插值位置的滞后留余地（让它能出招），不代表伤害可以越过配置
+ * 的射程。「超出射程不结算」是既有不变量，tests/server.skills.test.ts 钉着，
+ * 容差不许渗进这里 —— 否则 5px 外的目标也会掉血。
+ */
 function applyTargeted(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'targeted' }>,
 ): void {

@@ -53,7 +53,11 @@ export function maskView(s: ConnState): MaskView {
       title: '连接已断开',
       // 服务端给了原因就照抄它的话：'这个角色已经在别处登录了' 比任何
       // 客户端自己编的措辞都准
-      detail: s.message ?? `重试 ${s.attempt} 次都没连上`,
+      // ?? 只挡 null/undefined：空串或纯空白会让遮罩只剩标题、没有原因，
+      // 也没有「重试 N 次都没连上」的兜底措辞。
+      detail: s.message && s.message.trim() !== ''
+        ? s.message
+        : `重试 ${s.attempt} 次都没连上`,
       manual: true,
     }
   }
