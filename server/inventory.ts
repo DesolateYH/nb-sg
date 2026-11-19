@@ -20,7 +20,10 @@ export function countOf(p: PlayerState, itemId: ItemId): number {
   if (!Array.isArray(p.inventory)) return 0
   let n = 0
   for (const s of p.inventory) {
-    if (validSlot(s) && s.itemId === itemId) n += s.count
+    if (!validSlot(s) || s.itemId !== itemId) continue
+    // 两格各接近 MAX_SAFE_INTEGER 时相加会越过安全整数、丢掉精度，
+    // 之后「够不够 N 个」的判断就会算错。夹到上限即可：再多也不能成交。
+    n = Math.min(Number.MAX_SAFE_INTEGER, n + s.count)
   }
   return n
 }
