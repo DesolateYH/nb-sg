@@ -64,9 +64,9 @@ describe('moves 的结构不变量', () => {
     }
   })
 
-  it('招式总数 39，各职业 7/7/7/8/3/7', () => {
-    expect(CLASS_IDS.map((id) => CLASSES[id].moves.length)).toEqual([7, 7, 7, 8, 3, 7])
-    expect(CLASS_IDS.reduce((n, id) => n + CLASSES[id].moves.length, 0)).toBe(39)
+  it('招式总数 40，各职业 7/7/7/8/4/7', () => {
+    expect(CLASS_IDS.map((id) => CLASSES[id].moves.length)).toEqual([7, 7, 7, 8, 4, 7])
+    expect(CLASS_IDS.reduce((n, id) => n + CLASSES[id].moves.length, 0)).toBe(40)
   })
 
   it('同职业内招式名不重复，普攻也不和技能同名', () => {
@@ -80,7 +80,7 @@ describe('moves 的结构不变量', () => {
     expect(moveOf('jianshi', 0)).not.toBeNull()
     expect(moveOf('jianshi', -1)).toBeNull()
     expect(moveOf('jianshi', 99)).toBeNull()
-    expect(moveOf('huanling', 3)).toBeNull()   // 唤灵只有 3 招
+    expect(moveOf('huanling', 4)).toBeNull()   // 唤灵只有 4 招
   })
 })
 

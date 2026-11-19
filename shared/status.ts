@@ -11,7 +11,7 @@
 export type StatusId =
   | 'zhuihun' | 'hunmi' | 'jiansu' | 'zaisheng' | 'zhongdu'
   | 'shehun' | 'zhisi' | 'zhuihunfengjian' | 'fuzu' | 'jiying' | 'xuanyun'
-  | 'xiandun' | 'zhongshang' | 'shuairuo' | 'wuli'
+  | 'xiandun' | 'zhongshang' | 'shuairuo' | 'wuli' | 'xuruo'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
@@ -132,6 +132,15 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   wuli: {
     name: '无力', glyph: '无', color: 0x8a94a6, harmful: true,
     effect: 'dmgDealtMul', maxStacks: 3,
+  },
+
+  // 官方唤灵 70 级百川激铃「多目标；虚弱（全属性 −3）」。
+  // −3 是官方明写，四条属性都记进 attrPenaltyOf；本 demo 的出伤基数按
+  // 削减后的武力/智力现算，体质/敏捷派生（血上限/攻速）仍按既有结算时点，
+  // 不做逐 tick 的动态改血——那会在减益到期时留下一个「血上限忽高忽低」的界面问题。
+  xuruo: {
+    name: '虚弱', glyph: '虚', color: 0x8f7bb5, harmful: true,
+    effect: 'attrDown', attrs: ['wuli', 'zhili', 'tizhi', 'minjie'],
   },
 }
 

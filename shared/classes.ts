@@ -358,6 +358,13 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'projectile', proj: 'lingming', speed: 400, radius: 11,
           dmgMul: 1.65, dmgType: 'magic', maxRange: 192 },
         official: { level: 20, range: 240 } },
+      // 官方 70 级百川激铃「多目标；虚弱（全属性 −3）」。
+      // 形状沿用唤灵唯一的群攻（灵脉结络的前方线形）；官方 70 级未公布距离，
+      // 借唤灵主力档 240 × 0.8 = 192。持续时长 demo 自创。
+      { name: '百川激铃', level: 70, cd: 10, castTime: 0,
+        spec: { kind: 'line_aoe', range: 192, width: 76, dmgMul: 1.8, dmgType: 'magic',
+          applies: [{ id: 'xuruo', duration: 9, mag: 3 }] },
+        official: { level: 70, range: null } },
     ],
   },
 
