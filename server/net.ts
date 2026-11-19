@@ -650,7 +650,16 @@ export function handlePartyAccept(room: Room, playerId: string): void {
   // 邀请人可能已经断线 / 倒下了。**先判活人再消费邀请**：死了的一方
   // 都不成立，但邀请要留着 —— 三秒后复活还能接受同一封，而不是被这一次误点吞掉。
   // 原来只查 me.dead，邀请人倒下后发出的邀请仍能把活人拉进队伍。
-  if (!me || !host || me.dead || room.inParty(playerId)) return
+  if (!me || !host) return
+  // 原来死者点「接受」是静默 return，对方却以为他在考虑。
+  // 邀请保留不变（复活后还能接受），但要告诉本人为什么没成
+  if (me.dead) {
+    room.events.push({
+      type: 'notice', playerId, text: '复活后才能接受组队邀请',
+    })
+    return
+  }
+  if (room.inParty(playerId)) return
   if (host.dead) {
     room.events.push({
       type: 'notice', playerId, text: '邀请人倒下了，等他起来再接受',
@@ -766,7 +775,14 @@ export function handleDuelAccept(room: Room, playerId: string): void {
   room.duelInvites.delete(playerId)
   const me = room.players.get(playerId)
   const foe = room.players.get(fromId)
-  if (!me || !foe || me.dead || foe.dead) return
+  if (!me || !foe) return
+  if (me.dead) {
+    room.events.push({
+      type: 'notice', playerId, text: '复活后才能应战',
+    })
+    return
+  }
+  if (foe.dead) return
   if (room.duelOf(playerId) || room.duelOf(fromId)) return
   // 从发起到应战之间人可能走远了，这里再判一次
   if (!(Math.hypot(me.x - foe.x, me.y - foe.y) <= DUEL_RANGE)) {
