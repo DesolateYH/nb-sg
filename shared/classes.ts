@@ -441,6 +441,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'targeted', range: 264, dmgMul: 1.4, dmgType: 'phys',
           lifesteal: { id: 'zhuihunfengjian', base: 0.1, perStack: 0.05 } },
         official: { level: 45, range: 330 } },
+      // 官方 55 级箭无虚发「易伤（叠 3 层）+ 多目标」。
+      // 330 → 264；每层 ×1.2 是 demo 自创。做成前方线形与另两个群攻一致。
+      { name: '箭无虚发', level: 55, cd: 10, castTime: 0,
+        spec: { kind: 'line_aoe', range: 264, width: 90, dmgMul: 1.7, dmgType: 'phys',
+          applies: [{ id: 'yishang', duration: 9, mag: 1.2 }] },
+        official: { level: 55, range: 330 } },
       // 官方 60 级追风逐电「按追魂风箭层数追加伤害（触发后该状态消失）」。
       // 每层加 5（与旋风箭每跳 mag 同档，demo 自创）。形状用 targeted，
       // 因为官方写的是「按层数追加伤害」的单体追击招。

@@ -131,8 +131,9 @@ export function hurtMob(room: Room, m: MobState, amount: number, byId: string): 
   const attacker = room.players.get(byId)
   if (attacker) attacker.combat = OUT_OF_COMBAT_S
   m.combat = OUT_OF_COMBAT_S
-  // 盾先于血量吸收；盾吃满时这一下不扣血、不刷飘字、也不记 lastHitBy
-  const real = amount - consumeAbsorb(m.statuses, amount)
+  // 与玩家受击同一条规则：先按易伤/玄盾乘数缩放，再由盾吸收，最后才扣血
+  const raw = Math.max(0, Math.round(amount * damageTakenMulOf(m.statuses)))
+  const real = raw - consumeAbsorb(m.statuses, raw)
   if (real <= 0) return 0
   const dealt = Math.min(m.hp, real)
   m.hp = Math.max(0, m.hp - real)

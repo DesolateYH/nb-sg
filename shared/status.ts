@@ -11,7 +11,7 @@
 export type StatusId =
   | 'zhuihun' | 'hunmi' | 'jiansu' | 'zaisheng' | 'zhongdu'
   | 'shehun' | 'zhisi' | 'zhuihunfengjian' | 'fuzu' | 'jiying' | 'xuanyun'
-  | 'xiandun' | 'zhongshang' | 'shuairuo' | 'wuli' | 'xuruo' | 'huanlingzhi'
+  | 'xiandun' | 'zhongshang' | 'shuairuo' | 'wuli' | 'xuruo' | 'huanlingzhi' | 'yishang'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
@@ -148,6 +148,14 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   // 官方未公布转化比例/盾额上限，demo 用固定盾量 30、持续 12 秒，明标自创。
   huanlingzhi: {
     name: '唤灵之盾', glyph: '盾', color: 0xf0c94b, harmful: false, effect: 'absorb',
+  },
+
+  // 官方游侠 55 级箭无虚发「易伤（叠 3 层），概率叠 1–3 层」。
+  // 每层 ×1.2（三层 ×1.728）是 demo 自创，官方只给了叠层上限。
+  // 与玄盾 ×0.9 一减一增，按 statusMulOf 的规则相乘。
+  yishang: {
+    name: '易伤', glyph: '伤', color: 0xe86a4f, harmful: true,
+    effect: 'dmgTakenMul', maxStacks: 3,
   },
 }
 
