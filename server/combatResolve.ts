@@ -67,6 +67,18 @@ function applyAll(
 const DROP_R = 7
 
 /**
+ * 一个玩家能不能接受施法者的友方支援（治疗 / 增益 / 驱散）。
+ * 与单体治疗同一套规则：施法者在切磋中只能帮自己；施法者在场外时，
+ * 任何正在切磋的人都是局外人，不能隔着场次被奶、被加盾、被清毒。
+ * 抽成一处是因为五个友方原型各自写一份的话，迟早有一份漏掉切磋判断。
+ */
+function canReceiveSupport(room: Room, caster: PlayerState, other: PlayerState): boolean {
+  if (other.dead) return false
+  if (room.duelOf(caster.id)) return other.id === caster.id
+  return !room.duelOf(other.id)
+}
+
+/**
  * 施法者当前的切磋对手。**没在切磋时返回 null**，于是下面几段新增的循环体
  * 一次都不会执行 —— 不在切磋中的战斗结算与从前逐位相同。
  */
@@ -428,11 +440,9 @@ function applyGroundAoe(
 export function applyAllyArea(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_area' }>,
 ): void {
-  const foeId = duelFoe(room, p)?.id
   for (const other of room.players.values()) {
-    if (other.dead) continue
-    // 切磋对手是敌人不是己方：给他回血等于白送对手一瓶药（与 applyDispel 同一条判据）
-    if (foeId !== undefined && other.id === foeId) continue
+    // 治疗遵守完整的切磋隔离，不只是排除对手本人
+    if (!canReceiveSupport(room, p, other)) continue
     if (!circlesOverlap(p.x, p.y, spec.radius, other.x, other.y, PLAYER_R)) continue
     const before = other.hp
     // 重伤削减的是「受到的」治疗，所以乘数取自目标身上而不是施法者
@@ -495,7 +505,7 @@ function applyAllyBuff(
   let target: PlayerState | null = null
   let best = Infinity
   for (const other of room.players.values()) {
-    if (other.dead) continue
+    if (!canReceiveSupport(room, p, other)) continue
     const d = Math.hypot(other.x - p.x, other.y - p.y)
     if (d > spec.range || d >= best) continue
     best = d
@@ -645,12 +655,8 @@ export function placeTrapField(
 export function applyAllyHeal(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_heal' }>,
 ): void {
-  // 治疗遵守切磋隔离：场外第三人不能隔着场次给正在切磋的队友回血，
-  // 切磋中的人只能治自己（对手是敌人，更不能被按血量挑进来）。
-  const casterDuel = room.duelOf(p.id)
-  const cands = [...room.players.values()].filter((o) => (
-    casterDuel ? o.id === p.id : !room.duelOf(o.id)
-  ))
+  // 与范围治疗/增益/驱散共用同一套切磋隔离判据
+  const cands = [...room.players.values()].filter((o) => canReceiveSupport(room, p, o))
   const targetId = pickHealTarget(cands, p.x, p.y, spec.range)
   if (!targetId) return
   const target = room.players.get(targetId)
@@ -676,10 +682,8 @@ export function applyAllyHeal(
 function applyAllyAreaBuff(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_area_buff' }>,
 ): void {
-  const foeId = duelFoe(room, p)?.id
   for (const other of room.players.values()) {
-    if (other.dead) continue
-    if (foeId !== undefined && other.id === foeId) continue
+    if (!canReceiveSupport(room, p, other)) continue
     if (!circlesOverlap(p.x, p.y, spec.radius, other.x, other.y, PLAYER_R)) continue
     applyAll(other, spec.applies)
   }
@@ -694,12 +698,9 @@ function applyAllyAreaBuff(
 export function applyDispel(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'dispel' }>,
 ): void {
-  const foeId = duelFoe(room, p)?.id
   let cleared = 0
   for (const other of room.players.values()) {
-    if (other.dead) continue
-    // 切磋对手是敌人不是己方：驱散替他清毒等于白送队友
-    if (foeId !== undefined && other.id === foeId) continue
+    if (!canReceiveSupport(room, p, other)) continue
     if (Math.hypot(other.x - p.x, other.y - p.y) > spec.radius) continue
     other.statuses = other.statuses.filter((s) => {
       // 运行时 id 不受类型约束（旧存档/混版本快照）：未知 id 不清，
