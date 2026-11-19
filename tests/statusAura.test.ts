@@ -122,6 +122,15 @@ describe('auraFor', () => {
       }
     }
   })
+
+  it('叠层非有限或为负时强度仍是 0..1 的有限数', () => {
+    for (const stacks of [NaN, Infinity, -Infinity, -1, -99]) {
+      const a = auraFor([st('zhuihunfengjian', { stacks })])[0]
+      expect(Number.isFinite(a.intensity), `stacks=${stacks}`).toBe(true)
+      expect(a.intensity, `stacks=${stacks}`).toBeGreaterThanOrEqual(0)
+      expect(a.intensity, `stacks=${stacks}`).toBeLessThanOrEqual(1)
+    }
+  })
 })
 
 describe('auraMotes', () => {
