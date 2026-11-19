@@ -117,10 +117,14 @@ export function nearestUnvisitedWaystation(
   px: number, py: number, visited: readonly string[],
 ): Waystation | null {
   if (!Number.isFinite(px) || !Number.isFinite(py)) return null
+  // visited 来自存档 / 快照（外部输入）。原来的裸 includes 遇到 null / 字符串
+  // 会直接抛错，把「下一座往哪走」这条提示整条打掉。与 achievement 的
+  // stationCount 同口径：坏形状退化成「一座都没踏勘过」
+  const seen: readonly unknown[] = Array.isArray(visited) ? visited : []
   let best: Waystation | null = null
   let bestD = Infinity
   for (const w of WAYSTATIONS) {
-    if (visited.includes(w.id)) continue
+    if (seen.includes(w.id)) continue
     const d = Math.hypot(px - w.x, py - w.y)
     if (!Number.isFinite(d) || d >= bestD) continue
     bestD = d
