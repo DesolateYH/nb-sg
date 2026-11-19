@@ -1,3 +1,4 @@
+import { itemName } from './items'
 import type { ItemId } from './types'
 
 /**
@@ -118,4 +119,37 @@ export function craftSourceHint(id: ItemId): string {
   if (typeof id !== 'string'
     || !Object.prototype.hasOwnProperty.call(SOURCE_OF, id)) return ''
   return SOURCE_OF[id] ?? ''
+}
+
+/**
+ * 建造一次失败时，**把所有缺的材料一次列全**。
+ *
+ * 服务端原来只报 r.costs.find 找到的第一样：玩家补一样、再点、再被告知缺下一样，
+ * 一件三材料的造物要点三次才知道还差什么。这里按配方顺序把每样缺口都列出来，
+ * 一句话说清「这一趟还差哪些」；一样都不缺时返回空串，调用方据此判成功。
+ *
+ * 文案沿用原来「{名字}不够，还差 {n}」的说法，既有的「还差 1」断言不会破。
+ * inv 来自背包（外部输入）：坏形状、原型链键不当作存货。数值必须和真正
+ * 结算用的 countOf 同口径 —— 那边是裸加每格 count（负数不夹、小数不截），
+ * 这里若先把负数洗成 0，就会漏报缺口、让一次本该拦下的打造白拿成品。
+ */
+export function craftMissingText(
+  r: Recipe | null | undefined,
+  inv: readonly { itemId: ItemId; count: number }[] | null | undefined,
+): string {
+  if (!r || typeof r !== 'object' || !Array.isArray(r.costs)) return ''
+  const have = new Map<ItemId, number>()
+  if (Array.isArray(inv)) {
+    for (const s of inv) {
+      if (!s || typeof s.itemId !== 'string') continue
+      have.set(s.itemId, (have.get(s.itemId) ?? 0) + s.count)
+    }
+  }
+  const parts: string[] = []
+  for (const c of r.costs) {
+    if (!c || typeof c.itemId !== 'string' || !Number.isFinite(c.count)) continue
+    const short = c.count - (have.get(c.itemId) ?? 0)
+    if (short > 0) parts.push(`${itemName(c.itemId)}不够，还差 ${short}`)
+  }
+  return parts.join('；')
 }

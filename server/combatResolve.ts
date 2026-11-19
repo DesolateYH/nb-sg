@@ -9,6 +9,7 @@ import {
 import { rollDrops } from './spawner'
 import { circlesOverlap, inLine, inRange, pickHealTarget } from '../shared/combat'
 import { equipBonus } from '../shared/equip'
+import { bumpStat } from '../shared/stats'
 import { blocked, type MapDef } from '../shared/map'
 import { ELITE, MOBS, eliteAtkOf, SLAM_MUL, SLAM_RADIUS,
 } from '../shared/mobs'
@@ -126,6 +127,9 @@ function hurtDuel(room: Room, target: PlayerState, amount: number): void {
       type: 'notice', playerId: id, text: `切磋结束 —— ${loser} 认输`,
     })
   }
+  // 旁观者只从 endDuel 收到一句笼统的「切磋结束」，不知道谁赢了。
+  // 与「切磋时间到」那一条全场播报同一条规矩：把胜负名字带出去
+  room.noticeAll(`${attacker?.nickname ?? '有人'} 击败了 ${loser}，切磋结束`)
 }
 
 export function hurtMob(room: Room, m: MobState, amount: number, byId: string): number {
@@ -272,10 +276,10 @@ export function killMob(
     countBounty(room, killerId, m.type)
     const killer = room.players.get(killerId)
     if (killer) {
-      killer.stats.kills += 1
+      killer.stats.kills = bumpStat(killer.stats.kills)
       // 精英同时记进两项。分开记的话「击杀」那一栏会漏掉精英，
       // 而玩家读那个数时想的是「一共打了多少只」
-      if (m.elite) killer.stats.elites += 1
+      if (m.elite) killer.stats.elites = bumpStat(killer.stats.elites)
       room.markDirty(killerId)
       // 精英是「往边上走」的理由，打下来是整张图的一件大事。只写在击杀者
       // 自己的战绩里，别的窗口看不出发生了什么；普通怪不报，免得刷屏
@@ -351,7 +355,7 @@ export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
     p.dead = true
     p.respawn = PLAYER_RESPAWN_S
     p.anim = 'dead'
-    p.stats.deaths += 1
+    p.stats.deaths = bumpStat(p.stats.deaths)
     room.markDirty(p.id)
     room.events.push({ type: 'death', kind: 'player', id: p.id })
     // 旁观者从 death 事件里只读到一个 id，不知道是谁倒下了。播报带昵称，

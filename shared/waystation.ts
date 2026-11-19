@@ -102,6 +102,10 @@ export function nearWaystation(x: number, y: number): Waystation | null {
 
 /** 排序用：离中心村多远。传送页按这个从近到远列，读起来就是「由内往外」 */
 export function distFromVillage(w: Waystation): number {
+  // 这个函数用在传送页排序上，NaN 比较会打乱整列顺序（DEFERRED lane2 的记录）。
+  // 坏形状 / 非有限坐标退化成 0，让排序至少还是确定的
+  if (!w || typeof w !== 'object') return 0
+  if (!Number.isFinite(w.x) || !Number.isFinite(w.y)) return 0
   return Math.hypot(w.x - CENTER_X, w.y - CENTER_Y)
 }
 

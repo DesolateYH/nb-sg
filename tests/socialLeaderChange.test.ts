@@ -55,6 +55,7 @@ describe('队长离队的播报', () => {
     expect(notices(room)).toEqual([
       { playerId: 'a', text: '已退出队伍' },
       { playerId: 'b', text: 'a甲 离开了队伍' },
+      { playerId: 'b', text: '队伍已解散' },
     ])
     expect(room.inParty('b')).toBe(false)
   })

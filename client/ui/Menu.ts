@@ -26,7 +26,7 @@ import type { Keys } from '../input/Keys'
 import { castHint, describeSpec, nextUnlockOf } from './skillInfo'
 import { inventorySummary } from './bagInfo'
 import { menuBadges, type MenuBadges } from './menuBadges'
-import { craftSummary } from './craftInfo'
+import { craftSummary, inventoryCountOf } from './craftInfo'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -552,9 +552,8 @@ export class Menu {
       + `<p class="sub">共 ${sum.total} 个方子：可造 ${sum.craftable}`
       + ` · 等级未到 ${sum.levelLocked} · 缺料 ${sum.shortMaterials}`
       + ` · 缺钱 ${sum.shortMoney}</p>`
-    const have = (id: string): number => v.inventory
-      .filter((s) => s.itemId === id)
-      .reduce((n, s) => n + s.count, 0)
+    // 与页头摘要同一把尺：坏数量不计入，卡片数字不会和「缺料 N」打架
+    const have = (id: string): number => inventoryCountOf(v.inventory, id)
 
     const rows = RECIPES.map((r) => {
       const def = EQUIPS[r.out]!

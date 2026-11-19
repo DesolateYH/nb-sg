@@ -363,7 +363,8 @@ export type ServerMsg =
 // ---------- 校验 ----------
 
 const NICKNAME_RE = new RegExp(`^[\\u4e00-\\u9fa5A-Za-z0-9_]{1,${NICKNAME_MAX}}$`)
-const CONTROL_RE = /[\u0000-\u001f\u007f]/g
+// C1 控制字符（80–9f）和 C0 一样不可见，渲染出来只会占一个空白位
+const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g
 /**
  * 双向文本的方向控制字符（LRM/RLM/ALM、嵌入、覆盖、隔离、BOM）。
  * 它们不改写内容，只改写**显示顺序**：一条聊天消息用 U+202E 就能让后半段
@@ -372,20 +373,43 @@ const CONTROL_RE = /[\u0000-\u001f\u007f]/g
  *
  * 不剥 ZWNJ/ZWJ（200C/200D）：波斯语、阿拉伯语和部分印度文字靠它们组词。
  */
-const BIDI_RE = /[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069\ufeff]/g
+// 200b 是零宽空格：不可见却悄悄隔开两个字，聊天里最常见的一种脏字符
+const BIDI_RE = /[\u200b\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069\ufeff]/g
 const MAX_INPUTS_PER_MSG = 60
 
 export function validNickname(s: unknown): s is string {
   return typeof s === 'string' && NICKNAME_RE.test(s)
 }
 
+/**
+ * 这一帧是不是「清洗后为空的聊天」。
+ *
+ * parseClientMsg 把这种消息判为非法（协议语义不变，测试也这么要求），
+ * 但连接层不该因此 reject + 关 socket —— 玩家误粘一行空白就掉线太重了。
+ * 先认出这一类，交给连接层当无操作丢掉；其余非法消息照旧拒绝。
+ */
+export function isEmptyChatFrame(raw: string): boolean {
+  try {
+    const o = JSON.parse(raw) as unknown
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return false
+    const m = o as Record<string, unknown>
+    return m.t === 'chat' && typeof m.text === 'string' && sanitizeChat(m.text).length === 0
+  } catch {
+    return false
+  }
+}
+
 export function sanitizeChat(s: string): string {
-  return s
+  const cut = s
     .replace(BIDI_RE, '')
     .replace(CONTROL_RE, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, CHAT_MAX_LEN)
+  // slice 按 UTF-16 码元数截，恰好切在一个 emoji 的两个代理项之间时
+  // 会留下孤立高位代理项，Phaser 画出来是替换字符。丢掉这半个字符，
+  // 宁可短一格也不画坏。
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut
 }
 
 /**

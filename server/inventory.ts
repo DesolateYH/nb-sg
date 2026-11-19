@@ -14,6 +14,19 @@ function validSlot(s: unknown): s is InventorySlot {
     && Number.isSafeInteger(slot.count) && slot.count > 0
 }
 
+/**
+ * 五铢这一笔加进去之后还是不是安全整数。
+ *
+ * addItem 给「买入」用了这条守门，但卖货与交差是钱**流进来**的另两条路，
+ * 以前直接 `p.wuzhu += …`。逼近 MAX_SAFE_INTEGER 时结果会丢精度，
+ * 存档读回又因为不安全被整条丢掉 —— 玩家一夜白干。三条路共用这一条判据。
+ */
+export function wuzhuAddSafe(current: number, amount: number): boolean {
+  return Number.isSafeInteger(current)
+    && Number.isFinite(amount)
+    && Number.isSafeInteger(current + amount)
+}
+
 export function countOf(p: PlayerState, itemId: ItemId): number {
   // inventory 理论上恒是数组，但存档/快照是外部输入；for..of 遇到坏形状
   // 会直接抛，连带消费/合成的整次结算中断。退化成 0 个

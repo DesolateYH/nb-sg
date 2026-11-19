@@ -193,3 +193,29 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   opencode-go/hy4-flash-free --agent general --auto`，每轮只给 claim + diff + 逐字
   RED/GREEN。评审会真跑全量测试并留下 `tests/_probe_*.test.ts`，提交前 `git status` 清掉。
   评审偶尔因全量复跑超时而中断，续问一句 "Return your final verdict JSON now" 即可拿到结论。
+## 2026-11-19 si-n 自我迭代（社交 / 成长经济域 30 轮，30 提交，2606 → 2678）
+
+- **协议层的拒绝 ≠ 连接层的拒绝**：`parseClientMsg` 把纯空白聊天判非法是对的，
+  但连接层收到 `null` 就 `reject('BAD_MESSAGE')` + 关 socket 太重 —— 误粘一行空行
+  就掉线。解法是加一个纯函数 `isEmptyChatFrame(raw)`，只把这一类帧在连接层当
+  无操作丢掉，协议语义与既有「空聊必须非法」的断言都不动。判据要和 parseClientMsg
+  严格对齐（暴力枚举验证：helper 命中的帧，parseClientMsg 一个都不会接受）。
+- **新增 notice 前先看既有精确通知数组断言**：组队解散、切磋收手等处有测试用
+  `toEqual([...])` 钉死了整条通知序列。加一条新通知会让它们红——这是预期的，
+  更新断言到新行为即可，但必须先确认新通知的位置与语义是对的（见 round 15）。
+- **「缺料 / 空格 / 认不出」这类静默 return 是同一种产品缺陷**：玩家点按钮后
+  界面毫无变化，只会再点一次。本轮把卖货/穿戴/用道具的空格、传送目的地、悬赏 id、
+  邀请被顶替、敌人先倒下等近十处静默分支都补了定向 notice；统一用「玩家能读懂的
+  原因 + 下一步」的句式，且只发给当事人（客户端按 playerId 过滤，不泄漏旁观者）。
+- **同一笔精度防护要在所有入口都做**：五铢流入有卖货与交差两条路，战绩自增有
+  击杀/精英/阵亡/交差四处。只对其中一处加 `Number.isSafeInteger` 守门，另一处
+  照样能在逼近 MAX_SAFE_INTEGER 时丢精度、存档读回整条丢弃。抽成单一纯函数
+  （`wuzhuAddSafe` / `bumpStat`）再让所有入口共用，评审会按「grep 是不是全覆盖」验。
+- **helper 的判定口径要和真正结算的口径一致，否则会白送东西**：打造缺料提示
+  第一版先把负数格夹成 0，结果服务端原本靠裸加 countOf 拦下的负数库存被放行，
+  评审用「10 与 -5 两格赤铁矿」造出白拿成品。改成与 countOf 同样的裸加口径后
+  两道门才一致——加守门时先想清楚「它拦的和真正动手的，是不是同一条判据」。
+- **全量偶发超时不算回归**：并行跑（其他 lane 也在跑 vitest）时 `measureMsgGapInput`、
+  `renderEnvironmentAudit`、`server.join` 等测试会偶发 3~7 个 5s 超时失败；按
+  CLAUDE.md 既有判定，先单文件复跑（通常全绿）、再全量复跑一次全绿即可，不要
+  为了这些与改动无关的失败去改代码。baseline 里 `measureMsgGapInput` 本就在豁免清单。

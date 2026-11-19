@@ -68,8 +68,12 @@ export function partySharePreview(amount: number, n: number): PartySharePreview 
   const members = Number.isFinite(n) ? Math.max(1, Math.floor(n)) : 1
   const each = partyShare(amount, members)
   const total = each * members
+  // members 已经净化，base 却没有：坏金额会原样漏进返回对象，
+  // 调用方拿它去算别的（或直接渲染）就会碰到 NaN / Infinity。
+  // 与 partyShare 的口径一致：非有限与非正数按 0 处理
+  const base = Number.isFinite(amount) && amount > 0 ? amount : 0
   return {
-    base: amount,
+    base,
     members,
     each,
     total,
