@@ -27,6 +27,7 @@ import { bagFillState, inventorySummary, itemKindOf } from './bagInfo'
 import { menuBadges, type MenuBadges } from './menuBadges'
 import { bountySummary } from './bountyInfo'
 import { statusRows } from './statusInfo'
+import { classNameOf } from './classInfo'
 import { craftSummary } from './craftInfo'
 import { travelSummary } from './travelInfo'
 import {
@@ -473,7 +474,7 @@ export class Menu {
       const crown = i === 0 ? '榜首 ' : ''
       const head2 = `<div class="row"><span class="k">${crown}${esc(o.nickname)}</span>`
         + `<span class="v">Lv.${o.level}</span>`
-        + `<span class="d">${CLASSES[o.cls].name}　杀 ${o.kills}`
+        + `<span class="d">${esc(classNameOf(o.cls))}　杀 ${o.kills}`
       // 自己那一行不给按钮：既不能邀请自己，也不能和自己切磋
       if (o.id === v.myId) return `${head2}　（你）</span></div>`
       const already = v.party.includes(o.id)
