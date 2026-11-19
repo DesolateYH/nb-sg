@@ -374,6 +374,24 @@ export function validNickname(s: unknown): s is string {
   return typeof s === 'string' && NICKNAME_RE.test(s)
 }
 
+/**
+ * 这一帧是不是「清洗后为空的聊天」。
+ *
+ * parseClientMsg 把这种消息判为非法（协议语义不变，测试也这么要求），
+ * 但连接层不该因此 reject + 关 socket —— 玩家误粘一行空白就掉线太重了。
+ * 先认出这一类，交给连接层当无操作丢掉；其余非法消息照旧拒绝。
+ */
+export function isEmptyChatFrame(raw: string): boolean {
+  try {
+    const o = JSON.parse(raw) as unknown
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return false
+    const m = o as Record<string, unknown>
+    return m.t === 'chat' && typeof m.text === 'string' && sanitizeChat(m.text).length === 0
+  } catch {
+    return false
+  }
+}
+
 export function sanitizeChat(s: string): string {
   return s
     .replace(BIDI_RE, '')

@@ -20,7 +20,7 @@ import { MOBS } from '../shared/mobs'
 import { bumpBounty, grantExp } from './combatResolve'
 import { restoreProfile } from '../shared/domain/player/profile'
 import { PART_NAME, equipBonus, equipOf, type EquipPart } from '../shared/equip'
-import { MIN_CLIENT_VERSION, PROTOCOL_VERSION, parseClientMsg } from '../shared/protocol'
+import { MIN_CLIENT_VERSION, PROTOCOL_VERSION, isEmptyChatFrame, parseClientMsg } from '../shared/protocol'
 import type { ErrorCode, ServerMsg } from '../shared/protocol'
 import type { DropState, PlayerState } from '../shared/types'
 import { addItem, consumeItem, consumeSlot, countOf, wuzhuAddSafe } from './inventory'
@@ -912,6 +912,9 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
       reject('BAD_MESSAGE', '消息超出长度上限')
       return
     }
+    // 纯空白聊天在协议层仍是非法消息，但一次误粘空行不该把人踢下线。
+    // 这一类按无操作丢掉；其余非法消息照旧拒绝
+    if (isEmptyChatFrame(String(data))) return
     const msg = parseClientMsg(String(data))
     if (!msg) {
       reject('BAD_MESSAGE', '消息格式非法')
