@@ -406,7 +406,16 @@ export function handleShopSell(
     return
   }
   // 数量不够就整笔不做。部分成交会让 UI 上的数字和实际对不上，
-  // 而 UI 是按上一帧的快照画的，玩家看不出自己少卖了几件
+  // 而 UI 是按上一帧的快照画的，玩家看不出自己少卖了几件。
+  // 原来这里静默 return —— 点了「卖全部」没反应的话，玩家只会再点一次。
+  if (s.count < count) {
+    const held = Number.isFinite(s.count) ? Math.max(0, Math.floor(s.count)) : 0
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: `${itemName(s.itemId)}不够，还差 ${count - held}`,
+    })
+    return
+  }
   if (!consumeSlot(p, slot, count)) return
   p.wuzhu += price * count
   room.events.push({
