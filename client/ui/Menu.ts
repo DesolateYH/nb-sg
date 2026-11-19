@@ -1,7 +1,7 @@
 import { attrsOf, attackCdOf, mainAttrOf, maxHpOf, type Attrs } from '../../shared/attrs'
 import { CLASSES, attackRangeOf, type MoveDef } from '../../shared/classes'
 import { INVENTORY_SLOTS } from '../../shared/constants'
-import { ITEMS, itemDetail, itemName } from '../../shared/items'
+import { itemDetail, itemName } from '../../shared/items'
 import { BUYBACK, MERCHANT, SMITH, STOCK, liquidationValue } from '../../shared/npc'
 import { RECIPES, craftSourceHint } from '../../shared/craft'
 import {
@@ -19,14 +19,17 @@ import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL, partySharePreview } from
 import { rankPlayers, statsLines, type Stats } from '../../shared/stats'
 import { ACHIEVEMENTS, achieveCount } from '../../shared/achievement'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
-import { STATUSES } from '../../shared/status'
 import { sfx } from '../audio/sfx'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { castHint, describeSpec, nextUnlockOf } from './skillInfo'
-import { inventorySummary } from './bagInfo'
-import { menuBadges, type MenuBadges } from './menuBadges'
+import { bagFillState, inventorySummary, itemKindOf, ownedCount } from './bagInfo'
+import { bagFullBadgeOf, craftBadgeOf, menuBadges, type MenuBadges } from './menuBadges'
+import { bountySummary } from './bountyInfo'
+import { statusRows } from './statusInfo'
+import { classNameOf } from './classInfo'
 import { craftSummary, inventoryCountOf } from './craftInfo'
+import { travelNextHint, travelSummary } from './travelInfo'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -59,6 +62,9 @@ export interface MenuView {
   nearSmith: boolean
   /** 踏勘过的驿站 id。没踏勘过的那几行置灰 */
   visited: string[]
+  /** 自己当前位置。驿站页用它指一句「下一座该去哪」 */
+  selfX: number
+  selfY: number
   /** 自己的 id。组队页要把「我」从名单里区分出来 */
   myId: string
   /** 队友 id（含自己）。空数组 = 没组队 */
@@ -106,23 +112,9 @@ function itemTip(id: string): string {
  * ——和 skillInfo.ts 的 describeApplies 同一条规矩。
  */
 function renderStatuses(list: StatusNet[]): string {
-  if (list.length === 0) return `<div class="row"><span class="d">无</span></div>`
-  return list.map((s) => {
-    const def = STATUSES[s.id]
-    let d: string
-    switch (def.effect) {
-      case 'dot': d = `每 ${def.interval} 秒 −${s.mag}`; break
-      case 'regen': d = `每 ${def.interval} 秒 +${s.mag}`; break
-      case 'moveMul': d = `移速 ×${s.mag}`; break
-      case 'actionBlock': d = '无法行动'; break
-      case 'dmgTakenMul': d = `受伤 ×${s.mag}`; break
-      case 'healTakenMul': d = `受治疗 ×${s.mag}（${s.stacks} 层）`; break
-      case 'attrDown': d = `${(def.attrs ?? []).join('/')} −${s.mag}`; break
-      case 'dmgDealtMul': d = `造成伤害 ×${s.mag}（${s.stacks} 层）`; break
-      case 'absorb': d = `剩余可吸收 ${s.mag}`; break
-    }
-    return row(def.name, `${s.remain.toFixed(1)}s`, d, !def.harmful)
-  }).join('')
+  const rows = statusRows(list)
+  if (rows.length === 0) return `<div class="row"><span class="d">无</span></div>`
+  return rows.map((r) => row(r.name, r.remain, r.desc, r.off)).join('')
 }
 
 function row(k: string, v: string | number, d: string, off = false): string {
@@ -416,7 +408,9 @@ export class Menu {
 
   update(v: MenuView): void {
     this.last = v
-    this.markBadges(menuBadges(v))
+    this.markBadges(menuBadges(v), craftBadgeOf(
+      craftSummary(v.inventory, v.wuzhu, v.level, v.nearSmith).craftable,
+    ), bagFullBadgeOf(inventorySummary(v.inventory, v.level)))
     // 设置页只显示 settings / isFullscreen（由 patch 与 setFullscreen 即时更新），
     // 不读这一次的 v。10Hz 的整页重绘只会把正在拖动的滑块整块换掉，
     // 顺带把 syncQuest 补挂的那一行也冲掉（见 GameScene 里那段顺序说明）。
@@ -425,7 +419,7 @@ export class Menu {
   }
 
   /** 有可交差的悬赏 / 待回应的邀请时，在对应页签与任务栏按钮上点一颗红点 */
-  private markBadges(b: MenuBadges): void {
+  private markBadges(b: MenuBadges, craft: boolean, bagFull: boolean): void {
     const put = (sel: string, on: boolean): void => {
       const nodes = [
         ...this.root.querySelectorAll<HTMLElement>(`[data-tab="${sel}"]`),
@@ -438,6 +432,8 @@ export class Menu {
     }
     put('bounty', b.bounty)
     put('party', b.party)
+    put('craft', craft)
+    put('bag', bagFull)
   }
 
   private render(): void {
@@ -499,7 +495,7 @@ export class Menu {
       const crown = i === 0 ? '榜首 ' : ''
       const head2 = `<div class="row"><span class="k">${crown}${esc(o.nickname)}</span>`
         + `<span class="v">Lv.${o.level}</span>`
-        + `<span class="d">${CLASSES[o.cls].name}　杀 ${o.kills}`
+        + `<span class="d">${esc(classNameOf(o.cls))}　杀 ${o.kills}`
       // 自己那一行不给按钮：既不能邀请自己，也不能和自己切磋
       if (o.id === v.myId) return `${head2}　（你）</span></div>`
       const already = v.party.includes(o.id)
@@ -602,7 +598,10 @@ export class Menu {
    * 点一张接不了的悬赏是白跑一趟，而看见一座没去过的驿站是一条线索。
    */
   private renderTravel(v: MenuView): string {
+    // 页首一眼看出走了几座：下面那张九行清单要逐行数「还没到过」才知道进度
     const head = `<h3>驿站</h3>`
+      + `<p class="sub">${esc(travelSummary(v.visited).text)}</p>`
+      + `<p class="sub">${esc(travelNextHint(v.visited, v.selfX, v.selfY))}</p>`
     if (!v.atStation) {
       return head
         + `<div class="note">要站在驿站碑前才能发车。碑上挑着一面黄幡，`
@@ -676,8 +675,10 @@ export class Menu {
         + `接下</button></span></div>`
     }).join('')
 
+    const summary = bountySummary(v.level, false)
     return head
       + `<p class="sub">一次只能接一张。赏金另加经验，打完回木牌前交差</p>`
+      + (summary ? `<p class="sub">${esc(summary)}</p>` : '')
       + rows
       + (v.nearBoard
         ? `<div class="note">悬赏是「顺手多拿一份」，不是唯一的收入 ——`
@@ -743,7 +744,8 @@ export class Menu {
       const afford = v.wuzhu >= price
       const tip = itemTip(id)
       return `<div class="row"><span class="k"${tip ? ` title="${tip}"` : ''}>`
-        + `${esc(itemName(id as never))}</span>`
+        + `${esc(itemName(id as never))}`
+        + `（已有 ${ownedCount(v.inventory, id as never)}）</span>`
         + `<span class="v">${price}</span>`
         + `<span class="d">`
         + `<button type="button" class="mini" data-buy="${id}" data-count="1"`
@@ -866,7 +868,7 @@ export class Menu {
         )
         continue
       }
-      const usable = ITEMS[s.itemId].kind === 'consumable'
+      const usable = itemKindOf(s.itemId) === 'consumable'
       const tip = itemTip(s.itemId)
       cells.push(
         `<button type="button" data-slot="${i}"${usable ? '' : ' disabled'}`
@@ -876,10 +878,12 @@ export class Menu {
     }
     // 占用与分类一眼可见：满包之前该知道，而不是等东西掉在地上收不进来
     const sum = inventorySummary(v.inventory, v.level)
+    const fill = bagFillState(sum)
     return `<h3>背包</h3><p class="sub">五铢 ${v.wuzhu}（货币不占格子）　`
       + `占用 ${sum.used}/${sum.total}：消耗品 ${sum.consumables} · 装备 ${sum.equips}`
       + ` · 材料 ${sum.materials}`
       + `${sum.locked > 0 ? ` · 等级不足 ${sum.locked}` : ''}</p>`
+      + (fill.text ? `<div class="note">${esc(fill.text)}</div>` : '')
       + `<div class="slots">${cells.join('')}</div>`
       + `<div class="note">点消耗品即使用（也可以按 D 直接喝金创药），点装备即穿上。`
       + `材料与秘籍只能放着或卖给货郎。</div>`

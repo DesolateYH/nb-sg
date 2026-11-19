@@ -74,6 +74,8 @@ import { trackOf } from '../ui/targetSpots'
 import { worldStatusLine } from '../ui/worldMap'
 import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
+import { minimapLegendText } from '../ui/minimapLegend'
+import { edgeArrow } from '../render/edgeArrow'
 import { TouchControls } from '../render/touchControls'
 import { NpcLayer } from '../render/npc'
 import { WaystationLayer } from '../render/waystation'
@@ -277,6 +279,11 @@ export class GameScene extends Phaser.Scene {
   private scorch!: Scorch
   private fxFrame = 0
   private hud!: Hud
+  /** 锁定目标出画时的边缘箭头与距离（屏幕空间）。见 render/edgeArrow.ts */
+  private targetArrowG!: Phaser.GameObjects.Graphics
+  private targetArrowText!: Phaser.GameObjects.Text
+  /** 小地图方框下方的颜色图例，和小地图一起显隐 */
+  private miniLegend!: Phaser.GameObjects.Text
   /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
   private notices: Phaser.GameObjects.Text[] = []
   private lastSelf: SelfNet | null = null
@@ -443,6 +450,17 @@ export class GameScene extends Phaser.Scene {
     this.miniBase = bakeMinimap(this, map, MINIMAP_SIZE)
       .setScrollFactor(0).setDepth(DEPTH_UI)
     this.miniBlips = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 1)
+    this.miniLegend = this.add.text(0, 0, minimapLegendText(), {
+      fontSize: '10px', color: '#cbd3e6',
+      stroke: '#05070b', strokeThickness: 2,
+    }).setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH_UI + 2)
+    // 锁定目标出画的边缘箭头。和小地图同一深度带，但盖在它上面一档
+    this.targetArrowG = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 5)
+    this.targetArrowText = this.add.text(0, 0, '', {
+      fontFamily: '"PingFang SC", "Microsoft YaHei", sans-serif',
+      fontSize: '12px', color: '#ff9f8a',
+      stroke: '#05070b', strokeThickness: 3,
+    }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(DEPTH_UI + 5).setVisible(false)
     this.banner = new ZoneBanner(this)
     this.npcs = new NpcLayer(this)
     this.waystations = new WaystationLayer(this)
@@ -1069,6 +1087,7 @@ export class GameScene extends Phaser.Scene {
       skillCds: p.skillCds,
       skillMax: cls.moves.map((m) => m.cd),
       locked: cls.moves.map((m) => m.level > p.level),
+      unlockLevels: cls.moves.map((m) => m.level),
       attackCd: p.attackCd,
       attackMax: attackCdFor(p.cls, p.level, equipBonus(p.equipped)),
       canPick: this.latestDrops.some(
@@ -1348,6 +1367,7 @@ export class GameScene extends Phaser.Scene {
     this.renderTelegraphs()
     this.renderCursor()
     this.renderMinimap()
+    this.renderTargetArrow()
     this.renderZone(delta)
     this.npcs.update(this.recon.local.x, this.recon.local.y)
     this.waystations.update(this.recon.local.x, this.recon.local.y)
@@ -1376,6 +1396,7 @@ export class GameScene extends Phaser.Scene {
       visited: this.recon.local.visited,
       selfX: this.recon.local.x,
       selfY: this.recon.local.y,
+      facing: this.recon.local.facing,
       bounty: this.lastSelf?.bounty ?? null,
       status: worldStatusLine(
         this.lastTick, ringAt(this.recon.local.x, this.recon.local.y),
@@ -1417,6 +1438,7 @@ export class GameScene extends Phaser.Scene {
         nearBoard: nearNpc(BOARD, p.x, p.y),
         atStation: nearWaystation(p.x, p.y),
         visited: p.visited,
+        selfX: p.x, selfY: p.y,
         myId: this.myId,
         party: this.lastSelf.party,
         invitedBy: this.lastSelf.invitedBy,
@@ -1537,10 +1559,12 @@ export class GameScene extends Phaser.Scene {
     if (!rect) {
       this.miniBase.setVisible(false)
       this.miniBlips.setVisible(false).clear()
+      this.miniLegend.setVisible(false)
       return
     }
     this.miniBase.setVisible(true).setPosition(rect.x, rect.y)
     this.miniBlips.setVisible(true)
+    this.miniLegend.setVisible(true).setPosition(rect.x + rect.w, rect.y + rect.h + 4)
 
     const p = this.recon.local
     const blips: MiniBlip[] = [
@@ -1557,6 +1581,41 @@ export class GameScene extends Phaser.Scene {
     }
     for (const d of this.latestDrops) blips.push({ kind: 'drop', x: d.x, y: d.y })
     drawMinimapBlips(this.miniBlips, rect, blips)
+  }
+
+  /**
+   * 锁定目标出画时的边缘箭头（mobile-touch-support §4.3 补偿 2）。
+   * 竖屏横向只看到 ±210 世界单位，游侠射程却有 330 —— 目标打得到却看不见。
+   * 位置 / 朝向 / 距离全由纯函数 edgeArrow 算，这里只把三角形画出来。
+   */
+  private renderTargetArrow(): void {
+    const g = this.targetArrowG
+    g.clear()
+    const tp = this.targetPos()
+    const view = this.cameras.main.worldView
+    const a = tp === null ? null : edgeArrow({
+      view: { x: view.x, y: view.y, w: view.width, h: view.height },
+      tx: tp.x, ty: tp.y,
+      sx: this.recon.local.x, sy: this.recon.local.y,
+    })
+    if (a === null) {
+      this.targetArrowText.setVisible(false)
+      return
+    }
+    // 一个小三角，尖角朝目标。半径 9，留白 24 容得下它和数字
+    const r = 9
+    const tipX = a.x + Math.cos(a.angle) * r
+    const tipY = a.y + Math.sin(a.angle) * r
+    const leftX = a.x + Math.cos(a.angle + 2.5) * r
+    const leftY = a.y + Math.sin(a.angle + 2.5) * r
+    const rightX = a.x + Math.cos(a.angle - 2.5) * r
+    const rightY = a.y + Math.sin(a.angle - 2.5) * r
+    g.fillStyle(0xff9f8a, 0.92)
+    g.fillTriangle(tipX, tipY, leftX, leftY, rightX, rightY)
+    this.targetArrowText
+      .setText(a.distance)
+      .setPosition(a.x, a.y + 12)
+      .setVisible(true)
   }
 
   /**

@@ -7,6 +7,8 @@
  * 底下是草地而看不清。把坐标收成一张表之后，重叠是可断言的。
  */
 
+import { moveOf } from '../../shared/classes'
+import type { ClassId } from '../../shared/types'
 import { NO_INSETS, type Insets } from './safeArea'
 
 export interface Rect {
@@ -48,12 +50,53 @@ export const WUZHU = { x: PANEL.x + PAD, y: PANEL.y + 58 }
 export const ATTACK = { x: PANEL.x + PAD + 86, y: PANEL.y + 58 }
 
 /**
+ * 普攻那一行写什么。**纯函数**：触屏端没有右键，照写「[右键]」等于教一套
+ * 按不出来的操作（和 keyHints 里触屏另写一份同一个理由）。冷却读数沿用
+ * `toFixed(1)`，坏读数不印 NaN / Infinity。
+ */
+export function attackKeyLabel(touch: boolean, name: string, cd: number): string {
+  const key = touch ? '[攻]' : '[右键]'
+  const tail = Number.isFinite(cd) && cd > 0 ? `  ${cd.toFixed(1)}s` : ''
+  return `${key} ${name}${tail}`
+}
+
+/**
  * 蓄气条。**在面板之外、下方**。
  *
  * 放面板里试过不行：蓄气是间歇出现的，占着面板里一块位置的话，不蓄气时
  * 那块是空的、面板显得缺一块；而面板高度跟着伸缩会让上面所有东西跳动。
  */
 export const CAST: Rect = { x: PANEL.x + PAD, y: PANEL.y + PANEL.h + 6, w: 200, h: 8 }
+
+/**
+ * 蓄气条上的剩余秒数。**纯函数**：条只给进度，玩家不知道还要站多久 ——
+ * 而被打断整条丢失时，这个数正是决定要不要躲的关键信息。
+ */
+export function castRemainText(remain: number): string {
+  if (!Number.isFinite(remain) || remain <= 0) return ''
+  return `${remain.toFixed(1)}s`
+}
+
+/**
+ * 血条上那行百分比。**纯函数**：血条数字只有「45 / 90」时还得自己换算
+ * 还剩几成，混战时一眼想知道的是「快没血了没有」。坏读数返回空串。
+ */
+export function hpPercentText(hp: number, maxHp: number): string {
+  if (!Number.isFinite(hp) || !Number.isFinite(maxHp) || maxHp <= 0) return ''
+  const ratio = Math.max(0, Math.min(1, hp / maxHp))
+  return `${Math.round(ratio * 100)}%`
+}
+
+/**
+ * 蓄气条旁边那行招式名。**纯函数**，从 moveOf 现算，和技能栏同一处出处
+ * —— 不手写第二份招式名表。条本身只是橙色进度，不说是哪一招；桌面上
+ * 技能栏那一格会高亮，可触屏端桌面技能栏是隐藏的，手机上蓄气时得靠这行
+ * 才知道在蓄什么。没在蓄气 / 槽位坏 / 未知职业返回空串。
+ */
+export function castBarLabel(cls: ClassId, castSlot: number): string {
+  const move = moveOf(cls, castSlot)
+  return move === null ? '' : `${move.name} · 蓄气中`
+}
 
 /** 技能栏离屏幕底边多远 */
 export const SKILL_BAR_BOTTOM = 64
@@ -119,8 +162,12 @@ export const DEPTH_UI = 900000
  * 而目标血条画在它自己头顶，HUD 这行只需要名字。
  */
 export function targetLabel(name: string | null): string {
-  if (typeof name !== 'string' || name.length === 0) return ''
-  return `→ ${name}`
+  if (typeof name !== 'string') return ''
+  // 昵称可以是纯空格（切磋对手那一路），照拼会显示一个光秃秃的箭头。
+  // 顺手裁掉两侧空白，名字读起来也干净
+  const trimmed = name.trim()
+  if (trimmed.length === 0) return ''
+  return `→ ${trimmed}`
 }
 
 /** 两个矩形有没有重叠 */

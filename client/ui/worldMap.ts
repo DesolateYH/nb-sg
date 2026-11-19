@@ -127,11 +127,24 @@ export function worldMapLayout(vw: number, vh: number): MapLayout {
 
 /** 世界坐标 → 全屏地图上的像素。正投影，两轴同一个比例 */
 export function toMap(wx: number, wy: number, l: MapLayout): { x: number; y: number } {
-  // 首帧快照可能带非有限坐标；NaN 像素会让标记静默消失，Infinity 会把它甩出屏幕。
-  // 与 worldMapLayout 对坏视口的处理一致：非有限按 0 算，画得出、点得到。
+  // 坏快照里的非有限坐标会算出 NaN 像素，喂给 Graphics 静默画坏。
+  // 逐轴退化成地图左上角：好坐标照常投影，坏的那个轴停在图边。
+  const ox = Number.isFinite(l.x) ? l.x : 0
+  const oy = Number.isFinite(l.y) ? l.y : 0
+  const size = Number.isFinite(l.size) ? l.size : 0
   const x = Number.isFinite(wx) ? wx : 0
   const y = Number.isFinite(wy) ? wy : 0
-  return { x: l.x + (x / MAP_W) * l.size, y: l.y + (y / MAP_H) * l.size }
+  return { x: ox + (x / MAP_W) * size, y: oy + (y / MAP_H) * size }
+}
+
+/**
+ * 全屏地图上「我」那个点的朝向须。**纯函数**：角度是非有限读数、长度非正时
+ * 退化成零向量（不画 NaN）。小地图早就有朝向须，全屏图原来只是一个圆点 ——
+ * 打开地图决定往哪走时读不出自己正朝哪边。世界地图是正投影，不压 Y_SCALE。
+ */
+export function facingRay(angle: number, len: number): { dx: number; dy: number } {
+  if (!Number.isFinite(angle) || !Number.isFinite(len) || len <= 0) return { dx: 0, dy: 0 }
+  return { dx: Math.cos(angle) * len, dy: Math.sin(angle) * len }
 }
 
 export interface MapMark {
@@ -268,7 +281,9 @@ export function spotCircle(s: TargetSpot, l: MapLayout): { x: number; y: number;
   const p = toMap(s.x, s.y, l)
   // 非有限半径当 0，走下限 7：NaN 让圈画不出大小，Infinity 会让圈无限大
   const radius = Number.isFinite(s.radius) ? s.radius : 0
-  return { x: p.x, y: p.y, r: Math.max(7, (radius / MAP_W) * l.size) }
+  // 坏布局尺寸同样会算出 NaN 半径，夹成 0 走下限，圈至少还在
+  const size = Number.isFinite(l.size) ? l.size : 0
+  return { x: p.x, y: p.y, r: Math.max(7, (radius / MAP_W) * size) }
 }
 
 /** 已踏勘 / 未踏勘的驿站各几座。标题那一行要报「9 座里去过几座」 */

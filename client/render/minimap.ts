@@ -29,6 +29,24 @@ export function worldToMini(wx: number, wy: number, size: number): { x: number; 
   return { x: (wx / MAP_W) * size, y: (wy / MAP_H) * size }
 }
 
+/**
+ * 小地图上一个点的屏幕位置。**先把世界坐标夹进地图方框再投影**。
+ *
+ * worldToMini 是纯正投影：越界坐标会原样映射出方框，而怪/玩家/掉落的世界
+ * 坐标来自快照与插值，贴边外推或坏快照有可能给出 [0, MAP] 之外的数 —— 那个
+ * 点会画到小地图外面，压到左上角的 HUD 面板或飞出屏幕。夹取只动越界点，
+ * 图内的点一个像素都不挪（worldToMini 的四角契约不变）。
+ */
+export function miniBlipPoint(x: number, y: number, rect: Rect): { x: number; y: number } {
+  const rx = Number.isFinite(rect.x) ? rect.x : 0
+  const ry = Number.isFinite(rect.y) ? rect.y : 0
+  const size = Number.isFinite(rect.w) ? rect.w : 0
+  const wx = Number.isFinite(x) ? Math.min(MAP_W, Math.max(0, x)) : 0
+  const wy = Number.isFinite(y) ? Math.min(MAP_H, Math.max(0, y)) : 0
+  const p = worldToMini(wx, wy, size)
+  return { x: rx + p.x, y: ry + p.y }
+}
+
 // 底色比 Backdrop 那一套压暗、去饱和：小地图上要压一层点，
 // 底子太鲜艳的话红点绿点全糊在里面
 const BG_SCREE = 0x33383a
@@ -152,10 +170,7 @@ export function drawMinimapBlips(
   g: Phaser.GameObjects.Graphics, rect: Rect, blips: MiniBlip[],
 ): void {
   g.clear()
-  const at = (b: MiniBlip): { x: number; y: number } => {
-    const p = worldToMini(b.x, b.y, rect.w)
-    return { x: rect.x + p.x, y: rect.y + p.y }
-  }
+  const at = (b: MiniBlip): { x: number; y: number } => miniBlipPoint(b.x, b.y, rect)
 
   for (const b of blips) {
     if (b.kind === 'self') continue

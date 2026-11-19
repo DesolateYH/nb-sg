@@ -24,6 +24,9 @@ export interface Hint {
 
 /** KeyboardEvent.code → 给人看的键名 */
 export function keyLabel(code: string): string {
+  // 导出的格式化函数：新 UI / 坏 KEY 配置传入非字符串时 code.startsWith
+  // 会抛、把入场说明那一整块打断。退化成空串
+  if (typeof code !== 'string') return ''
   if (code.startsWith('Digit')) return code.slice(5)
   if (code.startsWith('Key')) return code.slice(3)
   if (code === 'Escape') return 'Esc'

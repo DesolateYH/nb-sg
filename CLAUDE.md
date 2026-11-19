@@ -219,3 +219,22 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   `renderEnvironmentAudit`、`server.join` 等测试会偶发 3~7 个 5s 超时失败；按
   CLAUDE.md 既有判定，先单文件复跑（通常全绿）、再全量复跑一次全绿即可，不要
   为了这些与改动无关的失败去改代码。baseline 里 `measureMsgGapInput` 本就在豁免清单。
+## 2026-11-19 si-o 自我迭代（产品功能域 30 轮，30 提交，2606 → 2692）
+
+- **GameScene 单测 mock 了 render/minimap 的固定导出表**：往 `client/render/minimap.ts`
+  新增导出会让 `vi.mock('../client/render/minimap')` 缺项，入场测试全红
+  （`No "xxx" export is defined on the mock`）。要给 GameScene 用的新纯函数放
+  **独立且不被 mock 的模块**（如 `client/ui/minimapLegend.ts`），别挂到被 mock 的模块上。
+- **滚动发布的未知 id 守门成惯例**：UI 文案函数里凡是 `TABLE[id].field` 裸读
+  （状态 / 物品 / 职业 / 招式），都要 `hasOwnProperty` + `typeof` 先过滤。
+  本轮补了 `statusRows` / `itemKindOf` / `classNameOf` / `markForCast` 四处。
+- **触屏与桌面同一信息要同读法**：本轮补了触屏技能/普攻冷却秒数、锁格解锁等级、
+  蓄气招式名+秒数、全屏地图朝向须、小地图颜色图例。纯数据函数放
+  `client/ui/*` / `client/render/*`，画法在 Hud/TouchControls/GameScene。
+- **菜单九页的「一眼读数」可以持续补**：驿站页踏勘数+下一座、悬赏页可接数、
+  背包满包预警+红点、打造红点、商店已有件数。都从现算的纯函数取，不另存状态。
+- **全量测试在高负载下会随机超时**：并行 lane / Tauri 构建把 load 拉到 40~80 时，
+  `measureMsgGapInput`（vitest 默认 5s 对 tsx 子进程 20s）、`renderEnvironmentAudit`、
+  `server.chat/connection/join/shutdown` 每次随机失败几项，与改动无关；
+  单文件复跑或 `--testTimeout=30000` 全绿即不算回归。`scripts/redline-check.sh`
+  只看 test_count ≥ baseline，不受理这些偶发。

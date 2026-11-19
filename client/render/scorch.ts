@@ -96,10 +96,11 @@ export function markForCast(ev: {
   tx?: number
   ty?: number
 }): CastMark | null {
-  // 滚动发布时服务端可能发来新职业的 cast 事件。普攻那条分支直接查 CLASSES，
-  // 不像 moveOf 自带 isClassId 守门 —— 在这里统一挡掉，别让一帧渲染整层抛错。
-  if (!isClassId(ev.cls)) return null
-  const move = ev.slot < 0 ? CLASSES[ev.cls].attack : moveOf(ev.cls, ev.slot)
+  // 普攻那一支原来裸读 CLASSES[ev.cls].attack：滚动发布下事件可能带来本地
+  // 还没有的职业 id，读 undefined.attack 会把整帧渲染抛掉。不认识就当没痕。
+  const move = ev.slot < 0
+    ? (isClassId(ev.cls) ? CLASSES[ev.cls].attack : null)
+    : moveOf(ev.cls, ev.slot)
   if (!move) return null
   const spec = move.spec
   // 弹丸出招时不留痕：痕在飞到头炸开的那一处落，走 markOfProj

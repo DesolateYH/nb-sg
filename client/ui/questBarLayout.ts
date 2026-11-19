@@ -59,6 +59,21 @@ export function questInnerPad(w: number): number {
   return Math.max(0, Math.min(QUEST_PAD_X, Math.floor((w - 2) / 2)))
 }
 
+/**
+ * 追踪条「收起 / 展开」按钮的状态。**纯函数**，把「写什么、要不要显示」
+ * 一次算清。旧代码的展开分支只在有追踪时写回「收起」，于是「只有引导、
+ * 没有悬赏」时展开，按钮会一直停在「展开」—— 点了其实是在收起。
+ */
+export interface FoldState {
+  label: string
+  visible: boolean
+}
+
+export function questFoldState(folded: boolean, hasGuide: boolean, hasTrack: boolean): FoldState {
+  if (!hasGuide && !hasTrack) return { label: '收起', visible: false }
+  return { label: folded ? '展开' : '收起', visible: true }
+}
+
 export interface QuestRectArgs {
   viewW: number
   viewH: number
