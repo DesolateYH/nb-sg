@@ -24,9 +24,16 @@ async function run(args: string[]): Promise<{ status: number | null; out: string
 
 describe('measure-msg-gap.mjs 的参数边界', () => {
   it.each(['0', 'abc'])('--players=%s 时干净报错退出，不在 bots[0] 上抛 TypeError', async (v) => {
-    const { status, out } = await run([`--players=${v}`, '--seconds=0'])
+    const { status, out } = await run([`--players=${v}`, '--seconds=1'])
     expect(status, out).toBe(1)
     expect(out).not.toContain('TypeError')
     expect(out).toMatch(/players/)
+  }, 30_000)
+
+  it('--seconds 非法时干净报错退出，不说 NaNs', async () => {
+    const { status, out } = await run(['--seconds=abc', '--players=1'])
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/seconds/)
+    expect(out).not.toMatch(/NaN/)
   }, 30_000)
 })
