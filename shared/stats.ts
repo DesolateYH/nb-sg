@@ -77,6 +77,9 @@ export function parseStats(raw: string | undefined): Stats {
     if (!Number.isSafeInteger(n) || (n as number) < 0) continue
     out[k] = (n as number) === 0 ? 0 : (n as number)
   }
+  // 精英是击杀的子集：逐字段校验挡不住「击杀 1、精英 100」这种整体自相矛盾
+  // 的存档，它会直接画成「击杀 1，其中精英 100 只」。夹回击杀数。
+  if (out.elites > out.kills) out.elites = out.kills
   return out
 }
 
