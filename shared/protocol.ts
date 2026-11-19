@@ -77,6 +77,11 @@ export function errorRetry(code: string): 'retry' | 'stop' {
     case 'ROOM_FULL':
     case 'INTERNAL_ERROR':
     case 'SLOW_CONNECTION':
+    // 同凭据重连撞上旧连接还没关完的窗口时会收到它。旧连接一关就会 retire，
+    // 那时再重登才能拿到最新存档（在旧连接还占着房间时放行，会 recover 到
+    // 库里的旧档、随后被新连接覆盖 —— 那是真丢进度）。所以让客户端退避后
+    // 再试，而不是把它当成永久失败当场停掉自动重连。
+    case 'ALREADY_JOINED':
       return 'retry'
     default:
       return 'stop'
