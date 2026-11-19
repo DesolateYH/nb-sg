@@ -125,5 +125,9 @@ export function nearGatherNode(x: number, y: number): GatherNode | null {
 
 /** 排序 / 展示用：离中心村多远 */
 export function nodeDistFromVillage(n: GatherNode): number {
+  // 坏快照里的采集点可能是 null 或带非有限坐标；裸算会抛错 / 产出 NaN，
+  // 而这个函数用在排序与「离中心多远」的展示上，NaN 会把整列排乱
+  if (!n || typeof n !== 'object') return 0
+  if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) return 0
   return Math.hypot(n.x - CENTER_X, n.y - CENTER_Y)
 }
