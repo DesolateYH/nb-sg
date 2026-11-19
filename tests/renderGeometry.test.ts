@@ -213,6 +213,18 @@ describe('ActorAnim', () => {
     expect(feet.length).toBeGreaterThan(4)
     for (let i = 1; i < feet.length; i++) expect(feet[i]).not.toBe(feet[i - 1])
   })
+
+  it('非有限 dt/时间戳不会把 run 永久毒成 NaN', () => {
+    const a = new ActorAnim('audit')
+    let s = a.sample(0, NaN, 'run')
+    expect(Number.isFinite(s.run)).toBe(true)
+    // 一帧坏 dt 之后，后续正常帧仍要从该状态收敛回 1，而不是永远 NaN
+    for (let i = 0; i < 200; i++) s = a.sample(i * 16, 16, 'run')
+    expect(s.run).toBeCloseTo(1, 6)
+    const b = new ActorAnim('audit')
+    const t = b.sample(NaN, 16, 'run')
+    expect(Number.isFinite(t.t)).toBe(true)
+  })
 })
 
 describe('drawPlayer / drawMob 几何', () => {

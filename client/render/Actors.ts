@@ -103,10 +103,14 @@ export class ActorAnim {
     nowMs: number, dtMs: number, anim: AnimName,
   ): { t: number; run: number; swing: number; footfall: boolean; foot: number } {
     const target = anim === 'run' ? 1 : 0
+    // 坏帧的 dt/时间戳不能把状态毒成 NaN：非有限 dt 当 0（这一帧不缓动），
+    // 非有限 nowMs 当 0。否则 this.run 变 NaN 后永远收敛不回来。
+    const dt = Number.isFinite(dtMs) ? Math.max(0, dtMs) : 0
+    const ms = Number.isFinite(nowMs) ? nowMs : 0
     // 一阶低通。夹到 1 是为了掉帧时不过冲
-    this.run += (target - this.run) * Math.min(1, dtMs / BLEND_MS)
-    const t = nowMs / 1000 + this.phase
-    const u = (nowMs - this.swingStart) / SWING_MS
+    this.run += (target - this.run) * Math.min(1, dt / BLEND_MS)
+    const t = ms / 1000 + this.phase
+    const u = (ms - this.swingStart) / SWING_MS
     let swing = 0
     if (u >= 0 && u <= 1) swing = u < SWING_RISE ? u / SWING_RISE : 1 - (u - SWING_RISE) / (1 - SWING_RISE)
 
