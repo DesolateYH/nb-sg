@@ -37,6 +37,13 @@ export function wantsTouchUi(o: {
 /** 命中框最小边长。Apple HIG 的最小可点尺寸，小于它在手机上按不准 */
 export const MIN_HIT = 44
 
+/**
+ * 技能槽数上限。职业招式实际只有 3~7，留一倍余量；更大的值只可能来自坏
+ * 配置（滚动发布的新职业、手改的调试参数），不夹住的话 for 循环会按那个
+ * 数字一颗颗造按钮，天文数字直接把页面挂死。
+ */
+export const MAX_TOUCH_SLOTS = 16
+
 /** 命中框比画出来的圆宽出去多少。手指按下的点和看到的位置总有偏差 */
 const HIT_PAD = 8
 
@@ -97,6 +104,11 @@ export function touchLayout(
   const safe = insetRect(w, h, insets)
   // 比例按**安全区的短边**算：刘海吃掉一截之后，按钮该跟着可用区变小
   const s = uiScaleOf(safe.w, safe.h)
+  // 槽位数夹成合法整数。非整数向下取整（3.7 -> 3，不多排一颗）、负数与
+  // 非有限退化为 0、天文数字封顶。合法值（3~7）恒是恒等变换
+  const slots = Number.isFinite(slotCount)
+    ? Math.max(0, Math.min(MAX_TOUCH_SLOTS, Math.floor(slotCount)))
+    : 0
   const buttons: TouchButton[] = []
 
   const right = safe.x + safe.w
@@ -183,7 +195,7 @@ export function touchLayout(
   // 左边界要给摇杆让开：摇杆中心在安全区的 18% 处，半径 56s，再留一指的余量
   const leftLimit = stickX + 56 * s + 22 * s
   const perRow = Math.max(1, Math.floor((firstX - leftLimit) / pitch) + 1)
-  for (let i = 0; i < slotCount; i++) {
+  for (let i = 0; i < slots; i++) {
     const col = i % perRow
     const row = Math.floor(i / perRow)
     buttons.push({
