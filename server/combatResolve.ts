@@ -174,8 +174,14 @@ function countBounty(room: Room, killerId: string, type: MobType): void {
 export function bumpBounty(room: Room, p: PlayerState): void {
   if (p.bounty === null) return
   const def = bountyOf(p.bounty.id)
-  if (!def || p.bounty.killed >= def.need) return
-  p.bounty.killed += 1
+  if (!def) return
+  // killed 来自存档快照（外部输入）：NaN 会让 >= 判据恒假、每只怪都 +1 却是
+  // NaN，这张悬赏永远交不了；负数会让「已打 3/5」读成 -3/5。
+  // 与 bountyDone 的口径一致：只认非负安全整数
+  const cur = Number.isSafeInteger(p.bounty.killed) && p.bounty.killed >= 0
+    ? p.bounty.killed : 0
+  if (cur >= def.need) return
+  p.bounty.killed = cur + 1
   room.markDirty(p.id)
   if (p.bounty.killed === def.need) {
     room.events.push({
