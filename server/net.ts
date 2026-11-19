@@ -459,7 +459,11 @@ export function handleEquip(room: Room, playerId: string, slot: number): void {
   const p = room.players.get(playerId)
   if (!p || p.dead) return
   const s = p.inventory[slot]
-  if (!s) return
+  // 与用道具 / 卖货同一条：背包页按上一帧画，空格再点要有回音
+  if (!s) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '这一格是空的' })
+    return
+  }
 
   const def = equipOf(s.itemId)
   if (!def) {
