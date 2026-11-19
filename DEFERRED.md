@@ -167,3 +167,20 @@ round 4 的两个被否决方案（均已丢弃、未提交）记录在 `.self-i
 - **F08 追魂风箭叠层变化通知**：需要协议新增层数变化事件供客户端出提示，属
   协议变更（tier 4），本轮未碰；图标上已能看到层数（F01）。
 
+
+## Lane L/5（2026-11-19，30 轮，30 提交，2606 → 2690 测试）
+
+本轮 30 项均为 tier 1–3 单文件/跨少量文件改动；**未触碰 tier 4**（并发重构 / 部署 / schema / 依赖升级），
+无 package.json / lock 变更，无 push / 远端 / 生产操作。第 7 轮的 RANGE_SLACK 伤害改动在第 27 轮回退
+（打挂既有「超出射程不结算」不变量），已记入 `.self-iteration/backlog.md`。
+
+留给人工的未做项：
+
+- **`questFits` 的最小渲染宽度**（backlog L1-25）：22px 只够边框+padding，内容宽为 0，
+  窄屏渲染出没有按钮的空条。改成多少需要产品决定「最小可用内容宽」（最短按钮约 40px），
+  且既有测试钉住 `QUEST_MIN_RENDER_W === 22`，本轮未动。
+- **`minimapRect` 左侧 safe-area**（backlog L1-29）：盘点建议去掉 `insets.left` 对可用宽的扣减，
+  但 HUD 面板本身在左侧，实测扣减是对的；属于盘点误报，暂不修改，留待真机确认。
+- **单 writer WAL 假设**（server/persistence.ts）与 **SAVE_DEADLINE_MS vs 部署 stop_grace_period**：
+  tier 4 并发/部署耦合，需人工在隔离环境评估。
+- **`Keys.uiActive` 双写**（ChatBox/Menu）：修法要引用计数 API（tier 3），历轮均延后。
