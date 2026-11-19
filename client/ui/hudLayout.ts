@@ -143,8 +143,12 @@ export const DEPTH_UI = 900000
  * 而目标血条画在它自己头顶，HUD 这行只需要名字。
  */
 export function targetLabel(name: string | null): string {
-  if (typeof name !== 'string' || name.length === 0) return ''
-  return `→ ${name}`
+  if (typeof name !== 'string') return ''
+  // 昵称可以是纯空格（切磋对手那一路），照拼会显示一个光秃秃的箭头。
+  // 顺手裁掉两侧空白，名字读起来也干净
+  const trimmed = name.trim()
+  if (trimmed.length === 0) return ''
+  return `→ ${trimmed}`
 }
 
 /** 两个矩形有没有重叠 */
