@@ -84,6 +84,9 @@ function hurtDuel(room: Room, target: PlayerState, amount: number): void {
       type: 'notice', playerId: id, text: `切磋结束 —— ${loser} 认输`,
     })
   }
+  // 旁观者只从 endDuel 收到一句笼统的「切磋结束」，不知道谁赢了。
+  // 与「切磋时间到」那一条全场播报同一条规矩：把胜负名字带出去
+  room.noticeAll(`${attacker?.nickname ?? '有人'} 击败了 ${loser}，切磋结束`)
 }
 
 function hurtMob(room: Room, m: MobState, amount: number, byId: string): void {
