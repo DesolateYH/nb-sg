@@ -298,10 +298,20 @@ export class Menu {
       }
     }, { signal: this.listeners.signal })
 
-    // 滑块要听 input 而不是 click：拖动过程中就要能听见 / 看见变化
+    // 滑块要听 input 而不是 click：拖动过程中就要能听见 / 看见变化。
+    // **音量这一步不能走整页 patch()**：render 会用 innerHTML 换掉整个 body，
+    // 浏览器正在拖的那个 input 随即脱离文档，委托在 body 上的后续 input 事件
+    // 全都收不到 —— 表现为拖一下就失灵。只就地改百分比文字。
     this.body.addEventListener('input', (e) => {
       const el = e.target as HTMLInputElement
-      if (el.dataset.set === 'volume') this.patch({ volume: Number(el.value) / 100 })
+      if (el.dataset.set !== 'volume') return
+      const volume = Number(el.value) / 100
+      if (!Number.isFinite(volume)) return
+      this.patch({ volume }, false)
+      // 轻量 DOM 替身（单测里）未必实现 querySelector；找不到就不更新文字，
+      // 设置本身与 onSettings 回调已经生效，不该因为一个标签缺失而抛错。
+      const label = this.body.querySelector?.('[data-volume-label]')
+      if (label) label.textContent = `${Math.round(volume * 100)}%`
     }, { signal: this.listeners.signal })
     this.body.addEventListener('change', (e) => {
       const el = e.target as HTMLInputElement
@@ -336,11 +346,11 @@ export class Menu {
     if (this.isOpen && this.tab === 'sys') this.render()
   }
 
-  private patch(part: Partial<Settings>): void {
+  private patch(part: Partial<Settings>, rerender = true): void {
     this.settings = { ...this.settings, ...part }
     saveSettings(this.settings)
     this.onSettings?.(this.settings)
-    this.render()
+    if (rerender) this.render()
   }
 
   get isOpen(): boolean {
@@ -402,7 +412,11 @@ export class Menu {
   update(v: MenuView): void {
     this.last = v
     this.markBadges(menuBadges(v))
-    if (this.isOpen) this.render()
+    // 设置页只显示 settings / isFullscreen（由 patch 与 setFullscreen 即时更新），
+    // 不读这一次的 v。10Hz 的整页重绘只会把正在拖动的滑块整块换掉，
+    // 顺带把 syncQuest 补挂的那一行也冲掉（见 GameScene 里那段顺序说明）。
+    // 其他页仍然要跟着快照走，照常重画。
+    if (this.isOpen && this.tab !== 'sys') this.render()
   }
 
   /** 有可交差的悬赏 / 待回应的邀请时，在对应页签与任务栏按钮上点一颗红点 */
@@ -690,7 +704,7 @@ export class Menu {
     return `<h3>设置</h3><p class="sub">存在本机，换浏览器要重设</p>`
       + full
       + `<div class="row"><span class="k">音量</span>`
-      + `<span class="v">${pct(s.volume)}</span><span class="d">`
+      + `<span class="v" data-volume-label>${pct(s.volume)}</span><span class="d">`
       + `<input type="range" data-set="volume" min="0" max="100" value="${Math.round(s.volume * 100)}" />`
       + `</span></div>`
       + `<div class="row"><span class="k">小地图</span>`
