@@ -40,9 +40,12 @@ export const DEFAULT_GUIDE_PREFS: GuidePrefs = { done: [], skipped: false }
  * 一份引导记录。
  */
 export function guideKeyOf(credential: string): string {
+  // welcome 消息来自网络：一条坏消息给出的 null/非字符串凭据不该在
+  // credential.length 上抛、把入场打断。退化成空凭据的键（和 '' 同一份记录）
+  const s = typeof credential === 'string' ? credential : ''
   let h = 0x811c9dc5
-  for (let i = 0; i < credential.length; i++) {
-    h = Math.imul(h ^ credential.charCodeAt(i), 0x01000193) >>> 0
+  for (let i = 0; i < s.length; i++) {
+    h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0
   }
   return GUIDE_KEY_PREFIX + h.toString(16).padStart(8, '0')
 }
