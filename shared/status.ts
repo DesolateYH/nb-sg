@@ -11,8 +11,9 @@
 export type StatusId =
   | 'zhuihun' | 'hunmi' | 'jiansu' | 'zaisheng' | 'zhongdu'
   | 'shehun' | 'zhisi' | 'zhuihunfengjian' | 'fuzu' | 'jiying' | 'xuanyun'
+  | 'xiandun'
 
-export type StatusEffect = 'dot' | 'regen' | 'moveMul' | 'actionBlock'
+export type StatusEffect = 'dot' | 'regen' | 'moveMul' | 'actionBlock' | 'dmgTakenMul'
 
 export interface StatusDef {
   /** 官方叫法 */
@@ -100,6 +101,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   // 但官方是两个不同的词（昏迷来自豪杰斧类招式，眩晕来自游侠旋箭阵与
   // 唤灵灵蝶翩幻梦），判据同缚足 vs 减速
   xuanyun: { name: '眩晕', glyph: '眩', color: 0xe8a13a, harmful: true, effect: 'actionBlock' },
+
+  // 官方仙术士 1 级「玄冰护盾：令己方多人处于玄盾状态，受伤 −10%」，
+  // 与游侠 1 级「箭神护体：降低自己受到的伤害」（幅度官方未公布，demo 取 0.9）。
+  // mag 是**受伤乘数**：< 1 减伤、> 1 易伤；漏传时默认 1（不受影响）。
+  // 有益状态所以 harmful=false：驱散不清它，切磋结束按既有规则也不清有益状态。
+  xiandun: { name: '玄盾', glyph: '盾', color: 0x5fb4e8, harmful: false, effect: 'dmgTakenMul' },
 }
 
 /**
@@ -191,9 +198,10 @@ export function applyStatus(
   if (!Object.prototype.hasOwnProperty.call(STATUSES, id)) return
   if (!Number.isFinite(duration) || duration <= 0) return
   const def = STATUSES[id]
-  // 缺省幅度按效果解释：移速状态缺省是「原速」（1），其余（dot/regen/actionBlock）是 0。
-  // 一律缺省 0 会把漏传 mag 的减速当成 mag = 0，moveMulOf 算出来就是原地不动。
-  const fallback = def.effect === 'moveMul' ? 1 : 0
+  // 缺省幅度按效果解释：移速与乘算类减伤缺省是「原价」（1），
+  // 其余（dot/regen/actionBlock）是 0。一律缺省 0 会把漏传 mag 的减速当成原地不动，
+  // 也会把漏传 mag 的玄盾当成「受到 0 倍伤害」= 无敌。
+  const fallback = def.effect === 'moveMul' || def.effect === 'dmgTakenMul' ? 1 : 0
   const raw = Number.isFinite(mag) ? (mag as number) : fallback
   const m = Math.max(0, raw)
   const cur = list.find((s) => s.id === id)
@@ -294,6 +302,43 @@ export function moveMulOf(list: StatusInstance[]): number {
     if (m > 1 && m > haste) haste = m
   }
   return slow * haste
+}
+
+/**
+ * 乘算类状态的统一读取入口。mag 是乘数（>1 增强、<1 减弱），叠层按次数复利：
+ * 一层 0.8 就是 ×0.8，三层就是 ×0.8³。
+ *
+ * 同方向取最强而不是相乘：与 moveMulOf 同一条规则——官方没给合并规则，
+ * 相乘会让两个 0.9 叠成 0.81，三个叠成 0.729，很快就刀枪不入。
+ * 一减一增是两股力量，相乘保留两者的效果。
+ *
+ * 脏数据一律跳过（未知 id、非有限 / ≤0 的 mag），全无效时返回 1。
+ * 快照与存档的 id 不受类型约束，未知 id 不能把乘数变成 0（= 免伤）。
+ */
+export function statusMulOf(
+  list: StatusInstance[], effect: 'dmgTakenMul',
+): number {
+  if (!Array.isArray(list)) return 1
+  let weaken = 1
+  let strengthen = 1
+  for (const s of list) {
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    if (STATUSES[s.id].effect !== effect) continue
+    if (!Number.isFinite(s.mag) || s.mag <= 0) continue
+    const stacks = Number.isFinite(s.stacks) && s.stacks >= 1
+      ? Math.min(Math.floor(s.stacks), STATUSES[s.id].maxStacks ?? 1) : 1
+    const raw = Math.pow(s.mag, Math.max(1, stacks))
+    if (!Number.isFinite(raw) || raw <= 0) continue
+    if (raw < 1 && raw < weaken) weaken = raw
+    if (raw > 1 && raw > strengthen) strengthen = raw
+  }
+  return weaken * strengthen
+}
+
+/** 受到的伤害乘数。没有玄盾 / 易伤时恒为 1，受伤计算逐位不变 */
+export function damageTakenMulOf(list: StatusInstance[]): number {
+  return statusMulOf(list, 'dmgTakenMul')
 }
 
 export function actionBlockedOf(list: StatusInstance[]): boolean {

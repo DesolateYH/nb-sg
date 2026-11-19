@@ -56,7 +56,7 @@ describe('招式说明', () => {
   })
 
   it('可叠状态把官方的层数上限写进说明 —— 旋风箭的 10 层不能只躺在 README 里', () => {
-    const xuan = describeSpec(CLASSES.youxia.moves[1].spec).extra.join()
+    const xuan = describeSpec(CLASSES.youxia.moves.find((m) => m.name === '旋风箭')!.spec).extra.join()
     expect(xuan).toContain('追魂风箭')
     expect(xuan).toContain('10 层')
     // 不可叠的状态不该凭空多出「层」这个字
@@ -74,7 +74,7 @@ describe('招式说明', () => {
     // 回春术（ally_heal）、太极清灵术（dispel）、旋箭阵（trap_field）
     expect(describeSpec(CLASSES.xianshushi.moves[0].spec).proto).toContain('瞬回')
     expect(describeSpec(CLASSES.xianshushi.moves[5].spec).proto).toContain('清除')
-    const xuan = describeSpec(CLASSES.youxia.moves[4].spec)
+    const xuan = describeSpec(CLASSES.youxia.moves.find((m) => m.name === '旋箭阵')!.spec)
     expect(xuan.proto).toContain('陷阱')
     expect(xuan.extra.join()).toContain('眩晕')
   })

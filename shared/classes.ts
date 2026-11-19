@@ -354,6 +354,13 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'arrow_field', range: 264, radius: 110, dmgMul: 0.7,
           dmgType: 'phys', interval: 0.8, duration: 8 },
         official: { level: 1, range: null } },
+      // 官方 1 级「箭神护体：降低自己受到的伤害」。官方未公布幅度，
+      // demo 取受伤乘数 0.9（减伤 10%），与仙术士玄冰护盾同档。
+      // range=0 在 applyAllyBuff 里表示「只作用于自己」，见那处注释。
+      { name: '箭神护体', level: 1, cd: 12, castTime: 0,
+        spec: { kind: 'ally_buff', range: 0,
+          applies: [{ id: 'xiandun', duration: 15, mag: 0.9 }] },
+        official: { level: 1, range: null } },
       // 官方「追魂风箭，最大叠 10 层」。每跳量官方未公布，取 5，demo 自创
       { name: '旋风箭', level: 5, cd: 7, castTime: 0,
         spec: { kind: 'projectile', proj: 'xuanfeng', speed: 520, radius: 9,

@@ -14,7 +14,7 @@ import { ELITE, MOBS, eliteAtkOf, SLAM_MUL, SLAM_RADIUS,
 } from '../shared/mobs'
 import { stepProjectile } from '../shared/sim'
 import {
-  STATUSES, applyStatus,
+  STATUSES, applyStatus, damageTakenMulOf,
   type StatusApply, type StatusInstance, type StatusTick,
 } from '../shared/status'
 import {
@@ -66,7 +66,10 @@ function hurtDuel(room: Room, target: PlayerState, amount: number): void {
   const attacker = duelFoe(room, target)
   if (attacker) attacker.combat = OUT_OF_COMBAT_S
   target.combat = OUT_OF_COMBAT_S
-  const real = duelDamage(target.hp, amount)
+  // 切磋里挨打同样吃减伤（玄盾）。先按乘数缩伤害，再走 duelDamage 的下限夹血，
+  // 顺序不能颠倒：先把血夹到 1 再打折，会让 0.5 倍伤害也恰好把人打到认输线。
+  const scaled = Math.max(0, Math.round(amount * damageTakenMulOf(target.statuses)))
+  const real = duelDamage(target.hp, scaled)
   if (real > 0) {
     target.hp -= real
     room.events.push({
@@ -257,11 +260,14 @@ function scatterAround(
 
 export function hurtPlayer(room: Room, p: PlayerState, amount: number): void {
   if (p.dead) return
+  // 玄盾减伤 / 易伤放大统一在这里结算。没有这类状态时乘数恒为 1、round 后逐位不变；
+  // 飘字报的是扣掉的实际血量，不能继续报原始金额（否则盾吃掉的那一截会凭空消失）。
+  const real = Math.max(0, Math.round(amount * damageTakenMulOf(p.statuses)))
   p.combat = OUT_OF_COMBAT_S
-  p.hp = Math.max(0, p.hp - amount)
+  p.hp = Math.max(0, p.hp - real)
   room.events.push({
     type: 'damage', targetKind: 'player', targetId: p.id,
-    amount, x: p.x, y: p.y,
+    amount: real, x: p.x, y: p.y,
   })
   if (p.hp === 0) {
     p.dead = true
@@ -451,6 +457,12 @@ function applyLineAoe(
 function applyAllyBuff(
   room: Room, p: PlayerState, spec: Extract<AttackSpec, { kind: 'ally_buff' }>,
 ): void {
+  // range = 0 是「只给自己」的约定（游侠 箭神护体）。
+  // 不能靠「距离 0 最近」来挑：另一个玩家正好站在同一格时会按 Map 迭代顺序抢走 buff。
+  if (spec.range === 0) {
+    applyAll(p, spec.applies)
+    return
+  }
   let target: PlayerState | null = null
   let best = Infinity
   for (const other of room.players.values()) {

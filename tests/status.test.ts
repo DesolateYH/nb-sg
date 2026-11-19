@@ -48,10 +48,10 @@ describe('状态目录', () => {
     }
   })
 
-  it('有益状态只有再生与疾影', () => {
+  it('有益状态是再生、疾影与玄盾', () => {
     const benign = Object.entries(STATUSES).filter(([, d]) => !d.harmful).map(([k]) => k)
-    // 第 2 轮加了疾影（移速加成），所以有益状态变成两个
-    expect(benign).toEqual(['zaisheng', 'jiying'])
+    // 移速加成（疾影）与减伤（玄盾）都是有益状态，驱散不碰它们
+    expect(benign).toEqual(['zaisheng', 'jiying', 'xiandun'])
   })
 })
 

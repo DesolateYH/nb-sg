@@ -53,6 +53,8 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   regen: 'regen',
   moveMul: 'slow',
   actionBlock: 'block',
+  // 减伤是护体类效果，先复用「护住」那一档光环；有了专门的盾画法再拆开
+  dmgTakenMul: 'block',
 }
 
 /**

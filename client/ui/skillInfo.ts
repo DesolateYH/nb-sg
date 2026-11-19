@@ -29,6 +29,8 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
         return `${def.name} 移速 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}`
       case 'actionBlock':
         return `${def.name} ${a.duration} 秒${cap}`
+      case 'dmgTakenMul':
+        return `${def.name} 受伤 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}`
     }
   })
 }
