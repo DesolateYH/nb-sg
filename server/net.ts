@@ -756,7 +756,13 @@ export function handleDuelAccept(room: Room, playerId: string): void {
   if (room.duelOf(playerId) || room.duelOf(fromId)) return
   // 从发起到应战之间人可能走远了，这里再判一次
   if (!(Math.hypot(me.x - foe.x, me.y - foe.y) <= DUEL_RANGE)) {
+    // 发起时还在射程内、应战时人已经走远了。原来只告诉应战者，
+    // 挑战者对着「已邀战」的界面干等，不知道这一场已经告吹。
     room.events.push({ type: 'notice', playerId, text: '离得太远了' })
+    room.events.push({
+      type: 'notice', playerId: fromId,
+      text: `${me.nickname} 走远了，这场切磋没打成`,
+    })
     return
   }
   room.clearDuelInvites(playerId)
