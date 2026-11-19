@@ -346,6 +346,17 @@ export class Connection {
         const projectiles = keepRecords(msg.projectiles)
         const fields = keepRecords(msg.fields)
         const gathered = msg.gathered.filter((g): g is string => typeof g === 'string')
+        // self 里那几个会被场景/reconcile 直接展开或 map 的数组同样要守门：
+        // [...self.visited]、self.inventory.map、[...self.skillCds] 遇到 null
+        // 会当场抛错，崩在 WS 回调里、让整帧停住。与上面的 keepRecords 同一口径：
+        // 坏项归零而不是丢掉整帧 —— 其余字段仍然有用，丢帧只会让画面多卡一拍。
+        const self = msg.self
+        const safeSelf: typeof self = {
+          ...self,
+          visited: Array.isArray(self.visited) ? self.visited : [],
+          inventory: Array.isArray(self.inventory) ? self.inventory : [],
+          skillCds: Array.isArray(self.skillCds) ? self.skillCds : [],
+        }
         // 表第三行：收到**当前角色**的快照才算进入在线。只看「收到快照」是不够的——
         // 刚建连那几帧里服务端可能还没把我加进世界，那时候的快照里没有我，
         // 本地预测没有可对齐的权威位置，恢复输入就是让人在原地凭空走
@@ -354,7 +365,7 @@ export class Connection {
           this.setPhase('online')
         }
         this.handlers.onSnapshot({
-          ...msg, players, mobs, drops, projectiles, fields, gathered,
+          ...msg, self: safeSelf, players, mobs, drops, projectiles, fields, gathered,
         })
         return
       }
