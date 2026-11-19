@@ -3,7 +3,7 @@ import {
   CLOSE_SERVER_CLOSING, PROTOCOL_VERSION, errorRetry,
 } from '../../shared/protocol'
 import type { ClassId } from '../../shared/types'
-import type { ClientMsg, PlayerNet, ServerMsg } from '../../shared/protocol'
+import type { ClientMsg, GameEvent, PlayerNet, ServerMsg } from '../../shared/protocol'
 import { IDLE_CHECK_MS, idleCheck } from './idleWatch'
 
 export interface JoinArgs {
@@ -364,8 +364,14 @@ export class Connection {
         if (this.phase === 'online') this.handlers.onChat(msg)
         return
       case 'events':
-        // evs 缺失时场景的 for-of 会崩，同 snapshot 的处理
-        if (this.phase === 'online' && Array.isArray(msg.evs)) this.handlers.onEvents(msg)
+        // evs 缺失时场景的 for-of 会崩，同 snapshot 的处理。
+        // 元素也要过一遍：场景对 evs 逐条 showEvent(ev)，第一条就读 ev.type，
+        // 混进 null / 42 / 字符串会在 WS 回调里抛错，整批事件连同后面几条全丢。
+        // 与 snapshot 的 keepRecords 同一口径：剔掉坏项，合法事件照常按序上送。
+        if (this.phase === 'online' && Array.isArray(msg.evs)) {
+          const evs = msg.evs.filter((e): e is GameEvent => isRecord(e))
+          this.handlers.onEvents({ ...msg, evs })
+        }
         return
       case 'error':
         this.handlers.onError(msg)
