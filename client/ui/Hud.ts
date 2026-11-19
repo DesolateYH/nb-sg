@@ -9,7 +9,7 @@ import {
 import type { ClassId } from '../../shared/types'
 import {
   ATTACK, CAST, DEPTH_UI, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
-  SKILL_BAR_BOTTOM, TITLE, WUZHU, castBarLabel, targetLabel,
+  SKILL_BAR_BOTTOM, TITLE, WUZHU, attackKeyLabel, castBarLabel, targetLabel,
 } from './hudLayout'
 import { NO_INSETS, type Insets } from './safeArea'
 
@@ -65,6 +65,8 @@ export class Hud {
   private off = { x: 0, y: 0 }
   /** 技能栏居中要按安全区算，所以要记住四条边 */
   private insets: Insets = NO_INSETS
+  /** 触屏端桌面技能栏隐藏时为真。普攻那行改印「[攻]」而不是「[右键]」 */
+  private touch = false
 
   private title: Phaser.GameObjects.Text
   private level: Phaser.GameObjects.Text
@@ -159,6 +161,7 @@ export class Hud {
    * 按下去的是触屏那一套，而看到的是桌面那一套——冷却读数会对不上。
    */
   setSkillBarVisible(on: boolean): void {
+    this.touch = !on
     this.skillBar.g.setVisible(on)
     for (const t of [...this.skillBar.labels, ...this.skillBar.keys, ...this.skillBar.cds]) {
       t.setVisible(on)
@@ -217,11 +220,7 @@ export class Hud {
     this.expText.setText(xp.text)
     this.wuzhuText.setText(`五铢 ${v.wuzhu}`)
 
-    this.attackKey.setText(
-      v.attackCd > 0
-        ? `[右键] ${c.attack.name}  ${v.attackCd.toFixed(1)}s`
-        : `[右键] ${c.attack.name}`,
-    )
+    this.attackKey.setText(attackKeyLabel(this.touch, c.attack.name, v.attackCd))
     this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#cfd4e0')
 
     // 锁定目标名。混战时不用抬头看世界里的血条也能知道在打谁

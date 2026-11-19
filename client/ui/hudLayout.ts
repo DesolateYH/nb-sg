@@ -50,6 +50,17 @@ export const WUZHU = { x: PANEL.x + PAD, y: PANEL.y + 58 }
 export const ATTACK = { x: PANEL.x + PAD + 86, y: PANEL.y + 58 }
 
 /**
+ * 普攻那一行写什么。**纯函数**：触屏端没有右键，照写「[右键]」等于教一套
+ * 按不出来的操作（和 keyHints 里触屏另写一份同一个理由）。冷却读数沿用
+ * `toFixed(1)`，坏读数不印 NaN / Infinity。
+ */
+export function attackKeyLabel(touch: boolean, name: string, cd: number): string {
+  const key = touch ? '[攻]' : '[右键]'
+  const tail = Number.isFinite(cd) && cd > 0 ? `  ${cd.toFixed(1)}s` : ''
+  return `${key} ${name}${tail}`
+}
+
+/**
  * 蓄气条。**在面板之外、下方**。
  *
  * 放面板里试过不行：蓄气是间歇出现的，占着面板里一块位置的话，不蓄气时
