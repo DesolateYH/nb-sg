@@ -28,10 +28,12 @@
   下面一律写完整的 `root@example.com`，**不要用 SSH 别名**——
   别名只存在于配过 `~/.ssh/config` 的那台机器上，换机器就 `Could not resolve hostname`。
 - 目标机上 `market_default` 这个 docker 网络存在（market 项目在跑就有）
-- **构建要走代理**：那台机器直连 github.com 超时，而 `better-sqlite3`
-  的预编译产物在 GitHub releases 上。宿主机 mihomo 监听 `:7890`，
-  容器里用 `172.17.0.1:7890` 访问。npm registry 相反，直连比走代理稳，
-  已在 compose 里用 `NO_PROXY` 排除。
+- **构建不用走代理**：`better-sqlite3` 的预编译产物默认在 GitHub releases，
+  但这台机器直连 github 超时、走 mihomo 代理又常在对 github 的 TLS 握手阶段
+  被重置（回退源码编译则因 slim 镜像无编译链必失败）。现在 Dockerfile 里用
+  `npm_config_better_sqlite3_binary_host_mirror` 把预编译产物改从国内直连可达的
+  npmmirror 取，npm registry 也直连，所以构建全程不需要代理。旧做法
+  （传 `BUILD_PROXY=http://172.17.0.1:7890`）只在代理确实能通 github 时才需要。
 
 ## 部署步骤
 
@@ -44,8 +46,8 @@ ssh root@example.com 'mkdir -p /root/nb-sg && rm -rf /root/nb-sg/*'
 scp /tmp/nb-sg-src.tar.gz root@example.com:/root/nb-sg/
 ssh root@example.com 'cd /root/nb-sg && tar xzf nb-sg-src.tar.gz && rm nb-sg-src.tar.gz'
 
-# 3. 构建（BUILD_PROXY 不能省，否则 better-sqlite3 装不上）
-ssh root@example.com 'cd /root/nb-sg && BUILD_PROXY=http://172.17.0.1:7890 \
+# 3. 构建（预编译产物走 Dockerfile 里的 npmmirror，不需要代理）
+ssh root@example.com 'cd /root/nb-sg && \
   docker compose -f deploy/docker-compose.yml build'
 
 # 4. 启动 / 更新

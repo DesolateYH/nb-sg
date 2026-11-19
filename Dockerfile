@@ -10,9 +10,12 @@ FROM node:24-bookworm-slim AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-# 注意：prebuild-install 是从 GitHub releases 取二进制的。若目标机直连 github 不通
-# （国内机器常见），构建时要传 HTTP_PROXY/HTTPS_PROXY。npm registry 则相反，
-# 直连比走代理稳，所以用 NO_PROXY 把它排除。具体命令见 deploy/README.md。
+# 注意：prebuild-install 默认从 GitHub releases 取 better-sqlite3 的预编译产物，
+# 但部署机（国内）直连 github 超时、走代理又常在对 github 的 TLS 握手阶段被重置，
+# 回退 node-gyp 源码编译则因 slim 镜像没有 python3/make/g++ 必然失败。
+# 改从 npmmirror 的二进制镜像取（与 npm registry 一样国内直连可达、不走代理）；
+# npm registry 本身仍直连，用 NO_PROXY 排除。具体命令见 deploy/README.md。
+ENV npm_config_better_sqlite3_binary_host_mirror=https://registry.npmmirror.com/-/binary/better-sqlite3
 RUN npm ci
 
 COPY . .
