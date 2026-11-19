@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { MAP_H, MAP_W } from '../shared/constants'
 import { Y_SCALE } from '../client/render/project'
 import {
-  RIM_DEPTH, rimCameraBounds, rimProfile, rimRidge, rimRocks,
+  RIM_BAKE_TILE, RIM_DEPTH, rimBakeTiles, rimCameraBounds, rimProfile, rimRidge, rimRocks,
 } from '../client/render/rim'
 
 function makeRng(seed: number): () => number {
@@ -131,5 +131,39 @@ describe('rimCameraBounds', () => {
   it('纵向压过 Y_SCALE —— 摄像机活在投影空间，边界不压就放得太宽', () => {
     expect(b.y).toBeCloseTo(-RIM_DEPTH * Y_SCALE)
     expect(b.h).toBeCloseTo((MAP_H + RIM_DEPTH * 2) * Y_SCALE)
+  })
+})
+
+describe('rimBakeTiles', () => {
+  const map = { width: MAP_W, height: MAP_H }
+  const tiles = rimBakeTiles(map)
+  const b = rimCameraBounds(map)
+
+  it('每块边长不超过 2048 —— 一整张 10120 宽的贴图在手机上建不出来，进游戏就黑屏', () => {
+    expect(tiles.length).toBeGreaterThan(0)
+    for (const t of tiles) {
+      expect(t.w).toBeLessThanOrEqual(RIM_BAKE_TILE)
+      expect(t.h).toBeLessThanOrEqual(RIM_BAKE_TILE)
+    }
+  })
+
+  it('只烤四条边带，图中间不开贴图 —— 否则显存是整图那么大', () => {
+    const area = tiles.reduce((s, t) => s + t.w * t.h, 0)
+    expect(area).toBeLessThan(b.w * b.h * 0.15)
+  })
+
+  it('四条带盖满摄像机边界内图外的部分，块与块不重叠', () => {
+    const inside = (x: number, y: number) => tiles.filter(
+      (t) => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h,
+    ).length
+    const H = MAP_H * Y_SCALE
+    // 四角、四边中点（图外一侧）、以及谷内投影那一条
+    const probes: [number, number][] = [
+      [b.x, b.y], [b.x + b.w - 1, b.y + b.h - 1], [b.x, b.y + b.h - 1], [b.x + b.w - 1, b.y],
+      [MAP_W / 2, -1], [MAP_W / 2, H], [-1, H / 2], [MAP_W, H / 2],
+      [MAP_W / 2, 20], [MAP_W / 2, H - 20], [34, H / 2], [MAP_W - 34, H / 2],
+    ]
+    for (const [x, y] of probes) expect(inside(x, y), `(${x}, ${y})`).toBe(1)
+    expect(inside(MAP_W / 2, H / 2)).toBe(0)
   })
 })

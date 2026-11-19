@@ -2,6 +2,7 @@ import type Phaser from 'phaser'
 import type { MapDef } from '../../shared/map'
 import { litColor, shade, SUN_X, SUN_Y } from './light'
 import { screenY, Y_SCALE } from './project'
+import { tileGrid, type BakeTile } from './tiles'
 
 /**
  * 谷壁 —— 世界边缘那圈崖。
@@ -321,21 +322,53 @@ function drawSide(g: Phaser.GameObjects.Graphics, s: Side): void {
   ] as never[], true)
 }
 
+/** 谷壁贴图每块的边长上限。2048 是几乎所有 WebGL 实现都保得住的那一档，见 tiles.ts */
+export const RIM_BAKE_TILE = 2048
+
 /**
- * 把谷壁烤成一张贴图。**深度必须高于地面那张大贴图**（-100000），
- * 第 6 步的谷内投影要压在草地上；同时低于一切有高度的东西。
+ * 谷壁要烤的贴图块（投影空间）：只覆盖**四条边带**，每块边长不超过 RIM_BAKE_TILE。
+ *
+ * 原来是一整张覆盖 rimCameraBounds 的贴图。地图扩到 9600 之后它是 10120 × 6072，
+ * 超过手机 GPU 的 MAX_TEXTURE_SIZE（常见 4096），建帧缓冲直接抛错，
+ * GameScene.create 中途崩掉——手机上进游戏就黑屏。而且那张图中间全是空的，
+ * 白占 245 MB 显存。
+ *
+ * 边带往图内多留 INNER 像素，装下第 9 步的谷内投影（最深 35 世界像素）。
+ * 上下两条带横贯全宽、左右两条夹在中间，块与块不重叠，叠半透明时不会画两遍。
  */
-export function drawRim(scene: Phaser.Scene, map: MapDef): Phaser.GameObjects.RenderTexture {
+export function rimBakeTiles(map: { width: number; height: number }): BakeTile[] {
+  const INNER = 48
   const b = rimCameraBounds(map)
+  const H = map.height * Y_SCALE
+  const band = -b.y + INNER
+  const side = -b.x + INNER
+  const strips: BakeTile[] = [
+    { x: b.x, y: b.y, w: b.w, h: band },
+    { x: b.x, y: H - INNER, w: b.w, h: band },
+    { x: b.x, y: INNER, w: side, h: H - INNER * 2 },
+    { x: map.width - INNER, y: INNER, w: side, h: H - INNER * 2 },
+  ]
+  return strips.flatMap((s) => tileGrid(s.w, s.h, RIM_BAKE_TILE)
+    .map((t) => ({ x: s.x + t.x, y: s.y + t.y, w: t.w, h: t.h })))
+}
+
+/**
+ * 把谷壁烤成贴图（按 rimBakeTiles 分块）。**深度必须高于地面那张大贴图**（-100000），
+ * 第 9 步的谷内投影要压在草地上；同时低于一切有高度的东西。
+ */
+export function drawRim(scene: Phaser.Scene, map: MapDef): Phaser.GameObjects.RenderTexture[] {
   const g = scene.add.graphics()
   for (const s of sidesOf(map)) drawSide(g, s)
-  const rt = scene.add
-    .renderTexture(b.x, b.y, b.w, b.h)
-    .setOrigin(0, 0)
-    .setDepth(-99999)
-  // 贴图的原点在 (b.x, b.y)，而 graphics 用的是世界坐标（含负数），
-  // 所以画进去时要把整体平移回来
-  rt.draw(g, -b.x, -b.y)
+  const rts = rimBakeTiles(map).map((t) => {
+    const rt = scene.add
+      .renderTexture(t.x, t.y, t.w, t.h)
+      .setOrigin(0, 0)
+      .setDepth(-99999)
+    // 贴图的原点在 (t.x, t.y)，而 graphics 用的是世界坐标（含负数），
+    // 所以画进去时要把整体平移回来
+    rt.draw(g, -t.x, -t.y)
+    return rt
+  })
   g.destroy()
-  return rt
+  return rts
 }
