@@ -422,3 +422,37 @@ tier 4（协议 / schema / 部署 infra / 依赖升级），无 package.json/loc
   若同一对帧被多次采样可缓存，但当前每渲染帧只采一次，收益需实测确认。
 - `server/loop.ts: buildWorld` 每 tick 把全部实体转成 Net 对象后再按 AOI 裁；理论上可先裁后转，
   但世界那份被多个客户端共享，改成逐客户端转换是跨文件重构，留人工评估。
+
+---
+
+## 副本 / 秘境系统（LANE AG/10，2026-11-20）新增延后项
+
+本轮 10 轮全部落在纯数据 `shared/dungeon*.ts` + `tests/dungeon*.test.ts`（tier 2），
+**没有触碰协议 schema / 部署 infra / 依赖升级 / 既有行为**。以下为真实但按 tier
+约束不做、或本轮预算内没落地的部分：
+
+### tier 4 —— 协议 schema 破坏性变更，需人工决策
+
+1. **真副本实例 / 独立场景**：现在只有纯数据的副本定义、难度、进度状态机、
+   奖励与结算；玩家实际操作仍是同一张巴郡东郊地图上的散怪。要变成「进一道
+   门、换一张独立场景、里面按波刷怪」需要新增 C2S（enterDungeon / leaveDungeon /
+   chooseDifficulty）与 S2C（dungeonState / dungeonWave / dungeonResult）消息，
+   以及按队伍分配独立场景实例的调度。这会改 `shared/protocol.ts` 的 schema 与
+   服务端房间模型，属破坏性变更 —— 本轮不碰。若要落地：先设计协议并让客户端
+   与服务端同时识别新消息（兼容旧版本），再做独立实例调度。
+
+2. **每日次数与首通标记的跨重连持久化**：`shared/dungeonDaily.ts` 的状态按
+   dayKey 纯派生、不进存档；换机重登会重置。要跨重连保留需要给
+   `server/persistence.ts` 的存档 schema 增加字段并做旧档兼容，属 schema 变更。
+
+3. **副本进度服务端权威化 / 反作弊**：进度状态机是纯函数，服务端真跑时要把
+   它挂进连接状态并由服务器逐波推进、校验客户端上报，涉及协议与房间模型。
+
+### 真实但本轮预算内未落地（非 tier 4，需后续接手）
+
+4. **把结算奖励真正发进背包**：`shared/dungeonReward.ts` 只算不发送。要落地需
+   在服务端结算处复用既有物品 / 五铢 / 经验发放通道（tier 3 跨文件改动），
+   本轮为守住「纯数据、可 node 单测」的边界没有接线。
+5. **客户端入口 UI 与独立画法**：`shared/dungeonGuide.ts` 只产文案，没有菜单页 /
+   入口 NPC / boss 关的表现。需要接入 `client/ui/Menu.ts` 与 `client/scenes/GameScene.ts`，
+   并用 `scripts/shot.mjs` 做 WebGL 截图核对（不要动谷壁修复）。
