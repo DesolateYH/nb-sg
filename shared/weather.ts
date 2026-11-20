@@ -47,6 +47,26 @@ const CYCLE: WeatherId[] = [
  */
 const RAMP = 0.22
 
+/**
+ * 雨势起落的平滑曲线（**demo 自创**，无官方数值出处）。五次 smootherstep，
+ * 与 sky.ts 的 easeInOut 同一条曲线；shared 不依赖 client，故在此同源复制一份。
+ *
+ * 为什么不用线性包络：线性 ramp 在「起风的那一帧」和「满强度的那一帧」
+ * 两个端点上变化速度是折的。雨丝密度、雾团浓度都跟着 strength 走，折角
+ * 会让一场雨读起来像被人拨了一下开关，而不是慢慢下起来。两端导数为 0
+ * 之后，雨是「渗出来」再「收住」的。
+ *
+ * 非有限值退化成端点：NaN 会把强度算成 NaN，之后每一根雨丝的坐标都是 NaN
+ * （Graphics 不报错，只静默画出垃圾）；±Infinity 经夹位本就落在端点。
+ */
+export function rampEase(k: number): number {
+  if (Number.isNaN(k)) return 0
+  if (k === Infinity) return 1
+  if (k === -Infinity) return 0
+  const x = Math.min(1, Math.max(0, k))
+  return x * x * x * (x * (x * 6 - 15) + 10)
+}
+
 export interface Weather {
   id: WeatherId
   /** 0..1。0 = 还没起来 / 已经过去，1 = 最浓 */
@@ -72,9 +92,9 @@ export function weatherAt(tick: number): Weather {
   const id = CYCLE[idx]
   if (id === 'clear') return { id, strength: 0 }
   const strength = k < RAMP
-    ? k / RAMP
+    ? rampEase(k / RAMP)
     : k > 1 - RAMP
-      ? (1 - k) / RAMP
+      ? rampEase((1 - k) / RAMP)
       : 1
   return { id, strength: Math.max(0, Math.min(1, strength)) }
 }
