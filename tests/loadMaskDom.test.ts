@@ -121,6 +121,14 @@ describe('LoadMask 的 DOM 装配', () => {
     expect(walk(root, 'load-mask-percent')!.textContent).toBe('22%')
   })
 
+  it('层级低于断线遮罩（60），连接失败时重试/返回按钮仍点得到', () => {
+    new LoadMask()
+    const css = body.children[0].style.cssText
+    // 加载遮罩 50，ConnMask 60：首连失败时 ConnMask 能盖上来，玩家有手动出口。
+    // 高于 10/25/30 的入场页与任务栏，所以正常加载期间画面仍被遮住。
+    expect(css).toContain('z-index:50')
+  })
+
   it('destroy 把整块从 body 摘掉，不留挡输入的残留', () => {
     const mask = new LoadMask()
     const root = body.children[0]

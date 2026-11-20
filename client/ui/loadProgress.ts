@@ -16,6 +16,7 @@ export type LoadStage =
   | 'booting'
   | 'baking'
   | 'sceneReady'
+  | 'connecting'
   | 'worldReady'
 
 export interface LoadView {
@@ -33,6 +34,9 @@ const STAGE_VIEW: Record<LoadStage, LoadView> = {
   booting: { percent: 22, label: '正在铺开巴郡东郊…', done: false },
   baking: { percent: 55, label: '正在描绘山川屋舍…', done: false },
   sceneReady: { percent: 82, label: '正在点亮人物与灯火…', done: false },
+  // 建连到首帧快照之间可能等好几秒（弱网 / 服务端慢）。这段如果继续显示
+  // 「正在点亮人物与灯火」就是在骗人；给一个独立的里程碑说明真正在等什么。
+  connecting: { percent: 88, label: '正在连入巴郡…', done: false },
   worldReady: { percent: 100, label: '一切就绪', done: true },
 }
 

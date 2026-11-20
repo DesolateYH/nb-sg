@@ -594,7 +594,13 @@ export class GameScene extends Phaser.Scene {
       onError: (m) => this.notice(m.message),
       // 建连、入场、首帧、重试、终止全部在这一条上；场景只转发给遮罩，
       // 不自己再记一份「现在算不算在线」
-      onState: (s) => this.connMask.update(s),
+      onState: (s) => {
+        this.connMask.update(s)
+        // 首次入场期间，连接状态本身就是加载的一个真实阶段：建连到首帧快照
+        // 之间可能等好几秒，让遮罩显示「正在连入巴郡…」而不是停在场景就绪。
+        // worldReadySent 保证重连时的回调不会再来动加载文案。
+        if (!this.worldReadySent) this.onStage?.('connecting')
+      },
     })
 
     let token: string | undefined

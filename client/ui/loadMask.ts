@@ -15,7 +15,9 @@ import { maskDecision, type LoadView } from './loadProgress'
 
 /** 和 index.html 里 #join / #menu 同一套色号与径向渐变 */
 const CSS_ROOT = [
-  'position:fixed', 'inset:0', 'z-index:200',
+  // 50：高于入场页(10)/任务栏(25)/提示(30)，正常加载时盖满画面；
+  // 低于 ConnMask(60)，首连失败时那层的「重试 / 返回入场页」还能盖上来点得到。
+  'position:fixed', 'inset:0', 'z-index:50',
   'display:flex', 'align-items:center', 'justify-content:center',
   'background:radial-gradient(120% 90% at 50% 42%, #23283a 0%, #171a24 46%, #0e1016 100%)',
   'box-shadow:inset 0 0 220px 60px #06070ac0',

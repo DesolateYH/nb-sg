@@ -16,6 +16,7 @@ describe('loadView', () => {
       ['booting', 22, '正在铺开巴郡东郊…', false],
       ['baking', 55, '正在描绘山川屋舍…', false],
       ['sceneReady', 82, '正在点亮人物与灯火…', false],
+      ['connecting', 88, '正在连入巴郡…', false],
       ['worldReady', 100, '一切就绪', true],
     ]
     for (const [stage, percent, label, done] of cases) {
@@ -26,15 +27,23 @@ describe('loadView', () => {
     }
   })
 
+  it('连接等待是真实阶段：卡在就绪之前，绝不提前报完成', () => {
+    const c = loadView('connecting')
+    expect(c.done).toBe(false)
+    expect(shouldHide(c)).toBe(false)
+    expect(c.percent).toBeGreaterThan(loadView('sceneReady').percent)
+    expect(c.percent).toBeLessThan(loadView('worldReady').percent)
+  })
+
   it('百分比沿里程碑严格递增', () => {
-    const order: LoadStage[] = ['idle', 'submitting', 'booting', 'baking', 'sceneReady', 'worldReady']
+    const order: LoadStage[] = ['idle', 'submitting', 'booting', 'baking', 'sceneReady', 'connecting', 'worldReady']
     for (let i = 1; i < order.length; i++) {
       expect(loadView(order[i]).percent).toBeGreaterThan(loadView(order[i - 1]).percent)
     }
   })
 
   it('只有 worldReady 标记完成，其余阶段仍在加载', () => {
-    const loading: LoadStage[] = ['idle', 'submitting', 'booting', 'baking', 'sceneReady']
+    const loading: LoadStage[] = ['idle', 'submitting', 'booting', 'baking', 'sceneReady', 'connecting']
     for (const s of loading) expect(loadView(s).done).toBe(false)
     expect(loadView('worldReady').done).toBe(true)
   })
@@ -79,11 +88,11 @@ describe('advanceView', () => {
   })
 
   it('从 idle 一路推进到 worldReady，终点恰好是 100% 且 done', () => {
-    const order: LoadStage[] = ['submitting', 'booting', 'baking', 'sceneReady', 'worldReady']
+    const order: LoadStage[] = ['submitting', 'booting', 'baking', 'sceneReady', 'connecting', 'worldReady']
     let v = loadView('idle')
     const seen: number[] = [v.percent]
     for (const s of order) { v = advanceView(v, s); seen.push(v.percent) }
-    expect(seen).toEqual([0, 6, 22, 55, 82, 100])
+    expect(seen).toEqual([0, 6, 22, 55, 82, 88, 100])
     expect(v.done).toBe(true)
   })
 })
