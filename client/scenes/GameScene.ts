@@ -139,6 +139,8 @@ interface RemoteView {
   tint: number
   /** 受击闪白结束的时间戳，单位与 scene.time.now 一致 */
   flashUntil: number
+  /** 这一帧之前刚死的时刻；0 表示活着。用于塌陷过渡 */
+  deadSince: number
   /** 步态、挥击、跑停缓动都攒在这里，一个角色一个 */
   anim: ActorAnim
 }
@@ -239,6 +241,8 @@ export class GameScene extends Phaser.Scene {
   private myFlashUntil = 0
   /** 屏幕外实体挨打时先记在这里，视图建出来时再领走闪白 */
   private readonly pendingFlash = new FlashBuffer()
+  /** 本地玩家刚死的时刻；0 表示活着。死亡塌陷过渡用 */
+  private myDeadSince = 0
   private myAnim!: ActorAnim
   private myDetail!: Phaser.GameObjects.Graphics
   private myLabel!: Phaser.GameObjects.Text
@@ -1998,6 +2002,10 @@ export class GameScene extends Phaser.Scene {
     // 死亡塌陷、受击挤压这类动作都要缩放，而缩放是绕 Graphics 自己的原点做的，
     // 几何用绝对坐标的话会绕世界原点缩放，整个人会飞到地图角上去。
     this.myDetail.setPosition(x, sy).setDepth(d)
+    // 塌陷从「第一次看到 dead 的那一帧」起算；复活后清零，下次死亡重新计时
+    if (p.dead) {
+      if (this.myDeadSince <= 0) this.myDeadSince = this.time.now
+    } else this.myDeadSince = 0
     const a = this.myAnim.sample(this.time.now, delta, p.anim)
     if (a.footfall) {
       playFootDust(this, x, y)
@@ -2006,6 +2014,7 @@ export class GameScene extends Phaser.Scene {
     drawPlayer(this.myDetail, p.cls, {
       sx: 0, sy: 0, facing: p.facing, anim: p.anim, dead: p.dead,
       t: a.t, run: a.run, swing: a.swing, swingPhase: a.swingPhase,
+      deadT: this.myDeadSince > 0 ? this.time.now - this.myDeadSince : 0,
       flash: flashAmount(this.myFlashUntil, this.time.now),
     })
     // 血条与名字都挂在人形头顶之上。写死 PLAYER_H 会糊在脸上，见 FIGURE_TOP
@@ -2042,6 +2051,7 @@ export class GameScene extends Phaser.Scene {
           statusTexts: makeStatusTexts(this),
           tint: CLASSES[net.cls].tint,
           flashUntil: this.pendingFlash.consume(net.id, this.time.now),
+          deadSince: 0,
           anim: new ActorAnim(net.id),
         }
         this.remotes.set(net.id, view)
@@ -2049,6 +2059,9 @@ export class GameScene extends Phaser.Scene {
       const sy = screenY(net.y)
       const d = depthOf(net.y)
       view.detail.setPosition(net.x, sy).setDepth(d)
+      if (net.dead) {
+        if (view.deadSince <= 0) view.deadSince = this.time.now
+      } else view.deadSince = 0
       const a = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
       if (a.footfall) {
         playFootDust(this, net.x, net.y)
@@ -2057,6 +2070,7 @@ export class GameScene extends Phaser.Scene {
       drawPlayer(view.detail, net.cls, {
         sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
         t: a.t, run: a.run, swing: a.swing, swingPhase: a.swingPhase,
+        deadT: view.deadSince > 0 ? this.time.now - view.deadSince : 0,
         flash: flashAmount(view.flashUntil, this.time.now),
       })
       view.label.setPosition(net.x, sy + FIGURE_TOP - 20).setDepth(d + 1)
@@ -2102,6 +2116,7 @@ export class GameScene extends Phaser.Scene {
           statusTexts: makeStatusTexts(this),
           tint: cfg.tint,
           flashUntil: this.pendingFlash.consume(net.id, this.time.now),
+          deadSince: 0,
           anim: new ActorAnim(net.id),
         }
         this.mobViews.set(net.id, view)

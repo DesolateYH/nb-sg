@@ -3,6 +3,7 @@ import { CLASSES } from '../../shared/classes'
 import { PLAYER_H } from '../../shared/constants'
 import type { AnimName, ClassId } from '../../shared/types'
 import { blinkOpen, breathe } from './blink'
+import { DEATH_MS, deathPose } from './deathPose'
 import { approach } from './easing'
 import { litColor, mix, shade, shadowOffset } from './light'
 import { mobSeed } from './mobSeed'
@@ -67,6 +68,8 @@ export interface Pose {
   /** 受击闪白 0..1。1 = 全白 */
   flash: number
   dead: boolean
+  /** 死亡后经过的毫秒；缺省 0 表示完整站姿（旧调用方画法不变） */
+  deadT?: number
 }
 
 // ---------- 每个角色的动画状态 ----------
@@ -811,14 +814,19 @@ export function drawPlayer(
   g.clear()
   const cfg = CLASSES[cls]
   if (p.dead) {
-    // 死亡：贴地一摊压扁的轮廓 + 掉在旁边的武器，比整体半透明更读得出"倒了"
+    // 死亡：贴地一摊压扁的轮廓 + 掉在旁边的武器，比整体半透明更读得出"倒了"。
+    // 塌陷按死亡后的时间推进，t=0 与旧画法完全一致（不传 deadT 的调用方不受影响）。
+    const pz = deathPose(p.deadT ?? 0, DEATH_MS)
     const pal = paletteOf(cfg.tint, 0)
-    g.fillStyle(pal.robeDark, 0.55)
-    g.fillEllipse(p.sx, p.sy - 4, 38, 38 * Y_SCALE)
-    g.fillStyle(pal.skinDark, 0.5)
-    g.fillCircle(p.sx + 13, p.sy - 6, 6)
-    g.lineStyle(3, pal.armorDark, 0.5)
-    g.lineBetween(p.sx - 18, p.sy - 2, p.sx - 2, p.sy - 8)
+    g.fillStyle(pal.robeDark, 0.55 * pz.alpha)
+    g.fillEllipse(p.sx, p.sy - 4 * pz.squashY, 38 * pz.stretchX, 38 * Y_SCALE * pz.squashY)
+    g.fillStyle(pal.skinDark, 0.5 * pz.alpha)
+    g.fillCircle(p.sx + 13 * pz.stretchX, p.sy - 6 * pz.squashY, 6 * pz.squashY)
+    g.lineStyle(3 * pz.squashY, pal.armorDark, 0.5 * pz.alpha)
+    g.lineBetween(
+      p.sx - 18 * pz.stretchX, p.sy - 2 * pz.squashY,
+      p.sx - 2 * pz.stretchX, p.sy - 8 * pz.squashY,
+    )
     return
   }
 
