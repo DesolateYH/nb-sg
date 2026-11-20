@@ -1,15 +1,364 @@
-# DEFERRED — LANE V/10（特效与打击感）
+# 留给人工的延后项
 
-本轮 10 项全部 tier 2，已全部提交，无 tier 4 延后项、无「rejected 后仍真实存在」的问题。
+本文件由自我迭代（2026-11-03，30 轮）留下。**没有触碰任何 tier 4 的部署 /
+基础设施 / schema / 依赖升级。**
 
-## 未触及但有价值的真实项（留待后续 lane）
+## 被拒绝、但不是真缺陷
 
-- **客户端命中停顿（hitstop / 顿帧）**：当前只有服务端 `MobState.hitstop`（击退硬直），
-  客户端在重击命中时没有短暂的时间冻结或动作定格。要做成真正的顿帧需要改
-  GameScene 的更新循环与 Phaser timescale，牵涉快照插值与输入预测，属于 tier 3/4，
-  本轮未碰。建议后续 lane 单独评估，先做纯数据时长函数再决定是否接线。
-- **技能指示圈的缓动曲线**：`client/render/cursor.ts` 的 dashSegments / markerProgress
-  已是纯函数，但 Phaser tween 用的缓动字符串（Back/Sine/Cubic）仍写死在 Effects.ts，
-  没有统一的纯数据缓动表。收益低于本批已做的震动/粒子分级，留待后续。
-- **全量 `npm test` 的本机 flake**：56 个并行 vitest worker 时 10 分钟超时。
-  这是环境问题，不是代码回归；按 CLAUDE.md 用静态计数 + 单文件复跑判定。
+- **存档装备栏的 `in` → own-property 检查**（backlog 09）
+  `parseEquipped` 已经用 `equipOf(id).part === part` 拦下 `toString` /
+  `constructor` / `__proto__`：这些原型键没有合法的 `part`，所以本来就进不了
+  装备栏。换成 `hasOwnProperty` 是更防御的写法，但没有可观测行为变化，
+  按 TDD 规则（造不出 RED）拒绝提交。`shared/equip.ts` 的 `equipOf` 已在
+  第 01 轮硬化。
+
+## 真实但本轮不做的边缘问题
+
+- **`client/render/labels.ts` 的排序比较器**：两个 key 相等时返回 `1` 而不是
+  `0`，违反 `Array.prototype.sort` 的严格弱序契约。当前调用方的 key 是掉落物
+  id，恒不重复，所以线上观测不到；要修得先决定重复 key 的语义（合并还是各自
+  保留），那是接口变更，不是一行修复。
+- **极端窗口（小于约 320×240）的可用性**：本轮只保证不跑到屏幕外、按钮仍能
+  命中。1×1 视口下两行说明文字无法同时显示；安全区窄于两颗小按钮直径时，
+  「药」「拾」只能重叠或裁切。这些尺寸已不属于可玩窗口，没有再为它们设计
+  第二套布局。
+- **`client/ui/QuestBar` 在极窄宽度下会裁掉「查看位置 / 收起」按钮**：现在
+  内容不会画出安全区，但按钮可能不可见。目标入口仍可从 DOM 任务栏打开地图，
+  所以本轮没有为超窄屏单独做收起菜单。
+
+## 建议下一轮优先看的地方
+
+- `server/index.ts` 的启动失败清理已覆盖端口占用；未覆盖 `Store` 构造本身
+  抛错（磁盘路径不可写）时的半初始化状态。
+- `client/net/Connection.ts` 的重连退避只有行为测试，没有对「页面隐藏很久后
+  回来」的时钟跳变做专门断言。
+
+## 2026-11-09 lane1 增补
+
+本轮 5 轮均为 tier 2 单文件改动（constants/equip/stats/attrs/items 各 1 轮），未触碰 tier 4（并发重构、公开 API/schema、部署、依赖升级），未改 package.json/lock。
+
+- 未做（见 `.self-iteration/lane1-backlog.md` L1-06~L1-09）：`attrsOf` 未知职业回退语义、`rankPlayers` 非数组/空行、`EQUIPS`/`ITEMS`/`PART_NAME` 冻结、极大等级溢出封顶。均因可达性弱或回退语义未定而留作 proposed/deferred。
+- 评审方式：嵌套 `subagent` 受深度上限阻断，改用全新 `opencode run --agent general` 会话只给 diff+claim+RED/GREEN 做 falsifier。
+
+## Lane2（2026-11-09，5 轮）未做的 Tier3/4
+
+- L2-1 `shared/waystation.ts distFromVillage` 在坐标污染时返回 NaN、破坏传送页排序 —— 静态数据无真实触发路径，低优先级。
+- L2-4 `shared/craft.ts CRAFT_RANGE`（90）与服务端 handleCraft 实际用的 `NPC_RANGE`（90）是两套同值常量，统一无行为变化。
+- Tier4（改公共 API / 部署 / 依赖）：无。
+
+## lane3（2026-11-09，5 轮）延后项 — tier4 未碰
+
+- **弹丸/怪结算并行化（backlog 06）**：`stepProjectile` 与 `stepMob` 的 settle/clamp 若改并行结算属并发重构（tier4），本轮不做。需人工在隔离环境下测竞态与确定性。
+- **`StatusInstance` 字段/协议升版（backlog 07）**：加字段或升协议属 schema 变更（tier4），本轮不做。
+
+## lane4（2026-11-09）未做项
+
+- `shared/combat.ts` 的 `circlesOverlap` 负半径语义：不可观测，留待统一输入归一化处理。
+- `shared/duel.ts` 的 `duelOver(NaN)` 目前为 `false`：已在 `duelDamage` 处挡住，未立轮。
+- `attrs` 链未知职业不在 lane4 scope 内，未做。
+
+## Lane5（2026-11-09，5 轮）新增延后项
+
+- **寻路/快照并发改动（backlog H，tier4）**：未动。
+- **部署/依赖升级（backlog I，tier4）**：未动。
+- **`ringBoundary` 非整数 steps（backlog F）**：需先定语义再取证，留下一轮。
+- **`eliteHpOf/eliteAtkOf` 未知 type（backlog G）**：语义未定，暂缓。
+
+## lane6（2026-11-09，5 轮）遗留
+
+tier 4：存档库单进程假设、精度 cap 数值决策、存档数字清洗层约定（详见 `.self-iteration/lane6-backlog.md` L6-D1）。
+rejected-but-real：`countOf` 双槽近 MAX 求和不精确、`parseEquipped` 的 `in` 风格不一致、`rollDrops` 的 `rand` 负数不夹下界、`consumeItem` 未认货币 wuzhu。
+
+## Lane7 延后项 (2026-11-09 lane7)
+
+- L6 state-cleanup：离线玩家在途弹丸/阵法仍保留并可命中，设计未定。
+- L7 deploy：PORT 非数字产 NaN，属部署 tier4 未碰。
+
+## Lane8（2026-11-09，5 轮）遗留
+
+- **questBarLayout 的 rows 非有限**（L8-06）：真实调用方恒为 1/2，观测不到。
+- **zoneBanner 的 bannerY 非有限**（L8-07）：坏视口回退语义未定。
+- 另 R4 `Infinity 半径 × size≥1` 仍可产出大圈/NaN，属范围外。
+
+## lane9 轮（2026-11-09，5 轮）
+
+无 tier4 需要。评估后不做：`postfx.warmMatrix` k 夹位（无外部污染面）、`water.insetOutline` 绘制层防御（入参全内部常量）、`dashSegments` 有限大 count 未加人工上限。
+
+## Lane10（2026-11-09，5 轮，均 tier2）
+
+- **ChatBox/Menu 对 `Keys.uiActive` 双写**：修法需引用计数 API（tier3）未做。
+- **Mouse/Touch 非有限指针坐标**、**ServerClock 非有限入参**、**guard 无卸载入口**、**SfxThrottle 时钟回退**：均可达性弱，defer。
+
+## 2026-11-12 第二批（5 轮，2398 → 2414 测试）
+
+- 本轮 5 轮均为 tier 1（单函数守卫/校验/钉死测试），未触碰 tier 4，未改 package.json/lock。
+- 已解决旧延后项：lane7「PORT 非数字产 NaN」（edf35f2，`resolvePort` 校验+回落+warn）。
+- 新发现、同模式待修：`killMob` 的 `MOBS[m.type].exp` 裸读（backlog id 20）——
+  原型链键（`toString` 等）是真值，下游 `Math.round(undefined * 3.5)` 会产出 NaN
+  经验。下轮照 `rollDrops` 的 `hasOwnProperty` 模式修。
+- 仍延后：lane6「`rollDrops` 的 `rand` 负数不夹下界」（`Math.min` 只夹上界；
+  生产源 `Math.random` 不产负数，注入源才可达）。
+
+## si-d（2026-11-18，10 轮，2424 → 2435 测试）
+
+本轮 10 项均为 tier 2/3，已全部提交；**未触碰 tier 4**（部署 / infra / 依赖 / schema），未改 package.json/lock。
+
+10 轮评审复用同一会话 `ses-falsify-si-d`（模型锁定 opencode-go/hy4-flash-free）通过 CLI `--session` 续跑，避免每轮冷加载；嵌套 subagent 受深度上限阻断，仍以 `opencode run` 作为 agent 通道。
+
+未选（分数低于已交付最弱项 0.80，留作下一轮候选）：
+
+- `loop.ts autoPickup`：每 drop 每 tick 建候选数组并排序，即使无人靠近（score 0.70，tier 2）。
+- `loop.ts separateMobs`：O(n²) 两两分离，40 怪约 780 次 hypot/tick（score 0.57，tier 3）。
+- `map.ts stringPull`：`O(n²·grid)` 的 LOS 回扫，无早退（score 0.41，tier 3，需构造长蛇形路径）。
+- `map.ts walkGrid`：WeakMap 按 MapDef 身份缓存，结构相同的临时地图会重烤整张网格（score 0.37，tier 3）。
+
+round 4 的两个被否决方案（均已丢弃、未提交）记录在 `.self-iteration/log.md`：直接 `return false` 会破坏既有零速瞬击测试；在 `stepProjectiles` 立即清理会提前删掉后来可命中的弹丸。最终改为按 dt 消耗寿命。
+## 2026-11-18 自我迭代 E/5（10 轮）
+
+**未触碰 tier 4**（并发重构 / 公开 API / schema / 部署 / 依赖升级），
+无 package.json / lock 变更，无 push / 远端 / 生产操作。
+
+### 未删的未引用导出（dead-code 候选，红线约束）
+
+只读扫描发现这些导出在 client/server/shared/tests 全仓只有定义、没有引用：
+
+- `shared/craft.ts` `CRAFT_RANGE`（90，与服务端 `NPC_RANGE` 同值——见更早 lane2 延后项）
+- `shared/constants.ts` `MOB_H`
+- `client/render/props.ts` `BAMBOO_PROPS` / `CREEK_PROPS`
+- `client/render/skillBar.ts` `destroySkillBar`
+- `client/render/Sprites.ts` `makeShadow`
+- `shared/gather.ts` `nodeDistFromVillage`
+
+红线规定「不删除不是自己创建的东西」，故全部留着，仅记在此处。
+若人工确认无外部消费者，可在隔离提交里统一删除并跑全量测试。
+
+### 已核验为假阳性、未修的候选（造不出 RED）
+
+- `killMob` 裸读 `MOBS[m.type].exp`：未知 type 确实产 NaN，但
+  `grantKillExp → partyShare` 已用 `!Number.isFinite(amount) || amount <= 0`
+  滤成 0，玩家 exp 不受影响。
+- `hpColor(NaN)`：`client/render/light.ts` 的 `mix()` 已把 NaN 的 t 当 0，
+  返回有限颜色，不会把 Phaser 的 fillStyle 毒成 NaN。
+
+### 仍保留的历史性尺寸表述（非漂移，未改）
+
+`tiles.ts` 开头「2400×1440 时没问题，4800×2880 时不行」、`shared/aoi.ts`
+「图只有 2400×2400 的时候」、`Sprites.ts`「上一版烤成 2400×1440 大贴图」
+都是在讲旧版本，不是对当前地图的陈述。`map.ts` 的「半图宽 4800」、
+`gather.ts` 的 x=4800 坐标字面量同样正确。
+
+### 已知测试环境怪象
+
+冷跑 `tests/sim.respawn.test.ts` 偶发一次「Test timed out in 5000ms」
+（与本轮改动无关的玩家复活用例），同文件复跑 4/4 通过；依 CLAUDE.md
+既有判定，不算回归。
+## si-f（2026-11-18，战斗与技能域 10 轮，2424 → 2435 测试，10 提交）
+
+本轮 10 轮全部 tier 2，未触碰 tier 4（协议/schema/部署/依赖），未改 package.json/lock。
+
+- **F13 切磋对手不能被单体治疗/增益选中**（backlog 标记 rejected）：造不出 RED——
+  施法者自己距离 0 恒为最近候选，对手永远选不上；`applyDispel` / `applyAllyArea`
+  里那条 foe 守卫只是防御性冗余，加了没有可观测行为变化。
+- **F09 重伤（受治疗降低，叠 3 层）**：官方只给了机制、没给降幅与时长，落地要先定
+  demo 自创数值与 `StatusEffect` / 协议扩展（tier 4），本轮不做。要做需新增
+  `healMul` 状态效果并贯穿四个回血入口；建议下一轮在确定数值后按 tier 3 实施。
+- **F06 疾影×缚足相乘的纯函数**：现有实现已正确，加测试只是固化行为、不构成产品
+  特性，本轮不出独立提交（三板斧变异验证留给后续重构轮）。
+- **F08 追魂风箭叠层变化通知**：需要协议新增层数变化事件供客户端出提示，属
+  协议变更（tier 4），本轮未碰；图标上已能看到层数（F01）。
+
+## si-k（2026-11-19，错误处理与输入校验域 30 轮，2606 → 2637 测试，29 提交 + 1 丢弃）
+
+**未触碰 tier 4**（并发重构 / 公开 API / schema / 部署 / 依赖升级），
+无 package.json / lock 变更，无 push / 远端 / 生产操作。29 个提交全部本地分支 `si-k-iteration`。
+
+### 被拒绝（造不出 RED）
+
+- **`client/render/Actors.ts` `spine()` 的 n=1 除零**（backlog id 20）：
+  `k = i/(n-1)` 在 n=1 时确实得 NaN，但 spine 是非导出私有函数，三处调用
+  （`:919` 蛇、`:1029`/`:1124` 貂/兽）传入的 n 恒为 9/4/4，没有可达输入能让它为 1。
+  按 TDD「造不出 RED 就不提交」放弃，未改动代码。
+
+### 评审指出但在声明范围外的残留（未修，非回归）
+
+- `fbm` / `breathe` 在**有限但极大**的入参（如 octaves=1e308、t=1e308）下仍可能
+  RangeError / sin 参数溢出为 NaN —— 旧代码同样如此，且无真实调用方可达
+  （快照tick 与层数都是小整数），本轮守门只针对「非有限」输入。
+- `rimRocks(len=1e308)`（有限长度）新旧同样抛 `Invalid array length`；非本轮声明范围。
+
+### 值得下一轮看的地方
+
+- `scripts/shot.mjs` 还有若干数值参数未校验（`--freeze`、`--wait`、`--face`、`--drag`
+  等），坏值会让截图脚本静默产出 NaN 坐标/时钟；本轮已校验 `--bounty-killed`、
+  `--at`、`--daytime` 三个，其余同模式可照做。
+- 多个 spawn 型参数测试（measure-msg-gap / perf / shot / measure-route）在全量并行时
+  自身就是负载源；本轮已把 helper kill timer 与 vitest 超时分别提到 90s/120s、
+  renderEnvironmentAudit 提到 30s，后续再加此类测试要留意叠加负载。
+
+
+## Lane L/5（2026-11-19，30 轮，30 提交，2606 → 2690 测试）
+
+本轮 30 项均为 tier 1–3 单文件/跨少量文件改动；**未触碰 tier 4**（并发重构 / 部署 / schema / 依赖升级），
+无 package.json / lock 变更，无 push / 远端 / 生产操作。第 7 轮的 RANGE_SLACK 伤害改动在第 27 轮回退
+（打挂既有「超出射程不结算」不变量），已记入 `.self-iteration/backlog.md`。
+
+留给人工的未做项：
+
+- **`questFits` 的最小渲染宽度**（backlog L1-25）：22px 只够边框+padding，内容宽为 0，
+  窄屏渲染出没有按钮的空条。改成多少需要产品决定「最小可用内容宽」（最短按钮约 40px），
+  且既有测试钉住 `QUEST_MIN_RENDER_W === 22`，本轮未动。
+- **`minimapRect` 左侧 safe-area**（backlog L1-29）：盘点建议去掉 `insets.left` 对可用宽的扣减，
+  但 HUD 面板本身在左侧，实测扣减是对的；属于盘点误报，暂不修改，留待真机确认。
+- **单 writer WAL 假设**（server/persistence.ts）与 **SAVE_DEADLINE_MS vs 部署 stop_grace_period**：
+  tier 4 并发/部署耦合，需人工在隔离环境评估。
+- **`Keys.uiActive` 双写**（ChatBox/Menu）：修法要引用计数 API（tier 3），历轮均延后。
+
+## LANE M/5（战斗与技能系统深化，30 轮）延后项
+
+本轮把战斗/技能域里能用既有机制落地的官方招式与状态都补完了；下面这些**没有触碰**，
+原因都是需要新增实体类型、命中判定或协议字段（tier 4），不属于本地无人值守迭代的范围。
+
+| 项 | 官方出处 | 不做的**原因** | 有权限后的**后续** |
+|---|---|---|---|
+| 凝神静心「命中 +40」 | reference §3.6 仙术士 15 级 | 本 demo 的锁定必中没有命中/闪避判定，命中点数无处落 | 先设计命中→命中率换算并接进 locked-hit 判定，再补招式与测试 |
+| 颤栗（命中 −10）、轻灵（回避 +8） | reference §3.5/§3.6 多处 | 同上，缺命中与回避系统，加上去玩家不可感知 | 与凝神静心同一套命中系统落地后再挂 applies |
+| 无视防御 | reference §3.6 幻剑离火 | 没有防御属性，「无视防御」无从计算 | 引入防御属性后，再给该招加无视标记并做对照测试 |
+| 召唤鲲 / 雪铃 / 巨钟 | reference §3、§3.5 | 需要新实体类型、存活/数量上限与协议字段，属 schema 变更 | 单独一轮做召唤物实体与协议，再接 90/150 级招式 |
+| 真言灵障按「造成伤害的一部分」转盾 | reference §3 唤灵 1 级 | 官方未公布转化比例/盾额，本轮用固定 30 点盾替代 | 做对战测量后把比例写进集中配置，并按实际生命损失转盾 |
+| 护盾吸收量单独飘字 / 区分被吸收与扣血 | ten-round §第6轮验收 | 现有协议事件类型里没有盾量字段，新增事件属协议变更 | 扩协议事件后，客户端加吸收飘字与低画质可见盾量 |
+| 带来源的持续状态按「状态 id + 场次」合并 | ten-round §第6轮 | 需给 StatusInstance 加来源/场次字段并升协议 | 与召唤物同轮做 schema 迁移，再补跨场次清理验收 |
+
+本轮**没有**任何 tier 4 的部署 / infra / schema / 依赖升级改动；`package.json` 与 lock 未变。
+## si-n（2026-11-19，社交 / 成长经济域 30 轮，30 提交）
+
+- 30 轮均为 tier 1–3 的单文件 / 单函数改动与定向通知补全，**未触碰 tier 4**
+  （并发重构 / 公开协议或 schema / 部署 infra / 依赖升级），无 package.json/lock 变更，
+  无 push / 远端 / 生产操作。
+- **未选、留在 backlog 的候选**（非 rejected，只是分数低于已交付项，留作下轮）：
+  - 队伍经验「队友离太远没分到」的定向提示（需要每杀一只判距离，通知会刷屏，
+    得先定节流策略）。
+  - 成就「下一条快拿到了」提示（需新增纯函数并接入人物页，纯加导出会成为死代码）。
+- **评审否决过的方案**（已丢弃、未提交，详见 `.self-iteration/log.md` round 1）：
+  打造缺料提示第一版把负数库存格夹成 0，与服务端裸加 countOf 的结算口径不一致，
+  会让一笔本该拦下的打造白拿成品；改为同口径后通过。
+
+
+## 2026-11-20 Lane P/5 自我迭代（30 轮，地图扩张域）
+
+未触碰 tier 4（部署 / infra / schema / 协议 / 依赖升级），无 package.json/lock 变更。
+全部是 `shared/world/` 纯数据 / 纯函数层，不改既有静态表（9 驿站 / 44 采集 / 39 刷怪点
+计数断言保持绿），不进协议、不进存档。
+
+未做 / 延后的真实想法（要落地需更高 blast radius，留给人工）：
+
+- **把新数据真正画进客户端**：本轮只建了 `shared/world/` 的数据与纯函数层（分区/城镇/
+  地标/路网/图志/色板）。要让它们在世界地图、小地图、跨带播报里显示，需要改
+  `client/render/minimap.ts`、`client/ui/worldMap.ts`、`client/scenes/GameScene.ts` 等
+  渲染层 —— 属 tier 3 跨文件 UI 改动且有固定 mock 的测试约束，30 轮预算内优先保证
+  数据层正确与可测，渲染接入留待下一轮。
+- **第四带（乱石岗）加一座真正的驿站**：现在 9 座驿站全在竹林/溪谷/古迹，
+  `regionDiscovery`/`townsInBand` 都正确反映出乱石岗无据点。加驿站需要改
+  `WaystationId` 联合类型、`isWaystationId`、`WAYSTATIONS`（genmap 生成器坐标），
+  并触碰存档里 `visited` 的语义 —— 属 schema/协议变更（tier 4），不做。
+- **分区决定刷怪/采集/车费的玩法数值**：目前 `regionLevelRange` 等只是展示层，
+  没有让「越往外等级越高」真正影响伤害或掉落。那要改战斗/掉落结算（跨多文件），
+  且官方数值缺失（考据文档 §5），留待有考据与独立评审时再做。
+## LANE Q/5（2026-11-20，马车/交通/移动域 30 轮，30 提交）
+
+30 轮全为 tier 2（纯数据/纯函数 + 单测），未触碰 tier 4，未改 package.json/lock，
+无 push/remote/prod。新增 `shared/travel.ts` 与 `client/ui/travelGuide.ts` 两个纯模块
+（共 30 个纯函数），全部不进协议/存档、不改变既有移速/寻路/横穿秒数。
+
+### tier 4（schema / 协议破坏性变更 / 部署 infra / 依赖升级）——未做
+
+- **真坐骑实体**：`mountAppearance` / `mountSpeedMul` / `rideHintText` / `mountTrailPoints`
+  只做纯客户端视觉 + 给出可复用乘数。真正把「骑乘态」做成服务端权威实体、在协议里加
+  `mounted` 字段、进存档、两端同步骑乘开关，属于协议/schema 变更（tier 4）——不做。
+  当前乘数已能注入服务端既有的 `status.moveMul` 入口（疾影/缚足走的就是它），
+  但「按一下键就骑上」的开关本身没有协议入口，留待人工设计。
+- **商队作为服务端实体**：`caravanFleet` / `caravanMarks` / `caravanSchedule` /
+  `caravanEscortReward` 是纯客户端表现 + 展示口径，两端从 tick 现算同值。真正让商队
+  成为可交互、可押送、会真实扣钱/发钱的实体需要新协议字段与服务端状态机（tier 4）。
+- **把交通层图元真正画进 worldMapView**：`routeLines`/`caravanMarks`/
+  `travelNetworkMarks`/`travelLegend` 只产出纯数据，尚未接入 Phaser 渲染层。
+  接渲染属于 client 层改动，须用截图脚本人工验收（测试环境是 node 无法单测画法），
+  本轮专注可测的纯数据，渲染接入留待人工。
+- **传送/发车扣费逻辑改造**：`travelFeeQuote` 只是两端共用的纯报价函数，没有替换
+  `server/net.ts` 的 `handleTravel` 扣费分支（会动既有 notice 文案与集成测试），
+  保持既有行为不变。
+
+### 说明
+
+- 全部 30 个函数的完整 RED/GREEN/verdict 记录见 `.self-iteration/log.md`；
+  候选清单见 `.self-iteration/backlog.md`（无 rejected/deferred 项——所有候选均落地）。
+## LANE R/5（2026-11-20，30 轮）延后项
+
+本轮 30 项均为 tier 1-3 的纯函数/文案/数据/客户端派生与地图内容增强；**未触碰 tier 4**
+（协议字段 / schema / 新实体类型 / 部署 infra / 依赖升级），无 package.json/lock 变更，
+无 push/远端/生产操作。评审复用会话 `ses-falsify-si-r`。
+
+### 没做、但真实的世界内容增强（新实体/协议/服务端行为）
+
+| 项 | 原因（为什么不做） | 后续（有权限后怎么做） |
+|---|---|---|
+| 隐藏区域 / 秘境入口（真实传送） | 需要新实体类型 + 协议字段 + 服务端传送状态，属 schema 变更（tier 4）；本轮只做了静态标记与叙事 | 单独一轮加秘境实体、发现状态字段与协议，再接入驿站/回城符那套传送 |
+| 世界事件真正影响世界状态（刷怪率/掉率/怪物 AI） | 要服务端也认同一场事件才不会两端打架，等于把事件从纯表现升级为世界状态（tier 4） | 加服务器权威的事件状态与协议字段，两端同一 tick 事件源，再做对照测试 |
+| 稀有精英真正增强服务端刷怪/掉落 | rareEliteStat 已给出纯派生倍率，但接到服务端刷怪逻辑会改既有战斗结算（tier 3 边界；本轮保守只留纯函数） | 在隔离轮把倍率接入 spawner 与 rollDrops，跑完整战斗回归后合入 |
+| 稀有精英/世界事件的实时公告推送 | 需要协议事件类型通知客户端「刚切换」，属协议变更 | 扩协议事件后，客户端加瞬时提示与音效 |
+| 「跨四带」探索成就 | 九座驿站只分布在竹林/溪谷/古迹三带，乱石岗无驿站，四带覆盖判据不可达（已由测试证伪） | 若要四带成就，需新增乱石岗驿站或换用「进入过四带」的状态字段（schema），届时再做 |
+
+### 说明
+
+- 本轮所有世界内容数值（推荐等级跨度、危险星级、稀有精英周期/倍率、世界事件名录与周期、
+  采集档位、探索门槛）均为 **demo 自创**，官方数值只认 `qq-sanguo-official-data.md`，
+  那里缺怪物数值与 NPC 名字，故这些无法考据，已在各模块注释逐处标注 ⚠。
+- 全量 `npm test` 在本机并行 lane 负载下会因 spawn 型测试 90s 超时偶发失败（CLAUDE.md
+  既有判定），单文件复跑与 typecheck 干净为准；baseline 静态计数 2805。
+## si-s（2026-11-20，社交 / 经济系统深化 30 轮，30 提交，3031 → 3104 测试）
+
+30 轮均为 tier 1–3 的纯函数 / 单模块改动（新增 shared/*Guide.ts 与对应测试），
+**未触碰 tier 4**（公开协议 / schema / 部署 infra / 依赖升级），无 package.json/lock 变更，
+无 push / 远端 / 生产操作。所有经济 / 社交数值均为 demo 自创，代码注释逐条标注。
+
+本轮做的是「能被两端现算、不进协议/存档」的纯数据层：物价解读、套利自检、
+悬赏/成就/师徒/声望/称号派生、货币购买力与回本估算。下列真实社交经济功能因为没有
+可落地的纯数据路径，留待人工在有协议/schema 权限时实现：
+
+| 项 | 为什么本轮不做 | 有权限后的后续 |
+|----|----------------|----------------|
+| 玩家摆摊 / 面对面交易 | 需要新的 ClientMsg 类型、交易会话状态机与双方确认协议，属协议 + schema 变更 | 加 `tradeStart/tradeOffer/tradeAccept` 消息与服务端交易房间，再接客户端 UI |
+| 拍卖行 / 全服市场 | 需要跨玩家持久化订单表与服务端撮合，属 schema + 服务端新系统 | 新建 orders 表与撮合服务，客户端加拍卖页 |
+| 好友 / 师徒关系实际建立 | 本轮只做了资格派生的只读文案（mentorTier）；真正结为师徒要存关系与双向确认 | 加 friendships/mentors 表与邀请协议，再接关系页 |
+| 帮会系统 | 需要帮会实体、加入/退出协议与权限模型，属新 schema | 加 guild 表与服务端管理，再接帮会页 |
+| 声望影响实际数值（阵营加成） | 本轮 reputationLabel 只是读数；让声望改变属性要动 attrsOf 与存档 | 确定阵营数值后加声望字段进 Stats/存档，再挂属性加成 |
+| 成就「刚拿到」的服务端记录与全服展示 | 成就是纯派生的，服务端不知道解锁时刻；要记录需加事件/表 | 加成就解锁事件与持久化，再接通知与排行榜 |
+| 经济通胀 / 税率动态调节 | 需要全服货币流量统计与服务端经济调控，属新系统 | 建经济指标采集与调参后台，客户端显示物价指数 |
+
+评审中两次 REJECT 均已按失败场景修复后通过（round 4 小数称号分段、round 6 visited 校验、
+round 21 achieveRatio 坏输入、round 23 小数配方件数），详见 `.self-iteration/log.md`。
+## si-t（2026-11-20，UI / HUD / 小地图 / 导航域 30 轮，30 提交）
+
+- 30 轮均为 tier 2 纯数据函数 + node 单测（不碰 DOM / Phaser），**未触碰 tier 4**
+  （协议 / schema / 部署 infra / 依赖升级），无 package.json/lock 变更，无 push / 远端 / 生产操作。
+- **刻意不做的接线**：这批纯函数（`client/ui/navHints.ts`、`partyHud.ts`、`minimapZoneLabels.ts`
+  等）多数只产出数据，尚未逐一接进 Hud / GameScene 的实际绘制 —— 接线是跨文件改动
+  （tier 3），且 GameScene 的部分依赖在单测里被 mock（见 CLAUDE.md 的 si-o 条），
+  一次无人值守批次里逐处接线风险高。函数本身已单测，留有明确调用契约，留作人工接线。
+- **本批放弃的方案**（已修后通过，详见 `.self-iteration/log.md`）：多轮的 falsifier 抓出
+  「有限但极大坐标相加溢出成 Infinity」与「bad level / byPlayer 契约不自洽」，均按评审的
+  failure_scenario 补回归测试 + 守门后重审通过，无遗留未修缺陷。
+
+## LANE V/10（2026-11-20，特效与打击感 10 轮）
+
+10 项全部为 tier 2 且已提交（8be7fd8 → d11cdd9），**本批没有新的 tier 4 延后项**，
+无 package.json / lock 变更，无 push / 远端 / 生产操作。下列是真实但未触及的改进：
+
+- **客户端命中停顿（hitstop / 顿帧）**：目前只有服务端 `MobState.hitstop`（击退硬直），
+  重击命中时客户端没有短暂时间冻结或动作定格。要做成真顿帧需改 GameScene 更新循环与
+  Phaser timescale，牵涉快照插值与输入预测，属 tier 3/4。建议后续 lane 先写纯数据时长
+  函数，再单独评估是否接线。
+- **技能指示圈的统一缓动表**：`client/render/cursor.ts` 的 dashSegments / markerProgress
+  已是纯函数，但 Phaser tween 的缓动字符串（Back/Sine/Cubic）仍散在 Effects.ts，
+  没有统一纯数据缓动表。收益低于本批已做的震动/粒子分级，留待后续。
+- **全量 `npm test` 本机 flake**：56 个并行 vitest worker 时 10 分钟超时，是环境问题
+  而非代码回归；按 CLAUDE.md 用静态计数 + 单文件复跑判定。
