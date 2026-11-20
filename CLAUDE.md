@@ -326,3 +326,18 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - falsifier 真会抓边界：小数分段（5.9 该归新手却 floor 进第二档）、坏输入抛异常
   （缺 stats 的成就输入让 `progress()` 抛）、小数件数（0.5×20=10 安全整数却该跳过）
   都被 REJECT 过。实现里对「外部输入」一律 `validInput` 结构守门 + `Number.isSafeInteger`。
+
+## 2026-11-20 LANE V/10 自我迭代沉淀（特效与打击感，10 轮）
+
+- **特效表现逻辑统一沉到 `client/render/impactFeel.ts`**：震动强度/飘字字号与散开/
+  火星与命中射线的散射角/升级金环与死亡扬尘的节奏/池借出判定，全是纯数据函数，
+  画法留在 Effects.ts / GameScene.ts。node 环境只能测纯函数，这条分层与
+  `castCharge.ts` / `blink.ts` / `cursor.ts` 一脉相承。
+- **「抽出旧逻辑」与「改旧手感」要分开讲清楚**：falsifier 两次 REJECT 都是把
+  有限输入改掉了——`Number.isFinite` 守门把 `+Infinity >= 25` 从重震变轻震；
+  火星散射用 `Math.ceil(count)` 当角度除数让小数 count 的坐标变了。抽纯函数时
+  逐值保持旧比较式（NaN/+Infinity 的语义交给 `>=` / `<` 本身），新增分级只加在
+  旧区间之外，且要在 claim 与测试里明说改了哪里。
+- **确定式抖动替代 `Math.random()`** 的可测写法：`hash01(seed) = s-floor(s)`，
+  `s = sin(seed*12.9898+78.233)*43758.5453`；调用方用「伤害 + 连击序号」或独立
+  自增序号当种子。同种子两端一致、相邻序号散得均匀，且能在单测里断言区间与确定性。
