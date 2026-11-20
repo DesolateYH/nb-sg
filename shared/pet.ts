@@ -589,3 +589,36 @@ export function stepPetCompanions(
     return { ...c, x: arrived ? owner.x : nx, y: arrived ? owner.y : ny }
   })
 }
+
+/** 给客户端画宠物用的纯数据规格。**配色是 demo 自创**，形状沿用既有圆形/标签画法 */
+export interface PetRenderSpec {
+  readonly body: number
+  readonly accent: number
+  readonly radius: number
+  readonly label: string
+}
+
+/** 五行配色：金/丹火偏暖，水/冰偏冷，青/土居中。demo 自创 */
+export const PET_ELEMENT_COLOR: Readonly<Record<PetElement, Readonly<{ body: number; accent: number }>>> = {
+  shui: Object.freeze({ body: 0x3f7fbf, accent: 0x9fd8ff }),
+  mu: Object.freeze({ body: 0x5fa05c, accent: 0xbfe6a0 }),
+  bing: Object.freeze({ body: 0x8fcfe0, accent: 0xf0fbff }),
+  jin: Object.freeze({ body: 0xc9a24b, accent: 0xffe9a8 }),
+  huo: Object.freeze({ body: 0xc85a3c, accent: 0xffb08a }),
+  tu: Object.freeze({ body: 0x8c7350, accent: 0xd8c49a }),
+}
+Object.freeze(PET_ELEMENT_COLOR)
+
+/** 外观规格纯函数：阶段夹在 [1,3]，未知 id 返回全零不可见规格 */
+export function petRenderSpecOf(id: unknown, stage: number): PetRenderSpec {
+  const s = petOf(id)
+  if (!s) return Object.freeze({ body: 0, accent: 0, radius: 0, label: '' })
+  const st = Math.max(1, Math.min(3, Math.floor(num(stage, 1))))
+  const c = PET_ELEMENT_COLOR[s.element]
+  return Object.freeze({
+    body: c.body,
+    accent: c.accent,
+    radius: 10 + st * 2,
+    label: `${s.name} ${st}阶`,
+  })
+}
