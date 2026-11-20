@@ -161,6 +161,18 @@ export function mountAppearance(cls: ClassId | string): MountAppearance | null {
  * 距离是 demo 自创的「直线近似」，不代表真实寻路路程（障碍会绕），
  * 只用于「哪一趟更远」这类相对比较。
  */
+/**
+ * 车费归到哪一档（驿站传送页按档编排顺序用）。车费三档来自
+ * shared/waystation.ts 的 FEE_CREEK=30 / FEE_RUINS=60，这里按同一组阈值
+ * 分：0 是中心村免费，正数里 30 一档溪谷、60 一档古迹，更远归乱石岗。
+ * 负数 / 非有限 / 非数一律退化成免费档 —— 坏存档里的车费不该产乱码。
+ */
+export function feeBandLabel(fee: number): string {
+  if (!Number.isFinite(fee) || fee <= 0) return '免费'
+  if (fee < 60) return '溪谷'
+  return '古迹'
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
