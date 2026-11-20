@@ -99,7 +99,14 @@ export function nearestLockable(
     || !Number.isFinite(ar) || ar < 0
     || !Number.isFinite(range) || range < 0) return null
   let best: string | null = null
-  let bestD = Infinity
+  // 比的是平方距离：sqrt 单调，所以「谁最近」的结论不变，却不必为每个候选
+  // 都开一次方（自动锁定每帧都跑，场上怪一多这就是白扔的 CPU）。
+  // 上面已把所有候选坐标与观察点守成有限，差值平方不会是 NaN。
+  // 两个例外退回 Math.hypot 精确比：差值极小（平方下溢成 0，两个不同的距离
+  // 会并列）或极大（平方溢出成 Infinity）。只为这类病态输入开方，常规路径
+  // 一次不开方，且结果与旧的「一律 hypot」逐位一致。
+  let bestScore = Infinity
+  let bestExact = Infinity
   for (const c of cands) {
     if (!c || typeof c !== 'object') continue
     if (c.dead) continue
@@ -107,9 +114,18 @@ export function nearestLockable(
       || !Number.isFinite(c.r) || c.r < 0) continue
     if (typeof c.id !== 'string') continue
     if (!inRange(ax, ay, ar, c.x, c.y, c.r, range)) continue
-    const d = Math.hypot(c.x - ax, c.y - ay)
-    if (!Number.isFinite(d) || d >= bestD) continue
-    bestD = d
+    const dx = c.x - ax
+    const dy = c.y - ay
+    const d2 = dx * dx + dy * dy
+    let score = d2
+    let exact = 0
+    if (!Number.isFinite(d2) || (d2 === 0 && (dx !== 0 || dy !== 0))) {
+      score = Number.isFinite(d2) ? 0 : Infinity
+      exact = Math.hypot(dx, dy)
+    }
+    if (score > bestScore || (score === bestScore && exact >= bestExact)) continue
+    bestScore = score
+    bestExact = exact
     best = c.id
   }
   return best
