@@ -8,6 +8,7 @@
  * 纯函数、不进协议、不进存档、不改驿站表；几何全是 demo 自创。
  */
 import { WAYSTATIONS, waystationOf, type Waystation, type WaystationId } from '../waystation'
+import { townOf, type Town } from './towns'
 
 export interface TravelEdge {
   a: WaystationId
@@ -24,6 +25,24 @@ export function teleportCost(from: string, to: string): number {
   if (typeof from !== 'string' || typeof to !== 'string') return 0
   if (!waystationOf(from) || !waystationOf(to)) return 0
   return waystationOf(to)!.fee
+}
+
+/**
+ * 可传送目的地：踏勘过的每一座驿站对应一座城镇。visited 是存档外部输入，
+ * 只认真 id、去重；未知/重复 id 忽略，非数组按空处理。返回 TOWNS 里的真对象（同源）。
+ */
+export function reachableTowns(visited: readonly string[]): Town[] {
+  if (!Array.isArray(visited)) return []
+  const out: Town[] = []
+  const seen = new Set<string>()
+  for (const id of visited) {
+    if (typeof id !== 'string' || seen.has(id)) continue
+    if (!waystationOf(id)) continue
+    seen.add(id)
+    const t = townOf(id)
+    if (t && !out.includes(t)) out.push(t)
+  }
+  return out
 }
 
 /** 两站间的直线距离；坏输入回退 0，绝不产 NaN */
