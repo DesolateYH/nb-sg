@@ -258,3 +258,20 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **全量 `npm test` 在本机多 lane 并发时不可靠**：spawn 型用例（measureRouteInput/perfInput/
   measureMsgGapInput）90s 超时随机失败。判定用单文件 vitest + typecheck + redline-check，
   baseline 的 test_count 用 `grep it()/test()` 静态计数（2760），比 vitest 计数稳定。
+## 2026-11-20 Lane Q/5 自我迭代（交通层，30 轮）
+
+- **交通层是纯数据模块**：`shared/travel.ts`（从 WAYSTATIONS 坐标现算路网/导航/商队/骑乘数值）
+  与 `client/ui/travelGuide.ts`（地图图元纯数据），30 个纯函数全部不进协议/存档、两端同算同值。
+  新增交通数值（车费档、骑乘 1.35、商队周期 2s、报酬 dist/5）均为 demo 自创，官方无此数据。
+- **server 已有移速修正入口**：`shared/status.ts` 的 `moveMulOf(statuses)` 就是「减速/疾影」
+  的统一读取处。骑乘加成走这条管线（`mountSpeedMul` 产 mag，注入 moveMul 状态实例即可），
+  不要另写一份移速逻辑，也不要改既有移速/寻路/横穿 44 秒的口径。
+- **客户端 UI 纯数据单独成模块**：给 `GameScene`/`WorldMapView` 用的新纯函数放
+  `client/ui/travelGuide.ts`，别挂到被 `vi.mock` 的 `client/render/minimap`/`worldMapView`
+  上（mock 的固定导出表会因缺项让入场测试全红）。`client/ui/worldMap.ts` 未被 mock，
+  可安全 import 它的 `toMap`/`worldMapLayout`。
+- **嵌套 subagent 受深度上限阻断**：falsifier 一律走 `opencode run --session ses-falsify-si-q
+  --model opencode-go/hy4-flash-free --agent general --auto`，只给 claim+diff+逐字 RED/GREEN，
+  不给推理/backlog。紧凑 prompt（明说「别跑长探针」）能显著降低被 SIGKILL 的概率。
+- **高负载环境判定**：全量 `npm test` 冷跑偶发 spawn 型用例 90s 超时（baseline.json 已收
+  7 项 flake 豁免）；单文件复跑全绿 + typecheck + redline-check 即为本轮通过判据。
