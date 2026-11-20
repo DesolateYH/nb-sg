@@ -74,6 +74,29 @@ export function nearestLandmark(
   return best
 }
 
+/** 八方方位名，与项目里 bearingFromVillage 用的是同一套 DIRS 顺序 */
+const DIRS = ['北', '东北', '东', '东南', '南', '西南', '西', '西北']
+
+/**
+ * 从某点看某地标在哪个方向（八方 + 站在地标上=此处）。供导航提示用。
+ * 未知地标 / 非有限坐标返回空串。
+ */
+export function landmarkBearing(id: string, x: number, y: number): string {
+  if (typeof id !== 'string') return ''
+  const l = landmarkOf(id)
+  if (!l || !Number.isFinite(x) || !Number.isFinite(y)) return ''
+  const p = landmarkPos(l)
+  const dx = p.x - x
+  const dy = p.y - y
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return ''
+  if (Math.hypot(dx, dy) < 1) return '此处'
+  // 世界 y 向下增大：atan2(dy,dx)=0 是东，顺时针到南(+π/2)。
+  // DIRS 从「北」起按顺时针排，故 index = round(angle/(π/4)) + 2，取模 8。
+  const a = Math.atan2(dy, dx)
+  const idx = ((Math.round(a / (Math.PI / 4)) + 2) % 8 + 8) % 8
+  return DIRS[idx]
+}
+
 /** 某带在某方位、某带内比例处的半径。四带共用 ringRadiusAt，边界永不穿插 */
 function bandRadiusAt(band: RegionId, angle: number, t: number): number {
   const inner = ringRadiusAt(RING_INNER, angle)
