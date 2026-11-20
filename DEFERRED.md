@@ -623,3 +623,23 @@ tier 4（协议 schema / 部署 infra / 依赖升级），无 package.json/lock 
 - **服务端结算接线**：把 `weatherEffectAt` / `festivalExpMul` / `gatherRespawnS` /
   `eventRewardFor` 接进 `server/loop.ts` 的移动/伤害/采集/经验结算点，以及把
   `eventBroadcastAt` 的行发进现有 `notice` 通道，属于跨文件玩法接入，需完整 smoke 验收。
+## LANE AO/10（2026-11-20，图鉴 / 收集 / 成就深化 10 轮，3955 → 4010）
+
+10 轮全部交付并评审通过（round 4 评审 2 次 REJECT 后按 failure_scenario 补测修复、第 3 次 PASS），
+**无 rejected / 丢弃项**；未触碰 tier 4，无 package.json/lock 变更，无 push / 远端 / 生产操作。
+
+本批把图鉴做成**纯派生玩法**：索引、点亮进度、套装加成、奖励门槛、趣闻、系列、提示、
+文案与面板行，全部从既有 MOBS / EQUIPS / ITEMS / GATHER_NODES / WAYSTATIONS / SelfNet
+现算，名字与数值不另抄。以下真实需求故意没做，原因按红线归档：
+
+- **真·收集进度持久化（点亮时刻、每只怪的击杀数、奖励已领取标记）** — tier 4：
+  需要给 SelfNet / 存档加字段（per-mob kills、codex unlocked ids、claimed reward ids），
+  属于协议 schema 破坏性变更。当前用「累计击杀阈值 + 持有 + 踏勘」近似点亮，换机重登仍算得出来，
+  但服务端不知道你什么时候拿到、也不知道奖励领没领。要做就得同时改 `shared/protocol.ts`、
+  `server/persistence.ts` 与客户端协议解析，并给存档迁移留兼容路径。
+- **把图鉴面板接进 Menu 的 `MenuTab`** — 不是 tier 4，但需要改 `client/ui/Menu.ts` 的
+  tab 联合类型、`TABS` 精确数组断言与入场测试，牵动既有 UI 契约。本批只交付了可挂载的
+  `client/ui/codexInfo.ts`（文案）与 `client/ui/codexPanel.ts`（行 / HTML），下一步人工接一个
+  `codex` tab 并用 `scripts/shot.mjs` 截图验收即可。
+- **图鉴点亮时播特效 / 音效** — 画面改动，node 环境测不到；等接了 Menu tab 后按
+  `tests/_probe` 之外的既有渲染测试口径补截图验收。

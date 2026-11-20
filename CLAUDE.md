@@ -667,3 +667,22 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   `redline-check.sh --tests <静态计数>` 为主；全量只在文件稳定后用单个前台命令（显式长 timeout）
   跑，绝不在它旁边并发另一个 vitest —— 并发会让那几个 90 秒超时的输入校验测试误报失败，
   前台命令超时还会 SIGTERM 掉后台的全量跑。
+## 2026-11-20 LANE AO/10 自我迭代沉淀（图鉴 / 收集 / 成就深化 10 轮，3955 → 4010）
+
+- **纯数据玩法的最佳落点**：图鉴索引 / 点亮进度 / 套装加成 / 奖励门槛 / 趣闻 / 系列 /
+  下一目标 / 面板文案与行，全部放 `shared/codex*.ts` 与 `client/ui/codexInfo.ts`、
+  `codexPanel.ts`，两端现算、不进协议存档。名字与数值都从 MOBS / EQUIPS / ITEMS /
+  GATHER_NODES / WAYSTATIONS / SelfNet 现取，只在注释里标 demo 自创。
+- **点亮口径**：怪物按累计击杀阈值（per-type 击杀数不进协议），装备/采集按持有，
+  地标按踏勘。真·持久化（点亮时刻、per-mob kills、奖励领取标记）是 tier 4，见 DEFERRED.md。
+- **同一份「计数」必须只有一个净化口径**：奖励模块被评审两次 REJECT，都是
+  `rewardsAtCount` 用 `Number.isSafeInteger` 而 `nextReward`/`rewardSummary` 用 `Math.floor`，
+  对 `lit=9.5` 与 `lit=NaN` 给出互相矛盾的结论。凡是多个导出函数消费同一个外部数值，
+  统一在一个 `cleanCount` 里收窄（有限值 floor、负数/NaN/Infinity 界外），再全部分享。
+- **改断言形状要重抓 RED**：把断言从 `body` 挪到 `trivia` 后，用
+  `cp impl /tmp/x && printf 'export {}' > impl && 跑测试 && cp /tmp/x impl` 重抓
+  `TypeError: ... is not a function` 的 RED，log 里的红才对应最终测试。
+- **评审固定会话 `ses-falsify-si-ao`**：`opencode run --session ses-falsify-si-ao
+  --model opencode-go/hy4-flash-free --agent general --auto`，prompt 压成 CLAIM + 精简 diff +
+  逐字 RED/GREEN，写明「Do NOT run the full test suite / 不要 spawn 子进程」。
+  REJECT 后同一会话继续追问（不换 ID），把 failure_scenario 先变成失败测试再修。
