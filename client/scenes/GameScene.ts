@@ -61,7 +61,7 @@ import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
-import { mobConfigOf } from '../render/mobStage'
+import { FACING_RATE, lerpAngle, mobConfigOf } from '../render/mobStage'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
   playKill, playSlam,
@@ -148,6 +148,8 @@ interface RemoteView {
   flashUntil: number
   /** 步态、挥击、跑停缓动都攒在这里，一个角色一个 */
   anim: ActorAnim
+  /** 怪的平滑朝向。玩家仍直接用快照 facing，只有怪走最短弧插值 */
+  facing?: number
 }
 
 interface ProjView {
@@ -2101,6 +2103,7 @@ export class GameScene extends Phaser.Scene {
           tint: cfg.tint,
           flashUntil: 0,
           anim: new ActorAnim(net.id),
+          facing: net.facing,
         }
         this.mobViews.set(net.id, view)
       }
@@ -2110,8 +2113,12 @@ export class GameScene extends Phaser.Scene {
       view.detail.setPosition(net.x, sy).setDepth(d)
         .setScale(net.elite ? ELITE_SCALE : 1)
       const ma = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
+      // 快照的 facing 会在跨 ±π 时跳变；走最短弧插值，怪不会瞬间掉头
+      view.facing = lerpAngle(
+        view.facing ?? net.facing, net.facing, this.game.loop.delta, FACING_RATE,
+      )
       drawMob(view.detail, cfg.shape, cfg.tint, {
-        sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
+        sx: 0, sy: 0, facing: view.facing, anim: net.anim, dead: net.dead,
         t: ma.t, run: ma.run, swing: ma.swing,
         flash: flashAmount(view.flashUntil, this.time.now),
       })

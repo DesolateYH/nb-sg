@@ -43,3 +43,34 @@ export function mobConfigOf(type: unknown): MobConfig {
   const cfg: unknown = MOBS[type as MobType]
   return cfg && typeof cfg === 'object' ? cfg as MobConfig : MOB_FALLBACK
 }
+
+/** 朝向追向目标的速率（1/s）。**demo 自创的表现参数**，不改权威 facing */
+export const FACING_RATE = 12
+
+/**
+ * 把当前朝向朝目标插值一小步，走**最短弧**。
+ *
+ * 快照的 facing 是服务端一步算出的绝对值；跨 ±π 时从 170° 翻到 -170°
+ * 直接画会让怪瞬间掉头，读起来像卡帧。这里一帧只走一截，方向连续。
+ *
+ * 输出不归一化到 (-π, π]：跨 ±π 时保留累加后的数值，渲染层取 cos/sin
+ * 结果一致，而连续的角度序列不会在下一帧反复跳变。
+ */
+export function lerpAngle(
+  from: number, to: number, dtMs: number, rate: number = FACING_RATE,
+): number {
+  if (Number.isFinite(from) && Number.isFinite(to)) {
+    const dt = Number.isFinite(dtMs) ? Math.max(0, dtMs) : 0
+    const k = Number.isFinite(rate) && rate > 0
+      ? Math.min(1, (dt / 1000) * rate)
+      : 0
+    // 取模两次把差值折进 (-2π, 2π)，再减 π 折进 [-π, π)
+    const tau = Math.PI * 2
+    const delta = ((to - from + Math.PI) % tau + tau) % tau - Math.PI
+    return from + delta * k
+  }
+  // 一边坏就直接用另一边（立即对齐）；两边都坏才退到 0。
+  if (Number.isFinite(from)) return from
+  if (Number.isFinite(to)) return to
+  return 0
+}
