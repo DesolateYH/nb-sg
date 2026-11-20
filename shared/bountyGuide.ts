@@ -4,7 +4,7 @@
  * 纯函数，两端可共用；不进协议、不进存档。
  * ⚠ 这里的经验权重是 demo 自创（官方没有「经验折算五铢」的考据）。
  */
-import { BOUNTIES, type BountyDef, type BountyId } from './bounty'
+import { BOUNTIES, bountyDone, bountyOf, bountyUnit, type BountyDef, type BountyId, type BountyState } from './bounty'
 import type { ItemId } from './types'
 
 /**
@@ -16,10 +16,6 @@ export const EXP_WEIGHT = 0.5
 
 /**
  * 一张悬赏的「单位收益分」= (五铢 + 经验 × 权重) / 需求量。
- *
- * 用它把打怪类与采集类放到同一把尺子上：need 不同、赏钱经验都不同的两张，
- * 只比总赏钱会误导（量大的那张未必划算）。坏 def（缺字段 / 非有限 / need<=0）
- * 返回 0，不让 NaN 混进排序。
  */
 export function bountyScore(def: BountyDef | null | undefined): number {
   if (!def || typeof def !== 'object') return 0
@@ -31,10 +27,6 @@ export function bountyScore(def: BountyDef | null | undefined): number {
 
 /**
  * 按玩家等级与手上材料，推荐「现在最值得跑」的一张悬赏。
- *
- * 过滤：等级不够的不算；采集类若背包里没有那样材料也算不了（打怪类无条件可接）。
- * 在剩下的里按 bountyScore 取最高。level 非法返回 null。
- * 纯函数，不进协议/存档；材料需求是本作经济自创玩法。
  */
 export function bountyRecommend(
   level: number,
@@ -60,4 +52,17 @@ export function bountyRecommend(
     }
   }
   return best
+}
+
+/**
+ * 手上这张悬赏还差多少的一行提示：「还差 N 只/份」，做好了给「可交差」。
+ * 复用 bountyOf / bountyDone / bountyUnit，判据与木牌列表、交差结算一致。
+ * 坏 state / 认不出的 id / 坏 killed 返回空串。
+ */
+export function bountyRemainingText(state: BountyState | null | undefined): string {
+  if (!state || typeof state !== 'object') return ''
+  const def = bountyOf(state.id)
+  if (!def || !Number.isInteger(state.killed) || state.killed < 0) return ''
+  if (bountyDone(state)) return '可交差'
+  return `还差 ${def.need - state.killed} ${bountyUnit(def)}`
 }
