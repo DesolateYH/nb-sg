@@ -1,0 +1,42 @@
+/**
+ * 交通层在全屏世界地图上的**纯数据图元**。和 worldMap.ts / hudLayout.ts
+ * 同一条规矩：只算「画什么、画在哪」，不碰 Phaser，所以坐标能直接单测。
+ * 实际画法在 client/render/worldMapView.ts。
+ *
+ * 数据全部从 shared/travel.ts 与 shared/waystation.ts 现算，不另存状态、不进
+ * 协议 —— 两端从同一份驿站表和 visited 各算各的，必然同值。
+ */
+
+import { travelEdges } from '../../shared/travel'
+import { waystationOf } from '../../shared/waystation'
+
+/** 地图上的一条传送网络连线（世界坐标，渲染层再投影到屏幕） */
+export interface RouteLine {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
+/**
+ * 踏勘网络：只画**两端都踏勘过**的路网边。
+ *
+ * 全画的话开局就是一张满屏的线网，探索和「走遍巴郡」那件事没了；只画亮起的
+ * 两端之间那段，玩家每踏勘一座就多看见一条连线，网络随探索长出来。坐标直接
+ * 取 waystationOf（驿站表里就有），不另抄一份。
+ * visited 来自存档，坏数据可能是 null 或原型链键，先收窄成字符串集合。
+ */
+export function routeLines(visited: readonly string[]): RouteLine[] {
+  const seen = new Set(
+    Array.isArray(visited) ? visited.filter((v): v is string => typeof v === 'string') : [],
+  )
+  const out: RouteLine[] = []
+  for (const e of travelEdges()) {
+    if (!seen.has(e.a) || !seen.has(e.b)) continue
+    const a = waystationOf(e.a)
+    const b = waystationOf(e.b)
+    if (!a || !b) continue
+    out.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y })
+  }
+  return out
+}
