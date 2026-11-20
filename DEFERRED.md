@@ -347,3 +347,19 @@ round 21 achieveRatio 坏输入、round 23 小数配方件数），详见 `.self
 - **本批放弃的方案**（已修后通过，详见 `.self-iteration/log.md`）：多轮的 falsifier 抓出
   「有限但极大坐标相加溢出成 Infinity」与「bad level / byPlayer 契约不自洽」，均按评审的
   failure_scenario 补回归测试 + 守门后重审通过，无遗留未修缺陷。
+
+## si-u（2026-11-20，画面真实性 + 动作流畅性 10 轮，10 提交 + 1 文档提交）
+
+- 10 轮均为 tier 2–3 的纯数据函数 + node 单测（插值曲线、角度、缓动、时序、
+  闪白缓冲），只改 `client/render/*`、`client/net/Interpolator.ts`、
+  `client/scenes/GameScene.ts` 与测试；**未触碰 tier 4**
+  （协议 / schema / 部署 infra / 依赖升级），无 package.json/lock 变更，无 push / 远端 / 生产操作。
+- **刻意不做的 tier 4 接线**（有协议/schema 权限再议）：
+  - 快照里携带 `castProgress` / 精确出招起止时刻，让远端蓄气与挥击与服务端逐 tick 对齐。
+    本批用本地时间波形 + 逐帧缓动近似，视觉足够但不与权威进度严格同步。
+  - 新增「受击 / 死亡 / 后摇取消」事件类型进 ClientMsg，让表现完全由事件驱动而非从
+    anim 字段推断。本批的事件闸（重入抑制、待领闪白）都放在客户端，不新增协议字段。
+  - 画质档位 / 特效密度的设置持久化与服务端联动：涉及存档 schema 与协议版本，未做。
+- **既有口径一律保留**：移速、寻路、AOI、240px 瞬移吸附阈值、`SNAP_PX` 判据、
+  100ms 插值延迟、attackCd 与伤害结算均未改；所有新增参数都注释为 demo 自创表现值。
+- 10 轮 falsifier 全部 PASS，无 REJECT / 丢弃轮次；细节见 `.self-iteration/log.md`。
