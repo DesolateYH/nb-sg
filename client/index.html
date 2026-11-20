@@ -209,6 +209,20 @@
         color: #cbd3e6; font-family: inherit; cursor: pointer; }
       #menu-body .slots button:disabled { color: #4d5364; cursor: default; }
       #menu-body .slots button:not(:disabled):hover { border-color: #4f9dff; }
+      /* 换页入场：body 每 10Hz 只换 innerHTML，令牌在 open 那一刻才翻，动画不会被重绘冲掉。
+         a/b 两套 keyframes 内容相同但名字不同，翻令牌才会从头重放。纯数据见 ui/tabMotion.ts。 */
+      #menu-body[data-tab-motion="in-right-a"] { animation: menuInRightA 180ms ease-out; }
+      #menu-body[data-tab-motion="in-right-b"] { animation: menuInRightB 180ms ease-out; }
+      #menu-body[data-tab-motion="in-left-a"]  { animation: menuInLeftA 180ms ease-out; }
+      #menu-body[data-tab-motion="in-left-b"]  { animation: menuInLeftB 180ms ease-out; }
+      @keyframes menuInRightA { from { transform: translateX(24px); opacity: .35 }
+        to { transform: translateX(0); opacity: 1 } }
+      @keyframes menuInRightB { from { transform: translateX(24px); opacity: .35 }
+        to { transform: translateX(0); opacity: 1 } }
+      @keyframes menuInLeftA { from { transform: translateX(-24px); opacity: .35 }
+        to { transform: translateX(0); opacity: 1 } }
+      @keyframes menuInLeftB { from { transform: translateX(-24px); opacity: .35 }
+        to { transform: translateX(0); opacity: 1 } }
       /* 商店页的小按钮。跟着 .row 的 .d 走，所以那一列要能放得下两颗 */
       #menu-body .row .d .mini { margin-left: 6px; padding: 2px 8px; font-size: 11px;
         border: 1px solid #2a2e38; border-radius: 4px; background: #171b24;

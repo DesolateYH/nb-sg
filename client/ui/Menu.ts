@@ -33,6 +33,7 @@ import { travelNextHint, travelSummary } from './travelInfo'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
+import { tabMotionToken, tabTransition } from './tabMotion'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -365,12 +366,18 @@ export class Menu {
   }
 
   open(tab: MenuTab): void {
-    this.tab = TABS.includes(tab) ? tab : 'char'
+    const next = TABS.includes(tab) ? tab : 'char'
+    // 换页入场动画只在 open 这一刻写令牌：body 每 10Hz 只换 innerHTML，
+    // data-tab-motion 不会跟着重绘，动画不会被重放的整页刷新冲掉。
+    const motion = tabTransition(this.tab, next, TABS)
+    const token = tabMotionToken(this.body.getAttribute?.('data-tab-motion'), motion.direction)
+    this.tab = next
     this.root.hidden = false
     // 菜单期间屏蔽游戏按键，否则在菜单里按 D 会喝掉一瓶金创药
     this.keys.uiActive = true
     this.markActive()
     this.render()
+    this.body.setAttribute('data-tab-motion', token)
   }
 
   close(): void {
