@@ -93,6 +93,14 @@ describe('clampCameraCenter — 视口边界钳制（投影空间）', () => {
       { width: NaN, height: 720, zoom: 0 })
     expect(Number.isFinite(r.x) && Number.isFinite(r.y)).toBe(true)
   })
+
+  it('极端有限边界 + 极小 zoom 相加溢出时仍返回有限值', () => {
+    // zoom 极小 → half=Infinity → 走"视口大于边界"分支；lo+size/2 在这里溢出成 Infinity
+    const r = clampCameraCenter(1e308, 1e308,
+      { x: 1.7e308, y: 1.7e308, w: 1.7e308, h: 1.7e308 },
+      { width: 1, height: 1, zoom: 1e-320 })
+    expect(Number.isFinite(r.x) && Number.isFinite(r.y)).toBe(true)
+  })
 })
 
 describe('deadzoneTarget — 死区过滤细碎抖动', () => {

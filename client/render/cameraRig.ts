@@ -64,8 +64,16 @@ export function clampCameraCenter(
 
 function clampAxis(v: number, lo: number, size: number, half: number): number {
   const c = Number.isFinite(v) ? v : lo + size / 2
-  if (size <= half * 2) return lo + size / 2
-  return Math.min(lo + size - half, Math.max(lo + half, c))
+  let out: number
+  if (size <= half * 2) {
+    // 视口比边界大：停在中心。注意 lo+size/2 在极端有限值下会溢出成 Infinity
+    out = lo + size / 2
+  } else {
+    out = Math.min(lo + size - half, Math.max(lo + half, c))
+  }
+  // 边界本身是 1e308 量级、zoom 极小（half→Infinity）时，上面的加法都可能
+  // 溢出。镜头中心一旦是 Infinity，阻尼与 centerOn 会永久坏掉，兜回边界左上
+  return Number.isFinite(out) ? out : (Number.isFinite(lo) ? lo : 0)
 }
 
 /** 死区半宽/半高（投影空间像素，demo 自创）：角色在中心这块矩形里移动时镜头不动 */
