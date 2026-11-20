@@ -3,6 +3,7 @@ import { CLASSES } from '../../shared/classes'
 import { PLAYER_H } from '../../shared/constants'
 import type { AnimName, ClassId } from '../../shared/types'
 import { blinkOpen, breathe } from './blink'
+import { chargeStep } from './charge'
 import { DEATH_MS, deathPose } from './deathPose'
 import { approach } from './easing'
 import { litColor, mix, shade, shadowOffset } from './light'
@@ -70,6 +71,8 @@ export interface Pose {
   dead: boolean
   /** 死亡后经过的毫秒；缺省 0 表示完整站姿（旧调用方画法不变） */
   deadT?: number
+  /** 蓄气强度 0..1，由 ActorAnim 按帧推进；缺省时回退到按时间直算 */
+  charge?: number
 }
 
 // ---------- 每个角色的动画状态 ----------
@@ -93,6 +96,8 @@ export class ActorAnim {
   readonly phase: number
   private run = 0
   private swingStart = -Infinity
+  /** 蓄气强度，跨帧推进，离开 cast 时逐渐退下而不是一帧归零 */
+  private charge = 0
   /** 上一帧迈步相位的符号，用来抓落脚的那一瞬 */
   private lastStrideSign = 0
 
@@ -115,7 +120,7 @@ export class ActorAnim {
   /** 每帧取一次。dtMs 用来做缓动，跳帧时也不会突变 */
   sample(
     nowMs: number, dtMs: number, anim: AnimName,
-  ): { t: number; run: number; swing: number; footfall: boolean; foot: number; seed: number; swingPhase: SwingPhase | null } {
+  ): { t: number; run: number; swing: number; footfall: boolean; foot: number; seed: number; swingPhase: SwingPhase | null; charge: number } {
     const target = anim === 'run' ? 1 : 0
     // 坏帧的 dt/时间戳不能把状态毒成 NaN：非有限 dt 当 0（这一帧不缓动），
     // 非有限 nowMs 当 0。否则 this.run 变 NaN 后永远收敛不回来。
@@ -124,6 +129,7 @@ export class ActorAnim {
     // 指数低通：帧率无关，且收敛后吸附到目标，不留长尾抖动
     this.run = approach(this.run, target, dt, BLEND_MS)
     const t = ms / 1000 + this.phase
+    this.charge = chargeStep(this.charge, anim === 'cast', t, dt)
     const info = swingInfoAt(ms, this.swingStart, SWING_MS, SWING_RISE)
     const swing = info.amount
 
@@ -135,7 +141,7 @@ export class ActorAnim {
 
     // 迈步相位的符号就是左脚 / 右脚。脚印要左右交替错开，否则一串脚印
     // 读作一条虚线；这个信息本来就在 sign 里，不必另外记
-    return { t, run: this.run, swing, footfall, foot: sign || 1, seed: this.phase, swingPhase: info.phase }
+    return { t, run: this.run, swing, footfall, foot: sign || 1, seed: this.phase, swingPhase: info.phase, charge: this.charge }
   }
 }
 
@@ -294,7 +300,8 @@ function motionOf(p: Pose): Motion {
   // 迈步与起伏按跑动权重线性混进待机的呼吸里，跑→停不会突然并腿
   const stride = Math.sin(t * STRIDE_HZ)
   const breathe = Math.sin(t * 2.2) * 0.9
-  const charge = p.anim === 'cast' ? 0.5 + Math.sin(t * 9) * 0.5 : 0
+  // charge 由 ActorAnim 按帧推进（进出都平滑）；外部临时 pose 没给时回退到旧的按时间直算
+  const charge = p.charge ?? (p.anim === 'cast' ? 0.5 + Math.sin(t * 9) * 0.5 : 0)
   return {
     step: stride * run,
     run,
