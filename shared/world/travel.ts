@@ -7,12 +7,23 @@
  *
  * 纯函数、不进协议、不进存档、不改驿站表；几何全是 demo 自创。
  */
-import { WAYSTATIONS, type Waystation, type WaystationId } from '../waystation'
+import { WAYSTATIONS, waystationOf, type Waystation, type WaystationId } from '../waystation'
 
 export interface TravelEdge {
   a: WaystationId
   b: WaystationId
   dist: number
+}
+
+/**
+ * 传送车费：只由目的地的既有 fee 决定（中心村 0 / 溪谷 30 / 古迹 60），
+ * 不另造一套档位表，避免和传送页那条真实扣费逻辑漂移。
+ * 起点 / 终点 id 非法（未知 / 原型键 / 非字符串）回退 0。
+ */
+export function teleportCost(from: string, to: string): number {
+  if (typeof from !== 'string' || typeof to !== 'string') return 0
+  if (!waystationOf(from) || !waystationOf(to)) return 0
+  return waystationOf(to)!.fee
 }
 
 /** 两站间的直线距离；坏输入回退 0，绝不产 NaN */
