@@ -10,6 +10,7 @@
  */
 import { dayTimeOf, skyOf } from '../render/sky'
 import { weatherAt } from '../../shared/weather'
+import type { Voice } from './sfx'
 
 export interface AmbientMix {
   /** 风声强度，0..1 */
@@ -47,4 +48,36 @@ export function ambientMix(tick: number): AmbientMix {
     wind: Math.max(0, Math.min(1, wind)),
     rain: Math.max(0, Math.min(1, rain)),
   }
+}
+
+// ── 环境音声部。全部 demo 自创参数：风是低 Q 的长噪声，雨是高中心频率的噪声。
+// 低于 AUDIBLE 的层直接不建 —— 为一个强度 0.001 的音去建振荡器纯属浪费。
+const WIND_FREQ = 420
+const WIND_DUR = 1
+const WIND_Q = 0.4
+const WIND_GAIN = 0.06
+const RAIN_FREQ = 5200
+const RAIN_DUR = 0.6
+const RAIN_Q = 0.7
+const RAIN_GAIN = 0.09
+const AUDIBLE = 0.01
+
+/** 把混合强度翻成声部数据。和 SFX 表同一套 Voice 形状，发声端无需另写一条路 */
+export function ambientVoices(mix: AmbientMix): Voice[] {
+  const wind = Number.isFinite(mix.wind) ? Math.max(0, Math.min(1, mix.wind)) : 0
+  const rain = Number.isFinite(mix.rain) ? Math.max(0, Math.min(1, mix.rain)) : 0
+  const out: Voice[] = []
+  if (wind > AUDIBLE) {
+    out.push({
+      type: 'noise', freq: WIND_FREQ, dur: WIND_DUR,
+      gain: WIND_GAIN * wind, attack: WIND_DUR * 0.3, q: WIND_Q,
+    })
+  }
+  if (rain > AUDIBLE) {
+    out.push({
+      type: 'noise', freq: RAIN_FREQ, dur: RAIN_DUR,
+      gain: RAIN_GAIN * rain, attack: RAIN_DUR * 0.15, q: RAIN_Q,
+    })
+  }
+  return out
 }
