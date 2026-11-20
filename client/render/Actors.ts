@@ -3,6 +3,7 @@ import { CLASSES } from '../../shared/classes'
 import { PLAYER_H } from '../../shared/constants'
 import type { AnimName, ClassId } from '../../shared/types'
 import { blinkOpen, breathe } from './blink'
+import { approach } from './easing'
 import { litColor, mix, shade, shadowOffset } from './light'
 import { Y_SCALE } from './project'
 import { softShadow } from './shadow'
@@ -107,8 +108,8 @@ export class ActorAnim {
     // 非有限 nowMs 当 0。否则 this.run 变 NaN 后永远收敛不回来。
     const dt = Number.isFinite(dtMs) ? Math.max(0, dtMs) : 0
     const ms = Number.isFinite(nowMs) ? nowMs : 0
-    // 一阶低通。夹到 1 是为了掉帧时不过冲
-    this.run += (target - this.run) * Math.min(1, dt / BLEND_MS)
+    // 指数低通：帧率无关，且收敛后吸附到目标，不留长尾抖动
+    this.run = approach(this.run, target, dt, BLEND_MS)
     const t = ms / 1000 + this.phase
     const swing = swingAt(ms, this.swingStart, SWING_MS, SWING_RISE)
 
