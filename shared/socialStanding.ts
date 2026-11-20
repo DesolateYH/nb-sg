@@ -30,3 +30,20 @@ export function standingTitle(level: number): string {
   }
   return name
 }
+
+/** 师徒资格门槛。⚠ demo 自创：10 级可拜师、20 级可收徒 */
+const MENTOR_BECOME_DISCIPLE = 10
+const MENTOR_TAKE_DISCIPLE = 20
+
+/**
+ * 按等级给出师徒资格一行文案。纯派生，不进协议/存档。
+ * 非有限与负/小数等级按最低档处理；Infinity 视为满级、可收徒。
+ */
+export function mentorTier(level: number): string {
+  // 正无穷视为满级、可收徒（与 standingTitle 同口径）；其余非整数/负数归最低档
+  if (level === Infinity) return '可拜师收徒'
+  const n = Number.isInteger(level) && level >= 0 ? level : 0
+  if (n >= MENTOR_TAKE_DISCIPLE) return '可拜师收徒'
+  if (n >= MENTOR_BECOME_DISCIPLE) return '可拜师'
+  return '尚不可拜师收徒'
+}
