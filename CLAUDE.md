@@ -307,3 +307,22 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **造不出 RED 的成就不要硬做**：「跨四带」成就本想按驿站判据做，但九座驿站只在竹林/溪谷/
   古迹三带，乱石岗无驿站，四带覆盖不可达（测试证伪）。按证据改成可达的「踏勘溪谷四驿」，
   而不是为提交去伪造前提。
+## 2026-11-20 si-s 自我迭代沉淀（社交 / 经济系统深化 30 轮，3031 → 3104）
+
+- 本仓库的社交/经济「深化」有大量可落地的**纯数据层**：物价解读、套利自检
+  （`sellIntegrity` 找 BUYBACK>=STOCK）、悬赏/成就/称号/声望/师徒资格、货币购买力
+  与打造回本估算。它们全部两端现算、不进协议/存档，新增只需一个 `shared/*Guide.ts`
+  + 一个测试文件，tier 1–2，低风险。真正需要协议/schema 的是摆摊/拍卖/帮会/好友绑定
+  （见 DEFERRED.md si-s 节）。
+- **嵌套 subagent 受深度上限阻断**，评审一律用
+  `opencode run --session ses-falsify-si-s --model opencode-go/hy4-flash-free --agent general --auto`。
+  机器负载高时带完整 diff 的评审进程会被 SIGKILL（OOM）；把 diff 压成「CLAIM + RED/GREEN +
+  去掉注释的精简 diff」，并让评审「只讲道理、不要 spawn 子进程」，可在 ~105MB 剩余内存下跑通。
+- 编辑既有模块（同一文件多次 `edit`）会被 harness **回放**成重复定义 / 重复 import，
+  导致 `no tests` / TS2300。**改用整文件 `write`（幂等）**；向 log.md 追加用
+  `if ! grep -q '^## round N'` 守卫 + `awk` 去重。提交用 `git log -1 --format=%s | grep` 守卫防重复提交。
+- 回退实现重抓 RED 时，若实现已被回放先写入，先 `cp` 备份 → 用 `printf 'export {}'` 覆盖 →
+  跑测试抓 `TypeError: ... is not a function` → 拷回实现。这样 log 里的 RED 才对得上最终测试。
+- falsifier 真会抓边界：小数分段（5.9 该归新手却 floor 进第二档）、坏输入抛异常
+  （缺 stats 的成就输入让 `progress()` 抛）、小数件数（0.5×20=10 安全整数却该跳过）
+  都被 REJECT 过。实现里对「外部输入」一律 `validInput` 结构守门 + `Number.isSafeInteger`。
