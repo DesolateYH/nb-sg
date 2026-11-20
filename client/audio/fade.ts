@@ -26,3 +26,18 @@ export function fadeCurve(elapsed: number, duration: number, kind: FadeKind): nu
     default: return t
   }
 }
+
+/**
+ * 动态混音：战斗越激烈，环境音让得越多（ducking）。
+ *
+ * floor 是地板 —— 即使满战斗也保留一点环境底噪，完全静音反而会让
+ * 「打完这一波」失去背景参照。三者都先夹到 0..1，坏值各自退化成
+ * 安全值（环境音 0 = 不响，战斗 0 = 不让位，地板 0 = 压到静音）。
+ */
+export function duckGain(ambient: number, combat: number, floor: number): number {
+  const a = Number.isFinite(ambient) ? Math.max(0, Math.min(1, ambient)) : 0
+  const c = Number.isFinite(combat) ? Math.max(0, Math.min(1, combat)) : 0
+  const f = Number.isFinite(floor) ? Math.max(0, Math.min(1, floor)) : 0
+  const result = a * (1 - c * (1 - f))
+  return Number.isFinite(result) ? Math.max(0, Math.min(1, result)) : 0
+}
