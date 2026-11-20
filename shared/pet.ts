@@ -524,3 +524,68 @@ export function petReceiveDamage(pet: PetInstance, amount: number): PetInstance 
   const max = petMaxHp(pet)
   return { ...pet, hp: Math.max(0, Math.min(max, pet.hp - amount)) }
 }
+
+/** 随行实体。只是一份纯数据描述——接进 FieldNet / 快照属 tier 4，见 DEFERRED.md */
+export interface PetCompanion {
+  readonly id: string
+  readonly ownerId: string
+  readonly petId: PetId
+  readonly x: number
+  readonly y: number
+  readonly stage: number
+  readonly hp: number
+}
+
+/** 随行速度与贴身距离。demo 自创 */
+const PET_FOLLOW_SPEED = 200
+const PET_FOLLOW_EPS = 24
+
+/** 由宠物实例建一份随行描述；坐标非有限时退回原点，不让 NaN 进上层 */
+export function newPetCompanion(pet: PetInstance, x: number, y: number): PetCompanion {
+  const valid = Boolean(pet && isPetId(pet.id))
+  return {
+    id: `pet-${valid ? pet.ownerId : 'none'}-${valid ? pet.id : 'none'}`,
+    ownerId: valid ? pet.ownerId : '',
+    petId: valid ? pet.id : UNKNOWN_PET.id,
+    x: num(x, 0),
+    y: num(y, 0),
+    stage: petStageOf(pet),
+    hp: num(pet?.hp, 0),
+  }
+}
+
+/** 是否已经贴着主人。owner 缺失或坐标非法时算「未贴身」 */
+export function petCompanionIdle(
+  c: PetCompanion, owner: { x: number; y: number } | null | undefined,
+): boolean {
+  if (!c || !owner || !Number.isFinite(owner.x) || !Number.isFinite(owner.y)) return false
+  return Math.hypot(c.x - owner.x, c.y - owner.y) <= PET_FOLLOW_EPS
+}
+
+/**
+ * 推进全部随行实体。dt 非正/非有限视为空步；主人不存在就原地不动。
+ * 纯函数：不改传入的数组与元素，上层拿到新数组自己决定要不要发快照。
+ */
+export function stepPetCompanions(
+  companions: readonly PetCompanion[],
+  owners: Readonly<Record<string, { x: number; y: number }>> | null | undefined,
+  dt: number,
+): PetCompanion[] {
+  if (!Array.isArray(companions)) return []
+  const step = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 10) : 0
+  return companions.map((c) => {
+    const owner = owners && typeof owners === 'object' ? owners[c.ownerId] : undefined
+    if (!c || step <= 0 || !owner
+      || !Number.isFinite(owner.x) || !Number.isFinite(owner.y)
+      || petCompanionIdle(c, owner)) return { ...c }
+    const dx = owner.x - c.x
+    const dy = owner.y - c.y
+    const d = Math.hypot(dx, dy)
+    const travel = Math.min(PET_FOLLOW_SPEED * step, d)
+    const nx = c.x + (dx / d) * travel
+    const ny = c.y + (dy / d) * travel
+    // 进了贴身圈就直接贴到主人身上，避免每 tick 在圈边缘反复抖
+    const arrived = Math.hypot(owner.x - nx, owner.y - ny) <= PET_FOLLOW_EPS
+    return { ...c, x: arrived ? owner.x : nx, y: arrived ? owner.y : ny }
+  })
+}
