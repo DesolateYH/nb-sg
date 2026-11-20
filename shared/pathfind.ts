@@ -143,12 +143,33 @@ export function lineOfSight(
  * 离 (cx, cy) 最近的可通行格。玩家点在墙上时用，是 LoL 的行为。
  * BFS 的邻居顺序与 aStar 相同，所以「最近的那一格」的选取也是确定的。
  */
+/**
+ * BFS 的标记位图与队列按 n 复用。点墙上（右键点建筑）是常见操作，原来每次
+ * 都 new 一块 90000 字节的 seen；连点时这是纯垃圾。同步、不外泄，安全。
+ */
+interface BfsScratch {
+  seen: Uint8Array
+  queue: number[]
+}
+const bfsScratch = new Map<number, BfsScratch>()
+
+function bfsScratchFor(n: number): BfsScratch {
+  let s = bfsScratch.get(n)
+  if (!s) {
+    s = { seen: new Uint8Array(n), queue: [] }
+    bfsScratch.set(n, s)
+  }
+  return s
+}
+
 export function nearestWalkable(g: Grid, cx: number, cy: number): Cell | null {
   if (!inBounds(g, cx, cy)) return null
   if (walkable(g, cx, cy)) return { cx, cy }
-  const seen = new Uint8Array(g.w * g.h)
+  const { seen, queue } = bfsScratchFor(g.w * g.h)
+  seen.fill(0)
+  queue.length = 0
   const start = cy * g.w + cx
-  const queue = [start]
+  queue.push(start)
   seen[start] = 1
   for (let head = 0; head < queue.length; head++) {
     const cur = queue[head]
