@@ -533,6 +533,18 @@ export function feeCompareText(a: string, b: string): string {
   return `${dear.name}（${dear.fee}）比 ${cheap.name}（${cheap.fee}）贵 ${dear.fee - cheap.fee} 五铢`
 }
 
+
+/**
+ * 一条路网路径经过的驿站名字序列（from→to，含首尾）。给「这一趟经过哪几座」
+ * 的文案用：在 routeBetween 的最短路 id 序列上逐个 waystationOf 取名。
+ * 未知 id / 走不通返回空数组，纯展示、两端同算同值、不进协议。
+ */
+export function routeStations(from: string, to: string): string[] {
+  return routeBetween(from, to)
+    .map((id) => waystationOf(id)?.name ?? '')
+    .filter((name) => name.length > 0)
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
