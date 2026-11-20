@@ -7,6 +7,7 @@
  */
 import { WAYSTATIONS } from '../waystation'
 import { REGIONS, regionAt, type RegionId } from './regions'
+import { townOf, type Town } from './towns'
 
 export interface ExplorationProgress {
   visited: number
@@ -54,4 +55,28 @@ export function regionDiscovery(visited: readonly string[]): Record<RegionId, bo
     if (band) out[band] = true
   }
   return out
+}
+
+/**
+ * 下一处该去踏勘的驿站：离当前位置最近、且尚未踏勘过的那座，返回对应的 Town 真对象。
+ * visited 来自存档，只认真 id；全踏勘完 / 非有限坐标返回 null。
+ * 与 waystation.nearestUnvisitedWaystation 同判据，但这里返回城镇对象，供探索引导 UI 用。
+ */
+export function nextDiscoveryTarget(
+  x: number, y: number, visited: readonly string[],
+): Town | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  const seen = new Set<string>(
+    Array.isArray(visited) ? visited.filter((v): v is string => typeof v === 'string') : [],
+  )
+  let best: Town | null = null
+  let bestD = Infinity
+  for (const w of WAYSTATIONS) {
+    if (seen.has(w.id)) continue
+    const d = Math.hypot(x - w.x, y - w.y)
+    if (!Number.isFinite(d) || d >= bestD) continue
+    bestD = d
+    best = townOf(w.id)
+  }
+  return best
 }
