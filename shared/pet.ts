@@ -1,4 +1,4 @@
-import { sumAttrs, ZERO_ATTRS, type Attrs } from './attrs'
+import { maxHpOf, sumAttrs, ZERO_ATTRS, type Attrs } from './attrs'
 import type { StatusApply } from './status'
 
 /**
@@ -405,4 +405,83 @@ export function petDecide(input: PetAIInput): PetAIDecision {
     tx: best.x,
     ty: best.y,
   }
+}
+
+/**
+ * 一只宠物的实例状态。这是**纯数据对象**，不挂到 PlayerState 上——
+ * 协议字段和存档结构的新增属于 tier 4，本批不碰（见 DEFERRED.md）。
+ */
+export interface PetInstance {
+  readonly ownerId: string
+  readonly id: PetId
+  readonly level: number
+  readonly exp: number
+  readonly hp: number
+  readonly active: boolean
+  readonly nick: string
+}
+
+/** 当前形态与阶段都从 (id, level) 派生，不另存一份免得两者打架 */
+export function petFormOf(pet: PetInstance): PetId | 'unknown' {
+  return petEvolutionOf(pet?.id, pet?.level).form
+}
+
+export function petStageOf(pet: PetInstance): number {
+  return petEvolutionOf(pet?.id, pet?.level).stage
+}
+
+/** 宠物血上限复用人物那条公式：40 + 体质 × 5。demo 自创：官方没有宠物血量 */
+export function petMaxHp(pet: PetInstance): number {
+  return maxHpOf(petAttrsAtLevel(pet?.id, pet?.level))
+}
+
+/** 升下一级需要的经验。demo 自创 */
+export function petExpToNext(pet: PetInstance): number {
+  const lv = Math.max(1, Math.min(PET_MAX_LEVEL, Math.floor(num(pet?.level, 1))))
+  return 20 + lv * 10
+}
+
+/** 新建实例。未知 id 返回 null，调用方必须显式处理 */
+export function newPetInstance(
+  ownerId: string, id: unknown, level = 1, nick?: string,
+): PetInstance | null {
+  const s = petOf(id)
+  if (!s) return null
+  const lv = Math.max(1, Math.min(PET_MAX_LEVEL, Math.floor(num(level, 1))))
+  const fresh: PetInstance = {
+    ownerId: typeof ownerId === 'string' ? ownerId : '',
+    id: s.id,
+    level: lv,
+    exp: 0,
+    hp: 0,
+    active: false,
+    nick: typeof nick === 'string' && nick.length > 0 ? nick : s.name,
+  }
+  return { ...fresh, hp: petMaxHp(fresh) }
+}
+
+/** 出战 / 休息切换。返回新对象，不改原实例 */
+export function setPetActive(pet: PetInstance, active: boolean): PetInstance {
+  return { ...pet, active: active === true }
+}
+
+/**
+ * 加经验，够一级升一级；升级时血上限的增量也补进当前血。
+ * 封顶后经验清零。非正 / 非有限经验原样返回同一个对象。
+ */
+export function gainPetExp(pet: PetInstance, amount: number): PetInstance {
+  if (!pet || !Number.isFinite(amount) || amount <= 0) return pet
+  let level = pet.level
+  let exp = pet.exp + amount
+  let hp = pet.hp
+  // 有界循环：表被改坏或经验极大时也不会卡死
+  for (let guard = 0; guard <= PET_MAX_LEVEL && level < PET_MAX_LEVEL; guard++) {
+    if (exp < 20 + level * 10) break
+    exp -= 20 + level * 10
+    const before = petMaxHp({ ...pet, level })
+    level += 1
+    const after = petMaxHp({ ...pet, level })
+    hp = Math.min(after, hp + Math.max(0, after - before))
+  }
+  return { ...pet, level, exp: level >= PET_MAX_LEVEL ? 0 : exp, hp }
 }
