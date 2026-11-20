@@ -414,6 +414,17 @@ export function walkSeconds(distance: number, speed: number): number {
   return Number.isFinite(t) && t >= 0 ? t : 0
 }
 
+/**
+ * 把九座驿站按所在的地带分组（bamboo/creek/ruins/scree），判据用 ringAt
+ * 现算 —— 地形边界改了自动跟着变，不另抄一份「哪座在哪带」的表。
+ * 这样驿站页可以按带编排、引导可以说「往溪谷那几座走」，两端各算各的同值。
+ */
+export function stationsInBand(): Record<Terrain, Waystation[]> {
+  const out: Record<Terrain, Waystation[]> = { bamboo: [], creek: [], ruins: [], scree: [] }
+  for (const w of WAYSTATIONS) out[ringAt(w.x, w.y)].push(w)
+  return out
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
