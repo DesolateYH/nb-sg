@@ -66,3 +66,34 @@ export function regionLevelRange(id: string): { min: number; max: number; text: 
   const b = LEVEL_BANDS[id as RegionId]
   return { ...b, text: `Lv.${b.min}~${b.max}` }
 }
+
+/**
+ * 沿两点直线采样，列出依次经过的分区（相邻去重）。供「从 A 到 B 会穿过哪些带」
+ * 的路线提示用。采样步长固定 40px（远小于最窄带的宽度），不会跳带；反向走
+ * 采样顺序相反，结果自然反过来。非有限坐标返回空数组。
+ */
+export function regionsBetween(
+  x1: number, y1: number, x2: number, y2: number,
+): RegionId[] {
+  if (![x1, y1, x2, y2].every(Number.isFinite)) return []
+  const dist = Math.hypot(x2 - x1, y2 - y1)
+  // 极端有限坐标（±1e308）相减会溢出成 Infinity，使 steps=Infinity、循环永不结束；
+  // 距离非有限时退化为只取两个端点，绝不进死循环
+  if (!Number.isFinite(dist)) {
+    const a = regionAt(x1, y1)
+    const b = regionAt(x2, y2)
+    const out0: RegionId[] = []
+    if (a && out0[out0.length - 1] !== a.id) out0.push(a.id)
+    if (b && out0[out0.length - 1] !== b.id) out0.push(b.id)
+    return out0
+  }
+  const steps = Math.max(1, Math.ceil(dist / 40))
+  const out: RegionId[] = []
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const r = regionAt(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)
+    if (!r) continue
+    if (out[out.length - 1] !== r.id) out.push(r.id)
+  }
+  return out
+}
