@@ -15,8 +15,8 @@ describe('priceGuide.resaleLoss', () => {
 
   it('returns null for unknown ids, prototype keys and non-string inputs', () => {
     expect(pg.resaleLoss('diaopi')).toBeNull() // 货郎不卖的东西
-    expect(pg.resaleLoss('toString')).toBeNull()
-    expect(pg.resaleLoss('__proto__')).toBeNull()
+    expect(pg.resaleLoss('toString' as never)).toBeNull()
+    expect(pg.resaleLoss('__proto__' as never)).toBeNull()
     expect(pg.resaleLoss(undefined as never)).toBeNull()
     expect(pg.resaleLoss(['jinchuangyao'] as never)).toBeNull()
   })
