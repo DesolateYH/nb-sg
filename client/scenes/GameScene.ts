@@ -58,6 +58,7 @@ import {
   destroyStatusIcons, drawStatusIcons, iconRow, makeStatusTexts,
 } from '../render/statusIcons'
 import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
+import { CAM_FOLLOW_LAMBDA, dampStep } from '../render/cameraRig'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
@@ -350,6 +351,14 @@ export class GameScene extends Phaser.Scene {
   /** 小地图与屏幕震动的开关，来自设置页 */
   private showMinimap = true
   private shakeOn = true
+  /**
+   * 摄像机自己的逻辑中心（投影空间）。**不读 cam.scrollX**——Phaser 的震屏
+   * 会把抖动写进 scroll，拿它当跟随状态会把震屏反馈进阻尼里越晃越远。
+   * 首次进场 / 重连 / 瞬移时 camReady 清零，下一帧直接吸附到角色上。
+   */
+  private camX = 0
+  private camY = 0
+  private camReady = false
   /** 小地图的静态层（烤好的贴图）与每帧重画的点层 */
   private miniBase!: Phaser.GameObjects.RenderTexture
   private miniBlips!: Phaser.GameObjects.Graphics
@@ -625,6 +634,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.needsResync) {
       this.recon.init(this.netToState(mine, m.self))
+      this.camReady = false
       this.needsResync = false
     } else {
       const prevX = this.recon.local.x
@@ -642,6 +652,7 @@ export class GameScene extends Phaser.Scene {
         this.offsetX = 0
         this.offsetY = 0
         this.offsetLeftMs = 0
+        this.camReady = false
         this.cameras.main.centerOn(this.recon.local.x, screenY(this.recon.local.y))
       }
     }
@@ -2020,7 +2031,19 @@ export class GameScene extends Phaser.Scene {
     // 身上那一层。头顶那一个字告诉你「中了什么」，但混战里没人会把视线
     // 从战场挪到血条上方 11px 的一行去读它
     drawStatusAura(this.fxAura, x, y, p.statuses, this.time.now)
-    this.cameras.main.centerOn(x, sy)
+    // 阻尼跟随：镜头不逐帧硬贴在角色上，而是以帧率无关的指数曲线追过去。
+    // 逻辑中心自己存，不从 cam.scroll 读——震屏会改 scroll，读回来会把抖动
+    // 反馈进阻尼。首次进场 / 重连 / 瞬移由 camReady=false 直接吸附。
+    const dt = Math.min(0.05, Math.max(0, delta / 1000))
+    if (!this.camReady) {
+      this.camX = x
+      this.camY = sy
+      this.camReady = true
+    } else {
+      this.camX = dampStep(this.camX, x, CAM_FOLLOW_LAMBDA, dt)
+      this.camY = dampStep(this.camY, sy, CAM_FOLLOW_LAMBDA, dt)
+    }
+    this.cameras.main.centerOn(this.camX, this.camY)
   }
 
   private renderRemotes(): void {
