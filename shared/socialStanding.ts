@@ -31,6 +31,19 @@ export function standingTitle(level: number): string {
   return name
 }
 
+/**
+ * 距下一称号还差几级，供人物页「再升 N 级得「X」」那种提示。
+ * 已到最高称号 / 非有限 / 负数返回 null；小数取下整再算。
+ */
+export function standingProgress(level: number): { name: string; levels: number } | null {
+  if (!Number.isFinite(level) || level < 1) return null
+  const lv = Math.floor(level)
+  for (const t of TITLE_TIERS) {
+    if (t.level > lv) return { name: t.name, levels: t.level - lv }
+  }
+  return null
+}
+
 /** 师徒资格门槛。⚠ demo 自创：10 级可拜师、20 级可收徒 */
 const MENTOR_BECOME_DISCIPLE = 10
 const MENTOR_TAKE_DISCIPLE = 20
