@@ -138,3 +138,21 @@ export function attackHoldOf(
   }
   return { action, strike: false, until: 0 }
 }
+
+/** 挥击峰值时身体沿朝向的前扑距离（像素）。**demo 自创的表现参数** */
+export const MOB_LUNGE_PX = 9
+/** 前扑时的轻微抬升（像素），让出招不是纯平移 */
+const MOB_LUNGE_RISE = 2
+
+/**
+ * 把挥击进度变成身体的前扑量。怪的 drawMob 过去算了 swing 却没用，
+ * 出招和待机画得一模一样 —— 这里让形体真的吃那个进度。
+ * 只影响画面位移，碰撞半径与命中判定始终按 MOB_R。
+ */
+export function mobLungeOf(
+  swing: number, anim: MobAction | string,
+): { forward: number; rise: number } {
+  if (anim !== 'attack' || !Number.isFinite(swing)) return { forward: 0, rise: 0 }
+  const s = Math.max(0, Math.min(1, swing))
+  return { forward: s * MOB_LUNGE_PX, rise: s * MOB_LUNGE_RISE }
+}

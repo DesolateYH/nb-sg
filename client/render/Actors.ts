@@ -3,6 +3,7 @@ import { CLASSES } from '../../shared/classes'
 import { PLAYER_H } from '../../shared/constants'
 import type { AnimName, ClassId } from '../../shared/types'
 import { blinkOpen, breathe } from './blink'
+import { mobLungeOf } from './mobStage'
 import { litColor, mix, shade, shadowOffset } from './light'
 import { Y_SCALE } from './project'
 import { softShadow } from './shadow'
@@ -1330,12 +1331,17 @@ export function drawMob(
   const c = p.flash > 0 ? mix(tint, 0xffffff, p.flash) : tint
   const d = dirOf(p.facing)
   const m = motionOf(p)
+  // 出招沿朝向前扑：swing 此前只在玩家武器上用，怪算了却不消费，
+  // 于是一帧 attack 在画面上和待机一模一样。脚下朝向标记留在原地
+  const lunge = mobLungeOf(p.swing, p.anim)
+  const bx = p.sx + d.dx * lunge.forward
+  const by = p.sy + d.dy * lunge.forward - lunge.rise
   // 眨眼与呼吸要按**每只怪**错开相位，否则一屏怪像在合唱。
   // Pose.t 已经含了 ActorAnim 的 phase（按 id 哈希得来），拿它的小数位当 seed
   const seed = Math.floor((p.t % 1) * 997)
   facingPip(g, p.sx, p.sy, d, 9, tint)
-  if (shape === 'snake') snakeBody(g, d, p.sx, p.sy, c, m, p.t)
-  else if (shape === 'marten') martenBody(g, d, p.sx, p.sy, c, m, p.t, seed)
-  else if (shape === 'boar') boarBody(g, d, p.sx, p.sy, c, m, p.t, seed)
-  else monkeyBody(g, d, p.sx, p.sy, c, m, p.t, seed)
+  if (shape === 'snake') snakeBody(g, d, bx, by, c, m, p.t)
+  else if (shape === 'marten') martenBody(g, d, bx, by, c, m, p.t, seed)
+  else if (shape === 'boar') boarBody(g, d, bx, by, c, m, p.t, seed)
+  else monkeyBody(g, d, bx, by, c, m, p.t, seed)
 }
