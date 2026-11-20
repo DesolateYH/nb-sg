@@ -381,6 +381,25 @@ export function mountTrailPoints(
   return out
 }
 
+/**
+ * 商队押送报酬估算（demo 自创，官方无押送玩法数据）：按路网边的直线距离
+ * 折算成一笔五铢报酬，给「押这一趟值不值」的引导用。距离越远报酬越高，
+ * 但夹一个上限（9999），异常大的 dist 不溢出、不产 NaN。
+ *
+ * 这是一条纯展示/平衡函数，不进协议、不真的发钱 —— 服务端没有押送实体（见
+ * DEFERRED.md）。走的是已有的 dist（直线近似），合计口径与 caravanBandSpan
+ * 的跨带相信息无关，保持简单可测。
+ */
+export function caravanEscortReward(edge: TravelEdge | null | undefined): number {
+  if (!edge || typeof edge !== 'object') return 0
+  if (!Number.isFinite(edge.dist) || edge.dist <= 0) return 0
+  const a = waystationOf(edge.a)
+  const b = waystationOf(edge.b)
+  if (!a || !b) return 0
+  const reward = Math.round(edge.dist / 5) // 每 5 世界px 一铢，demo 自创
+  return Number.isFinite(reward) ? Math.max(0, Math.min(9999, reward)) : 0
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
