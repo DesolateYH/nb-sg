@@ -81,6 +81,15 @@ describe('advanceView', () => {
     expect(advanceView(b, 'baking')).toEqual(a)
   })
 
+  it('当前百分比被写坏时也不会永久卡住进度', () => {
+    const corrupted = { percent: 250, label: 'x', done: false }
+    expect(advanceView(corrupted, 'worldReady').done).toBe(true)
+    const nanView = { percent: NaN, label: 'x', done: false }
+    expect(advanceView(nanView, 'submitting').percent).toBe(6)
+    const negative = { percent: -40, label: 'x', done: false }
+    expect(advanceView(negative, 'baking').percent).toBe(55)
+  })
+
   it('一旦 done 就不再被任何后续事件撤销', () => {
     const done = loadView('worldReady')
     expect(advanceView(done, 'worldReady').done).toBe(true)
@@ -238,5 +247,46 @@ describe('maskDecision', () => {
     expect(d.barPercent).toBe(0)
     expect(d.ariaValueNow).toBe(0)
     expect(d.percentText).toBe('0%')
+  })
+})
+
+/** 把前面所有纯函数串成一次完整入场，钉死「玩家从头到尾看到什么」。 */
+describe('一次完整入场的端到端状态序列', () => {
+  it('里程碑单调推进，只有终点报完成，文案与无障碍属性全程自洽', () => {
+    let v = loadView('idle')
+    const seen: number[] = []
+    const flow: LoadStage[] = [
+      'submitting', 'booting', 'baking', 'sceneReady', 'connecting', 'worldReady',
+    ]
+    for (const s of flow) {
+      v = advanceView(v, s)
+      seen.push(v.percent)
+      const d = maskDecision(v)
+      const a = maskA11y(v, false)
+      expect(d.barPercent).toBe(v.percent)
+      expect(d.percentText).toBe(percentLabel(v))
+      expect(d.visible).toBe(!shouldHide(v))
+      expect(a.busy).toBe(d.visible)
+      // 慢加载安抚只追加，不改变完成判据
+      expect(shouldHide({ ...v, label: loadHint(999999, v) })).toBe(shouldHide(v))
+      expect(shouldEmitWorldReady(true, {
+        online: true, needsResync: false, groundBaked: true,
+      })).toBe(false)
+    }
+    expect(seen).toEqual([6, 22, 55, 82, 88, 100])
+    expect(v.done).toBe(true)
+    expect(loadHint(999999, v)).toBe('一切就绪')
+  })
+
+  it('乱序与重复的迟到事件无法污染已完成的终态', () => {
+    let v = loadView('idle')
+    for (const s of ['submitting', 'booting', 'baking', 'worldReady'] as LoadStage[]) {
+      v = advanceView(v, s)
+    }
+    const done = v
+    for (const late of ['idle', 'submitting', 'baking', 'connecting'] as LoadStage[]) {
+      v = advanceView(v, late)
+      expect(v).toEqual(done)
+    }
   })
 })

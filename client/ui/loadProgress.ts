@@ -61,7 +61,10 @@ export function clampPercent(n: number): number {
  */
 export function advanceView(current: LoadView, stage: LoadStage): LoadView {
   const next = loadView(stage)
-  if (next.percent < current.percent || (current.done && !next.done)) return current
+  // 当前值也过一遍夹取：万一调用方塞进来一个坏掉的百分比（NaN / 250 / 负数），
+  // 直接用它比较会让进度永久卡死在那个坏值上，连 worldReady 都推不动。
+  const cur = clampPercent(current.percent)
+  if (next.percent < cur || (current.done && !next.done)) return current
   return next
 }
 
