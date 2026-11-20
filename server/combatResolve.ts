@@ -933,6 +933,8 @@ export function applyDispel(
  * 是个自动炮台而不是持续群伤，做成群伤会强得离谱。
  */
 export function stepFields(room: Room): void {
+  // 大多数 tick 场上没有阵法，连数组都不用建——与空房跳过快照同一条思路。
+  if (room.fields.size === 0) return
   for (const [id, f] of [...room.fields]) {
     f.ttl -= TICK_DT
     if (f.ttl <= 0) {
