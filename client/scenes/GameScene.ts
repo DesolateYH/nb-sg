@@ -62,7 +62,8 @@ import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
-  FACING_RATE, attackHoldOf, lerpAngle, mobActionOf, mobConfigOf, type MobAction,
+  FACING_RATE, attackHoldOf, dissolveDurationMs, dissolveOf, lerpAngle,
+  mobActionOf, mobConfigOf, type MobAction,
 } from '../render/mobStage'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
@@ -888,10 +889,13 @@ export class GameScene extends Phaser.Scene {
           v.detail.destroy()
           return
         }
+        // 终点与时长从纯函数取：普通怪仍是原来的 0.3/1.15/380，
+        // 精英单独一套更慢更扁的节奏（守关精英的死法也该不一样）
+        const end = dissolveOf(1, net.elite)
         this.tweens.add({
           targets: v.detail,
-          scaleY: 0.3, scaleX: 1.15, alpha: 0,
-          duration: 380, ease: 'Cubic.easeIn',
+          scaleY: end.scaleY, scaleX: end.scaleX, alpha: end.alpha,
+          duration: dissolveDurationMs(net.elite), ease: 'Cubic.easeIn',
           onComplete: () => v.detail.destroy(),
         })
         // 脚下扬两团土。playDeathPuff 那个通用灰方块不再需要——

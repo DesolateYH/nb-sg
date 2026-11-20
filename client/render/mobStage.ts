@@ -156,3 +156,31 @@ export function mobLungeOf(
   const s = Math.max(0, Math.min(1, swing))
   return { forward: s * MOB_LUNGE_PX, rise: s * MOB_LUNGE_RISE }
 }
+
+/** 死亡消散的终点姿态。进度 0..1，0 = 活着，1 = 消散完 */
+export interface DissolvePose {
+  alpha: number
+  scaleX: number
+  scaleY: number
+}
+
+/**
+ * 死亡消散参数。**demo 自创的表现参数**：
+ * 普通怪的终点是既有 tween 原值（1.15 / 0.3 / alpha 0），不破坏既有画面；
+ * 精英单独给一套更久、更扁的节奏 —— 守关精英的死法也该和普通怪不同。
+ */
+export function dissolveOf(progress: number, elite: boolean): DissolvePose {
+  // 非有限进度退成「没开始消散」，有限值夹进 0..1；坏帧不能把尸体缩成负数
+  const k = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0
+  const round = (v: number) => Math.round(v * 1000) / 1000
+  return {
+    alpha: round(1 - k),
+    scaleX: round(1 + k * (elite ? 0.3 : 0.15)),
+    scaleY: round(1 - k * (elite ? 0.82 : 0.7)),
+  }
+}
+
+/** 消散时长（毫秒）。普通怪保持既有 380ms；精英更慢 */
+export function dissolveDurationMs(elite: boolean): number {
+  return elite ? 520 : 380
+}
