@@ -12,6 +12,8 @@
  */
 
 import { WAYSTATIONS, waystationOf, type Waystation, type WaystationId } from './waystation'
+import { CLASSES } from './classes'
+import type { ClassId } from './types'
 
 /** 路网里的一条边（两座驿站之间的一段路）。dist 是世界坐标里的直线距离 */
 export interface TravelEdge {
@@ -98,6 +100,52 @@ export function caravanRouteAt(
   return {
     x: a.x + (b.x - a.x) * u,
     y: a.y + (b.y - a.y) * u,
+  }
+}
+
+/**
+ * 按系数把 RGB 颜色压暗（k<1）或提亮（k>1）。与 client/render/light.ts 的
+ * shade 同式，但**不 import 它** —— shared 不能反向依赖 client。逐通道夹位，
+ * 非有限系数按恒等处理（不知道压多少时不改色，比发黑安全）。
+ */
+function shadeColor(c: number, k: number): number {
+  const kk = Number.isFinite(k) ? k : 1
+  const r = Math.min(255, Math.max(0, Math.round(((c >> 16) & 0xff) * kk)))
+  const g = Math.min(255, Math.max(0, Math.round(((c >> 8) & 0xff) * kk)))
+  const b = Math.min(255, Math.max(0, Math.round((c & 0xff) * kk)))
+  return (r << 16) | (g << 8) | b
+}
+
+/** 一套坐骑外观。全部从职业主色派生，不加载任何素材（腾讯原始美术有版权） */
+export interface MountAppearance {
+  /** 坐骑身体主色 = 职业 tint */
+  body: number
+  /** 鞍鞯色（比主色暗） */
+  saddle: number
+  /** 鬃毛色（比主色亮） */
+  mane: number
+  /** 称呼，带职业名，骑乘提示能说清是谁在骑 */
+  label: string
+}
+
+/**
+ * 骑乘外观描述符（纯客户端表现，不涉及服务端状态或移速）。
+ *
+ * 坐骑的颜色**全部从职业主色 tint 现算**：这样六个职业六套外观自动跟职业走，
+ * 不另开一张色表（改了 CLASSES 的 tint，坐骑跟着变），也符合「美术不加载素材、
+ * 全用 Graphics 画」的既有约束。鞍鞯压暗、鬃毛提亮，三层色拉出一点立体感。
+ * 未知 id 返回 null —— 原型链键（'__proto__'）在 CLASSES 上是真值，用
+ * hasOwnProperty 收窄，别把它当成职业。真坐骑实体见 DEFERRED.md。
+ */
+export function mountAppearance(cls: ClassId | string): MountAppearance | null {
+  if (typeof cls !== 'string' || !Object.prototype.hasOwnProperty.call(CLASSES, cls)) return null
+  const def = CLASSES[cls as ClassId]
+  const body = def.tint
+  return {
+    body,
+    saddle: shadeColor(body, 0.6),
+    mane: shadeColor(body, 1.25),
+    label: `${def.name}的坐骑`,
   }
 }
 
