@@ -7,7 +7,7 @@ import { projColorOf, projPhysicalOf } from '../../shared/proj'
 import type { ClassId, ProjKind } from '../../shared/types'
 import { depthOf, screenY, Y_SCALE } from './project'
 import { CHARGE_R0, chargeMotes } from './castCharge'
-import { damagePopDrift, damagePopFontSize } from './impactFeel'
+import { damagePopDrift, damagePopFontSize, sparkScatter } from './impactFeel'
 
 /**
  * 技能特效。与 Sprites.ts 一样属于渲染层，纯 Graphics/Shape + Tween 画，不用任何素材。
@@ -175,13 +175,13 @@ function sparks(
   const duration = opts.duration ?? 320
   const spread = opts.spread ?? Math.PI * 2
   const dir = opts.dir ?? 0
-  for (let i = 0; i < count; i++) {
-    const a = dir + spread * ((i + 0.5) / count - 0.5)
-    const r = dist * (0.55 + 0.45 * ((i * 7) % 5) / 4)
+  // 散射几何走纯数据函数（角度/半径/Y_SCALE 见 impactFeel），这里只管摆放与淡出
+  const pts = sparkScatter(count, dist, { spread, dir })
+  for (const p of pts) {
     const dot = scene.add.circle(sx, sy, size, color, 0.95).setDepth(DEPTH_FX)
     fadeOut(scene, dot, {
-      x: sx + Math.cos(a) * r,
-      y: sy + Math.sin(a) * r * Y_SCALE - (opts.riseBias ?? 0),
+      x: sx + p.dx,
+      y: sy + p.dy - (opts.riseBias ?? 0),
       alpha: 0,
       scale: 0.2,
       duration,

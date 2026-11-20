@@ -1,3 +1,5 @@
+import { Y_SCALE } from './project'
+
 /**
  * 打击感的纯数据层：震动强度、飘字样式、粒子散射、特效节奏。
  *
@@ -39,6 +41,18 @@ export const DRIFT_SPAN = 34
 export interface Shake {
   durationMs: number
   intensity: number
+}
+
+/** 火星相对爆点的屏幕偏移。dy 已经压过 Y_SCALE */
+export interface SparkPoint {
+  dx: number
+  dy: number
+}
+
+/** 火星扇形的方向参数。省略即整圈、朝右 */
+export interface SparkOpts {
+  spread?: number
+  dir?: number
 }
 
 /**
@@ -118,4 +132,30 @@ function hash01(seed: number): number {
 export function damagePopDrift(seed: number): number {
   if (!Number.isFinite(seed)) return 0
   return (hash01(seed) - 0.5) * DRIFT_SPAN
+}
+
+/**
+ * 一撮火星的散射点（相对爆点的屏幕偏移）。
+ *
+ * 角度与半径沿用 Effects.sparks() 原来的公式逐值不变：`dir + spread*((i+0.5)/count - 0.5)`、
+ * `dist*(0.55 + 0.45*((i*7)%5)/4)`，dy 仍乘 Y_SCALE（贴地的火花是椭圆不是正圆）。
+ * 抽出来的价值是：非有限参数现在产出空数组而不是 NaN 坐标或 `count=Infinity` 的死循环。
+ * 迭代次数用 `Math.ceil(count)` 对齐旧 `for (i=0; i<count; i++)`；角度除数**仍用原始
+ * count**——评审抓到过用向上取整当除数的偏差（有限小数 count 时坐标会变）。
+ * 负的有限 dist 照旧画出反向火花，不算坏参数。
+ */
+export function sparkScatter(count: number, dist: number, opts: SparkOpts = {}): SparkPoint[] {
+  if (!Number.isFinite(count) || count <= 0) return []
+  if (!Number.isFinite(dist)) return []
+  const spread = opts.spread ?? Math.PI * 2
+  const dir = opts.dir ?? 0
+  if (!Number.isFinite(spread) || !Number.isFinite(dir)) return []
+  const n = Math.ceil(count)
+  const out: SparkPoint[] = []
+  for (let i = 0; i < n; i++) {
+    const a = dir + spread * ((i + 0.5) / count - 0.5)
+    const r = dist * (0.55 + 0.45 * ((i * 7) % 5) / 4)
+    out.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * Y_SCALE })
+  }
+  return out
 }
