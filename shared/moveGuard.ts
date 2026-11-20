@@ -30,3 +30,26 @@ export function finitePos(p: Pos | null | undefined, fallback: Pos = ORIGIN): Po
 export function isFinitePos(p: Pos | null | undefined): boolean {
   return p != null && Number.isFinite(p.x) && Number.isFinite(p.y)
 }
+
+/**
+ * 把移动向量限制在 maxSpeed 以内（斜向归一化）。
+ *
+ * demo 自创参数（非官方数值）：八向输入合成后斜向会是 √2 倍速，
+ * 不夹住的话「斜着走比直着走快」，走位手感立刻露馅。
+ * 短于上限的向量原样返回（不放大）；非有限分量或非法上限返回零向量。
+ */
+export function clampMoveVector(dx: number, dy: number, maxSpeed: number): Pos {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)
+    || !Number.isFinite(maxSpeed) || maxSpeed <= 0) return { x: 0, y: 0 }
+  // 先按最大分量归一化再量长度：直接 hypot(1.5e308, 1.5e308) 会溢出成
+  // Infinity，k=0 把合法向量悄悄变成零向量（人原地卡住）。
+  const m = Math.max(Math.abs(dx), Math.abs(dy))
+  if (m === 0) return { x: 0, y: 0 }
+  const ux = dx / m
+  const uy = dy / m
+  const unitLen = Math.hypot(ux, uy) // 落在 [1, √2]，不会溢出
+  // 比较用 m <= maxSpeed/unitLen 而非 m*unitLen <= maxSpeed，避免乘法溢出
+  if (m <= maxSpeed / unitLen) return { x: dx, y: dy }
+  const k = maxSpeed / unitLen
+  return { x: ux * k, y: uy * k }
+}
