@@ -126,6 +126,11 @@
         backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
         color: #e6e6ea; box-shadow: 0 0 0 3px #4f9dff22, 0 6px 20px #0008; }
       #chat-input[hidden] { display: none; }
+      /* 聊天输入栏展开：从下方 10px 淡入。keyframes 带上 translateX(-50%) 保住居中。
+         纯数据见 ui/chatScroll.ts。 */
+      #chat-input:not([hidden]) { animation: chatRollIn 180ms ease-out; }
+      @keyframes chatRollIn { from { transform: translate(-50%, 10px); opacity: 0 }
+        to { transform: translate(-50%, 0); opacity: 1 } }
 
       /* 菜单是 DOM 覆盖层而不是 Phaser 对象，理由和 #chat-input 一样：
          canvas 里没有真正的文本排版。它不跟 canvas 一起 FIT 缩放，
