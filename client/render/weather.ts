@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import { weatherAt, type Weather, type WeatherId } from '../../shared/weather'
+import { mix } from './light'
 import { Y_SCALE } from './project'
 
 /**
@@ -123,12 +124,44 @@ export function drawWeather(
   }
 }
 
+/**
+ * 地面被淋湿的程度。**demo 自创**，无官方数值出处。
+ *
+ * 雨把地面压暗、往上盖一层冷灰；扬尘落一层土也略微发暗；雾不湿，
+ * 晴天当然也不湿。色罩只说「空气是什么色」，湿是说「地面被雨改了色」——
+ * 少这一层的话雨天的草地和晴天一模一样，只是屏幕前多了几根雨丝。
+ */
+const WET_COLOR = 0x2a3a45
+
+export function wetnessOf(w: Weather): number {
+  if (!w || typeof w !== 'object' || !Number.isFinite(w.strength)) return 0
+  // 与 VEIL 同源的守门：原型链键不算天气，未知 id 退化成不湿
+  if (!Object.prototype.hasOwnProperty.call(VEIL, w.id)) return 0
+  const s = Math.min(1, Math.max(0, w.strength))
+  if (w.id === 'rain') return s * 0.8
+  if (w.id === 'dust') return s * 0.3
+  return 0
+}
+
+/** 湿地面那一层的参数。单独导出，供逐块画地面的调用方按需再叠一层 */
+export function wetVeil(w: Weather): { color: number; alpha: number } {
+  return { color: WET_COLOR, alpha: 0.16 * wetnessOf(w) }
+}
+
 /** 这一刻的全屏色罩。与 sky 那层叠在一起 —— 两层各说一件事：天色与天气 */
 export function weatherVeil(w: Weather): { color: number; alpha: number } {
   // 与天气名同源的守门：未知 id / 原型链键在 VEIL 上取不到配置，
   // 裸读 v.color 会抛错中断整层渲染。退化成晴罩（全透明）即可。
   const v = Object.prototype.hasOwnProperty.call(VEIL, w.id) ? VEIL[w.id] : VEIL.clear
-  return { color: v.color, alpha: v.alpha * w.strength }
+  const s = Number.isFinite(w.strength) ? Math.min(1, Math.max(0, w.strength)) : 0
+  const wet = wetnessOf(w)
+  if (wet <= 0) return { color: v.color, alpha: v.alpha * s }
+  // 湿意只把色罩往冷灰推一点、浓度加一点。封顶 0.32：夜里天色已经 0.46，
+  // 两层叠过头就看不清脚边的怪了 —— 和 sky.ts 封顶是同一条理由
+  return {
+    color: mix(v.color, WET_COLOR, wet * 0.5),
+    alpha: Math.min(0.32, v.alpha * s + wet * 0.06),
+  }
 }
 
 /**
