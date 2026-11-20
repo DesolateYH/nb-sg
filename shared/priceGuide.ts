@@ -47,3 +47,25 @@ export function resaleLossText(id: ItemId): string {
   if (!r) return ''
   return `买 ${r.buy} · 卖出回收 ${r.sell} · 转手亏 ${r.loss}（${r.lossPct}%）`
 }
+
+/**
+ * 找出「收购价 >= 售价」的物品 id —— 这类物品在货郎面前来回买卖就能凭空印五铢。
+ *
+ * 正常价表下应为空（tests/shop.test.ts 逐条断言收购价低于售价）；把那条不变量
+ * 变成可调用的守门，价表被误改（含小数、NaN、Infinity）时能立刻报出具体 id。
+ * 两张表都可注入，便于用坏表验证「确实检得出来」。缺收购价的物品跳过。
+ */
+export function sellIntegrity(
+  stock: Record<string, number> = STOCK,
+  buyback: Record<string, number> = BUYBACK,
+): string[] {
+  const bad: string[] = []
+  for (const id of Object.keys(stock)) {
+    if (!Object.prototype.hasOwnProperty.call(buyback, id)) continue
+    const buy = stock[id]
+    const sell = buyback[id]
+    if (!Number.isFinite(buy) || !Number.isFinite(sell)) continue
+    if (sell >= buy) bad.push(id)
+  }
+  return bad
+}
