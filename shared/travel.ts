@@ -54,6 +54,31 @@ export function pathLength(ids: readonly string[]): number {
 }
 
 /**
+ * 八个方位，顺序与 shared/domain/targetSpots.ts 的 bearingFromVillage 完全一致：
+ * 下标 = round(atan2(dy, dx)/(PI/4))，世界 y 向下为南，所以 dy 为负是北。
+ * 这里按「从 from 指向 to」算，不是按中心村 —— 导航引导（下一座驿站、商队
+ * 往哪开）需要的是相对玩家当前位置的方位，不是相对村子的固定方位。
+ */
+const BEARING_DIRS = ['正东', '东南', '正南', '西南', '正西', '西北', '正北', '东北'] as const
+
+/**
+ * 从 (fromX,fromY) 指向 (toX,toY) 的八方位文案。原地（位移 0）或非有限坐标
+ * 返回空串 —— 「方位」在那种输入下没有意义，退化成空让调用方决定要不要显示。
+ * 与 bearingFromVillage 同口径（同一套 atan2 整数化），只是原点不同。
+ */
+export function bearingLabel(
+  fromX: number, fromY: number, toX: number, toY: number,
+): string {
+  if (!Number.isFinite(fromX) || !Number.isFinite(fromY)
+    || !Number.isFinite(toX) || !Number.isFinite(toY)) return ''
+  const dx = toX - fromX
+  const dy = toY - fromY
+  if (dx === 0 && dy === 0) return ''
+  const i = Math.round(Math.atan2(dy, dx) / (Math.PI / 4))
+  return BEARING_DIRS[((i % 8) + 8) % 8]
+}
+
+/**
  * 驿站之间的路网（最小生成树式连边）。
  *
  * 用 Prim：从中心村出发，每步把「离已连通集合最近的那座未连通驿站」连进来。
