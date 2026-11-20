@@ -77,3 +77,30 @@ export function travelLegend(): TravelLegendItem[] {
     { color: 0xffd479, text: '传送网络' },
   ]
 }
+
+/**
+ * 交通网综合图元：把「踏勘网络连线」与「商队标记」合到一处，给渲染层一次取齐
+ * （世界地图开着时两个都要画）。每个图元带 kind 区分画法、以及投影后的 x/y。
+ * 连线取线段中点作代表点，商队取车头位置。纯数据、确定性、不碰 Phaser。
+ */
+export interface TravelNetMark {
+  kind: 'line' | 'caravan'
+  x: number
+  y: number
+}
+
+export function travelNetworkMarks(
+  visited: readonly string[], tick: number, layout: MapLayout,
+): TravelNetMark[] {
+  const lines: TravelNetMark[] = routeLines(visited).map((l) => ({
+    kind: 'line' as const,
+    x: (l.x1 + l.x2) / 2,
+    y: (l.y1 + l.y2) / 2,
+  }))
+  const caravans: TravelNetMark[] = caravanMarks(tick, layout).map((c) => ({
+    kind: 'caravan' as const,
+    x: c.x,
+    y: c.y,
+  }))
+  return [...lines, ...caravans]
+}
