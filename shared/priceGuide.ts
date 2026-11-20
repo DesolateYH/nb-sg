@@ -69,3 +69,26 @@ export function sellIntegrity(
   }
   return bad
 }
+
+/**
+ * 货郎在卖的东西按买价从高到低排，供商店页「攒钱目标」列表用。
+ *
+ * 返回新数组（不就地排 STOCK——那是全局表，就地排会污染其它读者）；
+ * 非有限价格剔除，排序稳定性交给 Array.sort（相同价格保持书写顺序）。
+ */
+export function priceRank(
+  stock?: Record<string, number>,
+): { itemId: string; price: number }[] {
+  // 省略参数用真实价表；显式传 null/undefined 是「坏输入」→ 空。默认参数会把
+  // 显式 undefined 也当成省略，所以用 arguments.length 区分。
+  const table: Record<string, number> | undefined = arguments.length === 0 ? STOCK : stock
+  if (!table || typeof table !== 'object') return []
+  const rows: { itemId: string; price: number }[] = []
+  for (const id of Object.keys(table)) {
+    const price = table[id]
+    if (!Number.isFinite(price)) continue
+    rows.push({ itemId: id, price })
+  }
+  rows.sort((a, b) => b.price - a.price)
+  return rows
+}
