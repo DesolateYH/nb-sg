@@ -477,3 +477,27 @@ tier 4（协议 / schema / 部署 infra / 依赖升级），无 package.json/loc
 5. **客户端入口 UI 与独立画法**：`shared/dungeonGuide.ts` 只产文案，没有菜单页 /
    入口 NPC / boss 关的表现。需要接入 `client/ui/Menu.ts` 与 `client/scenes/GameScene.ts`，
    并用 `scripts/shot.mjs` 做 WebGL 截图核对（不要动谷壁修复）。
+## LANE AH/10（2026-11-20，主线剧情任务链 10 轮，4223 → 4277）
+
+10 轮全部交付并评审通过（3 次 REJECT 均按 failure_scenario 修复后重审通过），无丢弃项。
+未触碰 tier 4：无协议/schema/部署 infra/依赖升级，无 package.json/lock 变更，无 push / 远端 / 生产操作。
+
+**tier 4 — 需要 schema 改动，本批只做纯数据层，留给人工：**
+
+1. **真实任务领奖标记入存档**：当前 `storyClaimed` 是 GameScene 的内存数组，刷新即重来。
+   要跨会话保留「主线做到第几步」，需在 `SelfNet`（`shared/protocol.ts`）与
+   `server/persistence.ts` 增加一列 `storyClaimed`，并处理旧存档缺省值。
+   这是协议 + 存档 schema 变更（tier 4），本批按约束未做；纯派生的任务图/进度/奖励层
+   （`shared/storyQuest*.ts`）已就绪，接线时只需把内存数组换成存档字段。
+2. **「和谁说过话」入存档**：现在用「玩家在 NPC_RANGE 内」这个正在发生的状态派生
+   （`storyTalkedNearby`）。若要区分「路过」与「真的按了 E 对话」，需要在协议里增加
+   `talkedNpcIds` 字段并由服务端记录。同样属于 schema 改动。
+3. **逐怪击杀计数入存档**：当前 kill 目标优先用客户端内存里的 per-mob 计数，缺表时
+   退化用 `stats.kills` 总量近似（demo 自创）。要做到「打 5 条竹叶青」精确判定且跨会话，
+   需要服务端按 MobType 计数并入存档。
+4. **服务端权威的主线领奖结算**：奖励文案与汇总在 `shared/storyQuestReward.ts` 派生，
+   实际发放复用既有五铢/经验通道但没有服务端唯一的「已领」记录；
+   若上线需防重复领奖，必须由服务端按存档标记结算，本 demo 不做。
+
+以上四项都不是逻辑缺陷，而是「跨会话持久化」与「权威结算」的 schema 决定，
+在拿到明确授权前不动协议、存档与部署配置。

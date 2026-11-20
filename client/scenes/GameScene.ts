@@ -83,6 +83,9 @@ import { damageShakeFor, heavyHitOf, slamShakeFor } from '../render/impactFeel'
 import { Hud } from '../ui/Hud'
 import { bubbleMotion } from '../ui/slideMotion'
 import { QuestBar } from '../ui/questBar'
+import {
+  storyBagCounts, storyAutoClaim, storyHudGuide, storyTalkedNearby,
+} from '../../shared/storyQuestHud'
 import { Guide, bagPageOpen } from '../ui/guide'
 import { trackOf } from '../ui/targetSpots'
 import { worldStatusLine } from '../ui/worldMap'
@@ -374,6 +377,13 @@ export class GameScene extends Phaser.Scene {
    */
   private quest!: QuestBar
   private guide = new Guide()
+  /**
+   * 主线已领步骤，只在内存（刷新重来）——真入存档要改协议 schema，
+   * 属 tier 4，见 DEFERRED.md。规则全在 shared/storyQuestHud.ts，这里只存数组。
+   */
+  private storyClaimed: string[] = []
+  /** 走到过的 NPC（只内存）。对话类主线的进度来源，见 storyTalkedNearby */
+  private storyTalked: string[] = []
   /**
    * 静态地面：烤好的块（下标 → 贴图）、待烤的块表、以及那批用来烤的
    * 源 Graphics（藏着不渲染）。见 bakeStatic 与 streamGroundTiles
@@ -1597,8 +1607,20 @@ export class GameScene extends Phaser.Scene {
     // 认「地图开着」这个状态而不是某颗键：键盘 M、触屏「图」、追踪条「查看位置」
     // 三条路都算做到，按过哪个键从来不是这条引导要教的事
     if (this.worldMap.isOpen) this.guide.record('map')
+    // 主线是纯派生层：背包折成计数、做满的步骤在内存里领掉，引导优先显示主线。
+    // 全通时 storyGuide 是空串，回落到原有新手引导，既有行为一字不改。
+    const storyAchieve = { level: p.level, stats: self.stats, visited: p.visited }
+    // 对话目标靠「站在 NPC 跟前」这个正在发生的状态记下来——没有 talked 通道
+    // 的话链首那条永远 0/1，自动领奖与全通兜底都成了死代码
+    this.storyTalked = storyTalkedNearby(p.x, p.y, this.storyTalked)
+    const storyChannels = {
+      items: storyBagCounts(self.inventory),
+      talked: this.storyTalked,
+    }
+    this.storyClaimed = storyAutoClaim(this.storyClaimed, { ...storyAchieve, ...storyChannels })
+    const storyGuide = storyHudGuide(this.storyClaimed, storyAchieve, storyChannels)
     this.quest.update({
-      guide: this.guide.hint(this.touchSeen),
+      guide: storyGuide || this.guide.hint(this.touchSeen),
       // 追踪条的内容从 `SelfNet.bounty` 现算，不存第二份任务进度 ——
       // 存了就会出现「追踪条说 4/5、悬赏页说 3/5」，而两者谁对得看快照
       track: trackOf(self.bounty),
