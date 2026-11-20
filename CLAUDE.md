@@ -498,3 +498,24 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **全量 `npm test` 在多 lane 并发时不可靠**：本轮一次全量在 14:50 起跑，14:55 撞上我写下的 RED
   测试文件而被污染（5 failed 全是新断言，非回归）。判定仍以单文件 vitest + `npm run typecheck`
   + `redline-check.sh --tests <静态计数>` + 截图为准；全量只在文件稳定后跑。
+
+## 2026-11-20 LANE AN 自我迭代沉淀（世界事件 / 动态玩法专项，10 轮，4223 → 4277）
+
+- **模型锁定与评审复用**：本批全程 `opencode-go/hy4-flash-free`（含嵌套评审），评审固定复用
+  会话 `ses-falsify-si-an`（无 --fork、不换 ID）；10 轮里 1 轮被 REJECT（负 tick 的雷击 id
+  拼出 `bolt--28`），用 failure_scenario 补回归测试后重审 PASS，无丢弃项。
+- **"表现层升级为玩法"的可行通道**：天气/世界事件/稀有精英本来就从 tick 现算、两端同值，
+  所以任何**从同一 tick 现算的倍率/时刻表/奖励**也天然两端同值。新增的 10 个 shared 模块
+  全走这条路（`weatherEffect` / `lightning` / `worldBoss` / `festival` / `gatherSurge` /
+  `factionContest` / `eventReward` / `eventBroadcast` / `dynamicWorld`），**不进协议、不落存档**。
+- **负 tick 是 id 格式类断言的盲区**：`Math.floor(负 tick / period)` 为负，直接拼进
+  `bolt-${index}` 会得到双负号；轮换序号一律先 `((raw % 1e9) + 1e9) % 1e9` 折回非负域。
+  评审专门扫了负 tick 才揪出来 —— 写"id 恒匹配 /^...$/"这类测试时必须把负 tick 也扫一遍。
+- **两端同值要求确定性哈希**：雷击落点用 `Math.imul` 的 32 位整数哈希，不用 `Math.sin`
+  （不同引擎末位可能有差异）；这是"路径不进协议"同一条地基在玩法层的第四次应用。
+- **叠加倍率取 min/max 不相乘**：资源热潮同时撞上山货丰收与商队过境时，刷新取更快、
+  产量取更高；相乘会把 45 秒冷却压到 9 秒以下，采集变成站着刷，反而顶掉打怪的理由。
+- **`npm test` 全量约 490 秒且怕并发**：本批验证以单文件 vitest + `npm run typecheck` +
+  `redline-check.sh --tests <静态计数>` 为主；全量只在文件稳定后用单个前台命令（显式长 timeout）
+  跑，绝不在它旁边并发另一个 vitest —— 并发会让那几个 90 秒超时的输入校验测试误报失败，
+  前台命令超时还会 SIGTERM 掉后台的全量跑。
