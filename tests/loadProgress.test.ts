@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest'
  */
 import {
   loadView, advanceView, clampPercent, shouldHide, percentLabel, maskDecision,
-  canDeclareWorldReady, maskA11y, type LoadStage,
+  canDeclareWorldReady, maskA11y, loadHint, SLOW_LOAD_MS, type LoadStage,
 } from '../client/ui/loadProgress'
 
 describe('loadView', () => {
@@ -94,6 +94,33 @@ describe('advanceView', () => {
     for (const s of order) { v = advanceView(v, s); seen.push(v.percent) }
     expect(seen).toEqual([0, 6, 22, 55, 82, 88, 100])
     expect(v.done).toBe(true)
+  })
+})
+
+describe('loadHint', () => {
+  it('未到慢加载阈值时原样用阶段文案', () => {
+    expect(loadHint(0, loadView('baking'))).toBe('正在描绘山川屋舍…')
+    expect(loadHint(SLOW_LOAD_MS - 1, loadView('connecting'))).toBe('正在连入巴郡…')
+  })
+
+  it('超时后追加安抚文案，但仍不报完成', () => {
+    const slow = loadHint(SLOW_LOAD_MS, loadView('baking'))
+    expect(slow).toContain('正在描绘山川屋舍…')
+    expect(slow).toContain('地图较大')
+    expect(loadHint(999999, loadView('baking'))).toBe(slow)
+    expect(loadHint(SLOW_LOAD_MS, loadView('baking'))).not.toBe('100%')
+    expect(shouldHide({ ...loadView('baking'), label: slow })).toBe(false)
+  })
+
+  it('已就绪或耗时非法时不追加安抚文案', () => {
+    expect(loadHint(999999, loadView('worldReady'))).toBe('一切就绪')
+    for (const t of [NaN, Infinity, -Infinity, -5]) {
+      expect(loadHint(t, loadView('baking'))).toBe('正在描绘山川屋舍…')
+    }
+  })
+
+  it('空文案阶段超时只给安抚句', () => {
+    expect(loadHint(SLOW_LOAD_MS, loadView('idle'))).toContain('地图较大')
   })
 })
 

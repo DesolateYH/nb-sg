@@ -65,6 +65,21 @@ export function advanceView(current: LoadView, stage: LoadStage): LoadView {
   return next
 }
 
+/** 多久没进游戏就追加一句安抚文案。demo 自创的表现参数，官方无此数值。 */
+export const SLOW_LOAD_MS = 8000
+const SLOW_HINT = '地图较大，仍在铺开…'
+
+/**
+ * 慢加载安抚文案。只**追加**，不替换里程碑文案，更不伪造 100%——
+ * 玩家等得再久，看到的也还是当前真实阶段 + 一句「还在铺」。
+ */
+export function loadHint(elapsedMs: number, view: LoadView): string {
+  if (shouldHide(view) || !Number.isFinite(elapsedMs) || elapsedMs < SLOW_LOAD_MS) {
+    return view.label
+  }
+  return view.label ? `${view.label}　${SLOW_HINT}` : SLOW_HINT
+}
+
 /**
  * 遮罩的无障碍表现。屏幕阅读器要在阶段变化时听到播报（polite，不抢话），
  * 加载期间把整个区域标成 busy；系统开了「减少动效」就不跑进度条动画。

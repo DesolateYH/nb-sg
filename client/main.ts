@@ -10,7 +10,7 @@ import { sfx } from './audio/sfx'
 import { loadSettings } from './ui/settings'
 import { wantsTouchUi } from './ui/touchLayout'
 import {
-  advanceView, loadView, shouldHide, type LoadStage, type LoadView,
+  advanceView, loadHint, loadView, shouldHide, type LoadStage, type LoadView,
 } from './ui/loadProgress'
 import { LoadMask } from './ui/loadMask'
 
@@ -80,12 +80,31 @@ const submitBtn = document.getElementById('join-submit') as HTMLButtonElement
 let loadMask: LoadMask | null = null
 let loadState: LoadView = loadView('idle')
 let removeScheduled = false
+let loadStartedAt = 0
+let hintTimer: ReturnType<typeof setInterval> | null = null
+
+/** 把当前状态 + 慢加载安抚文案一起写进遮罩；纯判据在 loadProgress 里。 */
+function renderLoad(): void {
+  loadMask?.update({
+    ...loadState,
+    label: loadHint(performance.now() - loadStartedAt, loadState),
+  })
+}
+
+/** 遮罩退场时把定时器一起收掉，免得它每半秒还去找一个不存在的 DOM。 */
+function stopHintTimer(): void {
+  if (hintTimer !== null) {
+    clearInterval(hintTimer)
+    hintTimer = null
+  }
+}
 
 function pushStage(stage: LoadStage): void {
   loadState = advanceView(loadState, stage)
-  loadMask?.update(loadState)
+  renderLoad()
   if (shouldHide(loadState) && !removeScheduled) {
     removeScheduled = true
+    stopHintTimer()
     // 世界首帧是在 GameScene.update() 里烤完地面、render 之后才真正出现。
     // 多让两帧再摘，玩家看到的第一帧是完整世界，而不是刚烤到一半的深色画布。
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -110,7 +129,11 @@ form.addEventListener('submit', (e) => {
   // 先立遮罩再藏表单：DOM 层当场盖住那块深色画布，玩家不再看到黑屏。
   // 底色和入场页是同一套径向渐变，切过去不会闪一下黑。
   loadMask = new LoadMask()
+  loadStartedAt = performance.now()
   pushStage('submitting')
+  // 慢加载安抚：每半秒按真实耗时追加一句「还在铺」，但阶段与百分比仍来自
+  // 里程碑，不会伪造完成。世界就绪时 pushStage 会停掉这个定时器。
+  hintTimer = setInterval(renderLoad, 500)
   form.hidden = true
   // 浏览器不许在用户手势之前出声。整个流程里第一次点击就是这一下，
   // 错过它的话 AudioContext 会一直 suspended，游戏里一声不响
@@ -119,7 +142,20 @@ form.addEventListener('submit', (e) => {
   // 双 rAF：先让浏览器把遮罩画出来，再开 WebGL 上下文 / 烤图这类重活。
   // bakeStatic 是同步块，Phaser 自己那一帧不给 DOM 渲染机会，全靠这两个
   // rAF 把重活推后——否则遮罩还没上屏就被同步烤图堵住，玩家依旧只看到黑屏。
-  requestAnimationFrame(() => requestAnimationFrame(() => start(nickname, cls)))
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    try {
+      start(nickname, cls)
+    } catch (err) {
+      // WebGL 上下文创建失败这类同步异常不能让玩家永远卡在加载遮罩上。
+      // 收掉定时器与遮罩、把入场页还回去，再把异常抛出去保留原来的报错行为。
+      stopHintTimer()
+      loadMask?.destroy()
+      loadMask = null
+      form.hidden = false
+      errorEl.textContent = '游戏启动失败，请刷新页面重试'
+      throw err
+    }
+  }))
 })
 
 // 监听装好了，现在才允许点。在这之前按钮是 disabled 的 ——
