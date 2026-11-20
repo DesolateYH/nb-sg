@@ -326,3 +326,23 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - falsifier 真会抓边界：小数分段（5.9 该归新手却 floor 进第二档）、坏输入抛异常
   （缺 stats 的成就输入让 `progress()` 抛）、小数件数（0.5×20=10 安全整数却该跳过）
   都被 REJECT 过。实现里对「外部输入」一律 `validInput` 结构守门 + `Number.isSafeInteger`。
+
+## 2026-11-20 si-u 自我迭代沉淀（画面真实性 + 动作流畅性 10 轮）
+
+- **动作手感要落在纯数据函数上**：`client/render/swing.ts`（挥击起手/收招、重入闸、
+  跟随弧）、`angle.ts`（最短弧朝向）、`easing.ts`（帧率无关 approach）、`charge.ts`
+  （蓄气进出）、`deathPose.ts`（死亡塌陷）、`mobSeed.ts`（稳定眨眼相位）、
+  `hitFlash.ts`（按 id 的待领闪白）都能在 node 单测；Phaser 画法只用这些函数的输出。
+- **缓动别用 `cur += (target-cur)*min(1, dt/tau)`**：那是帧率相关的欧拉近似；
+  指数形式 `1-exp(-dt/tau)` 拆分 dt 后结果一致，并把残余吸附到目标（`SETTLE_EPS`）。
+- **跨 ±π 的朝向必须走最短弧**：`angleDelta=normalizeAngle(to-from)`，
+  `angleLerp/angleApproach` 都基于它；所有下游（dirOf、tracks、setRotation）只用
+  cos/sin，角度被折到 [-π,π) 不影响几何。远端 facing 在 Interpolator 里插值，
+  本地 facing 在 GameScene 按最大角速度逼近；瞬移分支仍直接取新帧朝向。
+- **怪物相位种子不能每帧从 t 算**：`floor((t%1)*997)` 每秒跳 997 次，眨眼/呼吸变抖动；
+  应传 ActorAnim 按 id 哈希的稳定 `phase`。
+- **测试里正弦波形取峰值要按周期算 t**（`9t=π/2` 才到峰，t=0.5 恰是谷）；
+  断言数值前先确认目标点的真实值，别把 API 语义写反（`flashAmount(until, now)` 的
+  until 是到期时刻，不是命中时刻）。
+- 全量 `npm test` 本机约 13 分钟（3600+ 用例、多 lane 并行），评审里跑会超时；
+  falsifier 改用「关键测试文件 + 小探针 + typecheck」即可，全量留到收尾跑一次。
