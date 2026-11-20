@@ -62,6 +62,7 @@ import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import { FLASH_MS, FlashBuffer, flashAmount } from '../render/hitFlash'
+import { angleApproach } from '../render/angle'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
   playKill, playSlam,
@@ -103,6 +104,12 @@ interface SceneData {
  * 而不是在边界上突然消失。
  */
 const FX_VIEW_MARGIN = 120
+
+/**
+ * 本地朝向的最大角速度，rad/s。**demo 自创的表现参数**：只决定转身在屏幕上
+ * 用多久，不改权威 facing、移动方向或服务端判定。
+ */
+const TURN_RATE = 12
 
 /**
  * 由字符串取一个稳定的相位（0..2π）。掉落物的上下浮动靠它错开——
@@ -243,6 +250,8 @@ export class GameScene extends Phaser.Scene {
   private readonly pendingFlash = new FlashBuffer()
   /** 本地玩家刚死的时刻；0 表示活着。死亡塌陷过渡用 */
   private myDeadSince = 0
+  /** 渲染用的朝向：按最大角速度逼近快照 facing，NaN 表示首帧待初始化 */
+  private myRenderFacing = NaN
   private myAnim!: ActorAnim
   private myDetail!: Phaser.GameObjects.Graphics
   private myLabel!: Phaser.GameObjects.Text
@@ -2002,6 +2011,14 @@ export class GameScene extends Phaser.Scene {
     // 死亡塌陷、受击挤压这类动作都要缩放，而缩放是绕 Graphics 自己的原点做的，
     // 几何用绝对坐标的话会绕世界原点缩放，整个人会飞到地图角上去。
     this.myDetail.setPosition(x, sy).setDepth(d)
+    // 朝向按最大角速度逼近快照值：每 tick 直接换 facing 会让角色瞬间跳转。
+    // 首帧直接对齐，避免从 0 一路转到真实朝向。
+    if (!Number.isFinite(this.myRenderFacing)) this.myRenderFacing = p.facing
+    const turnDt = Number.isFinite(delta) && delta > 0 ? delta : 0
+    this.myRenderFacing = angleApproach(
+      this.myRenderFacing, p.facing, (TURN_RATE * turnDt) / 1000,
+    )
+    const facing = this.myRenderFacing
     // 塌陷从「第一次看到 dead 的那一帧」起算；复活后清零，下次死亡重新计时
     if (p.dead) {
       if (this.myDeadSince <= 0) this.myDeadSince = this.time.now
@@ -2009,10 +2026,10 @@ export class GameScene extends Phaser.Scene {
     const a = this.myAnim.sample(this.time.now, delta, p.anim)
     if (a.footfall) {
       playFootDust(this, x, y)
-      this.tracks.add(this.time.now, x, y, p.facing, a.foot)
+      this.tracks.add(this.time.now, x, y, facing, a.foot)
     }
     drawPlayer(this.myDetail, p.cls, {
-      sx: 0, sy: 0, facing: p.facing, anim: p.anim, dead: p.dead,
+      sx: 0, sy: 0, facing, anim: p.anim, dead: p.dead,
       t: a.t, run: a.run, swing: a.swing, swingPhase: a.swingPhase,
       deadT: this.myDeadSince > 0 ? this.time.now - this.myDeadSince : 0,
       flash: flashAmount(this.myFlashUntil, this.time.now),

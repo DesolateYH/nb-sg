@@ -32,3 +32,17 @@ export function angleLerp(from: number, to: number, t: number): number {
   const k = Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : 0
   return normalizeAngle(f + angleDelta(f, g) * k)
 }
+
+/**
+ * 按最大角速度朝目标转。用于本地玩家的转向平滑：快照里的 facing 每 tick
+ * 到一次，直接拿来画会跳；有上限的逼近才像人在转身。
+ */
+export function angleApproach(current: number, target: number, maxStep: number): number {
+  // normalizeAngle 把非有限输入折成 0，坏输入不会 propagate
+  const cur = normalizeAngle(current)
+  const tgt = normalizeAngle(target)
+  const step = Number.isFinite(maxStep) && maxStep > 0 ? maxStep : 0
+  const d = angleDelta(cur, tgt)
+  if (Math.abs(d) <= step) return tgt
+  return normalizeAngle(cur + Math.sign(d) * step)
+}
