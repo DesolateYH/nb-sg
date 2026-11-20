@@ -6,6 +6,7 @@
  * 过滤去重，绝不让损坏存档把进度算成 12/9 或抛错。
  */
 import { WAYSTATIONS } from '../waystation'
+import { REGIONS, regionAt, type RegionId } from './regions'
 
 export interface ExplorationProgress {
   visited: number
@@ -33,4 +34,24 @@ export function explorationProgress(visited: readonly string[]): ExplorationProg
     ratio: total > 0 ? Math.max(0, Math.min(1, visitedN / total)) : 0,
     text: `${visitedN} / ${total}`,
   }
+}
+
+/**
+ * 每带是否已经踏勘过：只要踏勘过该带的任一座驿站，这一带就算发现。
+ * 驿站的带用 regionAt（与地图判定同源）现算，不另存状态。visited 来自存档是外部输入，
+ * 只认真驿站 id；未知/重复 id 忽略，非数组按空处理（全 false）。
+ */
+export function regionDiscovery(visited: readonly string[]): Record<RegionId, boolean> {
+  const out = {} as Record<RegionId, boolean>
+  for (const r of REGIONS) out[r.id] = false
+  if (!Array.isArray(visited)) return out
+  const real = new Set<string>(WAYSTATIONS.map((w) => w.id))
+  for (const id of visited) {
+    if (typeof id !== 'string' || !real.has(id)) continue
+    const w = WAYSTATIONS.find((w) => w.id === id)
+    if (!w) continue
+    const band = regionAt(w.x, w.y)?.id
+    if (band) out[band] = true
+  }
+  return out
 }
