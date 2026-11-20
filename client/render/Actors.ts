@@ -6,6 +6,7 @@ import { blinkOpen, breathe } from './blink'
 import { litColor, mix, shade, shadowOffset } from './light'
 import { Y_SCALE } from './project'
 import { softShadow } from './shadow'
+import { SWING_MS, SWING_RISE, swingAt } from './swing'
 
 /**
  * 角色的**全部**画法：人形、甲胄、武器、朝向、动作。
@@ -61,10 +62,6 @@ export interface Pose {
 
 // ---------- 每个角色的动画状态 ----------
 
-/** 一次挥击从起手到收招多久。太长会和 attackCd 打架，太短看不见 */
-const SWING_MS = 300
-/** 起手占整段的比例。快起慢收才有力道 */
-const SWING_RISE = 0.28
 /** 跑动的步频，rad/s。1.75 步/秒，和 speed 220px/s 配起来不打滑 */
 const STRIDE_HZ = 11
 /** 跑↔停的缓动时间常数，毫秒 */
@@ -95,6 +92,9 @@ export class ActorAnim {
 
   /** 收到一次出招（cast 事件，或本地预测里出招的那一步） */
   strike(nowMs: number): void {
+    // 坏时间戳不能覆盖上一次有效出招：否则这一帧起 swing 永久为 0，
+    // 直到下一次有效 strike。宁可忽略这次坏事件，也不毒化状态。
+    if (!Number.isFinite(nowMs)) return
     this.swingStart = nowMs
   }
 
@@ -110,9 +110,7 @@ export class ActorAnim {
     // 一阶低通。夹到 1 是为了掉帧时不过冲
     this.run += (target - this.run) * Math.min(1, dt / BLEND_MS)
     const t = ms / 1000 + this.phase
-    const u = (ms - this.swingStart) / SWING_MS
-    let swing = 0
-    if (u >= 0 && u <= 1) swing = u < SWING_RISE ? u / SWING_RISE : 1 - (u - SWING_RISE) / (1 - SWING_RISE)
+    const swing = swingAt(ms, this.swingStart, SWING_MS, SWING_RISE)
 
     // 落脚：迈步相位过零的那一帧。取符号变化而不是「相位接近 0」——
     // 后者在掉帧时会整步漏掉，或者一帧里报两次
