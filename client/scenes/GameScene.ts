@@ -61,6 +61,8 @@ import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
+import { FLASH_MS, FlashBuffer, flashAmount } from '../render/hitFlash'
+import { angleApproach } from '../render/angle'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
   playKill, playSlam,
@@ -103,7 +105,11 @@ interface SceneData {
  */
 const FX_VIEW_MARGIN = 120
 
-const FLASH_MS = 110
+/**
+ * 本地朝向的最大角速度，rad/s。**demo 自创的表现参数**：只决定转身在屏幕上
+ * 用多久，不改权威 facing、移动方向或服务端判定。
+ */
+const TURN_RATE = 12
 
 /**
  * 由字符串取一个稳定的相位（0..2π）。掉落物的上下浮动靠它错开——
@@ -123,11 +129,6 @@ function hashId(id: string): number {
   return h
 }
 
-function flashAmount(until: number, now: number): number {
-  if (now >= until) return 0
-  return Math.min(1, (until - now) / FLASH_MS)
-}
-
 interface RemoteView {
   /**
    * 怪的身体还是一个色块矩形；**玩家的身体整个画在 detail 里**，所以是 null。
@@ -145,6 +146,8 @@ interface RemoteView {
   tint: number
   /** 受击闪白结束的时间戳，单位与 scene.time.now 一致 */
   flashUntil: number
+  /** 这一帧之前刚死的时刻；0 表示活着。用于塌陷过渡 */
+  deadSince: number
   /** 步态、挥击、跑停缓动都攒在这里，一个角色一个 */
   anim: ActorAnim
 }
@@ -243,6 +246,12 @@ export class GameScene extends Phaser.Scene {
   private clickMark: { x: number; y: number; at: number } | null = null
 
   private myFlashUntil = 0
+  /** 屏幕外实体挨打时先记在这里，视图建出来时再领走闪白 */
+  private readonly pendingFlash = new FlashBuffer()
+  /** 本地玩家刚死的时刻；0 表示活着。死亡塌陷过渡用 */
+  private myDeadSince = 0
+  /** 渲染用的朝向：按最大角速度逼近快照 facing，NaN 表示首帧待初始化 */
+  private myRenderFacing = NaN
   private myAnim!: ActorAnim
   private myDetail!: Phaser.GameObjects.Graphics
   private myLabel!: Phaser.GameObjects.Text
@@ -545,6 +554,7 @@ export class GameScene extends Phaser.Scene {
         this.outbox = []
         this.interp.clear()
         this.mobInterp.clear()
+        this.pendingFlash.clear()
         // 时钟也要清。重连后 offset 是按旧链路的延迟估的，留着会让
         // 采样点停在过去，画面上是「回到几秒前又追上来」
         this.clock.clear()
@@ -841,19 +851,25 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** 受击闪白。视图还没建出来（怪在屏幕外）就什么都不做 */
+  /**
+   * 受击闪白。视图还没建出来（怪在屏幕外）时先按 id 记下，
+   * 等它滚动进视野、视图建出来那一刻再领走——否则这次挨打在画面上完全丢失。
+   */
   private flashTarget(kind: 'mob' | 'player', id: string): void {
+    const now = this.time.now
     if (kind === 'mob') {
       const v = this.mobViews.get(id)
-      if (v) v.flashUntil = this.time.now + FLASH_MS
+      if (v) v.flashUntil = now + FLASH_MS
+      else this.pendingFlash.mark(id, now)
       return
     }
     if (id === this.myId) {
-      this.myFlashUntil = this.time.now + FLASH_MS
+      this.myFlashUntil = now + FLASH_MS
       return
     }
     const v = this.remotes.get(id)
-    if (v) v.flashUntil = this.time.now + FLASH_MS
+    if (v) v.flashUntil = now + FLASH_MS
+    else this.pendingFlash.mark(id, now)
   }
 
   /** 死亡消散 */
@@ -1995,14 +2011,28 @@ export class GameScene extends Phaser.Scene {
     // 死亡塌陷、受击挤压这类动作都要缩放，而缩放是绕 Graphics 自己的原点做的，
     // 几何用绝对坐标的话会绕世界原点缩放，整个人会飞到地图角上去。
     this.myDetail.setPosition(x, sy).setDepth(d)
+    // 朝向按最大角速度逼近快照值：每 tick 直接换 facing 会让角色瞬间跳转。
+    // 首帧直接对齐，避免从 0 一路转到真实朝向。
+    if (!Number.isFinite(this.myRenderFacing)) this.myRenderFacing = p.facing
+    const turnDt = Number.isFinite(delta) && delta > 0 ? delta : 0
+    this.myRenderFacing = angleApproach(
+      this.myRenderFacing, p.facing, (TURN_RATE * turnDt) / 1000,
+    )
+    const facing = this.myRenderFacing
+    // 塌陷从「第一次看到 dead 的那一帧」起算；复活后清零，下次死亡重新计时
+    if (p.dead) {
+      if (this.myDeadSince <= 0) this.myDeadSince = this.time.now
+    } else this.myDeadSince = 0
     const a = this.myAnim.sample(this.time.now, delta, p.anim)
     if (a.footfall) {
       playFootDust(this, x, y)
-      this.tracks.add(this.time.now, x, y, p.facing, a.foot)
+      this.tracks.add(this.time.now, x, y, facing, a.foot)
     }
     drawPlayer(this.myDetail, p.cls, {
-      sx: 0, sy: 0, facing: p.facing, anim: p.anim, dead: p.dead,
-      t: a.t, run: a.run, swing: a.swing,
+      sx: 0, sy: 0, facing, anim: p.anim, dead: p.dead,
+      t: a.t, run: a.run, swing: a.swing, swingPhase: a.swingPhase,
+      deadT: this.myDeadSince > 0 ? this.time.now - this.myDeadSince : 0,
+      charge: a.charge,
       flash: flashAmount(this.myFlashUntil, this.time.now),
     })
     // 血条与名字都挂在人形头顶之上。写死 PLAYER_H 会糊在脸上，见 FIGURE_TOP
@@ -2038,7 +2068,8 @@ export class GameScene extends Phaser.Scene {
           statusG: this.add.graphics(),
           statusTexts: makeStatusTexts(this),
           tint: CLASSES[net.cls].tint,
-          flashUntil: 0,
+          flashUntil: this.pendingFlash.consume(net.id, this.time.now),
+          deadSince: 0,
           anim: new ActorAnim(net.id),
         }
         this.remotes.set(net.id, view)
@@ -2046,6 +2077,9 @@ export class GameScene extends Phaser.Scene {
       const sy = screenY(net.y)
       const d = depthOf(net.y)
       view.detail.setPosition(net.x, sy).setDepth(d)
+      if (net.dead) {
+        if (view.deadSince <= 0) view.deadSince = this.time.now
+      } else view.deadSince = 0
       const a = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
       if (a.footfall) {
         playFootDust(this, net.x, net.y)
@@ -2053,7 +2087,9 @@ export class GameScene extends Phaser.Scene {
       }
       drawPlayer(view.detail, net.cls, {
         sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
-        t: a.t, run: a.run, swing: a.swing,
+        t: a.t, run: a.run, swing: a.swing, swingPhase: a.swingPhase,
+        deadT: view.deadSince > 0 ? this.time.now - view.deadSince : 0,
+        charge: a.charge,
         flash: flashAmount(view.flashUntil, this.time.now),
       })
       view.label.setPosition(net.x, sy + FIGURE_TOP - 20).setDepth(d + 1)
@@ -2098,7 +2134,8 @@ export class GameScene extends Phaser.Scene {
           statusG: this.add.graphics(),
           statusTexts: makeStatusTexts(this),
           tint: cfg.tint,
-          flashUntil: 0,
+          flashUntil: this.pendingFlash.consume(net.id, this.time.now),
+          deadSince: 0,
           anim: new ActorAnim(net.id),
         }
         this.mobViews.set(net.id, view)
@@ -2111,7 +2148,7 @@ export class GameScene extends Phaser.Scene {
       const ma = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
       drawMob(view.detail, cfg.shape, cfg.tint, {
         sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
-        t: ma.t, run: ma.run, swing: ma.swing,
+        t: ma.t, run: ma.run, swing: ma.swing, seed: ma.seed,
         flash: flashAmount(view.flashUntil, this.time.now),
       })
       // 蛇矮、貂长、猴高，名字与血条得跟各自的**视觉**高度走。

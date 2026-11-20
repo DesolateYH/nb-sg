@@ -3,9 +3,14 @@ import { CLASSES } from '../../shared/classes'
 import { PLAYER_H } from '../../shared/constants'
 import type { AnimName, ClassId } from '../../shared/types'
 import { blinkOpen, breathe } from './blink'
+import { chargeStep } from './charge'
+import { DEATH_MS, deathPose } from './deathPose'
+import { approach } from './easing'
 import { litColor, mix, shade, shadowOffset } from './light'
+import { mobSeed } from './mobSeed'
 import { Y_SCALE } from './project'
 import { softShadow } from './shadow'
+import { SWING_MS, SWING_RISE, shouldRestartStrike, swingInfoAt, weaponAngle, type SwingPhase } from './swing'
 
 /**
  * 角色的**全部**画法：人形、甲胄、武器、朝向、动作。
@@ -45,6 +50,11 @@ export interface Pose {
   /** 动画相位，秒。连续递增即可，不要求从 0 开始 */
   t: number
   /**
+   * 按实体 id 哈希得到的稳定相位，供怪物眨眼 / 呼吸错开。
+   * 可选：外部临时摆 pose 时省略，drawMob 会退化成旧的按 t 取值。
+   */
+  seed?: number
+  /**
    * 跑动权重 0..1。**由 ActorAnim 做过缓动**，不是 anim==='run' 的布尔值——
    * 直接用布尔会让停下的那一帧腿从大跨步瞬间并拢，看着像卡帧。
    */
@@ -54,17 +64,19 @@ export interface Pose {
    * 取模出来的是连续锯齿，角色会一直在那儿风车一样地挥。
    */
   swing: number
+  /** 挥击当前在起手还是收招；收招走带跟随的另一条武器路径。缺省视为无阶段 */
+  swingPhase?: SwingPhase | null
   /** 受击闪白 0..1。1 = 全白 */
   flash: number
   dead: boolean
+  /** 死亡后经过的毫秒；缺省 0 表示完整站姿（旧调用方画法不变） */
+  deadT?: number
+  /** 蓄气强度 0..1，由 ActorAnim 按帧推进；缺省时回退到按时间直算 */
+  charge?: number
 }
 
 // ---------- 每个角色的动画状态 ----------
 
-/** 一次挥击从起手到收招多久。太长会和 attackCd 打架，太短看不见 */
-const SWING_MS = 300
-/** 起手占整段的比例。快起慢收才有力道 */
-const SWING_RISE = 0.28
 /** 跑动的步频，rad/s。1.75 步/秒，和 speed 220px/s 配起来不打滑 */
 const STRIDE_HZ = 11
 /** 跑↔停的缓动时间常数，毫秒 */
@@ -84,6 +96,8 @@ export class ActorAnim {
   readonly phase: number
   private run = 0
   private swingStart = -Infinity
+  /** 蓄气强度，跨帧推进，离开 cast 时逐渐退下而不是一帧归零 */
+  private charge = 0
   /** 上一帧迈步相位的符号，用来抓落脚的那一瞬 */
   private lastStrideSign = 0
 
@@ -95,24 +109,29 @@ export class ActorAnim {
 
   /** 收到一次出招（cast 事件，或本地预测里出招的那一步） */
   strike(nowMs: number): void {
+    // 坏时间戳不能覆盖上一次有效出招：否则这一帧起 swing 永久为 0，
+    // 直到下一次有效 strike。宁可忽略这次坏事件，也不毒化状态。
+    if (!Number.isFinite(nowMs)) return
+    // 高攻速下起手阶段的重入不能把上一挥打回 0，否则武器永远伸不出去
+    if (!shouldRestartStrike(nowMs, this.swingStart, SWING_MS, SWING_RISE)) return
     this.swingStart = nowMs
   }
 
   /** 每帧取一次。dtMs 用来做缓动，跳帧时也不会突变 */
   sample(
     nowMs: number, dtMs: number, anim: AnimName,
-  ): { t: number; run: number; swing: number; footfall: boolean; foot: number } {
+  ): { t: number; run: number; swing: number; footfall: boolean; foot: number; seed: number; swingPhase: SwingPhase | null; charge: number } {
     const target = anim === 'run' ? 1 : 0
     // 坏帧的 dt/时间戳不能把状态毒成 NaN：非有限 dt 当 0（这一帧不缓动），
     // 非有限 nowMs 当 0。否则 this.run 变 NaN 后永远收敛不回来。
     const dt = Number.isFinite(dtMs) ? Math.max(0, dtMs) : 0
     const ms = Number.isFinite(nowMs) ? nowMs : 0
-    // 一阶低通。夹到 1 是为了掉帧时不过冲
-    this.run += (target - this.run) * Math.min(1, dt / BLEND_MS)
+    // 指数低通：帧率无关，且收敛后吸附到目标，不留长尾抖动
+    this.run = approach(this.run, target, dt, BLEND_MS)
     const t = ms / 1000 + this.phase
-    const u = (ms - this.swingStart) / SWING_MS
-    let swing = 0
-    if (u >= 0 && u <= 1) swing = u < SWING_RISE ? u / SWING_RISE : 1 - (u - SWING_RISE) / (1 - SWING_RISE)
+    this.charge = chargeStep(this.charge, anim === 'cast', t, dt)
+    const info = swingInfoAt(ms, this.swingStart, SWING_MS, SWING_RISE)
+    const swing = info.amount
 
     // 落脚：迈步相位过零的那一帧。取符号变化而不是「相位接近 0」——
     // 后者在掉帧时会整步漏掉，或者一帧里报两次
@@ -122,7 +141,7 @@ export class ActorAnim {
 
     // 迈步相位的符号就是左脚 / 右脚。脚印要左右交替错开，否则一串脚印
     // 读作一条虚线；这个信息本来就在 sign 里，不必另外记
-    return { t, run: this.run, swing, footfall, foot: sign || 1 }
+    return { t, run: this.run, swing, footfall, foot: sign || 1, seed: this.phase, swingPhase: info.phase, charge: this.charge }
   }
 }
 
@@ -281,7 +300,8 @@ function motionOf(p: Pose): Motion {
   // 迈步与起伏按跑动权重线性混进待机的呼吸里，跑→停不会突然并腿
   const stride = Math.sin(t * STRIDE_HZ)
   const breathe = Math.sin(t * 2.2) * 0.9
-  const charge = p.anim === 'cast' ? 0.5 + Math.sin(t * 9) * 0.5 : 0
+  // charge 由 ActorAnim 按帧推进（进出都平滑）；外部临时 pose 没给时回退到旧的按时间直算
+  const charge = p.charge ?? (p.anim === 'cast' ? 0.5 + Math.sin(t * 9) * 0.5 : 0)
   return {
     step: stride * run,
     run,
@@ -316,6 +336,8 @@ interface Grip {
   d: Dir
   /** 挥击进度，0..1。近战武器据此把刃口往前甩 */
   swing: number
+  /** 起手 / 收招。收招走带跟随的另一条角度路径 */
+  phase: SwingPhase | null
 }
 
 /** 剑侍：细长剑身 + 十字护手 + 剑镡。挥击时剑身从身侧扫到身前 */
@@ -323,7 +345,7 @@ function swordArm(g: Phaser.GameObjects.Graphics, k: Grip, pal: Palette): void {
   const { hx, hy, d } = k
   // 收招时剑往**身体外侧**斜垂，挥击时扫到正前方。
   // 原来收招角是 -0.9，剑横在身前把整个下半身划过去，读起来像抱着根棍子。
-  const { ax, ay } = weaponDir(d, 0.7 - k.swing * 0.95)
+  const { ax, ay } = weaponDir(d, weaponAngle(k.swing, k.phase, 0.7, 0.95, 0.28))
   const gx = hx + ax * 7
   const gy = hy + ay * 7
   // 剑身 26px。原来 38px，占了 58px 身高的三分之二，读起来是长枪不是剑
@@ -353,7 +375,7 @@ function swordArm(g: Phaser.GameObjects.Graphics, k: Grip, pal: Palette): void {
 /** 豪杰：粗柄 + 梯形斧刃。斧头明显比剑大一圈，挥起来幅度也更大 */
 function axeArm(g: Phaser.GameObjects.Graphics, k: Grip, pal: Palette): void {
   const { hx, hy, d } = k
-  const { ax, ay } = weaponDir(d, 0.95 - k.swing * 1.5)
+  const { ax, ay } = weaponDir(d, weaponAngle(k.swing, k.phase, 0.95, 1.5, 0.35))
   const px = -ay
   const py = ax
   const bx = hx - ax * 8
@@ -799,14 +821,19 @@ export function drawPlayer(
   g.clear()
   const cfg = CLASSES[cls]
   if (p.dead) {
-    // 死亡：贴地一摊压扁的轮廓 + 掉在旁边的武器，比整体半透明更读得出"倒了"
+    // 死亡：贴地一摊压扁的轮廓 + 掉在旁边的武器，比整体半透明更读得出"倒了"。
+    // 塌陷按死亡后的时间推进，t=0 与旧画法完全一致（不传 deadT 的调用方不受影响）。
+    const pz = deathPose(p.deadT ?? 0, DEATH_MS)
     const pal = paletteOf(cfg.tint, 0)
-    g.fillStyle(pal.robeDark, 0.55)
-    g.fillEllipse(p.sx, p.sy - 4, 38, 38 * Y_SCALE)
-    g.fillStyle(pal.skinDark, 0.5)
-    g.fillCircle(p.sx + 13, p.sy - 6, 6)
-    g.lineStyle(3, pal.armorDark, 0.5)
-    g.lineBetween(p.sx - 18, p.sy - 2, p.sx - 2, p.sy - 8)
+    g.fillStyle(pal.robeDark, 0.55 * pz.alpha)
+    g.fillEllipse(p.sx, p.sy - 4 * pz.squashY, 38 * pz.stretchX, 38 * Y_SCALE * pz.squashY)
+    g.fillStyle(pal.skinDark, 0.5 * pz.alpha)
+    g.fillCircle(p.sx + 13 * pz.stretchX, p.sy - 6 * pz.squashY, 6 * pz.squashY)
+    g.lineStyle(3 * pz.squashY, pal.armorDark, 0.5 * pz.alpha)
+    g.lineBetween(
+      p.sx - 18 * pz.stretchX, p.sy - 2 * pz.squashY,
+      p.sx - 2 * pz.stretchX, p.sy - 8 * pz.squashY,
+    )
     return
   }
 
@@ -843,7 +870,7 @@ export function drawPlayer(
   // 持武器那条臂。近战挥击时手往前送，法系保持在身侧
   const reach = MELEE[cls] ? 5 + m.swing * 13 : 7
   const hand = arm(g, sx, sy, d, 10, reach + m.step * 3, 11 - m.swing * 7, pal, true)
-  ARMS[cls](g, { hx: hand.hx, hy: hand.hy, d, swing: m.swing }, pal, m.charge)
+  ARMS[cls](g, { hx: hand.hx, hy: hand.hy, d, swing: m.swing, phase: p.swingPhase ?? null }, pal, m.charge)
   rimLight(g, sx, sy, d, pal)
 }
 
@@ -1331,8 +1358,11 @@ export function drawMob(
   const d = dirOf(p.facing)
   const m = motionOf(p)
   // 眨眼与呼吸要按**每只怪**错开相位，否则一屏怪像在合唱。
-  // Pose.t 已经含了 ActorAnim 的 phase（按 id 哈希得来），拿它的小数位当 seed
-  const seed = Math.floor((p.t % 1) * 997)
+  // seed 必须由 ActorAnim 按 id 哈希得到的稳定相位给出；拿 p.t 的小数位算
+  // 会让 seed 每秒跳 997 次，眨眼周期被打碎成抖动。
+  const seed = typeof p.seed === 'number' && Number.isFinite(p.seed)
+    ? mobSeed(p.seed)
+    : mobSeed(p.t)
   facingPip(g, p.sx, p.sy, d, 9, tint)
   if (shape === 'snake') snakeBody(g, d, p.sx, p.sy, c, m, p.t)
   else if (shape === 'marten') martenBody(g, d, p.sx, p.sy, c, m, p.t, seed)
