@@ -1354,7 +1354,7 @@ export class GameScene extends Phaser.Scene {
     const cam = this.cameras.main
     const camWx = cam.scrollX + cam.width / 2
     const camWy = (cam.scrollY + cam.height / 2) / Y_SCALE
-    this.ambient.update(delta, camWx, camWy)
+    this.ambient.update(delta, camWx, camWy, weatherAt(this.lastTick))
     // 视野的**世界**尺寸：横向就是摄像机宽度，纵向要除回 Y_SCALE
     this.foliage.update(delta, camWx, camWy, cam.width / cam.zoom, cam.height / cam.zoom / Y_SCALE)
     this.tracks.draw(this.time.now, trackFadeMul(weatherAt(this.lastTick)))
