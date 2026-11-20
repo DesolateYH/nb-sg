@@ -6,7 +6,8 @@
  */
 import { BUYBACK, STOCK } from './npc'
 import { ITEMS } from './items'
-import type { ItemId } from './types'
+import { MOBS } from './mobs'
+import type { ItemId, MobType } from './types'
 
 export interface ResaleLoss {
   /** 货郎卖给我们的价 */
@@ -119,4 +120,25 @@ export function liquidationBreakdown(
     out.total += value
   }
   return out
+}
+
+/**
+ * 打死一只怪**期望掉多少五铢**：只看掉落表里 wuzhu 那一项，chance × 区间中点。
+ *
+ * 让「打这只怪能赚多少钱」变成一个能读的数（配合 mobYieldText）。
+ * 怪物数值官方缺考据，这里纯从既有掉落表算，不引入新数值。
+ * 认不出 / 原型键 / 非字符串返回 0。
+ */
+export function mobYield(type: MobType): number {
+  if (typeof type !== 'string' || !Object.prototype.hasOwnProperty.call(MOBS, type)) return 0
+  const cfg = MOBS[type]
+  if (!cfg || !Array.isArray(cfg.drops)) return 0
+  for (const d of cfg.drops) {
+    if (!d || d.itemId !== 'wuzhu') continue
+    const chance = Number.isFinite(d.chance) ? d.chance : 0
+    const min = Number.isFinite(d.min) ? (d.min as number) : 0
+    const max = Number.isFinite(d.max) ? (d.max as number) : min
+    return chance * ((min + max) / 2)
+  }
+  return 0
 }
