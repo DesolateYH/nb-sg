@@ -326,3 +326,32 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - falsifier 真会抓边界：小数分段（5.9 该归新手却 floor 进第二档）、坏输入抛异常
   （缺 stats 的成就输入让 `progress()` 抛）、小数件数（0.5×20=10 安全整数却该跳过）
   都被 REJECT 过。实现里对「外部输入」一律 `validInput` 结构守门 + `Number.isSafeInteger`。
+
+## 2026-11-20 si-y 自我迭代沉淀（界面动效域 10 轮，3331 → 3420）
+
+- **动效逻辑一律抽成 `client/ui/*` 的纯数据函数再断言**：缓动/补间（`motion.ts`）、
+  页签方向（`tabMotion.ts`）、红点脉冲（`badgePulse.ts`）、HUD 数值（`hudTween.ts`）、
+  气泡滑入滑出（`slideMotion.ts`）、按钮反馈（`buttonFeedback.ts`）、菜单开合
+  （`menuOpenMotion.ts`）、聊天滚动（`chatScroll.ts`）、翻页（`pageTurn.ts`）、
+  时序（`timeline.ts`）。测试环境 node 非 jsdom，画法靠 CSS/DOM 属性接线 + 代码审查，
+  纯函数在 node 里直接断言数值与边界。
+- **CSS 动画要能重放就得翻令牌**：`data-tab-motion` / `data-menu-motion` 在 a/b 之间翻转，
+  两套 `@keyframes` 内容相同但名字不同，改 animation-name 才会从头重放。菜单 body 每
+  10Hz 只换 innerHTML，属性写在 body/root 上不会被重绘冲掉；设置页 `tab==='sys'` 的
+  跳过分支一个字没动。
+- **动效接线只写自己的 `data-*`，绝不整段改 `style`**：`setAttribute('style',...)`
+  会抹掉按钮已有的 inline style（如 left:120px），被 falsifier 用真实场景打回过。
+  周期/时长想传给 CSS 就用两个属性选择器分别写死，再加一条审计测试读 index.html
+  断言 CSS 时长等于纯函数常量。
+- **被覆盖居中变换的 keyframes 要带上原变换**：`#menu` 靠 `translateX(-50%)` 居中、
+  `#chat-input` 同理。入场 keyframes 必须写 `translate(-50%, …)`，只写 translateY 会
+  让面板在动画期间跳到左边。
+- **整数读数补间必须是浮点状态 + 显示时才取整**：每帧 `Math.round` 会把 60fps 下的
+  亚单位步长抹掉（10→13 卡在 10 永不前进）。`hudReadout` 保持浮点并叠 0.25 最小步长，
+  `displayInt` 只在写 Text 时取整；血条仍用即时 `v.hp`，判定/协议不变。
+- **falsifier 复用同一会话**：`opencode run --session ses-falsify-si-y --model
+  opencode-go/hy4-flash-free --agent general --auto`。prompt 压成 CLAIM + 精简 diff +
+  逐字 RED/GREEN，并明说别跑全量、别 spawn。本轮两次 REJECT 都是真 bug（style clobber、
+  整数补间卡帧），按 failure_scenario 补失败测试再修。
+- **全量 `npm test` 在本机多 lane 并发下仍会超时**：baseline 用静态 it()/test() 计数
+  （3331），逐轮单文件 vitest + typecheck + redline-check 即判据。
