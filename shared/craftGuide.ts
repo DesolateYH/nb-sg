@@ -5,8 +5,8 @@
  * ⚠ 造物数值是 demo 自创（装备表无官方出处）。
  */
 import { equipOf } from './equip'
-import { isCrafted } from './craft'
-import { STOCK } from './npc'
+import { isCrafted, type Recipe } from './craft'
+import { BUYBACK, STOCK } from './npc'
 import type { ItemId } from './types'
 
 const ATTR_LABEL: Record<string, string> = {
@@ -41,3 +41,23 @@ export function craftUpgradeText(out: ItemId): string {
 
 /** 货郎在卖的东西当店货对照表（非装备在 equipOf 处会被过滤掉） */
 const STOCK_EQUIPS: Record<string, number> = STOCK
+
+/**
+ * 一张配方所需材料的「市价」= 每样材料回收价 × 件数之和。
+ *
+ * 让「采来打造」和「直接买」有个能对照的成本数。货郎不收的材料（造物等）
+ * 与坏条目跳过；坏配方 / 缺 costs 返回 0。
+ */
+export function recipeMaterialValue(recipe: Recipe | null | undefined): number {
+  if (!recipe || typeof recipe !== 'object' || !Array.isArray(recipe.costs)) return 0
+  let total = 0
+  for (const c of recipe.costs) {
+    if (!c || typeof c.itemId !== 'string') continue
+    if (!Number.isSafeInteger(c.count) || c.count <= 0) continue
+    if (!Object.prototype.hasOwnProperty.call(BUYBACK, c.itemId)) continue
+    const price = BUYBACK[c.itemId]
+    if (price === undefined || !Number.isFinite(price)) continue
+    total += price * c.count
+  }
+  return Number.isSafeInteger(total) ? total : 0
+}
