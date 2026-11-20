@@ -485,6 +485,16 @@ export function travelAdvice(q: {
   }
 }
 
+/**
+ * 骑乘开关按钮的提示文案（纯客户端表现）：没骑时提示可以骑乘，骑着时提示
+ * 可以下马。把移速加成也写进文案，让「值不值得骑」一眼可见。都是 demo 自创
+ * 文案，不进协议、不改状态 —— 真正的骑乘态由调用方管，这里只给一句话。
+ */
+export function rideHintText(riding: boolean): string {
+  const on = riding === true
+  return on ? '下马（恢复常速）' : `骑乘（移速 +${Math.round((mountSpeedMul() - 1) * 100)}%）`
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
