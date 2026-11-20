@@ -5,6 +5,7 @@
  * ⚠ 本模块所有价格都来自 demo 自创的价目表，官方考据文档没有物价数据。
  */
 import { BUYBACK, STOCK } from './npc'
+import { ITEMS } from './items'
 import type { ItemId } from './types'
 
 export interface ResaleLoss {
@@ -91,4 +92,31 @@ export function priceRank(
   }
   rows.sort((a, b) => b.price - a.price)
   return rows
+}
+
+/**
+ * 背包里的东西全卖给货郎能换多少，按种类拆分 + 总计。
+ *
+ * 与 npc.ts 的 liquidationValue 同一张 BUYBACK 表、同一口径（只算货郎收的，
+ * 件数非正整数跳过）；多一个按 ItemKind 的分组，让背包页能说「材料值多少、
+ * 装备值多少」。坏槽位 / 原型链键 / 不收的（货币、造物）都算 0。
+ */
+export function liquidationBreakdown(
+  inventory: readonly { itemId: ItemId; count: number }[],
+): { currency: number; consumable: number; material: number; equip: number; total: number } {
+  const out = { currency: 0, consumable: 0, material: 0, equip: 0, total: 0 }
+  if (!Array.isArray(inventory)) return out
+  for (const s of inventory) {
+    if (!s || typeof s.itemId !== 'string') continue
+    const id = s.itemId as ItemId
+    if (!Number.isSafeInteger(s.count) || s.count <= 0) continue
+    if (!Object.prototype.hasOwnProperty.call(BUYBACK, id)) continue
+    const price = BUYBACK[id]
+    if (price === undefined || !Number.isFinite(price)) continue
+    if (!Object.prototype.hasOwnProperty.call(ITEMS, id)) continue
+    const value = price * s.count
+    out[ITEMS[id].kind] += value
+    out.total += value
+  }
+  return out
 }
