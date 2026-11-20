@@ -8,7 +8,7 @@ import { litColor, mix, shade, shadowOffset } from './light'
 import { mobSeed } from './mobSeed'
 import { Y_SCALE } from './project'
 import { softShadow } from './shadow'
-import { SWING_MS, SWING_RISE, swingAt } from './swing'
+import { SWING_MS, SWING_RISE, shouldRestartStrike, swingAt } from './swing'
 
 /**
  * 角色的**全部**画法：人形、甲胄、武器、朝向、动作。
@@ -102,6 +102,8 @@ export class ActorAnim {
     // 坏时间戳不能覆盖上一次有效出招：否则这一帧起 swing 永久为 0，
     // 直到下一次有效 strike。宁可忽略这次坏事件，也不毒化状态。
     if (!Number.isFinite(nowMs)) return
+    // 高攻速下起手阶段的重入不能把上一挥打回 0，否则武器永远伸不出去
+    if (!shouldRestartStrike(nowMs, this.swingStart, SWING_MS, SWING_RISE)) return
     this.swingStart = nowMs
   }
 

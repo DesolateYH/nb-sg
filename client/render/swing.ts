@@ -40,3 +40,23 @@ export function swingAt(
   if (!(u >= 0 && u <= 1)) return 0
   return u < rise ? u / rise : 1 - (u - rise) / (1 - rise)
 }
+
+/**
+ * 是否允许一次新的出招把上一挥重新开始。
+ * 起手阶段（u < rise）重入会让武器每次都停在起手那一小段，永远伸不出去；
+ * 过峰之后重入才重置，这样高攻速下每一挥仍能达到峰值。
+ */
+export function shouldRestartStrike(
+  nowMs: number,
+  lastStartMs: number,
+  totalMs: number = SWING_MS,
+  riseFrac: number = SWING_RISE,
+): boolean {
+  if (!Number.isFinite(nowMs)) return false
+  if (!Number.isFinite(lastStartMs)) return true
+  const total = Number.isFinite(totalMs) && totalMs > 0 ? totalMs : SWING_MS
+  let rise = Number.isFinite(riseFrac) ? riseFrac : SWING_RISE
+  if (!(rise > 0 && rise < 1)) rise = SWING_RISE
+  const u = (nowMs - lastStartMs) / total
+  return !(u >= 0 && u < rise)
+}
