@@ -340,6 +340,23 @@ export function visitedProgress(visited: readonly string[]): VisitedProgress {
   return { got, all, ratio, text: `${got} / ${all}` }
 }
 
+/**
+ * 沿一串驿站 id 的车费合计：每段目的地的车费之和（中心村免费）。
+ * 用于「这一趟大概要花多少」的展示口径 —— 车费档来自 WAYSTATIONS 的 fee，
+ * 未知 id 跳过、非数组返回 0，恒为有限非负整数。demo 自创的「沿途补给也要钱」
+ * 口径，官方无此项数据，不进协议。
+ */
+export function routeFee(ids: readonly string[]): number {
+  if (!Array.isArray(ids)) return 0
+  let total = 0
+  for (const id of ids) {
+    if (typeof id !== 'string') continue
+    const w = waystationOf(id)
+    if (w) total += w.fee
+  }
+  return Number.isFinite(total) ? Math.max(0, Math.round(total)) : 0
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
