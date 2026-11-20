@@ -363,3 +363,17 @@ round 21 achieveRatio 坏输入、round 23 小数配方件数），详见 `.self
 - **既有口径一律保留**：移速、寻路、AOI、240px 瞬移吸附阈值、`SNAP_PX` 判据、
   100ms 插值延迟、attackCd 与伤害结算均未改；所有新增参数都注释为 demo 自创表现值。
 - 10 轮 falsifier 全部 PASS，无 REJECT / 丢弃轮次；细节见 `.self-iteration/log.md`。
+## LANE V/10（2026-11-20，特效与打击感 10 轮）
+
+10 项全部为 tier 2 且已提交（8be7fd8 → d11cdd9），**本批没有新的 tier 4 延后项**，
+无 package.json / lock 变更，无 push / 远端 / 生产操作。下列是真实但未触及的改进：
+
+- **客户端命中停顿（hitstop / 顿帧）**：目前只有服务端 `MobState.hitstop`（击退硬直），
+  重击命中时客户端没有短暂时间冻结或动作定格。要做成真顿帧需改 GameScene 更新循环与
+  Phaser timescale，牵涉快照插值与输入预测，属 tier 3/4。建议后续 lane 先写纯数据时长
+  函数，再单独评估是否接线。
+- **技能指示圈的统一缓动表**：`client/render/cursor.ts` 的 dashSegments / markerProgress
+  已是纯函数，但 Phaser tween 的缓动字符串（Back/Sine/Cubic）仍散在 Effects.ts，
+  没有统一纯数据缓动表。收益低于本批已做的震动/粒子分级，留待后续。
+- **全量 `npm test` 本机 flake**：56 个并行 vitest worker 时 10 分钟超时，是环境问题
+  而非代码回归；按 CLAUDE.md 用静态计数 + 单文件复跑判定。

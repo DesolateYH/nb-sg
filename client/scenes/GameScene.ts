@@ -69,6 +69,7 @@ import {
   groundAoeLanding, playHitSpark, playLevelUp, playProjectileBurst, popDamage,
   drawProjectile, projColor, projGlow, spawnProjectileTrail, disposeFxPool, type CasterPose,
 } from '../render/Effects'
+import { damageShakeFor, heavyHitOf, slamShakeFor } from '../render/impactFeel'
 import { Hud } from '../ui/Hud'
 import { QuestBar } from '../ui/questBar'
 import { Guide, bagPageOpen } from '../ui/guide'
@@ -769,7 +770,7 @@ export class GameScene extends Phaser.Scene {
       const onMe = ev.targetKind === 'player' && ev.targetId === this.myId
       // 「打实了」的门槛按等级无关的绝对值定：25 以上算重击。
       // 低级普攻十几点，技能几十点，这条线正好把两者分开。
-      const heavy = ev.amount >= 25
+      const heavy = heavyHitOf(ev.amount)
       // **闪白保留**，理由同 cast 的挥手：只是给已有的 view 打个时间戳
       this.flashTarget(ev.targetKind, ev.targetId)
       // 打在自己身上的一律不裁 —— 自己永远在屏幕正中
@@ -779,8 +780,12 @@ export class GameScene extends Phaser.Scene {
         // 挨打和打人是两个音。同一个音的话，混战里分不出「我在挨打」
         sfx.play(onMe ? 'hurt' : 'hit')
       }
-      // 屏幕震动**只在自己被打时**触发。每次打中怪都震会立刻晕
-      if (onMe && this.shakeOn) this.cameras.main.shake(heavy ? 150 : 90, heavy ? 0.006 : 0.003)
+      // 屏幕震动**只在自己被打时**触发。每次打中怪都震会立刻晕。
+      // 强度由纯函数按伤害分级，阈值以下逐值保持旧手感（见 impactFeel.ts）
+      if (onMe && this.shakeOn) {
+        const sh = damageShakeFor(ev.amount)
+        this.cameras.main.shake(sh.durationMs, sh.intensity)
+      }
     }
     if (ev.type === 'slam') {
       if (this.visible(ev.x, ev.y)) {
@@ -791,8 +796,11 @@ export class GameScene extends Phaser.Scene {
       // 判据用圈的几何而不是「有没有掉血」—— 掉血那条事件另走一路，
       // 而空砸（人躲开了）同样该有那一下地动的感觉，只是别晃到没被砸的人
       const me = this.recon.local
-      if (this.shakeOn && Math.hypot(me.x - ev.x, me.y - ev.y) <= ev.radius + PLAYER_R) {
-        this.cameras.main.shake(220, 0.009)
+      const slamSh = slamShakeFor(
+        Math.hypot(me.x - ev.x, me.y - ev.y), ev.radius, PLAYER_R,
+      )
+      if (this.shakeOn && slamSh) {
+        this.cameras.main.shake(slamSh.durationMs, slamSh.intensity)
       }
     }
     if (ev.type === 'heal' && ev.amount > 0 && this.visible(ev.x, ev.y)) {
