@@ -545,6 +545,28 @@ export function routeStations(from: string, to: string): string[] {
     .filter((name) => name.length > 0)
 }
 
+
+/**
+ * 罗盘八方位表（纯数据）：给 HUD 罗盘/方向盘用。angle 是角度（0=正东，
+ * 每 45° 一档），dx/dy 是对应的单位方向向量（世界 y 向下为南，所以正北 dy<0）。
+ * 标签顺序与 bearingLabel 的 BEARING_DIRS 完全一致，这样罗盘显示的方位字
+ * 和路标/导航文案说的方位字是同一套，不会两套口径打架。
+ */
+export interface CompassDir {
+  label: string
+  angle: number
+  dx: number
+  dy: number
+}
+
+export function compassRose(): CompassDir[] {
+  return BEARING_DIRS.map((label, i) => {
+    const angle = i * 45
+    const rad = (angle * Math.PI) / 180
+    return { label, angle, dx: Math.cos(rad), dy: Math.sin(rad) }
+  })
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
