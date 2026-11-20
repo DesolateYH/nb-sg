@@ -53,3 +53,10 @@ export function mapCensus(): Census {
     bands,
   }
 }
+
+/** 单带明细：复用 mapCensus 的同带行，未知带 / 坏输入返回 null */
+export function regionContent(id: string): BandContent | null {
+  if (typeof id !== 'string') return null
+  const c = mapCensus()
+  return c.bands.find((b) => b.band === id) ?? null
+}
