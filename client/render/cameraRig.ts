@@ -99,3 +99,42 @@ function followAxis(p: number, c: number, half: number): number {
   if (Math.abs(d) <= half) return c
   return p - Math.sign(d) * half
 }
+
+/** 前瞻上限（投影空间像素）/ 达到上限的参考速度（投影 px/s）/ 前瞻平滑系数 — 均 demo 自创 */
+export const CAM_LOOKAHEAD_MAX = 130
+export const CAM_LOOKAHEAD_REF_SPEED = 260
+export const CAM_LOOKAHEAD_LAMBDA = 6
+
+/**
+ * 由**投影空间**速度算前瞻偏移：朝移动方向把镜头往前推，让玩家看到前方更多
+ * 战场。模长封顶，速度再快也不会把角色挤到屏幕边上；分量按速度比例缩放，
+ * 所以转向是平滑的而不是瞬间跳到另一侧。
+ */
+export function lookAheadOffset(
+  vx: number, vy: number, maxPx: number, refSpeed: number,
+): { x: number; y: number } {
+  if (!Number.isFinite(vx) || !Number.isFinite(vy)) return { x: 0, y: 0 }
+  const m = Number.isFinite(maxPx) && maxPx > 0 ? maxPx : 0
+  const ref = Number.isFinite(refSpeed) && refSpeed > 0 ? refSpeed : 0
+  if (m === 0 || ref === 0) return { x: 0, y: 0 }
+  const speed = Math.hypot(vx, vy)
+  if (!Number.isFinite(speed) || speed === 0) return { x: 0, y: 0 }
+  const mag = m * Math.min(1, speed / ref)
+  return { x: (vx / speed) * mag, y: (vy / speed) * mag }
+}
+
+/**
+ * 由两帧原始位置与**真实**帧间隔（毫秒）算速度，供前瞻用。
+ *
+ * ⚠ 必须用真实 delta，不能先把 dt 夹到 50ms 再除：位移是整帧累计的，
+ * 除以夹过的 dt 会让低于 20fps 时的测速成倍虚高，前瞻直接顶到上限，
+ * 镜头反而冲到角色前面。阻尼用的 dt 才是夹过的那个，两者职责不同。
+ */
+export function frameVelocity(curr: number, prev: number, deltaMs: number): number {
+  const c = Number.isFinite(curr) ? curr : prev
+  const p = Number.isFinite(prev) ? prev : c
+  const d = Number.isFinite(deltaMs) && deltaMs > 0 ? deltaMs : 0
+  if (d === 0) return 0
+  const v = (c - p) / (d / 1000)
+  return Number.isFinite(v) ? v : 0
+}

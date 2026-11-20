@@ -60,7 +60,8 @@ import {
 import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import {
   CAM_DEADZONE_X, CAM_DEADZONE_Y, CAM_FOLLOW_LAMBDA,
-  clampCameraCenter, dampStep, deadzoneTarget,
+  CAM_LOOKAHEAD_LAMBDA, CAM_LOOKAHEAD_MAX, CAM_LOOKAHEAD_REF_SPEED,
+  clampCameraCenter, dampStep, deadzoneTarget, frameVelocity, lookAheadOffset,
 } from '../render/cameraRig'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
@@ -364,6 +365,11 @@ export class GameScene extends Phaser.Scene {
   private camReady = false
   /** 与 setBounds 同源的投影空间边界，给 clampCameraCenter 用 */
   private camBounds = { x: 0, y: 0, w: 0, h: 0 }
+  /** 前瞻用的上一帧**原始**位置（不含纠偏偏移，避免纠偏那一下被当成冲刺） */
+  private lastVelX = 0
+  private lastVelY = 0
+  private lookX = 0
+  private lookY = 0
   /** 小地图的静态层（烤好的贴图）与每帧重画的点层 */
   private miniBase!: Phaser.GameObjects.RenderTexture
   private miniBlips!: Phaser.GameObjects.Graphics
@@ -2041,17 +2047,33 @@ export class GameScene extends Phaser.Scene {
     // 逻辑中心自己存，不从 cam.scroll 读——震屏会改 scroll，读回来会把抖动
     // 反馈进阻尼。首次进场 / 重连 / 瞬移由 camReady=false 直接吸附。
     const dt = Math.min(0.05, Math.max(0, delta / 1000))
+    const rawSy = screenY(p.y)
     let cx: number
     let cy: number
     if (!this.camReady) {
       cx = x
       cy = sy
       this.camReady = true
+      this.lookX = 0
+      this.lookY = 0
     } else {
-      const target = deadzoneTarget(x, sy, this.camX, this.camY, CAM_DEADZONE_X, CAM_DEADZONE_Y)
+      // 速度取**原始**预测位置 + **真实** delta（不是夹过的 dt）：纠偏偏移的
+      // 100ms 回弹不算冲刺，掉帧时也不会把测速成倍放大。投影空间里 y 就是
+      // screenY 的差，无需再换算。
+      const vx = frameVelocity(p.x, this.lastVelX, delta)
+      const vy = frameVelocity(rawSy, this.lastVelY, delta)
+      const look = lookAheadOffset(vx, vy, CAM_LOOKAHEAD_MAX, CAM_LOOKAHEAD_REF_SPEED)
+      this.lookX = dampStep(this.lookX, look.x, CAM_LOOKAHEAD_LAMBDA, dt)
+      this.lookY = dampStep(this.lookY, look.y, CAM_LOOKAHEAD_LAMBDA, dt)
+      const target = deadzoneTarget(
+        x + this.lookX, sy + this.lookY, this.camX, this.camY,
+        CAM_DEADZONE_X, CAM_DEADZONE_Y,
+      )
       cx = dampStep(this.camX, target.x, CAM_FOLLOW_LAMBDA, dt)
       cy = dampStep(this.camY, target.y, CAM_FOLLOW_LAMBDA, dt)
     }
+    this.lastVelX = p.x
+    this.lastVelY = rawSy
     const cam = this.cameras.main
     const clamped = clampCameraCenter(cx, cy, this.camBounds, {
       width: Number.isFinite(cam.width) ? cam.width : 0,

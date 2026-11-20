@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { clampCameraCenter, dampStep, deadzoneTarget } from '../client/render/cameraRig'
+import {
+  clampCameraCenter, dampStep, deadzoneTarget, frameVelocity, lookAheadOffset,
+} from '../client/render/cameraRig'
 
 /**
  * 镜头跟随的纯数据层。测试环境是 node，Phaser/相机对象进不来，
@@ -115,5 +117,69 @@ describe('deadzoneTarget — 死区过滤细碎抖动', () => {
   it('非有限入参退化为有限值，不把 NaN 传给阻尼', () => {
     const r = deadzoneTarget(NaN, Infinity, NaN, 350, NaN, -5)
     expect(Number.isFinite(r.x) && Number.isFinite(r.y)).toBe(true)
+  })
+})
+
+describe('lookAheadOffset — 朝移动方向的前瞻', () => {
+  it('静止时不前瞻', () => {
+    expect(lookAheadOffset(0, 0, 130, 260)).toEqual({ x: 0, y: 0 })
+  })
+
+  it('速度到参考值时给出完整前瞻', () => {
+    const r = lookAheadOffset(260, 0, 130, 260)
+    expect(r.x).toBeCloseTo(130, 6)
+    expect(r.y).toBeCloseTo(0, 6)
+  })
+
+  it('超过参考速度时前瞻封顶，不会无限拉远', () => {
+    expect(lookAheadOffset(2000, 0, 130, 260).x).toBeCloseTo(130, 6)
+  })
+
+  it('半速给出一半前瞻', () => {
+    expect(lookAheadOffset(130, 0, 130, 260).x).toBeCloseTo(65, 6)
+  })
+
+  it('斜向移动方向正确且模长仍封顶', () => {
+    const s = 260 / Math.SQRT2
+    const r = lookAheadOffset(s, s, 130, 260)
+    expect(r.x).toBeCloseTo(130 / Math.SQRT2, 5)
+    expect(r.y).toBeCloseTo(130 / Math.SQRT2, 5)
+    expect(Math.hypot(r.x, r.y)).toBeCloseTo(130, 5)
+  })
+
+  it('反向移动前瞻也反向', () => {
+    expect(lookAheadOffset(-260, 0, 130, 260).x).toBeCloseTo(-130, 6)
+  })
+
+  it('非有限速度 / 非法上限都退化为 0', () => {
+    expect(lookAheadOffset(NaN, 100, 130, 260)).toEqual({ x: 0, y: 0 })
+    expect(lookAheadOffset(100, Infinity, 130, 260)).toEqual({ x: 0, y: 0 })
+    expect(lookAheadOffset(100, 0, NaN, 260)).toEqual({ x: 0, y: 0 })
+    expect(lookAheadOffset(100, 0, 130, 0)).toEqual({ x: 0, y: 0 })
+  })
+})
+
+describe('frameVelocity — 前瞻测速必须用真实帧间隔', () => {
+  it('100ms 走 13px 就是 130px/s（不能拿夹过的 50ms 去除）', () => {
+    expect(frameVelocity(1013, 1000, 100)).toBeCloseTo(130, 6)
+  })
+
+  it('16ms 走 4px 约 250px/s', () => {
+    expect(frameVelocity(1004, 1000, 16)).toBeCloseTo(250, 6)
+  })
+
+  it('1fps 下一帧走 130px 仍是 130px/s，不因慢帧爆表', () => {
+    expect(frameVelocity(1130, 1000, 1000)).toBeCloseTo(130, 6)
+  })
+
+  it('零 / 负 / 非有限帧间隔返回 0', () => {
+    expect(frameVelocity(1013, 1000, 0)).toBe(0)
+    expect(frameVelocity(1013, 1000, -16)).toBe(0)
+    expect(frameVelocity(1013, 1000, NaN)).toBe(0)
+  })
+
+  it('非有限位置退化为 0 速度，不传播 NaN', () => {
+    expect(frameVelocity(NaN, 1000, 16)).toBe(0)
+    expect(frameVelocity(1013, Infinity, 16)).toBe(0)
   })
 })
