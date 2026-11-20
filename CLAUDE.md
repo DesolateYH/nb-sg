@@ -498,3 +498,21 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **全量 `npm test` 在多 lane 并发时不可靠**：本轮一次全量在 14:50 起跑，14:55 撞上我写下的 RED
   测试文件而被污染（5 failed 全是新断言，非回归）。判定仍以单文件 vitest + `npm run typecheck`
   + `redline-check.sh --tests <静态计数>` + 截图为准；全量只在文件稳定后跑。
+
+## 2026-11-20 LANE AF/10 自我迭代（宠物系统 10 轮，纯函数层）
+
+- **多 lane 并发时全量 `npm test` 会被后台任务上限 SIGTERM（143）**：本批两次后台全量都在
+  ~10 分钟被杀（工作区日志 `/tmp/af-baseline-test*.log`）。baseline 的 `test_count` 用
+  `grep it()/test()` 静态计数（本 HEAD 16b013b 为 3997），逐轮门限仍是单文件 vitest +
+  `npm run typecheck` + `redline-check.sh --tests <n>`。
+- **评审会话不能被下一轮文件污染**：`opencode run --session ses-falsify-si-af` 复用同一会话时，
+  评审跑到一半若工作区出现下一轮的测试文件，它会顺手 `npm run typecheck` 看到「缺导出」而误判。
+  因此在评审**返回 verdict 之前不要写下一轮文件**；续审 prompt 开头明确写「忽略上一轮上下文、
+  只读本条消息里的 diff / RED / GREEN、不要读工作区」。
+- **falsifier 两次抓到的真实缺陷，写纯函数时可以直接防**：① 极端有限值相减溢出
+  （`1e308 - (-1e308)`）后「非有限兜底」会把方向判反——**先夹差值再乘系数**，别等最后兜底；
+  ② 只 `Object.freeze(数组)` 不冻数组里的对象元素，共享模板仍可被改——**冻结要下沉到元素**。
+- **改了测试断言形状必须重抓 RED**：用 `git show HEAD:shared/pet.ts > shared/pet.ts` 临时回退实现，
+  跑目标测试抓到真正的失败原文，再拷回修复版。否则 log 里的 RED 对应的是旧测试形状。
+- **纯数据层可以做到不碰协议**：`shared/pet.ts` 的 10 组函数全部只吃 (id, level, stage, 快照)，
+  产物是 `Attrs` / 数字 / 纯对象；真宠物进快照的 ClientMsg / snapshot 字段属 tier 4，写 DEFERRED。
