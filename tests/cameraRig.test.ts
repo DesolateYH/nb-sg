@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dampStep } from '../client/render/cameraRig'
+import { clampCameraCenter, dampStep } from '../client/render/cameraRig'
 
 /**
  * 镜头跟随的纯数据层。测试环境是 node，Phaser/相机对象进不来，
@@ -48,5 +48,45 @@ describe('dampStep — 帧率无关的指数阻尼跟随', () => {
 
   it('负 dt 视为 0', () => {
     expect(dampStep(10, 100, 9, -1)).toBe(10)
+  })
+})
+
+describe('clampCameraCenter — 视口边界钳制（投影空间）', () => {
+  const bounds = { x: -200, y: -120, w: 10000, h: 6000 }
+  const view = { width: 1280, height: 720, zoom: 1 }
+
+  it('中心在安全区内时原样返回', () => {
+    expect(clampCameraCenter(5000, 3000, bounds, view)).toEqual({ x: 5000, y: 3000 })
+  })
+
+  it('贴左上边界时留出半个视口', () => {
+    expect(clampCameraCenter(-9999, -9999, bounds, view)).toEqual({ x: 440, y: 240 })
+  })
+
+  it('贴右下边界时留出半个视口', () => {
+    expect(clampCameraCenter(99999, 99999, bounds, view)).toEqual({ x: 9160, y: 5520 })
+  })
+
+  it('zoom>1 时半视口更小，能贴得更近', () => {
+    expect(clampCameraCenter(-9999, -9999, bounds, { ...view, zoom: 2 }))
+      .toEqual({ x: 120, y: 60 })
+  })
+
+  it('视口比边界还大时停在边界中心', () => {
+    const big = { width: 50000, height: 50000, zoom: 1 }
+    expect(clampCameraCenter(-9999, 99999, bounds, big))
+      .toEqual({ x: 4800, y: 2880 })
+  })
+
+  it('x/y 各自独立钳制，互不串扰', () => {
+    const got = clampCameraCenter(-9999, 3000, bounds, view)
+    expect(got.x).toBe(440)
+    expect(got.y).toBe(3000)
+  })
+
+  it('非有限中心 / 边界 / 视口都退化成有限值', () => {
+    const r = clampCameraCenter(NaN, Infinity, { x: NaN, y: 0, w: Infinity, h: 6000 },
+      { width: NaN, height: 720, zoom: 0 })
+    expect(Number.isFinite(r.x) && Number.isFinite(r.y)).toBe(true)
   })
 })

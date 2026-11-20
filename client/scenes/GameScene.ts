@@ -58,7 +58,7 @@ import {
   destroyStatusIcons, drawStatusIcons, iconRow, makeStatusTexts,
 } from '../render/statusIcons'
 import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
-import { CAM_FOLLOW_LAMBDA, dampStep } from '../render/cameraRig'
+import { CAM_FOLLOW_LAMBDA, clampCameraCenter, dampStep } from '../render/cameraRig'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
@@ -359,6 +359,8 @@ export class GameScene extends Phaser.Scene {
   private camX = 0
   private camY = 0
   private camReady = false
+  /** 与 setBounds 同源的投影空间边界，给 clampCameraCenter 用 */
+  private camBounds = { x: 0, y: 0, w: 0, h: 0 }
   /** 小地图的静态层（烤好的贴图）与每帧重画的点层 */
   private miniBase!: Phaser.GameObjects.RenderTexture
   private miniBlips!: Phaser.GameObjects.Graphics
@@ -377,6 +379,7 @@ export class GameScene extends Phaser.Scene {
     // 摄像机活在投影空间：纵向被压过 Y_SCALE，边界要跟着压。
     // 边界比图**大一圈**，让出来的那一圈是图外的谷壁，见 render/rim.ts
     const cam = rimCameraBounds(map)
+    this.camBounds = cam
     this.cameras.main.setBounds(cam.x, cam.y, cam.w, cam.h)
     // 后处理。**必须在 bakeStatic 之前装**：烤贴图那一帧会走一次完整渲染，
     // 装在后面的话第一帧是没调色的，肉眼看得见闪一下
@@ -2035,15 +2038,25 @@ export class GameScene extends Phaser.Scene {
     // 逻辑中心自己存，不从 cam.scroll 读——震屏会改 scroll，读回来会把抖动
     // 反馈进阻尼。首次进场 / 重连 / 瞬移由 camReady=false 直接吸附。
     const dt = Math.min(0.05, Math.max(0, delta / 1000))
+    let cx: number
+    let cy: number
     if (!this.camReady) {
-      this.camX = x
-      this.camY = sy
+      cx = x
+      cy = sy
       this.camReady = true
     } else {
-      this.camX = dampStep(this.camX, x, CAM_FOLLOW_LAMBDA, dt)
-      this.camY = dampStep(this.camY, sy, CAM_FOLLOW_LAMBDA, dt)
+      cx = dampStep(this.camX, x, CAM_FOLLOW_LAMBDA, dt)
+      cy = dampStep(this.camY, sy, CAM_FOLLOW_LAMBDA, dt)
     }
-    this.cameras.main.centerOn(this.camX, this.camY)
+    const cam = this.cameras.main
+    const clamped = clampCameraCenter(cx, cy, this.camBounds, {
+      width: Number.isFinite(cam.width) ? cam.width : 0,
+      height: Number.isFinite(cam.height) ? cam.height : 0,
+      zoom: Number.isFinite(cam.zoom) && cam.zoom > 0 ? cam.zoom : 1,
+    })
+    this.camX = clamped.x
+    this.camY = clamped.y
+    cam.centerOn(this.camX, this.camY)
   }
 
   private renderRemotes(): void {
