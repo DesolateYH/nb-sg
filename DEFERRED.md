@@ -603,3 +603,23 @@ PASS），**无最终 rejected / 丢弃项**。本批 tier 1-3，未触碰协议
 - **经济平衡实机验证**：产出物复用既有采集物 ItemId，量级压在野外采集之下
   （注释里有取值理由）。接进背包后要用 `scripts/smoke-shop.mjs` 那套真实验证
   确认「家园产出 + 货郎收购」不会印出五铢，目前没有运行时链路可测。
+## LANE AN/10（2026-11-20，世界事件 / 动态玩法专项，10 轮，4223 → 4277）
+
+10 轮全部交付并评审通过（1 次 REJECT 后修复重审），**无 rejected / 丢弃项**；未触碰
+tier 4（协议 schema / 部署 infra / 依赖升级），无 package.json/lock 变更，无 push / 远端 / 生产操作。
+
+本批交付的是**纯派生玩法层**：`weatherEffect` / `lightning` / `worldBoss` /
+`worldBossReward` / `festival` / `gatherSurge` / `factionContest` / `eventReward` /
+`eventBroadcast` / `dynamicWorld`。它们从 tick 现算、两端同值、不进协议。
+
+因「纯派生、不进协议」的边界而未做、但真实存在的后续项：
+
+- **真世界状态同步（tier 4）**：让服务端实际刷世界 BOSS、结算落雷伤害、同步阵营
+  归属与资源热潮，需要新增协议字段或世界状态（BOSS 实体、雷击位置、占领进度），
+  属于 schema 破坏性变更，本批只做纯派生函数与已有通道的复用，留给人工。
+- **客户端呈现接线**：`dynamicWorldAt` 的状态行、BOSS 光环、落雷闪、归属色都还没画进
+  `GameScene` / `Actors` / `Effects` / HUD。接线改的是渲染路径，须用 `scripts/shot.mjs`
+  截图验收，不是 node 单测能覆盖的，留给后续带截图的轮次。
+- **服务端结算接线**：把 `weatherEffectAt` / `festivalExpMul` / `gatherRespawnS` /
+  `eventRewardFor` 接进 `server/loop.ts` 的移动/伤害/采集/经验结算点，以及把
+  `eventBroadcastAt` 的行发进现有 `notice` 通道，属于跨文件玩法接入，需完整 smoke 验收。
