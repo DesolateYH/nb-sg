@@ -32,3 +32,27 @@ export function inventoryGroup(inv: unknown): InventoryGroups {
   }
   return out
 }
+
+/**
+ * 背包里每个 ItemKind 占了几格（不是几件——一格可堆叠多件）。
+ *
+ * 背包页顶部「消耗品 2 / 材料 1 / 装备 1 / 货币 0」那种分区计数用。
+ * 与 inventoryGroup 同一套守门：坏槽位、未知 id、原型链键跳过。
+ */
+export function inventoryKindCounts(
+  inv: unknown,
+): Record<ItemKind, number> {
+  const counts: Record<ItemKind, number> = {
+    currency: 0, consumable: 0, material: 0, equip: 0,
+  }
+  if (!Array.isArray(inv)) return counts
+  for (const s of inv) {
+    if (!s || typeof s !== 'object') continue
+    const slot = s as Record<string, unknown>
+    if (typeof slot.itemId !== 'string') continue
+    if (!Number.isSafeInteger(slot.count) || (slot.count as number) <= 0) continue
+    if (!Object.prototype.hasOwnProperty.call(ITEMS, slot.itemId)) continue
+    counts[ITEMS[slot.itemId as keyof typeof ITEMS].kind]++
+  }
+  return counts
+}
