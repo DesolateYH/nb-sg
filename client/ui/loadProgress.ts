@@ -60,3 +60,38 @@ export function advanceView(current: LoadView, stage: LoadStage): LoadView {
   if (next.percent < current.percent || (current.done && !next.done)) return current
   return next
 }
+
+/** 遮罩能不能摘：世界首帧就绪**且**进度到 100，两个条件缺一不可。 */
+export function shouldHide(view: LoadView): boolean {
+  return view.done && clampPercent(view.percent) >= 100
+}
+
+/** 百分比文案。统一走夹取，非法值不会把「NaN%」写进 DOM。 */
+export function percentLabel(view: LoadView): string {
+  return `${clampPercent(view.percent)}%`
+}
+
+/**
+ * 遮罩要写的全部 DOM 属性。把「判据」留在纯函数里：LoadMask 只管照着写，
+ * 不自己算显隐与宽度；这样「何时摘遮罩」「条有多宽」在 node 下可单测。
+ */
+export interface MaskDecision {
+  visible: boolean
+  /** 进度条填充宽度，0..100 */
+  barPercent: number
+  label: string
+  percentText: string
+  /** ARIA progressbar 的 aria-valuenow */
+  ariaValueNow: number
+}
+
+export function maskDecision(view: LoadView): MaskDecision {
+  const barPercent = clampPercent(view.percent)
+  return {
+    visible: !shouldHide(view),
+    barPercent,
+    label: view.label,
+    percentText: `${barPercent}%`,
+    ariaValueNow: barPercent,
+  }
+}

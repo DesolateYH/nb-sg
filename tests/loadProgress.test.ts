@@ -4,7 +4,8 @@ import { describe, it, expect } from 'vitest'
  * 参数，非官方数值；它们只决定「玩家这一刻看到什么」，不进协议、不进存档。
  */
 import {
-  loadView, advanceView, clampPercent, type LoadStage,
+  loadView, advanceView, clampPercent, shouldHide, percentLabel, maskDecision,
+  type LoadStage,
 } from '../client/ui/loadProgress'
 
 describe('loadView', () => {
@@ -95,5 +96,54 @@ describe('clampPercent', () => {
     expect(clampPercent(100)).toBe(100)
     expect(clampPercent(250)).toBe(100)
     for (const bad of [NaN, Infinity, -Infinity]) expect(clampPercent(bad)).toBe(0)
+  })
+})
+
+describe('shouldHide', () => {
+  it('只有「世界首帧已就绪且 100%」才摘遮罩', () => {
+    for (const s of ['idle', 'submitting', 'booting', 'baking', 'sceneReady'] as LoadStage[]) {
+      expect(shouldHide(loadView(s))).toBe(false)
+    }
+    expect(shouldHide(loadView('worldReady'))).toBe(true)
+    // 两个条件缺一不可：光有 done 或光有 100% 都不摘
+    expect(shouldHide({ percent: 100, label: 'x', done: false })).toBe(false)
+    expect(shouldHide({ percent: 99, label: 'x', done: true })).toBe(false)
+  })
+})
+
+describe('percentLabel', () => {
+  it('百分比文案按夹取后的值输出，永远带 % 号', () => {
+    expect(percentLabel(loadView('idle'))).toBe('0%')
+    expect(percentLabel(loadView('baking'))).toBe('55%')
+    expect(percentLabel(loadView('worldReady'))).toBe('100%')
+    expect(percentLabel({ percent: 999, label: '', done: false })).toBe('100%')
+    expect(percentLabel({ percent: NaN, label: '', done: false })).toBe('0%')
+  })
+})
+
+describe('maskDecision', () => {
+  it('把一份进度视图翻译成遮罩要写的全部属性', () => {
+    const d = maskDecision(loadView('baking'))
+    expect(d).toEqual({
+      visible: true,
+      barPercent: 55,
+      label: '正在描绘山川屋舍…',
+      percentText: '55%',
+      ariaValueNow: 55,
+    })
+  })
+
+  it('worldReady 时 visible=false，其余阶段可见', () => {
+    expect(maskDecision(loadView('worldReady')).visible).toBe(false)
+    for (const s of ['submitting', 'booting', 'baking', 'sceneReady'] as LoadStage[]) {
+      expect(maskDecision(loadView(s)).visible).toBe(true)
+    }
+  })
+
+  it('非法的百分比不会写进 DOM 宽度或 ARIA', () => {
+    const d = maskDecision({ percent: -12, label: 'x', done: false })
+    expect(d.barPercent).toBe(0)
+    expect(d.ariaValueNow).toBe(0)
+    expect(d.percentText).toBe('0%')
   })
 })
