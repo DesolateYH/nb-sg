@@ -40,6 +40,17 @@ export const DRIFT_SPAN = 34
 /** 命中火花射线抖动上限（demo 自创，等于原 Math.random()*0.5 的上界） */
 export const HIT_SPARK_JITTER = 0.5
 
+/** 升级金环层数（demo 自创的节奏参数，沿用旧实现的三层） */
+export const LEVEL_UP_RINGS = 3
+
+/** 升级金环一层的节奏：延迟、上冲高度、扩张倍率、时长 */
+export interface RingTiming {
+  delayMs: number
+  riseY: number
+  scale: number
+  durationMs: number
+}
+
 /** 一次屏幕震动：时长毫秒 + 相对位移幅度 */
 export interface Shake {
   durationMs: number
@@ -180,4 +191,22 @@ export function hitSparkAngles(count: number, seed: number): number[] {
     out.push((i / count) * Math.PI * 2 + hash01(seed + i * 7.13) * HIT_SPARK_JITTER)
   }
   return out
+}
+
+/**
+ * 升级金环第 i 层的节奏。
+ *
+ * 延迟、扩张倍率、时长沿用旧值（110ms 一档、2.1 倍、520ms），首层升幅也是旧的 58px。
+ * 唯一的新东西是后面每层多升 10px：旧实现三层升幅相同，动画结束时叠在一个高度，
+ * 「一层层涨上来」读起来像一摞环。拉开高度后才有向上的方向感。
+ * 非有限层号退化为首层。
+ */
+export function levelUpRing(i: number): RingTiming {
+  const idx = Number.isFinite(i) ? Math.max(0, Math.floor(i)) : 0
+  return {
+    delayMs: idx * 110,
+    riseY: 58 + idx * 10,
+    scale: 2.1,
+    durationMs: 520,
+  }
 }

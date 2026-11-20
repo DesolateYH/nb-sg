@@ -7,7 +7,9 @@ import { projColorOf, projPhysicalOf } from '../../shared/proj'
 import type { ClassId, ProjKind } from '../../shared/types'
 import { depthOf, screenY, Y_SCALE } from './project'
 import { CHARGE_R0, chargeMotes } from './castCharge'
-import { damagePopDrift, damagePopFontSize, hitSparkAngles, sparkScatter } from './impactFeel'
+import {
+  damagePopDrift, damagePopFontSize, hitSparkAngles, levelUpRing, LEVEL_UP_RINGS, sparkScatter,
+} from './impactFeel'
 
 /**
  * 技能特效。与 Sprites.ts 一样属于渲染层，纯 Graphics/Shape + Tween 画，不用任何素材。
@@ -1537,14 +1539,15 @@ export function playLevelUp(scene: Phaser.Scene, x: number, y: number): void {
 
   // 三道自下而上的金环。**y 一路往上走**是关键：原地扩张读作爆炸，
   // 边升边扩才读作「涨上来了」
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < LEVEL_UP_RINGS; i++) {
     const ring = scene.add.ellipse(x, sy, 30, 30 * Y_SCALE).setDepth(DEPTH_FX)
     ring.setFillStyle()
     ring.setStrokeStyle(3, i === 1 ? PALE : GOLD, 0.9)
+    const t = levelUpRing(i)
     fadeOut(scene, ring, {
-      y: sy - 58,
-      scaleX: 2.1, scaleY: 2.1, alpha: 0,
-      delay: i * 110, duration: 520, ease: 'Sine.easeOut',
+      y: sy - t.riseY,
+      scaleX: t.scale, scaleY: t.scale, alpha: 0,
+      delay: t.delayMs, duration: t.durationMs, ease: 'Sine.easeOut',
     })
   }
 
