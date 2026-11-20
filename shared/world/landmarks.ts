@@ -11,8 +11,8 @@
  *
  * ⚠ 全部地名与说明是 demo 自创（官方只给了「巴郡东郊」这个总名）。
  */
-import { ringRadiusAt } from '../map'
-import { CENTER_X, CENTER_Y, MAP_W, RING_INNER, RING_MID, RING_OUTER } from '../constants'
+import { ringAt, ringRadiusAt } from '../map'
+import { CENTER_X, CENTER_Y, MAP_H, MAP_W, RING_INNER, RING_MID, RING_OUTER } from '../constants'
 import type { RegionId } from './regions'
 
 export interface Landmark {
@@ -95,6 +95,32 @@ export function landmarkBearing(id: string, x: number, y: number): string {
   const a = Math.atan2(dy, dx)
   const idx = ((Math.round(a / (Math.PI / 4)) + 2) % 8 + 8) % 8
   return DIRS[idx]
+}
+
+/**
+ * 地标几何审计：逐座检查坐标在图内、ringAt 判定与自称带一致，返回问题清单。
+ * 供开发期断言「地标表没写错带/没漂出图」—— 数据一改就能发现。纯派生。
+ */
+export function auditLandmarks(): {
+  ok: boolean
+  checked: number
+  problems: string[]
+  positions: Record<string, { x: number; y: number }>
+} {
+  const problems: string[] = []
+  const positions: Record<string, { x: number; y: number }> = {}
+  for (const l of LANDMARKS) {
+    const p = landmarkPos(l)
+    positions[l.id] = p
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)
+      || p.x < 0 || p.x > MAP_W || p.y < 0 || p.y > MAP_H) {
+      problems.push(`${l.id}: 坐标出图 (${p.x},${p.y})`)
+    }
+    if (ringAt(p.x, p.y) !== l.band) {
+      problems.push(`${l.id}: ringAt=${ringAt(p.x, p.y)} 但自称 ${l.band}`)
+    }
+  }
+  return { ok: problems.length === 0, checked: LANDMARKS.length, problems, positions }
 }
 
 /** 某带在某方位、某带内比例处的半径。四带共用 ringRadiusAt，边界永不穿插 */
