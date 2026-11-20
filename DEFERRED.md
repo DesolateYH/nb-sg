@@ -422,3 +422,32 @@ tier 4（协议 / schema / 部署 infra / 依赖升级），无 package.json/loc
   若同一对帧被多次采样可缓存，但当前每渲染帧只采一次，收益需实测确认。
 - `server/loop.ts: buildWorld` 每 tick 把全部实体转成 Net 对象后再按 AOI 裁；理论上可先裁后转，
   但世界那份被多个客户端共享，改成逐客户端转换是跨文件重构，留人工评估。
+
+## LANE AL/10（2026-11-20，玩家交易 / 摆摊 / 拍卖行 10 轮，3955 → 4010）
+
+10 轮全部交付并评审通过（3 次 REJECT 后修复重审），**无 rejected / 丢弃项**；
+未触碰 tier 4，无 package.json/lock 变更，无 push / 远端 / 生产操作。
+本批新增的 10 个模块全是纯数据派生（shared 层 9 个 + client/ui 1 个），
+不进协议、不进存档；数值全部 demo 自创并在文件头注释。
+
+因 tier 4（协议/schema 破坏性变更、部署 infra、依赖升级）而未做、但落地真玩法必须做的项：
+
+- **真实玩家间交易协议**：`shared/protocol.ts` 需要新增 `trade_open` / `trade_propose` /
+  `trade_confirm` / `trade_result` 等报文与 `TradeOffer`、`Listing`、`TradeRecord` 的
+  序列化形状；`server/net.ts` 需要握手与双方会话路由。这会改动既有消息联合类型，
+  属于 schema 破坏性变更（tier 4）。本批只做了两端同算同值的纯状态机
+  （`shared/playerTradeFlow.ts`）与防诈骗指纹（`shared/tradeFingerprint.ts`），
+  没接报文。获准后可先加向后兼容的可选字段再逐步接线。
+- **挂单 / 寄售单的服务端持久化**：需要新 DB 表或存档字段（挂单 id、卖家、物品、
+  价格、到期时刻、成交记录），改 `server/persistence.ts` / 存档 schema（tier 4）。
+  本批的 `shared/tradeMatch.ts`、`shared/auctionTrade.ts`、`shared/consignment.ts`
+  只提供纯规则，没有存储层。
+- **交易税与手续费真正进入五铢经济并回收**：`shared/playerTradeTax.ts` /
+  `shared/consignment.ts` 的税与手续费目前只算不发。要扣款/入账必须改
+  `server/inventory.ts` 与服务端的交易结算路径，属于跨实体状态变更（tier 4）。
+  本批未改任何既有经济行为，避免破坏货郎买卖/打造的现行口径。
+- **交易面板接入 Phaser 绘制层**：`client/ui/tradePanelGuide.ts` 只产出文案，
+  未接 `Menu` / `GameScene`，也未在 `scripts/shot.mjs` 做 WebGL 截图验收。
+  接线是画面改动，留给带截图验收的轮次。
+- **版权 / 合规**：摆摊与拍卖行是 QQ三国/市面 MMO 的常见玩法，本批只实现抽象规则，
+  未复制任何官方 UI 素材或文案。
