@@ -235,6 +235,41 @@ export function guideToUnvisited(
   }
 }
 
+/**
+ * 商队编队：路网上每条边跑一队商队，位置随 tick 在这条边上来回走。
+ *
+ * 纯客户端表现，服务端没有「商队」实体、也不进协议 —— 两端从同一个
+ * world tick（快照里有）就能各算各的，位置必然一致。每队有稳定 id、
+ * 当前位置、所在边、以及行进方向（+1 从 a 到 b，−1 反向）。
+ *
+ * 用三角波做「来回」：phase = (tick + 边的序号相位) 取模 2，折成 0..1..0。
+ * 周期 2 秒（demo 自创，官方无商队数据），错开各边的相位让整张图看起来
+ * 有若干队在不同段上移动，而不是齐步走。
+ *
+ * tick 非有限时按 0 处理，位置恒有限、恒在地图范围内。
+ */
+export interface CaravanUnit {
+  id: string
+  edge: TravelEdge
+  x: number
+  y: number
+  /** +1 从 a 驶向 b，−1 反向（用于朝向表现） */
+  dir: number
+}
+
+export function caravanFleet(tick: number): CaravanUnit[] {
+  const t = Number.isFinite(tick) ? tick : 0
+  const edges = travelEdges()
+  return edges.map((edge, i) => {
+    // 每队错开半个周期的相位；三角波让它在 a↔b 之间来回
+    const phase = ((t + i * 0.37) % 2 + 2) % 2
+    const u = phase <= 1 ? phase : 2 - phase
+    const dir = phase <= 1 ? 1 : -1
+    const pos = caravanRouteAt(edge, u)!
+    return { id: `caravan-${edge.a}-${edge.b}`, edge, x: pos.x, y: pos.y, dir }
+  })
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
