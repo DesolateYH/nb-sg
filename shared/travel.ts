@@ -11,7 +11,7 @@
  * 公布驿站之间的道路数据，逐条在注释里标明。
  */
 
-import { WAYSTATIONS, waystationOf, isWaystationId, type Waystation, type WaystationId } from './waystation'
+import { WAYSTATIONS, waystationOf, isWaystationId, nearestUnvisitedWaystation, type Waystation, type WaystationId } from './waystation'
 import { CLASSES } from './classes'
 import type { ClassId } from './types'
 
@@ -210,6 +210,29 @@ export function routeBetween(from: string, to: string): WaystationId[] {
     path.unshift(p)
   }
   return path
+}
+
+/**
+ * 玩家当前位置「下一座该去踏勘的驿站」引导：复用 waystation 的
+ * nearestUnvisitedWaystation 选站，再用本模块的 bearingLabel 给出相对玩家的
+ * 方位、用直线距离给出 distance。三件事都是纯现算，不进协议/存档。
+ *
+ * 返回 null 表示没得可去（全踏勘过 / 坐标非有限），调用方据此决定不显示提示。
+ * 这是给「走遍巴郡」那条成就用的下一步引导，方向是相对玩家、不是相对中心村 ——
+ * 玩家站在古迹时，页首那座未必是他该去的。
+ */
+export function guideToUnvisited(
+  px: number, py: number, visited: readonly string[],
+): { id: WaystationId; name: string; distance: number; bearing: string } | null {
+  const w = nearestUnvisitedWaystation(px, py, visited)
+  if (!w) return null
+  const distance = Math.hypot(px - w.x, py - w.y)
+  return {
+    id: w.id,
+    name: w.name,
+    distance: Number.isFinite(distance) ? distance : 0,
+    bearing: bearingLabel(px, py, w.x, w.y),
+  }
 }
 
 export function travelEdges(): TravelEdge[] {
