@@ -144,6 +144,9 @@ function separateMobs(room: Room): void {
       const b = list[j]
       const dx = b.x - a.x
       const dy = b.y - a.y
+      // 欧氏距离不小于任一轴的绝对差：只要一轴已经拉开了 min，就绝不可能
+      // 需要分离，省下这一次开方。满房 40 怪时这里原本每 tick 要开方 780 次。
+      if (Math.abs(dx) >= min || Math.abs(dy) >= min) continue
       const d = Math.hypot(dx, dy)
       if (d >= min || d < 0.001) continue
       const push = (min - d) / 2
