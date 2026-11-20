@@ -495,6 +495,28 @@ export function rideHintText(riding: boolean): string {
   return on ? '下马（恢复常速）' : `骑乘（移速 +${Math.round((mountSpeedMul() - 1) * 100)}%）`
 }
 
+/**
+ * 商队班次表：每条路网边一个班次，给出 id、往返周期（秒）与初始发车相位。
+ * 和 caravanFleet 共用同一套「周期 2 秒、按边序号错开相位」的口径 ——
+ * 班次表是可读的「时刻说明」，fleet 是「此刻位置」，两者从同一组常量现算，
+ * 不会各写一份而漂移。纯展示，不进协议、无服务端实体。
+ */
+export interface CaravanLeg {
+  id: string
+  /** 往返一趟的秒数（demo 自创） */
+  period: number
+  /** 初始发车相位（秒），错开各边 */
+  depart: number
+}
+
+export function caravanSchedule(): CaravanLeg[] {
+  return travelEdges().map((e, i) => ({
+    id: `caravan-${e.a}-${e.b}`,
+    period: 2,
+    depart: i * 0.37,
+  }))
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
