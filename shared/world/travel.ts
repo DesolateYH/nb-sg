@@ -45,6 +45,49 @@ export function reachableTowns(visited: readonly string[]): Town[] {
   return out
 }
 
+/**
+ * 传送路径：沿 MST 路网从 from 走到 to 的驿站 id 序列（含首尾）。
+ * 路网是一棵树，树上任意两点路径唯一；用广度优先找这条路径。
+ * 坏 id / 非法输入返回空数组。
+ */
+export function teleportRoute(from: string, to: string): WaystationId[] {
+  if (typeof from !== 'string' || typeof to !== 'string') return []
+  if (!waystationOf(from) || !waystationOf(to)) return []
+  if (from === to) return [from as WaystationId]
+  // 建邻接表
+  const adj = new Map<WaystationId, WaystationId[]>()
+  for (const e of travelEdges()) {
+    if (!adj.has(e.a)) adj.set(e.a, [])
+    if (!adj.has(e.b)) adj.set(e.b, [])
+    adj.get(e.a)!.push(e.b)
+    adj.get(e.b)!.push(e.a)
+  }
+  // BFS，记录前驱以便回溯路径
+  const prev = new Map<WaystationId, WaystationId>()
+  const seen = new Set<WaystationId>([from as WaystationId])
+  const q: WaystationId[] = [from as WaystationId]
+  let found = false
+  for (let h = 0; h < q.length && !found; h++) {
+    for (const n of adj.get(q[h]) ?? []) {
+      if (seen.has(n)) continue
+      seen.add(n)
+      prev.set(n, q[h])
+      if (n === (to as WaystationId)) { found = true; break }
+      q.push(n)
+    }
+  }
+  if (!seen.has(to as WaystationId)) return []
+  const path: WaystationId[] = [to as WaystationId]
+  let cur = to as WaystationId
+  while (cur !== (from as WaystationId)) {
+    const p = prev.get(cur)
+    if (!p) return []
+    path.push(p)
+    cur = p
+  }
+  return path.reverse()
+}
+
 /** 两站间的直线距离；坏输入回退 0，绝不产 NaN */
 export function stationDistance(a: Waystation | null, b: Waystation | null): number {
   if (!a || !b) return 0
