@@ -5,7 +5,8 @@ import { describe, it, expect } from 'vitest'
  */
 import {
   loadView, advanceView, clampPercent, shouldHide, percentLabel, maskDecision,
-  canDeclareWorldReady, maskA11y, loadHint, SLOW_LOAD_MS, type LoadStage,
+  canDeclareWorldReady, shouldEmitWorldReady, maskA11y, loadHint, SLOW_LOAD_MS,
+  type LoadStage,
 } from '../client/ui/loadProgress'
 
 describe('loadView', () => {
@@ -161,6 +162,22 @@ describe('canDeclareWorldReady', () => {
     expect(canDeclareWorldReady({
       online: true, needsResync: false, groundBaked: false,
     })).toBe(false)
+  })
+})
+
+describe('shouldEmitWorldReady', () => {
+  const gate = { online: true, needsResync: false, groundBaked: true }
+
+  it('只发一次：已经发过就不再重复推里程碑', () => {
+    expect(shouldEmitWorldReady(false, gate)).toBe(true)
+    expect(shouldEmitWorldReady(true, gate)).toBe(false)
+  })
+
+  it('门控不满足时不发，重进场景重置 sent 后能再发', () => {
+    expect(shouldEmitWorldReady(false, { ...gate, groundBaked: false })).toBe(false)
+    expect(shouldEmitWorldReady(false, { ...gate, online: false })).toBe(false)
+    // 场景复用时 init 把 sent 重置成 false，首帧依旧能再报一次
+    expect(shouldEmitWorldReady(false, gate)).toBe(true)
   })
 })
 

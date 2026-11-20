@@ -87,7 +87,7 @@ import { drawWeather, trackFadeMul, weatherAt, weatherVeil } from '../render/wea
 import { weatherName } from '../../shared/weather'
 import { ACHIEVEMENTS, achievedIds } from '../../shared/achievement'
 import { sfx } from '../audio/sfx'
-import { canDeclareWorldReady, type LoadStage } from '../ui/loadProgress'
+import { shouldEmitWorldReady, type LoadStage } from '../ui/loadProgress'
 
 interface SceneData {
   nickname: string
@@ -369,6 +369,9 @@ export class GameScene extends Phaser.Scene {
     this.nickname = data.nickname
     this.cls = data.cls
     this.onStage = data.onStage
+    // Scene 实例会被复用：重进一次必须把「首帧信号发过没」重置，
+    // 否则 new init 之后 update 再也不会报 worldReady。
+    this.worldReadySent = false
   }
 
   create(): void {
@@ -1413,7 +1416,7 @@ export class GameScene extends Phaser.Scene {
     // 地面首帧刚烤完，这才是「世界真的能看了」。放到 streamGroundTiles 之后
     // 才判：放在 update 一开头的话，地面还是空的就先报了就绪，遮罩晚两帧摘掉
     // 时露出的是没铺完的深色地面。三个前提收在纯函数里，避免判断散在分支中。
-    if (!this.worldReadySent && canDeclareWorldReady({
+    if (shouldEmitWorldReady(this.worldReadySent, {
       online: this.conn.online,
       needsResync: this.needsResync,
       groundBaked: this.groundPrimed,

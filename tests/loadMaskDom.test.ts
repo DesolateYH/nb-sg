@@ -40,6 +40,7 @@ class FakeElement {
   children: FakeElement[] = []
   parent: FakeElement | null = null
   removed = false
+  removeCalls = 0
   private attrs: Record<string, string> = {}
   private listeners: Record<string, Array<() => void>> = {}
 
@@ -52,6 +53,7 @@ class FakeElement {
     (this.listeners[type] ??= []).push(cb)
   }
   remove(): void {
+    this.removeCalls++
     this.removed = true
     if (this.parent) {
       const i = this.parent.children.indexOf(this)
@@ -165,5 +167,19 @@ describe('LoadMask 的 DOM 装配', () => {
     mask.destroy()
     expect(root.removed).toBe(true)
     expect(body.children).toHaveLength(0)
+  })
+
+  it('destroy 幂等：摘两次也不会伤到别的 DOM 或抛异常', () => {
+    const mask = new LoadMask()
+    const other = new FakeElement()
+    other.id = 'hud'
+    body.append(other)
+    const root = body.children[0]
+    mask.destroy()
+    mask.destroy()
+    expect(root.removed).toBe(true)
+    expect(root.removeCalls).toBe(1)
+    expect(body.children).toEqual([other])
+    expect(other.removed).toBe(false)
   })
 })

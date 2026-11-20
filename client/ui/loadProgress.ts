@@ -117,6 +117,15 @@ export function canDeclareWorldReady(g: ReadyGate): boolean {
   return g.online && !g.needsResync && g.groundBaked
 }
 
+/**
+ * 该不该发「世界就绪」信号：三条件门控 + 只发一次。
+ * 场景实例可能被复用（init 会重置 sent），所以「发过没有」不能写死在模块里，
+ * 由调用方传进来判，纯函数本身不记状态。
+ */
+export function shouldEmitWorldReady(sent: boolean, gate: ReadyGate): boolean {
+  return !sent && canDeclareWorldReady(gate)
+}
+
 /** 遮罩能不能摘：世界首帧就绪**且**进度到 100，两个条件缺一不可。 */
 export function shouldHide(view: LoadView): boolean {
   return view.done && clampPercent(view.percent) >= 100

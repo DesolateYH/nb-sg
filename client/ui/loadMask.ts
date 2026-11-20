@@ -56,6 +56,7 @@ export class LoadMask {
   private pctEl: HTMLDivElement
   private fillEl: HTMLDivElement
   private reducedMotion: boolean
+  private destroyed = false
 
   /** reducedMotion 可由调用方显式注入；缺省时读系统偏好（node 单测里没有 window，退化成 false） */
   constructor(reducedMotion?: boolean) {
@@ -121,8 +122,10 @@ export class LoadMask {
     this.root.style.pointerEvents = d.visible ? 'auto' : 'none'
   }
 
-  /** 场景关掉 / 世界首帧后整块摘掉，不留在 DOM 里挡输入。 */
+  /** 场景关掉 / 世界首帧后整块摘掉，不留在 DOM 里挡输入。重复调用只摘一次。 */
   destroy(): void {
+    if (this.destroyed) return
+    this.destroyed = true
     this.root.remove()
   }
 }
