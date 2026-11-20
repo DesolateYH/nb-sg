@@ -1,0 +1,48 @@
+/**
+ * 城镇 —— 把九座驿站「升级」成有等级、有归属带的据点。
+ *
+ * 参照 MMO 的主城 + 卫星村结构：中心村是主城（capital），溪谷四驿是镇（town），
+ * 古迹四驿是哨所（outpost）。它是一层**展示 / 归类数据**：id 复用既有驿站 id，坐标
+ * 与车费全部从 WAYSTATIONS 现取，band 由 regionAt 现算 —— 不新增 id、不进协议、
+ * 不改存档，所以九座驿站那条硬断言（tests/finalMapSanity）仍然绿。
+ *
+ * ⚠ 「主城 / 镇 / 哨所」的划分是 demo 自创（官方没有据点等级制）。
+ */
+import { WAYSTATIONS, type WaystationId } from '../waystation'
+import { regionAt, type RegionId } from './regions'
+
+export type TownTier = 'capital' | 'town' | 'outpost'
+
+export interface Town {
+  /** 复用驿站 id，不另起一套 */
+  id: WaystationId
+  /** 去掉「驿」尾的名字，例如「中心村驿」→「中心村」 */
+  name: string
+  tier: TownTier
+  band: RegionId
+  x: number
+  y: number
+}
+
+function tierOf(id: WaystationId): TownTier {
+  if (id === 'cun') return 'capital'
+  if (id.startsWith('xigu')) return 'town'
+  return 'outpost'
+}
+
+/** 由 WAYSTATIONS 派生，不手抄坐标 —— 驿站改一处，城镇自动跟着变 */
+export const TOWNS: readonly Town[] = WAYSTATIONS.map((w) => ({
+  id: w.id,
+  name: w.name.replace(/驿$/, ''),
+  tier: tierOf(w.id),
+  band: regionAt(w.x, w.y)?.id ?? 'bamboo',
+  x: w.x,
+  y: w.y,
+}))
+
+const BY_ID = new Map<WaystationId, Town>(TOWNS.map((t) => [t.id, t]))
+
+export function townOf(id: string): Town | null {
+  if (typeof id !== 'string') return null
+  return BY_ID.get(id as WaystationId) ?? null
+}
