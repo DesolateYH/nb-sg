@@ -238,7 +238,9 @@ function flushDirty(room: Room): void {
 }
 
 function expireDrops(room: Room): void {
-  for (const d of [...room.drops.values()]) {
+  // 直接遍历 Map：JS 允许在 for..of 里删除当前项，不必先拷一份数组。
+  // 每 tick 省掉一次数组分配与 values() 调用（掉落常常为空表）。
+  for (const [, d] of room.drops) {
     d.ttl -= TICK_DT
     if (d.ttl <= 0) room.drops.delete(d.id)
   }
