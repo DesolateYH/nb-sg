@@ -57,6 +57,9 @@ export interface Pose {
   swing: number
   /** 受击闪白 0..1。1 = 全白 */
   flash: number
+  /** 重击起手的下蹲 / 抖动（像素）。普通怪为 0，见 render/mobStage.chargePoseOf */
+  crouch?: number
+  tremor?: number
   dead: boolean
 }
 
@@ -1334,8 +1337,10 @@ export function drawMob(
   // 出招沿朝向前扑：swing 此前只在玩家武器上用，怪算了却不消费，
   // 于是一帧 attack 在画面上和待机一模一样。脚下朝向标记留在原地
   const lunge = mobLungeOf(p.swing, p.anim)
-  const bx = p.sx + d.dx * lunge.forward
-  const by = p.sy + d.dy * lunge.forward - lunge.rise
+  const tremor = Number.isFinite(p.tremor) ? p.tremor as number : 0
+  const crouch = Number.isFinite(p.crouch) ? p.crouch as number : 0
+  const bx = p.sx + d.dx * lunge.forward + tremor
+  const by = p.sy + d.dy * lunge.forward - lunge.rise + crouch
   // 眨眼与呼吸要按**每只怪**错开相位，否则一屏怪像在合唱。
   // Pose.t 已经含了 ActorAnim 的 phase（按 id 哈希得来），拿它的小数位当 seed
   const seed = Math.floor((p.t % 1) * 997)

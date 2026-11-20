@@ -7,7 +7,7 @@
  * undefined，怪要么凭空消失，要么把 NaN 喂给 Graphics。渲染层用这里同一口径。
  */
 
-import { MOBS, type MobConfig } from '../../shared/mobs'
+import { MOBS, SLAM_WINDUP_S, type MobConfig } from '../../shared/mobs'
 import type { AnimName, MobType } from '../../shared/types'
 
 /**
@@ -183,4 +183,39 @@ export function dissolveOf(progress: number, elite: boolean): DissolvePose {
 /** 消散时长（毫秒）。普通怪保持既有 380ms；精英更慢 */
 export function dissolveDurationMs(elite: boolean): number {
   return elite ? 520 : 380
+}
+
+/** 起手最深时的下蹲（像素）。**demo 自创的表现参数** */
+export const MOB_CHARGE_CROUCH_PX = 5
+/** 起手抖动的最大幅度（像素），小幅高频才像憋着劲 */
+const MOB_CHARGE_TREMOR_PX = 2
+
+export interface ChargePose {
+  /** 起手进度 0..1，0 = 没在起手 */
+  charge: number
+  /** 身体下移量（像素），屏幕 y 向下为正 */
+  crouch: number
+  /** 身体左右抖动（像素） */
+  tremor: number
+}
+
+/**
+ * 从重击起手的剩余秒数现算身体姿态。此前起手只有地上红圈在收，
+ * 怪自己站着不动 —— 威胁全靠附加图形。这里让身体跟着下蹲、发抖。
+ *
+ * 时基是毫秒时间戳；抖动频率 demo 自创，不进协议、不改伤害与预警圈。
+ */
+export function chargePoseOf(
+  windup: number, total: number = SLAM_WINDUP_S, timeMs: number = 0,
+): ChargePose {
+  const left = Number.isFinite(windup) ? Math.max(0, windup) : 0
+  const span = Number.isFinite(total) && total > 0 ? total : SLAM_WINDUP_S
+  const charge = Math.min(1, left / span)
+  const t = Number.isFinite(timeMs) ? timeMs : 0
+  return {
+    charge,
+    crouch: charge * MOB_CHARGE_CROUCH_PX,
+    // charge=0 时显式给 0，避免 0 × 负数得到 -0（-0 在断言/序列化里很扎眼）
+    tremor: charge === 0 ? 0 : charge * Math.sin(t * 0.06) * MOB_CHARGE_TREMOR_PX,
+  }
 }

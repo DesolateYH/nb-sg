@@ -62,8 +62,8 @@ import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
-  FACING_RATE, attackHoldOf, dissolveDurationMs, dissolveOf, lerpAngle,
-  mobActionOf, mobConfigOf, type MobAction,
+  FACING_RATE, attackHoldOf, chargePoseOf, dissolveDurationMs, dissolveOf,
+  lerpAngle, mobActionOf, mobConfigOf, type MobAction,
 } from '../render/mobStage'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
@@ -2137,10 +2137,13 @@ export class GameScene extends Phaser.Scene {
       view.facing = lerpAngle(
         view.facing ?? net.facing, net.facing, this.game.loop.delta, FACING_RATE,
       )
+      // 起手时身体也跟着憋劲：地上圈在收、怪自己下蹲发抖，威胁才读得出来
+      const cp = chargePoseOf(net.windup, SLAM_WINDUP_S, this.time.now)
       drawMob(view.detail, cfg.shape, cfg.tint, {
         sx: 0, sy: 0, facing: view.facing, anim: shown, dead: net.dead,
         t: ma.t, run: ma.run, swing: ma.swing,
         flash: flashAmount(view.flashUntil, this.time.now),
+        crouch: cp.crouch, tremor: cp.tremor,
       })
       // 蛇矮、貂长、猴高，名字与血条得跟各自的**视觉**高度走。
       // 不能用 cfg.rh —— 那是碰撞盒的渲染尺寸，和「头顶在哪」没有固定关系
