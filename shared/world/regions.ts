@@ -9,6 +9,7 @@
  */
 import { ringAt, type Terrain } from '../map'
 import { MAP_H, MAP_W } from '../constants'
+import { placeNameOf } from './lore'
 
 export type RegionId = Terrain
 
@@ -65,6 +66,18 @@ const LEVEL_BANDS: Record<RegionId, { min: number; max: number }> = {
  * 最内带没有更内的、最外带没有更外的，用 null 表示边界。
  * 未知 id / 原型键 / 非字符串返回 null。
  */
+/**
+ * 分区显示标签：地名 + 推荐等级带，用于分区列表 / 图志的一行摘要。
+ * 与 zoneBanner 同款文案，但按 id 而非坐标取（列表里没有坐标时也能用）。
+ * 未知 id / 原型键 / 非字符串返回空串。
+ */
+export function regionLabel(id: string): string {
+  const lv = regionLevelRange(id)
+  if (!lv) return ''
+  const name = placeNameOf(id)
+  return name ? `${name} · ${lv.text}` : ''
+}
+
 export function regionNeighbors(
   id: string,
 ): { inner: RegionId | null; outer: RegionId | null } | null {
