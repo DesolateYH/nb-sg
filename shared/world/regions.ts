@@ -60,6 +60,23 @@ const LEVEL_BANDS: Record<RegionId, { min: number; max: number }> = {
   scree: { min: 18, max: 30 },
 }
 
+/**
+ * 某带的内外相邻带。由内到外的顺序就是 difficulty 顺序：
+ * 最内带没有更内的、最外带没有更外的，用 null 表示边界。
+ * 未知 id / 原型键 / 非字符串返回 null。
+ */
+export function regionNeighbors(
+  id: string,
+): { inner: RegionId | null; outer: RegionId | null } | null {
+  if (typeof id !== 'string') return null
+  const idx = REGIONS.findIndex((r) => r.id === id)
+  if (idx < 0) return null
+  return {
+    inner: idx > 0 ? REGIONS[idx - 1].id : null,
+    outer: idx < REGIONS.length - 1 ? REGIONS[idx + 1].id : null,
+  }
+}
+
 export function regionLevelRange(id: string): { min: number; max: number; text: string } | null {
   if (typeof id !== 'string') return null
   if (!Object.prototype.hasOwnProperty.call(LEVEL_BANDS, id)) return null
