@@ -168,6 +168,28 @@ export function nearestWalkable(g: Grid, cx: number, cy: number): Cell | null {
   return null
 }
 
+/**
+ * A* 的三块临时数组按 n 复用。原实现每次调用都 new 三块 n 长的 typed array，
+ * 而 9600 地图的 n = 300×300 = 90000（约 1MB/次）——右键连点移动时这是
+ * 每帧都在制造垃圾。A* 是同步的、也不会把这三块数组交给外部，所以模块级
+ * scratch 安全；每次调用前 fill 清零，结果与每次新建完全相同。
+ */
+interface AStarScratch {
+  gScore: Int32Array
+  came: Int32Array
+  closed: Uint8Array
+}
+const astarScratch = new Map<number, AStarScratch>()
+
+function scratchFor(n: number): AStarScratch {
+  let s = astarScratch.get(n)
+  if (!s) {
+    s = { gScore: new Int32Array(n), came: new Int32Array(n), closed: new Uint8Array(n) }
+    astarScratch.set(n, s)
+  }
+  return s
+}
+
 function rebuild(came: Int32Array, start: number, goal: number, w: number): Cell[] {
   const out: Cell[] = []
   let cur = goal
@@ -192,9 +214,11 @@ export function aStar(
   if (sx === tx && sy === ty) return []
 
   const n = g.w * g.h
-  const gScore = new Int32Array(n).fill(-1)
-  const came = new Int32Array(n).fill(-1)
-  const closed = new Uint8Array(n)
+  const scratch = scratchFor(n)
+  const { gScore, came, closed } = scratch
+  gScore.fill(-1)
+  came.fill(-1)
+  closed.fill(0)
   const start = sy * g.w + sx
   const goal = ty * g.w + tx
 
