@@ -1,4 +1,4 @@
-import { maxHpOf, sumAttrs, ZERO_ATTRS, type Attrs } from './attrs'
+import { maxHpOf, powerOf, sumAttrs, ZERO_ATTRS, type Attrs } from './attrs'
 import type { StatusApply } from './status'
 
 /**
@@ -484,4 +484,43 @@ export function gainPetExp(pet: PetInstance, amount: number): PetInstance {
     hp = Math.min(after, hp + Math.max(0, after - before))
   }
   return { ...pet, level, exp: level >= PET_MAX_LEVEL ? 0 : exp, hp }
+}
+
+/** 宠物吃哪条主属性：金/火意象走武力，其余走智力。demo 自创 */
+export function petDamageTypeOf(id: unknown): 'phys' | 'magic' {
+  const s = petOf(id)
+  if (!s) return 'magic'
+  return s.element === 'jin' || s.element === 'huo' ? 'phys' : 'magic'
+}
+
+/** 结算端只要目标 id 与防御，具体伤害由这里现算 */
+export interface PetCombatTarget {
+  readonly id: string
+  readonly def: number
+}
+
+/**
+ * 一次宠物攻击的伤害。demo 自创：`round(主属性 × 技能倍率 × 1.5 − 防御 × 0.5)`，
+ * 下限 1。产物只是一个数字，调用方可直接走既有 damage 事件通道，
+ * **不需要新增协议字段**。
+ */
+export function petAttackDamage(
+  pet: PetInstance, target: PetCombatTarget, skill?: PetSkill | null,
+): number {
+  if (!pet || !isPetId(pet.id)) return 0
+  const attrs = petAttrsAtLevel(pet.id, pet.level)
+  const power = powerOf(attrs, petDamageTypeOf(pet.id))
+  const mult = skill && Number.isFinite(skill.mult) && skill.mult > 0 ? skill.mult : 1
+  const def = target && Number.isFinite(target.def)
+    ? Math.max(0, Math.min(1e6, target.def))
+    : 0
+  const raw = Math.round(power * mult * 1.5 - def * 0.5)
+  return Math.max(1, Number.isFinite(raw) ? raw : 1)
+}
+
+/** 宠物受击。血量夹在 [0, 血上限]；非法伤害原样返回同一个对象 */
+export function petReceiveDamage(pet: PetInstance, amount: number): PetInstance {
+  if (!pet || !Number.isFinite(amount) || amount <= 0) return pet
+  const max = petMaxHp(pet)
+  return { ...pet, hp: Math.max(0, Math.min(max, pet.hp - amount)) }
 }
