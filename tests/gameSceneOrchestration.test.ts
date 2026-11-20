@@ -621,4 +621,26 @@ describe('GameScene 缩放监听生命周期', () => {
     expect(scale.count('unsupported')).toBe(0)
     expect(scale.count('failed')).toBe(0)
   })
+
+  it('SHUTDOWN 后镜头状态复位，重进游戏不会从旧位置滑过来', () => {
+    const { scene, shutdown } = sceneWithCountingScale()
+    Object.assign(scene, {
+      camReady: true, camX: 5000, camY: 3000,
+      lookX: 120, lookY: -80, lastVelX: 900, lastVelY: 400,
+      camBounds: { x: 1, y: 2, w: 3, h: 4 },
+    })
+
+    shutdown()
+
+    // Scene.restart() 复用同一个实例：这些实例字段不清的话，重进第一帧
+    // 会用上一局的逻辑中心当阻尼起点，镜头从旧地图位置一路滑到新角色身上
+    expect(scene.camReady).toBe(false)
+    expect(scene.camX).toBe(0)
+    expect(scene.camY).toBe(0)
+    expect(scene.lookX).toBe(0)
+    expect(scene.lookY).toBe(0)
+    expect(scene.lastVelX).toBe(0)
+    expect(scene.lastVelY).toBe(0)
+    expect(scene.camBounds).toEqual({ x: 0, y: 0, w: 0, h: 0 })
+  })
 })

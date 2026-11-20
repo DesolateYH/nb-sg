@@ -628,6 +628,17 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       for (const [ev, fn] of this.scaleHandlers) this.scale.off(ev, fn)
       this.scaleHandlers = []
+      // Scene.restart() 复用同一个实例：镜头 rig 全是实例字段，不清的话
+      // 重进第一帧会拿上一局的逻辑中心当阻尼起点，画面从旧位置滑过来。
+      // 跟 scale 监听 / fx 池一样，属于"场景自己手动清"的那一类。
+      this.camReady = false
+      this.camX = 0
+      this.camY = 0
+      this.lookX = 0
+      this.lookY = 0
+      this.lastVelX = 0
+      this.lastVelY = 0
+      this.camBounds = { x: 0, y: 0, w: 0, h: 0 }
       disposeFxPool(this)
       this.keys.detach()
       this.mouse.detach(this)
