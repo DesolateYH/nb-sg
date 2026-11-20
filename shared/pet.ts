@@ -1,4 +1,4 @@
-import type { Attrs } from './attrs'
+import { sumAttrs, ZERO_ATTRS, type Attrs } from './attrs'
 import type { StatusApply } from './status'
 
 /**
@@ -334,6 +334,42 @@ const num = (v: unknown, fallback: number): number =>
  * 纯决策：残血优先回撤，其次别越过牵绳距离，再按最近的活怪决定接近还是攻击。
  * 没有有效目标就跟随主人。非法输入一律退化成跟随，不抛异常也不返回 NaN 坐标。
  */
+/** 元素被动映射。demo 自创：官方没有宠物属性表 */
+const PET_ELEMENT_BONUS: Readonly<Record<PetElement, Readonly<Attrs>>> = {
+  shui: Object.freeze({ wuli: 0, zhili: 2, tizhi: 1, minjie: 0 }),
+  mu: Object.freeze({ wuli: 0, zhili: 0, tizhi: 1, minjie: 2 }),
+  bing: Object.freeze({ wuli: 0, zhili: 2, tizhi: 0, minjie: 1 }),
+  jin: Object.freeze({ wuli: 2, zhili: 0, tizhi: 1, minjie: 0 }),
+  huo: Object.freeze({ wuli: 2, zhili: 0, tizhi: 0, minjie: 1 }),
+  tu: Object.freeze({ wuli: 0, zhili: 0, tizhi: 3, minjie: 0 }),
+}
+Object.freeze(PET_ELEMENT_BONUS)
+
+/**
+ * 宠物给主人的被动属性增量。产物是 Attrs，直接复用人物属性的加法通道；
+ * **不进协议也不进存档**——(宠物 id, 等级, 阶段) 都是已知输入，两端各算同值。
+ * 每 10 级、每个进化阶段各加一档；1 级 1 阶段没有加成。
+ */
+export function petPassiveAttrsOf(id: unknown, level: number, stage: number): Attrs {
+  const s = petOf(id)
+  if (!s) return { ...ZERO_ATTRS }
+  const lv = Math.max(1, Math.min(PET_MAX_LEVEL, Math.floor(num(level, 1))))
+  const st = Math.max(1, Math.min(3, Math.floor(num(stage, 1))))
+  const scale = Math.floor((lv - 1) / 10) + (st - 1)
+  const b = PET_ELEMENT_BONUS[s.element]
+  return {
+    wuli: b.wuli * scale,
+    zhili: b.zhili * scale,
+    tizhi: b.tizhi * scale,
+    minjie: b.minjie * scale,
+  }
+}
+
+/** 把宠物被动加到人物属性上。返回新对象，绝不改传入的 owner */
+export function withPetPassive(owner: Attrs, pet: Attrs | null | undefined): Attrs {
+  return sumAttrs(owner, pet ?? ZERO_ATTRS)
+}
+
 export function petDecide(input: PetAIInput): PetAIDecision {
   const src = input && typeof input === 'object' ? input : null
   const px = num(src?.x, 0)
