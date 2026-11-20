@@ -25,3 +25,24 @@ export function lerpAngle(from: number, to: number, t: number): number {
   const d = Math.atan2(Math.sin(nb - na), Math.cos(nb - na))
   return a + d * k
 }
+
+/**
+ * 位置纠偏偏移的线性衰减。GameScene 用一个视觉偏移把「服务器纠偏」摊到若干帧里，
+ * 这里把那套算术收成纯函数：剩余时间按比例缩小偏移，归零时清干净。
+ *
+ * demo 自创：保持原有 100ms 线性口径（不是新算法），只是让它可单测、可复用。
+ * 非有限输入退到「偏移归零」，不让坏数字进渲染。
+ */
+export function correctionDecay(
+  offset: Pos, remainingMs: number, deltaMs: number, totalMs: number,
+): { offset: Pos; remainingMs: number } {
+  const span = Number.isFinite(totalMs) && totalMs > 0 ? totalMs : 100
+  const left = Number.isFinite(remainingMs) ? Math.max(0, Math.min(span, remainingMs)) : 0
+  const dt = Number.isFinite(deltaMs) && deltaMs > 0 ? deltaMs : 0
+  const next = Math.max(0, left - dt)
+  if (next <= 0) return { offset: { x: 0, y: 0 }, remainingMs: 0 }
+  const k = next / span
+  const x = Number.isFinite(offset?.x) ? offset.x : 0
+  const y = Number.isFinite(offset?.y) ? offset.y : 0
+  return { offset: { x: x * k, y: y * k }, remainingMs: next }
+}

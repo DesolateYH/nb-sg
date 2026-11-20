@@ -33,7 +33,7 @@ import { ConnMask } from '../ui/connMask'
 import { Interpolator } from '../net/Interpolator'
 import { ServerClock } from '../net/ServerClock'
 import { Reconciler, driftMode } from '../net/Reconciler'
-import { lerpAngle } from '../net/motionSmooth'
+import { lerpAngle, correctionDecay } from '../net/motionSmooth'
 import { drawBackdrop } from '../render/Backdrop'
 import { drawRim, rimCameraBounds } from '../render/rim'
 import { drawSteles } from '../render/steles'
@@ -1976,15 +1976,14 @@ export class GameScene extends Phaser.Scene {
 
   private renderSelf(delta: number): void {
     const p = this.recon.local
-    if (this.offsetLeftMs > 0) {
-      this.offsetLeftMs = Math.max(0, this.offsetLeftMs - delta)
-      const k = this.offsetLeftMs / SMOOTH_MS
-      this.offsetX *= k
-      this.offsetY *= k
-    } else {
-      this.offsetX = 0
-      this.offsetY = 0
-    }
+    // 纠偏偏移的线性衰减抽成纯函数（口径与原来完全一致：100ms 摊完），
+    // 顺手把非有限 delta 挡在渲染之外。
+    const decay = correctionDecay(
+      { x: this.offsetX, y: this.offsetY }, this.offsetLeftMs, delta, SMOOTH_MS,
+    )
+    this.offsetX = decay.offset.x
+    this.offsetY = decay.offset.y
+    this.offsetLeftMs = decay.remainingMs
 
     const x = p.x + this.offsetX
     const y = p.y + this.offsetY
