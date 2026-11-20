@@ -80,3 +80,33 @@ export function nextDiscoveryTarget(
   }
   return best
 }
+
+/**
+ * 探索称号：按踏勘进度分档，给一个称号、档位序号与「下一档还差多少」。
+ * ⚠ 称号文字是 demo 自创。进度由 explorationProgress 算，坏存档按 0 档。
+ */
+const RANKS = [
+  { min: 0, title: '初来乍到' },
+  { min: 2, title: '略识路径' },
+  { min: 4, title: '走遍溪流' },
+  { min: 6, title: '踏破古迹' },
+  { min: 9, title: '巴郡通' },
+]
+
+export function explorationRank(visited: readonly string[]): {
+  title: string
+  tier: number
+  next: string
+} {
+  const p = explorationProgress(visited)
+  let idx = 0
+  for (let i = 0; i < RANKS.length; i++) {
+    if (p.visited >= RANKS[i].min) idx = i
+  }
+  const nextRank = RANKS[idx + 1]
+  return {
+    title: RANKS[idx].title,
+    tier: idx,
+    next: nextRank ? `再踏勘 ${nextRank.min - p.visited} 座可得「${nextRank.title}」` : '',
+  }
+}
