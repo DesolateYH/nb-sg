@@ -219,3 +219,19 @@ export function chargePoseOf(
     tremor: charge === 0 ? 0 : charge * Math.sin(t * 0.06) * MOB_CHARGE_TREMOR_PX,
   }
 }
+
+/** 受击峰值时身体后仰的距离（像素）。**demo 自创的表现参数** */
+export const MOB_HIT_LEAN_PX = 6
+/** 受击时身体的轻微抬升（像素） */
+const MOB_HIT_LIFT_PX = 2
+
+/**
+ * 从受击闪白强度派生身体后仰。闪白与击退硬直共用「刚被打到」这个时间窗，
+ * 不必往协议里加字段；纯表现，不改命中判定与击退速度。
+ */
+export function hitReactionOf(
+  flash: number,
+): { lean: number; lift: number } {
+  const f = Number.isFinite(flash) ? Math.max(0, Math.min(1, flash)) : 0
+  return { lean: f * MOB_HIT_LEAN_PX, lift: f * MOB_HIT_LIFT_PX }
+}

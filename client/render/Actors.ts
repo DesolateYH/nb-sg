@@ -3,7 +3,7 @@ import { CLASSES } from '../../shared/classes'
 import { PLAYER_H } from '../../shared/constants'
 import type { AnimName, ClassId } from '../../shared/types'
 import { blinkOpen, breathe } from './blink'
-import { mobLungeOf } from './mobStage'
+import { hitReactionOf, mobLungeOf } from './mobStage'
 import { litColor, mix, shade, shadowOffset } from './light'
 import { Y_SCALE } from './project'
 import { softShadow } from './shadow'
@@ -1337,10 +1337,13 @@ export function drawMob(
   // 出招沿朝向前扑：swing 此前只在玩家武器上用，怪算了却不消费，
   // 于是一帧 attack 在画面上和待机一模一样。脚下朝向标记留在原地
   const lunge = mobLungeOf(p.swing, p.anim)
+  // 刚被打到的一瞬身体往后仰一下。闪白与击退硬直共用同一时间窗，
+  // 不必再往协议里加字段；这只改画面位置，不改碰撞与命中
+  const hit = hitReactionOf(p.flash)
   const tremor = Number.isFinite(p.tremor) ? p.tremor as number : 0
   const crouch = Number.isFinite(p.crouch) ? p.crouch as number : 0
-  const bx = p.sx + d.dx * lunge.forward + tremor
-  const by = p.sy + d.dy * lunge.forward - lunge.rise + crouch
+  const bx = p.sx + d.dx * (lunge.forward - hit.lean) + tremor
+  const by = p.sy + d.dy * (lunge.forward - hit.lean) - lunge.rise - hit.lift + crouch
   // 眨眼与呼吸要按**每只怪**错开相位，否则一屏怪像在合唱。
   // Pose.t 已经含了 ActorAnim 的 phase（按 id 哈希得来），拿它的小数位当 seed
   const seed = Math.floor((p.t % 1) * 997)
