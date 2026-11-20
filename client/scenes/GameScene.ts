@@ -14,7 +14,7 @@ import { nearGatherNode } from '../../shared/gather'
 import { GATHER_DEPTH, drawGatherNodes } from '../render/gatherNodes'
 import { WorldMapView } from '../render/worldMapView'
 import { equipBonus } from '../../shared/equip'
-import { MOBS, SLAM_RADIUS, SLAM_WINDUP_S } from '../../shared/mobs'
+import { SLAM_RADIUS, SLAM_WINDUP_S } from '../../shared/mobs'
 import { PROTOCOL_VERSION } from '../../shared/protocol'
 import type {
   DropNet, FieldNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
@@ -61,6 +61,7 @@ import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
+import { mobConfigOf } from '../render/mobStage'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
   playKill, playSlam,
@@ -861,7 +862,7 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'mob') {
       const net = this.latestMobs.find((e) => e.id === id)
       if (!net) return
-      const cfg = MOBS[net.type]
+      const cfg = mobConfigOf(net.type)
       // 用**这只怪自己的那块 Graphics**演死亡，而不是另画一个通用的灰方块。
       // 原来怪一死视图立刻 destroy、只留一个矩形残影，读起来是「凭空消失」。
       // 现在把视图从 mobViews 里摘走（renderMobs 就不再管它），
@@ -969,7 +970,7 @@ export class GameScene extends Phaser.Scene {
     if (!id) return null
     const mob = this.latestMobs.find((e) => e.id === id && !e.dead)
     if (mob) {
-      const cfg = Object.prototype.hasOwnProperty.call(MOBS, mob.type) ? MOBS[mob.type] : null
+      const cfg = mobConfigOf(mob.type)
       if (!cfg) return null
       return `${mob.elite ? '精英 ' : ''}${cfg.name}`
     }
@@ -2085,7 +2086,7 @@ export class GameScene extends Phaser.Scene {
     for (const net of this.latestMobs) {
       if (net.dead) continue
       seen.add(net.id)
-      const cfg = MOBS[net.type]
+      const cfg = mobConfigOf(net.type)
       let view = this.mobViews.get(net.id)
       if (!view) {
         view = {
