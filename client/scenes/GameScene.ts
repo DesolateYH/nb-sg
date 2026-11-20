@@ -33,6 +33,7 @@ import { ConnMask } from '../ui/connMask'
 import { Interpolator } from '../net/Interpolator'
 import { ServerClock } from '../net/ServerClock'
 import { Reconciler, driftMode } from '../net/Reconciler'
+import { lerpAngle } from '../net/motionSmooth'
 import { drawBackdrop } from '../render/Backdrop'
 import { drawRim, rimCameraBounds } from '../render/rim'
 import { drawSteles } from '../render/steles'
@@ -147,6 +148,8 @@ interface RemoteView {
   flashUntil: number
   /** 步态、挥击、跑停缓动都攒在这里，一个角色一个 */
   anim: ActorAnim
+  /** 上一帧画出来的朝向。跨快照用最短弧抹平，避免骤然换向时抽一下 */
+  facing: number
 }
 
 interface ProjView {
@@ -176,6 +179,8 @@ const ELITE_SCALE = 1.35
 const MENU_INTERVAL_MS = 100
 
 const SMOOTH_MS = 100
+/** demo 自创：远端朝向抹平窗口。快照 100ms 一帧，骤然换向时直接画会抽一下 */
+const TURN_SMOOTH_MS = 80
 
 /** 系统提示：第一条的屏幕 y、每条之间的行距、活多久、末尾淡出多久、最多同时几条 */
 const NOTICE_Y = 90
@@ -2040,19 +2045,24 @@ export class GameScene extends Phaser.Scene {
           tint: CLASSES[net.cls].tint,
           flashUntil: 0,
           anim: new ActorAnim(net.id),
+          facing: net.facing,
         }
         this.remotes.set(net.id, view)
       }
+      // 远端朝向走最短弧平滑：快照 100ms 才来一帧，骤然换向时直接画
+      // net.facing 会让整个人抽一下。帧间隔先守门（切后台巨跳不喂给平滑）。
+      const turnK = Math.min(1, Math.min(this.game.loop.delta, 50) / TURN_SMOOTH_MS)
+      view.facing = lerpAngle(view.facing, net.facing, turnK)
       const sy = screenY(net.y)
       const d = depthOf(net.y)
       view.detail.setPosition(net.x, sy).setDepth(d)
       const a = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
       if (a.footfall) {
         playFootDust(this, net.x, net.y)
-        this.tracks.add(this.time.now, net.x, net.y, net.facing, a.foot)
+        this.tracks.add(this.time.now, net.x, net.y, view.facing, a.foot)
       }
       drawPlayer(view.detail, net.cls, {
-        sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
+        sx: 0, sy: 0, facing: view.facing, anim: net.anim, dead: net.dead,
         t: a.t, run: a.run, swing: a.swing,
         flash: flashAmount(view.flashUntil, this.time.now),
       })
@@ -2100,9 +2110,13 @@ export class GameScene extends Phaser.Scene {
           tint: cfg.tint,
           flashUntil: 0,
           anim: new ActorAnim(net.id),
+          facing: net.facing,
         }
         this.mobViews.set(net.id, view)
       }
+      // 怪同样抹平朝向（与远端玩家同一套，见上面的说明）
+      const turnK = Math.min(1, Math.min(this.game.loop.delta, 50) / TURN_SMOOTH_MS)
+      view.facing = lerpAngle(view.facing, net.facing, turnK)
       const sy = screenY(net.y)
       const d = depthOf(net.y)
       // 精英整只放大。缩放绕 Graphics 自身原点，所以几何仍然画在 (0,0)
@@ -2110,7 +2124,7 @@ export class GameScene extends Phaser.Scene {
         .setScale(net.elite ? ELITE_SCALE : 1)
       const ma = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
       drawMob(view.detail, cfg.shape, cfg.tint, {
-        sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
+        sx: 0, sy: 0, facing: view.facing, anim: net.anim, dead: net.dead,
         t: ma.t, run: ma.run, swing: ma.swing,
         flash: flashAmount(view.flashUntil, this.time.now),
       })
