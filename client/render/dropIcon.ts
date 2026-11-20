@@ -48,6 +48,17 @@ export const ICON_OF: Record<ItemId, IconKind> = {
   lugen: 'herb',
   canyu: 'trinket',
   chitiekuang: 'ore',
+  // 生活职业加工链：半成品/副产品沿用既有形，不新增形（ICON_KINDS 不变）
+  zhusi: 'herb',
+  zhuxie: 'herb',
+  luzha: 'herb',
+  lugao: 'pill',
+  yufen: 'pill',
+  huichunsan: 'pill',
+  tieding: 'ore',
+  kuangzha: 'ore',
+  yufu: 'trinket',
+  suiyu: 'trinket',
   tiejian: 'blade',
   taomuzhang: 'blade',
   jingtiedao: 'blade',
@@ -107,6 +118,17 @@ const TINT_OF: Partial<Record<ItemId, number>> = {
   pijia: 0xa07048,          // 皮甲：皮褐
   yupei: 0x7fc8a0,          // 玉佩：青玉
   huyufu: 0xd8c47a,         // 护玉符：黄玉
+  // 生活职业产物：同形必须各有色号（见 tests/dropIcon.test.ts 的撞色断言）
+  zhusi: 0xd7c25a,          // 竹丝：金黄
+  zhuxie: 0xa8b05a,         // 竹屑：暗黄绿
+  luzha: 0xbfc9a0,          // 芦渣：灰绿
+  lugao: 0xe0c070,          // 芦膏：金黄膏
+  yufen: 0xb8c8d8,          // 玉粉：白青
+  huichunsan: 0xe08a70,     // 回春散：赭红
+  tieding: 0xc07850,        // 铁锭：亮赤
+  kuangzha: 0x6f5a4a,       // 矿渣：暗褐
+  yufu: 0x7fc0d8,           // 玉符：青蓝
+  suiyu: 0xa8b8a0,          // 碎玉：灰青
 }
 
 /** 一件物品该用的主色。形状默认色由调用方传入 */

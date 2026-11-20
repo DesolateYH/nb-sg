@@ -501,3 +501,23 @@ tier 4（协议 / schema / 部署 infra / 依赖升级），无 package.json/loc
 
 以上四项都不是逻辑缺陷，而是「跨会话持久化」与「权威结算」的 schema 决定，
 在拿到明确授权前不动协议、存档与部署配置。
+## LANE AI/10（2026-11-20，生活职业 / 采集加工链 10 轮，3955 → 4018）
+
+10 轮全部交付并评审通过（round 4 首次 REJECT 已按 failure_scenario 补回归测试修复后
+PASS），**无最终 rejected / 丢弃项**。本批 tier 1-3，未触碰协议新字段 / 部署 infra /
+依赖升级；无 package.json / lock 变更，无 push / 远端 / 生产操作。
+新增的 10 个 ItemId 是**末尾追加枚举值**（itemId 在协议里仍是字符串），不是破坏性 schema 变更。
+
+因 tier 4 或「恰好 10 轮」预算而未做、但真实存在的候选（留给人工或下一批）：
+
+- **品质真正进存档 / 协议**：`shared/lifeQuality.ts` 目前按种子 + 专精 + 工具现算品质，
+  两端一致但服务端不认「这一件是精良」。要让品质绑定到具体背包格、可交易可持久，需要给
+  `InventorySlot` 加字段（协议 + 存档 schema 变更，tier 4）。
+- **专精经验与当前工具做成玩家持久状态**：现在 `lifeGrowth` 只算增量，调用方尚未写回；
+  把 `masteryXp` / `equippedTool` 放进 `SelfNet` 与存档需要新字段（tier 4）。
+- **三种工位的实体与交互**：`lifeRecipes` 定义了 cook / carve / forge，但村里只有铁匠炉；
+  加烹饪灶 / 玉雕台 / 熔炉要新增 NPC 实体、地图坐标与 `E` 交互分流（新实体 + 协议，tier 4）。
+- **加工读条与取消走服务端权威**：目前加工是纯派生的即时结果；做成可打断的读条要新增
+  `Command` 与权威状态（协议 schema 变更，tier 4）。
+- **Phaser 画面接线**：本批只交付纯数据与顾问文案；把工具/专精/品质画到菜单与地上物品
+  要改 `GameScene` / `Actors` / `Effects` 的渲染路径，留给带 `scripts/shot.mjs` 截图验收的轮次。

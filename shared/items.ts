@@ -75,6 +75,23 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   mj_kuangyanyong: { id: 'mj_kuangyanyong', name: '狂炎涌秘籍', kind: 'material', stackable: false },
   mj_lingmaijieluo: { id: 'mj_lingmaijieluo', name: '灵脉结络秘籍', kind: 'material', stackable: false },
   mj_jianzhen: { id: 'mj_jianzhen', name: '箭阵秘籍', kind: 'material', stackable: false },
+
+  // ── 生活职业加工链的产物。全部 ⚠ demo 自创（官方生活技能无考据数值）。
+  // 半成品与副产品都是 material：能卖、能继续当下一张方子的料；
+  // 回春散是 consumable，直接复用 handleUseItem 既有的 heal 用法 ──────
+  zhusi: { id: 'zhusi', name: '竹丝', kind: 'material', stackable: true },
+  lugao: { id: 'lugao', name: '芦膏', kind: 'material', stackable: true },
+  yufen: { id: 'yufen', name: '玉粉', kind: 'material', stackable: true },
+  tieding: { id: 'tieding', name: '铁锭', kind: 'material', stackable: true },
+  huichunsan: {
+    id: 'huichunsan', name: '回春散', kind: 'consumable', stackable: true,
+    use: { kind: 'heal', amount: 120 }, // ⚠ demo 自创：比金创药(100)高一档
+  },
+  yufu: { id: 'yufu', name: '玉符', kind: 'material', stackable: true },
+  zhuxie: { id: 'zhuxie', name: '竹屑', kind: 'material', stackable: true },
+  luzha: { id: 'luzha', name: '芦渣', kind: 'material', stackable: true },
+  suiyu: { id: 'suiyu', name: '碎玉', kind: 'material', stackable: true },
+  kuangzha: { id: 'kuangzha', name: '矿渣', kind: 'material', stackable: true },
 }
 
 /**
