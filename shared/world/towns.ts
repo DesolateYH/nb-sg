@@ -46,3 +46,25 @@ export function townOf(id: string): Town | null {
   if (typeof id !== 'string') return null
   return BY_ID.get(id as WaystationId) ?? null
 }
+
+/** 按等级筛城镇。未知层级返回空数组（外部输入不该抛错） */
+export function townsByTier(tier: TownTier): Town[] {
+  return TOWNS.filter((t) => t.tier === tier)
+}
+
+/**
+ * 离给定坐标最近的城镇（无距离上限，永远返回一座）。非有限坐标返回 null。
+ * 并列时取表里靠前的那座 —— TOWNS 顺序固定，结果确定。
+ */
+export function nearestTown(x: number, y: number): Town | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  let best: Town | null = null
+  let bestD = Infinity
+  for (const t of TOWNS) {
+    const d = Math.hypot(x - t.x, y - t.y)
+    if (!Number.isFinite(d) || d >= bestD) continue
+    bestD = d
+    best = t
+  }
+  return best
+}
