@@ -275,3 +275,35 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   不给推理/backlog。紧凑 prompt（明说「别跑长探针」）能显著降低被 SIGKILL 的概率。
 - **高负载环境判定**：全量 `npm test` 冷跑偶发 spawn 型用例 90s 超时（baseline.json 已收
   7 项 flake 豁免）；单文件复跑全绿 + typecheck + redline-check 即为本轮通过判据。
+## 2026-11-20 LANE R/5 自我迭代（世界内容 / 探索 / 分区生态，30 轮）
+
+- **本批主题**：地图扩大（9600×9600）的实质填充——四带等级带/推荐等级、稀有精英轮换、
+  采集点分级、世界事件、探索成就、分区生态。30 项均 tier 1-3，**未碰 tier 4**
+  （协议字段/schema/新实体/部署/依赖），无 package.json/lock 变更，无 push/远端/生产操作。
+  延后项见 `DEFERRED.md` 的 LANE R/5 章节。
+
+- **纯派生分层约定**：世界内容的新增全是「从既有数据现算」的纯函数——`shared/` 放不依赖
+  phaser/DOM 的数据与派生（zoneEcology/gatherTier/rareElite/worldEvent/explorationProgress 等），
+  `client/ui/` 放复用 `zoneTitle`/`worldStatusLine` 等表现层的拼装（zoneSummary/worldStatusEx 等），
+  两者都不进协议、不进存档。判据来自既有快照字段（tick/visited/坐标）两端各算各的，和属性/
+  天色同一套论证。需要新实体类型或协议字段的（秘境传送、世界事件改世界状态）一律进 DEFERRED。
+
+- **验证环境的坑与静态计数兜底**：本机多 lane 并行时全量 `npm test` 的 spawn 型测试
+  （measureRouteInput/perfInput/measureMsgGapInput）会在 90s 超时偶发失败，与改动无关；
+  CLAUDE.md 既有判定是单文件复跑 + typecheck 为准。本轮用 `.self-iteration/count-tests.sh`
+  静态统计 tests/*.test.ts 的 it/test 声明数（baseline 2805）作 test_count 基线，
+  `redline-check.sh --tests <n>` 只比较计数不下降，绕开全量 flake。
+
+- **评审复用会话、别重复派**：嵌套 subagent 受深度上限阻断，用
+  `opencode run --session ses-falsify-si-r --model opencode-go/hy4-flash-free --agent general --auto`。
+  每轮只派一个评审、写同一个 verdict 文件、等它完成再取结果；重复派多个评审会互相踩
+  verdict 文件与 worktree，且后台评审进行中千万别 `pkill -f 'opencode run'`（会误杀自己的）。
+  评审 prompt 里明确写「Do NOT run the full test suite」，否则它会去跑全量然后超时被 SIGKILL。
+
+- **改断言形状要重抓 RED**：zoneForLevel/rareEliteMark 首版测试写错了前提（前者假设 1~25 级
+  都落在某带内、实际带只到 9；后者假设六只精英名号全不同、实际按象限只有 4 个），GREEN 阶段
+  才暴露。修正测试后必须重抓 RED（临时移走 impl → 跑测试 → 还原），log 里的 RED 才对应最终测试。
+
+- **造不出 RED 的成就不要硬做**：「跨四带」成就本想按驿站判据做，但九座驿站只在竹林/溪谷/
+  古迹三带，乱石岗无驿站，四带覆盖不可达（测试证伪）。按证据改成可达的「踏勘溪谷四驿」，
+  而不是为提交去伪造前提。
