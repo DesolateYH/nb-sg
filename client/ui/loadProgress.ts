@@ -65,6 +65,26 @@ export function advanceView(current: LoadView, stage: LoadStage): LoadView {
   return next
 }
 
+/**
+ * 遮罩的无障碍表现。屏幕阅读器要在阶段变化时听到播报（polite，不抢话），
+ * 加载期间把整个区域标成 busy；系统开了「减少动效」就不跑进度条动画。
+ * 都是 demo 自创的表现参数，不进协议、不进存档。
+ */
+export interface MaskA11y {
+  live: 'polite' | 'off'
+  busy: boolean
+  animateBar: boolean
+}
+
+export function maskA11y(view: LoadView, reducedMotion: boolean): MaskA11y {
+  const done = shouldHide(view)
+  return {
+    live: done ? 'off' : 'polite',
+    busy: !done,
+    animateBar: !reducedMotion,
+  }
+}
+
 /** 世界首帧真的可看的三个前提，交给纯函数判，别散在 update 的分支里。 */
 export interface ReadyGate {
   online: boolean

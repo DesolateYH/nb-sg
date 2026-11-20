@@ -10,6 +10,8 @@ import { loadView } from '../client/ui/loadProgress'
 class FakeStyle {
   display = ''
   width = ''
+  transition = ''
+  pointerEvents = ''
   /** 由下面的 defineProperty 接管读写；这里先声明出来让 TS 知道有这个属性 */
   cssText = ''
   private decls: Record<string, string> = {}
@@ -127,6 +129,33 @@ describe('LoadMask 的 DOM 装配', () => {
     // 加载遮罩 50，ConnMask 60：首连失败时 ConnMask 能盖上来，玩家有手动出口。
     // 高于 10/25/30 的入场页与任务栏，所以正常加载期间画面仍被遮住。
     expect(css).toContain('z-index:50')
+  })
+
+  it('加载中吞输入、ARIA 标 busy；就绪后放开输入并停播报', () => {
+    const mask = new LoadMask()
+    const root = body.children[0]
+    mask.update(loadView('baking'))
+    expect(root.style.pointerEvents).toBe('auto')
+    expect(root.getAttribute('aria-live')).toBe('polite')
+    expect(root.getAttribute('aria-busy')).toBe('true')
+    mask.update(loadView('worldReady'))
+    expect(root.style.pointerEvents).toBe('none')
+    expect(root.getAttribute('aria-live')).toBe('off')
+    expect(root.getAttribute('aria-busy')).toBe('false')
+  })
+
+  it('减少动效偏好下进度条不做宽度动画', () => {
+    const normal = new LoadMask()
+    normal.update(loadView('baking'))
+    const normalFill = walk(body.children[0], 'load-mask-fill')!
+    expect(normalFill.style.transition).toContain('width')
+
+    body = new FakeElement()
+    vi.stubGlobal('document', { createElement: () => new FakeElement(), body })
+    const reduced = new LoadMask(true)
+    reduced.update(loadView('baking'))
+    const reducedFill = walk(body.children[0], 'load-mask-fill')!
+    expect(reducedFill.style.transition).toBe('none')
   })
 
   it('destroy 把整块从 body 摘掉，不留挡输入的残留', () => {

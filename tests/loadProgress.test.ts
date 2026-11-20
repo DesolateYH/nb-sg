@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest'
  */
 import {
   loadView, advanceView, clampPercent, shouldHide, percentLabel, maskDecision,
-  canDeclareWorldReady, type LoadStage,
+  canDeclareWorldReady, maskA11y, type LoadStage,
 } from '../client/ui/loadProgress'
 
 describe('loadView', () => {
@@ -94,6 +94,26 @@ describe('advanceView', () => {
     for (const s of order) { v = advanceView(v, s); seen.push(v.percent) }
     expect(seen).toEqual([0, 6, 22, 55, 82, 88, 100])
     expect(v.done).toBe(true)
+  })
+})
+
+describe('maskA11y', () => {
+  it('加载中用 polite 播报并把控件标成 busy，就绪后收掉', () => {
+    const loading = maskA11y(loadView('baking'), false)
+    expect(loading.live).toBe('polite')
+    expect(loading.busy).toBe(true)
+    expect(loading.animateBar).toBe(true)
+    const done = maskA11y(loadView('worldReady'), false)
+    expect(done.live).toBe('off')
+    expect(done.busy).toBe(false)
+  })
+
+  it('减少动效偏好只关掉进度条动画，不影响播报与 busy', () => {
+    const reduced = maskA11y(loadView('baking'), true)
+    expect(reduced.animateBar).toBe(false)
+    expect(reduced.live).toBe('polite')
+    expect(reduced.busy).toBe(true)
+    expect(maskA11y(loadView('worldReady'), true).animateBar).toBe(false)
   })
 })
 

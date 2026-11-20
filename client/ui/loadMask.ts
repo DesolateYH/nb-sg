@@ -1,4 +1,4 @@
-import { maskDecision, type LoadView } from './loadProgress'
+import { maskA11y, maskDecision, type LoadView } from './loadProgress'
 
 /**
  * 入场加载遮罩：一块盖满屏幕的 **DOM 覆盖层**，不是 Phaser 里的东西。
@@ -43,8 +43,9 @@ const CSS_TRACK = [
 const CSS_FILL = [
   'height:100%', 'width:0%', 'border-radius:99px',
   'background:linear-gradient(90deg, #8a6a2f, #e8c86a 70%, #f4dd9a)',
-  'transition:width .18s ease-out',
 ].join(';')
+/** 宽度动画单独写，偏好减少动效时能整条换成 none（demo 自创时长） */
+const BAR_TRANSITION = 'width .18s ease-out'
 const CSS_PCT = [
   'margin-top:10px', 'font-size:12px', 'color:#8b90a0', 'letter-spacing:0.1em',
 ].join(';')
@@ -54,8 +55,14 @@ export class LoadMask {
   private labelEl: HTMLDivElement
   private pctEl: HTMLDivElement
   private fillEl: HTMLDivElement
+  private reducedMotion: boolean
 
-  constructor() {
+  /** reducedMotion 可由调用方显式注入；缺省时读系统偏好（node 单测里没有 window，退化成 false） */
+  constructor(reducedMotion?: boolean) {
+    this.reducedMotion = reducedMotion ?? (
+      typeof window !== 'undefined'
+      && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+    )
     this.root = document.createElement('div')
     this.root.id = 'load-mask'
     this.root.style.cssText = CSS_ROOT
@@ -79,6 +86,7 @@ export class LoadMask {
     this.fillEl = document.createElement('div')
     this.fillEl.id = 'load-mask-fill'
     this.fillEl.style.cssText = CSS_FILL
+    this.fillEl.style.transition = this.reducedMotion ? 'none' : BAR_TRANSITION
     track.append(this.fillEl)
     this.pctEl = document.createElement('div')
     this.pctEl.id = 'load-mask-percent'
@@ -91,6 +99,16 @@ export class LoadMask {
   /** 照着纯函数的判据写 DOM；自己不算显隐、不算百分比。 */
   update(view: LoadView): void {
     const d = maskDecision(view)
+    const a = maskA11y(view, this.reducedMotion)
+    const live = a.live
+    if (this.root.getAttribute('aria-live') !== live) {
+      this.root.setAttribute('aria-live', live)
+    }
+    const busy = String(a.busy)
+    if (this.root.getAttribute('aria-busy') !== busy) {
+      this.root.setAttribute('aria-busy', busy)
+    }
+    this.fillEl.style.transition = a.animateBar ? BAR_TRANSITION : 'none'
     if (this.labelEl.textContent !== d.label) this.labelEl.textContent = d.label
     if (this.pctEl.textContent !== d.percentText) this.pctEl.textContent = d.percentText
     const width = `${d.barPercent}%`
