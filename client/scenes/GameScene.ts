@@ -36,7 +36,7 @@ import { Reconciler, driftMode } from '../net/Reconciler'
 import { drawBackdrop } from '../render/Backdrop'
 import { drawRim, rimCameraBounds } from '../render/rim'
 import { drawSteles } from '../render/steles'
-import { Ambient } from '../render/ambient'
+import { Ambient, windAt } from '../render/ambient'
 import {
   drawAimDisc, drawClickMarker, drawSelectRing, markerProgress,
 } from '../render/cursor'
@@ -1515,7 +1515,9 @@ export class GameScene extends Phaser.Scene {
     this.weatherVeilRect
       .setSize(this.scale.width, this.scale.height)
       .setFillStyle(veil.color, veil.alpha)
-    drawWeather(this.weatherFx, w, this.time.now, this.scale.width, this.scale.height)
+    // 雨丝倾角问全局风：草往哪边倒，雨就往哪边斜
+    drawWeather(this.weatherFx, w, this.time.now, this.scale.width, this.scale.height,
+      windAt(this.time.now / 1000))
     // 只在**换天**时报一句。每帧比一次 id 就够 —— 强度是连续的，id 不是
     if (w.id !== this.lastWeather) {
       // 开局那一次不报：玩家刚进来，第一条提示该是别的

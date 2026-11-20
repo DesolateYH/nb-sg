@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import { weatherAt, type Weather, type WeatherId } from '../../shared/weather'
+import type { Wind } from './ambient'
 import { mix } from './light'
 import { Y_SCALE } from './project'
 
@@ -43,15 +44,37 @@ function hash(i: number): number {
 }
 
 /**
+ * 雨丝的倾角。**demo 自创**，无官方数值出处。
+ *
+ * 倾角只问全局风（ambient.ts 的 windAt）：风往右吹，雨就往右下斜。
+ * 原来写死的 -0.28 是往左斜的，和风的去向相反 —— 画面里草往一边倒、
+ * 雨往另一边斜，读者不会说哪里不对，但会觉得这场雨是贴上去的。
+ *
+ * 只取方向（x / |wind|），不乘 gust：阵风让摆动幅度变，不该让雨忽然换角度。
+ * 非有限入参退化成竖直雨，不把 NaN 送进 Graphics。
+ */
+export function rainTilt(wind: Wind): number {
+  if (!wind || !Number.isFinite(wind.x) || !Number.isFinite(wind.y)) return 0
+  const len = Math.hypot(wind.x, wind.y)
+  if (!(len > 0)) return 0
+  const MAX = 0.6
+  return Math.min(MAX, Math.max(-MAX, (wind.x / len) * MAX))
+}
+
+/**
  * 画一帧天气。`w` 由 weatherAt(tick) 给，`timeMs` 用来驱动运动。
  * (vw, vh) 是屏幕尺寸 —— 这一层活在屏幕空间。
+ * `wind` 可选：传入时雨丝顺风斜；不传时保留原来的固定倾角。
  *
  * **调用方负责把 g 与 veil 的 scrollFactor 设成 0。**
  */
 export function drawWeather(
   g: Phaser.GameObjects.Graphics,
-  w: Weather, timeMs: number, vw: number, vh: number,
+  w: Weather, timeMs: number, vw: number, vh: number, wind?: Wind,
 ): void {
+  // 不传风时仍走老倾角 -0.28，既有调用方（含单测）画法逐字不变
+  const tilt = wind ? rainTilt(wind) : -0.28
+
   g.clear()
   if (w.strength <= 0.001) return
   // 画布被隐藏、或容器在布局中还没量出尺寸的那一帧，视口会是 0。
@@ -70,7 +93,7 @@ export function drawWeather(
         const x = (sx * vw + y * 0.28) % vw
         const len = 12 + hash(i + 91) * 16
         g.lineStyle(1.2, 0xdfe9f2, 0.18 + 0.3 * w.strength)
-        g.lineBetween(x, y, x - len * 0.28, y + len)
+        g.lineBetween(x, y, x + tilt * len, y + len)
       }
       // 地上的溅点：贴地的小横线，让雨「落到了地上」而不是穿过地面
       const splashes = Math.round(14 * w.strength)
