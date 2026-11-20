@@ -7,8 +7,9 @@
  * 协议 —— 两端从同一份驿站表和 visited 各算各的，必然同值。
  */
 
-import { travelEdges } from '../../shared/travel'
+import { travelEdges, caravanFleet } from '../../shared/travel'
 import { waystationOf } from '../../shared/waystation'
+import { toMap, type MapLayout } from './worldMap'
 
 /** 地图上的一条传送网络连线（世界坐标，渲染层再投影到屏幕） */
 export interface RouteLine {
@@ -39,4 +40,23 @@ export function routeLines(visited: readonly string[]): RouteLine[] {
     out.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y })
   }
   return out
+}
+/** 地图上一个商队标记。坐标已投影到地图像素，dir 是行进朝向 */
+export interface CaravanMark {
+  id: string
+  x: number
+  y: number
+  dir: number
+}
+
+/**
+ * 商队在世界地图上的标记：把 caravanFleet(tick) 的世界坐标经 toMap 投影到
+ * 地图像素。和 worldMapView 画其它标记走同一个 toMap，坐标口径才一致。
+ * 纯数据，不碰 Phaser；tick 非有限时 caravanFleet 已按 0 处理。
+ */
+export function caravanMarks(tick: number, layout: MapLayout): CaravanMark[] {
+  return caravanFleet(tick).map((c) => {
+    const p = toMap(c.x, c.y, layout)
+    return { id: c.id, x: p.x, y: p.y, dir: c.dir }
+  })
 }
