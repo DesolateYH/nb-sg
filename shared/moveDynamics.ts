@@ -26,3 +26,25 @@ export function accelerateToward(
   if (Math.abs(diff) <= step) return dst
   return cur + Math.sign(diff) * step
 }
+
+/**
+ * 帧率无关的指数平滑：current 按时间常数 λ 逼近 target。
+ *
+ * demo 自创：用于急停 / 转向等表现的平滑。指数形式让「一大步」和
+ * 「多小步」收敛到同一处，掉帧时动作不会突然变慢或变快。
+ * λ<=0 或 dt=0 时不动；任一输入非有限退到当前值（当前坏则退 0）。
+ */
+export function damp(current: number, target: number, lambda: number, dt: number): number {
+  // 当前值坏了整帧不动；目标坏了就当作「留在原处」
+  if (!Number.isFinite(current)) return 0
+  const cur = current
+  const dst = Number.isFinite(target) ? target : cur
+  if (!Number.isFinite(lambda) || lambda <= 0) return cur
+  if (!Number.isFinite(dt) || dt <= 0) return cur
+  const e = Math.exp(-lambda * dt)
+  // 不用 cur + (dst-cur)*(1-e)：dst-cur 对 ±MAX_VALUE 两端会溢出成
+  // Infinity，再乘 e=0 得到 NaN。改成凸组合，每一项都不超过端点幅度。
+  const out = cur * e + dst * (1 - e)
+  if (!Number.isFinite(out)) return Math.abs(cur) <= Math.abs(dst) ? cur : dst
+  return out
+}
