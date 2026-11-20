@@ -46,3 +46,23 @@ export function regionAt(x: number, y: number): Region | null {
   const id = ringAt(x, y)
   return BY_ID.get(id) ?? null
 }
+
+/**
+ * 分区推荐等级带。⚠ 全部是 **demo 自创** 的平衡值（官方不公布分区等级）：
+ * 四带逐级抬高，配合既有的怪等级（竹叶青 1 / 小猕猴 2 / 红貂 3 / 小红猪 5），
+ * 让「越往外越强」从一句说法变成玩家看得见的数字。
+ * 等级带不进协议、不进存档，两端各算各的 —— 和属性从 level 现算是同一套论证。
+ */
+const LEVEL_BANDS: Record<RegionId, { min: number; max: number }> = {
+  bamboo: { min: 1, max: 5 },
+  creek: { min: 5, max: 10 },
+  ruins: { min: 10, max: 18 },
+  scree: { min: 18, max: 30 },
+}
+
+export function regionLevelRange(id: string): { min: number; max: number; text: string } | null {
+  if (typeof id !== 'string') return null
+  if (!Object.prototype.hasOwnProperty.call(LEVEL_BANDS, id)) return null
+  const b = LEVEL_BANDS[id as RegionId]
+  return { ...b, text: `Lv.${b.min}~${b.max}` }
+}
