@@ -422,3 +422,25 @@ tier 4（协议 / schema / 部署 infra / 依赖升级），无 package.json/loc
   若同一对帧被多次采样可缓存，但当前每渲染帧只采一次，收益需实测确认。
 - `server/loop.ts: buildWorld` 每 tick 把全部实体转成 Net 对象后再按 AOI 裁；理论上可先裁后转，
   但世界那份被多个客户端共享，改成逐客户端转换是跨文件重构，留人工评估。
+
+## LANE AF/10（2026-11-20，宠物 / 召唤兽 10 轮，3997 → 4047）
+
+10 轮全部交付并评审通过（2 次 REJECT 均已按 `failure_scenario` 补 RED 并修复重审），
+**无最终 rejected / 丢弃项**；未触碰 tier 4（协议/schema、部署 infra、依赖升级），
+无 package.json/lock 变更，无 push / 远端 / 生产操作。
+
+本批新增的 `shared/pet.ts` 是**纯数据层**：图鉴、成长、捕捉、技能、AI、被动、实例、
+攻防、随行、外观共 10 组函数，目前只被测试引用。下面这些是「真宠物进游戏」必须做、
+但属于 tier 4 或需要带截图验收的跨文件接线，留给人工：
+
+- **协议接线（tier 4，破坏性 schema 变更）**：新增 ClientMsg（`petCapture` / `petDeploy` /
+  `petFeed`）、快照新增 `pets` 字段、`PROTOCOL_VERSION` 抬升并要求旧客户端刷新。
+  现在 API 只提供纯函数，服务器没有可以收宠物指令的入口。
+- **随行实体进快照（tier 4）**：`PetCompanion` 要被 `server/loop.ts` 塞进快照才能让客户端画出来。
+  复用现有 `FieldNet` 需要新增 kind（加枚举值也是协议变更）；复用 `guard` 会破坏既有
+  「守护阵」语义，所以没有动。真要接，建议新增独立 `pets` 数组而非挤进 fields。
+- **持久化（tier 4）**：`PetInstance` 进存档要改 DB 列 / 迁移脚本与部署，本批不碰。
+- **服务端 step 接线（tier 3，本批预算用尽）**：`stepPetCompanions` 与 `petDecide` /
+  `petAttackDamage` 要接进 `server/loop.ts` 的 tick 与 `GameScene` 的渲染循环才算可玩；
+  接线本身不改协议，但属于跨文件改动，建议下一批专门做并配 `scripts/shot.mjs` 截图验收。
+
