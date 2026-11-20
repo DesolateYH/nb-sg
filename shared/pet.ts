@@ -1,4 +1,5 @@
 import type { Attrs } from './attrs'
+import type { StatusApply } from './status'
 
 /**
  * 宠物 / 召唤兽系统的图鉴地基。
@@ -187,4 +188,107 @@ export function captureRoll(chance: number, roll: number): boolean {
   const c = Math.max(0, Math.min(100, chance))
   const r = Math.max(0, Math.min(99, Math.floor(roll)))
   return r < c
+}
+
+/**
+ * 宠物技能。招式名取官方召唤物 / 状态意象（铃鸣、灵脉、幻梦、摄魂等），
+ * **倍率、CD、状态时长全是 demo 自创**——官方只核实了召唤物存在，细节查不到。
+ */
+export type PetSkillId =
+  | 'lingming' | 'lingmai' | 'huameng'
+  | 'kunyue' | 'haolan' | 'xueyu' | 'zhongming' | 'lianhuo' | 'xuanjia'
+
+export type PetSkillTrigger = 'attack' | 'periodic' | 'hurt'
+
+export interface PetSkill {
+  readonly id: PetSkillId
+  readonly name: string
+  /** 触发时机。demo 自创 */
+  readonly trigger: PetSkillTrigger
+  /** 相对宠物普攻的伤害倍率。demo 自创 */
+  readonly mult: number
+  /** 内置冷却秒数。demo 自创 */
+  readonly cd: number
+  /** 命中时挂的状态，复用既有 StatusApply 通道 */
+  readonly applies: readonly StatusApply[]
+}
+
+export const PET_SKILLS: Readonly<Record<PetSkillId, PetSkill>> = {
+  lingming: { id: 'lingming', name: '铃鸣', trigger: 'attack', mult: 1, cd: 3, applies: Object.freeze([]) },
+  lingmai: {
+    id: 'lingmai', name: '灵脉', trigger: 'attack', mult: 1.3, cd: 6,
+    applies: Object.freeze([{ id: 'jiansu', duration: 2, mag: 20 }]),
+  },
+  huameng: {
+    id: 'huameng', name: '幻梦', trigger: 'hurt', mult: 0.8, cd: 10,
+    applies: Object.freeze([{ id: 'huanmeng', duration: 2 }]),
+  },
+  kunyue: { id: 'kunyue', name: '鲲跃', trigger: 'attack', mult: 1.6, cd: 8, applies: Object.freeze([]) },
+  haolan: {
+    id: 'haolan', name: '浩澜', trigger: 'periodic', mult: 2, cd: 14,
+    applies: Object.freeze([{ id: 'jiansu', duration: 3, mag: 30 }]),
+  },
+  xueyu: {
+    id: 'xueyu', name: '雪域', trigger: 'attack', mult: 1.2, cd: 5,
+    applies: Object.freeze([{ id: 'jiansu', duration: 2, mag: 20 }]),
+  },
+  zhongming: {
+    id: 'zhongming', name: '钟鸣', trigger: 'attack', mult: 1.4, cd: 7,
+    applies: Object.freeze([{ id: 'xuanyun', duration: 1.5 }]),
+  },
+  lianhuo: {
+    id: 'lianhuo', name: '连火', trigger: 'attack', mult: 1.3, cd: 5,
+    applies: Object.freeze([{ id: 'zhongdu', duration: 4, mag: 5 }]),
+  },
+  xuanjia: {
+    id: 'xuanjia', name: '玄甲', trigger: 'hurt', mult: 0.6, cd: 9,
+    applies: Object.freeze([{ id: 'xiandun', duration: 3, mag: 20 }]),
+  },
+}
+
+/** 每只兽的技能池，按进化阶段从头解锁。demo 自创 */
+const PET_SKILL_POOL: Readonly<Record<PetId, readonly PetSkillId[]>> = {
+  kun: Object.freeze(['kunyue', 'haolan']),
+  lingdie: Object.freeze(['lingming', 'lingmai', 'huameng']),
+  xueling: Object.freeze(['xueyu']),
+  juzhong: Object.freeze(['zhongming']),
+  luanniao: Object.freeze(['lianhuo']),
+  xuangui: Object.freeze(['xuanjia']),
+}
+const NO_SKILLS: readonly PetSkill[] = Object.freeze([])
+
+for (const s of Object.values(PET_SKILLS)) {
+  // 连 applies 里的状态模板一起冻结：只冻数组的话，调用方仍能改
+  // applies[0].mag，把共享模板改坏，之后每次技能命中都挂错状态。
+  for (const a of s.applies) Object.freeze(a)
+  Object.freeze(s)
+}
+Object.freeze(PET_SKILLS)
+Object.freeze(PET_SKILL_POOL)
+
+/** 该形态在阶段 stage 已解锁的技能。未知 id / stage<=0 返回空数组 */
+export function petSkillsOf(id: unknown, stage: number): readonly PetSkill[] {
+  if (!isPetId(id) || !Number.isFinite(stage) || stage <= 0) return NO_SKILLS
+  const pool = PET_SKILL_POOL[id]
+  const n = Math.min(pool.length, Math.floor(stage))
+  if (n <= 0) return NO_SKILLS
+  const out: PetSkill[] = []
+  for (let i = 0; i < n; i++) out.push(PET_SKILLS[pool[i]])
+  return Object.freeze(out)
+}
+
+/**
+ * 挑一招可以放的技能：触发条件匹配且冷却走完。
+ * 多招符合时按解锁顺序取第一招。**不碰随机、不碰时钟**——petCombat 层再决定伤害。
+ */
+export function pickPetSkill(
+  id: unknown, stage: number, trigger: PetSkillTrigger, cds?: Record<string, number> | null,
+): PetSkill | null {
+  for (const s of petSkillsOf(id, stage)) {
+    if (s.trigger !== trigger) continue
+    const remain = cds && Number.isFinite(cds[s.id]) ? cds[s.id] : 0
+    if (remain > 0) continue
+    return s
+  }
+  return null
 }
