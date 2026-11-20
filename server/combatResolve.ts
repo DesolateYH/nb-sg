@@ -1070,6 +1070,8 @@ export function resolvePlayerAction(
 
 /** 每 tick 推进全部弹丸并结算命中 */
 export function stepProjectiles(room: Room): void {
+  // 绝大多数 tick 场上没有弹丸，连数组都不用建——与空房跳过快照同一条思路。
+  if (room.projectiles.size === 0) return
   for (const pr of [...room.projectiles.values()]) {
     let alive = true
     for (let i = 0; i < SUBSTEPS_PER_TICK && alive; i++) {
