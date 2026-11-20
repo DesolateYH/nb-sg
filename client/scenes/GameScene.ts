@@ -68,6 +68,7 @@ import {
   drawProjectile, projColor, projGlow, spawnProjectileTrail, disposeFxPool, type CasterPose,
 } from '../render/Effects'
 import { Hud } from '../ui/Hud'
+import { bubbleMotion } from '../ui/slideMotion'
 import { QuestBar } from '../ui/questBar'
 import { Guide, bagPageOpen } from '../ui/guide'
 import { trackOf } from '../ui/targetSpots'
@@ -292,6 +293,7 @@ export class GameScene extends Phaser.Scene {
     text: Phaser.GameObjects.Text
     /** 气泡下方的尖角，一块小 Graphics */
     tail: Phaser.GameObjects.Graphics
+    born: number
     until: number
   }>()
   private latestDrops: DropNet[] = []
@@ -2226,7 +2228,8 @@ export class GameScene extends Phaser.Scene {
     // 尖角。**一块没有尖角的白框只是「屏幕上的一段字」**，加了尖角才读作
     // 「这句话是这个人说的」——一屏几个人同时说话时这一笔是必需的
     const tail = this.add.graphics().setDepth(1000000)
-    this.bubbles.set(playerId, { text: t, tail, until: performance.now() + 5000 })
+    const born = performance.now()
+    this.bubbles.set(playerId, { text: t, tail, born, until: born + 5000 })
   }
 
   private renderBubbles(): void {
@@ -2248,11 +2251,16 @@ export class GameScene extends Phaser.Scene {
         this.bubbles.delete(id)
         continue
       }
-      b.text.setPosition(pos.x, pos.y)
+      // 入场从下方淡入、退场向上淡出，纯数据见 ui/slideMotion.ts
+      const m = bubbleMotion(now - b.born, b.until - b.born)
+      b.text.setAlpha(m.alpha)
+      b.text.setPosition(pos.x, pos.y + m.offsetY)
+      b.tail.setAlpha(m.alpha)
       // 尖角每帧重画：气泡跟着人走，尖角要跟着气泡
       b.tail.clear()
       b.tail.fillStyle(0xe9edf6, 1)
-      b.tail.fillTriangle(pos.x - 5, pos.y - 1, pos.x + 5, pos.y - 1, pos.x, pos.y + 6)
+      const ty = pos.y + m.offsetY
+      b.tail.fillTriangle(pos.x - 5, ty - 1, pos.x + 5, ty - 1, pos.x, ty + 6)
     }
   }
 
