@@ -594,3 +594,29 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - 全量 `npm test` 的 spawn 型测试在本机被资源上限 SIGTERM（非回归）。判据仍是静态
   `it/test` 计数 + 目标测试文件全绿 + typecheck + `redline-check.sh --tests <n>`；
   评审用 `opencode run --session ses-falsify-si-ak --model opencode-go/hy4-flash-free --agent general --auto`。
+## 2026-11-20 LANE AL/10 自我迭代沉淀（玩家交易 / 摆摊 / 拍卖行 10 轮，3955 → 4010）
+
+- **交易层是纯数据派生，分层沿用既有规矩**：`shared/playerTradeTax` / `playerTradeFlow` /
+  `stallTrade` / `auctionTrade` / `consignment` / `marketQuote` / `tradeFingerprint` /
+  `tradeMatch` / `tradeReputation` 九个性模块 + `client/ui/tradePanelGuide` 一个文案模块，
+  全是纯函数、不进协议/存档，两端从同一份价表各算各的；数值全部 demo 自创并在文件头标注。
+  真正要落地的报文（trade_open/propose/confirm/result）、挂单持久化、税入账是 tier 4，
+  写进 `DEFERRED.md`，别在这里顺手改 `shared/protocol.ts` / `server/persistence.ts`。
+- **复用既有价表而不是造第二套物价**：摆摊建议价、寄售手费用的是 `shared/npc.ts` 的
+  `STOCK` / `BUYBACK`，货郎那条「收购价恒低于售价」的不变量不动。改这些派生函数时
+  先跑 `tests/shop.test.ts`，别把经济循环改成可以凭空印五铢。
+- **评审（falsifier）本批抓到 3 个真问题，全是浮点/注入而非逻辑分支**：
+  ① `commission` 用 `price/12.5` 在大额安全整数上把商四舍五入到整数，多收卖家 1 五铢；
+  ② `spreadPct` 用 `(high-low)/avg*100` + `Math.round`，`102.5` 被算成 `102.4999…` 误舍成 102；
+  ③ client/ui 文案把玩家可控的 `sellerId` 原样插入结构化行，能伪造押金字段与换行。
+  教训：涉及钱的百分比一律用整数拆分或 BigInt 精确四舍五入（`floor(price/100)*8 + floor((price%100)*8/100)`、
+  `(diff*100 + avg/2)/avg`），面向玩家的字符串一律先按字符集白名单收窄再插值。
+- **抗拒「测试先绿再改断言」**：本批 4 次 GREEN 阶段发现测试算错（revision、摊位费、默认排序、
+  物品件数），按 CLAUDE.md 既有约定改断言后都**移走 impl 重抓 RED**再 GREEN，
+  log 里的 RED 才对应最终测试。别把算错的前提带进提交。
+- **验证判定照旧**：本机多 lane 并发下全量 `npm test` 两次超时（spawn 型用例 flake），
+  用 `.self-iteration/count-tests.sh` 静态计数（3955 → 4010）+ 单文件 vitest +
+  `npm run typecheck` + `redline-check.sh --tests <n>` 判定，全程 typecheck EXIT=0。
+- **评审会话固定复用**：`opencode run --session ses-falsify-si-al --model opencode-go/hy4-flash-free
+  --agent general --auto`，只给 claim + 逐字 RED/GREEN + diff，不给推理/backlog；
+  prompt 明说「Do NOT run the full test suite」，否则评审会去跑全量然后超时。
