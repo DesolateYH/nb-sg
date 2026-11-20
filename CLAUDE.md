@@ -568,3 +568,29 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **测试前提写错也会造成 RED，别把实现正确当成 bug**：Elo 里"输给远强对手"几乎不掉分；低于基准分的软重置会被**往回拉高**而不是停在原值。写数值断言前先算清数学。
 - 聚合层（`arenaSummary`）复用 `rankGuide.rankBadge` 与 `arenaRank.rankLabel`，只做拼装，不重算罗马小段。
 - 验证仍是单文件 vitest + `npm run typecheck` + `redline-check.sh --tests <n>`；全量 `npm test` 在多 lane 下 spawn 型用例超时，baseline 用静态 `it()/test()` 计数（本轮 3955）。
+## 2026-11-20 LANE AK/10 自我迭代沉淀（帮会 / 社交组织全新玩法，10 轮）
+
+- **全新玩法也能纯数据落地**：帮会系统 10 个模块全部放 `shared/guild*.ts`，两端现算、
+  不进协议/存档。职位权限、资格、成长、捐献、任务、加成、花名册、公告、名片、里程碑
+  全是纯函数；真正的 guild 表 / 加入退出协议 / 服务端权威结算进 `DEFERRED.md`（tier 4）。
+- **复用既有通道是这批的主线**：`guildBonuses` 直接吃 `shared/attrs` 的 `sumAttrs/maxHpOf`；
+  `guildRoster` 用 `guildRoles` 的 `rankPower/rankName`；`guildAnnouncement` 复用
+  `shared/protocol` 的 `sanitizeChat`；`guildSummary` 拼 `guildGrowth/guildRoster/guildAnnouncement`；
+  `guildMilestone` 照 `achievement` 的 `progress` 形状做。新增社交/玩法读数时优先找现成派生函数。
+- **`sanitizeChat` 可复用到一切玩家自写文本**：它已剥双向控制符 / C0-C1、折叠空白、
+  截到 `CHAT_MAX_LEN`（100）。要更短的公告上限时，二次截断必须丢掉切点上的孤立高位
+  代理项（`[\uD800-\uDBFF]$`），否则 emoji 被画成替换字符。
+- **坏 level 派生容量要留原值**：`guildSummary` 里等级称号对 NaN 退化到 1 级、但容量
+  直接用原始 `memberCapacity(rawLevel)`（NaN → 0）。若在净化对象里先把 NaN 改成 1，
+  容量会变相变成 12，与「坏输入给 0」的测试和直觉都冲突。
+- **计数类输入用安全整数、不要 floor**：里程碑的 `cleanCount` 用
+  `Number.isSafeInteger(v) && v > 0`，小数 2.9 判脏数据归 0，而 `achievement` 的
+  `cleanCount` 是 `Math.floor`（那里有意接受小数等级）。同类函数先看数据语义再定净化口径。
+- **成员数两种口径要分清**：花名册 `rosterSummary` 按行计数；里程碑按 `Set(id)` 去重，
+  重复 id 只算一个人。两处别互相代理。
+- **评审抓非行为问题也要落地**：falsifier 指出过一处注释把线性花费写成「翻倍步进」，
+  虽不影响行为，提交前仍应改正并在 log 记一句。GREEN 之后必跑 `npm run typecheck`：
+  vitest 全绿但 `null` 赋给 `string` 字段的 TS2322 只有 tsc 能抓。
+- 全量 `npm test` 的 spawn 型测试在本机被资源上限 SIGTERM（非回归）。判据仍是静态
+  `it/test` 计数 + 目标测试文件全绿 + typecheck + `redline-check.sh --tests <n>`；
+  评审用 `opencode run --session ses-falsify-si-ak --model opencode-go/hy4-flash-free --agent general --auto`。
