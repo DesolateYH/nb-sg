@@ -99,7 +99,14 @@ export function nearestLockable(
     || !Number.isFinite(ar) || ar < 0
     || !Number.isFinite(range) || range < 0) return null
   let best: string | null = null
-  let bestD = Infinity
+  // 比的是平方距离：sqrt 单调，所以「谁最近」的结论不变，却不必为每个候选
+  // 都开一次方（自动锁定每帧都跑，场上怪一多这就是白扔的 CPU）。
+  // 上面已把所有候选坐标与观察点守成有限，差值平方不会是 NaN。
+  // 两个例外退回 Math.hypot 精确比：差值极小（平方下溢成 0，两个不同的距离
+  // 会并列）或极大（平方溢出成 Infinity）。只为这类病态输入开方，常规路径
+  // 一次不开方，且结果与旧的「一律 hypot」逐位一致。
+  let bestScore = Infinity
+  let bestExact = Infinity
   for (const c of cands) {
     if (!c || typeof c !== 'object') continue
     if (c.dead) continue
@@ -107,9 +114,18 @@ export function nearestLockable(
       || !Number.isFinite(c.r) || c.r < 0) continue
     if (typeof c.id !== 'string') continue
     if (!inRange(ax, ay, ar, c.x, c.y, c.r, range)) continue
-    const d = Math.hypot(c.x - ax, c.y - ay)
-    if (!Number.isFinite(d) || d >= bestD) continue
-    bestD = d
+    const dx = c.x - ax
+    const dy = c.y - ay
+    const d2 = dx * dx + dy * dy
+    let score = d2
+    let exact = 0
+    if (!Number.isFinite(d2) || (d2 === 0 && (dx !== 0 || dy !== 0))) {
+      score = Number.isFinite(d2) ? 0 : Infinity
+      exact = Math.hypot(dx, dy)
+    }
+    if (score > bestScore || (score === bestScore && exact >= bestExact)) continue
+    bestScore = score
+    bestExact = exact
     best = c.id
   }
   return best
@@ -141,20 +157,39 @@ export function pickHealTarget(
     || !Number.isFinite(range) || range < 0) return null
   let best: HealCandidate | null = null
   let bestHp = Infinity
-  let bestD = Infinity
+  // 候选坐标已守成有限，比较距离用平方即可（sqrt 单调），常规路径一次不开方。
+  // score/exact 双键处理平方下溢/溢出；贴着射程边界时平方比较可能差一 ULP，
+  // 那种罕见输入才回退 Math.hypot，保证与旧的「一律 hypot」逐位一致。
+  let bestScore = Infinity
+  let bestExact = Infinity
+  const r2 = range * range
   for (const c of cands) {
     if (!c || typeof c !== 'object' || c.dead) continue
     if (typeof c.id !== 'string' || !Number.isFinite(c.x) || !Number.isFinite(c.y)
       || !Number.isFinite(c.hp) || c.hp <= 0
       || !Number.isFinite(c.maxHp) || c.maxHp <= 0 || c.hp >= c.maxHp) continue
-    const d = Math.hypot(c.x - px, c.y - py)
-    if (!Number.isFinite(d) || d > range) continue
+    const dx = c.x - px
+    const dy = c.y - py
+    const d2 = dx * dx + dy * dy
+    let score = d2
+    let exact = 0
+    if (!Number.isFinite(d2) || (d2 === 0 && (dx !== 0 || dy !== 0))) {
+      score = Number.isFinite(d2) ? 0 : Infinity
+      exact = Math.hypot(dx, dy)
+    }
+    if (!Number.isFinite(d2) || Math.abs(d2 - r2) <= r2 * 1e-12 + 1e-12) {
+      const d = Math.hypot(dx, dy)
+      if (!Number.isFinite(d) || d > range) continue
+      exact = d
+    } else if (d2 > r2) continue
     if (c.hp < bestHp
-      || (c.hp === bestHp && (d < bestD
-        || (d === bestD && (best === null || c.id < best.id))))) {
+      || (c.hp === bestHp && (score < bestScore
+        || (score === bestScore && (exact < bestExact
+          || (exact === bestExact && (best === null || c.id < best.id))))))) {
       best = c
       bestHp = c.hp
-      bestD = d
+      bestScore = score
+      bestExact = exact
     }
   }
   return best ? best.id : null

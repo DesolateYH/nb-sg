@@ -144,6 +144,9 @@ function separateMobs(room: Room): void {
       const b = list[j]
       const dx = b.x - a.x
       const dy = b.y - a.y
+      // 欧氏距离不小于任一轴的绝对差：只要一轴已经拉开了 min，就绝不可能
+      // 需要分离，省下这一次开方。满房 40 怪时这里原本每 tick 要开方 780 次。
+      if (Math.abs(dx) >= min || Math.abs(dy) >= min) continue
       const d = Math.hypot(dx, dy)
       if (d >= min || d < 0.001) continue
       const push = (min - d) / 2
@@ -235,7 +238,9 @@ function flushDirty(room: Room): void {
 }
 
 function expireDrops(room: Room): void {
-  for (const d of [...room.drops.values()]) {
+  // 直接遍历 Map：JS 允许在 for..of 里删除当前项，不必先拷一份数组。
+  // 每 tick 省掉一次数组分配与 values() 调用（掉落常常为空表）。
+  for (const [, d] of room.drops) {
     d.ttl -= TICK_DT
     if (d.ttl <= 0) room.drops.delete(d.id)
   }
@@ -265,9 +270,14 @@ function autoPickup(room: Room): void {
       if (dist > PICKUP_RANGE) continue
       candidates.push({ p, dist })
     }
-    candidates.sort((a, b) => (
-      a.dist - b.dist || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0)
-    ))
+    // 0/1 个候选时排序是纯无用功：没组队时 partyOf 就是 [自己]，而掉落
+    // 常常出现在没人附近的地方。跳过这一次 sort，结果完全不变（单元素
+    // 数组排不排都一样；空数组连比较器都不会被调用）。
+    if (candidates.length > 1) {
+      candidates.sort((a, b) => (
+        a.dist - b.dist || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0)
+      ))
+    }
     for (const { p } of candidates) {
       if (grabDrop(room, p, d) !== 'ok') continue
       room.events.push({
