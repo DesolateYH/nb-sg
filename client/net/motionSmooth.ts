@@ -83,3 +83,29 @@ export function predictLead(pos: Pos, vel: Pos, leadMs: number, maxPx: number): 
   if (!Number.isFinite(ox) || !Number.isFinite(oy)) return { x: px, y: py }
   return { x: ox, y: oy }
 }
+
+/**
+ * 平滑纠偏：从 current 朝 target 走，单步位移不超过 maxStep（匀速逼近）。
+ *
+ * demo 自创：给中等纠偏用 —— 比「一次吸附」柔和，又不会像指数平滑那样
+ * 永远差一截。剩余距离不足一步时精确落到 target，绝不过冲。
+ * 非有限输入退到起点；起点坏退原点；非正 maxStep 不动。
+ */
+export function smoothCorrectionStep(current: Pos, target: Pos, maxStep: number): Pos {
+  // 起点任一分量坏就整单退原点（与 finitePos 同口径）
+  if (!Number.isFinite(current?.x) || !Number.isFinite(current?.y)) return { x: 0, y: 0 }
+  const cx = current.x
+  const cy = current.y
+  // 目标任一分量坏就整单忽略这次纠偏，不顺着半个坏坐标走
+  const targetOk = Number.isFinite(target?.x) && Number.isFinite(target?.y)
+  const tx = targetOk ? target!.x : cx
+  const ty = targetOk ? target!.y : cy
+  if (!Number.isFinite(maxStep) || maxStep <= 0) return { x: cx, y: cy }
+  const dx = tx - cx
+  const dy = ty - cy
+  const d = Math.hypot(dx, dy)
+  if (!Number.isFinite(d) || d === 0) return { x: cx, y: cy }
+  if (d <= maxStep) return { x: tx, y: ty }
+  const k = maxStep / d
+  return { x: cx + dx * k, y: cy + dy * k }
+}
