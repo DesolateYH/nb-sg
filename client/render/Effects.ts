@@ -9,7 +9,7 @@ import { depthOf, screenY, Y_SCALE } from './project'
 import { CHARGE_R0, chargeMotes } from './castCharge'
 import {
   canBorrowFx, damagePopDrift, damagePopFontSize, deathPuffDust, DEATH_PUFF_DUST,
-  hitSparkAngles, levelUpRing, LEVEL_UP_RINGS, sparkScatter,
+  hitSparkAngles, levelUpRing, LEVEL_UP_RINGS, slamChunks, SLAM_CHUNKS, sparkScatter,
 } from './impactFeel'
 
 /**
@@ -1148,14 +1148,14 @@ export function playSlam(
   }
 
   // 掀起来的一圈土块：贴地飞出去，落点正好在判定边缘上
-  for (let i = 0; i < 14; i++) {
-    const a = (Math.PI * 2 * i) / 14 + 0.2
+  const chunks = slamChunks(SLAM_CHUNKS, radius, slamChunkSeq++ % 1024)
+  for (const p of chunks) {
     const d = scene.add
       .ellipse(x, sy, 10, 10 * Y_SCALE, 0x6b5a42, 0.7)
       .setDepth(DEPTH_FX_GROUND + 1)
     fadeOut(scene, d, {
-      x: x + Math.cos(a) * radius * 0.95,
-      y: sy + Math.sin(a) * radius * 0.95 * Y_SCALE,
+      x: x + p.dx,
+      y: sy + p.dy,
       scale: 0.3, alpha: 0,
       duration: 420, ease: 'Cubic.easeOut',
     })
@@ -1415,6 +1415,8 @@ export function playHitSpark(
 let damageSeq = 0
 /** 命中火花的序号，给射线抖动当种子。同为纯表现计数 */
 let hitSparkSeq = 0
+/** 重击土块的序号，给角度抖动当种子 */
+let slamChunkSeq = 0
 
 export function popDamage(
   scene: Phaser.Scene, x: number, y: number, amount: number,

@@ -44,6 +44,10 @@ export const HIT_SPARK_JITTER = 0.5
 export const LEVEL_UP_RINGS = 3
 /** 死亡扬尘团数（沿用旧实现） */
 export const DEATH_PUFF_DUST = 3
+/** 重击掀起土块数（沿用旧实现） */
+export const SLAM_CHUNKS = 14
+/** 土块相对均分基准角的最大抖动（demo 自创，弧度） */
+export const SLAM_CHUNK_ANGLE_JITTER = 0.18
 
 /** 升级金环一层的节奏：延迟、上冲高度、扩张倍率、时长 */
 export interface RingTiming {
@@ -255,4 +259,25 @@ export function deathPuffDust(i: number): DustPuff {
 export function canBorrowFx(live: number, cap: number): boolean {
   if (!Number.isFinite(live) || !Number.isFinite(cap)) return false
   return live < cap
+}
+
+/**
+ * 重击掀起的土块落点（相对爆点的屏幕偏移）。
+ *
+ * 基准角 `(2πi)/count + 0.2`、落点半径 `radius*0.95`、dy 压 Y_SCALE 都沿用旧值；
+ * 唯一的新东西是按种子的小幅角度抖动（±0.18 弧度）：旧实现每记重击都掀出
+ * 一模一样的 14 块，连着几下会看出是复制粘贴。非有限参数返回空数组。
+ */
+export function slamChunks(count: number, radius: number, seed: number): SparkPoint[] {
+  if (!Number.isFinite(count) || count <= 0) return []
+  if (!Number.isFinite(radius) || !Number.isFinite(seed)) return []
+  const n = Math.ceil(count)
+  const out: SparkPoint[] = []
+  for (let i = 0; i < n; i++) {
+    const base = ((Math.PI * 2 * i) / count) + 0.2
+    const a = base + (hash01(seed + i * 3.7) - 0.5) * 2 * SLAM_CHUNK_ANGLE_JITTER
+    const r = radius * 0.95
+    out.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * Y_SCALE })
+  }
+  return out
 }
