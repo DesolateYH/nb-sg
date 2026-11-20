@@ -157,20 +157,39 @@ export function pickHealTarget(
     || !Number.isFinite(range) || range < 0) return null
   let best: HealCandidate | null = null
   let bestHp = Infinity
-  let bestD = Infinity
+  // 候选坐标已守成有限，比较距离用平方即可（sqrt 单调），常规路径一次不开方。
+  // score/exact 双键处理平方下溢/溢出；贴着射程边界时平方比较可能差一 ULP，
+  // 那种罕见输入才回退 Math.hypot，保证与旧的「一律 hypot」逐位一致。
+  let bestScore = Infinity
+  let bestExact = Infinity
+  const r2 = range * range
   for (const c of cands) {
     if (!c || typeof c !== 'object' || c.dead) continue
     if (typeof c.id !== 'string' || !Number.isFinite(c.x) || !Number.isFinite(c.y)
       || !Number.isFinite(c.hp) || c.hp <= 0
       || !Number.isFinite(c.maxHp) || c.maxHp <= 0 || c.hp >= c.maxHp) continue
-    const d = Math.hypot(c.x - px, c.y - py)
-    if (!Number.isFinite(d) || d > range) continue
+    const dx = c.x - px
+    const dy = c.y - py
+    const d2 = dx * dx + dy * dy
+    let score = d2
+    let exact = 0
+    if (!Number.isFinite(d2) || (d2 === 0 && (dx !== 0 || dy !== 0))) {
+      score = Number.isFinite(d2) ? 0 : Infinity
+      exact = Math.hypot(dx, dy)
+    }
+    if (!Number.isFinite(d2) || Math.abs(d2 - r2) <= r2 * 1e-12 + 1e-12) {
+      const d = Math.hypot(dx, dy)
+      if (!Number.isFinite(d) || d > range) continue
+      exact = d
+    } else if (d2 > r2) continue
     if (c.hp < bestHp
-      || (c.hp === bestHp && (d < bestD
-        || (d === bestD && (best === null || c.id < best.id))))) {
+      || (c.hp === bestHp && (score < bestScore
+        || (score === bestScore && (exact < bestExact
+          || (exact === bestExact && (best === null || c.id < best.id))))))) {
       best = c
       bestHp = c.hp
-      bestD = d
+      bestScore = score
+      bestExact = exact
     }
   }
   return best ? best.id : null
