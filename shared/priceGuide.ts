@@ -1,0 +1,38 @@
+/**
+ * 物价指引：把货郎的买卖价表（shared/npc.ts）读成人能用的判断。
+ *
+ * 全部是纯函数，两端都能调；不进协议、不进存档。
+ * ⚠ 本模块所有价格都来自 demo 自创的价目表，官方考据文档没有物价数据。
+ */
+import { BUYBACK, STOCK } from './npc'
+import type { ItemId } from './types'
+
+export interface ResaleLoss {
+  /** 货郎卖给我们的价 */
+  buy: number
+  /** 货郎收回去的价 */
+  sell: number
+  /** 转手一次的净亏，buy - sell */
+  loss: number
+  /** 亏损百分比，四舍五入到整数（demo 展示用） */
+  lossPct: number
+}
+
+/**
+ * 一件货郎在卖的东西「买进来再卖回去」亏多少。
+ *
+ * 价值在于把那条「收购价一律低于出售价」的规矩**变成玩家能读到的数**：
+ * 商店页看到的是两个孤立的数字，这里说的是「这一下要亏掉一半」。
+ * 认不出（非字符串、原型链键、没在卖 / 不收的）一律 null。
+ */
+export function resaleLoss(id: ItemId): ResaleLoss | null {
+  if (typeof id !== 'string') return null
+  if (!Object.prototype.hasOwnProperty.call(STOCK, id)) return null
+  if (!Object.prototype.hasOwnProperty.call(BUYBACK, id)) return null
+  const buy = STOCK[id]
+  const sell = BUYBACK[id]
+  if (buy === undefined || sell === undefined) return null
+  if (!Number.isFinite(buy) || !Number.isFinite(sell)) return null
+  const loss = buy - sell
+  return { buy, sell, loss, lossPct: Math.round((loss / buy) * 100) }
+}
