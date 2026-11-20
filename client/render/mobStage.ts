@@ -96,3 +96,45 @@ export function mobActionOf(src: {
   if (src.anim === 'attack' || src.anim === 'run' || src.anim === 'cast') return src.anim
   return 'idle'
 }
+
+/**
+ * attack 保持的时长（毫秒）。**demo 自创的表现参数**：
+ * 略长于一次挥击曲线（Actors.SWING_MS=300），让整段挥击都能播完；
+ * 不改服务端 attackCd、命中判定或伤害。
+ */
+export const ATTACK_HOLD_MS = 320
+
+export interface MobAttackHold {
+  /** 这一帧真正拿去画的动作 */
+  action: MobAction
+  /** 是否是出招上升沿（调用方据此启动一次性挥击） */
+  strike: boolean
+  /** 新的保持截止时刻，下一帧原样传回来 */
+  until: number
+}
+
+/**
+ * 把一帧的 attack 保持成一个可见窗口，并给出一次性的 strike 触发。
+ *
+ * 服务端只在出招那个子步把 anim 设成 attack，下个子步就回 idle；
+ * 快照比模拟慢时客户端根本看不到那一帧。保持一小段时间，动作才读得出。
+ * 连续 attack 只算一次上升沿；起手 / 死亡立刻打断，不留僵尸攻击动作。
+ */
+export function attackHoldOf(
+  action: MobAction, prev: MobAction, nowMs: number, until: number,
+  holdMs: number = ATTACK_HOLD_MS,
+): MobAttackHold {
+  const now = Number.isFinite(nowMs) ? nowMs : 0
+  const curr = Number.isFinite(until) ? until : 0
+  const ms = Number.isFinite(holdMs) && holdMs > 0 ? holdMs : ATTACK_HOLD_MS
+
+  if (action === 'attack' && prev !== 'attack') {
+    return { action: 'attack', strike: true, until: now + ms }
+  }
+  if (action === 'attack') return { action, strike: false, until: curr }
+  // 只有回到待机/跑动时才续上保持；起手与死亡优先，直接清掉
+  if ((action === 'idle' || action === 'run') && now < curr) {
+    return { action: 'attack', strike: false, until: curr }
+  }
+  return { action, strike: false, until: 0 }
+}

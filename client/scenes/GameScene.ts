@@ -61,7 +61,9 @@ import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
-import { FACING_RATE, lerpAngle, mobActionOf, mobConfigOf } from '../render/mobStage'
+import {
+  FACING_RATE, attackHoldOf, lerpAngle, mobActionOf, mobConfigOf, type MobAction,
+} from '../render/mobStage'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
   playKill, playSlam,
@@ -150,6 +152,9 @@ interface RemoteView {
   anim: ActorAnim
   /** 怪的平滑朝向。玩家仍直接用快照 facing，只有怪走最短弧插值 */
   facing?: number
+  /** 怪出招保持窗口（毫秒时间戳）与上一帧动作，只在 mob 视图上用 */
+  attackUntil?: number
+  prevAction?: MobAction
 }
 
 interface ProjView {
@@ -2115,13 +2120,21 @@ export class GameScene extends Phaser.Scene {
       // 动作只在一处选：死亡 > 起手 > 出招 > 跑 > 待机。
       // anim 与 windup 是两条字段，分头判断会画出「圈在收、怪还在跑」
       const action = mobActionOf(net)
-      const ma = view.anim.sample(this.time.now, this.game.loop.delta, action)
+      // 出招保持一小段：快照频率低于模拟时，单帧 attack 会被整个漏掉
+      const held = attackHoldOf(
+        action, view.prevAction ?? 'idle', this.time.now, view.attackUntil ?? 0,
+      )
+      view.prevAction = action
+      view.attackUntil = held.until
+      if (held.strike) view.anim.strike(this.time.now)
+      const shown = held.action
+      const ma = view.anim.sample(this.time.now, this.game.loop.delta, shown)
       // 快照的 facing 会在跨 ±π 时跳变；走最短弧插值，怪不会瞬间掉头
       view.facing = lerpAngle(
         view.facing ?? net.facing, net.facing, this.game.loop.delta, FACING_RATE,
       )
       drawMob(view.detail, cfg.shape, cfg.tint, {
-        sx: 0, sy: 0, facing: view.facing, anim: action, dead: net.dead,
+        sx: 0, sy: 0, facing: view.facing, anim: shown, dead: net.dead,
         t: ma.t, run: ma.run, swing: ma.swing,
         flash: flashAmount(view.flashUntil, this.time.now),
       })
