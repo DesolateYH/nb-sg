@@ -14,6 +14,7 @@
 import { WAYSTATIONS, waystationOf, isWaystationId, nearestUnvisitedWaystation, type Waystation, type WaystationId } from './waystation'
 import { CLASSES } from './classes'
 import type { ClassId } from './types'
+import { ringAt, type Terrain } from './map'
 
 /** 路网里的一条边（两座驿站之间的一段路）。dist 是世界坐标里的直线距离 */
 export interface TravelEdge {
@@ -301,6 +302,19 @@ export function signpostText(id: string, px: number, py: number): string {
   if (d === 0) return `${w.name}　就在脚下`
   const bearing = bearingLabel(px, py, w.x, w.y)
   return `${w.name}　${bearing} ${d}　${feeBandLabel(w.fee)}`
+}
+
+/**
+ * 一条路网边两端分别落在哪个地带（按 a→b 顺序）。商队押送的「跨了几带」
+ * 直接由驿站坐标经 ringAt 现算 —— 地形边界改了（ringRadiusAt 的振幅）自动跟着变，
+ * 不另抄一份「这条边跨哪」的表。认不出的边返回 null。
+ */
+export function caravanBandSpan(edge: TravelEdge | null | undefined): [Terrain, Terrain] | null {
+  if (!edge || typeof edge !== 'object') return null
+  const a = waystationOf(edge.a)
+  const b = waystationOf(edge.b)
+  if (!a || !b) return null
+  return [ringAt(a.x, a.y), ringAt(b.x, b.y)]
 }
 
 export function travelEdges(): TravelEdge[] {
