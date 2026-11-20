@@ -11,7 +11,7 @@
  * 公布驿站之间的道路数据，逐条在注释里标明。
  */
 
-import { WAYSTATIONS, waystationOf, type Waystation, type WaystationId } from './waystation'
+import { WAYSTATIONS, waystationOf, isWaystationId, type Waystation, type WaystationId } from './waystation'
 import { CLASSES } from './classes'
 import type { ClassId } from './types'
 
@@ -171,6 +171,45 @@ export function feeBandLabel(fee: number): string {
   if (!Number.isFinite(fee) || fee <= 0) return '免费'
   if (fee < 60) return '溪谷'
   return '古迹'
+}
+
+/**
+ * 路网上 from -> to 的一条最短路（BFS，按路网边数最少）。返回驿站 id 序列，
+ * 含首尾；同源同终点返回单点；任一端认不出返回空数组。
+ *
+ * 路网是一棵树（travelEdges 的 MST），所以两点之间恰好只有一条简单路径，
+ * BFS 的「最短」与「唯一」在这里是一回事 —— 结果两端各算各的必然同值，
+ * 不进协议（路径可由 WAYSTATIONS 现算）。
+ */
+export function routeBetween(from: string, to: string): WaystationId[] {
+  if (!isWaystationId(from) || !isWaystationId(to)) return []
+  if (from === to) return [from]
+  const adj = new Map<WaystationId, WaystationId[]>()
+  for (const e of travelEdges()) {
+    if (!adj.has(e.a)) adj.set(e.a, [])
+    if (!adj.has(e.b)) adj.set(e.b, [])
+    adj.get(e.a)!.push(e.b)
+    adj.get(e.b)!.push(e.a)
+  }
+  const prev = new Map<WaystationId, WaystationId>()
+  const seen = new Set<WaystationId>([from])
+  const q: WaystationId[] = [from]
+  for (let h = 0; h < q.length && !seen.has(to); h++) {
+    for (const n of adj.get(q[h]) ?? []) {
+      if (seen.has(n)) continue
+      seen.add(n)
+      prev.set(n, q[h])
+      q.push(n)
+    }
+  }
+  if (!seen.has(to)) return []
+  const path: WaystationId[] = [to]
+  while (path[0] !== from) {
+    const p = prev.get(path[0])
+    if (p === undefined) return []
+    path.unshift(p)
+  }
+  return path
 }
 
 export function travelEdges(): TravelEdge[] {
