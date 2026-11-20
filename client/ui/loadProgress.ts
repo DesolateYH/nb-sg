@@ -40,3 +40,23 @@ const STAGE_VIEW: Record<LoadStage, LoadView> = {
 export function loadView(stage: LoadStage): LoadView {
   return { ...STAGE_VIEW[stage] }
 }
+
+/** 百分比永远落在 0..100；非有限值退化成 0（等价于「还没开始」）。 */
+export function clampPercent(n: number): number {
+  if (!Number.isFinite(n)) return 0
+  return Math.max(0, Math.min(100, n))
+}
+
+/**
+ * 里程碑事件推进器。**单调**：进度只增不减，`done` 一旦为真就不再撤销。
+ *
+ * 为什么需要它：这些事件来自不同地方（main.ts 的提交 / Phaser 的 create /
+ * update / 连接回调），异步顺序并不保证。比如首帧可能比「场景就绪」的回调
+ * 先到，或者重连回调在遮罩已经完成后才姗姗来迟。没有这道闸，晚到的旧事件
+ * 会把进度条拉回去，玩家看到进度倒退——比黑屏更让人以为游戏坏了。
+ */
+export function advanceView(current: LoadView, stage: LoadStage): LoadView {
+  const next = loadView(stage)
+  if (next.percent < current.percent || (current.done && !next.done)) return current
+  return next
+}
