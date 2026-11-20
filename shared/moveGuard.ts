@@ -53,3 +53,16 @@ export function clampMoveVector(dx: number, dy: number, maxSpeed: number): Pos {
   const k = maxSpeed / unitLen
   return { x: ux * k, y: uy * k }
 }
+
+/**
+ * 帧间隔守门：切后台 / 断点回来那一帧的巨跳不能整段喂给平滑器，
+ * 否则一帧就把人推过半张图，看起来像瞬移。
+ *
+ * demo 自创：默认上限 50ms（正好一个服务器 tick），超过就钳到上限。
+ * 非有限 dt 或非法上限返回 0——宁可这一帧不动，也不要 NaN 或穿越。
+ */
+export function clampDt(dt: number, maxDt = 50): number {
+  if (!Number.isFinite(dt) || !Number.isFinite(maxDt) || maxDt <= 0) return 0
+  if (dt <= 0) return 0
+  return Math.min(dt, maxDt)
+}
