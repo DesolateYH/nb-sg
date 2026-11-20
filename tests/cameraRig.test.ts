@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   cameraStep, clampCameraCenter, dampStep, deadzoneTarget, frameVelocity,
-  lookAheadOffset, lockFramingOffset, shakeForHit,
+  lookAheadOffset, lockFramingOffset, shakeForHit, shakeOverlap,
   type RigConfig, type RigState,
 } from '../client/render/cameraRig'
 
@@ -328,5 +328,36 @@ describe('lockFramingOffset — 锁敌时兼顾目标构图', () => {
     expect(lockFramingOffset(700, Infinity, 640, 360)).toEqual({ x: 0, y: 0 })
     expect(lockFramingOffset(700, 0, NaN, 360)).toEqual({ x: 0, y: 0 })
     expect(lockFramingOffset(700, 0, -1, 360)).toEqual({ x: 0, y: 0 })
+  })
+})
+
+describe('shakeOverlap — 连击震屏衰减', () => {
+  it('第一次震屏（上次在很久以前）给满强度', () => {
+    expect(shakeOverlap(1000, -1000, 0.006)).toBeCloseTo(0.006, 6)
+  })
+
+  it('紧接着的第二下只有 30% 强度', () => {
+    expect(shakeOverlap(1000, 1000, 0.006)).toBeCloseTo(0.0018, 6)
+  })
+
+  it('间隔过半时强度介于 30% 与满值之间', () => {
+    const got = shakeOverlap(1000, 870, 0.006)
+    expect(got).toBeGreaterThan(0.0018)
+    expect(got).toBeLessThan(0.006)
+  })
+
+  it('到达冷却窗口后恢复满强度', () => {
+    expect(shakeOverlap(1000, 740, 0.006)).toBeCloseTo(0.006, 6)
+  })
+
+  it('负间隔（时钟倒退）按最重衰减处理，不放大', () => {
+    expect(shakeOverlap(1000, 1100, 0.006)).toBeCloseTo(0.0018, 6)
+  })
+
+  it('非有限入参退化为 0，不产生 NaN', () => {
+    expect(shakeOverlap(NaN, 1000, 0.006)).toBe(0)
+    expect(shakeOverlap(1000, Infinity, 0.006)).toBe(0)
+    expect(shakeOverlap(1000, 0, NaN)).toBe(0)
+    expect(shakeOverlap(1000, 0, 0.006, NaN)).toBe(0)
   })
 })

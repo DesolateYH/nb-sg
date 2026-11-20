@@ -250,3 +250,24 @@ function framingAxis(d: number, half: number, margin: number): number {
   if (over <= 0) return 0
   return Math.sign(d) * Math.min(CAM_LOCK_MAX_SHIFT, over / 2)
 }
+
+/** 连击震屏的冷却窗口（demo 自创）：窗口内的新震屏按间隔比例衰减 */
+export const CAM_SHAKE_COOLDOWN = 260
+
+/**
+ * 连续受击时的震屏衰减：距上一次震屏越近，新的一下越轻（最低 30%），
+ * 到冷却窗口才恢复满强度。否则连击每一下都把 Phaser 的 shake 从满强度重启，
+ * 几秒就能晃到晕。时钟倒退按"紧接着"处理，绝不放大。
+ */
+export function shakeOverlap(
+  now: number, lastShakeAt: number, intensity: number,
+  cooldownMs = CAM_SHAKE_COOLDOWN,
+): number {
+  if (!Number.isFinite(now) || !Number.isFinite(lastShakeAt)
+    || !Number.isFinite(intensity) || intensity <= 0
+    || !Number.isFinite(cooldownMs) || cooldownMs <= 0) return 0
+  const since = now - lastShakeAt
+  if (!Number.isFinite(since) || since >= cooldownMs) return intensity
+  const f = since <= 0 ? 0 : since / cooldownMs
+  return intensity * (0.3 + 0.7 * f)
+}

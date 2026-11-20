@@ -627,6 +627,7 @@ describe('GameScene 缩放监听生命周期', () => {
     Object.assign(scene, {
       camReady: true, camX: 5000, camY: 3000,
       lookX: 120, lookY: -80, lastVelX: 900, lastVelY: 400,
+      lastShakeAt: 12345,
       camBounds: { x: 1, y: 2, w: 3, h: 4 },
     })
 
@@ -641,6 +642,7 @@ describe('GameScene 缩放监听生命周期', () => {
     expect(scene.lookY).toBe(0)
     expect(scene.lastVelX).toBe(0)
     expect(scene.lastVelY).toBe(0)
+    expect(scene.lastShakeAt).toBe(0)
     expect(scene.camBounds).toEqual({ x: 0, y: 0, w: 0, h: 0 })
   })
 })

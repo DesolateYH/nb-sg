@@ -61,7 +61,7 @@ import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import {
   CAM_DEADZONE_X, CAM_DEADZONE_Y, CAM_FOLLOW_LAMBDA,
   CAM_LOOKAHEAD_LAMBDA, CAM_LOOKAHEAD_MAX, CAM_LOOKAHEAD_REF_SPEED,
-  cameraStep, lockFramingOffset, shakeForHit, type RigConfig,
+  cameraStep, lockFramingOffset, shakeForHit, shakeOverlap, type RigConfig,
 } from '../render/cameraRig'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
@@ -370,6 +370,8 @@ export class GameScene extends Phaser.Scene {
   private lastVelY = 0
   private lookX = 0
   private lookY = 0
+  /** 上一次震屏的时刻，给 shakeOverlap 算连击衰减 */
+  private lastShakeAt = 0
   /** 小地图的静态层（烤好的贴图）与每帧重画的点层 */
   private miniBase!: Phaser.GameObjects.RenderTexture
   private miniBlips!: Phaser.GameObjects.Graphics
@@ -637,6 +639,7 @@ export class GameScene extends Phaser.Scene {
       this.lookY = 0
       this.lastVelX = 0
       this.lastVelY = 0
+      this.lastShakeAt = 0
       this.camBounds = { x: 0, y: 0, w: 0, h: 0 }
       disposeFxPool(this)
       this.keys.detach()
@@ -807,7 +810,7 @@ export class GameScene extends Phaser.Scene {
       // 不再是 24→25 突然翻倍、之后一辈子一个样的两档硬切
       if (onMe && this.shakeOn) {
         const sh = shakeForHit(ev.amount)
-        this.cameras.main.shake(sh.durationMs, sh.intensity)
+        this.applyShake(sh.durationMs, sh.intensity)
       }
     }
     if (ev.type === 'slam') {
@@ -820,7 +823,7 @@ export class GameScene extends Phaser.Scene {
       // 而空砸（人躲开了）同样该有那一下地动的感觉，只是别晃到没被砸的人
       const me = this.recon.local
       if (this.shakeOn && Math.hypot(me.x - ev.x, me.y - ev.y) <= ev.radius + PLAYER_R) {
-        this.cameras.main.shake(220, 0.009)
+        this.applyShake(220, 0.009)
       }
     }
     if (ev.type === 'heal' && ev.amount > 0 && this.visible(ev.x, ev.y)) {
@@ -2091,6 +2094,14 @@ export class GameScene extends Phaser.Scene {
     this.lastVelY = next.lastVelY
     this.camReady = next.ready
     this.cameras.main.centerOn(this.camX, this.camY)
+  }
+
+  /** 统一的震屏入口：连击时按间隔衰减，避免每一下都从满强度重启 */
+  private applyShake(durationMs: number, intensity: number): void {
+    const now = this.time.now
+    const scaled = shakeOverlap(now, this.lastShakeAt, intensity)
+    if (scaled > 0) this.cameras.main.shake(durationMs, scaled)
+    this.lastShakeAt = now
   }
 
   /** 把常量与场景边界拼成一条跟随配置，交给纯函数 cameraStep */
