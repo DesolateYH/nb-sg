@@ -68,3 +68,22 @@ export function nearestTown(x: number, y: number): Town | null {
   }
   return best
 }
+
+/**
+ * 一座城镇提供哪些服务。参照 MMO 的主城功能最全、据点逐级减少：
+ * 主城（中心村）= 货郎 / 铁匠 / 悬赏 / 驿站；镇 = 货郎 / 悬赏 / 驿站；
+ * 哨所 = 驿站（只能发车）。每座都能发车，所以驿站服务恒在。
+ * ⚠ 服务的分配是 demo 自创（官方没有据点服务体系）。
+ */
+const SERVICES_BY_TIER: Record<TownTier, string[]> = {
+  capital: ['货郎', '铁匠', '悬赏', '驿站'],
+  town: ['货郎', '悬赏', '驿站'],
+  outpost: ['驿站'],
+}
+
+export function townServices(id: string): string[] {
+  if (typeof id !== 'string') return []
+  const t = townOf(id)
+  if (!t) return []
+  return [...SERVICES_BY_TIER[t.tier]]
+}
