@@ -347,3 +347,21 @@ round 21 achieveRatio 坏输入、round 23 小数配方件数），详见 `.self
 - **本批放弃的方案**（已修后通过，详见 `.self-iteration/log.md`）：多轮的 falsifier 抓出
   「有限但极大坐标相加溢出成 Infinity」与「bad level / byPlayer 契约不自洽」，均按评审的
   failure_scenario 补回归测试 + 守门后重审通过，无遗留未修缺陷。
+
+## LANE AD/10（2026-11-20，性能与帧率稳定性 10 轮，3600 → 3625）
+
+10 轮全部交付并评审通过（2 次 REJECT 后修复重审），**无 rejected / 丢弃项**；未触碰
+tier 4（协议 / schema / 部署 infra / 依赖升级），无 package.json/lock 变更，无 push / 远端 / 生产操作。
+
+因「恰好 10 轮」预算而未做、但真实存在的性能候选（均 tier 3，留给人工或下一批）：
+
+- `shared/map.ts: stringPull` 从末点往前逐点试视线，O(n²·grid) 且无早退；
+  评审前一批就标过它（score 0.41）。可加「相邻点可见即停」的早退，需构造长蛇形路径才能测出差异。
+- `shared/map.ts: walkGrid` 的 WeakMap 按 MapDef 身份缓存，结构相同的临时地图会重烤整张
+  9600 网格（score 0.37）；改成按结构签名缓存要防误命中，风险偏高。
+- `shared/combat.ts: inLine` 每次判定都建 `[ax,ay,...]` 数组调 `every`，且对每个候选都
+  重算 `Math.cos/sin(facing)`；线形群攻扫一屏怪时是纯重复。可把方向基提出到循环外并去掉数组分配。
+- `client/net/Interpolator.sample` 每次都 `new Map(older.items.map(...))` 建 id 索引；
+  若同一对帧被多次采样可缓存，但当前每渲染帧只采一次，收益需实测确认。
+- `server/loop.ts: buildWorld` 每 tick 把全部实体转成 Net 对象后再按 AOI 裁；理论上可先裁后转，
+  但世界那份被多个客户端共享，改成逐客户端转换是跨文件重构，留人工评估。
