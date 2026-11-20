@@ -60,3 +60,20 @@ export function caravanMarks(tick: number, layout: MapLayout): CaravanMark[] {
     return { id: c.id, x: p.x, y: p.y, dir: c.dir }
   })
 }
+
+/** 交通层图例项：颜色 + 文字，和 worldMap 的 LegendItem 同形 */
+export interface TravelLegendItem { color: number; text: string }
+
+/**
+ * 全屏地图上交通层那几个新标记的图例：踏勘过的驿站、未踏勘的、商队、传送
+ * 网络连线。颜色与 render 层画标记用的同一批（金菱形 / 压暗 / 商队色 / 连线色），
+ * 不另起一套。纯数据，不碰 Phaser，两端同值。
+ */
+export function travelLegend(): TravelLegendItem[] {
+  return [
+    { color: 0xe0a53c, text: '驿站（已踏勘）' },
+    { color: 0x7b8090, text: '驿站（未踏勘）' },
+    { color: 0x8fd0d8, text: '商队' },
+    { color: 0xffd479, text: '传送网络' },
+  ]
+}
