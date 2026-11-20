@@ -238,3 +238,23 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   `server.chat/connection/join/shutdown` 每次随机失败几项，与改动无关；
   单文件复跑或 `--testTimeout=30000` 全绿即不算回归。`scripts/redline-check.sh`
   只看 test_count ≥ baseline，不受理这些偶发。
+
+## 2026-11-20 Lane P/5 自我迭代沉淀（地图扩张域 30 轮）
+
+- **地图扩张的数据层走 `shared/world/` 纯函数**：分区 / 城镇 / 地标 / 路网 / 图志 / 色板
+  全部由既有静态表（WAYSTATIONS / ringAt / GATHER_NODES / MOB_SPAWNS）现算，不新增坐标表、
+  不进协议/存档。这样 9/44/39 的计数断言与 `tests/map.test.ts` 三条硬约束全部保持绿。
+- **地标坐标别手摆**：`landmarkPos` 由「带 + 方位角 + 带内比例」经 ringRadiusAt 现算，
+  地形边界改了自动跟着走。`ringAt` 的带边界是半开区间（d < boundary），fraction 取 0/1
+  会压在边界上被判到邻带 —— 必须把 0..1 内缩到约 0.02..0.98（评审用四带×360 方位抓到）。
+- **第四带没有驿站**：9 座全在竹林/溪谷/古迹。`regionDiscovery`/`townsInBand` 里乱石岗
+  恒为 false/0 是符合既有布局的正确结果，不是 bug；写相关测试时别假设四带都有驿站。
+- **纯函数层的 falsifier 高频抓两类问题**：① 测试里解引用可空返回值（`regionLevelRange(...)!`）
+  或实现里 `Set<WaystationId>.has(string)` —— vitest 用 esbuild 跳过类型检查会绿，
+  但 `npm run typecheck` 红，评审每次都查；② 极端有限坐标（±1e308）相减溢出成 Infinity
+  让采样循环死循环 —— 距离/步数非有限要先退化处理。
+- **模块间循环导入可 benign**：`towns↔travel`、`regions↔lore` 这种循环，只要都是函数声明、
+  没有顶层互调（不在模块求值期调用对方的导出），两种加载顺序都正常；评审会专门验这点。
+- **全量 `npm test` 在本机多 lane 并发时不可靠**：spawn 型用例（measureRouteInput/perfInput/
+  measureMsgGapInput）90s 超时随机失败。判定用单文件 vitest + typecheck + redline-check，
+  baseline 的 test_count 用 `grep it()/test()` 静态计数（2760），比 vitest 计数稳定。
