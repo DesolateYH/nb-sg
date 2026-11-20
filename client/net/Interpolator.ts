@@ -1,3 +1,5 @@
+import { angleLerp } from '../render/angle'
+
 interface Frame<T> {
   timeMs: number
   items: T[]
@@ -103,9 +105,19 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
       if (!prev) return { ...cur }
       // 瞬移（回城符、复活）不插值：两帧之间位移达到 SNAP_PX 直接取新位置。
       // 判据与 Reconciler 的 driftMode 同边界（>= 240），两边对「什么算瞬移」
-      // 的口径一致。
+      // 的口径一致。朝向也一起取新帧——瞬移后不该再慢慢转过去。
       if (Math.hypot(cur.x - prev.x, cur.y - prev.y) >= SNAP_PX) return { ...cur }
-      return { ...cur, x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t }
+      const out: T = { ...cur, x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t }
+      // 朝向按最短弧插值：两帧快照之间连续转身，跨 ±π 不绕远路。
+      // 两边都得是有限数值才动，否则保持新帧值（不把 NaN 注进朝向）。
+      // 没有 facing 字段的实体（掉落物等）保持原样，旧契约不破坏。
+      const pf = (prev as unknown as { facing?: unknown }).facing
+      const cf = (cur as unknown as { facing?: unknown }).facing
+      if (typeof pf === 'number' && typeof cf === 'number'
+          && Number.isFinite(pf) && Number.isFinite(cf)) {
+        (out as unknown as { facing: number }).facing = angleLerp(pf, cf, t)
+      }
+      return out
     })
   }
 }
