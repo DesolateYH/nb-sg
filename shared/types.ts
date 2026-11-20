@@ -69,6 +69,18 @@ export type ItemId =
   | 'mj_kuangyanyong'    // 狂炎涌秘籍
   | 'mj_lingmaijieluo'   // 灵脉结络秘籍
   | 'mj_jianzhen'        // 箭阵秘籍
+  // ── 生活职业加工链。追加枚举值，不是协议 schema 破坏性变更（itemId 仍是字符串），
+  // 定义与价目见 shared/lifeRecipes.ts / lifeProducts.ts ──
+  | 'zhusi'              // 竹丝（竹笋加工）
+  | 'lugao'              // 芦膏（芦根加工）
+  | 'yufen'              // 玉粉（残玉加工）
+  | 'tieding'            // 铁锭（赤铁矿加工）
+  | 'huichunsan'         // 回春散（芦膏+竹丝，消耗品）
+  | 'yufu'               // 玉符（玉粉+铁锭）
+  | 'zhuxie'             // 竹屑（副产品）
+  | 'luzha'              // 芦渣（副产品）
+  | 'suiyu'              // 碎玉（副产品）
+  | 'kuangzha'           // 矿渣（副产品）
 
 /**
  * 一次操作意图。绝大多数子步没有命令，所以 Input.cmd 通常是 null。
