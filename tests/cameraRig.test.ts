@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  clampCameraCenter, dampStep, deadzoneTarget, frameVelocity,
-  lookAheadOffset, shakeForHit,
+  cameraStep, clampCameraCenter, dampStep, deadzoneTarget, frameVelocity,
+  lookAheadOffset, shakeForHit, type RigConfig, type RigState,
 } from '../client/render/cameraRig'
 
 /**
@@ -216,5 +216,75 @@ describe('shakeForHit — 受击震屏强度曲线', () => {
 
   it('重击线可自定义', () => {
     expect(shakeForHit(15, 10)).toEqual(shakeForHit(30, 25))
+  })
+})
+
+describe('cameraStep — 整条跟随管线合成一步', () => {
+  const cfg: RigConfig = {
+    followLambda: 9, deadzoneX: 90, deadzoneY: 70,
+    lookMax: 130, lookRef: 260, lookLambda: 6,
+    bounds: { x: -200, y: -120, w: 10000, h: 6000 },
+    view: { width: 1280, height: 720, zoom: 1 },
+  }
+  const fresh = (): RigState => ({
+    camX: 0, camY: 0, lookX: 0, lookY: 0,
+    lastVelX: 0, lastVelY: 0, ready: false,
+  })
+
+  it('首帧直接吸附到角色并钳进边界，前瞻归零', () => {
+    // 视口 1280 宽、边界从 -200 起：合法中心下界是 440，取界内点才不会被钳动
+    const next = cameraStep(fresh(), 1000, 500, 1000, 500, 16, cfg)
+    expect(next).toEqual({
+      camX: 1000, camY: 500, lookX: 0, lookY: 0,
+      lastVelX: 1000, lastVelY: 500, ready: true,
+    })
+  })
+
+  it('首帧落点在界外时也钳住', () => {
+    const next = cameraStep(fresh(), -9999, -9999, -9999, -9999, 16, cfg)
+    expect(next.camX).toBeGreaterThanOrEqual(440)
+    expect(next.camY).toBeGreaterThanOrEqual(240)
+    expect(next.ready).toBe(true)
+  })
+
+  it('静止且已在死区内时镜头完全不动', () => {
+    const s: RigState = {
+      camX: 1000, camY: 500, lookX: 0, lookY: 0,
+      lastVelX: 1000, lastVelY: 500, ready: true,
+    }
+    const next = cameraStep(s, 1000, 500, 1000, 500, 16, cfg)
+    expect(next.camX).toBe(1000)
+    expect(next.camY).toBe(500)
+    expect(next.lookX).toBe(0)
+  })
+
+  it('快速移动时前瞻让镜头比无前瞻多走一截', () => {
+    const s: RigState = {
+      camX: 1000, camY: 500, lookX: 0, lookY: 0,
+      lastVelX: 1000, lastVelY: 500, ready: true,
+    }
+    // 100ms 内视觉位置前进 200px：速度 2000px/s，前瞻顶到 130px
+    const withLook = cameraStep(s, 1200, 500, 1200, 500, 100, cfg)
+    const noLook = cameraStep(s, 1200, 500, 1200, 500, 100,
+      { ...cfg, lookMax: 0 })
+    expect(withLook.lookX).toBeGreaterThan(0)
+    expect(withLook.camX).toBeGreaterThan(noLook.camX)
+  })
+
+  it('不修改传入的 state（返回全新对象）', () => {
+    const s: RigState = {
+      camX: 1000, camY: 500, lookX: 0, lookY: 0,
+      lastVelX: 1000, lastVelY: 500, ready: true,
+    }
+    const snapshot = { ...s }
+    cameraStep(s, 1200, 500, 1200, 500, 100, cfg)
+    expect(s).toEqual(snapshot)
+  })
+
+  it('非有限入参不产生非有限状态', () => {
+    const next = cameraStep(fresh(), NaN, Infinity, NaN, -Infinity, NaN, cfg)
+    for (const v of [
+      next.camX, next.camY, next.lookX, next.lookY, next.lastVelX, next.lastVelY,
+    ]) expect(Number.isFinite(v)).toBe(true)
   })
 })

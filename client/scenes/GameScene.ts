@@ -61,8 +61,7 @@ import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import {
   CAM_DEADZONE_X, CAM_DEADZONE_Y, CAM_FOLLOW_LAMBDA,
   CAM_LOOKAHEAD_LAMBDA, CAM_LOOKAHEAD_MAX, CAM_LOOKAHEAD_REF_SPEED,
-  clampCameraCenter, dampStep, deadzoneTarget, frameVelocity,
-  lookAheadOffset, shakeForHit,
+  cameraStep, shakeForHit, type RigConfig,
 } from '../render/cameraRig'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
@@ -2059,46 +2058,43 @@ export class GameScene extends Phaser.Scene {
     // 身上那一层。头顶那一个字告诉你「中了什么」，但混战里没人会把视线
     // 从战场挪到血条上方 11px 的一行去读它
     drawStatusAura(this.fxAura, x, y, p.statuses, this.time.now)
-    // 阻尼跟随：镜头不逐帧硬贴在角色上，而是以帧率无关的指数曲线追过去。
+    // 整条跟随管线抽在纯函数 cameraStep 里（测速→前瞻→死区→阻尼→钳制）。
     // 逻辑中心自己存，不从 cam.scroll 读——震屏会改 scroll，读回来会把抖动
-    // 反馈进阻尼。首次进场 / 重连 / 瞬移由 camReady=false 直接吸附。
-    const dt = Math.min(0.05, Math.max(0, delta / 1000))
-    const rawSy = screenY(p.y)
-    let cx: number
-    let cy: number
-    if (!this.camReady) {
-      cx = x
-      cy = sy
-      this.camReady = true
-      this.lookX = 0
-      this.lookY = 0
-    } else {
-      // 速度取**原始**预测位置 + **真实** delta（不是夹过的 dt）：纠偏偏移的
-      // 100ms 回弹不算冲刺，掉帧时也不会把测速成倍放大。投影空间里 y 就是
-      // screenY 的差，无需再换算。
-      const vx = frameVelocity(p.x, this.lastVelX, delta)
-      const vy = frameVelocity(rawSy, this.lastVelY, delta)
-      const look = lookAheadOffset(vx, vy, CAM_LOOKAHEAD_MAX, CAM_LOOKAHEAD_REF_SPEED)
-      this.lookX = dampStep(this.lookX, look.x, CAM_LOOKAHEAD_LAMBDA, dt)
-      this.lookY = dampStep(this.lookY, look.y, CAM_LOOKAHEAD_LAMBDA, dt)
-      const target = deadzoneTarget(
-        x + this.lookX, sy + this.lookY, this.camX, this.camY,
-        CAM_DEADZONE_X, CAM_DEADZONE_Y,
-      )
-      cx = dampStep(this.camX, target.x, CAM_FOLLOW_LAMBDA, dt)
-      cy = dampStep(this.camY, target.y, CAM_FOLLOW_LAMBDA, dt)
-    }
-    this.lastVelX = p.x
-    this.lastVelY = rawSy
+    // 反馈进阻尼。首次进场 / 重连 / 瞬移由 ready=false 直接吸附。
+    const next = cameraStep(
+      {
+        camX: this.camX, camY: this.camY,
+        lookX: this.lookX, lookY: this.lookY,
+        lastVelX: this.lastVelX, lastVelY: this.lastVelY,
+        ready: this.camReady,
+      },
+      p.x, screenY(p.y), x, sy, delta, this.rigConfig(),
+    )
+    this.camX = next.camX
+    this.camY = next.camY
+    this.lookX = next.lookX
+    this.lookY = next.lookY
+    this.lastVelX = next.lastVelX
+    this.lastVelY = next.lastVelY
+    this.camReady = next.ready
+    this.cameras.main.centerOn(this.camX, this.camY)
+  }
+
+  /** 把常量与场景边界拼成一条跟随配置，交给纯函数 cameraStep */
+  private rigConfig(): RigConfig {
     const cam = this.cameras.main
-    const clamped = clampCameraCenter(cx, cy, this.camBounds, {
-      width: Number.isFinite(cam.width) ? cam.width : 0,
-      height: Number.isFinite(cam.height) ? cam.height : 0,
-      zoom: Number.isFinite(cam.zoom) && cam.zoom > 0 ? cam.zoom : 1,
-    })
-    this.camX = clamped.x
-    this.camY = clamped.y
-    cam.centerOn(this.camX, this.camY)
+    return {
+      followLambda: CAM_FOLLOW_LAMBDA,
+      deadzoneX: CAM_DEADZONE_X, deadzoneY: CAM_DEADZONE_Y,
+      lookMax: CAM_LOOKAHEAD_MAX, lookRef: CAM_LOOKAHEAD_REF_SPEED,
+      lookLambda: CAM_LOOKAHEAD_LAMBDA,
+      bounds: this.camBounds,
+      view: {
+        width: Number.isFinite(cam.width) ? cam.width : 0,
+        height: Number.isFinite(cam.height) ? cam.height : 0,
+        zoom: Number.isFinite(cam.zoom) && cam.zoom > 0 ? cam.zoom : 1,
+      },
+    }
   }
 
   private renderRemotes(): void {

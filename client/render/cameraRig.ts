@@ -159,3 +159,58 @@ export function shakeForHit(
   const over = Math.min(1, (a - t) / 75)
   return { durationMs: 150 + 50 * over, intensity: (6 + 3 * over) / 1000 }
 }
+
+/** 镜头 rig 的跨帧状态（纯数据，GameScene 只是它的搬运工） */
+export interface RigState {
+  camX: number; camY: number
+  lookX: number; lookY: number
+  lastVelX: number; lastVelY: number
+  ready: boolean
+}
+
+/** 一条完整的跟随配置，都由常量与场景边界拼出来 */
+export interface RigConfig {
+  followLambda: number
+  deadzoneX: number; deadzoneY: number
+  lookMax: number; lookRef: number; lookLambda: number
+  bounds: CameraBounds
+  view: CameraView
+}
+
+/**
+ * 把「首帧吸附 → 测速 → 前瞻 → 死区 → 阻尼 → 钳制」合成一步。
+ *
+ * GameScene 只负责把字段搬进搬出、把结果交给 centerOn；整条管线的行为因此
+ * 可以在 node 里一次性回归，不必为了验证一段组合逻辑去 mock Phaser。
+ * rawX/rawY 用来测速（不含纠偏回弹），visX/visY 是实际显示位置、用来定构图。
+ */
+export function cameraStep(
+  state: RigState, rawX: number, rawY: number,
+  visX: number, visY: number, deltaMs: number, cfg: RigConfig,
+): RigState {
+  const rawDt = Number.isFinite(deltaMs) && deltaMs > 0 ? deltaMs / 1000 : 0
+  const dt = Math.min(0.05, rawDt)
+  const velX = Number.isFinite(rawX) ? rawX : 0
+  const velY = Number.isFinite(rawY) ? rawY : 0
+  if (!state.ready) {
+    const c = clampCameraCenter(visX, visY, cfg.bounds, cfg.view)
+    return {
+      camX: c.x, camY: c.y, lookX: 0, lookY: 0,
+      lastVelX: velX, lastVelY: velY, ready: true,
+    }
+  }
+  const vx = frameVelocity(rawX, state.lastVelX, deltaMs)
+  const vy = frameVelocity(rawY, state.lastVelY, deltaMs)
+  const look = lookAheadOffset(vx, vy, cfg.lookMax, cfg.lookRef)
+  const lookX = dampStep(state.lookX, look.x, cfg.lookLambda, dt)
+  const lookY = dampStep(state.lookY, look.y, cfg.lookLambda, dt)
+  const target = deadzoneTarget(
+    visX + lookX, visY + lookY, state.camX, state.camY, cfg.deadzoneX, cfg.deadzoneY,
+  )
+  const c = clampCameraCenter(
+    dampStep(state.camX, target.x, cfg.followLambda, dt),
+    dampStep(state.camY, target.y, cfg.followLambda, dt),
+    cfg.bounds, cfg.view,
+  )
+  return { camX: c.x, camY: c.y, lookX, lookY, lastVelX: velX, lastVelY: velY, ready: true }
+}
