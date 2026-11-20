@@ -270,6 +270,22 @@ export function caravanFleet(tick: number): CaravanUnit[] {
   })
 }
 
+/**
+ * 骑乘状态的移速乘数（demo 自创幅度，官方无坐骑数值）。
+ *
+ * 真正的「骑乘」在本 demo 里是**纯客户端视觉 + 服务端已有的移速修正入口**：
+ * 坐骑不改变实体类型、也不进协议 —— 骑乘加成就是往状态列表里注入一条
+ * moveMul 状态（mag = 本乘数），服务端与客户端各自的 moveMulOf 已经会读它，
+ * 所以两端位移天然一致。本函数只产出那个乘数，给「上马」的入口用。
+ *
+ * 取 1.35：比徒步快约三分之一 —— 横穿全图从 44 秒缩到约 33 秒，
+ * 快到值得骑，又不至于把驿站与地图设计直接废掉。上限 2 的守门在调用方。
+ * 新实体/新协议字段的「真坐骑」见 DEFERRED.md。
+ */
+export function mountSpeedMul(): number {
+  return 1.35
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
