@@ -433,3 +433,22 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   `npm run typecheck` + `redline-check.sh --tests <静态计数>`。baseline test_count 用
   `.self-iteration/count-tests.sh` 数 it/test 声明（3324），避开 spawn 型 flake。
 - 本批 tier 1–2，10 轮全 PASS 提交；未碰 tier 4，无 package.json/lock 变更，无 push/远端/生产操作。
+## 2026-11-20 LANE AA/10 自我迭代（战斗手感 / 动作节奏 10 轮，10 提交）
+
+- **手感逻辑的纯函数分层**：时序/曲线/朝向/重音放 `client/render/*`（attackRhythm /
+  hitReaction / skillRecovery / facingTurn / comboAccent），缓冲/锁定/节奏读数/输入响应
+  放 `client/ui/*`（inputBuffer / lockSwitch / cdRhythm / duelTempo / inputResponse）。
+  全部两端现算、不进协议/存档，绝不改 `server/combatResolve.ts` 与 `shared/sim.ts` 的
+  权威战斗热点。所有分段比例、窗口、色号均为 demo 自创，模块注释逐条标注。
+- **分段边界要留浮点容差**：`0.35 * (1 - 0.28) / 0.35` 会落在 0.28 下方一个 ULP，
+  严格 `<` 会把「起手刚结束」误判成还在起手；阈值比较统一加 1e-9（见 attackRhythm、
+  duelTempo）。
+- **配对的曲线函数要同式守门**：`duration * RISE` 在次正规时长下会下溢成 0，
+  `staggerIntensity` 有 `elapsed <= 0 → 0` 而 `staggerRecovering` 漏了同一句，
+  评审用 `duration = Number.MIN_VALUE` 抓到「强度 0 却判在恢复段」，补齐后通过。
+- **评审复用一个会话**：`opencode run --session ses-falsify-si-aa --model
+  opencode-go/hy4-flash-free --agent general --auto`，只给 claim + diff + 逐字 RED/GREEN，
+  不给推理/backlog；prompt 里写明「别跑全量测试」，避免高负载下被 SIGKILL。
+- **全量 `npm test` 在本机多 lane 并行时 10 分钟跑不完**：判定仍用单文件 vitest +
+  `npm run typecheck` + `redline-check.sh --tests <n>`，test_count 用静态计数
+  （`.self-iteration/count-tests.sh`，baseline 3374）。
