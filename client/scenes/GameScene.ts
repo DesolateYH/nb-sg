@@ -61,6 +61,7 @@ import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
+import { FLASH_MS, FlashBuffer, flashAmount } from '../render/hitFlash'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
   playKill, playSlam,
@@ -103,8 +104,6 @@ interface SceneData {
  */
 const FX_VIEW_MARGIN = 120
 
-const FLASH_MS = 110
-
 /**
  * 由字符串取一个稳定的相位（0..2π）。掉落物的上下浮动靠它错开——
  * 不错开的话满地掉落物同步起伏，像一片在呼吸的地板。
@@ -121,11 +120,6 @@ function hashId(id: string): number {
   let h = 0
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997
   return h
-}
-
-function flashAmount(until: number, now: number): number {
-  if (now >= until) return 0
-  return Math.min(1, (until - now) / FLASH_MS)
 }
 
 interface RemoteView {
@@ -243,6 +237,8 @@ export class GameScene extends Phaser.Scene {
   private clickMark: { x: number; y: number; at: number } | null = null
 
   private myFlashUntil = 0
+  /** 屏幕外实体挨打时先记在这里，视图建出来时再领走闪白 */
+  private readonly pendingFlash = new FlashBuffer()
   private myAnim!: ActorAnim
   private myDetail!: Phaser.GameObjects.Graphics
   private myLabel!: Phaser.GameObjects.Text
@@ -545,6 +541,7 @@ export class GameScene extends Phaser.Scene {
         this.outbox = []
         this.interp.clear()
         this.mobInterp.clear()
+        this.pendingFlash.clear()
         // 时钟也要清。重连后 offset 是按旧链路的延迟估的，留着会让
         // 采样点停在过去，画面上是「回到几秒前又追上来」
         this.clock.clear()
@@ -841,19 +838,25 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** 受击闪白。视图还没建出来（怪在屏幕外）就什么都不做 */
+  /**
+   * 受击闪白。视图还没建出来（怪在屏幕外）时先按 id 记下，
+   * 等它滚动进视野、视图建出来那一刻再领走——否则这次挨打在画面上完全丢失。
+   */
   private flashTarget(kind: 'mob' | 'player', id: string): void {
+    const now = this.time.now
     if (kind === 'mob') {
       const v = this.mobViews.get(id)
-      if (v) v.flashUntil = this.time.now + FLASH_MS
+      if (v) v.flashUntil = now + FLASH_MS
+      else this.pendingFlash.mark(id, now)
       return
     }
     if (id === this.myId) {
-      this.myFlashUntil = this.time.now + FLASH_MS
+      this.myFlashUntil = now + FLASH_MS
       return
     }
     const v = this.remotes.get(id)
-    if (v) v.flashUntil = this.time.now + FLASH_MS
+    if (v) v.flashUntil = now + FLASH_MS
+    else this.pendingFlash.mark(id, now)
   }
 
   /** 死亡消散 */
@@ -2038,7 +2041,7 @@ export class GameScene extends Phaser.Scene {
           statusG: this.add.graphics(),
           statusTexts: makeStatusTexts(this),
           tint: CLASSES[net.cls].tint,
-          flashUntil: 0,
+          flashUntil: this.pendingFlash.consume(net.id, this.time.now),
           anim: new ActorAnim(net.id),
         }
         this.remotes.set(net.id, view)
@@ -2098,7 +2101,7 @@ export class GameScene extends Phaser.Scene {
           statusG: this.add.graphics(),
           statusTexts: makeStatusTexts(this),
           tint: cfg.tint,
-          flashUntil: 0,
+          flashUntil: this.pendingFlash.consume(net.id, this.time.now),
           anim: new ActorAnim(net.id),
         }
         this.mobViews.set(net.id, view)
