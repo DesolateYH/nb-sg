@@ -36,3 +36,14 @@ export function resaleLoss(id: ItemId): ResaleLoss | null {
   const loss = buy - sell
   return { buy, sell, loss, lossPct: Math.round((loss / buy) * 100) }
 }
+
+/**
+ * 把转手亏损写成一行玩家能读的话，供商店页每个物品下方那行提示用。
+ * 复用 resaleLoss 的判据：认不出（原型键、不卖/不收、非字符串）返回空串，
+ * 调用方据此不画这行。格式固定，两端共用同一份文案。
+ */
+export function resaleLossText(id: ItemId): string {
+  const r = resaleLoss(id)
+  if (!r) return ''
+  return `买 ${r.buy} · 卖出回收 ${r.sell} · 转手亏 ${r.loss}（${r.lossPct}%）`
+}
