@@ -292,3 +292,81 @@ export function pickPetSkill(
   }
   return null
 }
+
+/** 出战 AI 的四种意图。**全是 demo 自创**——官方没有任何宠物 AI 资料 */
+export type PetAIAction = 'follow' | 'approach' | 'attack' | 'retreat'
+
+export interface PetAIEnemy {
+  readonly id: string
+  readonly x: number
+  readonly y: number
+  readonly hp: number
+}
+
+/** AI 只吃这一份只读快照，不碰地图、不碰随机、不碰时钟 */
+export interface PetAIInput {
+  readonly x: number
+  readonly y: number
+  readonly hp: number
+  readonly maxHp: number
+  readonly ownerX: number
+  readonly ownerY: number
+  readonly enemies: readonly PetAIEnemy[]
+}
+
+export interface PetAIDecision {
+  readonly action: PetAIAction
+  readonly targetId: string | null
+  /** 要去的位置：跟随/回撤是主人位置，接近/攻击是目标位置 */
+  readonly tx: number
+  readonly ty: number
+}
+
+const PET_LEASH = 240
+const PET_AGGRO = 320
+const PET_ATTACK_RANGE = 90
+const PET_RETREAT_RATIO = 0.3
+
+const num = (v: unknown, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback
+
+/**
+ * 纯决策：残血优先回撤，其次别越过牵绳距离，再按最近的活怪决定接近还是攻击。
+ * 没有有效目标就跟随主人。非法输入一律退化成跟随，不抛异常也不返回 NaN 坐标。
+ */
+export function petDecide(input: PetAIInput): PetAIDecision {
+  const src = input && typeof input === 'object' ? input : null
+  const px = num(src?.x, 0)
+  const py = num(src?.y, 0)
+  const ox = num(src?.ownerX, px)
+  const oy = num(src?.ownerY, py)
+  const follow = (): PetAIDecision => ({ action: 'follow', targetId: null, tx: ox, ty: oy })
+  const maxHp = num(src?.maxHp, 0)
+  // maxHp<=0 是坏数据：与其算出 NaN 血量比被判成残血回撤，不如安全地跟随
+  if (!src || maxHp <= 0) return follow()
+  const hp = num(src?.hp, 0)
+  if (hp / maxHp < PET_RETREAT_RATIO) {
+    return { action: 'retreat', targetId: null, tx: ox, ty: oy }
+  }
+  if (Math.hypot(ox - px, oy - py) > PET_LEASH) return follow()
+
+  let best: PetAIEnemy | null = null
+  let bestD = Infinity
+  const enemies = Array.isArray(src.enemies) ? src.enemies : []
+  for (const e of enemies) {
+    if (!e || !Number.isFinite(e.x) || !Number.isFinite(e.y)
+      || !Number.isFinite(e.hp) || e.hp <= 0) continue
+    const d = Math.hypot(e.x - px, e.y - py)
+    if (d < bestD) {
+      bestD = d
+      best = e
+    }
+  }
+  if (!best || bestD > PET_AGGRO) return follow()
+  return {
+    action: bestD <= PET_ATTACK_RANGE ? 'attack' : 'approach',
+    targetId: best.id,
+    tx: best.x,
+    ty: best.y,
+  }
+}
