@@ -407,3 +407,29 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   整数补间卡帧），按 failure_scenario 补失败测试再修。
 - **全量 `npm test` 在本机多 lane 并发下仍会超时**：baseline 用静态 it()/test() 计数
   （3331），逐轮单文件 vitest + typecheck + redline-check 即判据。
+## 2026-11-20 LANE Z/10 自我迭代沉淀（怪物 / 精英动作表现，10 轮 10 提交）
+
+- **怪物表现逻辑统一放 `client/render/mobStage.ts` 的纯函数**（mobConfigOf / lerpAngle /
+  mobActionOf / attackHoldOf / mobLungeOf / dissolveOf / chargePoseOf / hitReactionOf /
+  mobFootDustOf）：node 直接单测，不碰 Phaser/DOM。画法仍在 `Actors.ts` 的 `drawMob`，
+  状态机接线在 `GameScene.renderMobs`；别挂到被 `vi.mock` 的模块上。
+- **出招是事件不是状态，两端都要保持**：服务端 `stepMob` 只在出招那个子步写
+  `anim='attack'`，快照比模拟慢就永远读不到。服务端按 `MOB_ATTACK_ANIM_S=0.32` 保持，
+  客户端 `attackHoldOf` 再保持 320ms 并在上升沿 `ActorAnim.strike()` —— 单端修不够。
+  `swing` 此前算了却没被任何怪的形体消费；现在 lunge / hitReaction 都叠进 drawMob
+  的 `bx/by`，脚下 `facingPip` 留在原地。
+- **一个字段不够就别只信一个字段**：`mobActionOf` 把死亡 > windup 起手 > 出招 > 跑 >
+  待机的优先级收在一处。windup>0 时强制 `cast`，否则会出现「地上圈在收、怪还在跑」。
+- **渲染层的脏 type 同样危险**：`MOBS[net.type]` 裸读会拿到原型链函数，tint/shape/rw
+  全 undefined。用 `mobConfigOf` 的 `hasOwnProperty + typeof object` 守门；`hudTargetName`
+  原来那份手写守门也收敛到同一函数。
+- **浮点/负零这类「看不出但断言会挂」的坑**：消散终点 `1-0.7` 得 `0.30000000000000004`，
+  纯函数里 round 到 3 位才和旧 tween 严格相等；`charge===0` 时 tremor 显式给 `0`，
+  避免 `0 × 负数 = -0`。非有限进度退「没开始消散」，有限越界夹 0..1。
+- **评审会话固定复用 `ses-falsify-si-z`**，`opencode run --session ses-falsify-si-z
+  --model opencode-go/hy4-flash-free --agent general --auto`，只给 claim + 精简 diff +
+  逐字 RED/GREEN，写明「Do NOT run the full test suite / 不要 spawn 子进程」。
+  全量 `npm test` 在本机 12+ lane 并发下 10 分钟超时；判定用单文件 vitest +
+  `npm run typecheck` + `redline-check.sh --tests <静态计数>`。baseline test_count 用
+  `.self-iteration/count-tests.sh` 数 it/test 声明（3324），避开 spawn 型 flake。
+- 本批 tier 1–2，10 轮全 PASS 提交；未碰 tier 4，无 package.json/lock 变更，无 push/远端/生产操作。

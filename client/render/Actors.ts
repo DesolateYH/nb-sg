@@ -6,6 +6,7 @@ import { blinkOpen, breathe } from './blink'
 import { chargeStep } from './charge'
 import { DEATH_MS, deathPose } from './deathPose'
 import { approach } from './easing'
+import { hitReactionOf, mobLungeOf } from './mobStage'
 import { litColor, mix, shade, shadowOffset } from './light'
 import { mobSeed } from './mobSeed'
 import { Y_SCALE } from './project'
@@ -68,6 +69,9 @@ export interface Pose {
   swingPhase?: SwingPhase | null
   /** 受击闪白 0..1。1 = 全白 */
   flash: number
+  /** 重击起手的下蹲 / 抖动（像素）。普通怪为 0，见 render/mobStage.chargePoseOf */
+  crouch?: number
+  tremor?: number
   dead: boolean
   /** 死亡后经过的毫秒；缺省 0 表示完整站姿（旧调用方画法不变） */
   deadT?: number
@@ -1357,6 +1361,16 @@ export function drawMob(
   const c = p.flash > 0 ? mix(tint, 0xffffff, p.flash) : tint
   const d = dirOf(p.facing)
   const m = motionOf(p)
+  // 出招沿朝向前扑：swing 此前只在玩家武器上用，怪算了却不消费，
+  // 于是一帧 attack 在画面上和待机一模一样。脚下朝向标记留在原地
+  const lunge = mobLungeOf(p.swing, p.anim)
+  // 刚被打到的一瞬身体往后仰一下。闪白与击退硬直共用同一时间窗，
+  // 不必再往协议里加字段；这只改画面位置，不改碰撞与命中
+  const hit = hitReactionOf(p.flash)
+  const tremor = Number.isFinite(p.tremor) ? p.tremor as number : 0
+  const crouch = Number.isFinite(p.crouch) ? p.crouch as number : 0
+  const bx = p.sx + d.dx * (lunge.forward - hit.lean) + tremor
+  const by = p.sy + d.dy * (lunge.forward - hit.lean) - lunge.rise - hit.lift + crouch
   // 眨眼与呼吸要按**每只怪**错开相位，否则一屏怪像在合唱。
   // seed 必须由 ActorAnim 按 id 哈希得到的稳定相位给出；拿 p.t 的小数位算
   // 会让 seed 每秒跳 997 次，眨眼周期被打碎成抖动。
@@ -1364,8 +1378,8 @@ export function drawMob(
     ? mobSeed(p.seed)
     : mobSeed(p.t)
   facingPip(g, p.sx, p.sy, d, 9, tint)
-  if (shape === 'snake') snakeBody(g, d, p.sx, p.sy, c, m, p.t)
-  else if (shape === 'marten') martenBody(g, d, p.sx, p.sy, c, m, p.t, seed)
-  else if (shape === 'boar') boarBody(g, d, p.sx, p.sy, c, m, p.t, seed)
-  else monkeyBody(g, d, p.sx, p.sy, c, m, p.t, seed)
+  if (shape === 'snake') snakeBody(g, d, bx, by, c, m, p.t)
+  else if (shape === 'marten') martenBody(g, d, bx, by, c, m, p.t, seed)
+  else if (shape === 'boar') boarBody(g, d, bx, by, c, m, p.t, seed)
+  else monkeyBody(g, d, bx, by, c, m, p.t, seed)
 }

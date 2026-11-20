@@ -1,5 +1,5 @@
 import {
-  CELL, KNOCKBACK_FRICTION, MOB_R, PATROL_OMEGA, PATROL_RADIUS,
+  CELL, KNOCKBACK_FRICTION, MOB_ATTACK_ANIM_S, MOB_R, PATROL_OMEGA, PATROL_RADIUS,
   PLAYER_R, WAYPOINT_EPS,
 } from './constants'
 import { moveOf } from './classes'
@@ -440,7 +440,9 @@ export function stepMob(
       m.vx = 0
       m.vy = 0
       m.facing = Math.atan2(target.y - m.y, target.x - m.x)
-      m.anim = 'idle'
+      // 出招是事件：CD 刚开始走的一小段仍读 attack，快照才拿得到这一帧。
+      // 窗口比任何怪的 attackCd 都短，不会变成「一直在挥」。
+      m.anim = cfg.attackCd - m.attackCd < MOB_ATTACK_ANIM_S ? 'attack' : 'idle'
       if (m.attackCd === 0) {
         m.attackCd = cfg.attackCd
         m.attackCount++

@@ -14,7 +14,7 @@ import { nearGatherNode } from '../../shared/gather'
 import { GATHER_DEPTH, drawGatherNodes } from '../render/gatherNodes'
 import { WorldMapView } from '../render/worldMapView'
 import { equipBonus } from '../../shared/equip'
-import { MOBS, SLAM_RADIUS, SLAM_WINDUP_S } from '../../shared/mobs'
+import { SLAM_RADIUS, SLAM_WINDUP_S } from '../../shared/mobs'
 import { PROTOCOL_VERSION } from '../../shared/protocol'
 import type {
   DropNet, FieldNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
@@ -68,6 +68,10 @@ import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import { FLASH_MS, FlashBuffer, flashAmount } from '../render/hitFlash'
 import { angleApproach } from '../render/angle'
+import {
+  FACING_RATE, attackHoldOf, chargePoseOf, dissolveDurationMs, dissolveOf,
+  lerpAngle, mobActionOf, mobConfigOf, mobFootDustOf, type MobAction,
+} from '../render/mobStage'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
   playKill, playSlam,
@@ -157,6 +161,11 @@ interface RemoteView {
   deadSince: number
   /** 步态、挥击、跑停缓动都攒在这里，一个角色一个 */
   anim: ActorAnim
+  /** 怪的平滑朝向。玩家仍直接用快照 facing，只有怪走最短弧插值 */
+  facing?: number
+  /** 怪出招保持窗口（毫秒时间戳）与上一帧动作，只在 mob 视图上用 */
+  attackUntil?: number
+  prevAction?: MobAction
 }
 
 interface ProjView {
@@ -927,7 +936,7 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'mob') {
       const net = this.latestMobs.find((e) => e.id === id)
       if (!net) return
-      const cfg = MOBS[net.type]
+      const cfg = mobConfigOf(net.type)
       // 用**这只怪自己的那块 Graphics**演死亡，而不是另画一个通用的灰方块。
       // 原来怪一死视图立刻 destroy、只留一个矩形残影，读起来是「凭空消失」。
       // 现在把视图从 mobViews 里摘走（renderMobs 就不再管它），
@@ -946,10 +955,13 @@ export class GameScene extends Phaser.Scene {
           v.detail.destroy()
           return
         }
+        // 终点与时长从纯函数取：普通怪仍是原来的 0.3/1.15/380，
+        // 精英单独一套更慢更扁的节奏（守关精英的死法也该不一样）
+        const end = dissolveOf(1, net.elite)
         this.tweens.add({
           targets: v.detail,
-          scaleY: 0.3, scaleX: 1.15, alpha: 0,
-          duration: 380, ease: 'Cubic.easeIn',
+          scaleY: end.scaleY, scaleX: end.scaleX, alpha: end.alpha,
+          duration: dissolveDurationMs(net.elite), ease: 'Cubic.easeIn',
           onComplete: () => v.detail.destroy(),
         })
         // 脚下扬两团土。playDeathPuff 那个通用灰方块不再需要——
@@ -1035,7 +1047,7 @@ export class GameScene extends Phaser.Scene {
     if (!id) return null
     const mob = this.latestMobs.find((e) => e.id === id && !e.dead)
     if (mob) {
-      const cfg = Object.prototype.hasOwnProperty.call(MOBS, mob.type) ? MOBS[mob.type] : null
+      const cfg = mobConfigOf(mob.type)
       if (!cfg) return null
       return `${mob.elite ? '精英 ' : ''}${cfg.name}`
     }
@@ -2230,7 +2242,7 @@ export class GameScene extends Phaser.Scene {
     for (const net of this.latestMobs) {
       if (net.dead) continue
       seen.add(net.id)
-      const cfg = MOBS[net.type]
+      const cfg = mobConfigOf(net.type)
       let view = this.mobViews.get(net.id)
       if (!view) {
         view = {
@@ -2246,6 +2258,7 @@ export class GameScene extends Phaser.Scene {
           flashUntil: this.pendingFlash.consume(net.id, this.time.now),
           deadSince: 0,
           anim: new ActorAnim(net.id),
+          facing: net.facing,
         }
         this.mobViews.set(net.id, view)
       }
@@ -2254,11 +2267,34 @@ export class GameScene extends Phaser.Scene {
       // 精英整只放大。缩放绕 Graphics 自身原点，所以几何仍然画在 (0,0)
       view.detail.setPosition(net.x, sy).setDepth(d)
         .setScale(net.elite ? ELITE_SCALE : 1)
-      const ma = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
+      // 动作只在一处选：死亡 > 起手 > 出招 > 跑 > 待机。
+      // anim 与 windup 是两条字段，分头判断会画出「圈在收、怪还在跑」
+      const action = mobActionOf(net)
+      // 出招保持一小段：快照频率低于模拟时，单帧 attack 会被整个漏掉
+      const held = attackHoldOf(
+        action, view.prevAction ?? 'idle', this.time.now, view.attackUntil ?? 0,
+      )
+      view.prevAction = action
+      view.attackUntil = held.until
+      if (held.strike) view.anim.strike(this.time.now)
+      const shown = held.action
+      const ma = view.anim.sample(this.time.now, this.game.loop.delta, shown)
+      // 落脚扬尘：ActorAnim 早就算了 footfall，怪此前没接。屏幕外不生成 tween
+      const dust = mobFootDustOf(shown, ma.footfall, net.elite, cfg.rw * 0.25)
+      if (dust.emit && this.visible(net.x, net.y)) {
+        for (const dx of dust.offsets) playFootDust(this, net.x + dx, net.y)
+      }
+      // 快照的 facing 会在跨 ±π 时跳变；走最短弧插值，怪不会瞬间掉头
+      view.facing = lerpAngle(
+        view.facing ?? net.facing, net.facing, this.game.loop.delta, FACING_RATE,
+      )
+      // 起手时身体也跟着憋劲：地上圈在收、怪自己下蹲发抖，威胁才读得出来
+      const cp = chargePoseOf(net.windup, SLAM_WINDUP_S, this.time.now)
       drawMob(view.detail, cfg.shape, cfg.tint, {
-        sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
+        sx: 0, sy: 0, facing: view.facing, anim: shown, dead: net.dead,
         t: ma.t, run: ma.run, swing: ma.swing, seed: ma.seed,
         flash: flashAmount(view.flashUntil, this.time.now),
+        crouch: cp.crouch, tremor: cp.tremor,
       })
       // 蛇矮、貂长、猴高，名字与血条得跟各自的**视觉**高度走。
       // 不能用 cfg.rh —— 那是碰撞盒的渲染尺寸，和「头顶在哪」没有固定关系

@@ -185,6 +185,12 @@ export const JINCHUANGYAO_HEAL = 100
 export const KNOCKBACK_STUN_S = 0.25
 /** 硬直期间水平速度的每子步衰减系数 */
 export const KNOCKBACK_FRICTION = 0.88
+/**
+ * 怪出手后 anim 保持 attack 的时长（秒）。**demo 自创的表现参数**：
+ * 快照频率低于模拟，若只在出招那一个子步写 attack，客户端永远收不到。
+ * 只改 anim 这一帧的读法，不改 attackCd、命中判定和伤害。
+ */
+export const MOB_ATTACK_ANIM_S = 0.32
 
 // 校验与限流
 export const NICKNAME_MAX = 12
