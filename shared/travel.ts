@@ -11,7 +11,7 @@
  * 公布驿站之间的道路数据，逐条在注释里标明。
  */
 
-import { WAYSTATIONS, type Waystation, type WaystationId } from './waystation'
+import { WAYSTATIONS, waystationOf, type Waystation, type WaystationId } from './waystation'
 
 /** 路网里的一条边（两座驿站之间的一段路）。dist 是世界坐标里的直线距离 */
 export interface TravelEdge {
@@ -29,6 +29,28 @@ export function stationDistance(a: Waystation, b: Waystation): number {
     || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return 0
   const d = Math.hypot(a.x - b.x, a.y - b.y)
   return Number.isFinite(d) ? d : 0
+}
+
+/**
+ * 给定一串驿站 id，把它们首尾相连的总路程现算出来。**未知 id 跳过** ——
+ * 坏快照 / 手输的路线可能带进认不出的 id，一句 waystationOf(id)! 会抛，
+ * 而跳过它只是少算一段，比整条崩掉好。相邻两个 id 相同则该段为 0。
+ *
+ * 距离用 stationDistance（非有限坐标返回 0），所以结果恒为有限数。
+ * 这是 demo 自创的直线近似，不是真实寻路路程。
+ */
+export function pathLength(ids: readonly string[]): number {
+  if (!Array.isArray(ids)) return 0
+  let total = 0
+  let prev: Waystation | null = null
+  for (const id of ids) {
+    if (typeof id !== 'string') continue
+    const w = waystationOf(id)
+    if (!w) continue
+    if (prev) total += stationDistance(prev, w)
+    prev = w
+  }
+  return Number.isFinite(total) ? total : 0
 }
 
 /**
