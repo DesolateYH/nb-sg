@@ -561,3 +561,10 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   --agent general --auto`，prompt 只给 claim + 精简 diff + 逐字 RED/GREEN，明说别跑全量、
   别 spawn。全量 `npm test` 在多 lane 下被 SIGTERM（exit 143）属环境 flake，
   baseline 以 `.self-iteration/count-tests.sh` 静态 it/test 计数为准。
+## 2026-11-20 Lane AJ/10 自我迭代（竞技场/排位域 10 轮）
+
+- **竞技场整体可做成纯数据层**：`shared/arena{Rating, Rank, Match, Leaderboard, Settlement, Season, Reward, Queue, Spectate, Summary}.ts` 十个模块不进协议/存档，两端同算；只有写回存档、真房间、观战流、发奖落地是 tier 4（见 DEFERRED.md）。测试全在 node 单测纯函数。
+- **纯函数 falsifier 抓到的三类边界会跨模块复发**：① 同一模块内"容忍度"要一致——`leaderboardSort` 容忍 null 而 `rankOfId` 读 `null.id` 崩；② 文档声明的下界（积分 ≥0）必须在**所有返回路径**上过同一个 clamp，`seasonDecay` 的 0 季早退曾漏掉；③ 对象查表一律 `Object.prototype.hasOwnProperty.call`，`ARENA_REWARDS['constructor']` 会取到原型链函数。
+- **测试前提写错也会造成 RED，别把实现正确当成 bug**：Elo 里"输给远强对手"几乎不掉分；低于基准分的软重置会被**往回拉高**而不是停在原值。写数值断言前先算清数学。
+- 聚合层（`arenaSummary`）复用 `rankGuide.rankBadge` 与 `arenaRank.rankLabel`，只做拼装，不重算罗马小段。
+- 验证仍是单文件 vitest + `npm run typecheck` + `redline-check.sh --tests <n>`；全量 `npm test` 在多 lane 下 spawn 型用例超时，baseline 用静态 `it()/test()` 计数（本轮 3955）。

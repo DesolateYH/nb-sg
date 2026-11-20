@@ -521,3 +521,14 @@ PASS），**无最终 rejected / 丢弃项**。本批 tier 1-3，未触碰协议
   `Command` 与权威状态（协议 schema 变更，tier 4）。
 - **Phaser 画面接线**：本批只交付纯数据与顾问文案；把工具/专精/品质画到菜单与地上物品
   要改 `GameScene` / `Actors` / `Effects` 的渲染路径，留给带 `scripts/shot.mjs` 截图验收的轮次。
+## LANE AJ/10（2026-11-20，竞技场/排位系统 10 轮，3955 → 4046 测试，10 提交）
+
+### tier 4（协议 / 存档 / infra，未做）
+- **真匹配房间与排队服务**：要加 `arena_queue` / `arena_match` 客户端-服务端协议与房间生命周期，属 schema 破坏性变更 → 未做。已交付 `shared/arenaQueue.ts`（等待宽容差、准备检查、贪心配对）与 `shared/arenaMatch.ts`（公平度、挑对手）纯派生，可直接接线。
+- **积分 / 段位 / 战绩写回存档**：`arenaRating` / `arenaSettlement` / `arenaLeaderboard` 只算不写；把 rating、赛季分、排行榜写进持久化需要新协议字段与 DB 迁移 → 未做。
+- **真观战频道**：`arenaSpectate.ts` 只给席位与资格判定；把观战流接进房间要新协议（spectator join / follow / leave）→ 未做。
+- **发奖落地**：`arenaReward.ts` 只给称号 / 金币数；真正发放要服务端权威写背包与审计 → 未做。
+
+### 已修复、非延后（记录以免重复踩）
+- `rankOfId` 曾未守卫 null 条目而 `leaderboardSort` 却容忍 → 已修；`seasonDecay` 的 0 季早退曾漏掉下界 0 → 已修；奖励表原型链键 `constructor` 曾冒充奖励 → 已用 `hasOwnProperty` 守。三处均有回归测试钉死。
+- 本轮**没有**被驳回后放弃的候选；两次 falsifier REJECT 都按 failure_scenario 修好并通过复评，故 rejected 列表为空。
