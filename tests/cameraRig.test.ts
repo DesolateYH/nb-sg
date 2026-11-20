@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampCameraCenter, dampStep } from '../client/render/cameraRig'
+import { clampCameraCenter, dampStep, deadzoneTarget } from '../client/render/cameraRig'
 
 /**
  * 镜头跟随的纯数据层。测试环境是 node，Phaser/相机对象进不来，
@@ -87,6 +87,33 @@ describe('clampCameraCenter — 视口边界钳制（投影空间）', () => {
   it('非有限中心 / 边界 / 视口都退化成有限值', () => {
     const r = clampCameraCenter(NaN, Infinity, { x: NaN, y: 0, w: Infinity, h: 6000 },
       { width: NaN, height: 720, zoom: 0 })
+    expect(Number.isFinite(r.x) && Number.isFinite(r.y)).toBe(true)
+  })
+})
+
+describe('deadzoneTarget — 死区过滤细碎抖动', () => {
+  it('角色在中心死区内时目标维持镜头中心（镜头不动）', () => {
+    expect(deadzoneTarget(1050, 370, 1000, 350, 90, 70)).toEqual({ x: 1000, y: 350 })
+  })
+
+  it('正好压在死区边界上仍不动', () => {
+    expect(deadzoneTarget(1090, 420, 1000, 350, 90, 70)).toEqual({ x: 1000, y: 350 })
+  })
+
+  it('冲出右边界时目标停在角色左方 halfW 处', () => {
+    expect(deadzoneTarget(1200, 350, 1000, 350, 90, 70)).toEqual({ x: 1110, y: 350 })
+  })
+
+  it('冲出左边界时目标停在角色右方 halfW 处', () => {
+    expect(deadzoneTarget(800, 350, 1000, 350, 90, 70)).toEqual({ x: 890, y: 350 })
+  })
+
+  it('x/y 各自独立判断', () => {
+    expect(deadzoneTarget(1200, 370, 1000, 350, 90, 70)).toEqual({ x: 1110, y: 350 })
+  })
+
+  it('非有限入参退化为有限值，不把 NaN 传给阻尼', () => {
+    const r = deadzoneTarget(NaN, Infinity, NaN, 350, NaN, -5)
     expect(Number.isFinite(r.x) && Number.isFinite(r.y)).toBe(true)
   })
 })

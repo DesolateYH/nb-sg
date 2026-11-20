@@ -58,7 +58,10 @@ import {
   destroyStatusIcons, drawStatusIcons, iconRow, makeStatusTexts,
 } from '../render/statusIcons'
 import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
-import { CAM_FOLLOW_LAMBDA, clampCameraCenter, dampStep } from '../render/cameraRig'
+import {
+  CAM_DEADZONE_X, CAM_DEADZONE_Y, CAM_FOLLOW_LAMBDA,
+  clampCameraCenter, dampStep, deadzoneTarget,
+} from '../render/cameraRig'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
@@ -2045,8 +2048,9 @@ export class GameScene extends Phaser.Scene {
       cy = sy
       this.camReady = true
     } else {
-      cx = dampStep(this.camX, x, CAM_FOLLOW_LAMBDA, dt)
-      cy = dampStep(this.camY, sy, CAM_FOLLOW_LAMBDA, dt)
+      const target = deadzoneTarget(x, sy, this.camX, this.camY, CAM_DEADZONE_X, CAM_DEADZONE_Y)
+      cx = dampStep(this.camX, target.x, CAM_FOLLOW_LAMBDA, dt)
+      cy = dampStep(this.camY, target.y, CAM_FOLLOW_LAMBDA, dt)
     }
     const cam = this.cameras.main
     const clamped = clampCameraCenter(cx, cy, this.camBounds, {

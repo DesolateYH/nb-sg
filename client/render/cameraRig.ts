@@ -67,3 +67,35 @@ function clampAxis(v: number, lo: number, size: number, half: number): number {
   if (size <= half * 2) return lo + size / 2
   return Math.min(lo + size - half, Math.max(lo + half, c))
 }
+
+/** 死区半宽/半高（投影空间像素，demo 自创）：角色在中心这块矩形里移动时镜头不动 */
+export const CAM_DEADZONE_X = 90
+export const CAM_DEADZONE_Y = 70
+
+/**
+ * 死区目标点：角色在镜头中心的矩形死区内时**镜头完全不动**，只有冲出死区
+ * 才把跟随目标拉到"角色在死区边缘"的位置。
+ *
+ * 这是动作游戏相机的标准做法：没有死区的话，角色每一步的微小位移（网络纠偏、
+ * 攻击后摇的挪步）都会让镜头跟着抖，看起来像画面在呼吸。
+ */
+export function deadzoneTarget(
+  px: number, py: number, camX: number, camY: number, halfW: number, halfH: number,
+): { x: number; y: number } {
+  const cx = Number.isFinite(camX) ? camX : 0
+  const cy = Number.isFinite(camY) ? camY : 0
+  const fx = Number.isFinite(px) ? px : cx
+  const fy = Number.isFinite(py) ? py : cy
+  const wx = Number.isFinite(halfW) ? Math.max(0, halfW) : 0
+  const hy = Number.isFinite(halfH) ? Math.max(0, halfH) : 0
+  return {
+    x: followAxis(fx, cx, wx),
+    y: followAxis(fy, cy, hy),
+  }
+}
+
+function followAxis(p: number, c: number, half: number): number {
+  const d = p - c
+  if (Math.abs(d) <= half) return c
+  return p - Math.sign(d) * half
+}
