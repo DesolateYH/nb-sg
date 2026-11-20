@@ -15,3 +15,24 @@ export function valuePerSlot(item: ItemId): number {
   const price = BUYBACK[item]
   return price === undefined || !Number.isFinite(price) ? 0 : price
 }
+
+/**
+ * 一行「全卖可得 X 五铢」：背包里货郎收的东西全卖掉的估价。
+ *
+ * 与逐格「卖全部」同一张 BUYBACK 表、同一口径（件数非正整数跳过、坏槽位跳过），
+ * 不取代真实成交（那要走格子/距离校验）。空/坏背包给 0。
+ */
+export function sellAllEstimateText(
+  inventory: readonly { itemId: ItemId; count: number }[],
+): string {
+  let total = 0
+  if (Array.isArray(inventory)) {
+    for (const s of inventory) {
+      if (!s || typeof s.itemId !== 'string') continue
+      if (!Number.isSafeInteger(s.count) || s.count <= 0) continue
+      total += valuePerSlot(s.itemId) * s.count
+    }
+  }
+  if (!Number.isSafeInteger(total)) total = 0
+  return `全卖可得 ${total} 五铢`
+}
