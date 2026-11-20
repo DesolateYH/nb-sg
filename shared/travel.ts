@@ -317,6 +317,29 @@ export function caravanBandSpan(edge: TravelEdge | null | undefined): [Terrain, 
   return [ringAt(a.x, a.y), ringAt(b.x, b.y)]
 }
 
+/**
+ * 踏勘进度：从 visited（存档里的外部输入）算出去过几座、总共几座、比例与
+ * 一行文案。驿站页开头那行摘要和成就进度都能直接用。和 worldMap 的
+ * visitedCount 同一判据：按 WAYSTATIONS 表里每座的 id 是否被 seen 命中，
+ * 所以重复 id、未知 id（含原型链键）、非数组都收窄成字符串集合，不重复计数。
+ */
+export interface VisitedProgress {
+  got: number
+  all: number
+  ratio: number
+  text: string
+}
+
+export function visitedProgress(visited: readonly string[]): VisitedProgress {
+  const seen = new Set(
+    Array.isArray(visited) ? visited.filter((v): v is string => typeof v === 'string') : [],
+  )
+  const all = WAYSTATIONS.length
+  const got = WAYSTATIONS.filter((w) => seen.has(w.id)).length
+  const ratio = all > 0 ? Math.max(0, Math.min(1, got / all)) : 0
+  return { got, all, ratio, text: `${got} / ${all}` }
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
