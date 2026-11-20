@@ -9,6 +9,10 @@ import { hintRows } from './ui/keyHints'
 import { sfx } from './audio/sfx'
 import { loadSettings } from './ui/settings'
 import { wantsTouchUi } from './ui/touchLayout'
+import {
+  advanceView, loadView, shouldHide, type LoadStage, type LoadView,
+} from './ui/loadProgress'
+import { LoadMask } from './ui/loadMask'
 
 // 模块顶层就装，这是页面自己的脚本能跑的最早时机。
 // 放在 GameScene 里就晚了：那要等提交入场表单，入场页整段是不设防的。
@@ -68,6 +72,29 @@ const nickInput = document.getElementById('nickname') as HTMLInputElement
 const errorEl = document.getElementById('join-error') as HTMLParagraphElement
 const submitBtn = document.getElementById('join-submit') as HTMLButtonElement
 
+/**
+ * 加载遮罩的状态机接线。里程碑从三处推过来：这里（提交）、start()（Phaser
+ * 启动）、GameScene 的 create/update（烤图与世界首帧）。全放在模块顶层，
+ * 因为回调要在 submit 之外也能推它；整页重载时脚本重新求值，没有跨次残留。
+ */
+let loadMask: LoadMask | null = null
+let loadState: LoadView = loadView('idle')
+let removeScheduled = false
+
+function pushStage(stage: LoadStage): void {
+  loadState = advanceView(loadState, stage)
+  loadMask?.update(loadState)
+  if (shouldHide(loadState) && !removeScheduled) {
+    removeScheduled = true
+    // 世界首帧是在 GameScene.update() 里烤完地面、render 之后才真正出现。
+    // 多让两帧再摘，玩家看到的第一帧是完整世界，而不是刚烤到一半的深色画布。
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      loadMask?.destroy()
+      loadMask = null
+    }))
+  }
+}
+
 form.addEventListener('submit', (e) => {
   e.preventDefault()
   const nickname = nickInput.value.trim()
@@ -80,12 +107,19 @@ form.addEventListener('submit', (e) => {
     errorEl.textContent = '请选择职业'
     return
   }
+  // 先立遮罩再藏表单：DOM 层当场盖住那块深色画布，玩家不再看到黑屏。
+  // 底色和入场页是同一套径向渐变，切过去不会闪一下黑。
+  loadMask = new LoadMask()
+  pushStage('submitting')
   form.hidden = true
   // 浏览器不许在用户手势之前出声。整个流程里第一次点击就是这一下，
   // 错过它的话 AudioContext 会一直 suspended，游戏里一声不响
   sfx.setVolume(loadSettings().volume)
   sfx.resume()
-  start(nickname, cls)
+  // 双 rAF：先让浏览器把遮罩画出来，再开 WebGL 上下文 / 烤图这类重活。
+  // bakeStatic 是同步块，Phaser 自己那一帧不给 DOM 渲染机会，全靠这两个
+  // rAF 把重活推后——否则遮罩还没上屏就被同步烤图堵住，玩家依旧只看到黑屏。
+  requestAnimationFrame(() => requestAnimationFrame(() => start(nickname, cls)))
 })
 
 // 监听装好了，现在才允许点。在这之前按钮是 disabled 的 ——
@@ -95,6 +129,7 @@ submitBtn.disabled = false
 submitBtn.textContent = '进入游戏'
 
 function start(nickname: string, cls: ClassId): void {
+  pushStage('booting')
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
@@ -116,7 +151,7 @@ function start(nickname: string, cls: ClassId): void {
     scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.NO_CENTER },
     scene: [],
   })
-  game.scene.add('game', GameScene, true, { nickname, cls })
+  game.scene.add('game', GameScene, true, { nickname, cls, onStage: pushStage })
   // 诊断用把手，scripts/browser-check.mjs 会读它们
   ;(window as unknown as { __game: Phaser.Game }).__game = game
   ;(window as unknown as { __sfx: typeof sfx }).__sfx = sfx
