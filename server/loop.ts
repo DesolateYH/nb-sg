@@ -265,9 +265,14 @@ function autoPickup(room: Room): void {
       if (dist > PICKUP_RANGE) continue
       candidates.push({ p, dist })
     }
-    candidates.sort((a, b) => (
-      a.dist - b.dist || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0)
-    ))
+    // 0/1 个候选时排序是纯无用功：没组队时 partyOf 就是 [自己]，而掉落
+    // 常常出现在没人附近的地方。跳过这一次 sort，结果完全不变（单元素
+    // 数组排不排都一样；空数组连比较器都不会被调用）。
+    if (candidates.length > 1) {
+      candidates.sort((a, b) => (
+        a.dist - b.dist || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0)
+      ))
+    }
     for (const { p } of candidates) {
       if (grabDrop(room, p, d) !== 'ok') continue
       room.events.push({
