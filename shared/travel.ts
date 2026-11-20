@@ -425,6 +425,28 @@ export function stationsInBand(): Record<Terrain, Waystation[]> {
   return out
 }
 
+/**
+ * 离 (x,y) 最近的驿站，连同直线距离。和 nearWaystation（只认交互范围内）
+ * 不同，这个没有范围限制 —— 给「离你最近的是哪座驿站、多远」这类引导用。
+ * 返回 id / name / 距离 / 驿站坐标；非有限坐标返回 null。
+ * 从 WAYSTATIONS 现算，两端同值，不进协议。
+ */
+export function nearestStationWithDist(
+  x: number, y: number,
+): { id: WaystationId; name: string; distance: number; x: number; y: number } | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  let best: Waystation | null = null
+  let bestD = Infinity
+  for (const w of WAYSTATIONS) {
+    const d = Math.hypot(x - w.x, y - w.y)
+    if (!Number.isFinite(d) || d >= bestD) continue
+    bestD = d
+    best = w
+  }
+  if (!best) return null
+  return { id: best.id, name: best.name, distance: bestD, x: best.x, y: best.y }
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
