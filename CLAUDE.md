@@ -326,3 +326,28 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - falsifier 真会抓边界：小数分段（5.9 该归新手却 floor 进第二档）、坏输入抛异常
   （缺 stats 的成就输入让 `progress()` 抛）、小数件数（0.5×20=10 安全整数却该跳过）
   都被 REJECT 过。实现里对「外部输入」一律 `validInput` 结构守门 + `Number.isSafeInteger`。
+
+## 2026-11-20 LANE AD/10 自我迭代沉淀（性能与帧率稳定性 10 轮，3600 → 3625）
+
+- **性能改动的 RED 要数「少做了多少次无用功」，不能测时间**：本批全部用计数断言——
+  `vi.spyOn(Math,'hypot')` / `vi.spyOn(Array.prototype,'sort')`、`vi.stubGlobal` 包裹
+  typed array 构造函数数分配次数、把 Map 换成记录型 trap 统计 `values()` / 迭代器调用、
+  用 Proxy 数 `frames[i]` 下标读取。这样 node 环境下可稳定红绿，且 falsifier 能复核
+  「旧代码确实多做了 N 次」。
+- **平方距离替 Math.hypot 不是逐位等价**：`dx*dx+dy*dy` 在 `2e-200` 量级会下溢成 0
+  （两个不同距离并列）、在 `1e154` 量级会溢出成 Infinity。评审第 1 轮就用
+  `2e-200 / 1e-200` 把 round 1 打回。正确写法是 **score/exact 双键**：常规用平方，
+  只在下溢/溢出/贴射程边界（差一 ULP）时回退 `Math.hypot`，并把 failure_scenario
+  直接写成回归测试。`nearestLockable` 与 `pickHealTarget` 都用这一式。
+- **反向扫描要先证明单调性**：`Interpolator.sample` 从最新帧反向找括号能把 82 次下标
+  读取降到个位数，但 `push()` 只校验有限性、允许乱序时刻；反向扫会选错括号
+  （评审给出 `0,100,50,200 → sample(75)` 的 216.67 vs 75）。修法是加 `timesMonotonic`
+  标记（push 时 sticky、clear 时复位），非单调时退回原从前往后扫。
+- **同一个优化在两套遍历写法上要用不同 trap**：`[...map.values()]` 调的是 `values()`，
+  `[...map]` 调的是 `Symbol.iterator`（entries）。round 9 一开始把 trap 装错，测试
+  在旧代码上误绿；按实际调用改写后才拿到正确的 RED。
+- **空表早退与既有优化同式**：`stepProjectiles` / `stepFields` 加 `size===0 return`，
+  与 `runTick` 的「空房跳过快照」同源；`expireDrops` 直接 for..of Map 并删当前项
+  （规范保证不跳项），省掉每 tick 的数组分配。
+- 10 轮全部 tier 3，评审复用会话 `ses-falsify-si-ad`，未碰 tier 4 / package.json/lock /
+  远端 / 生产；2 轮被 REJECT 后按 failure_scenario 补测试并通过，无遗留丢弃项。
