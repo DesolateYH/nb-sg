@@ -35,6 +35,7 @@ import {
 } from './settings'
 import { tabMotionToken, tabTransition } from './tabMotion'
 import { badgeUrgency } from './badgePulse'
+import { feedbackState } from './buttonFeedback'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -193,6 +194,17 @@ export class Menu {
         sfx.play('ui')
         this.open(b.dataset.tab as MenuTab)
       }, { signal: this.listeners.signal })
+    }
+    // 页签与任务栏按钮的按下/悬停反馈：只写自己的 data-feedback，CSS 上样式，
+    // 不碰 inline style。状态裁决是纯函数，见 ui/buttonFeedback.ts。
+    for (const b of [...this.tabBtns, ...this.barBtns]) {
+      const set = (hover: boolean, press: boolean): void => {
+        b.setAttribute('data-feedback', feedbackState(hover, press))
+      }
+      b.addEventListener('pointerenter', () => set(true, false), { signal: this.listeners.signal })
+      b.addEventListener('pointerleave', () => set(false, false), { signal: this.listeners.signal })
+      b.addEventListener('pointerdown', () => set(true, true), { signal: this.listeners.signal })
+      b.addEventListener('pointerup', () => set(true, false), { signal: this.listeners.signal })
     }
     const close = document.getElementById('menu-close') as HTMLButtonElement
     close.addEventListener('click', () => this.close(), { signal: this.listeners.signal })

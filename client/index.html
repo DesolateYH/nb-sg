@@ -166,7 +166,13 @@
       #menu-tabs button:hover { color: #cbd3e6; }
       /* 待办角标：悬赏够数可交差 / 有人邀组队或切磋。
          position:relative 只用来给 ::after 定位，不改变按钮在流里的位置 */
-      #menu-tabs button, #taskbar button { position: relative; }
+      #menu-tabs button, #taskbar button { position: relative;
+        transition: transform 120ms ease-out, filter 120ms ease-out; }
+      /* data-feedback 由 ui/buttonFeedback.ts 的纯函数裁决，CSS 只管表现 */
+      #menu-tabs button[data-feedback="hover"], #taskbar button[data-feedback="hover"] {
+        filter: brightness(1.12); }
+      #menu-tabs button[data-feedback="press"], #taskbar button[data-feedback="press"] {
+        transform: scale(.94); filter: brightness(1.2); }
       #menu-tabs button[data-badge="1"]::after,
       #taskbar button[data-badge="1"]::after {
         content: ''; position: absolute; top: 3px; right: 3px;
