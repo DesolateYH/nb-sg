@@ -16,11 +16,16 @@ export const HEAVY_HIT_AMOUNT = 25
 export const LIGHT_SHAKE = Object.freeze({ durationMs: 90, intensity: 0.003 })
 /** 阈值处的重震：原二值表现里的重击档，逐值保留 */
 export const HEAVY_SHAKE = Object.freeze({ durationMs: 150, intensity: 0.006 })
+/** 重击砸地圈心的旧强度，逐值保留 */
+export const SLAM_SHAKE = Object.freeze({ durationMs: 220, intensity: 0.009 })
 
 /** 重击之上的分级上限：再大的数字也不把镜头晃成晕动症 */
 const HEAVY_EXTRA_MS = 80
 const HEAVY_EXTRA_INTENSITY = 0.003
 const HEAVY_SATURATE_AT = 125
+
+/** 砸地擦边时的最低强度比例：圈边也该有地动感，只是比正中轻 */
+const SLAM_EDGE_FLOOR = 0.6
 
 /** 一次屏幕震动：时长毫秒 + 相对位移幅度 */
 export interface Shake {
@@ -52,5 +57,24 @@ export function damageShakeFor(amount: number): Shake {
   return {
     durationMs: HEAVY_SHAKE.durationMs + extra * HEAVY_EXTRA_MS,
     intensity: HEAVY_SHAKE.intensity + extra * HEAVY_EXTRA_INTENSITY,
+  }
+}
+
+/**
+ * 重击砸地的震动：在不在圈里 + 离圈心多近，一次算清。
+ *
+ * 成员判定沿用旧的 `dist <= radius + playerR`（含等号、NaN 为假、+Infinity 为假），
+ * 所以「空砸时圈外的人不晃」这一条逐值不变。圈内则按深度分级：圈心仍是旧值
+ * 220ms/0.009，擦边只给 60%——站在正中和擦着边读起来该是两种冲击。
+ */
+export function slamShakeFor(dist: number, radius: number, playerR: number): Shake | null {
+  if (!(dist <= radius + playerR)) return null
+  const edge = radius + playerR
+  // edge<=0 只可能是 radius=playerR=0 且 dist=0（等号命中），按圈心处理。
+  const k = edge > 0 ? Math.min(1, Math.max(0, 1 - dist / edge)) : 1
+  const scale = SLAM_EDGE_FLOOR + (1 - SLAM_EDGE_FLOOR) * k
+  return {
+    durationMs: SLAM_SHAKE.durationMs * scale,
+    intensity: SLAM_SHAKE.intensity * scale,
   }
 }

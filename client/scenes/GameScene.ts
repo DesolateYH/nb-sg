@@ -67,7 +67,7 @@ import {
   groundAoeLanding, playHitSpark, playLevelUp, playProjectileBurst, popDamage,
   drawProjectile, projColor, projGlow, spawnProjectileTrail, disposeFxPool, type CasterPose,
 } from '../render/Effects'
-import { damageShakeFor, heavyHitOf } from '../render/impactFeel'
+import { damageShakeFor, heavyHitOf, slamShakeFor } from '../render/impactFeel'
 import { Hud } from '../ui/Hud'
 import { QuestBar } from '../ui/questBar'
 import { Guide, bagPageOpen } from '../ui/guide'
@@ -786,8 +786,11 @@ export class GameScene extends Phaser.Scene {
       // 判据用圈的几何而不是「有没有掉血」—— 掉血那条事件另走一路，
       // 而空砸（人躲开了）同样该有那一下地动的感觉，只是别晃到没被砸的人
       const me = this.recon.local
-      if (this.shakeOn && Math.hypot(me.x - ev.x, me.y - ev.y) <= ev.radius + PLAYER_R) {
-        this.cameras.main.shake(220, 0.009)
+      const slamSh = slamShakeFor(
+        Math.hypot(me.x - ev.x, me.y - ev.y), ev.radius, PLAYER_R,
+      )
+      if (this.shakeOn && slamSh) {
+        this.cameras.main.shake(slamSh.durationMs, slamSh.intensity)
       }
     }
     if (ev.type === 'heal' && ev.amount > 0 && this.visible(ev.x, ev.y)) {
