@@ -242,3 +242,31 @@ round 4 的两个被否决方案（均已丢弃、未提交）记录在 `.self-i
   打造缺料提示第一版把负数库存格夹成 0，与服务端裸加 countOf 的结算口径不一致，
   会让一笔本该拦下的打造白拿成品；改为同口径后通过。
 
+## LANE Q/5（2026-11-20，马车/交通/移动域 30 轮，30 提交）
+
+30 轮全为 tier 2（纯数据/纯函数 + 单测），未触碰 tier 4，未改 package.json/lock，
+无 push/remote/prod。新增 `shared/travel.ts` 与 `client/ui/travelGuide.ts` 两个纯模块
+（共 30 个纯函数），全部不进协议/存档、不改变既有移速/寻路/横穿秒数。
+
+### tier 4（schema / 协议破坏性变更 / 部署 infra / 依赖升级）——未做
+
+- **真坐骑实体**：`mountAppearance` / `mountSpeedMul` / `rideHintText` / `mountTrailPoints`
+  只做纯客户端视觉 + 给出可复用乘数。真正把「骑乘态」做成服务端权威实体、在协议里加
+  `mounted` 字段、进存档、两端同步骑乘开关，属于协议/schema 变更（tier 4）——不做。
+  当前乘数已能注入服务端既有的 `status.moveMul` 入口（疾影/缚足走的就是它），
+  但「按一下键就骑上」的开关本身没有协议入口，留待人工设计。
+- **商队作为服务端实体**：`caravanFleet` / `caravanMarks` / `caravanSchedule` /
+  `caravanEscortReward` 是纯客户端表现 + 展示口径，两端从 tick 现算同值。真正让商队
+  成为可交互、可押送、会真实扣钱/发钱的实体需要新协议字段与服务端状态机（tier 4）。
+- **把交通层图元真正画进 worldMapView**：`routeLines`/`caravanMarks`/
+  `travelNetworkMarks`/`travelLegend` 只产出纯数据，尚未接入 Phaser 渲染层。
+  接渲染属于 client 层改动，须用截图脚本人工验收（测试环境是 node 无法单测画法），
+  本轮专注可测的纯数据，渲染接入留待人工。
+- **传送/发车扣费逻辑改造**：`travelFeeQuote` 只是两端共用的纯报价函数，没有替换
+  `server/net.ts` 的 `handleTravel` 扣费分支（会动既有 notice 文案与集成测试），
+  保持既有行为不变。
+
+### 说明
+
+- 全部 30 个函数的完整 RED/GREEN/verdict 记录见 `.self-iteration/log.md`；
+  候选清单见 `.self-iteration/backlog.md`（无 rejected/deferred 项——所有候选均落地）。
