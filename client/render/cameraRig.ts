@@ -182,11 +182,14 @@ export interface RigConfig {
  *
  * GameScene 只负责把字段搬进搬出、把结果交给 centerOn；整条管线的行为因此
  * 可以在 node 里一次性回归，不必为了验证一段组合逻辑去 mock Phaser。
- * rawX/rawY 用来测速（不含纠偏回弹），visX/visY 是实际显示位置、用来定构图。
+ * rawX/rawY 用来测速（不含纠偏回弹），visX/visY 是实际显示位置。
+ * frameOffset 是锁敌构图偏移，必须**单独传**：混进 visX 会被死区当成"没出界"
+ * 而整个丢弃，目标就会一直卡在屏幕边上。它在死区之后叠加，不参与死区判定。
  */
 export function cameraStep(
   state: RigState, rawX: number, rawY: number,
   visX: number, visY: number, deltaMs: number, cfg: RigConfig,
+  frameOffset: { x: number; y: number } = { x: 0, y: 0 },
 ): RigState {
   const rawDt = Number.isFinite(deltaMs) && deltaMs > 0 ? deltaMs / 1000 : 0
   const dt = Math.min(0.05, rawDt)
@@ -207,10 +210,43 @@ export function cameraStep(
   const target = deadzoneTarget(
     visX + lookX, visY + lookY, state.camX, state.camY, cfg.deadzoneX, cfg.deadzoneY,
   )
+  // 构图偏移在死区之后叠加：角色没动而目标快出画时，镜头仍要为它让位
+  const fx = Number.isFinite(frameOffset.x) ? frameOffset.x : 0
+  const fy = Number.isFinite(frameOffset.y) ? frameOffset.y : 0
   const c = clampCameraCenter(
-    dampStep(state.camX, target.x, cfg.followLambda, dt),
-    dampStep(state.camY, target.y, cfg.followLambda, dt),
+    dampStep(state.camX, target.x + fx, cfg.followLambda, dt),
+    dampStep(state.camY, target.y + fy, cfg.followLambda, dt),
     cfg.bounds, cfg.view,
   )
   return { camX: c.x, camY: c.y, lookX, lookY, lastVelX: velX, lastVelY: velY, ready: true }
+}
+
+/** 锁敌构图：目标离得远时留给它的边缘留白 / 镜头最多偏向目标多少（demo 自创） */
+export const CAM_LOCK_MARGIN = 80
+export const CAM_LOCK_MAX_SHIFT = 140
+
+/**
+ * 锁敌时的构图偏移：目标（相对角色）快出视口时，把镜头往目标方向挪一点，
+ * 让两者都留在画面里；目标够近时返回 0，不改变原有构图。偏移封顶，避免
+ * 锁到远处的怪时把角色自己挤出屏幕。
+ */
+export function lockFramingOffset(
+  dx: number, dy: number, halfW: number, halfH: number, margin = CAM_LOCK_MARGIN,
+): { x: number; y: number } {
+  // 与 lookAheadOffset 同一口径：任一分量非有限就整笔放弃，别半套构图
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return { x: 0, y: 0 }
+  const m = Number.isFinite(margin) && margin >= 0 ? margin : CAM_LOCK_MARGIN
+  return {
+    x: framingAxis(dx, halfW, m),
+    y: framingAxis(dy, halfH, m),
+  }
+}
+
+function framingAxis(d: number, half: number, margin: number): number {
+  if (!Number.isFinite(half) || half <= 0) return 0
+  const room = half - margin
+  // room<=0 表示留白把舒适区吃光了，仍有目标就按"各承担一半"尽力兼顾
+  const over = room <= 0 ? Math.abs(d) : Math.abs(d) - room
+  if (over <= 0) return 0
+  return Math.sign(d) * Math.min(CAM_LOCK_MAX_SHIFT, over / 2)
 }

@@ -61,7 +61,7 @@ import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import {
   CAM_DEADZONE_X, CAM_DEADZONE_Y, CAM_FOLLOW_LAMBDA,
   CAM_LOOKAHEAD_LAMBDA, CAM_LOOKAHEAD_MAX, CAM_LOOKAHEAD_REF_SPEED,
-  cameraStep, shakeForHit, type RigConfig,
+  cameraStep, lockFramingOffset, shakeForHit, type RigConfig,
 } from '../render/cameraRig'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
@@ -2058,6 +2058,19 @@ export class GameScene extends Phaser.Scene {
     // 身上那一层。头顶那一个字告诉你「中了什么」，但混战里没人会把视线
     // 从战场挪到血条上方 11px 的一行去读它
     drawStatusAura(this.fxAura, x, y, p.statuses, this.time.now)
+    // 锁敌构图：目标快出视口时把镜头往它那边偏一点，两者都留在画面里。
+    // 作为独立参数传给 cameraStep（在死区之后叠加）——混进视觉位置会被死区吞掉。
+    let frameOffset = { x: 0, y: 0 }
+    const tp = this.targetPos()
+    if (tp) {
+      const cam0 = this.cameras.main
+      const z = Number.isFinite(cam0.zoom) && cam0.zoom > 0 ? cam0.zoom : 1
+      const w = Number.isFinite(cam0.width) ? cam0.width : 0
+      const h = Number.isFinite(cam0.height) ? cam0.height : 0
+      frameOffset = lockFramingOffset(
+        tp.x - p.x, screenY(tp.y) - screenY(p.y), w / (2 * z), h / (2 * z),
+      )
+    }
     // 整条跟随管线抽在纯函数 cameraStep 里（测速→前瞻→死区→阻尼→钳制）。
     // 逻辑中心自己存，不从 cam.scroll 读——震屏会改 scroll，读回来会把抖动
     // 反馈进阻尼。首次进场 / 重连 / 瞬移由 ready=false 直接吸附。
@@ -2068,7 +2081,7 @@ export class GameScene extends Phaser.Scene {
         lastVelX: this.lastVelX, lastVelY: this.lastVelY,
         ready: this.camReady,
       },
-      p.x, screenY(p.y), x, sy, delta, this.rigConfig(),
+      p.x, screenY(p.y), x, sy, delta, this.rigConfig(), frameOffset,
     )
     this.camX = next.camX
     this.camY = next.camY

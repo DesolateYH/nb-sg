@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   cameraStep, clampCameraCenter, dampStep, deadzoneTarget, frameVelocity,
-  lookAheadOffset, shakeForHit, type RigConfig, type RigState,
+  lookAheadOffset, lockFramingOffset, shakeForHit,
+  type RigConfig, type RigState,
 } from '../client/render/cameraRig'
 
 /**
@@ -271,6 +272,17 @@ describe('cameraStep — 整条跟随管线合成一步', () => {
     expect(withLook.camX).toBeGreaterThan(noLook.camX)
   })
 
+  it('锁敌构图偏移不被死区吞掉', () => {
+    const s: RigState = {
+      camX: 1000, camY: 500, lookX: 0, lookY: 0,
+      lastVelX: 1000, lastVelY: 500, ready: true,
+    }
+    // 静止、在死区内：70px 的构图偏移若混进 visX 会被死区判为"没出界"而丢弃
+    const next = cameraStep(s, 1000, 500, 1000, 500, 16, cfg, { x: 70, y: 0 })
+    expect(next.camX).toBeGreaterThan(1000)
+    expect(next.camY).toBe(500)
+  })
+
   it('不修改传入的 state（返回全新对象）', () => {
     const s: RigState = {
       camX: 1000, camY: 500, lookX: 0, lookY: 0,
@@ -286,5 +298,35 @@ describe('cameraStep — 整条跟随管线合成一步', () => {
     for (const v of [
       next.camX, next.camY, next.lookX, next.lookY, next.lastVelX, next.lastVelY,
     ]) expect(Number.isFinite(v)).toBe(true)
+  })
+})
+
+describe('lockFramingOffset — 锁敌时兼顾目标构图', () => {
+  it('目标还在舒适区内时不偏镜头', () => {
+    expect(lockFramingOffset(100, 40, 640, 360)).toEqual({ x: 0, y: 0 })
+  })
+
+  it('目标快出右边界时向右偏一半溢出量', () => {
+    // 半视口 640 - 留白 80 = 560；dx=700 溢出 140，各承担 70
+    expect(lockFramingOffset(700, 0, 640, 360)).toEqual({ x: 70, y: 0 })
+  })
+
+  it('目标在左边时偏移也向左', () => {
+    expect(lockFramingOffset(-700, 0, 640, 360)).toEqual({ x: -70, y: 0 })
+  })
+
+  it('目标很远时偏移封顶，不会把角色挤到屏幕边', () => {
+    expect(lockFramingOffset(5000, 5000, 640, 360)).toEqual({ x: 140, y: 140 })
+  })
+
+  it('x/y 各自独立', () => {
+    expect(lockFramingOffset(700, 40, 640, 360)).toEqual({ x: 70, y: 0 })
+  })
+
+  it('非有限 / 非法尺寸退化为 0，不产生 NaN', () => {
+    expect(lockFramingOffset(NaN, 100, 640, 360)).toEqual({ x: 0, y: 0 })
+    expect(lockFramingOffset(700, Infinity, 640, 360)).toEqual({ x: 0, y: 0 })
+    expect(lockFramingOffset(700, 0, NaN, 360)).toEqual({ x: 0, y: 0 })
+    expect(lockFramingOffset(700, 0, -1, 360)).toEqual({ x: 0, y: 0 })
   })
 })
