@@ -347,3 +347,16 @@ round 21 achieveRatio 坏输入、round 23 小数配方件数），详见 `.self
 - **本批放弃的方案**（已修后通过，详见 `.self-iteration/log.md`）：多轮的 falsifier 抓出
   「有限但极大坐标相加溢出成 Infinity」与「bad level / byPlayer 契约不自洽」，均按评审的
   failure_scenario 补回归测试 + 守门后重审通过，无遗留未修缺陷。
+
+## LANE AA/10（2026-11-20，战斗手感与动作节奏 10 轮，10 提交）
+
+- 本批 10 项全部是 tier 2 的**纯数据函数 + node 单测**，不碰协议、schema、部署 infra、
+  依赖升级，无 package.json/lock 变更，无 push / 远端 / 生产操作。
+- 没有改动 `server/combatResolve.ts` 与 `shared/sim.ts` 的战斗热点；所有手感参数
+  （挥击分段、缓冲窗口、迟滞余量、取消比例、就绪节拍、重音循环等）都是 demo 自创，
+  且在模块注释里逐条标注；官方数值一律未动。
+- 评审在非现实输入 `inputFreshness(1e308, -1e308, …)` 下观察到 `ageMs` 为
+  `Infinity`，但 `fresh=false` 的安全结论仍正确，真实时钟（1e3~1e15 量级）不可达，
+  不作为缺陷延期。
+- 本批纯函数目前只被各自测试引用，尚未接入 Phaser 绘制层；接线需要改 `GameScene` /
+  `Actors` / `Effects` 的渲染路径，属于画面改动，留给后续带 `scripts/shot.mjs` 截图验收的轮次。
