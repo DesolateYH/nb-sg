@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import { ringAt, type Terrain } from '../../shared/map'
+import type { Weather } from '../../shared/weather'
 import { screenY, Y_SCALE } from './project'
 
 /**
@@ -65,6 +66,25 @@ export function wrapAround(v: number, c: number, span: number): number {
   // 一个 NaN 坐标会让整层粒子静默消失（fillEllipse 不报错，只是画不出来）
   if (!(span > 0)) return v
   return v - Math.round((v - c) / span) * span
+}
+
+/**
+ * 云影浓度倍率。**demo 自创数值**，无官方出处。
+ *
+ * 为什么阴天要把云影淡掉：晴天时天上那几块云在地面投下清楚的暗斑，
+ * 这是「天上有云、有风」的线索；可一旦下起雨，整片天已经是均匀的低云，
+ * 再画几块边界清楚的暗斑就成了「阴天里还有几块特殊的阴影」——反而是
+ * 渲染错误的观感。雨最大时收到 0.25，雾 0.4，扬尘 0.7，晴天原样。
+ *
+ * 非有限强度与未知天气退化成晴天（1），不把 NaN 浓送进 Graphics。
+ */
+export function cloudOpacity(w: Weather | null | undefined): number {
+  if (!w || typeof w !== 'object' || !Number.isFinite(w.strength)) return 1
+  const s = Math.min(1, Math.max(0, w.strength))
+  if (w.id === 'rain') return 1 - 0.75 * s
+  if (w.id === 'fog') return 1 - 0.6 * s
+  if (w.id === 'dust') return 1 - 0.3 * s
+  return 1
 }
 
 interface Mote {
@@ -182,21 +202,24 @@ export class Ambient {
     }))
   }
 
-  /** cx / cy 是摄像机中心的**世界**坐标 */
-  update(dtMs: number, cx: number, cy: number): void {
+  /** cx / cy 是摄像机中心的**世界**坐标。weather 不传时按晴天处理 */
+  update(dtMs: number, cx: number, cy: number, weather?: Weather): void {
     const dt = Math.min(0.1, dtMs / 1000)   // 掉帧时不让粒子瞬移一大段
     this.t += dt
     const { sx, sy } = viewportSpan(this.cloudG.scene)
     this.spanX = sx
     this.spanY = sy
     const w = windAt(this.t)
-    this.drawClouds(dt, w, cx, cy)
+    this.drawClouds(dt, w, cx, cy, weather)
     this.drawMotes(dt, w, cx, cy)
   }
 
-  private drawClouds(dt: number, w: Wind, cx: number, cy: number): void {
+  private drawClouds(
+    dt: number, w: Wind, cx: number, cy: number, weather?: Weather,
+  ): void {
     const g = this.cloudG
     g.clear()
+    const cloudAlpha = 0.06 * cloudOpacity(weather)
     for (const c of this.clouds) {
       // 云比地面上的东西慢：它在很高的地方，视差上该慢
       c.x += w.x * w.gust * 0.35 * c.speed * dt
@@ -210,7 +233,7 @@ export class Ambient {
         const rr = c.r * (0.5 + ((k * 37) % 10) / 22)
         // smoothness 给 16 而不是默认的 32：一块 320px 的椭圆 16 段已经看不出
         // 棱角，而 Graphics 的每一段都是一条 commandBuffer 指令
-        g.fillStyle(0x101820, 0.06)
+        g.fillStyle(0x101820, cloudAlpha)
         g.fillEllipse(
           c.x + Math.cos(a) * c.r * 0.42,
           sy + Math.sin(a) * c.r * 0.42 * Y_SCALE,

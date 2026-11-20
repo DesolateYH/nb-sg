@@ -106,6 +106,48 @@ export function litColor(c: number, nx: number, ny: number, contrast = 0.4): num
 }
 
 /**
+ * 影子长度随一天里的位置变化的倍率。**demo 自创的数值**，无官方出处；
+ * 光向仍是左上那一套，这里只改影子的长度，不动方向。
+ *
+ * 为什么不是「夜里影子最长」：太阳落山时斜射确实把影子拉长（黄昏那段
+ * 给到 1.25），但天全黑之后光源从直射的太阳换成漫射的天光与灯火，
+ * 方向性没了，只剩脚下一圈接触影——深夜给 0.4。拂晓太阳再起来时恢复。
+ *
+ * t 是 sky.ts 的 dayTimeOf(tick)，0..1；不传时刻的调用方拿到的是正午的 1。
+ */
+interface ShadowStop { t: number; k: number }
+
+const SHADOW_STOPS: ShadowStop[] = [
+  { t: 0.00, k: 1.00 },   // 白昼：基准
+  { t: 0.38, k: 1.00 },
+  { t: 0.50, k: 1.25 },   // 黄昏斜射，影子最长
+  { t: 0.62, k: 0.65 },   // 入夜：光源换成天光，方向性骤减
+  { t: 0.84, k: 0.40 },   // 深夜：几乎只剩接触影
+  { t: 0.94, k: 1.00 },   // 拂晓
+  { t: 1.00, k: 1.00 },   // 与 t=0 同值，首尾接得上
+]
+
+/** 五次平滑，两端导数为 0；与 sky.ts 的 easeInOut 同源，不跨层引用 */
+function shadowEase(k: number): number {
+  const x = Math.min(1, Math.max(0, k))
+  return x * x * x * (x * (x * 6 - 15) + 10)
+}
+
+export function shadowLengthAt(t: number): number {
+  // 非有限时刻退化成正午：NaN 会把影子算到 NaN 处，整层静默消失
+  if (!Number.isFinite(t)) return 1
+  const x = ((t % 1) + 1) % 1
+  for (let i = 1; i < SHADOW_STOPS.length; i++) {
+    const a = SHADOW_STOPS[i - 1]
+    const b = SHADOW_STOPS[i]
+    if (x > b.t) continue
+    const k = b.t === a.t ? 0 : shadowEase((x - a.t) / (b.t - a.t))
+    return a.k + (b.k - a.k) * k
+  }
+  return 1
+}
+
+/**
  * 高 h 的物体在地面上的影子偏移（屏幕像素）。
  *
  * 不是 h × 光向那么简单：俯视角下地面本身已经被压过 Y_SCALE，
@@ -113,10 +155,72 @@ export function litColor(c: number, nx: number, ny: number, contrast = 0.4): num
  * 拉得太长（正午之外的斜射）会让每个物件拖一条黑尾巴，一屏几十个物件
  * 时那些尾巴互相交叠，地面读起来是脏的而不是有光的。
  */
-export function shadowOffset(h: number): { dx: number; dy: number } {
+export function shadowOffset(h: number, t?: number): { dx: number; dy: number } {
   // 高度非有限或负数时没有影子 —— NaN 会让影子画到 NaN 处，负高度则
   // 影子偏到光的那一侧。负高度不存在，让 0 处理。
   const hh = Number.isFinite(h) && h > 0 ? h : 0
-  const k = hh * 0.42
+  // 不传时刻走原来的正午倍率 1：既有静态层（房子、石头、断墙）是烤进
+  // 贴图的，没有「当前时刻」，也不该跟着天色变——那要重烤整张地面。
+  const len = t === undefined ? 1 : shadowLengthAt(t)
+  const k = hh * 0.42 * len
   return { dx: SHADOW_X * k, dy: SHADOW_Y * k * 0.6 }
+}
+
+/**
+ * 一天里的环境光。**demo 自创数值**，无官方出处。
+ *
+ * 与 sky.ts 的全屏色罩是两层不同的东西：那层是「空气是什么色」，这里是
+ * 「物件本身被什么光照」。两层都动才能读出「黄昏的暖光打在竹子上」，
+ * 只动色罩的话物件像隔了一片有色玻璃，自己没被照到。
+ *
+ * 光向仍然不动：SUN_X/SUN_Y 是全渲染层的锚点，转光向要重算每个物件的高光
+ * 与投影；这里只改亮度与色温。夜里 ambient 留到 0.55，配合已有的
+ * litColor 环境光下限，背光面不会切出全黑。
+ */
+interface DaylightStop { t: number; ambient: number; warmth: number }
+
+const DAYLIGHT_STOPS: DaylightStop[] = [
+  { t: 0.00, ambient: 1.00, warmth: 0.00 },   // 白昼：基准
+  { t: 0.38, ambient: 1.00, warmth: 0.02 },
+  { t: 0.50, ambient: 0.80, warmth: 0.12 },   // 黄昏：暖橙
+  { t: 0.62, ambient: 0.65, warmth: -0.04 },
+  { t: 0.84, ambient: 0.55, warmth: -0.10 },  // 深夜：冷蓝，最暗
+  { t: 0.94, ambient: 0.80, warmth: 0.06 },   // 拂晓：回暖
+  { t: 1.00, ambient: 1.00, warmth: 0.00 },   // 与 t=0 同值
+]
+
+/** 黄昏往这个色偏（暖），深夜往另一个色偏（冷）。幅度都很小 */
+const WARM_TINT = 0xffd9a0
+const COOL_TINT = 0x9fb4d8
+
+export function daylightAt(t: number): { ambient: number; warmth: number } {
+  if (!Number.isFinite(t)) return daylightAt(0)
+  const x = ((t % 1) + 1) % 1
+  for (let i = 1; i < DAYLIGHT_STOPS.length; i++) {
+    const a = DAYLIGHT_STOPS[i - 1]
+    const b = DAYLIGHT_STOPS[i]
+    if (x > b.t) continue
+    const k = b.t === a.t ? 0 : shadowEase((x - a.t) / (b.t - a.t))
+    return {
+      ambient: a.ambient + (b.ambient - a.ambient) * k,
+      warmth: a.warmth + (b.warmth - a.warmth) * k,
+    }
+  }
+  return { ambient: 1, warmth: 0 }
+}
+
+/**
+ * 一个面在当时光色下该用的颜色。**t 省略 / 传 0 时与 litColor 逐字相同**，
+ * 所以静态烤进贴图的旧画法一行都不用改；逐帧重画的物件可传入 dayTimeOf(tick)。
+ */
+export function litColorAt(
+  c: number, nx: number, ny: number, t: number, contrast = 0.4,
+): number {
+  const base = litColor(c, nx, ny, contrast)
+  const d = daylightAt(t)
+  const dimmed = shade(base, d.ambient)
+  // 正值往暖色偏，负值往冷色偏；mix 自己会夹 t 并处理非有限值
+  if (d.warmth > 0) return mix(dimmed, WARM_TINT, d.warmth)
+  if (d.warmth < 0) return mix(dimmed, COOL_TINT, -d.warmth)
+  return dimmed
 }

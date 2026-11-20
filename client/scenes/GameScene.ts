@@ -36,7 +36,7 @@ import { Reconciler, driftMode } from '../net/Reconciler'
 import { drawBackdrop } from '../render/Backdrop'
 import { drawRim, rimCameraBounds } from '../render/rim'
 import { drawSteles } from '../render/steles'
-import { Ambient } from '../render/ambient'
+import { Ambient, windAt } from '../render/ambient'
 import {
   drawAimDisc, drawClickMarker, drawSelectRing, markerProgress,
 } from '../render/cursor'
@@ -1378,7 +1378,7 @@ export class GameScene extends Phaser.Scene {
     const cam = this.cameras.main
     const camWx = cam.scrollX + cam.width / 2
     const camWy = (cam.scrollY + cam.height / 2) / Y_SCALE
-    this.ambient.update(delta, camWx, camWy)
+    this.ambient.update(delta, camWx, camWy, weatherAt(this.lastTick))
     // 视野的**世界**尺寸：横向就是摄像机宽度，纵向要除回 Y_SCALE
     this.foliage.update(delta, camWx, camWy, cam.width / cam.zoom, cam.height / cam.zoom / Y_SCALE)
     this.tracks.draw(this.time.now, trackFadeMul(weatherAt(this.lastTick)))
@@ -1539,7 +1539,9 @@ export class GameScene extends Phaser.Scene {
     this.weatherVeilRect
       .setSize(this.scale.width, this.scale.height)
       .setFillStyle(veil.color, veil.alpha)
-    drawWeather(this.weatherFx, w, this.time.now, this.scale.width, this.scale.height)
+    // 雨丝倾角问全局风：草往哪边倒，雨就往哪边斜
+    drawWeather(this.weatherFx, w, this.time.now, this.scale.width, this.scale.height,
+      windAt(this.time.now / 1000))
     // 只在**换天**时报一句。每帧比一次 id 就够 —— 强度是连续的，id 不是
     if (w.id !== this.lastWeather) {
       // 开局那一次不报：玩家刚进来，第一条提示该是别的

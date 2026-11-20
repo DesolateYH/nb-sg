@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { aerialTint } from './aerial'
 import { litColor, mix, shade } from './light'
 import { bambooCulms, type Culm } from './bambooLayout'
 import { screenY, Y_SCALE } from './project'
@@ -68,8 +69,10 @@ function culm(g: Phaser.GameObjects.Graphics, c: Culm, rng: () => number): void 
   const base = c.young ? CULM_YOUNG : CULM
   // 后面的杆整体压暗：空气透视 + 被前面的叶遮着
   const dim = 0.66 + c.depth * 0.34
-  const body = shade(litColor(base, 0, 1, 0.3), dim)
-  const lit = shade(litColor(base, -1, -0.4, 0.3), dim)
+  // 后排再往雾色混一点：亮度线索（dim）之外补一条色温线索，
+  // 两层竹杆才不是「同一平面的深绿与浅绿」
+  const body = shade(aerialTint(litColor(base, 0, 1, 0.3), c.depth), dim)
+  const lit = shade(aerialTint(litColor(base, -1, -0.4, 0.3), c.depth), dim)
   const topX = c.bx + c.lean
   const topY = c.by - c.h
 

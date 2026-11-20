@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { DAY_LENGTH_S, TICK_RATE } from '../shared/constants'
-import { DayWatch, dayPhase, dayTimeOf, skyOf } from '../client/render/sky'
+import { DayWatch, dayPhase, dayTimeOf, easeInOut, skyOf } from '../client/render/sky'
 
 describe('dayTimeOf', () => {
   it('从 tick 现算 —— 天色不进协议，快照里本来就有 tick，'
@@ -92,6 +92,48 @@ describe('skyOf', () => {
       const b = skyOf((i + 1) / 1000).alpha
       expect(Math.abs(a - b)).toBeLessThan(0.02)
     }
+  })
+
+  it('关键帧接缝处导数连续 —— 线性插值在每段起止折一下，昼夜过渡会「顿」一下', () => {
+    const eps = 0.0005
+    const slope = (a: number, b: number): number =>
+      (skyOf(b).alpha - skyOf(a).alpha) / (b - a)
+    for (const stop of [0.38, 0.5, 0.62, 0.84, 0.94]) {
+      const left = slope(stop - 2 * eps, stop - eps)
+      const right = slope(stop + eps, stop + 2 * eps)
+      expect(Math.abs(left), `t=${stop} 左侧斜率 ${left}`).toBeLessThan(0.15)
+      expect(Math.abs(right), `t=${stop} 右侧斜率 ${right}`).toBeLessThan(0.15)
+    }
+  })
+})
+
+describe('easeInOut', () => {
+  it('两端取原值、中点取半 —— 插值的边界不动', () => {
+    expect(easeInOut(0)).toBe(0)
+    expect(easeInOut(1)).toBe(1)
+    expect(easeInOut(0.5)).toBeCloseTo(0.5, 9)
+  })
+
+  it('两端导数为 0 —— 这才是接缝不折角的原因', () => {
+    expect(easeInOut(0.01)).toBeLessThan(0.001)
+    expect(1 - easeInOut(0.99)).toBeLessThan(0.001)
+  })
+
+  it('单调且夹在 0..1 —— 算出界会让天色倒着变', () => {
+    let prev = -1
+    for (let k = -0.2; k <= 1.2; k += 0.01) {
+      const v = easeInOut(k)
+      expect(v).toBeGreaterThanOrEqual(0)
+      expect(v).toBeLessThanOrEqual(1)
+      expect(v).toBeGreaterThanOrEqual(prev)
+      prev = v
+    }
+  })
+
+  it('非有限输入退化成端点，不把天色变成 NaN', () => {
+    expect(easeInOut(NaN)).toBe(0)
+    expect(easeInOut(Infinity)).toBe(1)
+    expect(easeInOut(-Infinity)).toBe(0)
   })
 })
 
