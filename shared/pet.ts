@@ -149,3 +149,42 @@ export function petAttrsAtLevel(id: unknown, level: number): Attrs {
     minjie: s.base.minjie + s.growth.minjie * n,
   }
 }
+
+/** 捕捉用的诱饵。demo 自创：官方没有任何捕获率或道具资料 */
+export type PetBait = 'none' | 'basic' | 'fine'
+
+/**
+ * 捕捉成功率（整数百分比）。demo 自创公式：
+ * `70 − 稀有度×10 + (见闻等级 − 野怪等级)×2 + 诱饵加成`。
+ * 未知 id 按最稀有（5）处理，诱饵认不出按 none，非有限等级按 1 级。
+ * 恒定夹在 [5,95] —— 再高的等级差也不能 100% 白拿，再差也不能完全没机会。
+ */
+export function captureChanceOf(
+  id: unknown, seekerLevel: number, wildLevel: number, bait: unknown,
+): number {
+  const s = petOf(id)
+  const rarity = s ? s.rarity : 5
+  const sl = Number.isFinite(seekerLevel) ? seekerLevel : 1
+  const wl = Number.isFinite(wildLevel) ? wildLevel : 1
+  // 先夹等级差再乘系数：1e308 - (-1e308) 会溢出成 Infinity，
+  // 若等到最后才判非有限，就会把「等级碾压」误判成「最难抓」。
+  // 差为正说明见闻方更强，溢出时也按最大正差处理。
+  const diff = sl - wl
+  const capped = Number.isFinite(diff)
+    ? Math.max(-1000, Math.min(1000, diff))
+    : (sl > wl ? 1000 : -1000)
+  const bonus = bait === 'fine' ? 30 : bait === 'basic' ? 15 : 0
+  const raw = Math.round(70 - rarity * 10 + capped * 2 + bonus)
+  return Math.max(5, Math.min(95, raw))
+}
+
+/**
+ * 用一次 0..99 的随机投点判定是否捕获。成功条件是「投点 < 成功率」。
+ * 越界投点按 [0,99] 夹取，非有限投点或成功率一律判失败（宁可不给也不白送）。
+ */
+export function captureRoll(chance: number, roll: number): boolean {
+  if (!Number.isFinite(chance) || !Number.isFinite(roll)) return false
+  const c = Math.max(0, Math.min(100, chance))
+  const r = Math.max(0, Math.min(99, Math.floor(roll)))
+  return r < c
+}
