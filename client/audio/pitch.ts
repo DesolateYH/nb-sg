@@ -40,3 +40,26 @@ export function detunedFreq(freq: number, cents: number): number {
   // Infinity 送进 Web Audio 的 frequency 参数（那会让整个声部静音）。
   return Number.isFinite(result) ? result : freq
 }
+
+/** 命中材质。**demo 自创**：同一个 hit 音，砍在肉上和砍在铠甲上不该是一个动静 */
+export type HitMaterial = 'flesh' | 'metal' | 'wood' | 'stone' | 'cloth'
+
+/** 相对肉感的音分偏移。正=更亮更高，负=更闷更低（demo 自创，非官方数值） */
+export const MATERIAL_SEMITONES: Record<HitMaterial, number> = {
+  flesh: 0,
+  metal: 7,
+  wood: 3,
+  stone: -5,
+  cloth: -7,
+}
+
+/**
+ * 按材质把基频移调。未知 id 与原型链键（toString / __proto__）一律当无偏移，
+ * 这些键是真值，直接查表会把函数当数字用。
+ */
+export function pitchForMaterial(base: number, material: HitMaterial): number {
+  if (!Number.isFinite(base) || base <= 0) return 0
+  const semitones = Object.prototype.hasOwnProperty.call(MATERIAL_SEMITONES, material)
+    ? MATERIAL_SEMITONES[material] : 0
+  return detunedFreq(base, semitones * 100)
+}
