@@ -46,3 +46,40 @@ export function correctionDecay(
   const y = Number.isFinite(offset?.y) ? offset.y : 0
   return { offset: { x: x * k, y: y * k }, remainingMs: next }
 }
+
+/**
+ * 远端位置预测：按快照速度把位置外推 leadMs 毫秒，位移长度限幅 maxPx。
+ *
+ * demo 自创参数：leadMs 通常取半个 RTT，maxPx 与 Interpolator/Reconciler
+ * 的瞬移阈值 240 同口径 —— 补包时不要凭预测把人甩过整张图。
+ * 非有限输入退到起点；起点坏退原点。
+ */
+export function predictLead(pos: Pos, vel: Pos, leadMs: number, maxPx: number): Pos {
+  // 与 finitePos 同口径：起点任一分量坏就整单退原点，不留下半个坏坐标
+  if (!Number.isFinite(pos?.x) || !Number.isFinite(pos?.y)) return { x: 0, y: 0 }
+  const px = pos.x
+  const py = pos.y
+  const vx = Number.isFinite(vel?.x) ? vel.x : 0
+  const vy = Number.isFinite(vel?.y) ? vel.y : 0
+  const lead = Number.isFinite(leadMs) ? Math.max(0, leadMs) : 0
+  const cap = Number.isFinite(maxPx) && maxPx > 0 ? maxPx : 0
+  if (lead === 0 || cap === 0) return { x: px, y: py }
+  // 先按最大分量归一化：vx*lead 对极大有限速度会溢出成 Infinity，
+  // 之后 Inf/Inf 会得到 NaN。归一化后长度用 min 限幅，溢出的 raw 直接取 cap。
+  const m = Math.max(Math.abs(vx), Math.abs(vy))
+  if (m === 0) return { x: px, y: py }
+  const ux = vx / m
+  const uy = vy / m
+  // ux/uy 已按最大分量归一，向量长度还要乘 uLen；限幅的是欧氏长度，
+  // 所以钳住之后要把 cap 换回「最大分量」口径再乘回 ux/uy。
+  const uLen = Math.hypot(ux, uy)
+  // 先除后乘：m*lead 对 1e308×100 这类会溢出成 Infinity，令本没超限的
+  // 位移被误判为超限、直接钳到整条 cap（10 倍误差）。
+  const raw = m * (lead / 1000)
+  const dlen = raw * uLen > cap ? cap / uLen : raw
+  const ox = px + ux * dlen
+  const oy = py + uy * dlen
+  // 起点与位移都极大时相加仍可能溢出；退到起点，不要放出 Infinity
+  if (!Number.isFinite(ox) || !Number.isFinite(oy)) return { x: px, y: py }
+  return { x: ox, y: oy }
+}
