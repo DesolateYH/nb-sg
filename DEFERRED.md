@@ -242,3 +242,15 @@ round 4 的两个被否决方案（均已丢弃、未提交）记录在 `.self-i
   打造缺料提示第一版把负数库存格夹成 0，与服务端裸加 countOf 的结算口径不一致，
   会让一笔本该拦下的打造白拿成品；改为同口径后通过。
 
+
+## si-t（2026-11-20，UI / HUD / 小地图 / 导航域 30 轮，30 提交）
+
+- 30 轮均为 tier 2 纯数据函数 + node 单测（不碰 DOM / Phaser），**未触碰 tier 4**
+  （协议 / schema / 部署 infra / 依赖升级），无 package.json/lock 变更，无 push / 远端 / 生产操作。
+- **刻意不做的接线**：这批纯函数（`client/ui/navHints.ts`、`partyHud.ts`、`minimapZoneLabels.ts`
+  等）多数只产出数据，尚未逐一接进 Hud / GameScene 的实际绘制 —— 接线是跨文件改动
+  （tier 3），且 GameScene 的部分依赖在单测里被 mock（见 CLAUDE.md 的 si-o 条），
+  一次无人值守批次里逐处接线风险高。函数本身已单测，留有明确调用契约，留作人工接线。
+- **本批放弃的方案**（已修后通过，详见 `.self-iteration/log.md`）：多轮的 falsifier 抓出
+  「有限但极大坐标相加溢出成 Infinity」与「bad level / byPlayer 契约不自洽」，均按评审的
+  failure_scenario 补回归测试 + 守门后重审通过，无遗留未修缺陷。
