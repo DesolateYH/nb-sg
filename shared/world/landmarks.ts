@@ -1,0 +1,72 @@
+/**
+ * 地标 —— 四带上各有几处「认得出、说得出名字」的地方。
+ *
+ * 加它的理由：地图扩到 9600 之后，四带之间靠颜色与跨带播报区分，但路上没有任何
+ * 「到某处了」的路标。MMO 的做法是给每个区域几处有名有姓的地标，玩家用它们报点、
+ * 认路。这里做纯数据层：坐标由「带 + 方位角 + 带内比例」算出来，不手摆、不进协议、
+ * 不参与碰撞（地面该长什么样仍由 shared/map 的障碍表决定）。
+ *
+ * 位置用 ringRadiusAt 推出来，所以地标必然落在它自称的带里 —— 地带边界是不规则的，
+ * 手写的坐标十有八九会落错带，这里让几何自己保证。
+ *
+ * ⚠ 全部地名与说明是 demo 自创（官方只给了「巴郡东郊」这个总名）。
+ */
+import { ringRadiusAt } from '../map'
+import { CENTER_X, CENTER_Y, MAP_W, RING_INNER, RING_MID, RING_OUTER } from '../constants'
+import type { RegionId } from './regions'
+
+export interface Landmark {
+  id: string
+  name: string
+  /** 所在带 */
+  band: RegionId
+  /** 方位角（度，以正东为 0，顺时针）。demo 自创 */
+  angleDeg: number
+  /** 带内比例 0..1（内边界 0、外边界 1）。demo 自创 */
+  fraction: number
+  note: string
+}
+
+export const LANDMARKS: readonly Landmark[] = [
+  { id: 'lm-wangzhu', name: '望竹台', band: 'bamboo', angleDeg: 45, fraction: 0.65, note: '村东高处，可俯看整片竹海。' },
+  { id: 'lm-sundong', name: '笋王洞', band: 'bamboo', angleDeg: 200, fraction: 0.5, note: '竹根下的幽洞，传说有百年老笋。' },
+  { id: 'lm-tingxi', name: '听溪亭', band: 'creek', angleDeg: 120, fraction: 0.5, note: '溪湾上的木亭，水声终年不断。' },
+  { id: 'lm-qiantan', name: '浅滩渡', band: 'creek', angleDeg: 300, fraction: 0.4, note: '溪水最浅处，涉水可过。' },
+  { id: 'lm-duanque', name: '断阙门', band: 'ruins', angleDeg: 30, fraction: 0.5, note: '仅剩半边的汉阙，是古迹带的门面。' },
+  { id: 'lm-canbei', name: '残碑林', band: 'ruins', angleDeg: 210, fraction: 0.6, note: '碑石成林，字已漫漶不可读。' },
+  { id: 'lm-chitie', name: '赤铁崖', band: 'scree', angleDeg: 80, fraction: 0.4, note: '崖面泛赤，赤铁矿由此得名。' },
+  { id: 'lm-luanshi', name: '乱石阵', band: 'scree', angleDeg: 250, fraction: 0.45, note: '巨石堆成迷阵，精英在此巡守。' },
+] as const
+
+const BY_ID = new Map<string, Landmark>(LANDMARKS.map((l) => [l.id, l]))
+
+export function landmarkOf(id: string): Landmark | null {
+  if (typeof id !== 'string') return null
+  return BY_ID.get(id) ?? null
+}
+
+/** 某带在某方位、某带内比例处的半径。四带共用 ringRadiusAt，边界永不穿插 */
+function bandRadiusAt(band: RegionId, angle: number, t: number): number {
+  const inner = ringRadiusAt(RING_INNER, angle)
+  const mid = ringRadiusAt(RING_MID, angle)
+  const outer = ringRadiusAt(RING_OUTER, angle)
+  const half = MAP_W / 2
+  if (band === 'bamboo') return inner * t
+  if (band === 'creek') return inner + (mid - inner) * t
+  if (band === 'ruins') return mid + (outer - mid) * t
+  return outer + (half - outer) * t
+}
+
+/** 算出地标的平面坐标。非法输入回退到中心村，绝不产出 NaN */
+export function landmarkPos(l: Landmark): { x: number; y: number } {
+  if (!l || !Number.isFinite(l.angleDeg) || !Number.isFinite(l.fraction)) {
+    return { x: CENTER_X, y: CENTER_Y }
+  }
+  const a = (l.angleDeg * Math.PI) / 180
+  // ringAt 的带边界是半开区间（d < boundary 才算本带），坐标量化又有浮点误差：
+  // fraction 取 0 或 1 时半径正好压在边界，会被判到相邻带。把 0..1 内缩到
+  // 0.02..0.98 的严格内区，端点也稳稳落在自称的带里。
+  const t = 0.02 + 0.96 * Math.max(0, Math.min(1, l.fraction))
+  const r = bandRadiusAt(l.band, a, t)
+  return { x: CENTER_X + Math.cos(a) * r, y: CENTER_Y + Math.sin(a) * r }
+}
