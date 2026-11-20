@@ -6,6 +6,7 @@
  * 的数据地基。
  */
 import { ringAt } from '../map'
+import { MOB_COUNT } from '../constants'
 import { MOB_SPAWNS } from '../mobs'
 import { GATHER_NODES } from '../gather'
 import { WAYSTATIONS } from '../waystation'
@@ -59,4 +60,48 @@ export function regionContent(id: string): BandContent | null {
   if (typeof id !== 'string') return null
   const c = mapCensus()
   return c.bands.find((b) => b.band === id) ?? null
+}
+
+/**
+ * 图志一致性自检：总数与静态表 / MOB_COUNT 常量对齐、每带合计等于总数。
+ * 供开发期断言「地图扩张后各表没漏改」—— 若某处计数漂移，mismatch 会点名。
+ */
+export function censusTotals(): {
+  mobs: number
+  gather: number
+  waystations: number
+  landmarks: number
+  bandSum: { mobs: number; gather: number; waystations: number; landmarks: number }
+  ok: boolean
+  mismatch: string[]
+} {
+  const c = mapCensus()
+  const bandSum = {
+    mobs: c.bands.reduce((n, b) => n + b.mobs, 0),
+    gather: c.bands.reduce((n, b) => n + b.gather, 0),
+    waystations: c.bands.reduce((n, b) => n + b.waystations, 0),
+    landmarks: c.bands.reduce((n, b) => n + b.landmarks, 0),
+  }
+  const mismatch: string[] = []
+  const check = (name: string, a: number, b: number) => {
+    if (a !== b) mismatch.push(`${name}: ${a} != ${b}`)
+  }
+  check('mobs/MOB_COUNT', c.mobs, MOB_COUNT)
+  check('mobs/静态表', c.mobs, MOB_SPAWNS.length)
+  check('gather/静态表', c.gather, GATHER_NODES.length)
+  check('waystations/静态表', c.waystations, WAYSTATIONS.length)
+  check('landmarks/静态表', c.landmarks, LANDMARKS.length)
+  check('bandSum.mobs', bandSum.mobs, c.mobs)
+  check('bandSum.gather', bandSum.gather, c.gather)
+  check('bandSum.waystations', bandSum.waystations, c.waystations)
+  check('bandSum.landmarks', bandSum.landmarks, c.landmarks)
+  return {
+    mobs: c.mobs,
+    gather: c.gather,
+    waystations: c.waystations,
+    landmarks: c.landmarks,
+    bandSum,
+    ok: mismatch.length === 0,
+    mismatch,
+  }
 }
