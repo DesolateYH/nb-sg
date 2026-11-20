@@ -8,8 +8,8 @@ import type { ClassId, ProjKind } from '../../shared/types'
 import { depthOf, screenY, Y_SCALE } from './project'
 import { CHARGE_R0, chargeMotes } from './castCharge'
 import {
-  damagePopDrift, damagePopFontSize, deathPuffDust, DEATH_PUFF_DUST, hitSparkAngles,
-  levelUpRing, LEVEL_UP_RINGS, sparkScatter,
+  canBorrowFx, damagePopDrift, damagePopFontSize, deathPuffDust, DEATH_PUFF_DUST,
+  hitSparkAngles, levelUpRing, LEVEL_UP_RINGS, sparkScatter,
 } from './impactFeel'
 
 /**
@@ -90,7 +90,7 @@ function borrowText(scene: Phaser.Scene): Phaser.GameObjects.Text | null {
   // 池是**惰性**建的：这里数的是「已经借出去多少」。用一个自增计数比
   // 预先建 24 个更省 —— 大多数会话根本到不了上限
   const live = (scene.data?.get('fxTextLive') as number | undefined) ?? 0
-  if (live >= POOL_TEXTS) return null
+  if (!canBorrowFx(live, POOL_TEXTS)) return null
   scene.data?.set('fxTextLive', live + 1)
   return scene.add.text(0, 0, '', {}).setDepth(1000000)
 }
@@ -107,7 +107,7 @@ function borrowGraphics(scene: Phaser.Scene): Phaser.GameObjects.Graphics | null
   const g = p.graphics.pop()
   if (g) return g.setVisible(true).setActive(true)
   const live = (scene.data?.get('fxGfxLive') as number | undefined) ?? 0
-  if (live >= POOL_GRAPHICS) return null
+  if (!canBorrowFx(live, POOL_GRAPHICS)) return null
   scene.data?.set('fxGfxLive', live + 1)
   return scene.add.graphics()
 }

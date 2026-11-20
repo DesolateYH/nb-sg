@@ -243,3 +243,16 @@ export function deathPuffDust(i: number): DustPuff {
     riseY: 3 + idx * 2,
   }
 }
+
+/**
+ * 特效池能否再借一个对象。
+ *
+ * borrowText / borrowGraphics 原来各写一遍 `live >= cap` 拒绝：重复，而且
+ * scene.data 被写坏（NaN/Infinity）时比较为假，会一路新建、冲破「同屏最多 N 个」
+ * 的上界。抽成纯函数后，非有限读数一律拒绝借出；有限输入仍按 `live < cap` 判断
+ * （负数 live 与旧式一致，视为还有余量）。
+ */
+export function canBorrowFx(live: number, cap: number): boolean {
+  if (!Number.isFinite(live) || !Number.isFinite(cap)) return false
+  return live < cap
+}
