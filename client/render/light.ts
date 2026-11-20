@@ -165,3 +165,62 @@ export function shadowOffset(h: number, t?: number): { dx: number; dy: number } 
   const k = hh * 0.42 * len
   return { dx: SHADOW_X * k, dy: SHADOW_Y * k * 0.6 }
 }
+
+/**
+ * 一天里的环境光。**demo 自创数值**，无官方出处。
+ *
+ * 与 sky.ts 的全屏色罩是两层不同的东西：那层是「空气是什么色」，这里是
+ * 「物件本身被什么光照」。两层都动才能读出「黄昏的暖光打在竹子上」，
+ * 只动色罩的话物件像隔了一片有色玻璃，自己没被照到。
+ *
+ * 光向仍然不动：SUN_X/SUN_Y 是全渲染层的锚点，转光向要重算每个物件的高光
+ * 与投影；这里只改亮度与色温。夜里 ambient 留到 0.55，配合已有的
+ * litColor 环境光下限，背光面不会切出全黑。
+ */
+interface DaylightStop { t: number; ambient: number; warmth: number }
+
+const DAYLIGHT_STOPS: DaylightStop[] = [
+  { t: 0.00, ambient: 1.00, warmth: 0.00 },   // 白昼：基准
+  { t: 0.38, ambient: 1.00, warmth: 0.02 },
+  { t: 0.50, ambient: 0.80, warmth: 0.12 },   // 黄昏：暖橙
+  { t: 0.62, ambient: 0.65, warmth: -0.04 },
+  { t: 0.84, ambient: 0.55, warmth: -0.10 },  // 深夜：冷蓝，最暗
+  { t: 0.94, ambient: 0.80, warmth: 0.06 },   // 拂晓：回暖
+  { t: 1.00, ambient: 1.00, warmth: 0.00 },   // 与 t=0 同值
+]
+
+/** 黄昏往这个色偏（暖），深夜往另一个色偏（冷）。幅度都很小 */
+const WARM_TINT = 0xffd9a0
+const COOL_TINT = 0x9fb4d8
+
+export function daylightAt(t: number): { ambient: number; warmth: number } {
+  if (!Number.isFinite(t)) return daylightAt(0)
+  const x = ((t % 1) + 1) % 1
+  for (let i = 1; i < DAYLIGHT_STOPS.length; i++) {
+    const a = DAYLIGHT_STOPS[i - 1]
+    const b = DAYLIGHT_STOPS[i]
+    if (x > b.t) continue
+    const k = b.t === a.t ? 0 : shadowEase((x - a.t) / (b.t - a.t))
+    return {
+      ambient: a.ambient + (b.ambient - a.ambient) * k,
+      warmth: a.warmth + (b.warmth - a.warmth) * k,
+    }
+  }
+  return { ambient: 1, warmth: 0 }
+}
+
+/**
+ * 一个面在当时光色下该用的颜色。**t 省略 / 传 0 时与 litColor 逐字相同**，
+ * 所以静态烤进贴图的旧画法一行都不用改；逐帧重画的物件可传入 dayTimeOf(tick)。
+ */
+export function litColorAt(
+  c: number, nx: number, ny: number, t: number, contrast = 0.4,
+): number {
+  const base = litColor(c, nx, ny, contrast)
+  const d = daylightAt(t)
+  const dimmed = shade(base, d.ambient)
+  // 正值往暖色偏，负值往冷色偏；mix 自己会夹 t 并处理非有限值
+  if (d.warmth > 0) return mix(dimmed, WARM_TINT, d.warmth)
+  if (d.warmth < 0) return mix(dimmed, COOL_TINT, -d.warmth)
+  return dimmed
+}
