@@ -32,6 +32,9 @@ export const DAMAGE_FONT_MIN = 13
 export const DAMAGE_FONT_MAX = 19
 export const HEAVY_FONT_SIZE = 21
 
+/** 飘字左右散开的总宽度（demo 自创）：连击时数字不叠在一条竖线上 */
+export const DRIFT_SPAN = 34
+
 /** 一次屏幕震动：时长毫秒 + 相对位移幅度 */
 export interface Shake {
   durationMs: number
@@ -95,4 +98,24 @@ export function damagePopFontSize(amount: number, heavy: boolean): number {
   if (heavy) return HEAVY_FONT_SIZE
   if (Number.isNaN(amount)) return DAMAGE_FONT_MIN
   return Math.min(DAMAGE_FONT_MAX, DAMAGE_FONT_MIN + Math.floor(amount / 12))
+}
+
+/** 确定式伪随机 0..1，和 castCharge / statusAura / eliteAura 同一套 */
+function hash01(seed: number): number {
+  const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453
+  return s - Math.floor(s)
+}
+
+/**
+ * 飘字横向偏移（屏幕 px）。
+ *
+ * 原来是 `Math.random()`：散开看着随机，但同一场战斗两端不一致，而且连击时
+ * 可能连着几次掷出相近的值（数字又叠在一起）。改成按种子确定式取值后，
+ * 调用方用「伤害 + 连击序号」当种子：同样的输入永远散成同样的形状，
+ * 相邻序号散得更均匀，也终于能在 node 里断言「确实分开了」。
+ * 非有限种子退化为 0——不把 NaN 喂进 setPosition。
+ */
+export function damagePopDrift(seed: number): number {
+  if (!Number.isFinite(seed)) return 0
+  return (hash01(seed) - 0.5) * DRIFT_SPAN
 }
