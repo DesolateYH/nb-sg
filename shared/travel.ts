@@ -517,6 +517,22 @@ export function caravanSchedule(): CaravanLeg[] {
   }))
 }
 
+
+/**
+ * 两座驿站的车费对比文案（纯展示）：报出两站名字与各自车费，并点明哪座更贵。
+ * 驿站页做「去 A 还是 B」的比较时用。车费取自 waystationOf，不另存表；
+ * 同源同站 / 认不出的 id 返回空串。
+ */
+export function feeCompareText(a: string, b: string): string {
+  const wa = waystationOf(a)
+  const wb = waystationOf(b)
+  if (!wa || !wb || a === b) return ''
+  if (wa.fee === wb.fee) return `${wa.name} 与 ${wb.name} 同价（${wa.fee} 五铢）`
+  const dear = wa.fee > wb.fee ? wa : wb
+  const cheap = wa.fee > wb.fee ? wb : wa
+  return `${dear.name}（${dear.fee}）比 ${cheap.name}（${cheap.fee}）贵 ${dear.fee - cheap.fee} 五铢`
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
