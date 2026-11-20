@@ -2111,7 +2111,7 @@ export class GameScene extends Phaser.Scene {
       const ma = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
       drawMob(view.detail, cfg.shape, cfg.tint, {
         sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
-        t: ma.t, run: ma.run, swing: ma.swing,
+        t: ma.t, run: ma.run, swing: ma.swing, seed: ma.seed,
         flash: flashAmount(view.flashUntil, this.time.now),
       })
       // 蛇矮、貂长、猴高，名字与血条得跟各自的**视觉**高度走。

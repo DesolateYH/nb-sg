@@ -5,6 +5,7 @@ import type { AnimName, ClassId } from '../../shared/types'
 import { blinkOpen, breathe } from './blink'
 import { approach } from './easing'
 import { litColor, mix, shade, shadowOffset } from './light'
+import { mobSeed } from './mobSeed'
 import { Y_SCALE } from './project'
 import { softShadow } from './shadow'
 import { SWING_MS, SWING_RISE, swingAt } from './swing'
@@ -46,6 +47,11 @@ export interface Pose {
   anim: AnimName
   /** 动画相位，秒。连续递增即可，不要求从 0 开始 */
   t: number
+  /**
+   * 按实体 id 哈希得到的稳定相位，供怪物眨眼 / 呼吸错开。
+   * 可选：外部临时摆 pose 时省略，drawMob 会退化成旧的按 t 取值。
+   */
+  seed?: number
   /**
    * 跑动权重 0..1。**由 ActorAnim 做过缓动**，不是 anim==='run' 的布尔值——
    * 直接用布尔会让停下的那一帧腿从大跨步瞬间并拢，看着像卡帧。
@@ -102,7 +108,7 @@ export class ActorAnim {
   /** 每帧取一次。dtMs 用来做缓动，跳帧时也不会突变 */
   sample(
     nowMs: number, dtMs: number, anim: AnimName,
-  ): { t: number; run: number; swing: number; footfall: boolean; foot: number } {
+  ): { t: number; run: number; swing: number; footfall: boolean; foot: number; seed: number } {
     const target = anim === 'run' ? 1 : 0
     // 坏帧的 dt/时间戳不能把状态毒成 NaN：非有限 dt 当 0（这一帧不缓动），
     // 非有限 nowMs 当 0。否则 this.run 变 NaN 后永远收敛不回来。
@@ -121,7 +127,7 @@ export class ActorAnim {
 
     // 迈步相位的符号就是左脚 / 右脚。脚印要左右交替错开，否则一串脚印
     // 读作一条虚线；这个信息本来就在 sign 里，不必另外记
-    return { t, run: this.run, swing, footfall, foot: sign || 1 }
+    return { t, run: this.run, swing, footfall, foot: sign || 1, seed: this.phase }
   }
 }
 
@@ -1330,8 +1336,11 @@ export function drawMob(
   const d = dirOf(p.facing)
   const m = motionOf(p)
   // 眨眼与呼吸要按**每只怪**错开相位，否则一屏怪像在合唱。
-  // Pose.t 已经含了 ActorAnim 的 phase（按 id 哈希得来），拿它的小数位当 seed
-  const seed = Math.floor((p.t % 1) * 997)
+  // seed 必须由 ActorAnim 按 id 哈希得到的稳定相位给出；拿 p.t 的小数位算
+  // 会让 seed 每秒跳 997 次，眨眼周期被打碎成抖动。
+  const seed = typeof p.seed === 'number' && Number.isFinite(p.seed)
+    ? mobSeed(p.seed)
+    : mobSeed(p.t)
   facingPip(g, p.sx, p.sy, d, 9, tint)
   if (shape === 'snake') snakeBody(g, d, p.sx, p.sy, c, m, p.t)
   else if (shape === 'marten') martenBody(g, d, p.sx, p.sy, c, m, p.t, seed)
