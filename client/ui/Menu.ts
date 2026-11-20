@@ -36,6 +36,7 @@ import {
 import { tabMotionToken, tabTransition } from './tabMotion'
 import { badgeUrgency } from './badgePulse'
 import { feedbackState } from './buttonFeedback'
+import { menuOpenToken } from './menuOpenMotion'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -391,6 +392,8 @@ export class Menu {
     this.markActive()
     this.render()
     this.body.setAttribute('data-tab-motion', token)
+    // 打开整块的入场令牌写在 root 上：关闭仍即时，键位/屏蔽时序不变
+    this.root.setAttribute('data-menu-motion', menuOpenToken(this.root.getAttribute?.('data-menu-motion')))
   }
 
   close(): void {

@@ -151,6 +151,15 @@
         height: 1px; background: linear-gradient(90deg, transparent, #ffffff26, transparent); }
       /* 和 #join[hidden] 同一个坑：display 被上面这条盖掉，必须显式写 */
       #menu[hidden] { display: none; }
+      /* 打开入场：a/b 两套同名动画内容但名字不同，翻令牌才重放。
+         keyframes 必须带上 translateX(-50%)，否则覆盖掉居中变换面板会跳到左边。
+         纯数据见 ui/menuOpenMotion.ts。 */
+      #menu[data-menu-motion="open-a"] { animation: menuOpenA 200ms ease-out; }
+      #menu[data-menu-motion="open-b"] { animation: menuOpenB 200ms ease-out; }
+      @keyframes menuOpenA { from { transform: translate(-50%, -12px); opacity: 0 }
+        to { transform: translate(-50%, 0); opacity: 1 } }
+      @keyframes menuOpenB { from { transform: translate(-50%, -12px); opacity: 0 }
+        to { transform: translate(-50%, 0); opacity: 1 } }
       /* flex-wrap 与 #taskbar 同一个理由：八颗按钮（七个标签 + ✕）天然要
          390px 宽，小屏手机上面板只有 336px 左右，不换行的话 ✕ 被挤出面板
          右缘——背包打开之后就找不到怎么关了。 */
