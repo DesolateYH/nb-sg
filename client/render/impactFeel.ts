@@ -37,6 +37,9 @@ export const HEAVY_FONT_SIZE = 21
 /** 飘字左右散开的总宽度（demo 自创）：连击时数字不叠在一条竖线上 */
 export const DRIFT_SPAN = 34
 
+/** 命中火花射线抖动上限（demo 自创，等于原 Math.random()*0.5 的上界） */
+export const HIT_SPARK_JITTER = 0.5
+
 /** 一次屏幕震动：时长毫秒 + 相对位移幅度 */
 export interface Shake {
   durationMs: number
@@ -156,6 +159,25 @@ export function sparkScatter(count: number, dist: number, opts: SparkOpts = {}):
     const a = dir + spread * ((i + 0.5) / count - 0.5)
     const r = dist * (0.55 + 0.45 * ((i * 7) % 5) / 4)
     out.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * Y_SCALE })
+  }
+  return out
+}
+
+/**
+ * 命中火花的射线角。
+ *
+ * 基础角 `(i/count)*2π` 与原式一致，抖动从 `Math.random()*0.5` 改为按种子确定式取值：
+ * 同一发打中两端朝向一致，连打时换种子仍是不同的图。抖动区间仍是 [0, 0.5)，
+ * 对重击 9 条 / 轻击 6 条（相邻基准间隔 > 0.7 弧度）不会打乱射线顺序。
+ * 非有限参数返回空数组。
+ */
+export function hitSparkAngles(count: number, seed: number): number[] {
+  if (!Number.isFinite(count) || count <= 0) return []
+  if (!Number.isFinite(seed)) return []
+  const n = Math.ceil(count)
+  const out: number[] = []
+  for (let i = 0; i < n; i++) {
+    out.push((i / count) * Math.PI * 2 + hash01(seed + i * 7.13) * HIT_SPARK_JITTER)
   }
   return out
 }

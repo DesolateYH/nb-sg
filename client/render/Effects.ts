@@ -7,7 +7,7 @@ import { projColorOf, projPhysicalOf } from '../../shared/proj'
 import type { ClassId, ProjKind } from '../../shared/types'
 import { depthOf, screenY, Y_SCALE } from './project'
 import { CHARGE_R0, chargeMotes } from './castCharge'
-import { damagePopDrift, damagePopFontSize, sparkScatter } from './impactFeel'
+import { damagePopDrift, damagePopFontSize, hitSparkAngles, sparkScatter } from './impactFeel'
 
 /**
  * 技能特效。与 Sprites.ts 一样属于渲染层，纯 Graphics/Shape + Tween 画，不用任何素材。
@@ -1379,9 +1379,9 @@ export function playHitSpark(
   const n = heavy ? 9 : 6
   const len = heavy ? 15 : 10
   g.lineStyle(heavy ? 3 : 2, color, 0.95)
-  for (let i = 0; i < n; i++) {
-    // 起始角带一点偏移，每次火花的朝向不同，连打时不会看出是同一张图
-    const a = (i / n) * Math.PI * 2 + Math.random() * 0.5
+  // 起始角带一点确定式抖动，每次火花朝向不同；几何走纯数据函数（见 impactFeel）
+  const angles = hitSparkAngles(n, hitSparkSeq++ % 1024)
+  for (const a of angles) {
     const r0 = heavy ? 5 : 3
     // 纵向压 Y_SCALE：火花是贴在地面那个平面上炸开的
     g.lineBetween(
@@ -1410,6 +1410,8 @@ export function playHitSpark(
  */
 /** 飘字散开的连击序号。纯表现计数，不进协议也不进存档；取模防止长会话溢出 */
 let damageSeq = 0
+/** 命中火花的序号，给射线抖动当种子。同为纯表现计数 */
+let hitSparkSeq = 0
 
 export function popDamage(
   scene: Phaser.Scene, x: number, y: number, amount: number,
