@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  clampCameraCenter, dampStep, deadzoneTarget, frameVelocity, lookAheadOffset,
+  clampCameraCenter, dampStep, deadzoneTarget, frameVelocity,
+  lookAheadOffset, shakeForHit,
 } from '../client/render/cameraRig'
 
 /**
@@ -181,5 +182,39 @@ describe('frameVelocity — 前瞻测速必须用真实帧间隔', () => {
   it('非有限位置退化为 0 速度，不传播 NaN', () => {
     expect(frameVelocity(NaN, 1000, 16)).toBe(0)
     expect(frameVelocity(1013, Infinity, 16)).toBe(0)
+  })
+})
+
+describe('shakeForHit — 受击震屏强度曲线', () => {
+  it('轻击（<25）保持原来的 90ms / 0.003', () => {
+    expect(shakeForHit(10)).toEqual({ durationMs: 90, intensity: 0.003 })
+    expect(shakeForHit(24)).toEqual({ durationMs: 90, intensity: 0.003 })
+  })
+
+  it('伤害 25 恰好是重击起点，仍是原来的 150ms / 0.006', () => {
+    expect(shakeForHit(25)).toEqual({ durationMs: 150, intensity: 0.006 })
+  })
+
+  it('重击随伤害平滑增强', () => {
+    const mid = shakeForHit(50)
+    expect(mid.durationMs).toBeGreaterThan(150)
+    expect(mid.intensity).toBeGreaterThan(0.006)
+    expect(mid.durationMs).toBeLessThan(200)
+    expect(mid.intensity).toBeLessThan(0.009)
+  })
+
+  it('伤害 100 到达上限，再高也不加强', () => {
+    expect(shakeForHit(100)).toEqual({ durationMs: 200, intensity: 0.009 })
+    expect(shakeForHit(10000)).toEqual(shakeForHit(100))
+  })
+
+  it('非有限 / 负伤害退化为轻击', () => {
+    expect(shakeForHit(NaN)).toEqual({ durationMs: 90, intensity: 0.003 })
+    expect(shakeForHit(Infinity)).toEqual({ durationMs: 90, intensity: 0.003 })
+    expect(shakeForHit(-5)).toEqual({ durationMs: 90, intensity: 0.003 })
+  })
+
+  it('重击线可自定义', () => {
+    expect(shakeForHit(15, 10)).toEqual(shakeForHit(30, 25))
   })
 })

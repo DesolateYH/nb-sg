@@ -61,7 +61,8 @@ import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import {
   CAM_DEADZONE_X, CAM_DEADZONE_Y, CAM_FOLLOW_LAMBDA,
   CAM_LOOKAHEAD_LAMBDA, CAM_LOOKAHEAD_MAX, CAM_LOOKAHEAD_REF_SPEED,
-  clampCameraCenter, dampStep, deadzoneTarget, frameVelocity, lookAheadOffset,
+  clampCameraCenter, dampStep, deadzoneTarget, frameVelocity,
+  lookAheadOffset, shakeForHit,
 } from '../render/cameraRig'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
@@ -792,8 +793,12 @@ export class GameScene extends Phaser.Scene {
         // 挨打和打人是两个音。同一个音的话，混战里分不出「我在挨打」
         sfx.play(onMe ? 'hurt' : 'hit')
       }
-      // 屏幕震动**只在自己被打时**触发。每次打中怪都震会立刻晕
-      if (onMe && this.shakeOn) this.cameras.main.shake(heavy ? 150 : 90, heavy ? 0.006 : 0.003)
+      // 屏幕震动**只在自己被打时**触发。时长/强度随伤害平滑加强并封顶，
+      // 不再是 24→25 突然翻倍、之后一辈子一个样的两档硬切
+      if (onMe && this.shakeOn) {
+        const sh = shakeForHit(ev.amount)
+        this.cameras.main.shake(sh.durationMs, sh.intensity)
+      }
     }
     if (ev.type === 'slam') {
       if (this.visible(ev.x, ev.y)) {

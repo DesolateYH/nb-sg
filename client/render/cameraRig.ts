@@ -138,3 +138,24 @@ export function frameVelocity(curr: number, prev: number, deltaMs: number): numb
   const v = (c - p) / (d / 1000)
   return Number.isFinite(v) ? v : 0
 }
+
+/** 重击分界线（伤害绝对值，沿用原有 25 的语义）— demo 自创 */
+export const SHAKE_HEAVY_THRESHOLD = 25
+
+/**
+ * 受击震屏参数：保留原来的 25 伤害分界与"轻击 90ms/0.003、刚进重击
+ * 150ms/0.006"口径，重击再往上按伤害平滑加强，到 100 封顶 200ms/0.009。
+ *
+ * 原来是两档硬切：24 点和 10000 点的重击晃得一模一样，而 25 点却突然翻倍。
+ * 平滑后重击的"分量感"跟伤害对得上，封顶又保证混战里不会晃到晕。
+ */
+export function shakeForHit(
+  amount: number, heavyAt = SHAKE_HEAVY_THRESHOLD,
+): { durationMs: number; intensity: number } {
+  const a = Number.isFinite(amount) ? amount : 0
+  const t = Number.isFinite(heavyAt) ? heavyAt : SHAKE_HEAVY_THRESHOLD
+  if (a < t) return { durationMs: 90, intensity: 0.003 }
+  // 用 (6+3*over)/1000 而非 0.006+0.003*over：后者浮点相加会得到 0.009000…001
+  const over = Math.min(1, (a - t) / 75)
+  return { durationMs: 150 + 50 * over, intensity: (6 + 3 * over) / 1000 }
+}
