@@ -172,6 +172,17 @@
         content: ''; position: absolute; top: 3px; right: 3px;
         width: 6px; height: 6px; border-radius: 50%;
         background: #e8604c; box-shadow: 0 0 0 1px #05070b;
+        animation: badgePulse 1600ms ease-in-out infinite;
+      }
+      /* 组队邀请要人当场回应，跳得快一档；周期数来自 ui/badgePulse.ts 的 pulsePeriodOf。 */
+      #menu-tabs button[data-badge="1"][data-badge-urgency="urgent"]::after,
+      #taskbar button[data-badge="1"][data-badge-urgency="urgent"]::after {
+        animation-duration: 700ms;
+      }
+      /* 红点脉冲只缩放/透明显眼度，不改变 6px 的定位，避免把按钮文字挤走。 */
+      @keyframes badgePulse {
+        0%, 100% { transform: scale(1); opacity: .62; }
+        50% { transform: scale(1.14); opacity: 1; }
       }
       /* 选中的标签：底色 + 底部一道金线。只换字色的话哪一页是当前页要盯着看 */
       #menu-tabs button[aria-selected="true"] { background: #1c212c; color: #e8c86a;

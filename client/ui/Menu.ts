@@ -34,6 +34,7 @@ import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
 import { tabMotionToken, tabTransition } from './tabMotion'
+import { badgeUrgency } from './badgePulse'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -432,9 +433,17 @@ export class Menu {
         ...this.root.querySelectorAll<HTMLElement>(`[data-tab="${sel}"]`),
         ...this.bar.querySelectorAll<HTMLElement>(`[data-open="${sel}"]`),
       ]
+      // 脉冲紧急度由纯函数定：组队邀请急、其余缓。只写自己的 data-*，
+      // 绝不整段改 style —— 按钮可能已有 inline 样式（位置/颜色），覆盖会破坏布局。
+      const urgency = badgeUrgency(sel)
       for (const el of nodes) {
-        if (on) el.setAttribute('data-badge', '1')
-        else el.removeAttribute('data-badge')
+        if (on) {
+          el.setAttribute('data-badge', '1')
+          el.setAttribute('data-badge-urgency', urgency)
+        } else {
+          el.removeAttribute('data-badge')
+          el.removeAttribute('data-badge-urgency')
+        }
       }
     }
     put('bounty', b.bounty)
