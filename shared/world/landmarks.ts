@@ -45,6 +45,35 @@ export function landmarkOf(id: string): Landmark | null {
   return BY_ID.get(id) ?? null
 }
 
+/** 按带筛地标。未知带返回空数组 */
+export function landmarksInBand(band: RegionId): Landmark[] {
+  return LANDMARKS.filter((l) => l.band === band) as Landmark[]
+}
+
+/**
+ * 离给定坐标最近的地标。maxDist 限定半径（负 / 0 视为 0 = 找不到）；
+ * 省略时视为无限远。非有限坐标返回 null。
+ */
+export function nearestLandmark(
+  x: number, y: number, maxDist = Infinity,
+): Landmark | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  // maxDist 省略（Infinity）= 不限；有限值必须为正，否则找不到任何地标
+  const limit = maxDist === Infinity ? Infinity : maxDist
+  if (Number.isFinite(limit) && limit <= 0) return null
+  if (!Number.isFinite(limit) && limit !== Infinity) return null // NaN 等坏值
+  let best: Landmark | null = null
+  let bestD = Infinity
+  for (const l of LANDMARKS) {
+    const p = landmarkPos(l)
+    const d = Math.hypot(x - p.x, y - p.y)
+    if (!Number.isFinite(d) || d > limit || d >= bestD) continue
+    bestD = d
+    best = l
+  }
+  return best
+}
+
 /** 某带在某方位、某带内比例处的半径。四带共用 ringRadiusAt，边界永不穿插 */
 function bandRadiusAt(band: RegionId, angle: number, t: number): number {
   const inner = ringRadiusAt(RING_INNER, angle)
