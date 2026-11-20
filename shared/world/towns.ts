@@ -53,6 +53,11 @@ export function townsByTier(tier: TownTier): Town[] {
   return TOWNS.filter((t) => t.tier === tier)
 }
 
+/** 按所在带筛城镇。未知带返回空数组（返回 TOWNS 里的真对象） */
+export function townsInBand(band: RegionId): Town[] {
+  return TOWNS.filter((t) => t.band === band) as Town[]
+}
+
 /**
  * 离给定坐标最近的城镇（无距离上限，永远返回一座）。非有限坐标返回 null。
  * 并列时取表里靠前的那座 —— TOWNS 顺序固定，结果确定。
