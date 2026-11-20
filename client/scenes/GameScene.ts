@@ -61,7 +61,7 @@ import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
-import { FACING_RATE, lerpAngle, mobConfigOf } from '../render/mobStage'
+import { FACING_RATE, lerpAngle, mobActionOf, mobConfigOf } from '../render/mobStage'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
   playKill, playSlam,
@@ -2112,13 +2112,16 @@ export class GameScene extends Phaser.Scene {
       // 精英整只放大。缩放绕 Graphics 自身原点，所以几何仍然画在 (0,0)
       view.detail.setPosition(net.x, sy).setDepth(d)
         .setScale(net.elite ? ELITE_SCALE : 1)
-      const ma = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
+      // 动作只在一处选：死亡 > 起手 > 出招 > 跑 > 待机。
+      // anim 与 windup 是两条字段，分头判断会画出「圈在收、怪还在跑」
+      const action = mobActionOf(net)
+      const ma = view.anim.sample(this.time.now, this.game.loop.delta, action)
       // 快照的 facing 会在跨 ±π 时跳变；走最短弧插值，怪不会瞬间掉头
       view.facing = lerpAngle(
         view.facing ?? net.facing, net.facing, this.game.loop.delta, FACING_RATE,
       )
       drawMob(view.detail, cfg.shape, cfg.tint, {
-        sx: 0, sy: 0, facing: view.facing, anim: net.anim, dead: net.dead,
+        sx: 0, sy: 0, facing: view.facing, anim: action, dead: net.dead,
         t: ma.t, run: ma.run, swing: ma.swing,
         flash: flashAmount(view.flashUntil, this.time.now),
       })

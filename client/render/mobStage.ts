@@ -8,7 +8,7 @@
  */
 
 import { MOBS, type MobConfig } from '../../shared/mobs'
-import type { MobType } from '../../shared/types'
+import type { AnimName, MobType } from '../../shared/types'
 
 /**
  * 未知怪种的兜底配置。**demo 自创的表现参数**，不是官方数据：
@@ -73,4 +73,26 @@ export function lerpAngle(
   if (Number.isFinite(from)) return from
   if (Number.isFinite(to)) return to
   return 0
+}
+
+/** 怪实际播的动作。比 AnimName 少一个 jump —— 怪不跳 */
+export type MobAction = 'idle' | 'run' | 'attack' | 'cast' | 'dead'
+
+/**
+ * 从快照字段选出怪这一帧该播的动作。**优先级集中在这一处**：
+ * 死亡 > 重击起手 > 出招 > 跑 > 待机。
+ *
+ * anim 与 windup 是两条独立字段：只信 anim 会出现「地上预警圈在收、
+ * 怪却还在跑」的自相矛盾画面。非有限 windup 当作没在起手，
+ * 不认识的 anim（含只属于玩家的 jump）退化成待机而不是把脏值传进画法。
+ */
+export function mobActionOf(src: {
+  anim: AnimName | string
+  dead: boolean
+  windup: number
+}): MobAction {
+  if (src.dead) return 'dead'
+  if (Number.isFinite(src.windup) && src.windup > 0) return 'cast'
+  if (src.anim === 'attack' || src.anim === 'run' || src.anim === 'cast') return src.anim
+  return 'idle'
 }
