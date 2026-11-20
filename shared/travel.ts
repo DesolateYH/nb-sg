@@ -79,6 +79,29 @@ export function bearingLabel(
 }
 
 /**
+ * 商队沿某条路网边走到参数 t 时的位置（世界坐标）。**直线插值的 demo 近似** ——
+ * 真实道路会绕障碍，但商队只是地图上的引导标记，直线足够表达「它在这条路上」
+ * 且两端恰好是驿站坐标（改 WAYSTATIONS 自动跟着变）。
+ *
+ * t 夹在 0..1：0 是 a 端、1 是 b 端、0.5 是中点。非有限 t 退化成 0（停在 a）。
+ * 认不出边 / 两端驿站返回 null，让调用方决定画不画 —— 坏数据不该静默产出一个
+ * 落在 (0,0) 的假商队。
+ */
+export function caravanRouteAt(
+  edge: TravelEdge | null | undefined, t: number,
+): { x: number; y: number } | null {
+  if (!edge || typeof edge !== 'object') return null
+  const a = waystationOf(edge.a)
+  const b = waystationOf(edge.b)
+  if (!a || !b) return null
+  const u = Number.isFinite(t) ? Math.max(0, Math.min(1, t)) : 0
+  return {
+    x: a.x + (b.x - a.x) * u,
+    y: a.y + (b.y - a.y) * u,
+  }
+}
+
+/**
  * 驿站之间的路网（最小生成树式连边）。
  *
  * 用 Prim：从中心村出发，每步把「离已连通集合最近的那座未连通驿站」连进来。
