@@ -8,7 +8,8 @@ import type { ClassId, ProjKind } from '../../shared/types'
 import { depthOf, screenY, Y_SCALE } from './project'
 import { CHARGE_R0, chargeMotes } from './castCharge'
 import {
-  damagePopDrift, damagePopFontSize, hitSparkAngles, levelUpRing, LEVEL_UP_RINGS, sparkScatter,
+  damagePopDrift, damagePopFontSize, deathPuffDust, DEATH_PUFF_DUST, hitSparkAngles,
+  levelUpRing, LEVEL_UP_RINGS, sparkScatter,
 } from './impactFeel'
 
 /**
@@ -1489,13 +1490,16 @@ export function playDeathPuff(
   // 「一块彩色的板子塌下去」，把倒地那一笔盖掉了。
   //
   // 这里只补倒地**带起来的东西**：一圈扬尘、几点职业色的余光、一道落地的冲击环。
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < DEATH_PUFF_DUST; i++) {
+    const t = deathPuffDust(i)
     const d = scene.add
-      .ellipse(x + (i - 1) * 6, sy, w * 0.7, w * 0.7 * Y_SCALE, 0xcfc3a6, 0.34)
+      .ellipse(x + t.dx, sy, w * 0.7, w * 0.7 * Y_SCALE, 0xcfc3a6, 0.34)
       .setDepth(depthOf(y) - 1)
     fadeOut(scene, d, {
-      scaleX: 2.4, scaleY: 2.4, alpha: 0,
-      delay: i * 45, duration: 460, ease: 'Sine.easeOut',
+      x: x + t.dx + t.driftX,
+      y: sy - t.riseY,
+      scaleX: t.scale, scaleY: t.scale, alpha: 0,
+      delay: t.delayMs, duration: t.durationMs, ease: 'Sine.easeOut',
     })
   }
   // 落地的冲击环：贴地、扩得快、很淡。它说的是「砸下来了」

@@ -42,6 +42,8 @@ export const HIT_SPARK_JITTER = 0.5
 
 /** 升级金环层数（demo 自创的节奏参数，沿用旧实现的三层） */
 export const LEVEL_UP_RINGS = 3
+/** 死亡扬尘团数（沿用旧实现） */
+export const DEATH_PUFF_DUST = 3
 
 /** 升级金环一层的节奏：延迟、上冲高度、扩张倍率、时长 */
 export interface RingTiming {
@@ -49,6 +51,16 @@ export interface RingTiming {
   riseY: number
   scale: number
   durationMs: number
+}
+
+/** 死亡时一团扬尘的节奏：初始错位、错峰、扩张倍率、时长、向外/向上位移 */
+export interface DustPuff {
+  dx: number
+  delayMs: number
+  scale: number
+  durationMs: number
+  driftX: number
+  riseY: number
 }
 
 /** 一次屏幕震动：时长毫秒 + 相对位移幅度 */
@@ -208,5 +220,26 @@ export function levelUpRing(i: number): RingTiming {
     riseY: 58 + idx * 10,
     scale: 2.1,
     durationMs: 520,
+  }
+}
+
+/**
+ * 死亡扬尘第 i 团的节奏。
+ *
+ * 初始错位 `(i-1)*6`、错峰 `i*45`、扩张 2.4、时长 460 全沿用旧值。
+ * 新加 driftX（两侧往外扇）与 riseY（往上飘）：旧实现三团土只在原地放大，
+ * 像三块静止的烟饼；给一点位移才读作「扬起来的灰」。
+ * 非有限层号退化为首团。
+ */
+export function deathPuffDust(i: number): DustPuff {
+  const idx = Number.isFinite(i) ? Math.max(0, Math.floor(i)) : 0
+  const side = idx - 1
+  return {
+    dx: side * 6,
+    delayMs: idx * 45,
+    scale: 2.4,
+    durationMs: 460,
+    driftX: side * 10,
+    riseY: 3 + idx * 2,
   }
 }
