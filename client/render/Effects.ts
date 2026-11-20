@@ -7,6 +7,7 @@ import { projColorOf, projPhysicalOf } from '../../shared/proj'
 import type { ClassId, ProjKind } from '../../shared/types'
 import { depthOf, screenY, Y_SCALE } from './project'
 import { CHARGE_R0, chargeMotes } from './castCharge'
+import { damagePopFontSize } from './impactFeel'
 
 /**
  * 技能特效。与 Sprites.ts 一样属于渲染层，纯 Graphics/Shape + Tween 画，不用任何素材。
@@ -1417,7 +1418,7 @@ export function popDamage(
   const sy = screenY(y) - 44
   // 往两侧随机撒开：连击时数字叠在一条竖线上会互相盖住，看不清打了几下
   const drift = (Math.random() - 0.5) * 34
-  const size = heavy ? 21 : Math.min(19, 13 + Math.floor(amount / 12))
+  const size = damagePopFontSize(amount, heavy)
   t.setText(`${amount}`)
     .setStyle({
       fontSize: `${size}px`, color,

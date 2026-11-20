@@ -27,6 +27,11 @@ const HEAVY_SATURATE_AT = 125
 /** 砸地擦边时的最低强度比例：圈边也该有地动感，只是比正中轻 */
 const SLAM_EDGE_FLOOR = 0.6
 
+/** 飘字字号：13px 起，每 12 点伤害涨 1px，19px 封顶，重击恒 21px */
+export const DAMAGE_FONT_MIN = 13
+export const DAMAGE_FONT_MAX = 19
+export const HEAVY_FONT_SIZE = 21
+
 /** 一次屏幕震动：时长毫秒 + 相对位移幅度 */
 export interface Shake {
   durationMs: number
@@ -77,4 +82,17 @@ export function slamShakeFor(dist: number, radius: number, playerR: number): Sha
     durationMs: SLAM_SHAKE.durationMs * scale,
     intensity: SLAM_SHAKE.intensity * scale,
   }
+}
+
+/**
+ * 伤害飘字字号。
+ *
+ * 普通伤害沿用旧的 `min(19, 13+floor(amount/12))` 逐值不变；重击恒 21px。
+ * NaN 退化为最小字号——旧代码会把 NaN 拼进 `fontSize: 'NaNpx'`，Phaser 不报错，
+ * 只是静默画不出字。+Infinity 的 `min(19, Infinity)` 本来就是 19，保持原样。
+ */
+export function damagePopFontSize(amount: number, heavy: boolean): number {
+  if (heavy) return HEAVY_FONT_SIZE
+  if (Number.isNaN(amount)) return DAMAGE_FONT_MIN
+  return Math.min(DAMAGE_FONT_MAX, DAMAGE_FONT_MIN + Math.floor(amount / 12))
 }
