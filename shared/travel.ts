@@ -567,6 +567,29 @@ export function compassRose(): CompassDir[] {
   })
 }
 
+
+/**
+ * 发车前的车费报价（纯函数）：给服务端 handleTravel 的钱够闸与客户端驿站页
+ * 共用同一份口径 —— 车费取 waystationOf(dest).fee，canAfford = 五铢 ≥ 车费，
+ * short 是差多少。这样两端对「够不够」的判断绝不会各写一份而漂移。
+ *
+ * 这只是报价，不扣钱、不发传送事件（真发车仍在 server/net.ts handleTravel）。
+ * 未知目的地返回 null；五铢非数/负数按 0 处理，恒有限非负。
+ */
+export interface FeeQuote {
+  fee: number
+  canAfford: boolean
+  short: number
+}
+
+export function travelFeeQuote(dest: string, wuzhu: number): FeeQuote | null {
+  const w = waystationOf(dest)
+  if (!w) return null
+  const have = Number.isFinite(wuzhu) ? Math.max(0, wuzhu) : 0
+  const short = Math.max(0, w.fee - have)
+  return { fee: w.fee, canAfford: have >= w.fee, short }
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
