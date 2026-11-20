@@ -400,6 +400,20 @@ export function caravanEscortReward(edge: TravelEdge | null | undefined): number
   return Number.isFinite(reward) ? Math.max(0, Math.min(9999, reward)) : 0
 }
 
+/**
+ * 徒步耗时估算：距离 / 速度（秒）。给「徒步 vs 骑乘 vs 传送」的引导比较用 ——
+ * 横穿 9600 的图，剑侍 220px/s 正好约 44 秒（constants.ts 里那个数字由此而来）。
+ *
+ * 速度是调用方给的（职业常数 或 常数×骑乘乘数），这里不查 CLASSES —— 保持纯函数、
+ * 只做除法。距离非正、速度非正或非有限返回 0，不产 Infinity/NaN。
+ */
+export function walkSeconds(distance: number, speed: number): number {
+  if (!Number.isFinite(distance) || distance <= 0) return 0
+  if (!Number.isFinite(speed) || speed <= 0) return 0
+  const t = distance / speed
+  return Number.isFinite(t) && t >= 0 ? t : 0
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
