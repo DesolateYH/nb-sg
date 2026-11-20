@@ -498,3 +498,31 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **全量 `npm test` 在多 lane 并发时不可靠**：本轮一次全量在 14:50 起跑，14:55 撞上我写下的 RED
   测试文件而被污染（5 failed 全是新断言，非回归）。判定仍以单文件 vitest + `npm run typecheck`
   + `redline-check.sh --tests <静态计数>` + 截图为准；全量只在文件稳定后跑。
+
+## 2026-11-20 LANE AM/10 自我迭代沉淀（家园 / 建造系统 10 轮，3955 → 4029）
+
+- **全新玩法也能纯派生落地**：家园系统的十个落点（目录 / 布局校验 / 升级 / 扩张 /
+  种植养殖产出 / 五行风水相邻 / 装饰舒适 / 拜访好友 / 成就总览 / 客户端图元）
+  全部是 `shared/homestead/*.ts` + `client/ui/homesteadGuide.ts` 的纯函数，不进协议、
+  不进存档，各配一个单测即可，tier 1–2。真场景 / 持久化 / 好友绑定 / 产出接背包
+  需要新协议与 schema，一律进 DEFERRED.md，不要顺手改 `shared/protocol.ts`。
+- **数值全部 demo 自创并逐条注释**：12 项建筑表、升级成本 `⌊cost×3×级/5⌋+30×级`、
+  家园等级 `1+⌊繁荣/6⌋+扩建`（封顶 9）、风水 5 条有序相邻规则（每对只算第一条）、
+  舒适五档 +50‰/档、拜访逐日与同主人双重递减。QQ三国 家园造价/产量从未公开，
+  `docs/kb-qqsg/` 只讲形态不作数值出处；产出物复用既有采集 ItemId，直接能进背包。
+- **整数化是两端同算的关键**：产出按「每升一级 +1 个、加成每 100‰ +1 个」而不是
+  乘浮点倍率；风水周期 `round(base×1000/permille)` 保底 10 秒；`collectProduction`
+  逐栋返回余秒 carry。避免「同一块地两端长出不同数量的竹笋」。
+- **客户端表现分层**：图元纯数据放 `client/ui/homesteadGuide.ts`（node 可单测），
+  Phaser 画法放 `client/render/homestead.ts`，用 `import type Phaser from 'phaser'`，
+  只消费纯数据、未被 `GameScene` import —— 纯附加，零既有渲染风险。
+- **验证环境**：全量 `npm test` 本机冷跑仍会 SIGTERM（exit 143，仅输出 RUN 头），
+  与改动无关；判定用单文件 vitest + typecheck + redline-check + 静态计数。
+  **vitest 4 没有 `--minWorkers`**（CACError: Unknown option），只有 `--maxWorkers`。
+- **falsifier 复用会话 `ses-falsify-si-am`**，compact prompt 去掉注释行、明说
+  「Do NOT run the full test suite / do not spawn subprocesses」，10 轮全 PASS，
+  未被 SIGKILL；后台评审完再取 verdict，别中途结束回合。
+- **测试自身写错要重抓 RED**：`expand(expand(l0,480)!,660)!` 的非空断言绑到
+  `{layout,cost}` wrapper 而非 `.layout`，GREEN 才暴露；`rows.join(' ')` 拼对象
+  得到 `[object Object]`。改完测试用「备份实现 → `export {}` → 跑测试 → 还原」
+  重抓 RED，log 才对得上最终测试。
