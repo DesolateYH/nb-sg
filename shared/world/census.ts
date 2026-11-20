@@ -12,6 +12,7 @@ import { GATHER_NODES } from '../gather'
 import { WAYSTATIONS } from '../waystation'
 import { REGIONS, type RegionId } from './regions'
 import { LANDMARKS, landmarkPos } from './landmarks'
+import { placeNameOf } from './lore'
 
 export interface BandContent {
   band: RegionId
@@ -104,4 +105,18 @@ export function censusTotals(): {
     ok: mismatch.length === 0,
     mismatch,
   }
+}
+
+/**
+ * 图志可读摘要：一段中文，列出总数与每带的地名 + 内容计数，供图志页/调试用。
+ * 全部现算，不进协议/存档。
+ */
+export function censusText(): string {
+  const c = mapCensus()
+  const bands = c.bands
+    .map((b) => `${placeNameOf(b.band)}：怪 ${b.mobs}、采集 ${b.gather}、驿 ${b.waystations}、地标 ${b.landmarks}`)
+    .join('；')
+  const numerals = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+  const stationWord = numerals[c.waystations] ?? String(c.waystations)
+  return `巴郡东郊图志：${c.mobs} 刷怪点、${c.gather} 采集点、${stationWord}座驿站、${c.landmarks} 处地标。${bands}。`
 }
