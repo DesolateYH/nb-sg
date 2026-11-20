@@ -10,6 +10,7 @@
  */
 import { WAYSTATIONS, type WaystationId } from '../waystation'
 import { regionAt, type RegionId } from './regions'
+import { travelEdges, type TravelEdge } from './travel'
 
 export type TownTier = 'capital' | 'town' | 'outpost'
 
@@ -86,4 +87,12 @@ export function townServices(id: string): string[] {
   const t = townOf(id)
   if (!t) return []
   return [...SERVICES_BY_TIER[t.tier]]
+}
+
+/**
+ * 城际路网：城镇与驿站 1:1（同 id、同坐标），所以路网就是 travelEdges 的那棵树。
+ * 不在 towns 里另算一遍，避免两份 MST 逻辑漂移。
+ */
+export function townRoads(): TravelEdge[] {
+  return travelEdges()
 }
