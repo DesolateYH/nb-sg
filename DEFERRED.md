@@ -377,3 +377,19 @@ round 21 achieveRatio 坏输入、round 23 小数配方件数），详见 `.self
   没有统一纯数据缓动表。收益低于本批已做的震动/粒子分级，留待后续。
 - **全量 `npm test` 本机 flake**：56 个并行 vitest worker 时 10 分钟超时，是环境问题
   而非代码回归；按 CLAUDE.md 用静态计数 + 单文件复跑判定。
+## si-x（2026-11-20，镜头与视角流畅性域 10 轮，10 提交）
+
+- 10 轮均为 tier 2：相机数学抽成 `client/render/cameraRig.ts` 的纯函数（阻尼 / 死区 /
+  前瞻 / 边界钳制 / 震屏曲线 / 锁敌构图 / 组合步）并在 node 里断言；画法仍由代码审查与
+  `scripts/shot.mjs` 负责。未触碰 tier 4（协议 / schema / 部署 infra / 依赖升级），
+  无 package.json/lock 变更，无 push / 远端 / 生产操作。所有相机参数为 demo 自创，
+  官方数值只认 `docs/superpowers/reference/qq-sanguo-official-data.md`。
+- **主摄像机缩放（backlog 10）留待人工**：`client/ui/settings.ts` 已记录——
+  `camera.setZoom()` 会把 `scrollFactor 0` 的 HUD / 技能栏 / 小地图一起缩放并推出可视区。
+  要做缩放手感，须先加一台独立的 UI 摄像机，或给每个屏幕空间对象套 `1/zoom` 反变换，
+  而 UI 排版是逐像素调出来的。这是一整轮跨文件 UI 改造（tier 4），不在本批无人值守范围内。
+  本批用纯数据层改善了跟随平滑 / 前瞻 / 构图 / 震屏，但没有引入玩家可调的画面缩放。
+- **评审两次 REJECT 均已修复并通过**（详见 `.self-iteration/log.md`）：round 4 用夹过的
+  dt 测速导致低帧率前瞻虚高，改为纯函数 `frameVelocity` 用真实 delta；round 8 锁敌构图
+  偏移被死区吞掉，改为 `cameraStep` 的可选参数在死区之后叠加。
+

@@ -58,6 +58,11 @@ import {
   destroyStatusIcons, drawStatusIcons, iconRow, makeStatusTexts,
 } from '../render/statusIcons'
 import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
+import {
+  CAM_DEADZONE_X, CAM_DEADZONE_Y, CAM_FOLLOW_LAMBDA,
+  CAM_LOOKAHEAD_LAMBDA, CAM_LOOKAHEAD_MAX, CAM_LOOKAHEAD_REF_SPEED,
+  cameraStep, lockFramingOffset, shakeForHit, shakeOverlap, type RigConfig,
+} from '../render/cameraRig'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
@@ -360,6 +365,23 @@ export class GameScene extends Phaser.Scene {
   /** 小地图与屏幕震动的开关，来自设置页 */
   private showMinimap = true
   private shakeOn = true
+  /**
+   * 摄像机自己的逻辑中心（投影空间）。**不读 cam.scrollX**——Phaser 的震屏
+   * 会把抖动写进 scroll，拿它当跟随状态会把震屏反馈进阻尼里越晃越远。
+   * 首次进场 / 重连 / 瞬移时 camReady 清零，下一帧直接吸附到角色上。
+   */
+  private camX = 0
+  private camY = 0
+  private camReady = false
+  /** 与 setBounds 同源的投影空间边界，给 clampCameraCenter 用 */
+  private camBounds = { x: 0, y: 0, w: 0, h: 0 }
+  /** 前瞻用的上一帧**原始**位置（不含纠偏偏移，避免纠偏那一下被当成冲刺） */
+  private lastVelX = 0
+  private lastVelY = 0
+  private lookX = 0
+  private lookY = 0
+  /** 上一次震屏的时刻，给 shakeOverlap 算连击衰减 */
+  private lastShakeAt = 0
   /** 小地图的静态层（烤好的贴图）与每帧重画的点层 */
   private miniBase!: Phaser.GameObjects.RenderTexture
   private miniBlips!: Phaser.GameObjects.Graphics
@@ -378,6 +400,7 @@ export class GameScene extends Phaser.Scene {
     // 摄像机活在投影空间：纵向被压过 Y_SCALE，边界要跟着压。
     // 边界比图**大一圈**，让出来的那一圈是图外的谷壁，见 render/rim.ts
     const cam = rimCameraBounds(map)
+    this.camBounds = cam
     this.cameras.main.setBounds(cam.x, cam.y, cam.w, cam.h)
     // 后处理。**必须在 bakeStatic 之前装**：烤贴图那一帧会走一次完整渲染，
     // 装在后面的话第一帧是没调色的，肉眼看得见闪一下
@@ -617,6 +640,18 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       for (const [ev, fn] of this.scaleHandlers) this.scale.off(ev, fn)
       this.scaleHandlers = []
+      // Scene.restart() 复用同一个实例：镜头 rig 全是实例字段，不清的话
+      // 重进第一帧会拿上一局的逻辑中心当阻尼起点，画面从旧位置滑过来。
+      // 跟 scale 监听 / fx 池一样，属于"场景自己手动清"的那一类。
+      this.camReady = false
+      this.camX = 0
+      this.camY = 0
+      this.lookX = 0
+      this.lookY = 0
+      this.lastVelX = 0
+      this.lastVelY = 0
+      this.lastShakeAt = 0
+      this.camBounds = { x: 0, y: 0, w: 0, h: 0 }
       disposeFxPool(this)
       this.keys.detach()
       this.mouse.detach(this)
@@ -636,6 +671,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.needsResync) {
       this.recon.init(this.netToState(mine, m.self))
+      this.camReady = false
       this.needsResync = false
     } else {
       const prevX = this.recon.local.x
@@ -653,6 +689,7 @@ export class GameScene extends Phaser.Scene {
         this.offsetX = 0
         this.offsetY = 0
         this.offsetLeftMs = 0
+        this.camReady = false
         this.cameras.main.centerOn(this.recon.local.x, screenY(this.recon.local.y))
       }
     }
@@ -781,10 +818,11 @@ export class GameScene extends Phaser.Scene {
         sfx.play(onMe ? 'hurt' : 'hit')
       }
       // 屏幕震动**只在自己被打时**触发。每次打中怪都震会立刻晕。
-      // 强度由纯函数按伤害分级，阈值以下逐值保持旧手感（见 impactFeel.ts）
+      // 强度由 impactFeel 的纯函数按伤害分级（阈值以下逐值保持旧手感），
+      // 再经 cameraRig 的 applyShake 做连击衰减——两批改动的守门都保留。
       if (onMe && this.shakeOn) {
         const sh = damageShakeFor(ev.amount)
-        this.cameras.main.shake(sh.durationMs, sh.intensity)
+        this.applyShake(sh.durationMs, sh.intensity)
       }
     }
     if (ev.type === 'slam') {
@@ -796,11 +834,13 @@ export class GameScene extends Phaser.Scene {
       // 判据用圈的几何而不是「有没有掉血」—— 掉血那条事件另走一路，
       // 而空砸（人躲开了）同样该有那一下地动的感觉，只是别晃到没被砸的人
       const me = this.recon.local
+      // 砸地震动按离圈心的深度分级（impactFeel），圈外返回 null 不晃；
+      // 经 applyShake 叠加连击衰减——保留 V 的分级与 X 的衰减两条守门。
       const slamSh = slamShakeFor(
         Math.hypot(me.x - ev.x, me.y - ev.y), ev.radius, PLAYER_R,
       )
       if (this.shakeOn && slamSh) {
-        this.cameras.main.shake(slamSh.durationMs, slamSh.intensity)
+        this.applyShake(slamSh.durationMs, slamSh.intensity)
       }
     }
     if (ev.type === 'heal' && ev.amount > 0 && this.visible(ev.x, ev.y)) {
@@ -2060,7 +2100,64 @@ export class GameScene extends Phaser.Scene {
     // 身上那一层。头顶那一个字告诉你「中了什么」，但混战里没人会把视线
     // 从战场挪到血条上方 11px 的一行去读它
     drawStatusAura(this.fxAura, x, y, p.statuses, this.time.now)
-    this.cameras.main.centerOn(x, sy)
+    // 锁敌构图：目标快出视口时把镜头往它那边偏一点，两者都留在画面里。
+    // 作为独立参数传给 cameraStep（在死区之后叠加）——混进视觉位置会被死区吞掉。
+    let frameOffset = { x: 0, y: 0 }
+    const tp = this.targetPos()
+    if (tp) {
+      const cam0 = this.cameras.main
+      const z = Number.isFinite(cam0.zoom) && cam0.zoom > 0 ? cam0.zoom : 1
+      const w = Number.isFinite(cam0.width) ? cam0.width : 0
+      const h = Number.isFinite(cam0.height) ? cam0.height : 0
+      frameOffset = lockFramingOffset(
+        tp.x - p.x, screenY(tp.y) - screenY(p.y), w / (2 * z), h / (2 * z),
+      )
+    }
+    // 整条跟随管线抽在纯函数 cameraStep 里（测速→前瞻→死区→阻尼→钳制）。
+    // 逻辑中心自己存，不从 cam.scroll 读——震屏会改 scroll，读回来会把抖动
+    // 反馈进阻尼。首次进场 / 重连 / 瞬移由 ready=false 直接吸附。
+    const next = cameraStep(
+      {
+        camX: this.camX, camY: this.camY,
+        lookX: this.lookX, lookY: this.lookY,
+        lastVelX: this.lastVelX, lastVelY: this.lastVelY,
+        ready: this.camReady,
+      },
+      p.x, screenY(p.y), x, sy, delta, this.rigConfig(), frameOffset,
+    )
+    this.camX = next.camX
+    this.camY = next.camY
+    this.lookX = next.lookX
+    this.lookY = next.lookY
+    this.lastVelX = next.lastVelX
+    this.lastVelY = next.lastVelY
+    this.camReady = next.ready
+    this.cameras.main.centerOn(this.camX, this.camY)
+  }
+
+  /** 统一的震屏入口：连击时按间隔衰减，避免每一下都从满强度重启 */
+  private applyShake(durationMs: number, intensity: number): void {
+    const now = this.time.now
+    const scaled = shakeOverlap(now, this.lastShakeAt, intensity)
+    if (scaled > 0) this.cameras.main.shake(durationMs, scaled)
+    this.lastShakeAt = now
+  }
+
+  /** 把常量与场景边界拼成一条跟随配置，交给纯函数 cameraStep */
+  private rigConfig(): RigConfig {
+    const cam = this.cameras.main
+    return {
+      followLambda: CAM_FOLLOW_LAMBDA,
+      deadzoneX: CAM_DEADZONE_X, deadzoneY: CAM_DEADZONE_Y,
+      lookMax: CAM_LOOKAHEAD_MAX, lookRef: CAM_LOOKAHEAD_REF_SPEED,
+      lookLambda: CAM_LOOKAHEAD_LAMBDA,
+      bounds: this.camBounds,
+      view: {
+        width: Number.isFinite(cam.width) ? cam.width : 0,
+        height: Number.isFinite(cam.height) ? cam.height : 0,
+        zoom: Number.isFinite(cam.zoom) && cam.zoom > 0 ? cam.zoom : 1,
+      },
+    }
   }
 
   private renderRemotes(): void {

@@ -360,3 +360,22 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **确定式抖动替代 `Math.random()`** 的可测写法：`hash01(seed) = s-floor(s)`，
   `s = sin(seed*12.9898+78.233)*43758.5453`；调用方用「伤害 + 连击序号」或独立
   自增序号当种子。同种子两端一致、相邻序号散得均匀，且能在单测里断言区间与确定性。
+## 2026-11-20 si-x 自我迭代沉淀（镜头与视角流畅性 10 轮，3331 → 3391）
+
+- **相机数学抽成 `client/render/cameraRig.ts` 的纯函数**再接进 `GameScene`：阻尼跟随、
+  死区、前瞻、视口边界钳制、震屏曲线、锁敌构图、合成步 `cameraStep`。node 里只测纯函数，
+  画法交给代码审查 + `scripts/shot.mjs`。`GameScene` 只搬运状态并 `centerOn`。
+- **自存逻辑中心，绝不读 `cam.scrollX`**：Phaser 的震屏会把抖动写进 scroll，拿它当跟随
+  状态会把震屏反馈进阻尼里越晃越远。震屏只叠加在最终渲染上，不进 rig 状态。
+- **测速必须用真实 `delta`，阻尼才用夹过的 `dt`**：位移是整帧累计的，除以夹到 50ms 的
+  dt 会让 10fps 下 130px/s 读成 260px/s、前瞻直接顶满。两个时间量职责不同，见
+  `frameVelocity`。评审用这个具体场景打回过一次。
+- **组合函数的分寸**：锁敌构图偏移要作为**独立参数**在死区之后叠加——混进视觉位置
+  会被死区（半宽 90）整个吞掉，目标一直卡在屏幕边。评审也用这个场景打回过一次。
+- **Phaser Scene.restart 复用实例**：镜头 rig 的 8 个实例字段必须在 SHUTDOWN 自己清掉
+  （连同 scale 监听 / fx 池），否则重进第一帧从上一局旧位置滑入。
+- **主相机 `setZoom` 会把 scrollFactor 0 的 HUD 推出可视区**（见 settings.ts），画面缩放
+  需要独立 UI 相机，属 tier 4 → DEFERRED.md，本批没做。
+- 静态测试计数（`grep '\b(it|test)\(' tests/**/*.test.ts`）在多 lane 并发、全量 vitest
+  反复 600s 超时时比运行时计数稳定，可作 baseline。
+
