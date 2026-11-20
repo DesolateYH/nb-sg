@@ -33,6 +33,10 @@ import { travelNextHint, travelSummary } from './travelInfo'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
+import { tabMotionToken, tabTransition } from './tabMotion'
+import { badgeUrgency } from './badgePulse'
+import { feedbackState } from './buttonFeedback'
+import { menuOpenToken } from './menuOpenMotion'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -191,6 +195,17 @@ export class Menu {
         sfx.play('ui')
         this.open(b.dataset.tab as MenuTab)
       }, { signal: this.listeners.signal })
+    }
+    // 页签与任务栏按钮的按下/悬停反馈：只写自己的 data-feedback，CSS 上样式，
+    // 不碰 inline style。状态裁决是纯函数，见 ui/buttonFeedback.ts。
+    for (const b of [...this.tabBtns, ...this.barBtns]) {
+      const set = (hover: boolean, press: boolean): void => {
+        b.setAttribute('data-feedback', feedbackState(hover, press))
+      }
+      b.addEventListener('pointerenter', () => set(true, false), { signal: this.listeners.signal })
+      b.addEventListener('pointerleave', () => set(false, false), { signal: this.listeners.signal })
+      b.addEventListener('pointerdown', () => set(true, true), { signal: this.listeners.signal })
+      b.addEventListener('pointerup', () => set(true, false), { signal: this.listeners.signal })
     }
     const close = document.getElementById('menu-close') as HTMLButtonElement
     close.addEventListener('click', () => this.close(), { signal: this.listeners.signal })
@@ -365,12 +380,20 @@ export class Menu {
   }
 
   open(tab: MenuTab): void {
-    this.tab = TABS.includes(tab) ? tab : 'char'
+    const next = TABS.includes(tab) ? tab : 'char'
+    // 换页入场动画只在 open 这一刻写令牌：body 每 10Hz 只换 innerHTML，
+    // data-tab-motion 不会跟着重绘，动画不会被重放的整页刷新冲掉。
+    const motion = tabTransition(this.tab, next, TABS)
+    const token = tabMotionToken(this.body.getAttribute?.('data-tab-motion'), motion.direction)
+    this.tab = next
     this.root.hidden = false
     // 菜单期间屏蔽游戏按键，否则在菜单里按 D 会喝掉一瓶金创药
     this.keys.uiActive = true
     this.markActive()
     this.render()
+    this.body.setAttribute('data-tab-motion', token)
+    // 打开整块的入场令牌写在 root 上：关闭仍即时，键位/屏蔽时序不变
+    this.root.setAttribute('data-menu-motion', menuOpenToken(this.root.getAttribute?.('data-menu-motion')))
   }
 
   close(): void {
@@ -425,9 +448,17 @@ export class Menu {
         ...this.root.querySelectorAll<HTMLElement>(`[data-tab="${sel}"]`),
         ...this.bar.querySelectorAll<HTMLElement>(`[data-open="${sel}"]`),
       ]
+      // 脉冲紧急度由纯函数定：组队邀请急、其余缓。只写自己的 data-*，
+      // 绝不整段改 style —— 按钮可能已有 inline 样式（位置/颜色），覆盖会破坏布局。
+      const urgency = badgeUrgency(sel)
       for (const el of nodes) {
-        if (on) el.setAttribute('data-badge', '1')
-        else el.removeAttribute('data-badge')
+        if (on) {
+          el.setAttribute('data-badge', '1')
+          el.setAttribute('data-badge-urgency', urgency)
+        } else {
+          el.removeAttribute('data-badge')
+          el.removeAttribute('data-badge-urgency')
+        }
       }
     }
     put('bounty', b.bounty)

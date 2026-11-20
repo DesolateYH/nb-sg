@@ -13,6 +13,7 @@ import {
   hpPercentText, targetLabel,
 } from './hudLayout'
 import { NO_INSETS, type Insets } from './safeArea'
+import { displayInt, hudReadout } from './hudTween'
 
 export interface HudView {
   hp: number
@@ -68,6 +69,9 @@ export class Hud {
   private insets: Insets = NO_INSETS
   /** 触屏端桌面技能栏隐藏时为真。普攻那行改印「[攻]」而不是「[右键]」 */
   private touch = false
+  /** 血数读数补间：数字从旧值滚到新值；血条本身仍走即时快照值 */
+  private shownHp = 0
+  private lastHpAt = 0
 
   private title: Phaser.GameObjects.Text
   private level: Phaser.GameObjects.Text
@@ -218,8 +222,15 @@ export class Hud {
     this.castKey.setText(castName ? `${castName}${castRemain ? `　${castRemain}` : ''}` : '')
     this.castKey.setVisible(castName !== '')
 
+    // 血数读数做补间：掉血时数字快速滚过去，余光能读出掉了多少。
+    // 血条本身仍按即时快照值画（上面 drawHpBar 用的是 v.hp），所以判定读数不变。
+    const now = performance.now()
+    const dt = this.lastHpAt === 0 ? 0 : now - this.lastHpAt
+    this.lastHpAt = now
+    // shownHp 保持浮点，只在写文字时取整：每帧取整会让小步进展被抹掉而卡住读数。
+    this.shownHp = this.shownHp === 0 ? v.hp : hudReadout(this.shownHp, v.hp, dt)
     const pct = hpPercentText(v.hp, v.maxHp)
-    this.hpText.setText(`${v.hp} / ${v.maxHp}${pct ? `　${pct}` : ''}`)
+    this.hpText.setText(`${displayInt(this.shownHp)} / ${v.maxHp}${pct ? `　${pct}` : ''}`)
     this.expText.setText(xp.text)
     this.wuzhuText.setText(`五铢 ${v.wuzhu}`)
 
