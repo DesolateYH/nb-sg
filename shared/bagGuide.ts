@@ -4,6 +4,7 @@
  * 全部纯函数；输入是快照/存档里的背包（外部输入），坏槽位一律跳过。
  */
 import { ITEMS, type ItemKind } from './items'
+import { INVENTORY_SLOTS } from './constants'
 
 export type InventoryGroups = Record<ItemKind, { itemId: string; count: number }[]>
 
@@ -55,4 +56,15 @@ export function inventoryKindCounts(
     counts[ITEMS[slot.itemId as keyof typeof ITEMS].kind]++
   }
   return counts
+}
+
+/**
+ * 背包占用一行文案：「3/8 格」，满时加「背包已满」提示。
+ * 供背包页顶部显示。非有限/负数/小数归零；超过上限夹到上限。
+ */
+export function bagFullText(used: number): string {
+  const n = Number.isFinite(used) && used > 0 ? Math.floor(used) : 0
+  const capped = Math.min(n, INVENTORY_SLOTS)
+  const base = `${capped}/${INVENTORY_SLOTS} 格`
+  return capped >= INVENTORY_SLOTS ? `背包已满 ${base}` : base
 }
