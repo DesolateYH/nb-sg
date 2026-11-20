@@ -357,6 +357,30 @@ export function routeFee(ids: readonly string[]): number {
   return Number.isFinite(total) ? Math.max(0, Math.round(total)) : 0
 }
 
+/**
+ * 骑乘拖尾点（纯客户端表现几何）：从脚下 (x,y) 出发，沿 facing 的**反方向**
+ * 等距取 n 个点，给渲染层画坐骑身后那串速度线/尘点。facing 与玩家朝向同一语义
+ * （弧度，世界坐标）。间距 10 世界 px 是 demo 自创的视觉值，官方无此数据。
+ *
+ * n<=1 返回 0/1 个点；非有限坐标退化成 0，非有限 facing 按 0（朝东）处理，
+ * 恒不产 NaN。拖尾点不进协议、不进世界状态 —— 纯客户端每帧现算。
+ */
+export function mountTrailPoints(
+  x: number, y: number, facing: number, n: number,
+): { x: number; y: number }[] {
+  const count = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0
+  if (count === 0) return []
+  const px = Number.isFinite(x) ? x : 0
+  const py = Number.isFinite(y) ? y : 0
+  const a = Number.isFinite(facing) ? facing : 0
+  // 拖尾在朝向的反方向：-cos/-sin。间距固定 10。
+  const dx = -Math.cos(a) * 10
+  const dy = -Math.sin(a) * 10
+  const out: { x: number; y: number }[] = []
+  for (let i = 0; i < count; i++) out.push({ x: px + dx * i, y: py + dy * i })
+  return out
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
