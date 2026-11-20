@@ -2002,7 +2002,7 @@ export class GameScene extends Phaser.Scene {
     }
     drawPlayer(this.myDetail, p.cls, {
       sx: 0, sy: 0, facing: p.facing, anim: p.anim, dead: p.dead,
-      t: a.t, run: a.run, swing: a.swing,
+      t: a.t, run: a.run, swing: a.swing, swingPhase: a.swingPhase,
       flash: flashAmount(this.myFlashUntil, this.time.now),
     })
     // 血条与名字都挂在人形头顶之上。写死 PLAYER_H 会糊在脸上，见 FIGURE_TOP
@@ -2053,7 +2053,7 @@ export class GameScene extends Phaser.Scene {
       }
       drawPlayer(view.detail, net.cls, {
         sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
-        t: a.t, run: a.run, swing: a.swing,
+        t: a.t, run: a.run, swing: a.swing, swingPhase: a.swingPhase,
         flash: flashAmount(view.flashUntil, this.time.now),
       })
       view.label.setPosition(net.x, sy + FIGURE_TOP - 20).setDepth(d + 1)

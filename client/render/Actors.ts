@@ -8,7 +8,7 @@ import { litColor, mix, shade, shadowOffset } from './light'
 import { mobSeed } from './mobSeed'
 import { Y_SCALE } from './project'
 import { softShadow } from './shadow'
-import { SWING_MS, SWING_RISE, shouldRestartStrike, swingAt } from './swing'
+import { SWING_MS, SWING_RISE, shouldRestartStrike, swingInfoAt, weaponAngle, type SwingPhase } from './swing'
 
 /**
  * 角色的**全部**画法：人形、甲胄、武器、朝向、动作。
@@ -62,6 +62,8 @@ export interface Pose {
    * 取模出来的是连续锯齿，角色会一直在那儿风车一样地挥。
    */
   swing: number
+  /** 挥击当前在起手还是收招；收招走带跟随的另一条武器路径。缺省视为无阶段 */
+  swingPhase?: SwingPhase | null
   /** 受击闪白 0..1。1 = 全白 */
   flash: number
   dead: boolean
@@ -110,7 +112,7 @@ export class ActorAnim {
   /** 每帧取一次。dtMs 用来做缓动，跳帧时也不会突变 */
   sample(
     nowMs: number, dtMs: number, anim: AnimName,
-  ): { t: number; run: number; swing: number; footfall: boolean; foot: number; seed: number } {
+  ): { t: number; run: number; swing: number; footfall: boolean; foot: number; seed: number; swingPhase: SwingPhase | null } {
     const target = anim === 'run' ? 1 : 0
     // 坏帧的 dt/时间戳不能把状态毒成 NaN：非有限 dt 当 0（这一帧不缓动），
     // 非有限 nowMs 当 0。否则 this.run 变 NaN 后永远收敛不回来。
@@ -119,7 +121,8 @@ export class ActorAnim {
     // 指数低通：帧率无关，且收敛后吸附到目标，不留长尾抖动
     this.run = approach(this.run, target, dt, BLEND_MS)
     const t = ms / 1000 + this.phase
-    const swing = swingAt(ms, this.swingStart, SWING_MS, SWING_RISE)
+    const info = swingInfoAt(ms, this.swingStart, SWING_MS, SWING_RISE)
+    const swing = info.amount
 
     // 落脚：迈步相位过零的那一帧。取符号变化而不是「相位接近 0」——
     // 后者在掉帧时会整步漏掉，或者一帧里报两次
@@ -129,7 +132,7 @@ export class ActorAnim {
 
     // 迈步相位的符号就是左脚 / 右脚。脚印要左右交替错开，否则一串脚印
     // 读作一条虚线；这个信息本来就在 sign 里，不必另外记
-    return { t, run: this.run, swing, footfall, foot: sign || 1, seed: this.phase }
+    return { t, run: this.run, swing, footfall, foot: sign || 1, seed: this.phase, swingPhase: info.phase }
   }
 }
 
@@ -323,6 +326,8 @@ interface Grip {
   d: Dir
   /** 挥击进度，0..1。近战武器据此把刃口往前甩 */
   swing: number
+  /** 起手 / 收招。收招走带跟随的另一条角度路径 */
+  phase: SwingPhase | null
 }
 
 /** 剑侍：细长剑身 + 十字护手 + 剑镡。挥击时剑身从身侧扫到身前 */
@@ -330,7 +335,7 @@ function swordArm(g: Phaser.GameObjects.Graphics, k: Grip, pal: Palette): void {
   const { hx, hy, d } = k
   // 收招时剑往**身体外侧**斜垂，挥击时扫到正前方。
   // 原来收招角是 -0.9，剑横在身前把整个下半身划过去，读起来像抱着根棍子。
-  const { ax, ay } = weaponDir(d, 0.7 - k.swing * 0.95)
+  const { ax, ay } = weaponDir(d, weaponAngle(k.swing, k.phase, 0.7, 0.95, 0.28))
   const gx = hx + ax * 7
   const gy = hy + ay * 7
   // 剑身 26px。原来 38px，占了 58px 身高的三分之二，读起来是长枪不是剑
@@ -360,7 +365,7 @@ function swordArm(g: Phaser.GameObjects.Graphics, k: Grip, pal: Palette): void {
 /** 豪杰：粗柄 + 梯形斧刃。斧头明显比剑大一圈，挥起来幅度也更大 */
 function axeArm(g: Phaser.GameObjects.Graphics, k: Grip, pal: Palette): void {
   const { hx, hy, d } = k
-  const { ax, ay } = weaponDir(d, 0.95 - k.swing * 1.5)
+  const { ax, ay } = weaponDir(d, weaponAngle(k.swing, k.phase, 0.95, 1.5, 0.35))
   const px = -ay
   const py = ax
   const bx = hx - ax * 8
@@ -850,7 +855,7 @@ export function drawPlayer(
   // 持武器那条臂。近战挥击时手往前送，法系保持在身侧
   const reach = MELEE[cls] ? 5 + m.swing * 13 : 7
   const hand = arm(g, sx, sy, d, 10, reach + m.step * 3, 11 - m.swing * 7, pal, true)
-  ARMS[cls](g, { hx: hand.hx, hy: hand.hy, d, swing: m.swing }, pal, m.charge)
+  ARMS[cls](g, { hx: hand.hx, hy: hand.hy, d, swing: m.swing, phase: p.swingPhase ?? null }, pal, m.charge)
   rimLight(g, sx, sy, d, pal)
 }
 

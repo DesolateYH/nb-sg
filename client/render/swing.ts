@@ -60,3 +60,43 @@ export function shouldRestartStrike(
   const u = (nowMs - lastStartMs) / total
   return !(u >= 0 && u < rise)
 }
+export type SwingPhase = 'rise' | 'fall'
+
+/**
+ * 挥击的进度与阶段。起手 / 收招共用 swingAt 的曲线，但阶段单独给出，
+ * 让武器在收招时走一条带跟随的路径，而不是原路返回。
+ */
+export function swingInfoAt(
+  nowMs: number,
+  startMs: number,
+  totalMs: number = SWING_MS,
+  riseFrac: number = SWING_RISE,
+): { amount: number; phase: SwingPhase | null } {
+  const amount = swingAt(nowMs, startMs, totalMs, riseFrac)
+  if (amount === 0) return { amount, phase: null }
+  const total = Number.isFinite(totalMs) && totalMs > 0 ? totalMs : SWING_MS
+  let rise = Number.isFinite(riseFrac) ? riseFrac : SWING_RISE
+  if (!(rise > 0 && rise < 1)) rise = SWING_RISE
+  const u = (nowMs - startMs) / total
+  return { amount, phase: u < rise ? 'rise' : 'fall' }
+}
+
+/**
+ * 某一步挥击进度下武器的角度。收招段额外甩出一段跟随弧（sin 半周），
+ * 两端仍与起手段重合，所以不会在峰值或静止位跳变。
+ */
+export function weaponAngle(
+  swing: number,
+  phase: SwingPhase | null,
+  rest: number,
+  sweep: number,
+  follow: number,
+): number {
+  const s = Number.isFinite(swing) ? Math.min(1, Math.max(0, swing)) : 0
+  const r = Number.isFinite(rest) ? rest : 0
+  const w = Number.isFinite(sweep) ? sweep : 0
+  const f = Number.isFinite(follow) ? follow : 0
+  const base = r - s * w
+  if (phase !== 'fall') return base
+  return base - Math.sin((1 - s) * Math.PI) * f
+}
