@@ -11,7 +11,7 @@
  * 加一个任务只改 storyQuest.ts 的表，引导自动跟上。
  */
 
-import { STORY_QUESTS, storyChapterOf, storyQuestOf } from './storyQuest'
+import { STORY_QUESTS, storyQuestOf } from './storyQuest'
 import { storyQuestProgress, type StoryProgressInput } from './storyQuestProgress'
 import { storyStatesFor } from './storyQuestState'
 
@@ -27,14 +27,14 @@ export function storyHint(
   if (!pick || pick.id === null || pick.status === 'done') return ''
   const def = storyQuestOf(pick.id)
   if (!def) return ''
-  const chapter = storyChapterOf(def.chapter)
-  const prefix = `主线${chapter ? `·${chapter.name}` : ''}`
-  if (pick.status === 'ready') return `${prefix}：${def.title}目标已达成，回去领奖`
+  // 前缀只写「主线」：章节名和任务名常有重合（第一章就叫「村口风声」，
+  // 第一步也叫「村口风声」），两个都写会念成「村口风声：村口风声去村北…」
+  if (pick.status === 'ready') return `主线：${def.title}目标已达成，回去领奖`
   const p = storyQuestProgress(def.id, input)
   if (pick.status === 'active') {
-    return `${prefix}：${def.title}${def.hint}（${p.got}/${p.need}）`
+    return `主线：${def.title}${def.hint}（${p.got}/${p.need}）`
   }
-  return `${prefix}：${def.title}${def.hint}`
+  return `主线：${def.title}${def.hint}`
 }
 
 /**
