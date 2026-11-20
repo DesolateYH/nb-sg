@@ -39,6 +39,10 @@ function copyItems<T extends { id: string; x: number; y: number }>(items: T[]): 
  */
 export class Interpolator<T extends { id: string; x: number; y: number }> {
   private frames: Frame<T>[] = []
+  // 正常快照时间是单调递增的，反向扫括号才成立。push 只校验有限性，
+  // 调用方仍可能塞进乱序时刻；那种情况退回原来的从前往后扫，逐位不变。
+  private timesMonotonic = true
+  private lastPushedMs = -Infinity
 
   get bufferSize(): number {
     return this.frames.length
@@ -48,6 +52,8 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
     // 非有限时刻没法参与括号定位：收进来只会污染新旧帧判断（NaN 比较恒假，
     // 采样恒取同一帧），整帧丢弃 —— 与 ServerClock.push 的守门同理。
     if (!Number.isFinite(timeMs)) return
+    if (timeMs < this.lastPushedMs) this.timesMonotonic = false
+    this.lastPushedMs = timeMs
     // 坐标非有限的实体画不出来：留着只会把 NaN 插进采样结果，
     // 在入队时剔掉（等于该帧里它消失，下一有效帧按新出现实体吸附）。
     // 剔完**拷一层**再存：调用方手里还捏着原对象的引用，事后改一下
@@ -63,6 +69,8 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
 
   clear(): void {
     this.frames = []
+    this.timesMonotonic = true
+    this.lastPushedMs = -Infinity
   }
 
   sample(renderTimeMs: number): T[] {
@@ -84,11 +92,28 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
 
     let older = oldest
     let newer = newest
-    for (let i = 0; i < this.frames.length - 1; i++) {
-      if (this.frames[i].timeMs <= renderTimeMs && renderTimeMs <= this.frames[i + 1].timeMs) {
-        older = this.frames[i]
-        newer = this.frames[i + 1]
-        break
+    // 帧时间单调递增时，渲染时刻几乎总落在最新一端。从最新端反向找括号，
+    // 典型情况下只看一两帧；原来从第 0 帧往后扫，40 帧缓冲每渲染帧要读
+    // 近 80 次下标。找不到括号时仍退回最旧/最新两帧，与原来一致。
+    if (this.timesMonotonic) {
+      for (let i = this.frames.length - 2; i >= 0; i--) {
+        if (this.frames[i].timeMs <= renderTimeMs && renderTimeMs <= this.frames[i + 1].timeMs) {
+          older = this.frames[i]
+          newer = this.frames[i + 1]
+          // 正好压在帧边界上时，前后两个括号都命中。旧的从前往后扫取的是
+          // 更早那个；这里保持同样的口径，继续往更早的括号找。非边界时刻
+          // 第一个命中就停，仍然只看一两帧。
+          if (this.frames[i].timeMs !== renderTimeMs) break
+        }
+      }
+    } else {
+      // 乱序时刻下「第一个括号」未必在尾部，老实从前往后扫，行为与优化前一致
+      for (let i = 0; i < this.frames.length - 1; i++) {
+        if (this.frames[i].timeMs <= renderTimeMs && renderTimeMs <= this.frames[i + 1].timeMs) {
+          older = this.frames[i]
+          newer = this.frames[i + 1]
+          break
+        }
       }
     }
 
