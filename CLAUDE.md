@@ -498,3 +498,24 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **全量 `npm test` 在多 lane 并发时不可靠**：本轮一次全量在 14:50 起跑，14:55 撞上我写下的 RED
   测试文件而被污染（5 failed 全是新断言，非回归）。判定仍以单文件 vitest + `npm run typecheck`
   + `redline-check.sh --tests <静态计数>` + 截图为准；全量只在文件稳定后跑。
+## 2026-11-20 LANE AI/10 自我迭代沉淀（生活职业 / 采集加工链 10 轮，3955 → 4018）
+
+- **追加 ItemId 会连带两张穷举表**：`shared/items.ts` 的 `ITEMS` 与
+  `client/render/dropIcon.ts` 的 `ICON_OF` 都是 `Record<ItemId, ...>`，往 `shared/types.ts`
+  的 `ItemId` 末尾追加值后 tsc 会逼你同步补齐；`ICON_COVERAGE` 从 ITEMS 现算所以自动跟，
+  但 `tests/dropIcon.test.ts` 的「同形各有色号」要求**每一件同形物品都在 `TINT_OF` 里有独立色号**，
+  只在 ICON_OF 里塞既有形而不给色号会撞 -1 断言。新增产物一律给新色号，别动既有条目。
+- **`use !== undefined ⟺ kind === 'consumable'` 是全局不变量**（`tests/recall.test.ts`）：
+  新消耗品只要有 `use` 就自动走 `handleUseItem` 既有 heal 分支，不必改服务端；新材料别带 `use`。
+- **确定式哈希先守乘积再守结果**：`hash01(seed)` 里 `seed * 12.9898` 对大有限种子（1e308）
+  会溢出成 Infinity，`Math.sin` 得 NaN，于是 `NaN >= 0` 为 false，让 0% 概率的副产品反而必中。
+  修复是在乘法后先 `Number.isFinite(x)`，再对 `s - floor(s)` 复检有限与 [0,1)。评审真抓到过。
+- **`client/ui/*` 引 shared 要写 `../../shared/...`**：写成 `../shared/...` 会解析到不存在的
+  `client/shared/`，tsc 全红、vitest 报 module not found。纯文案模块也要跑 typecheck 才看得见。
+- **改了测试断言形状就重抓 RED**：本批 round 3（recipesUsing 返回对象数组而非 id 数组）与
+  round 10（越界值应夹上限而非退化下限）都在 GREEN 阶段才暴露前提写错；修完测试必须
+  临时移走实现重跑一次，log 里的 RED 才对得上最终实现。
+- 评审固定复用 `opencode run --session ses-falsify-si-ai --model opencode-go/hy4-flash-free
+  --agent general --auto`，prompt 只给 claim + 精简 diff + 逐字 RED/GREEN，明说别跑全量、
+  别 spawn。全量 `npm test` 在多 lane 下被 SIGTERM（exit 143）属环境 flake，
+  baseline 以 `.self-iteration/count-tests.sh` 静态 it/test 计数为准。
