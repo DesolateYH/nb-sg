@@ -71,7 +71,7 @@ import { FLASH_MS, FlashBuffer, flashAmount } from '../render/hitFlash'
 import { angleApproach } from '../render/angle'
 import {
   FACING_RATE, attackHoldOf, chargePoseOf, dissolveDurationMs, dissolveOf,
-  lerpAngle, mobActionOf, mobConfigOf, mobFootDustOf, type MobAction,
+  lerpAngle as lerpAngleMob, mobActionOf, mobConfigOf, mobFootDustOf, type MobAction,
 } from '../render/mobStage'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
@@ -2329,7 +2329,7 @@ export class GameScene extends Phaser.Scene {
         for (const dx of dust.offsets) playFootDust(this, net.x + dx, net.y)
       }
       // 快照的 facing 会在跨 ±π 时跳变；走最短弧插值，怪不会瞬间掉头
-      view.facing = lerpAngle(
+      view.facing = lerpAngleMob(
         view.facing ?? net.facing, net.facing, this.game.loop.delta, FACING_RATE,
       )
       // 起手时身体也跟着憋劲：地上圈在收、怪自己下蹲发抖，威胁才读得出来
