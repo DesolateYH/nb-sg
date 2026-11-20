@@ -447,6 +447,44 @@ export function nearestStationWithDist(
   return { id: best.id, name: best.name, distance: bestD, x: best.x, y: best.y }
 }
 
+/**
+ * 「去这座驿站：传送还是自己走」的引导摘要。把服务端发车要分的几道闸
+ * （目的地认得出 / 踏勘过 / 钱够）与徒步耗时放到一起，给驿站页一句话用。
+ * 不发起传送、不扣钱 —— 真发车仍在 server/net.ts handleTravel 判，这里只算
+ * 并展示，两端各算各的必然同值。
+ */
+export interface TravelAdvice {
+  fee: number
+  walkSeconds: number
+  canTeleport: boolean
+  /** 钱不够时还差多少（够则 0） */
+  wuzhuShort: number
+}
+
+export function travelAdvice(q: {
+  dest: string
+  visited: readonly string[]
+  wuzhu: number
+  dist: number
+  speed: number
+}): TravelAdvice | null {
+  if (!q || typeof q !== 'object') return null
+  const w = waystationOf(q.dest)
+  if (!w) return null
+  const seen = new Set(
+    Array.isArray(q.visited) ? q.visited.filter((v): v is string => typeof v === 'string') : [],
+  )
+  const visitedDest = seen.has(w.id)
+  const wuzhu = Number.isFinite(q.wuzhu) ? Math.max(0, q.wuzhu) : 0
+  const wuzhuShort = Math.max(0, w.fee - wuzhu)
+  return {
+    fee: w.fee,
+    walkSeconds: walkSeconds(q.dist, q.speed),
+    canTeleport: visitedDest && wuzhuShort === 0,
+    wuzhuShort,
+  }
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
