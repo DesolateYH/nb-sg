@@ -235,3 +235,17 @@ export function hitReactionOf(
   const f = Number.isFinite(flash) ? Math.max(0, Math.min(1, flash)) : 0
   return { lean: f * MOB_HIT_LEAN_PX, lift: f * MOB_HIT_LIFT_PX }
 }
+
+/**
+ * 怪跑动落脚时要不要扬土、扬几团、各偏多少。**demo 自创的表现参数**：
+ * 普通怪一团居中，精英体型大一档所以左右各一团。
+ * ActorAnim.sample 早已吐 footfall，但此前只有玩家接了它 —— 怪跑起来
+ * 脚下一尘不染，和同屏玩家的动作重量对不上。
+ */
+export function mobFootDustOf(
+  anim: MobAction | string, footfall: boolean, elite: boolean, halfSpan: number,
+): { emit: boolean; offsets: number[] } {
+  if (anim !== 'run' || !footfall) return { emit: false, offsets: [] }
+  const h = Number.isFinite(halfSpan) ? halfSpan : 0
+  return { emit: true, offsets: elite ? [-h, h] : [0] }
+}

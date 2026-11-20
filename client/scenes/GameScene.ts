@@ -63,7 +63,7 @@ import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
 import {
   FACING_RATE, attackHoldOf, chargePoseOf, dissolveDurationMs, dissolveOf,
-  lerpAngle, mobActionOf, mobConfigOf, type MobAction,
+  lerpAngle, mobActionOf, mobConfigOf, mobFootDustOf, type MobAction,
 } from '../render/mobStage'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
@@ -2133,6 +2133,11 @@ export class GameScene extends Phaser.Scene {
       if (held.strike) view.anim.strike(this.time.now)
       const shown = held.action
       const ma = view.anim.sample(this.time.now, this.game.loop.delta, shown)
+      // 落脚扬尘：ActorAnim 早就算了 footfall，怪此前没接。屏幕外不生成 tween
+      const dust = mobFootDustOf(shown, ma.footfall, net.elite, cfg.rw * 0.25)
+      if (dust.emit && this.visible(net.x, net.y)) {
+        for (const dx of dust.offsets) playFootDust(this, net.x + dx, net.y)
+      }
       // 快照的 facing 会在跨 ±π 时跳变；走最短弧插值，怪不会瞬间掉头
       view.facing = lerpAngle(
         view.facing ?? net.facing, net.facing, this.game.loop.delta, FACING_RATE,
