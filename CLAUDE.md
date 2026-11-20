@@ -476,3 +476,25 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   （规范保证不跳项），省掉每 tick 的数组分配。
 - 10 轮全部 tier 3，评审复用会话 `ses-falsify-si-ad`，未碰 tier 4 / package.json/lock /
   远端 / 生产；2 轮被 REJECT 后按 failure_scenario 补测试并通过，无遗留丢弃项。
+## 2026-11-20 LANE AE 自我迭代沉淀（入场加载进度条专项，10 轮，3600 → 3637）
+
+- **加载黑屏的修法是 DOM 覆盖层 + 双 rAF，不是 canvas 里的东西**：表单一提交就先 `new LoadMask()`
+  再 `form.hidden = true`；随后 `requestAnimationFrame(() => requestAnimationFrame(() => start()))`
+  把建 WebGL 上下文与同步 `bakeStatic` 推后两帧。Phaser 那一帧被同步烤图堵住时根本没机会渲染，
+  只有 DOM 层能靠这两个 rAF 抢先上屏。底色必须和 `#join` 用同一套径向渐变，切过去才不闪黑。
+- **进度状态机做成纯函数**（`client/ui/loadProgress.ts`），里程碑 `submitting/booting/baking/
+  sceneReady/connecting/worldReady` 对应 6/22/55/82/88/100%；`advanceView` 单调、`shouldHide`
+  要求 done 且 100%、`maskDecision` 一次产出条宽/文案/ARIA；`LoadMask` 只照着写 DOM。
+  `advanceView` 连**当前值**都要 clamp——调用方塞进 250 或 NaN 会让它永久卡住，连 worldReady 都推不动。
+- **「世界就绪」必须在 `streamGroundTiles()` 之后报**：`update()` 一开头报的话地面还没烤、
+  遮罩晚两帧摘掉露出的就是没铺好的深色地面。判据收进 `canDeclareWorldReady`（在线 + 已同步 +
+  `groundPrimed`），再由 `shouldEmitWorldReady` 加一次性保护；Scene 复用时 `init()` 要重置 sent。
+- **加载遮罩 z-index 取 50**：高于入场页(10)/任务栏(25)/提示(30)，低于 ConnMask(60)。
+  首连失败时断线层的「重试 / 返回入场页」必须能盖上来点到，否则玩家被加载层困死。
+- **DOM 类也能在 node 下 TDD**：照抄 `tests/connMaskDom.test.ts` 的假 DOM（`createElement` + `body`
+  + `style.cssText`/`getAttribute`/`remove`），配合真浏览器截图（`scripts/shot.mjs` 的套路，
+  状态目录里放自查脚本）两条腿走路。截图探针要**轮询等遮罩消失**：世界就绪后还有「晚两帧摘罩」
+  的空档，固定 sleep 1.2s 会误报卡罩。
+- **全量 `npm test` 在多 lane 并发时不可靠**：本轮一次全量在 14:50 起跑，14:55 撞上我写下的 RED
+  测试文件而被污染（5 failed 全是新断言，非回归）。判定仍以单文件 vitest + `npm run typecheck`
+  + `redline-check.sh --tests <静态计数>` + 截图为准；全量只在文件稳定后跑。

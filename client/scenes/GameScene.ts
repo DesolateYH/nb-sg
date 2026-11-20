@@ -101,10 +101,13 @@ import { drawWeather, trackFadeMul, weatherAt, weatherVeil } from '../render/wea
 import { weatherName } from '../../shared/weather'
 import { ACHIEVEMENTS, achievedIds } from '../../shared/achievement'
 import { sfx } from '../audio/sfx'
+import { shouldEmitWorldReady, type LoadStage } from '../ui/loadProgress'
 
 interface SceneData {
   nickname: string
   cls: ClassId
+  /** 入场加载遮罩的里程碑回调；老调用方（含单测）不传就不推进度 */
+  onStage?: (stage: LoadStage) => void
 }
 
 /** 受击闪白持续多久。70ms 太短，人形整体闪白时看不清，拉到 110 */
@@ -248,6 +251,10 @@ export class GameScene extends Phaser.Scene {
   private lastSendAt = 0
   /** true 表示本地状态尚未建立（首次进入或刚重连），下一个快照用来重建 */
   private needsResync = true
+  /** 入场加载遮罩的里程碑回调，来自 main.ts；没有就不推进度 */
+  private onStage?: (stage: LoadStage) => void
+  /** 世界首帧的信号只发一次——update 每帧都跑，不能每帧都推里程碑 */
+  private worldReadySent = false
   /** 上次刷菜单的时刻。菜单是 10Hz，不跟着渲染帧走 —— 见 MENU_INTERVAL_MS */
   private lastMenuAt = 0
 
@@ -407,6 +414,10 @@ export class GameScene extends Phaser.Scene {
   init(data: SceneData): void {
     this.nickname = data.nickname
     this.cls = data.cls
+    this.onStage = data.onStage
+    // Scene 实例会被复用：重进一次必须把「首帧信号发过没」重置，
+    // 否则 new init 之后 update 再也不会报 worldReady。
+    this.worldReadySent = false
   }
 
   create(): void {
@@ -419,6 +430,9 @@ export class GameScene extends Phaser.Scene {
     // 后处理。**必须在 bakeStatic 之前装**：烤贴图那一帧会走一次完整渲染，
     // 装在后面的话第一帧是没调色的，肉眼看得见闪一下
     installGrade(this.cameras.main)
+    // 同步烤图前推进里程碑。DOM 遮罩已经在 main.ts 的双 rAF 里画过一帧，
+    // 这里把文案切到「描绘山川屋舍」，下一次绘制时玩家看到的就是它。
+    this.onStage?.('baking')
     this.bakeStatic(map)
 
     this.fxTelegraph = this.add.graphics().setDepth(-5)
@@ -631,7 +645,13 @@ export class GameScene extends Phaser.Scene {
       onError: (m) => this.notice(m.message),
       // 建连、入场、首帧、重试、终止全部在这一条上；场景只转发给遮罩，
       // 不自己再记一份「现在算不算在线」
-      onState: (s) => this.connMask.update(s),
+      onState: (s) => {
+        this.connMask.update(s)
+        // 首次入场期间，连接状态本身就是加载的一个真实阶段：建连到首帧快照
+        // 之间可能等好几秒，让遮罩显示「正在连入巴郡…」而不是停在场景就绪。
+        // worldReadySent 保证重连时的回调不会再来动加载文案。
+        if (!this.worldReadySent) this.onStage?.('connecting')
+      },
     })
 
     let token: string | undefined
@@ -650,6 +670,9 @@ export class GameScene extends Phaser.Scene {
       this.layoutNotices()
     })
     this.refreshInsets()
+    // 场景对象全部建好、连接已经发出去。还没到世界首帧：update() 里还要
+    // 等首帧快照烤完地面才真正看得见东西，遮罩继续盖着。
+    this.onStage?.('sceneReady')
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       for (const [ev, fn] of this.scaleHandlers) this.scale.off(ev, fn)
@@ -1471,6 +1494,17 @@ export class GameScene extends Phaser.Scene {
     this.renderSky()
     this.checkAchievements()
     this.streamGroundTiles()
+    // 地面首帧刚烤完，这才是「世界真的能看了」。放到 streamGroundTiles 之后
+    // 才判：放在 update 一开头的话，地面还是空的就先报了就绪，遮罩晚两帧摘掉
+    // 时露出的是没铺完的深色地面。三个前提收在纯函数里，避免判断散在分支中。
+    if (shouldEmitWorldReady(this.worldReadySent, {
+      online: this.conn.online,
+      needsResync: this.needsResync,
+      groundBaked: this.groundPrimed,
+    })) {
+      this.worldReadySent = true
+      this.onStage?.('worldReady')
+    }
     this.worldMap.update({
       viewW: this.scale.width,
       viewH: this.scale.height,
