@@ -65,6 +65,23 @@ export function advanceView(current: LoadView, stage: LoadStage): LoadView {
   return next
 }
 
+/** 世界首帧真的可看的三个前提，交给纯函数判，别散在 update 的分支里。 */
+export interface ReadyGate {
+  online: boolean
+  needsResync: boolean
+  /** 地面首帧已经烤进 RenderTexture（GameScene.groundPrimed） */
+  groundBaked: boolean
+}
+
+/**
+ * 能不能宣布「世界就绪」。三个条件缺一不可：少一个就还会露出深色空画布，
+ * 遮罩提前摘掉等于白做。地面烤图发生在 update() 的 streamGroundTiles 里，
+ * 所以这个判定必须放在那之后，而不是 update 一开头。
+ */
+export function canDeclareWorldReady(g: ReadyGate): boolean {
+  return g.online && !g.needsResync && g.groundBaked
+}
+
 /** 遮罩能不能摘：世界首帧就绪**且**进度到 100，两个条件缺一不可。 */
 export function shouldHide(view: LoadView): boolean {
   return view.done && clampPercent(view.percent) >= 100

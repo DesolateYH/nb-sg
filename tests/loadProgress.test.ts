@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest'
  */
 import {
   loadView, advanceView, clampPercent, shouldHide, percentLabel, maskDecision,
-  type LoadStage,
+  canDeclareWorldReady, type LoadStage,
 } from '../client/ui/loadProgress'
 
 describe('loadView', () => {
@@ -94,6 +94,26 @@ describe('advanceView', () => {
     for (const s of order) { v = advanceView(v, s); seen.push(v.percent) }
     expect(seen).toEqual([0, 6, 22, 55, 82, 88, 100])
     expect(v.done).toBe(true)
+  })
+})
+
+describe('canDeclareWorldReady', () => {
+  const ready = { online: true, needsResync: false, groundBaked: true }
+
+  it('在线、已同步、地面首帧已烤，三个条件缺一不可', () => {
+    expect(canDeclareWorldReady(ready)).toBe(true)
+    expect(canDeclareWorldReady({ ...ready, online: false })).toBe(false)
+    expect(canDeclareWorldReady({ ...ready, needsResync: true })).toBe(false)
+    expect(canDeclareWorldReady({ ...ready, groundBaked: false })).toBe(false)
+  })
+
+  it('连接慢或首帧还没烤好时绝不提前宣布就绪', () => {
+    expect(canDeclareWorldReady({
+      online: false, needsResync: true, groundBaked: false,
+    })).toBe(false)
+    expect(canDeclareWorldReady({
+      online: true, needsResync: false, groundBaked: false,
+    })).toBe(false)
   })
 })
 

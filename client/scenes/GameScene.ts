@@ -87,7 +87,7 @@ import { drawWeather, trackFadeMul, weatherAt, weatherVeil } from '../render/wea
 import { weatherName } from '../../shared/weather'
 import { ACHIEVEMENTS, achievedIds } from '../../shared/achievement'
 import { sfx } from '../audio/sfx'
-import type { LoadStage } from '../ui/loadProgress'
+import { canDeclareWorldReady, type LoadStage } from '../ui/loadProgress'
 
 interface SceneData {
   nickname: string
@@ -1320,14 +1320,6 @@ export class GameScene extends Phaser.Scene {
       return
     }
 
-    // 第一次走进真正的世界更新循环 = 首帧即将渲染。到这里才告诉加载遮罩
-    // 「世界就绪」；main.ts 再晚两帧摘掉它，玩家不会看到半烤好的地面。
-    // 在线且同步完毕是前置条件，所以连接慢的时候遮罩会一直盖着，不露黑屏。
-    if (!this.worldReadySent) {
-      this.worldReadySent = true
-      this.onStage?.('worldReady')
-    }
-
     this.handleKeys()
 
     // 先采样：下面的子步循环要用 latestMobs 解析追击目标的位置，
@@ -1418,6 +1410,17 @@ export class GameScene extends Phaser.Scene {
     this.renderSky()
     this.checkAchievements()
     this.streamGroundTiles()
+    // 地面首帧刚烤完，这才是「世界真的能看了」。放到 streamGroundTiles 之后
+    // 才判：放在 update 一开头的话，地面还是空的就先报了就绪，遮罩晚两帧摘掉
+    // 时露出的是没铺完的深色地面。三个前提收在纯函数里，避免判断散在分支中。
+    if (!this.worldReadySent && canDeclareWorldReady({
+      online: this.conn.online,
+      needsResync: this.needsResync,
+      groundBaked: this.groundPrimed,
+    })) {
+      this.worldReadySent = true
+      this.onStage?.('worldReady')
+    }
     this.worldMap.update({
       viewW: this.scale.width,
       viewH: this.scale.height,
