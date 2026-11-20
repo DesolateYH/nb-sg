@@ -58,3 +58,15 @@ export function achieveNext(v: AchieveInput | null | undefined): NextAchievement
   }
   return best
 }
+
+/**
+ * 把 achieveNext 写成一行提示：「成就『名字』还差 N 就拿到」。
+ *
+ * 用于人物页标题下那行轻提示。全达成或坏输入（achieveNext 返回 null）给空串，
+ * 调用方据此不画这一行。文案两端共用。
+ */
+export function achieveNextText(v: AchieveInput | null | undefined): string {
+  const next = achieveNext(v)
+  if (!next || next.remaining <= 0) return ''
+  return `成就「${next.name}」还差 ${next.remaining} 就拿到`
+}
