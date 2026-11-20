@@ -286,6 +286,23 @@ export function mountSpeedMul(): number {
   return 1.35
 }
 
+/**
+ * 路标文案：给某一座驿站写一句「站在哪、往哪走、多远、什么车费档」的引导。
+ * 用相对玩家的方位（bearingLabel），不是相对中心村 —— 路标立在玩家眼前，
+ * 说的是「从这儿往那座驿站怎么走」。全部从 WAYSTATIONS 与既有纯函数现算，
+ * 不另存状态、不进协议。未知 id / 非有限坐标返回空串（坏快照不该显示乱码）。
+ */
+export function signpostText(id: string, px: number, py: number): string {
+  if (!Number.isFinite(px) || !Number.isFinite(py)) return ''
+  const w = waystationOf(id)
+  if (!w) return ''
+  const dist = Math.hypot(px - w.x, py - w.y)
+  const d = Number.isFinite(dist) ? Math.round(dist) : 0
+  if (d === 0) return `${w.name}　就在脚下`
+  const bearing = bearingLabel(px, py, w.x, w.y)
+  return `${w.name}　${bearing} ${d}　${feeBandLabel(w.fee)}`
+}
+
 export function travelEdges(): TravelEdge[] {
   const nodes = WAYSTATIONS
   if (nodes.length < 2) return []
