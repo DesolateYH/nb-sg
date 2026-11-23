@@ -6,9 +6,9 @@
 // 覆盖：静态页面、JS 产物、base 前缀是否正确重写、WS 握手（反代是否透传 Upgrade）、
 // join 应答、快照推送、输入是否真的被权威服务器应用、两个客户端能否互相看见。
 import WebSocket from 'ws'
+import { parseDeployBase } from './lib/deployArgs.mjs'
 
-const base = (process.argv[2] ?? 'http://example.com/sg/').replace(/\/?$/, '/')
-const wsUrl = base.replace(/^http/, 'ws')
+const { base, wsUrl, basePath } = parseDeployBase(process.argv[2])
 let failed = 0
 
 function check(label, ok, detail = '') {
@@ -26,7 +26,6 @@ const jsMatch = html.match(/src="([^"]*index-[^"]*\.js)"/)
 check('找到 JS 产物引用', !!jsMatch, jsMatch?.[1] ?? '')
 
 // 子路径部署时资源引用必须带前缀，否则会去请求宿主站点根目录
-const basePath = new URL(base).pathname
 if (basePath !== '/') {
   check('JS 路径带子路径前缀', jsMatch?.[1]?.startsWith(basePath),
     `期望以 ${basePath} 开头，实际 ${jsMatch?.[1]}`)
