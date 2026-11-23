@@ -1,6 +1,7 @@
 import { maxHpFor } from '../../classes'
 import { expToNext } from '../../constants'
 import { EQUIP_PARTS, equipBonus, equipOf, type Equipped } from '../../equip'
+import { sanitizeInventory } from './inventorySanitize'
 import { bountyOf, isBountyId, type BountyState } from '../../bounty'
 import type { Stats } from '../../stats'
 import { HOME_STATION, type WaystationId } from '../../waystation'
@@ -92,7 +93,10 @@ export function restoreProfile(p: PlayerState, saved: SavedProfile): void {
   p.wuzhu = Number.isSafeInteger(saved.wuzhu) && saved.wuzhu >= 0 ? saved.wuzhu : 0
   // 容器字段也可能被改坏：null / 非数组时 .map / 展开会直接抛在入场路径上。
   // 退回空容器比崩掉整个 join 好 —— 背包与探索进度丢了，但角色还能进游戏。
-  p.inventory = Array.isArray(saved.inventory) ? saved.inventory.map((s) => ({ ...s })) : []
+  // 背包也按外部输入校验，与 Store.parseInventory 共用同一条净化口径。
+  // 离线待保存那份是 profileOf 的原样拷贝，绕过仓储直接进来 —— 只有这里
+  // 守得住，否则原型链 itemId / 坏 count / 货币格会进到活着的角色背包里。
+  p.inventory = sanitizeInventory(saved.inventory)
   p.equipped = { ...saved.equipped }
   // 等级闸也要在领域入口守。仓储的 parseEquipped 只认得装备 id 与部位，
   // 没拿角色等级去比；存档被改成「1 级拿着 12 级武器」时，handleEquip 的
