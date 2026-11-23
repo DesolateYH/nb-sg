@@ -393,7 +393,11 @@ export class Connection {
       case 'chat':
         // 聊天与事件都要等首帧：它们要按 myId 分「是不是我」、要按本地预测的
         // 位置画飘字，而那两样在首帧之前还没建立起来
-        if (this.phase === 'online') this.handlers.onChat(msg)
+        // text / nickname 直接进 Phaser Text，非字符串会画成 [object Object]
+        if (this.phase === 'online' && typeof msg.text === 'string'
+          && typeof msg.nickname === 'string' && typeof msg.playerId === 'string') {
+          this.handlers.onChat(msg)
+        }
         return
       case 'events':
         // evs 缺失时场景的 for-of 会崩，同 snapshot 的处理。
