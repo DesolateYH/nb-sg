@@ -11,6 +11,7 @@
  */
 
 import { type Attrs } from './attrs'
+import { type StatusId, type StatusInstance } from './status'
 
 /** 基础暴击率 5%（demo 自创） */
 export const CRIT_BASE_RATE = 0.05
@@ -85,4 +86,30 @@ export function resolveCrit(
   const boosted = base * mult
   if (!Number.isFinite(boosted)) return { damage: base, crit: false }
   return { damage: Math.round(boosted), crit: true }
+}
+
+/**
+ * 触发「必定暴击」的目标状态。官方游侠 110 级矢灵镇雷霆原文：
+ * 「目标带追魂/缚足时必定暴击」（reference §3.5）。
+ * 追魂风箭是官方追魂在游侠一脉的叠层版本，demo 把它一并算进来，
+ * 否则游侠自己叠满 10 层的招牌 DoT 反而不触发自己的必暴机制。
+ * 这是 **demo 扩展**，不是官方明文。
+ */
+export const FORCED_CRIT_STATUS_IDS: readonly StatusId[] = ['zhuihun', 'zhuihunfengjian', 'fuzu']
+
+/**
+ * 目标身上有没有「必定暴击」状态。只认还活着的实例（remain > 0 且有限），
+ * 已到期的图标残留与脏快照都不能白送一次暴击。
+ * 传入 ids 可换判定集合，便于不同招式复用（例如只认缚足）。
+ */
+export function forcedCritFromStatuses(
+  statuses: StatusInstance[], ids: readonly StatusId[] = FORCED_CRIT_STATUS_IDS,
+): boolean {
+  if (!Array.isArray(statuses) || !Array.isArray(ids) || ids.length === 0) return false
+  for (const s of statuses) {
+    if (!s || typeof s !== 'object' || typeof s.id !== 'string') continue
+    if (!Number.isFinite(s.remain) || s.remain <= 0) continue
+    if ((ids as readonly string[]).includes(s.id)) return true
+  }
+  return false
 }
