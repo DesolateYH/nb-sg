@@ -425,6 +425,10 @@ export interface AttrPenalty {
   minjie: number
 }
 
+/** 全零削减量，冻结后供没有属性削减状态时共享（调用方只读） */
+export const ZERO_PENALTY: AttrPenalty = { wuli: 0, zhili: 0, tizhi: 0, minjie: 0 }
+Object.freeze(ZERO_PENALTY)
+
 /**
  * 属性削减量。同名多条只取最强的一档（与移速/减伤同规则，不相加），
  * 只扣 StatusDef.attrs 指定的那几条属性。
@@ -433,17 +437,19 @@ export interface AttrPenalty {
  * `sumAttrs(sumAttrs(attrsOf, equipBonus), penalty)` 就是当前有效属性。
  */
 export function attrPenaltyOf(list: StatusInstance[]): AttrPenalty {
-  const out: AttrPenalty = { wuli: 0, zhili: 0, tizhi: 0, minjie: 0 }
-  if (!Array.isArray(list)) return out
+  // 绝大多数实体没有属性削减状态：直接复用冻结常量，只有真削减时才建副本。
+  if (!Array.isArray(list)) return ZERO_PENALTY
+  let out: AttrPenalty | null = null
   for (const s of list) {
     if (!s || typeof s.id !== 'string'
       || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
     const def = STATUSES[s.id]
     if (def.effect !== 'attrDown' || !def.attrs) continue
     if (!Number.isFinite(s.mag) || s.mag <= 0) continue
+    if (!out) out = { ...ZERO_PENALTY }
     for (const key of def.attrs) out[key] = Math.min(out[key], -s.mag)
   }
-  return out
+  return out ?? ZERO_PENALTY
 }
 
 /** 当前剩余盾量之和。脏数据不溶解；盾是可消耗资源，不是常驻乘数 */
