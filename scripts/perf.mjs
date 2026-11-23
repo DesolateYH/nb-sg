@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import WebSocket from 'ws'
 import { startServer } from '../server/index.ts'
 import { findChromium } from './lib/chromium.mjs'
+import { waitForCdpPage } from './lib/cdp.mjs'
 import { CLASS_IDS } from '../shared/classes.ts'
 import { CENTER_X, CENTER_Y, INPUT_SEND_MS, SUBSTEPS_PER_TICK, TICK_RATE } from '../shared/constants.ts'
 
@@ -278,17 +279,7 @@ if (OPT.browser) {
     'about:blank',
   ], { stdio: 'ignore' })
 
-  const page = await (async () => {
-    for (let i = 0; i < 40; i++) {
-      try {
-        const list = await (await fetch('http://127.0.0.1:9335/json/list')).json()
-        const p = list.find((t) => t.type === 'page')
-        if (p) return p
-      } catch { /* 还没起来 */ }
-      await sleep(250)
-    }
-    throw new Error('CDP 连不上')
-  })()
+  const page = await waitForCdpPage(9335, { sleep })
 
   cdp = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 64 * 1024 * 1024 })
   await new Promise((res) => cdp.once('open', res))

@@ -15,6 +15,7 @@
 //
 // 用法：npx tsx scripts/reconnect-check.mjs [--build=off] [--keep]
 import { spawn, spawnSync } from 'node:child_process'
+import { waitForCdpPage } from './lib/cdp.mjs'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -62,19 +63,7 @@ const chrome = spawn(CHROME, [
 const failures = []
 const pageErrors = []
 
-async function cdpPage() {
-  for (let i = 0; i < 40; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json()
-      const page = list.find((t) => t.type === 'page')
-      if (page) return page
-    } catch { /* 还没起来 */ }
-    await new Promise((r) => setTimeout(r, 250))
-  }
-  throw new Error('CDP 连不上')
-}
-
-const page = await cdpPage()
+const page = await waitForCdpPage(CDP_PORT)
 const ws = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 64 * 1024 * 1024 })
 await new Promise((res) => ws.once('open', res))
 

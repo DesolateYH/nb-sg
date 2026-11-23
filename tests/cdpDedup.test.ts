@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 
-const scripts = ['scripts/browser-check.mjs', 'scripts/guide-check.mjs', 'scripts/shot.mjs']
+const scripts = ['scripts/browser-check.mjs', 'scripts/guide-check.mjs', 'scripts/shot.mjs', 'scripts/perf.mjs', 'scripts/reconnect-check.mjs']
 
 describe('CDP 轮询只有一处实现', () => {
   it.each(scripts)('%s 复用 waitForCdpPage，不再各抄一份轮询', (f) => {
