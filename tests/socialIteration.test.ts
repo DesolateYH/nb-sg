@@ -131,7 +131,9 @@ describe('切磋邀请在入场后失效', () => {
     handleDuelAccept(room, 'b')
 
     expect(room.duels.size).toBe(0)
-    expect([...room.duelInvites]).toEqual([['c', 'a']])
+    // 距离校验失败不该吞掉 b 自己那封邀请：走回来 / 靠别人挪开就能接着应战。
+    // 原来这里期望只剩 c 的邀请，正是「先删再校验」的旧行为
+    expect([...room.duelInvites]).toEqual([['b', 'a'], ['c', 'a']])
     handleDuelAccept(room, 'c')
     expect(room.duelOf('a')?.foeId).toBe('c')
   })

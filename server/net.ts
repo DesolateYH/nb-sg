@@ -709,9 +709,11 @@ export function handleDuelRequest(room: Room, fromId: string, targetId: string):
 export function handleDuelAccept(room: Room, playerId: string): void {
   const fromId = room.duelInvites.get(playerId)
   if (fromId === undefined) return
-  room.duelInvites.delete(playerId)
   const me = room.players.get(playerId)
   const foe = room.players.get(fromId)
+  // **校验通过才消费邀请**：上面任何一道闸失败时邀请都要留着 ——
+  // 从发起走远了、被人拉去另一场切磋、中途躺下了，都可能下一秒又恢复，
+  // 先删的话这一次误点就把邀请永久吞掉，走回来也再也开不了这一场
   if (!me || !foe || me.dead || foe.dead) return
   if (room.duelOf(playerId) || room.duelOf(fromId)) return
   // 从发起到应战之间人可能走远了，这里再判一次
@@ -719,6 +721,8 @@ export function handleDuelAccept(room: Room, playerId: string): void {
     room.events.push({ type: 'notice', playerId, text: '离得太远了' })
     return
   }
+  // clearDuelInvites 会删掉这封邀请（以及对手发出去的其他邀战），
+  // 放在所有校验之后 —— 邀请只在实际开打这一刻才被消费
   room.clearDuelInvites(playerId)
   room.clearDuelInvites(fromId)
   // **两边各存一份**，各自记下自己开打那一刻的血
