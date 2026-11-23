@@ -172,8 +172,15 @@ export function drawMinimapBlips(
   g.clear()
   const at = (b: MiniBlip): { x: number; y: number } => miniBlipPoint(b.x, b.y, rect)
 
+  // 主循环已经逐项走过全部 blips，顺手记下 self 那一项，
+  // 不再为它单独做一次全表 find（每帧每客户端都跑）。
+  let me: MiniBlip | null = null
   for (const b of blips) {
-    if (b.kind === 'self') continue
+    if (b.kind === 'self') {
+      // find 取的是第一个匹配的 self，这里同样只在第一次记录
+      if (me === null) me = b
+      continue
+    }
     const p = at(b)
     if (b.kind === 'drop') {
       g.fillStyle(DROP, 0.9)
@@ -184,7 +191,6 @@ export function drawMinimapBlips(
     blip(g, p.x, p.y, b.kind === 'mob' ? 2.2 : 2.6, color)
   }
 
-  const me = blips.find((b) => b.kind === 'self')
   if (!me) return
   const p = at(me)
   if (me.facing !== undefined) {
