@@ -67,7 +67,12 @@ export function nearestTown(x: number, y: number): Town | null {
   let best: Town | null = null
   let bestD = Infinity
   for (const t of TOWNS) {
-    const d = Math.hypot(x - t.x, y - t.y)
+    const dx = x - t.x
+    const dy = y - t.y
+    // 欧氏距离不小于任一轴绝对差：一轴已拉开到 bestD 之外就不可能更近，
+    // 省下这次开方。坐标已守成有限，非有限分支不会被绕过。
+    if (Math.abs(dx) >= bestD || Math.abs(dy) >= bestD) continue
+    const d = Math.hypot(dx, dy)
     if (!Number.isFinite(d) || d >= bestD) continue
     bestD = d
     best = t
