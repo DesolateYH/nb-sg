@@ -270,12 +270,17 @@ export function markerLegend(): LegendItem[] {
  * 更不知道越往外怪越强。色号直接取 Backdrop 的 ZONE_FILL，
  * 名字取 zoneTitle —— 图例和脚下那片地、那句播报说的是同一件事。
  */
-export function zoneLegendItems(): LegendItem[] {
-  const order: Terrain[] = ['bamboo', 'creek', 'ruins', 'scree']
-  return order.map((t) => ({
+const ZONE_ORDER: readonly Terrain[] = ['bamboo', 'creek', 'ruins', 'scree']
+const ZONE_LEGEND_ITEMS: readonly LegendItem[] = Object.freeze(
+  ZONE_ORDER.map((t) => Object.freeze({
     color: ZONE_FILL[t],
     text: zoneTitle(t).name.split(' · ')[1] ?? zoneTitle(t).name,
-  }))
+  })),
+)
+
+export function zoneLegendItems(): LegendItem[] {
+  // 四带名与配色都是静态的：加载时算一次，每帧只逐项浅拷。
+  return ZONE_LEGEND_ITEMS.map((it) => ({ ...it }))
 }
 
 /**
