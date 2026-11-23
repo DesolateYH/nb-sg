@@ -417,6 +417,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
       // 官方 70 级百川激铃「多目标；虚弱（全属性 −3）」。
       // 形状沿用唤灵唯一的群攻（灵脉结络的前方线形）；官方 70 级未公布距离，
       // 借唤灵主力档 240 × 0.8 = 192。持续时长 demo 自创。
+      // 官方 60 级铃音琳琅「小法阵：附近队友造成的伤害提升」。
+      // 幅度/半径/时长官方未公布，demo 取 +15%、半径130、10秒
+      { name: '铃音琳琅', level: 60, cd: 12, castTime: 0,
+        spec: { kind: 'guard_field', range: 208, radius: 130,
+          applies: [{ id: 'linyun', duration: 1.5, mag: 1.15 }], duration: 10 },
+        official: { level: 60, range: null } },
       { name: '百川激铃', level: 70, cd: 10, castTime: 0,
         spec: { kind: 'line_aoe', range: 192, width: 76, dmgMul: 1.8, dmgType: 'magic',
           applies: [{ id: 'xuruo', duration: 9, mag: 3 }] },

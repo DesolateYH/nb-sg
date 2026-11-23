@@ -48,11 +48,11 @@ describe('状态目录', () => {
     }
   })
 
-  it('有益状态包含再生、疾影、玄盾、唤灵之盾、轻灵、破邪、反伤、免疫、增效、抗性与嘲讽', () => {
+  it('有益状态包含再生、疾影、玄盾、唤灵之盾、轻灵、破邪、反伤、免疫、增效、抗性、嘲讽与灵韵', () => {
     const benign = Object.entries(STATUSES).filter(([, d]) => !d.harmful).map(([k]) => k)
     expect(benign).toEqual([
       'zaisheng', 'jiying', 'xiandun', 'huanlingzhi', 'qingling', 'poxie',
-      'fanshang', 'mianyi', 'zhiliao', 'kangxing', 'chaofeng',
+      'fanshang', 'mianyi', 'zhiliao', 'kangxing', 'chaofeng', 'linyun',
     ])
   })
 })

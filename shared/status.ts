@@ -28,6 +28,8 @@ export type StatusId =
   | 'kangxing'
   // demo 自创：嘲讽（强制敌人锁定自己）
   | 'chaofeng'
+  // 官方唤灵 60 级铃音琳琅「附近队友造成的伤害提升」
+  | 'linyun'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
@@ -228,6 +230,10 @@ export const STATUSES: Record<StatusId, StatusDef> = {
 
   // demo 自创：嘲讽。持续时间 6 秒（自创），带此状态者成为敌人的强制目标
   chaofeng: { name: '嘲讽', glyph: '嘲', color: 0xf0a05f, harmful: false, effect: 'taunt' },
+
+  // 官方 60 级铃音琳琅「附近队友造成的伤害提升」。幅度官方未公布，
+  // demo 取 +15%（mag=1.15），复用 dmgDealtMul 通道，有益所以驱散不碰
+  linyun: { name: '灵韵', glyph: '韵', color: 0xf0d47a, harmful: false, effect: 'dmgDealtMul' },
 }
 
 /**
