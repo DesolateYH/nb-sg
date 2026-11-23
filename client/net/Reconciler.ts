@@ -42,6 +42,29 @@ export function driftMode(drift: number): 'ignore' | 'smooth' | 'snap' {
   return 'smooth'
 }
 
+/**
+ * 快照里所有会被和解拷进本地基准的数值字段都必须有限。
+ *
+ * 原来只守了 net.x / net.y —— 坐标坏了确实最危险（会把本地位置钉到 NaN，
+ * 之后连纠偏距离都算不出来）。但同一份坏快照里的 hp / maxHp / vx / vy /
+ * facing / level / respawn，以及 self 的 exp / wuzhu / attackCd / skillCds
+ * 同样会被逐字段抄进基准：NaN 生命会让血条画出 NaN、让复活判定失效；
+ * 非有限攻击 CD 会在重放里毒掉下次出招。它们来自同一个不可信源，
+ * 值得和坐标一样整单丢弃，而不是部分采纳。
+ */
+export function validReconcileFrame(net: PlayerNet, self: SelfNet): boolean {
+  const netNums = [
+    net.x, net.y, net.vx, net.vy, net.facing,
+    net.hp, net.maxHp, net.level, net.respawn, net.kills,
+  ]
+  if (netNums.some((n) => typeof n !== 'number' || !Number.isFinite(n))) return false
+  const selfNums = [self.exp, self.expNext, self.wuzhu, self.attackCd, self.castRemain]
+  if (selfNums.some((n) => typeof n !== 'number' || !Number.isFinite(n))) return false
+  if (!Array.isArray(self.skillCds)) return false
+  if (self.skillCds.some((n) => typeof n !== 'number' || !Number.isFinite(n))) return false
+  return true
+}
+
 function sameWaypoint(a: Waypoint | null, b: Waypoint | null): boolean {
   if (a === null || b === null) return a === b
   return a.x === b.x && a.y === b.y
@@ -135,10 +158,10 @@ export class Reconciler {
     const prevX = prev.x
     const prevY = prev.y
 
-    // 快照坐标坏了就整单丢掉：拿 NaN 当基准重放只会把本地状态也毒掉，
-    // 而这一单里其余字段（hp/状态等）同样来自同一个坏源，不值得部分采纳。
+    // 快照数值坏了就整单丢掉：拿 NaN 当基准重放只会把本地状态也毒掉，
+    // 而这一单里其余字段同样来自同一个坏源，不值得部分采纳。
     // 距离回 0（= driftMode 的 ignore），调用方什么都不做，等下一 tick 的新快照。
-    if (!Number.isFinite(net.x) || !Number.isFinite(net.y)) return 0
+    if (!validReconcileFrame(net, self)) return 0
 
     const mark = this.marks.find((m) => m.seq === ackSeq) ?? null
     this.pending = this.pending.filter((i) => i.seq > ackSeq)
