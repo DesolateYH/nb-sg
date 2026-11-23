@@ -16,12 +16,16 @@ export type StatusId =
   // 官方命中/回避三兄弟：颤栗（飞羽弩箭）、轻灵（燕行术）、破邪（凝神静心）。
   // 官方原文见 reference §3.5 / §3.6，幅度是官方点数、换算见 shared/accuracy.ts
   | 'zhanli' | 'qingling' | 'poxie'
+  // demo 自创：反伤（受击时把一部分伤害弹回攻击者）
+  | 'fanshang'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
   | 'dmgTakenMul' | 'healTakenMul' | 'attrDown' | 'dmgDealtMul' | 'absorb'
   /** 命中点数增减（颤栗为负、破邪为正），读法见 shared/accuracy.ts */
   | 'accuracyDown' | 'accuracyUp' | 'evasionUp'
+  /** 反伤比例，读法见 shared/reflect.ts */
+  | 'reflect'
 
 export interface StatusDef {
   /** 官方叫法 */
@@ -182,6 +186,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   qingling: { name: '轻灵', glyph: '灵', color: 0x7bf5a8, harmful: false, effect: 'evasionUp' },
   // 官方仙术士 15 级凝神静心「破邪（命中 +40）」，+40 是官方点数，demo 取 15 秒
   poxie: { name: '破邪', glyph: '邪', color: 0xe8d47a, harmful: false, effect: 'accuracyUp' },
+
+  // demo 自创：反伤。官方没有这个状态名，但「伤害部分转换」类机制
+  // （唤灵真言灵障的护盾）说明原作有受击转化思路，这里借来做一个自身增益。
+  // 比例官方未公布，取 30%（自创），时长 8 秒（自创）
+  fanshang: { name: '反伤', glyph: '反', color: 0xd94f4f, harmful: false, effect: 'reflect' },
 }
 
 /**

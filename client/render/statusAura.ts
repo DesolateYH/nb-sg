@@ -67,6 +67,8 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   accuracyDown: 'dot',
   accuracyUp: 'block',
   evasionUp: 'block',
+  // 反伤是护体类自身增益，与玄盾同一档护罩光环
+  reflect: 'shield',
 }
 
 /**

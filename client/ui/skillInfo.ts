@@ -48,6 +48,8 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
         return `${def.name} 命中 +${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
       case 'evasionUp':
         return `${def.name} 回避 +${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'reflect':
+        return `${def.name} 反弹所受伤害的 ${Math.round((a.mag ?? 0) * 100)}%，持续 ${a.duration} 秒${cap}${trigger}`
     }
   })
 }
