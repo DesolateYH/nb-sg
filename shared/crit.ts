@@ -49,3 +49,40 @@ export function critMultiplierOf(attrs: Attrs): number {
   const mult = CRIT_BASE_MULT + main * CRIT_PER_MAIN_ATTR
   return Number.isFinite(mult) ? Math.min(CRIT_MULT_CAP, Math.max(CRIT_BASE_MULT, mult)) : CRIT_BASE_MULT
 }
+
+/** 一次暴击判定的结果 */
+export interface CritResult {
+  /** 结算后的整数伤害 */
+  damage: number
+  /** 是否暴击，供客户端决定飘字样式 */
+  crit: boolean
+}
+
+/**
+ * 一次伤害的暴击结算。roll 由调用方注入（服务端用 Math.random、测试用固定值），
+ * 本函数保持纯函数，两端都能重放。
+ *
+ * 判定用 `roll < rate`：标准 random 落在 [0,1)，于是 rate 就是暴击概率本身，
+ * rate=0 恒不暴击、rate=1 恒暴击，边界无需特判。
+ * forced 是「必定暴击」类招式的入口（官方游侠 110 矢灵镇雷霆），
+ * 它越过概率判定但**仍吃倍率**。
+ *
+ * 脏输入一律退化成「不暴击且伤害不变」而不是把 NaN 写进血量：
+ * 负伤害归零、非法倍率按 1、非法概率按 0、非法 roll 按 1（即不暴击）。
+ */
+export function resolveCrit(
+  damage: number, rate: number, multiplier: number, roll: number, forced = false,
+): CritResult {
+  const base = Number.isFinite(damage) && damage > 0 ? Math.floor(damage) : 0
+  const r = Number.isFinite(rate) ? Math.min(1, Math.max(0, rate)) : 0
+  const multOk = Number.isFinite(multiplier) && multiplier >= 1
+  const mult = multOk ? multiplier : 1
+  const p = Number.isFinite(roll) ? roll : 1
+  // 0 伤害或无效倍率不产生暴击：飘字不该出现「暴击 0」或「暴击但没有加成」，
+  // 脏输入也不该被判成一次有效命中
+  const crit = base > 0 && multOk && (forced || p < r)
+  if (!crit) return { damage: base, crit: false }
+  const boosted = base * mult
+  if (!Number.isFinite(boosted)) return { damage: base, crit: false }
+  return { damage: Math.round(boosted), crit: true }
+}
