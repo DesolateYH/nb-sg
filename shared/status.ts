@@ -496,9 +496,14 @@ export function consumeAbsorb(list: StatusInstance[], amount: number): number {
 
 export function actionBlockedOf(list: StatusInstance[]): boolean {
   if (!Array.isArray(list)) return false
-  return list.some((s) => !!s && typeof s.id === 'string'
-    && Object.prototype.hasOwnProperty.call(STATUSES, s.id)
-    && STATUSES[s.id].effect === 'actionBlock')
+  // 用 for 而不是 .some：这个函数每个实体每次判定都要跑，.some 每次都建闭包。
+  // 判据与原来的回调逐字相同，命中即早退。
+  for (const s of list) {
+    if (!!s && typeof s.id === 'string'
+      && Object.prototype.hasOwnProperty.call(STATUSES, s.id)
+      && STATUSES[s.id].effect === 'actionBlock') return true
+  }
+  return false
 }
 
 /** 深拷贝。和解会拿克隆当新基准再重放一遍，浅拷贝会改到原件上 */
