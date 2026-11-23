@@ -39,6 +39,9 @@ export function statusRows(list: StatusNet[] | null | undefined): StatusRow[] {
       case 'attrDown': desc = `${(def.attrs ?? []).join('/')} −${mag}`; break
       case 'dmgDealtMul': desc = `造成伤害 ×${mag}（${s.stacks} 层）`; break
       case 'absorb': desc = `剩余可吸收 ${mag}`; break
+      case 'accuracyDown': desc = `命中 ${mag} 点`; break
+      case 'accuracyUp': desc = `命中 +${mag} 点`; break
+      case 'evasionUp': desc = `回避 +${mag} 点`; break
     }
     out.push({ name: def.name, remain, desc, off: !def.harmful })
   }

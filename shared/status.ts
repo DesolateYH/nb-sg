@@ -13,10 +13,15 @@ export type StatusId =
   | 'shehun' | 'zhisi' | 'zhuihunfengjian' | 'fuzu' | 'jiying' | 'xuanyun'
   | 'xiandun' | 'zhongshang' | 'shuairuo' | 'wuli' | 'xuruo' | 'huanlingzhi' | 'yishang'
   | 'huanmeng'
+  // 官方命中/回避三兄弟：颤栗（飞羽弩箭）、轻灵（燕行术）、破邪（凝神静心）。
+  // 官方原文见 reference §3.5 / §3.6，幅度是官方点数、换算见 shared/accuracy.ts
+  | 'zhanli' | 'qingling' | 'poxie'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
   | 'dmgTakenMul' | 'healTakenMul' | 'attrDown' | 'dmgDealtMul' | 'absorb'
+  /** 命中点数增减（颤栗为负、破邪为正），读法见 shared/accuracy.ts */
+  | 'accuracyDown' | 'accuracyUp' | 'evasionUp'
 
 export interface StatusDef {
   /** 官方叫法 */
@@ -167,6 +172,16 @@ export const STATUSES: Record<StatusId, StatusDef> = {
     name: '幻梦', glyph: '梦', color: 0xb58fe0, harmful: true,
     effect: 'moveMul', maxStacks: 3, trigger: { id: 'xuanyun', duration: 2 },
   },
+
+  // ---------- 官方命中/回避三兄弟 ----------
+  // 官方游侠 15 级飞羽弩箭「颤栗（命中率 −10）」。−10 是官方明写的点数，
+  // 时长官方未公布，demo 取 9 秒（自创），换算到百分比见 shared/accuracy.ts
+  zhanli: { name: '颤栗', glyph: '颤', color: 0x9a7ac0, harmful: true, effect: 'accuracyDown' },
+  // 官方仙术士 10 级燕行术「轻灵（回避 +8）」，+8 是官方点数，demo 取 15 秒。
+  // 有益状态所以 harmful=false：太极清灵术的驱散不碰它
+  qingling: { name: '轻灵', glyph: '灵', color: 0x7bf5a8, harmful: false, effect: 'evasionUp' },
+  // 官方仙术士 15 级凝神静心「破邪（命中 +40）」，+40 是官方点数，demo 取 15 秒
+  poxie: { name: '破邪', glyph: '邪', color: 0xe8d47a, harmful: false, effect: 'accuracyUp' },
 }
 
 /**

@@ -42,6 +42,12 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
         return `${def.name} 造成伤害 ×${a.mag ?? 1}，最多 ${def.maxStacks ?? 1} 层，持续 ${a.duration} 秒`
       case 'absorb':
         return `${def.name} 可吸收 ${a.mag ?? 0} 点伤害，持续 ${a.duration} 秒`
+      case 'accuracyDown':
+        return `${def.name} 命中 ${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'accuracyUp':
+        return `${def.name} 命中 +${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'evasionUp':
+        return `${def.name} 回避 +${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
     }
   })
 }
