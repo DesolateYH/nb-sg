@@ -686,3 +686,34 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   --model opencode-go/hy4-flash-free --agent general --auto`，prompt 压成 CLAIM + 精简 diff +
   逐字 RED/GREEN，写明「Do NOT run the full test suite / 不要 spawn 子进程」。
   REJECT 后同一会话继续追问（不换 ID），把 failure_scenario 先变成失败测试再修。
+
+## 2026-11-23 LANE AQ/5 自我迭代沉淀（网络 / 持久化 / 数据健壮性，50 轮）
+
+- **存档有两条恢复入口，净化规则必须共用一份**：`Store.parse*` 与 `restoreProfile`
+  （离线待保存那份是 `profileOf` 的原样拷贝、绕过仓储）。本批把 inventory / stats /
+  visited 的净化分别抽成 `shared/domain/player/*Sanitize.ts` + `sanitizeStats`，两条入口
+  共用。新增存档字段时先问「离线那份绕不绕过仓储」，绕过得话领域层自己要守。
+- **`recover` 不能先删唯一的未落盘副本**：改成只读的 `recover` + 入场成功后
+  `commitRecovery`，中途抛错时那份从没写进库的进度才留得住。
+- **`<` 判据遇到 NaN 恒 false，是反复出现的洞**：五铢够不够、等级够不够、库存够不够
+  一律写成 `!(a >= b)` 才挡得住坏数值。同样地，配额回充的 `Math.min` 遇到 NaN 会
+  永久钉死，回充前要先归零。
+- **快照是外部输入，逐列在 Connection 入口收窄**：inventory/stats/party/
+  invite/duel id、实体 id、events 的 type、gathered 非空、error 的 code/message、
+  chat 的 text/nickname 全部要验。但 **visited 刻意不按 id 过滤** —— 滚动发布时新服务端
+  带来的驿站 id 对旧客户端未知，要原样留着；`connSelfShape.test.ts` 钉住了这条契约。
+- **和解入口与首帧都要守**：`validReconcileFrame` 覆盖 net/self 的全部数值与
+  moveTarget/targetId；`Reconciler.init` 的 `finiteBaseline` 守第一帧（拒帧救不了已经
+  写进基准的 NaN）。
+- **坏时钟要 fail-closed**：AttemptLimiter 的 `now()` 非有限时拒所有取令牌；
+  idleCheck 的非有限时间差返回 `recount`；SaveCoordinator 的非有限预算当 0；
+  ServerClock 的窗口裁剪要扫全部样本而不是只看 `samples[0]`。
+- **告警/广播要防止被刷消息放大**：聊天冷却提示每个窗口只发一条；非 input/chat
+  消息加通用动作配额（爆发 30、20/秒）；`Room.broadcast` 给每个 sendRaw 加 try/catch，
+  一条坏 socket 不能吞掉全房事件。
+- **造不出 RED 就丢弃，别硬凑**：本批 4 轮丢弃 —— pathTo 对 NaN 坐标本来就返回 `[]`、
+  JS 的 `$` 非 multiline 不匹配行尾换行、ConnectionWatch 的前向跳变与「单次大时间跳」
+  测试无法区分、welcome 的 tickRate/mapId 在既有契约里本就可选。撤销改动并在 log 记原因。
+- **验证口径**：全量 `npm test` 冷跑约 19 分钟且 spawn 型用例会偶发超时（baseline 已收
+  4 项豁免）；逐轮用单文件 vitest + `npm run typecheck` + `redline-check.sh --tests <静态计数>`，
+  计数用 `.self-iteration/count-tests.sh`。评审复用 `ses-falsify-si-aq`，50 轮全部 PASS。
