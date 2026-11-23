@@ -339,11 +339,20 @@ export interface BandMark {
  * 不另抄一份文案，免得改了物品名或怪名之后图上还说着旧名字。守关精英不算
  * 常驻怪：它在四带都有，拿它当「这一带的怪」会把四条提示写成同一句。
  */
+// 采集点/刷怪点坐标与名字都是静态的：加载时算一次四带提示，
+// 不再每帧为每带做两次全表 find（bandMarks 每帧调四次）。
+const BAND_HINTS: Record<Terrain, string> = (() => {
+  const out = {} as Record<Terrain, string>
+  for (const t of ['bamboo', 'creek', 'ruins', 'scree'] as Terrain[]) {
+    const item = GATHER_NODES.find((n) => ringAt(n.x, n.y) === t)?.item
+    const mob = MOB_SPAWNS.find((s) => ringAt(s.x, s.y) === t && !s.elite)?.type
+    out[t] = item && mob ? `${ITEMS[item].name} · ${MOBS[mob].name}` : ''
+  }
+  return out
+})()
+
 export function bandHint(terrain: Terrain): string {
-  const item = GATHER_NODES.find((n) => ringAt(n.x, n.y) === terrain)?.item
-  const mob = MOB_SPAWNS.find((s) => ringAt(s.x, s.y) === terrain && !s.elite)?.type
-  if (!item || !mob) return ''
-  return `${ITEMS[item].name} · ${MOBS[mob].name}`
+  return BAND_HINTS[terrain] ?? ''
 }
 
 /**
