@@ -69,6 +69,8 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   evasionUp: 'block',
   // 反伤是护体类自身增益，与玄盾同一档护罩光环
   reflect: 'shield',
+  // 破甲是有害的防御削减，与衰弱的红调一致
+  defenseDown: 'dot',
 }
 
 /**

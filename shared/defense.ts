@@ -11,6 +11,7 @@
  */
 
 import { type Attrs } from './attrs'
+import { STATUSES, type StatusInstance } from './status'
 
 /** 每点体质给 0.5 点防御（demo 自创） */
 export const DEFENSE_PER_TIZHI = 0.5
@@ -47,4 +48,28 @@ export function applyDefense(damage: number, defense: number, ignoreDefense = fa
   const scaled = dmg * (1 - mitigationOf(defense))
   if (!Number.isFinite(scaled)) return dmg
   return Math.round(scaled)
+}
+
+/**
+ * 状态列表里拆掉多少防御点数。破甲（defenseDown）同方向取最强的一条，
+ * 不相加（与 statusMulOf / moveMulOf 同规则）；到期/未知/脏数据不算。
+ */
+export function defensePenaltyOf(list: StatusInstance[]): number {
+  if (!Array.isArray(list)) return 0
+  let best = 0
+  for (const s of list) {
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    if (STATUSES[s.id].effect !== 'defenseDown') continue
+    if (!Number.isFinite(s.remain) || s.remain <= 0) continue
+    if (!Number.isFinite(s.mag) || s.mag <= 0) continue
+    best = Math.max(best, s.mag)
+  }
+  return best
+}
+
+/** 目标的有效防御：体质防御减去破甲点数，不低于 0 */
+export function effectiveDefenseOf(attrs: Attrs, list: StatusInstance[]): number {
+  const d = defenseOf(attrs) - defensePenaltyOf(list)
+  return Number.isFinite(d) ? Math.max(0, d) : 0
 }

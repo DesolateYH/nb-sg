@@ -18,6 +18,8 @@ export type StatusId =
   | 'zhanli' | 'qingling' | 'poxie'
   // demo 自创：反伤（受击时把一部分伤害弹回攻击者）
   | 'fanshang'
+  // 官方游侠 120 级鲲鹏凌九霄「移除破甲虚弱」，破甲由此进入状态目录
+  | 'pojia'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
@@ -26,6 +28,8 @@ export type StatusEffect =
   | 'accuracyDown' | 'accuracyUp' | 'evasionUp'
   /** 反伤比例，读法见 shared/reflect.ts */
   | 'reflect'
+  /** 防御下降点数，读法见 shared/defense.ts */
+  | 'defenseDown'
 
 export interface StatusDef {
   /** 官方叫法 */
@@ -191,6 +195,10 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   // （唤灵真言灵障的护盾）说明原作有受击转化思路，这里借来做一个自身增益。
   // 比例官方未公布，取 30%（自创），时长 8 秒（自创）
   fanshang: { name: '反伤', glyph: '反', color: 0xd94f4f, harmful: false, effect: 'reflect' },
+
+  // 官方游侠 120 级鲲鹏凌九霄明文提到「破甲」，但没给破甲的定义或时长。
+  // demo 定义为「防御 −mag 点」，mag 取 20、时长 9 秒，均为自创
+  pojia: { name: '破甲', glyph: '甲', color: 0xc46a4f, harmful: true, effect: 'defenseDown' },
 }
 
 /**

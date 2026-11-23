@@ -43,6 +43,7 @@ export function statusRows(list: StatusNet[] | null | undefined): StatusRow[] {
       case 'accuracyUp': desc = `命中 +${mag} 点`; break
       case 'evasionUp': desc = `回避 +${mag} 点`; break
       case 'reflect': desc = `反弹所受伤害 ${Math.round(mag * 100)}%`; break
+      case 'defenseDown': desc = `防御 −${mag} 点`; break
     }
     out.push({ name: def.name, remain, desc, off: !def.harmful })
   }
