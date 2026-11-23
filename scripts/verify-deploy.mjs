@@ -8,6 +8,7 @@
 import WebSocket from 'ws'
 import { parseDeployBase } from './lib/deployArgs.mjs'
 import { createChecker } from './lib/check.mjs'
+import { expectAssetPrefix, bundleDownloadOk } from './lib/deployAssets.mjs'
 
 const { base, wsUrl, basePath } = parseDeployBase(process.argv[2])
 const checker = createChecker()
@@ -24,7 +25,7 @@ check('找到 JS 产物引用', !!jsMatch, jsMatch?.[1] ?? '')
 
 // 子路径部署时资源引用必须带前缀，否则会去请求宿主站点根目录
 if (basePath !== '/') {
-  check('JS 路径带子路径前缀', jsMatch?.[1]?.startsWith(basePath),
+  check('JS 路径带子路径前缀', expectAssetPrefix(jsMatch?.[1], basePath),
     `期望以 ${basePath} 开头，实际 ${jsMatch?.[1]}`)
 }
 
@@ -34,7 +35,7 @@ if (jsMatch) {
   // gzip，而 fetch 会自动解压并**去掉** content-length —— 读头拿到的是 0，
   // 于是这条断言在一个完全正常的部署上报红（实测 1.37 MB 的产物读成 0.00 MB）。
   const len = (await jsRes.arrayBuffer()).byteLength
-  check('JS 产物可下载', jsRes.status === 200 && len > 100_000,
+  check('JS 产物可下载', bundleDownloadOk(jsRes.status, len),
     `HTTP ${jsRes.status}, ${(len / 1024 / 1024).toFixed(2)} MB`)
 }
 
