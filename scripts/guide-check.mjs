@@ -20,6 +20,7 @@ import WebSocket from 'ws'
 import { startServer } from '../server/index.ts'
 import { findChromium } from './lib/chromium.mjs'
 import { waitForCdpPage } from './lib/cdp.mjs'
+import { formatCdpMessage } from './lib/cdpFormat.mjs'
 import { Y_SCALE } from '../client/render/project.ts'
 import { guideText, guideKeyOf } from '../client/ui/guide.ts'
 import { CAST, SKILL_BAR_BOTTOM } from '../client/ui/hudLayout.ts'
@@ -72,14 +73,8 @@ const pending = new Map()
 ws.on('message', (raw) => {
   const m = JSON.parse(raw.toString())
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return }
-  if (m.method === 'Runtime.exceptionThrown') {
-    const d = m.params.exceptionDetails
-    pageErrors.push(`${d.text} ${d.exception?.description ?? ''}`.trim())
-  }
-  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
-    pageErrors.push('console.error: ' + m.params.args
-      .map((a) => a.description ?? String(a.value)).join(' '))
-  }
+  const f = formatCdpMessage(m, { style: 'guide' })
+  if (f) pageErrors.push(f.text)
 })
 function send(method, params = {}) {
   const id = ++msgId
