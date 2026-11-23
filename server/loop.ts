@@ -294,6 +294,10 @@ function dropNet(d: DropState): DropNet {
 
 function refillBudgets(room: Room): void {
   for (const c of room.clients.values()) {
+    // 配额要是被算成 NaN / Infinity，Math.min 会把它永久钉死在非有限值上，
+    // 这条连接从此再也收不到输入或命令。回充前先归零，让下一 tick 正常恢复。
+    if (!Number.isFinite(c.inputBudget)) c.inputBudget = 0
+    if (!Number.isFinite(c.cmdBudget)) c.cmdBudget = 0
     c.inputBudget = Math.min(MAX_INPUTS_PER_SEC, c.inputBudget + MAX_INPUTS_PER_SEC * TICK_DT)
     c.cmdBudget = Math.min(MAX_CMDS_PER_SEC, c.cmdBudget + MAX_CMDS_PER_SEC * TICK_DT)
     c.chatCooldown = c.chatCooldown > TICK_DT ? c.chatCooldown - TICK_DT : 0
