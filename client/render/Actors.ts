@@ -10,6 +10,7 @@ import { hitReactionOf, mobLungeOf } from './mobStage'
 import { litColor, mix, shade, shadowOffset } from './light'
 import { mobSeed } from './mobSeed'
 import { Y_SCALE } from './project'
+import { dirOf, type Dir } from './actorDir'
 import { softShadow } from './shadow'
 import { SWING_MS, SWING_RISE, shouldRestartStrike, swingInfoAt, weaponAngle, type SwingPhase } from './swing'
 
@@ -223,35 +224,7 @@ function paletteOf(tint: number, flash: number): Palette {
 }
 
 // ---------- 朝向 ----------
-
-interface Dir {
-  /** 屏幕空间的前向单位向量 */
-  dx: number
-  dy: number
-  /** 屏幕空间的右手侧单位向量（前向转 90°） */
-  px: number
-  py: number
-  /** 面朝镜头的程度：+1 看得见脸，-1 背对 */
-  toward: number
-  /** 侧向程度：-1 朝屏幕左，+1 朝屏幕右 */
-  side: number
-}
-
-/**
- * 把世界朝向投影成屏幕方向。**纵向必须压 Y_SCALE**，否则斜向的武器
- * 指出去的角度和角色实际走的方向对不上。
- */
-function dirOf(facing: number): Dir {
-  // 快照里的朝向可能是 NaN/Infinity：cos/sin 得 NaN 后整只角色的几何都是 NaN。
-  // `|| 1` 只挡得住 len 为 0，挡不住 NaN —— 在计算前先把非有限朝向归一成 0。
-  const f = Number.isFinite(facing) ? facing : 0
-  const rx = Math.cos(f)
-  const ry = Math.sin(f) * Y_SCALE
-  const len = Math.hypot(rx, ry) || 1
-  const dx = rx / len
-  const dy = ry / len
-  return { dx, dy, px: -dy, py: dx, toward: Math.sin(f), side: Math.cos(f) }
-}
+// dirOf / Dir 搬到 actorDir.ts（纯函数，可在 node 下单测），画法层照旧使用。
 
 /**
  * 侧身时各部位的横向收缩系数。

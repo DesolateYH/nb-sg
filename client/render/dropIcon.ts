@@ -417,11 +417,23 @@ export function drawDropIcon(
  */
 export type LootTier = 'common' | 'notable' | 'rare'
 
-export function lootTier(itemId: ItemId): LootTier {
+// 档位只由静态的 ICON_OF / GLOW / isCrafted 决定，按 itemId 缓存一次即可。
+// drawDropIcon / isRareDrop 每帧都要问同一个物品，重复的查表与原型键守卫省掉。
+const TIER_CACHE = new Map<ItemId, LootTier>()
+
+function computeLootTier(itemId: ItemId): LootTier {
   if (typeof itemId !== 'string'
     || !Object.prototype.hasOwnProperty.call(ICON_OF, itemId)) return 'common'
   if (isCrafted(itemId)) return 'rare'
   return GLOW[ICON_OF[itemId] ?? 'pill'] !== undefined ? 'notable' : 'common'
+}
+
+export function lootTier(itemId: ItemId): LootTier {
+  const hit = TIER_CACHE.get(itemId)
+  if (hit !== undefined) return hit
+  const tier = computeLootTier(itemId)
+  TIER_CACHE.set(itemId, tier)
+  return tier
 }
 
 /** 这件东西该不该发光。给 GameScene 决定要不要另外加一层脉动用 */

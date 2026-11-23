@@ -676,3 +676,9 @@ grid = 01111111111001111101101100010110111111111110  (w=11,h=4)
   必需字段，新增必填破坏 4 个既有测试；若未来要收紧，需同步改测试契约。
 - **`VER` 上界以外的 seq 跳变闸门**：已用 `MAX_INPUT_SEQ = 1e9` 截断毒包；进一步按「相邻
   seq 跳变幅度」限流需要对正常重连/补包语义做产品决策，留待人工。
+## LANE AR/5 延期 / 丢弃项（2026-11-23）
+
+- **stepProjectiles 每子步的 `[t]` / `[]` 候选数组**：改动本身是纯分配消除、行为零变化，但 vitest 下 `Array.prototype[Symbol.iterator]` / `push` 的 spy 会递归 OOM，找不到稳定的计数型 RED；未提交，backlog id 51 标记 rejected。若日后有可靠的分配计数手段（如 `--expose-gc` + heap diff）可重做。
+- **stepProjectiles 每子步新建 `{x,y}` targetPos 对象**：backlog id 50，改动方向是复用一个可变对象，但调用 `stepProjectile` 的引用是模块内部绑定，vi.spyOn 导出的函数拦不住，同样缺稳定 RED；留待更合适的探针。
+- **shadowRings 的 Array.from 对象分配**：`client/render/shadow.ts` 值导入 Phaser，node 单测碰不到，需像 `actorDir.ts` 那样先抽纯模块；本批 50 轮用尽，未做。
+- 本批未触碰 tier 4（协议 schema 破坏性变更 / 部署 infra / 依赖升级），无 package.json / lock 变更；未 push / remote / prod。

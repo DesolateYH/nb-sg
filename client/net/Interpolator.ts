@@ -60,10 +60,14 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
     // 在入队时剔掉（等于该帧里它消失，下一有效帧按新出现实体吸附）。
     // 剔完**拷一层**再存：调用方手里还捏着原对象的引用，事后改一下
     // （复用对象、对象池）就会绕过上面的守门直接毒化缓冲。
-    const clean = items
-      .filter((e) => e != null && typeof e.id === 'string' && e.id.length > 0
-        && Number.isFinite(e.x) && Number.isFinite(e.y))
-      .map((e) => ({ ...e }))
+    // 一趟循环同时做守门与浅拷：有限性坐标（AR 性能改动）+ 非空字符串 id
+    // （AQ 实体 id 守门，缺/空 id 会在采样 Map 里碰撞顶掉合法实体），
+    // 而每个快照到达时都要跑（20Hz × 同屏实体数），一趟免中间数组。
+    const clean: T[] = []
+    for (const e of items) {
+      if (e != null && typeof e.id === 'string' && e.id.length > 0
+        && Number.isFinite(e.x) && Number.isFinite(e.y)) clean.push({ ...e })
+    }
     this.frames.push({ timeMs, items: clean })
     if (this.frames.length > MAX_FRAMES) {
       this.frames.splice(0, this.frames.length - MAX_FRAMES)
@@ -123,7 +127,10 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
     const span = newer.timeMs - older.timeMs
     const t = span > 0 ? (renderTimeMs - older.timeMs) / span : 1
 
-    const olderById = new Map(older.items.map((e) => [e.id, e]))
+    // 直接填 Map 而不是先 items.map() 出 [id,e] 中间数组再喂进去：
+    // sample 每渲染帧都跑，那一瞬的数组纯属垃圾（实体数 = 数组长度）。
+    const olderById = new Map<string, T>()
+    for (const e of older.items) olderById.set(e.id, e)
     return newer.items.map((cur) => {
       const prev = olderById.get(cur.id)
       // 新出现的实体没有历史，直接用当前帧——但**仍然要拷一层**：
@@ -132,7 +139,12 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
       // 瞬移（回城符、复活）不插值：两帧之间位移达到 SNAP_PX 直接取新位置。
       // 判据与 Reconciler 的 driftMode 同边界（>= 240），两边对「什么算瞬移」
       // 的口径一致。朝向也一起取新帧——瞬移后不该再慢慢转过去。
-      if (Math.hypot(cur.x - prev.x, cur.y - prev.y) >= SNAP_PX) return { ...cur }
+      const dx = cur.x - prev.x
+      const dy = cur.y - prev.y
+      // 欧氏距离不小于任一轴的绝对差：一轴已经越线就必然是瞬移，省下开方。
+      // push 已把非有限坐标剔掉，这里 dx/dy 一定是有限数。
+      if (Math.abs(dx) >= SNAP_PX || Math.abs(dy) >= SNAP_PX
+        || Math.hypot(dx, dy) >= SNAP_PX) return { ...cur }
       const out: T = { ...cur, x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t }
       // 朝向按最短弧插值：两帧快照之间连续转身，跨 ±π 不绕远路。
       // 两边都得是有限数值才动，否则保持新帧值（不把 NaN 注进朝向）。

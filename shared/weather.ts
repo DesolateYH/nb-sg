@@ -73,6 +73,10 @@ export interface Weather {
   strength: number
 }
 
+/** 晴天（强度恒为 0）的共享常量。weatherAt 每帧被多处调用，不再每次造新对象 */
+export const CLEAR_WEATHER: Weather = { id: 'clear', strength: 0 }
+Object.freeze(CLEAR_WEATHER)
+
 /**
  * 这一刻是什么天气、多浓。
  *
@@ -82,7 +86,7 @@ export interface Weather {
 export function weatherAt(tick: number): Weather {
   // 非有限 tick 取模还是 NaN，查表拿到 undefined。tick 只增，但数字坏了
   // 也必须有确定的天气 —— 退化成晴天比把 undefined 漏进渲染层安全
-  if (!Number.isFinite(tick)) return { id: 'clear', strength: 0 }
+  if (!Number.isFinite(tick)) return CLEAR_WEATHER
   const period = TICK_RATE * WEATHER_SPELL_S
   // tick 只增，但别让负数算出负强度
   const total = Math.floor(((tick % (period * CYCLE.length)) + period * CYCLE.length)
@@ -90,7 +94,7 @@ export function weatherAt(tick: number): Weather {
   const idx = Math.floor(total / period)
   const k = (total % period) / period
   const id = CYCLE[idx]
-  if (id === 'clear') return { id, strength: 0 }
+  if (id === 'clear') return CLEAR_WEATHER
   const strength = k < RAMP
     ? rampEase(k / RAMP)
     : k > 1 - RAMP

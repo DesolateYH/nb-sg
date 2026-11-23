@@ -116,12 +116,18 @@ function applyInputs(room: Room): void {
 }
 
 /** 取 2D 距离最近的活着的玩家。x/y 已经是圆心，不用再加半宽 */
-function nearestPlayer(room: Room, m: MobState): Waypoint | null {
+export function nearestPlayer(room: Room, m: MobState): Waypoint | null {
   let best: Waypoint | null = null
   let bestD = Infinity
   for (const p of room.players.values()) {
     if (p.dead) continue
-    const d = Math.hypot(p.x - m.x, p.y - m.y)
+    const dx = p.x - m.x
+    const dy = p.y - m.y
+    // 欧氏距离不小于任一轴的绝对差：一轴已经拉开到 bestD 之外，就不可能更近，
+    // 省下这次开方。满房 20 人 × 40 怪 × 每 tick 3 子步，省掉的是大头。
+    // 非有限坐标的 abs 比较为 false，会照旧落到 hypot 上，行为不变。
+    if (Math.abs(dx) >= bestD || Math.abs(dy) >= bestD) continue
+    const d = Math.hypot(dx, dy)
     if (d >= bestD) continue
     bestD = d
     best = { x: p.x, y: p.y }
@@ -186,13 +192,20 @@ function mobNet(m: MobState): MobNet {
     // 起手只有精英会大于 0；取两位小数就够画那个圈
     windup: Math.round(m.windup * 100) / 100,
     anim: m.anim, dead: m.dead,
-    statuses: m.statuses.map(statusNet),
+    statuses: statusList(m.statuses),
   }
 }
 
 /** remain 保留两位小数就够画倒计时；acc 不发（见 shared/status.ts） */
 function statusNet(s: StatusInstance): StatusNet {
   return { id: s.id, remain: Math.round(s.remain * 100) / 100, mag: s.mag, stacks: s.stacks }
+}
+
+/** 逐项转换状态列表。for 循环代替 statuses.map，省掉每实体每 tick 的闭包分配 */
+function statusList(list: StatusInstance[]): StatusNet[] {
+  const out: StatusNet[] = []
+  for (const s of list) out.push(statusNet(s))
+  return out
 }
 
 function fieldNet(f: FieldState): FieldNet {
@@ -260,7 +273,9 @@ function expireDrops(room: Room): void {
  * 背包满的那次一声不响：它下个 tick 还会重试，提示就是每秒 10 条刷屏；
  * 玩家按一下 C 仍然会看到「背包已满」。
  */
-function autoPickup(room: Room): void {
+export function autoPickup(room: Room): void {
+  // 地上没有掉落时每 tick 的这次展开纯属浪费（开局的绝大多数 tick 都如此）。
+  if (room.drops.size === 0) return
   for (const d of [...room.drops.values()]) {
     if (!d.ownerId) continue
     const candidates: { p: PlayerState; dist: number }[] = []
@@ -321,7 +336,7 @@ function playerNet(p: PlayerState): PlayerNet {
     hp: p.hp, maxHp: p.maxHp, level: p.level,
     kills: p.stats.kills,
     anim: p.anim, dead: p.dead,
-    statuses: p.statuses.map(statusNet),
+    statuses: statusList(p.statuses),
     respawn: Math.round(p.respawn * 100) / 100,
   }
 }
@@ -333,6 +348,13 @@ function playerNet(p: PlayerState): PlayerNet {
  * —— 八个人就是八遍同样的 map，其中七遍是白干的（O(人数²)）。
  * 逐客户端不同的只有 `self` 与 `ackSeq`。
  */
+/** 直接遍历 Map 产出结果数组：原来的 [...values()].map 每次都多造一条中间数组 */
+function mapValues<T, R>(m: Map<string, T>, fn: (v: T) => R): R[] {
+  const out: R[] = []
+  for (const v of m.values()) out.push(fn(v))
+  return out
+}
+
 export function buildWorld(room: Room): {
   tick: number
   players: PlayerNet[]
@@ -344,11 +366,11 @@ export function buildWorld(room: Room): {
 } {
   return {
     tick: room.tick,
-    players: [...room.players.values()].map(playerNet),
-    mobs: [...room.mobs.values()].map(mobNet),
-    drops: [...room.drops.values()].map(dropNet),
-    projectiles: [...room.projectiles.values()].map(projNet),
-    fields: [...room.fields.values()].map(fieldNet),
+    players: mapValues(room.players, playerNet),
+    mobs: mapValues(room.mobs, mobNet),
+    drops: mapValues(room.drops, dropNet),
+    projectiles: mapValues(room.projectiles, projNet),
+    fields: mapValues(room.fields, fieldNet),
     // 只发**冷却中**的那几处，见 protocol.ts 上 gathered 的说明
     gathered: [...room.gatherCd.keys()],
   }

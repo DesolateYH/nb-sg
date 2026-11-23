@@ -127,7 +127,12 @@ export function nearestSpot(
   let bestD = Infinity
   for (const s of spots) {
     if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.y)) continue
-    const d = Math.hypot(s.x - x, s.y - y)
+    const dx = s.x - x
+    const dy = s.y - y
+    // 欧氏距离不小于任一轴绝对差：一轴已拉开到 bestD 之外就不可能更近，
+    // 省下这次开方。坐标已守成有限，非有限分支不会在这里被绕过。
+    if (Math.abs(dx) >= bestD || Math.abs(dy) >= bestD) continue
+    const d = Math.hypot(dx, dy)
     if (!Number.isFinite(d) || d >= bestD) continue
     bestD = d
     best = s

@@ -20,6 +20,9 @@ export function lerpAngle(from: number, to: number, t: number): number {
   const a = Number.isFinite(from) ? from : (Number.isFinite(to) ? to : 0)
   const b = Number.isFinite(to) ? to : a
   const k = Number.isFinite(t) ? Math.max(0, Math.min(1, t)) : 0
+  // 朝向没变时折叠出的 d 恒为 0，原公式就是 a + 0*k。快照之间 facing 不变的
+  // 情形很常见，直接早退省掉 2 次 atan2 与 4 次 sin/cos（写法保留 a+0*k 的舍入）。
+  if (a === b) return a + 0 * k
   const na = Math.atan2(Math.sin(a), Math.cos(a))
   const nb = Math.atan2(Math.sin(b), Math.cos(b))
   const d = Math.atan2(Math.sin(nb - na), Math.cos(nb - na))

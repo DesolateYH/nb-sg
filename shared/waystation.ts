@@ -92,7 +92,14 @@ export function nearWaystation(x: number, y: number): Waystation | null {
   let best: Waystation | null = null
   let bestD = Infinity
   for (const w of WAYSTATIONS) {
-    const d = Math.hypot(x - w.x, y - w.y)
+    const dx = x - w.x
+    const dy = y - w.y
+    // 欧氏距离不小于任一轴绝对差：一轴已经超出交互半径或当前最优就跳过，
+    // 省下开方。两个阈值分别对应原来的两个跳过条件，严格性保持一致。
+    const ax = Math.abs(dx)
+    const ay = Math.abs(dy)
+    if (ax > WAYSTATION_RANGE || ay > WAYSTATION_RANGE || ax >= bestD || ay >= bestD) continue
+    const d = Math.hypot(dx, dy)
     if (d > WAYSTATION_RANGE || d >= bestD) continue
     bestD = d
     best = w
@@ -131,7 +138,12 @@ export function nearestUnvisitedWaystation(
   let bestD = Infinity
   for (const w of WAYSTATIONS) {
     if (seen.has(w.id)) continue
-    const d = Math.hypot(px - w.x, py - w.y)
+    const dx = px - w.x
+    const dy = py - w.y
+    // 欧氏距离不小于任一轴绝对差：一轴已经拉开到 bestD 之外就不可能更近，
+    // 省下这次开方。观察点与驿站坐标都已守成有限。
+    if (Math.abs(dx) >= bestD || Math.abs(dy) >= bestD) continue
+    const d = Math.hypot(dx, dy)
     if (!Number.isFinite(d) || d >= bestD) continue
     bestD = d
     best = w

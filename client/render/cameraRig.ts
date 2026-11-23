@@ -18,17 +18,26 @@ export const CAM_FOLLOW_LAMBDA = 9
  * 与"每帧减固定量"不同，指数阻尼的收敛轨迹**与帧率无关**——60fps 跑 60 帧
  * 和 30fps 跑 30 帧落在同一个位置。这是跟随平滑的核心：掉帧时镜头不会慢半拍。
  */
+/** 阻尼比例。null 表示「本帧不跟随」；一次算出可给同 lambda 的多个轴复用 */
+function dampFactor(lambda: number, dt: number): number | null {
+  const l = Number.isFinite(lambda) ? Math.max(0, lambda) : 0
+  const d = Number.isFinite(dt) ? Math.max(0, dt) : 0
+  if (l === 0 || d === 0) return null
+  return 1 - Math.exp(-l * d)
+}
+
+/** 用已算好的比例推进一步，语义与 dampStep 完全相同 */
+function dampWithFactor(current: number, target: number, factor: number | null): number {
+  // 非有限一律退化：坏坐标不能污染镜头状态（否则一帧 NaN 之后镜头永久坏掉）。
+  const c = Number.isFinite(current) ? current : 0
+  const t = Number.isFinite(target) ? target : c
+  return factor === null ? c : c + (t - c) * factor
+}
+
 export function dampStep(
   current: number, target: number, lambda: number, dt: number,
 ): number {
-  // 非有限一律退化：坏坐标不能污染镜头状态（否则一帧 NaN 之后镜头永久坏掉）。
-  // 当前值坏了就当 0，目标坏了就停在原地。
-  const c = Number.isFinite(current) ? current : 0
-  const t = Number.isFinite(target) ? target : c
-  const l = Number.isFinite(lambda) ? Math.max(0, lambda) : 0
-  const d = Number.isFinite(dt) ? Math.max(0, dt) : 0
-  if (l === 0 || d === 0) return c
-  return c + (t - c) * (1 - Math.exp(-l * d))
+  return dampWithFactor(current, target, dampFactor(lambda, dt))
 }
 
 /** 摄像机可视边界（投影空间，纵向已压过 Y_SCALE），与 rimCameraBounds 同口径 */
@@ -213,8 +222,12 @@ export function cameraStep(
   const vx = frameVelocity(rawX, state.lastVelX, deltaMs)
   const vy = frameVelocity(rawY, state.lastVelY, deltaMs)
   const look = lookAheadOffset(vx, vy, cfg.lookMax, cfg.lookRef)
-  const lookX = dampStep(state.lookX, look.x, cfg.lookLambda, dt)
-  const lookY = dampStep(state.lookY, look.y, cfg.lookLambda, dt)
+  // look 两轴共享 lookLambda、follow 两轴共享 followLambda：
+  // 每帧只算两次 exp，而不是四次（原来每个 dampStep 各算一次）。
+  const lookF = dampFactor(cfg.lookLambda, dt)
+  const followF = dampFactor(cfg.followLambda, dt)
+  const lookX = dampWithFactor(state.lookX, look.x, lookF)
+  const lookY = dampWithFactor(state.lookY, look.y, lookF)
   const target = deadzoneTarget(
     visX + lookX, visY + lookY, state.camX, state.camY, cfg.deadzoneX, cfg.deadzoneY,
   )
@@ -222,8 +235,8 @@ export function cameraStep(
   const fx = Number.isFinite(frameOffset.x) ? frameOffset.x : 0
   const fy = Number.isFinite(frameOffset.y) ? frameOffset.y : 0
   const c = clampCameraCenter(
-    dampStep(state.camX, target.x + fx, cfg.followLambda, dt),
-    dampStep(state.camY, target.y + fy, cfg.followLambda, dt),
+    dampWithFactor(state.camX, target.x + fx, followF),
+    dampWithFactor(state.camY, target.y + fy, followF),
     cfg.bounds, cfg.view,
   )
   return { camX: c.x, camY: c.y, lookX, lookY, lastVelX: velX, lastVelY: velY, ready: true }

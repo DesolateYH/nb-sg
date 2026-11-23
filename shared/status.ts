@@ -179,11 +179,16 @@ export const STATUSES: Record<StatusId, StatusDef> = {
  */
 export function knownStatuses<T extends { id: string }>(list: readonly T[]): T[] {
   if (!Array.isArray(list)) return []
-  return list.filter((s) => {
-    if (!s || typeof s !== 'object') return false
-    if (typeof s.id !== 'string') return false
-    return Object.prototype.hasOwnProperty.call(STATUSES, s.id)
-  })
+  // 与快照和解同频（每次快照都跑），用 for 代替 filter 省掉每次的回调闭包。
+  // 判据逐字相同，顺序保持不变。
+  const out: T[] = []
+  for (const s of list) {
+    if (!s || typeof s !== 'object') continue
+    if (typeof s.id !== 'string') continue
+    if (!Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    out.push(s)
+  }
+  return out
 }
 
 export interface StatusInstance {
@@ -296,8 +301,13 @@ export function applyStatus(
  * 调用方：服务端拿返回值扣血/回血；客户端丢弃（HP 只走快照，
  * 预测 HP 必然发散），只借这个函数递减 remain 给图标计时用。
  */
+/** 没有跳时共享的空结果。调用方只 for..of 遍历，不会往里写 */
+const EMPTY_TICKS: readonly StatusTick[] = Object.freeze([])
+
 export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
-  if (!Array.isArray(list)) return []
+  if (!Array.isArray(list)) return EMPTY_TICKS as StatusTick[]
+  // 玩家/怪多数没有状态，而这个每个实体每个子步都跑；省掉一次数组分配。
+  if (list.length === 0) return EMPTY_TICKS as StatusTick[]
   const ticks: StatusTick[] = []
   const step = Number.isFinite(dt) && dt > 0 ? dt : 0
   for (let i = list.length - 1; i >= 0; i--) {
@@ -400,7 +410,9 @@ export function statusMulOf(
     if (!Number.isFinite(s.mag) || s.mag <= 0) continue
     const stacks = Number.isFinite(s.stacks) && s.stacks >= 1
       ? Math.min(Math.floor(s.stacks), STATUSES[s.id].maxStacks ?? 1) : 1
-    const raw = Math.pow(s.mag, Math.max(1, stacks))
+    // 不可叠 / 单层状态指数恒为 1，pow(mag,1) 是恒等映射，白调一次。
+    const exp = Math.max(1, stacks)
+    const raw = exp === 1 ? s.mag : Math.pow(s.mag, exp)
     if (!Number.isFinite(raw) || raw <= 0) continue
     if (raw < 1 && raw < weaken) weaken = raw
     if (raw > 1 && raw > strengthen) strengthen = raw
@@ -431,6 +443,10 @@ export interface AttrPenalty {
   minjie: number
 }
 
+/** 全零削减量，冻结后供没有属性削减状态时共享（调用方只读） */
+export const ZERO_PENALTY: AttrPenalty = { wuli: 0, zhili: 0, tizhi: 0, minjie: 0 }
+Object.freeze(ZERO_PENALTY)
+
 /**
  * 属性削减量。同名多条只取最强的一档（与移速/减伤同规则，不相加），
  * 只扣 StatusDef.attrs 指定的那几条属性。
@@ -439,17 +455,19 @@ export interface AttrPenalty {
  * `sumAttrs(sumAttrs(attrsOf, equipBonus), penalty)` 就是当前有效属性。
  */
 export function attrPenaltyOf(list: StatusInstance[]): AttrPenalty {
-  const out: AttrPenalty = { wuli: 0, zhili: 0, tizhi: 0, minjie: 0 }
-  if (!Array.isArray(list)) return out
+  // 绝大多数实体没有属性削减状态：直接复用冻结常量，只有真削减时才建副本。
+  if (!Array.isArray(list)) return ZERO_PENALTY
+  let out: AttrPenalty | null = null
   for (const s of list) {
     if (!s || typeof s.id !== 'string'
       || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
     const def = STATUSES[s.id]
     if (def.effect !== 'attrDown' || !def.attrs) continue
     if (!Number.isFinite(s.mag) || s.mag <= 0) continue
+    if (!out) out = { ...ZERO_PENALTY }
     for (const key of def.attrs) out[key] = Math.min(out[key], -s.mag)
   }
-  return out
+  return out ?? ZERO_PENALTY
 }
 
 /** 当前剩余盾量之和。脏数据不溶解；盾是可消耗资源，不是常驻乘数 */
@@ -496,9 +514,14 @@ export function consumeAbsorb(list: StatusInstance[], amount: number): number {
 
 export function actionBlockedOf(list: StatusInstance[]): boolean {
   if (!Array.isArray(list)) return false
-  return list.some((s) => !!s && typeof s.id === 'string'
-    && Object.prototype.hasOwnProperty.call(STATUSES, s.id)
-    && STATUSES[s.id].effect === 'actionBlock')
+  // 用 for 而不是 .some：这个函数每个实体每次判定都要跑，.some 每次都建闭包。
+  // 判据与原来的回调逐字相同，命中即早退。
+  for (const s of list) {
+    if (!!s && typeof s.id === 'string'
+      && Object.prototype.hasOwnProperty.call(STATUSES, s.id)
+      && STATUSES[s.id].effect === 'actionBlock') return true
+  }
+  return false
 }
 
 /** 深拷贝。和解会拿克隆当新基准再重放一遍，浅拷贝会改到原件上 */

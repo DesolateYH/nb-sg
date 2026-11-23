@@ -187,14 +187,24 @@ export const NPC_COLOR: Record<NpcMarkKind, number> = {
  * 加它们的理由：接悬赏、买药、打造这三件事全在这一带，而在这之前，
  * 一张四千八的图上唯一被标出来的中心村设施是驿站碑。
  */
+// 采集点/精英/NPC 的坐标与文案都是静态的，每帧重建这 53 个对象是纯浪费。
+// 画法（worldMapView）只读这些字段，所以模块加载时建一次即可复用。
+const NODE_MARKS: readonly MapMark[] = Object.freeze(
+  GATHER_NODES.map((n) => Object.freeze({ x: n.x, y: n.y, label: '', kind: 'node' } as MapMark)),
+)
+const ELITE_MARKS: readonly MapMark[] = Object.freeze(
+  MOB_SPAWNS.filter((s) => s.elite)
+    .map((s) => Object.freeze({ x: s.x, y: s.y, label: '', kind: 'elite' } as MapMark)),
+)
+const NPC_MARKS: readonly MapMark[] = Object.freeze(
+  NPCS.map((n) => Object.freeze({ x: n.x, y: n.y, label: '', kind: n.kind } as MapMark)),
+)
+
 export function mapMarks(visited: readonly string[], selfX: number, selfY: number): MapMark[] {
   // visited 来自快照的 self.visited，纯函数不该假设它一定是数组：坏快照里
   // 一句 visited.includes 就会抛，整张地图连带 HUD 一起白屏。退化成空 = 全灰
   const seen = Array.isArray(visited) ? visited : []
-  const out: MapMark[] = []
-  for (const n of GATHER_NODES) {
-    out.push({ x: n.x, y: n.y, label: '', kind: 'node' })
-  }
+  const out: MapMark[] = [...NODE_MARKS as MapMark[]]
   for (const w of WAYSTATIONS) {
     out.push({
       x: w.x,
@@ -205,14 +215,10 @@ export function mapMarks(visited: readonly string[], selfX: number, selfY: numbe
   }
   // 守关精英：六只贴着谷壁，是「往边上走」的理由，也是最该标在图上的目标。
   // 坐标取自 MOB_SPAWNS 的 elite 刷新点，和悬赏取刷新点同一处出处，不另开表
-  for (const s of MOB_SPAWNS) {
-    if (s.elite) out.push({ x: s.x, y: s.y, label: '', kind: 'elite' })
-  }
+  out.push(...ELITE_MARKS as MapMark[])
   // NPC 画在驿站**之后**：中心村驿的菱形和这三个三角离得只有十几像素，
   // 后画的压在上面 —— 而「木牌在哪」是新玩家要找的，驿站碑他已经站在跟前了
-  for (const n of NPCS) {
-    out.push({ x: n.x, y: n.y, label: '', kind: n.kind })
-  }
+  out.push(...NPC_MARKS as MapMark[])
   // 自己画在**最后**：地图上点会挤在一起，被一座驿站盖住自己的位置
   // 是这块 UI 唯一不能出的错（和小地图同一条规矩）
   out.push({ x: selfX, y: selfY, label: '', kind: 'self' })
@@ -234,10 +240,18 @@ export interface LegendItem {
   alpha?: number
 }
 
-/** 图例。一行四项，与 NODE_COLOR 一一对应 —— 只画点不写字的那些靠它认 */
+/**
+ * 图例。一行四项，与 NODE_COLOR 一一对应 —— 只画点不写字的那些靠它认。
+ * 这两张表都是静态的，模块加载时算一次，不再每帧 Object.keys + map。
+ * 返回时逐项浅拷，维持原来「每次调用都是全新对象」的契约。
+ */
+const LEGEND_ITEMS: readonly LegendItem[] = Object.freeze(
+  (Object.keys(NODE_COLOR) as ItemId[])
+    .map((id) => Object.freeze({ color: NODE_COLOR[id]!, text: ITEMS[id].name })),
+)
+
 export function legendItems(): LegendItem[] {
-  return (Object.keys(NODE_COLOR) as ItemId[])
-    .map((id) => ({ color: NODE_COLOR[id]!, text: ITEMS[id].name }))
+  return LEGEND_ITEMS.map((it) => ({ ...it }))
 }
 
 /**
@@ -262,12 +276,17 @@ export function markerLegend(): LegendItem[] {
  * 更不知道越往外怪越强。色号直接取 Backdrop 的 ZONE_FILL，
  * 名字取 zoneTitle —— 图例和脚下那片地、那句播报说的是同一件事。
  */
-export function zoneLegendItems(): LegendItem[] {
-  const order: Terrain[] = ['bamboo', 'creek', 'ruins', 'scree']
-  return order.map((t) => ({
+const ZONE_ORDER: readonly Terrain[] = ['bamboo', 'creek', 'ruins', 'scree']
+const ZONE_LEGEND_ITEMS: readonly LegendItem[] = Object.freeze(
+  ZONE_ORDER.map((t) => Object.freeze({
     color: ZONE_FILL[t],
     text: zoneTitle(t).name.split(' · ')[1] ?? zoneTitle(t).name,
-  }))
+  })),
+)
+
+export function zoneLegendItems(): LegendItem[] {
+  // 四带名与配色都是静态的：加载时算一次，每帧只逐项浅拷。
+  return ZONE_LEGEND_ITEMS.map((it) => ({ ...it }))
 }
 
 /**
@@ -326,11 +345,20 @@ export interface BandMark {
  * 不另抄一份文案，免得改了物品名或怪名之后图上还说着旧名字。守关精英不算
  * 常驻怪：它在四带都有，拿它当「这一带的怪」会把四条提示写成同一句。
  */
+// 采集点/刷怪点坐标与名字都是静态的：加载时算一次四带提示，
+// 不再每帧为每带做两次全表 find（bandMarks 每帧调四次）。
+const BAND_HINTS: Record<Terrain, string> = (() => {
+  const out = {} as Record<Terrain, string>
+  for (const t of ['bamboo', 'creek', 'ruins', 'scree'] as Terrain[]) {
+    const item = GATHER_NODES.find((n) => ringAt(n.x, n.y) === t)?.item
+    const mob = MOB_SPAWNS.find((s) => ringAt(s.x, s.y) === t && !s.elite)?.type
+    out[t] = item && mob ? `${ITEMS[item].name} · ${MOBS[mob].name}` : ''
+  }
+  return out
+})()
+
 export function bandHint(terrain: Terrain): string {
-  const item = GATHER_NODES.find((n) => ringAt(n.x, n.y) === terrain)?.item
-  const mob = MOB_SPAWNS.find((s) => ringAt(s.x, s.y) === terrain && !s.elite)?.type
-  if (!item || !mob) return ''
-  return `${ITEMS[item].name} · ${MOBS[mob].name}`
+  return BAND_HINTS[terrain] ?? ''
 }
 
 /**

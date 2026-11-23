@@ -748,3 +748,14 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **验证口径**：全量 `npm test` 冷跑约 19 分钟且 spawn 型用例会偶发超时（baseline 已收
   4 项豁免）；逐轮用单文件 vitest + `npm run typecheck` + `redline-check.sh --tests <静态计数>`，
   计数用 `.self-iteration/count-tests.sh`。评审复用 `ses-falsify-si-aq`，50 轮全部 PASS。
+## 2026-11-23 LANE AR/5 自我迭代沉淀（性能 / 渲染效率 / 内存，恰好 50 轮，4756 → 4881）
+
+- **计数型 RED 的 spy 选择有硬边界**：`vi.spyOn(Array.prototype, 'map'|'filter'|'sort'|'values')` 好用；但 spy `Array.prototype[Symbol.iterator]` 或 `push` 会让 vitest 的 spy 实现自身递归调用数组方法，直接 `RangeError: Maximum call stack size exceeded` + worker 4GB OOM。遇到「消除数组分配」却只能用这两个信号时，改用**身份复用断言**（两次调用拿到同一个冻结对象 / 静态段）来证明确实省掉了重建。
+- **轴早退的正确表述是「旧跳过条件的必要不充分条件」**：`hypot>=|dx|,|dy|` 保证被早退的候选在旧代码里也一定被 `d>limit` / `d>=bestD` 跳过，所以严格 `>` 与 `>=` 必须逐字保留；并列取先出现者、bestD 演化都不变。本次在 Interpolator / nearGather / grabDrop / nearestPlayer / nearestSpot / nearestTown / nearNpc / nearWaystation / nearestUnvisitedWaystation / nextDiscoveryTarget / nearestLandmark / petCompanionIdle 共 12 处复用同一式，评审都 PASS。
+- **浮点「等价改写」最容易翻车**：`hypot(vx*dt,vy*dt)` 与 `hypot(vx,vy)*dt` 非逐位相等，重定向后 vx' 的范数差一个 ulp，`maxRange` 存活判定会翻转——评审第 1 次 REJECT 给出了具体失败场景。修法不是退让阈值，而是**延迟第一个 hypot**（无追踪目标时省一次，有追踪时保留原公式），并把评审的失败场景直接写成回归测试。
+- **冻结共享常量替换「每次新建」要确认调用方只读**：`ZERO_ATTRS` / `ZERO_PENALTY` / `CLEAR_WEATHER` / `EMPTY_TICKS` / `legendItems` 静态项 / `mapMarks` 静态段都走这条路。评审会逐个查调用方是否可能写入；`legendItems` 最初只返回 `slice()`（浅拷），调用方改一项就污染下次，必须**逐项浅拷**才维持原契约。
+- **纯函数记忆化只在输入表真的静态时成立**：`lootTier` 依赖 ICON_OF/GLOW/isCrafted（全部静态）；`ServerClock` 的 best 是样本集的纯函数，用脏标记只在 push/窗口剪枝时重算，每帧 now() 直接复用。
+- **node 测试碰不得值导入 Phaser 的文件**：`Actors.ts` / `shadow.ts` 顶层 `import Phaser from 'phaser'` 会让测试报 `window is not defined`。把纯几何 helper（`dirOf`）抽到独立模块（如 `actorDir.ts`）再测；`client/render/*` 里 `import type Phaser` 的文件则可直接测，Graphics 用 `vi.fn()` 假对象即可。
+- **导出模块私有 helper 供单测是可接受的**：`nearestPlayer` / `autoPickup` / `grantKillExp` 都加了 `export`，API 只增不改，评审无异议；重抓 RED 用「备份新文件 → `git checkout HEAD -- <file>` → 跑测试 → 还原」三步。
+- **全量 `npm test` 在 5 lane 并发下约 20 分钟且 sfx 扫描会假阴性**，本批只在 bootstrap 跑一次写 baseline（4756 tests，1 failing_at_start）；每轮判定用单文件 vitest + `npm run typecheck` + `redline-check.sh --tests <静态计数>` + 相关既有套件，全量不重跑。
+- **评审固定复用会话 `ses-falsify-si-ar`**：`opencode run --session ... --model opencode-go/hy4-flash-free --agent general --auto`，50 轮 1 次 REJECT（2 次尝试后 PASS），无第三次；嵌套 `subagent` 仍受深度上限阻断，盘点候选改用 `opencode run` 独立会话，同样锁模型。

@@ -173,7 +173,7 @@ export function hurtMob(room: Room, m: MobState, amount: number, byId: string): 
  * 「队友没出手也算」是有意的：远程职业永远抢不到最后一下，按最后一击发经验
  * 等于让组队变成负收益。
  */
-function grantKillExp(
+export function grantKillExp(
   room: Room, killerId: string, amount: number, mx: number, my: number,
 ): void {
   const killer = room.players.get(killerId)
@@ -181,12 +181,20 @@ function grantKillExp(
   // **击杀者永远算，不看距离。** 距离筛只对队友生效——中毒致死、弹丸飞出去
   // 之后跑开、隔着半张图放的箭阵，都会让击杀者离尸体很远，
   // 按距离筛掉他等于「打死了却什么都没拿到」。
-  const mates = room.partyOf(killerId)
-    .filter((id) => id !== killerId)
-    .map((id) => room.players.get(id))
-    .filter((p): p is PlayerState => (
-      p !== undefined && !p.dead && Math.hypot(p.x - mx, p.y - my) <= PARTY_SHARE_RANGE
-    ))
+  // 单趟筛队友：原来的 filter/map/filter 造三条中间数组；这里只留一条。
+  const mates: PlayerState[] = []
+  for (const id of room.partyOf(killerId)) {
+    if (id === killerId) continue
+    const p = room.players.get(id)
+    if (!p || p.dead) continue
+    const dx = p.x - mx
+    const dy = p.y - my
+    // 一轴已超出分账半径时欧氏距离必然超出，省下开方；
+    // 非有限落到原来的 !(hypot<=R) 守门，仍然排除。
+    if (Math.abs(dx) > PARTY_SHARE_RANGE || Math.abs(dy) > PARTY_SHARE_RANGE) continue
+    if (!(Math.hypot(dx, dy) <= PARTY_SHARE_RANGE)) continue
+    mates.push(p)
+  }
   const each = partyShare(amount, mates.length + 1)
   grantExp(room, killerId, each)
   for (const p of mates) grantExp(room, p.id, each)
@@ -1125,6 +1133,8 @@ export function stepProjectiles(room: Room): void {
  * 而切磋期间双方是能互相打的，等于被单方面扣住。
  */
 export function tickDuels(room: Room): void {
+  // 每 tick 都跑，而绝大多数房间没有切磋：空表时展开 duels 纯属浪费。
+  if (room.duels.size === 0) return
   for (const [id, d] of [...room.duels]) {
     // endDuel 会把双方都删掉，配对里的另一半在这一轮已经不在表里了
     if (!room.duels.has(id)) continue
