@@ -686,3 +686,22 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   --model opencode-go/hy4-flash-free --agent general --auto`，prompt 压成 CLAIM + 精简 diff +
   逐字 RED/GREEN，写明「Do NOT run the full test suite / 不要 spawn 子进程」。
   REJECT 后同一会话继续追问（不换 ID），把 failure_scenario 先变成失败测试再修。
+
+## LANE AS/5 迭代经验（2026-11-23，战斗/技能/成长深化 50 轮）
+
+- **数值派生必须整数化**：本批 5 次 REJECT 全是同一类 —— `1-0.15×2`、`0.05+6×0.02`、
+  `45×1.4` 这类 double 值比精确值小一 ULP，被 `Math.floor` 吞掉 1 点。
+  规则：**先按整数百分比/万分比相乘，再除以 100/10000 取整**，与 `attrs.ts` 的厘秒公式同口径。
+  评审会拿几十万组精确有理数对拍，浮点写法必挂。
+- **纯函数层也要防死循环**：`totalExpTo(1e308)` 会让无上界的 for 循环空转卡死；
+  任何按等级/次数循环的函数都要有 `MAX_*` 上限并夹取「有限但超大」的输入。
+- **脏输入净化要覆盖 id 类型**：溅射候选被 REJECT 一次就是只校验坐标没校验 `typeof id === 'string'`；
+  与状态/目标筛选保持同一套「自有键 + 类型 + 有限数」守卫。
+- **新增招式要同步四处**：`classes.ts` 的 MOVES、`tests/moves.test.ts` 的招式总数与
+  `moveOf` 越界槽位、`tests/classesSkillSlots.test.ts` 的固定解锁数组，以及官方出处 `official.level`。
+  漏一处就会被既有测试抓住。
+- **游侠已满 14 槽**：`MAX_SKILL_SLOTS = 14` 且游侠已有 14 招，再加官方招式要动协议（tier 4），
+  已写进 DEFERRED.md；其余职业尚有空位。
+- **评审固定会话 `ses-falsify-si-as`**：`opencode run --session ses-falsify-si-as
+  --model opencode-go/hy4-flash-free --agent general --auto`，只给 claim + 精简 diff + 逐字 RED/GREEN，
+  不给推理与 backlog。REJECT 后同一会话继续，先把 failure_scenario 变成失败测试再修。
