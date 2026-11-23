@@ -234,10 +234,18 @@ export interface LegendItem {
   alpha?: number
 }
 
-/** 图例。一行四项，与 NODE_COLOR 一一对应 —— 只画点不写字的那些靠它认 */
+/**
+ * 图例。一行四项，与 NODE_COLOR 一一对应 —— 只画点不写字的那些靠它认。
+ * 这两张表都是静态的，模块加载时算一次，不再每帧 Object.keys + map。
+ * 返回时逐项浅拷，维持原来「每次调用都是全新对象」的契约。
+ */
+const LEGEND_ITEMS: readonly LegendItem[] = Object.freeze(
+  (Object.keys(NODE_COLOR) as ItemId[])
+    .map((id) => Object.freeze({ color: NODE_COLOR[id]!, text: ITEMS[id].name })),
+)
+
 export function legendItems(): LegendItem[] {
-  return (Object.keys(NODE_COLOR) as ItemId[])
-    .map((id) => ({ color: NODE_COLOR[id]!, text: ITEMS[id].name }))
+  return LEGEND_ITEMS.map((it) => ({ ...it }))
 }
 
 /**
