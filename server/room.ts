@@ -263,6 +263,9 @@ export class Room {
           || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) return true
         return !STATUSES[s.id].harmful
       })
+      // 血量与异常都变了，却可能没有任何击杀/拾取事件来触发 markDirty：
+      // 这时若进程被杀，重登读回的是开打前的残血。登记为下一轮待保存。
+      this.markDirty(id)
     }
     // 对射的在途弹丸属于这一场；留下会在双方立即重新邀战后打进下一场。
     // 只收双方发向对手的弹丸，打怪和其他玩家的弹丸继续飞。
