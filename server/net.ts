@@ -951,6 +951,10 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
         chatCooldown: 0,
       })
       playerId = id
+      // 同一 token 重登：把上一连接留下的掉落认回这个新 id。
+      // 只清 ownerId 救不了自动拾取（loop.ts 对无主掉落直接跳过），
+      // 必须按凭据重新指一次，玩家重登后才会照常自动捡到自己的战利品
+      room.reclaimDrops(id, token)
       // 入场成功，入场期限不再适用。**必须在这里标**：漏了的话一个正在玩的人
       // 会在入场期限到点时被当成「连上来什么都没说」关掉
       args.watch?.markJoined(ws)

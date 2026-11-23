@@ -294,6 +294,21 @@ export class Room {
     this.clients.set(p.id, ctx)
   }
 
+  /**
+   * 重登时把上一次连接留下的掉落认回新 playerId。
+   *
+   * 断线时 ownerId 被清成 null（见 removePlayer），光清不够：autoPickup
+   * 对无主掉落直接跳过，玩家重登后只会看见自己的战利品还躺在地上。
+   * token 是跨连接稳定的凭据（同 token 才认得是同一个角色），
+   * 据此把 ownerId 重新指到新 id，下一 tick 的自动拾取就能照常替他收走。
+   * 无主但**没有**记 token 的掉落（DoT 击杀）不动，仍是谁手动捡都行。
+   */
+  reclaimDrops(playerId: string, token: string): void {
+    for (const d of this.drops.values()) {
+      if (d.ownerToken === token) d.ownerId = playerId
+    }
+  }
+
   markDirty(playerId: string): void {
     this.saves.markDirty(playerId)
   }
@@ -336,11 +351,18 @@ export class Room {
     /**
      * 掉落上的 ownerId 也是连接期的 playerId：人一走，这个 id 再也不会有人用。
      * 重登拿到的是新 playerId，autoPickup 只认 ownerId 本人或队友（见 loop.ts），
-     * 留着就成了一件谁也自动捡不走、又一直占着地的东西。清成无主，
-     * 走近的人按 C 就能手动捡（手动拾取不看归属）。
+     * 留着就成了一件谁也自动捡不走、又一直占着地的东西。
+     *
+     * 清成无主只是第一步：那件东西并不会因此自动回到玩家包里 —— autoPickup
+     * 对 `!ownerId` 直接 continue（见 loop.ts）。所以同时记下他的凭据 token，
+     * 重登时用 reclaimDrops 认回新 playerId，自动拾取才真的接得上。
+     * 凭据是跨连接稳定的身份，ownerId 不是。
      */
+    const token = this.clients.get(id)?.token
     for (const d of this.drops.values()) {
-      if (d.ownerId === id) d.ownerId = null
+      if (d.ownerId !== id) continue
+      d.ownerToken = token ?? null
+      d.ownerId = null
     }
     this.saves.retire(id)
     this.players.delete(id)

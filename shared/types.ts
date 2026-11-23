@@ -275,6 +275,15 @@ export interface DropState {
    * 那种掉落谁都不会自动捡到，手动照旧。
    */
   ownerId: string | null
+  /**
+   * 拥有者上次连接用的凭据 token，断线时记下（见 Room.removePlayer）。
+   *
+   * ownerId 是连接级的 playerId，重连必换；token 才是跨连接稳定的身份。
+   * 重登时按它把掉落认回新 playerId（见 Room.reclaimDrops），否则
+   * autoPickup 只认 ownerId，一件永远认不出的掉落会躺在地上直到过期。
+   * 不进快照（dropNet 不带它），只是服务端内部账。
+   */
+  ownerToken?: string | null
 }
 
 /**
