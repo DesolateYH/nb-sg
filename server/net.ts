@@ -161,7 +161,9 @@ export function handleTravel(room: Room, playerId: string, to: string): void {
     })
     return
   }
-  if (p.wuzhu < dest.fee) {
+  // 用 !(>=) 而不是 (<)：NaN 与任何数比较都是 false，`NaN < fee` 会放行
+  // 一次免费发车，而钱袋已经在坏状态里。非有限值一律按不够处理。
+  if (!(p.wuzhu >= dest.fee)) {
     room.events.push({
       type: 'notice', playerId: p.id,
       text: `五铢不够 —— 去${dest.name}要 ${dest.fee}，你有 ${p.wuzhu}`,
