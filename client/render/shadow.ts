@@ -39,11 +39,23 @@ const INNER_SCALE = 0.42
  * 所以往上给不心疼；角色那一路各自传更小的值。
  */
 const DEFAULT_LAYERS = 6
+/** 上限：静态层烤进贴图不心疼开销，但也不能让坏配置分配出天文数字的环 */
+const MAX_LAYERS = 32
+
+/**
+ * layers 来自配置 / 脚本，可能是 NaN、Infinity 或天文数字。
+ * NaN 会让 Array.from({length: NaN}) 给空数组（阴影静默全消失），
+ * Infinity / 超大有限数会直接抛 RangeError。两种都退回默认层数。
+ */
+function clampLayers(layers: number): number {
+  if (!Number.isFinite(layers)) return DEFAULT_LAYERS
+  return Math.min(MAX_LAYERS, Math.max(1, Math.round(layers)))
+}
 
 export function shadowRings(
   rx: number, ry: number, alpha: number, layers = DEFAULT_LAYERS,
 ): ShadowRing[] {
-  const n = Math.max(1, Math.round(layers))
+  const n = clampLayers(layers)
   const t = Math.min(1, Math.max(0, alpha))
   // 反解每层的 alpha，使 n 层叠加后正好是 t
   const a = n === 1 ? t : 1 - Math.pow(1 - t, 1 / n)

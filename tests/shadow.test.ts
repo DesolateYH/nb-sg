@@ -55,6 +55,21 @@ describe('shadowRings', () => {
     expect(shadowRings(8, 5, 0.3, 0)).toHaveLength(1)
   })
 
+  it('层数 NaN 退回默认 6 层 —— 否则 length:NaN 给空数组，阴影静默消失', () => {
+    expect(shadowRings(20, 12, 0.3, NaN)).toHaveLength(6)
+  })
+
+  it('层数 Infinity 退回默认 6 层 —— 否则 Array.from 抛 RangeError', () => {
+    expect(shadowRings(20, 12, 0.3, Infinity)).toHaveLength(6)
+  })
+
+  it('层数过大时夹到有限上限，不分配天文数字的环', () => {
+    const rings = shadowRings(20, 12, 0.3, Number.MAX_SAFE_INTEGER)
+    expect(rings.length).toBeGreaterThan(0)
+    expect(rings.length).toBeLessThanOrEqual(32)
+    expect(rings.every((r) => Number.isFinite(r.alpha) && Number.isFinite(r.rx))).toBe(true)
+  })
+
   it('半径永远是正的 —— 负半径 fillEllipse 会画不出来', () => {
     for (const r of shadowRings(3, 2, 0.3, 8)) {
       expect(r.rx).toBeGreaterThan(0)
