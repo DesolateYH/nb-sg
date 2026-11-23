@@ -1,5 +1,5 @@
-import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, isClassId } from '../../shared/classes'
-import { SIM_DT } from '../../shared/constants'
+import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, isClassId, maxHpFor } from '../../shared/classes'
+import { CENTER_X, CENTER_Y, SIM_DT } from '../../shared/constants'
 import { equipBonus } from '../../shared/equip'
 import { pathTo, type MapDef } from '../../shared/map'
 import type { PlayerNet, SelfNet } from '../../shared/protocol'
@@ -65,6 +65,34 @@ export function validReconcileFrame(net: PlayerNet, self: SelfNet): boolean {
   return true
 }
 
+/**
+ * 首帧基准的数值守门。
+ *
+ * `init` 收到的第一帧同样来自不可信线路：后面每一帧都会被
+ * `validReconcileFrame` 整单拒掉，可一旦 NaN 已经被写进基准，
+ * 拒帧只会让本地永远停在那份坏状态上（纠偏距离也算不出来）。
+ * 所以入口先把会被预测读取的数值收敛成有限值，合法首帧逐位不变。
+ */
+function finiteBaseline(p: PlayerState): void {
+  if (!Number.isFinite(p.x)) p.x = CENTER_X
+  if (!Number.isFinite(p.y)) p.y = CENTER_Y
+  if (!Number.isFinite(p.vx)) p.vx = 0
+  if (!Number.isFinite(p.vy)) p.vy = 0
+  if (!Number.isFinite(p.facing)) p.facing = 0
+  if (!Number.isFinite(p.level) || p.level < 1) p.level = 1
+  if (!Number.isFinite(p.maxHp) || p.maxHp <= 0) {
+    p.maxHp = maxHpFor(isClassId(p.cls) ? p.cls : 'jianshi', p.level)
+  }
+  if (!Number.isFinite(p.hp) || p.hp <= 0) p.hp = p.maxHp
+  if (!Number.isFinite(p.exp) || p.exp < 0) p.exp = 0
+  if (!Number.isFinite(p.wuzhu) || p.wuzhu < 0) p.wuzhu = 0
+  if (!Number.isFinite(p.attackCd)) p.attackCd = 0
+  if (!Number.isFinite(p.castRemain)) p.castRemain = 0
+  if (!Number.isFinite(p.respawn)) p.respawn = 0
+  if (!Array.isArray(p.skillCds)) p.skillCds = []
+  p.skillCds = p.skillCds.map((n) => (Number.isFinite(n) ? n : 0))
+}
+
 function sameWaypoint(a: Waypoint | null, b: Waypoint | null): boolean {
   if (a === null || b === null) return a === b
   return a.x === b.x && a.y === b.y
@@ -92,6 +120,8 @@ export class Reconciler {
     // 先克隆再动：直接在 p 上改 statuses 等于改写调用方的对象，
     // 而调用方在 init 之后还会继续用它（后续 r.local 与它成了同一份）。
     p = clonePlayer(p)
+    // 首帧的坏数值在入口就收敛，别让 NaN 基准永久留在本地
+    finiteBaseline(p)
     // 首个快照/存档也可能来自比客户端新的服务端：未知 id 在入口就滤掉，
     // 否则下一帧 predict -> stepPlayer -> tickStatuses 会读 undefined 抛错。
     p.statuses = knownStatuses(p.statuses)
