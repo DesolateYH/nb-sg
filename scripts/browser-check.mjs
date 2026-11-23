@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findChromium } from './lib/chromium.mjs'
+import { waitForCdpPage } from './lib/cdp.mjs'
 
 const CHROME = findChromium()
 const PORT = 9333
@@ -45,20 +46,7 @@ const chrome = spawn(CHROME, [
   'about:blank',
 ], { stdio: 'ignore' })
 
-async function cdpTargets() {
-  for (let i = 0; i < 40; i++) {
-    try {
-      const r = await fetch(`http://127.0.0.1:${PORT}/json/list`)
-      const list = await r.json()
-      const page = list.find((t) => t.type === 'page')
-      if (page) return page
-    } catch { /* 还没起来 */ }
-    await new Promise((r) => setTimeout(r, 250))
-  }
-  throw new Error('CDP 连不上')
-}
-
-const page = await cdpTargets()
+const page = await waitForCdpPage(PORT)
 const ws = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 64 * 1024 * 1024 })
 await new Promise((res) => ws.once('open', res))
 
