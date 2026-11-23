@@ -90,9 +90,11 @@ export function equipOf(id: ItemId): EquipDef | null {
  * 老存档里可能留着某件已经删掉的装备。
  */
 export function equipBonus(e: Equipped): Attrs {
-  const out: Attrs = { ...ZERO_ATTRS }
-  // 装备栏整体也是外部输入：空值或非对象一律当没穿，不让 `e[part]` 抛错
-  if (e === null || typeof e !== 'object') return out
+  // 装备栏整体也是外部输入：空值或非对象一律当没穿，不让 `e[part]` 抛错。
+  // ZERO_ATTRS 是冻结的共享常量，没穿装备时直接复用，省掉每 tick 多次的对象分配。
+  if (e === null || typeof e !== 'object') return ZERO_ATTRS
+  // 只有真有加成时才分配可写副本（ZERO_ATTRS 是冻结的，不能直接往上加）
+  let out: Attrs | null = null
   for (const part of EQUIP_PARTS) {
     const id = e[part]
     if (id === null || id === undefined) continue
@@ -104,12 +106,13 @@ export function equipBonus(e: Equipped): Attrs {
     if (!def) continue
     // 部位也要对得上：weapon 里塞一件甲，不该白拿甲的那份体质
     if (def.part !== part) continue
+    if (!out) out = { ...ZERO_ATTRS }
     out.wuli += def.bonus.wuli ?? 0
     out.zhili += def.bonus.zhili ?? 0
     out.tizhi += def.bonus.tizhi ?? 0
     out.minjie += def.bonus.minjie ?? 0
   }
-  return out
+  return out ?? ZERO_ATTRS
 }
 
 /** 部位名是外部输入（协议里的 unequip 带着它），要收窄 */
