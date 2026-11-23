@@ -22,6 +22,8 @@ export type StatusId =
   | 'pojia'
   // 官方唤灵 110 级云篆玄灵阵「免疫减速」，本 demo 推广为控制免疫
   | 'mianyi'
+  // demo 自创：治疗增效（受到治疗提升），复用已有的 healTakenMul 通道
+  | 'zhiliao'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
@@ -207,6 +209,10 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   // 官方 110 级云篆玄灵阵明文「免疫减速」。demo 把这条推广到全部控制/减速类
   // 状态（清单见 shared/immunity.ts），但**不挡伤害类**。时长 9 秒 demo 自创
   mianyi: { name: '免疫', glyph: '免', color: 0xf0e8a8, harmful: false, effect: 'controlImmune' },
+
+  // demo 自创：治疗增效。mag 就是受治疗乘数（>1 增强），时长 9 秒。
+  // 与重伤（healTakenMul <1）一增一减，走 statusMulOf 既有的相乘规则
+  zhiliao: { name: '增效', glyph: '愈', color: 0x6ce0a8, harmful: false, effect: 'healTakenMul' },
 }
 
 /**
