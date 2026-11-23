@@ -187,14 +187,24 @@ export const NPC_COLOR: Record<NpcMarkKind, number> = {
  * 加它们的理由：接悬赏、买药、打造这三件事全在这一带，而在这之前，
  * 一张四千八的图上唯一被标出来的中心村设施是驿站碑。
  */
+// 采集点/精英/NPC 的坐标与文案都是静态的，每帧重建这 53 个对象是纯浪费。
+// 画法（worldMapView）只读这些字段，所以模块加载时建一次即可复用。
+const NODE_MARKS: readonly MapMark[] = Object.freeze(
+  GATHER_NODES.map((n) => Object.freeze({ x: n.x, y: n.y, label: '', kind: 'node' } as MapMark)),
+)
+const ELITE_MARKS: readonly MapMark[] = Object.freeze(
+  MOB_SPAWNS.filter((s) => s.elite)
+    .map((s) => Object.freeze({ x: s.x, y: s.y, label: '', kind: 'elite' } as MapMark)),
+)
+const NPC_MARKS: readonly MapMark[] = Object.freeze(
+  NPCS.map((n) => Object.freeze({ x: n.x, y: n.y, label: '', kind: n.kind } as MapMark)),
+)
+
 export function mapMarks(visited: readonly string[], selfX: number, selfY: number): MapMark[] {
   // visited 来自快照的 self.visited，纯函数不该假设它一定是数组：坏快照里
   // 一句 visited.includes 就会抛，整张地图连带 HUD 一起白屏。退化成空 = 全灰
   const seen = Array.isArray(visited) ? visited : []
-  const out: MapMark[] = []
-  for (const n of GATHER_NODES) {
-    out.push({ x: n.x, y: n.y, label: '', kind: 'node' })
-  }
+  const out: MapMark[] = [...NODE_MARKS as MapMark[]]
   for (const w of WAYSTATIONS) {
     out.push({
       x: w.x,
@@ -205,14 +215,10 @@ export function mapMarks(visited: readonly string[], selfX: number, selfY: numbe
   }
   // 守关精英：六只贴着谷壁，是「往边上走」的理由，也是最该标在图上的目标。
   // 坐标取自 MOB_SPAWNS 的 elite 刷新点，和悬赏取刷新点同一处出处，不另开表
-  for (const s of MOB_SPAWNS) {
-    if (s.elite) out.push({ x: s.x, y: s.y, label: '', kind: 'elite' })
-  }
+  out.push(...ELITE_MARKS as MapMark[])
   // NPC 画在驿站**之后**：中心村驿的菱形和这三个三角离得只有十几像素，
   // 后画的压在上面 —— 而「木牌在哪」是新玩家要找的，驿站碑他已经站在跟前了
-  for (const n of NPCS) {
-    out.push({ x: n.x, y: n.y, label: '', kind: n.kind })
-  }
+  out.push(...NPC_MARKS as MapMark[])
   // 自己画在**最后**：地图上点会挤在一起，被一座驿站盖住自己的位置
   // 是这块 UI 唯一不能出的错（和小地图同一条规矩）
   out.push({ x: selfX, y: selfY, label: '', kind: 'self' })
