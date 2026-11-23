@@ -104,9 +104,11 @@ export function auraFor(list: StatusNet[], max = AURA_MAX): Aura[] {
   // 上限先归一到非负整数：负数交给 slice 会从**尾部**截，
   // 结果不是「一个都不画」而是「留下前面几条」。非有限值同样按 0 处理。
   const limit = Number.isFinite(max) ? Math.max(0, Math.floor(max)) : 0
-  return [...best.values()]
-    .sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind])
-    .slice(0, limit)
+  const vals = [...best.values()]
+  // 只有一条（空列表已在入口早退）时排序结果与插入顺序相同，白排一次。
+  // 同屏实体常常只中一种状态，跳过这一次 sort。
+  if (vals.length > 1) vals.sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind])
+  return vals.slice(0, limit)
 }
 
 /** 确定式的伪随机：同一个 i 永远给同一个数，不用建表也不用 Math.random */
