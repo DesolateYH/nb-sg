@@ -130,3 +130,16 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   必须在 `if (p.castRemain > 0)` 那段之前，否则已在读条的招照常 castDone。
 - **切磋里的阵法曾经是空按钮**：`stepFields` 只遍历 `room.mobs`，对手不在其中；
   箭阵/旋箭阵要靠 `duelFoe(room, owner)` 才打得中人。
+
+## 2026-11-23 自我迭代沉淀（30 轮 / 10 lane，32 提交）
+
+- **全量套件的已知 flake**：`tests/measureMsgGapInput.test.ts --players=0|abc` 在满载时 5s/20s 超时（隔离单跑必过）；高并发 lane 还会在 `renderEnvironmentAudit` / `sceneryGeometryAudit` / `verifyDeployGuard` 上偶发 5s 超时。判定回归前先用 `npx vitest run --testTimeout=60000` 复跑，不要改测试超时配置文件。
+- **CLI 边界测试用本地二进制**：spawn `./node_modules/.bin/tsx`，不要用 `npx tsx`——本机 npm exec 会卡住不返回（正是 measureMsgGapInput flake 的根因）。
+- **并行 worktree 的验证套路**：把主仓库 `node_modules` 软链进 worktree；把 `.self-iteration/{RUNBOOK,baseline,lane-*}.md` 拷进去；redline-check 用 `--base <迭代开始时的 HEAD>`（不是 HEAD，lane 提交后 HEAD 会前移）和 `--state-dir .self-iteration`。
+- **有限操作数也能溢出**：`Number.MAX_VALUE * 1.3` 这类「参数本身有限、乘积溢出」在 `partyShare`、`damageOf`、`tickStatuses(mag*stacks)` 三次复现。新增数值守门时只查入参 `Number.isFinite` 不够，要查最终计算结果。
+- **TypedArray 当 visited 时索引必须整数**：`nearestWalkable(小数格)` 会让 `Uint8Array[1.5]=1` 静默失效，BFS 队列无限增长；同步死循环会连 vitest 的 `it(timeout)` 都卡住，RED 要改用可终止的 manifestation（断言返回整数格）而不是靠超时。
+- **重登认回掉落**：`Room.removePlayer` 清 `ownerId` 的同时把稳定凭据记到掉落的内部 `ownerToken`；join 时 `reclaimDrops(id, token)` 把同 token 的掉落指回新 playerId。只清 ownerId 没用——`loop.ts` 的 autoPickup 显式跳过无主掉落；`dropNet` 只重建公开字段，内部字段不进快照。
+- **claim 不要超出可观测行为**：falsifier 两次抓到「修复了 NaN 但没达成声称的效果」——中值噪声的 alpha=0 是有意编码（不是 bug），清 ownerId 不等于自动拾取恢复。写 claim 时把「返回值有限」和「用户可见效果」分开。
+- **`touchLayout` 退化布局**：垂直 room<=0 时行距必须保持严格正数，把整叠中心压进 `[r, viewH-r]` 带宽并逐颗错开；`rowPitch=0` 会让 `hitButton` 只命中第一颗。
+- **既有测试可能钉住 bug**：本轮有两条先例——`socialIteration.test.ts` 断言「应战失败会删邀请」、`connection.test.ts` 把 `self:{}` 当合法快照。修这类缺陷时要改期望值/fixture，而不是删断言。
+- **clone 交付顺序**：10 lane 各自提交后按提交时间顺序 cherry-pick 到 master，30 个提交零冲突；冲突高风险点是同一测试文件被多 lane 追加（本轮 `tests/sim.mob.test.ts` 两处追加也未冲突）。

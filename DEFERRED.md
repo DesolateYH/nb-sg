@@ -167,3 +167,20 @@ round 4 的两个被否决方案（均已丢弃、未提交）记录在 `.self-i
 - **F08 追魂风箭叠层变化通知**：需要协议新增层数变化事件供客户端出提示，属
   协议变更（tier 4），本轮未碰；图标上已能看到层数（F01）。
 
+
+## 2026-11-23 自我迭代（a5139ee → 9590ce6）留下的延后项
+
+### 造不出 RED（已在基线修复，未提交）
+- **id 36 `clampToRange(tx=null)`**：入口已用 `Number.isFinite(tx) && Number.isFinite(ty)` 判无目标。
+- **id 37 `stepMob(未知 type)`**：`hasOwnProperty` + `if (!cfg) return` 已覆盖（6cdee26）。
+- **id 39 `inLine(非有限/负半径)`**：`every(Number.isFinite)` + 负值守门已存在（4dfc00a）。
+
+### 真实但本轮预算内没做的候选（inventory 产出）
+- **`ConnectionWatch` 时钟前跳**：期限存绝对时刻，NTP/VM 恢复 +1 天会一次踢光所有连接；目前只防回拨。改单调时钟属于较大改动，需单独一轮 + 全量并发验证。
+- **同 tick 多槽位 splice 错位**：基于同一帧快照连发 `shopSell`/`useItem` 时，前一条消费掉格子后数组移位，后一条作用于错误的物品。需要定义「按快照 id 还是按当前索引」的协议语义，不是一行修复。
+- **传送后切磋不结束**：一方用回城符/驿站离开后 `tickDuels` 只看死亡/超时，双方被锁在打不到的切磋里。需决定「距离超出 DUEL_RANGE 自动收场」并对齐 `handleDuelAccept` 的二次距离校验。
+- **`softShadowRect` 的 layers 未夹**：与已修的 `shadowRings` 同源，`Infinity` 会死循环。falsifier 在 round 30 提出，本轮按「一个提交只做一件事」没顺手改。
+- **快照 `self` 其他子字段**：本轮只补了 `skillCds` 守门；`inventory`/`visited`/`equipped`/`stats` 形状仍未校验，坏快照仍可能在下游解引用处崩。
+- **`applyStatus(null | [null])`**：兄弟函数 `tickStatuses`/`cloneStatuses` 都容错，唯独它 `list.find` 抛错；本轮未排入。
+- **`perf.mjs --remote` 无 URL / `--sec 0`**：分别抛 `Invalid URL` 和对健康服务端误报 FAIL；`measure-route --only` 缺 mode 会把单人标成「组队2」；`measure-connection --bots 1` 输出 `NaN 条/s`。
+- **纯测试缺口**：`weatherVeil`（VEIL 色罩表未钉住）、`pavingRadiusAt`（共用铺石边界曲线）、`craftSummary` 的 NaN/负 count、`inventorySummary` 的 null 槽、`pickHealTarget` 的平局裁决——行为已实现但无回归测试。
