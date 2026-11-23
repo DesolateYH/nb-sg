@@ -325,8 +325,13 @@ export function handleUseItem(room: Room, playerId: string, slot: number): void 
 
   // 满血时这瓶药没有任何效果，**先判再扣**。扣了才发现回 0 点的话，
   // 玩家白白少一瓶药，而服务端还会推一条 amount 为 0 的回血事件
-  if (use.kind === 'heal' && p.hp >= p.maxHp) {
-    room.events.push({ type: 'notice', playerId: p.id, text: '血量已满，不用喝药' })
+  if (use.kind === 'heal' && (!Number.isFinite(p.hp) || p.hp >= p.maxHp)) {
+    // NaN 与任何数比较都是 false，`NaN >= maxHp` 会放行喝药，而
+    // Math.min(maxHp, NaN + heal) 还是 NaN —— 白扣一瓶药、血条照样坏着
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: Number.isFinite(p.hp) ? '血量已满，不用喝药' : '生命状态异常，先不喝药',
+    })
     return
   }
 
