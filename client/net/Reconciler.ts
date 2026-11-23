@@ -99,6 +99,18 @@ function finiteBaseline(p: PlayerState): void {
   if (!Number.isFinite(p.respawn)) p.respawn = 0
   if (!Array.isArray(p.skillCds)) p.skillCds = []
   p.skillCds = p.skillCds.map((n) => (Number.isFinite(n) ? n : 0))
+  // 落点坐标非有限时，netToState 已经用它算过一次 path；把落点清掉的同时
+  // 也要清掉那份派生路径，否则本地会照着坏路径继续走。
+  if (p.moveTarget !== null && p.moveTarget !== undefined) {
+    if (typeof p.moveTarget !== 'object'
+      || !Number.isFinite(p.moveTarget.x) || !Number.isFinite(p.moveTarget.y)) {
+      p.moveTarget = null
+      p.path = []
+    }
+  }
+  if (p.targetId !== null && p.targetId !== undefined && typeof p.targetId !== 'string') {
+    p.targetId = null
+  }
 }
 
 function sameWaypoint(a: Waypoint | null, b: Waypoint | null): boolean {

@@ -32,6 +32,14 @@ describe('Reconciler.init 的首帧基准守门', () => {
     expect(Number.isFinite(r.local.vy)).toBe(true)
   })
 
+  it('首帧的坏 moveTarget / targetId 被收敛，不会把 NaN 落点留在本地', () => {
+    const r = new Reconciler()
+    r.init(mk({ moveTarget: { x: NaN, y: 0 }, targetId: 42 as never }))
+    expect(r.local.moveTarget).toBeNull()
+    expect(r.local.targetId).toBeNull()
+    expect(r.local.path).toEqual([])
+  })
+
   it('合法首帧逐位不变', () => {
     const p = mk()
     const r = new Reconciler()
