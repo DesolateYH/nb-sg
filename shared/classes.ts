@@ -349,9 +349,14 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
       // 官方「己方多人疾影（移动 +15）+ 轻灵（回避 +8）」。
       // demo 做成己方单体（多人目标选择留到组队那一轮），**轻灵待第 3 轮**。
       // 1.15 与 15 秒都是 demo 自创：官方的 +15 是移动力点数，无从换算
+      // 官方「己方多人疾影（移动 +15）+ 轻灵（回避 +8）」。多人目标选择留到组队那轮，
+      // 这里把官方明文的两条状态都补全：轻灵 +8 是官方点数，时长 15 秒 demo 自创
       { name: '燕行术', level: 10, cd: 12, castTime: 0,
         spec: { kind: 'ally_buff', range: 208,
-          applies: [{ id: 'jiying', duration: 15, mag: 1.15 }] },
+          applies: [
+            { id: 'jiying', duration: 15, mag: 1.15 },
+            { id: 'qingling', duration: 15, mag: 8 },
+          ] },
         official: { level: 10, range: null } },
       // 官方 15 级、260、**「需要较长的蓄气时间」**。这是仙术士唯一要蓄气的招
       { name: '寒冰刺', level: 15, cd: 6, castTime: 0.6,
