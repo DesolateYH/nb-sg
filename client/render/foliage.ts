@@ -91,7 +91,10 @@ interface Tuft {
 export function swayLean(
   t: number, phase: number, gust: number, sway: number, h: number, frac: number,
 ): number {
-  if (![t, phase, gust, sway, h, frac].every(Number.isFinite)) return 0
+  // 显式链式检查代替数组 + every：这个函数每撮草每帧都跑，不值得造数组与回调。
+  // 判据逐项同序，短路位置也相同。
+  if (!Number.isFinite(t) || !Number.isFinite(phase) || !Number.isFinite(gust)
+    || !Number.isFinite(sway) || !Number.isFinite(h) || !Number.isFinite(frac)) return 0
   if (!(gust > 0) || !(sway > 0) || !(h > 0)) return 0
   const f = Math.min(1, Math.max(0, frac))
   const gu = Math.min(1.5, gust)
