@@ -4,10 +4,11 @@ import { ITEMS } from '../shared/items'
 import { EQUIP_PARTS, emptyEquipped, equipOf, type Equipped } from '../shared/equip'
 import { bountyOf, isBountyId, type BountyState } from '../shared/bounty'
 import { parseStats } from '../shared/stats'
-import { HOME_STATION, isWaystationId, type WaystationId } from '../shared/waystation'
+
 import type { InventorySlot, ItemId } from '../shared/types'
 import type { SavedProfile } from '../shared/domain/player/profile'
 import { sanitizeInventory } from '../shared/domain/player/inventorySanitize'
+import { sanitizeVisited } from '../shared/domain/player/visitedSanitize'
 import type { ProfileRepository } from './domain/profileRepository'
 
 // 「存档里有什么」是玩家规则，定义搬到了 shared/domain/player/profile.ts。
@@ -73,18 +74,15 @@ function parseEquipped(raw: string | undefined): Equipped {
  * 并且**永远保底含中心村那一座** —— 玩家一出生就站在那儿，
  * 存档里没有它（老存档、或者被改坏了）不该导致「连家都传不回去」。
  */
-function parseVisited(raw: string | undefined): WaystationId[] {
-  const out = new Set<WaystationId>([HOME_STATION])
-  if (raw !== undefined) {
-    let v: unknown
-    try {
-      v = JSON.parse(raw)
-    } catch {
-      return [...out]
-    }
-    if (Array.isArray(v)) for (const id of v) if (isWaystationId(id)) out.add(id)
+function parseVisited(raw: string | undefined): ReturnType<typeof sanitizeVisited> {
+  if (raw === undefined) return sanitizeVisited(undefined)
+  let v: unknown
+  try {
+    v = JSON.parse(raw)
+  } catch {
+    return sanitizeVisited(undefined)
   }
-  return [...out]
+  return sanitizeVisited(v)
 }
 
 /**
