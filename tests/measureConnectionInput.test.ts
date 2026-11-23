@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { runScript, TEST_MS } from './helpers/spawnScript'
+import { expectCleanFailure } from './helpers/cleanFailure'
 
 /** measure-connection.mjs 的数值参数写错要在启动服务端前说人话退出。 */
 const SCRIPT = 'scripts/measure-connection.mjs'
@@ -12,11 +13,12 @@ describe('measure-connection.mjs 的参数边界', () => {
     ['bots', '0'],
     ['sec', '-1'],
   ])('--%s=%s 时干净报错退出，不把 NaN 指标污染成假结果', async (name, value) => {
-    const { status, out } = await runScript(SCRIPT, [`--${name}`, value, ...BASE])
-    expect(status, out).toBe(1)
-    expect(out).not.toContain('TypeError')
-    expect(out).toMatch(/--/)
-    expect(out).not.toContain('NaN')
+    const r = await runScript(SCRIPT, [`--${name}`, value, ...BASE])
+    expectCleanFailure(r, `--${name}`)
+    expect(r.status, r.out).toBe(1)
+    expect(r.out, r.out).toMatch(/必须是正整数/)
+    expect(r.out, r.out).not.toMatch(/NaN/)
+    expect(r.out, r.out).not.toMatch(/at async|node:internal/)
   }, TEST_MS)
 
   it('合法参数能跑通，不是永远 exit 1 的假门', async () => {
