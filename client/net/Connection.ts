@@ -341,7 +341,13 @@ export class Connection {
           || !isFiniteNumber(msg.tick) || !isFiniteNumber(msg.ackSeq)) return
         // 六个数组里混进空项时都要跳过：场景对它们一律无条件解引用 / 遍历，
         // 只守 players 会让 mobs/drops/projectiles/fields 里的 null 崩在同一帧。
-        const keepRecords = <T>(xs: T[]): T[] => xs.filter((x): x is T => isRecord(x))
+        // 记录还必须有非空字符串 id：渲染与插值都按 id 建 Map，缺 id 的
+        // 坏记录会一起挤到 undefined/'' 那个键上，把合法实体顶掉。
+        const keepRecords = <T>(xs: T[]): T[] => xs.filter((x): x is T => {
+          if (!isRecord(x)) return false
+          const id = (x as Record<string, unknown>).id
+          return typeof id === 'string' && id.length > 0
+        })
         const players = keepRecords(msg.players)
         const mobs = keepRecords(msg.mobs)
         const drops = keepRecords(msg.drops)
