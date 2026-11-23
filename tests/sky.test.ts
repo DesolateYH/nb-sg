@@ -106,6 +106,14 @@ describe('dayPhase', () => {
     expect(dayPhase(0.1)).toContain('昼')
     expect(dayPhase(0.8)).toContain('夜')
   })
+
+  it('非有限时刻退化成白昼 —— 与 dayTimeOf/skyOf 同一套兜底口径，'
+    + '不能落到「拂晓」那段', () => {
+    expect(dayPhase(NaN)).toBe(dayPhase(0))
+    expect(dayPhase(Infinity)).toBe('白昼')
+    expect(dayPhase(-Infinity)).toBe('白昼')
+    expect(dayPhase(NaN)).toBe('白昼')
+  })
 })
 
 describe('DayWatch', () => {

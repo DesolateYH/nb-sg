@@ -75,6 +75,10 @@ export type DayPhase = '白昼' | '黄昏' | '夜' | '拂晓'
 
 /** 这一刻叫什么。边界与 STOPS 大致对齐，但**不必精确** —— 它只用来播报 */
 export function dayPhase(t: number): DayPhase {
+  // 与 dayTimeOf/skyOf 同一套兜底：非有限时刻退化成正午那一段。
+  // 不兜的话 NaN/Infinity 三个比较全 false，会一路漏到「拂晓」——
+  // 播报一句「东边泛白」而画面停在正午，玩家根本对不上。
+  if (!Number.isFinite(t)) return dayPhase(0)
   if (t < 0.42) return '白昼'
   if (t < 0.60) return '黄昏'
   if (t < 0.90) return '夜'
