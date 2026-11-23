@@ -182,7 +182,9 @@ export class SaveCoordinator {
     let saved = 0
     let firstErr: unknown = null
     const started = Date.now()
-    const budget = opts.budgetMs
+    // 负预算没有意义：时钟回拨时 elapsed 为负，未夹取的话「elapsed >= 负预算」
+    // 会提前成立，一轮一条都不写。夹到 0；不传仍旧表示不设预算。
+    const budget = opts.budgetMs === undefined ? undefined : Math.max(0, opts.budgetMs)
     const spent = (): boolean => budget !== undefined && Date.now() - started >= budget
 
     const online = [...this.dirty]
