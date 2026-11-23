@@ -63,6 +63,12 @@ const has = (name) => argv.includes(`--${name}`)
 
 const ONLY = flag('only')
 const REPEAT = Number(flag('repeat', '1'))
+// --repeat 写成 0 / 负数 / 非数字时单配置分支一圈都不跑，laps 是空的却照常
+// 打到结尾打印「无失败项」exit 0 —— 零次测量不该冒充成功
+if (!Number.isInteger(REPEAT) || REPEAT < 1) {
+  console.error('参数错误：--repeat 至少给一个正整数，例如 --repeat 5')
+  process.exit(1)
+}
 const MATERIALS_ONLY = has('materials')
 /**
  * 两套角色配置。
