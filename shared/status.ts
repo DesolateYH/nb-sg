@@ -296,8 +296,13 @@ export function applyStatus(
  * 调用方：服务端拿返回值扣血/回血；客户端丢弃（HP 只走快照，
  * 预测 HP 必然发散），只借这个函数递减 remain 给图标计时用。
  */
+/** 没有跳时共享的空结果。调用方只 for..of 遍历，不会往里写 */
+const EMPTY_TICKS: readonly StatusTick[] = Object.freeze([])
+
 export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
-  if (!Array.isArray(list)) return []
+  if (!Array.isArray(list)) return EMPTY_TICKS as StatusTick[]
+  // 玩家/怪多数没有状态，而这个每个实体每个子步都跑；省掉一次数组分配。
+  if (list.length === 0) return EMPTY_TICKS as StatusTick[]
   const ticks: StatusTick[] = []
   const step = Number.isFinite(dt) && dt > 0 ? dt : 0
   for (let i = list.length - 1; i >= 0; i--) {
