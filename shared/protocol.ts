@@ -407,9 +407,28 @@ export function sanitizeChat(s: string): string {
     .trim()
     .slice(0, CHAT_MAX_LEN)
   // slice 按 UTF-16 码元数截，恰好切在一个 emoji 的两个代理项之间时
-  // 会留下孤立高位代理项，Phaser 画出来是替换字符。丢掉这半个字符，
-  // 宁可短一格也不画坏。
-  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut
+  // 会留下半个代理项，Phaser 画出来是替换字符。孤立的低位代理项（开头或
+  // 中间）同样画坏，原来只扫了末尾的高位那一种。这里逐码元走一遍，
+  // 成对的代理项原样保留，任何落单的都丢掉 —— 宁可短一格也不画坏。
+  return dropLoneSurrogates(cut)
+}
+
+function dropLoneSurrogates(s: string): string {
+  let out = ''
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i)
+    if (c >= 0xD800 && c <= 0xDBFF) {
+      const next = s.charCodeAt(i + 1)
+      if (next >= 0xDC00 && next <= 0xDFFF) {
+        out += s[i] + s[i + 1]
+        i++
+      }
+      continue
+    }
+    if (c >= 0xDC00 && c <= 0xDFFF) continue
+    out += s[i]
+  }
+  return out
 }
 
 /**
