@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import {
-  CHAT_COOLDOWN_S, MAX_CLIENT_MSG_BYTES,
+  CHAT_COOLDOWN_S, MAX_ACTION_BURST, MAX_CLIENT_MSG_BYTES,
   MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, PICKUP_RANGE, TICK_RATE,
 } from '../shared/constants'
 import { CLASSES, maxHpFor } from '../shared/classes'
@@ -1072,6 +1072,7 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
         inputBudget: MAX_INPUTS_PER_SEC,
         cmdBudget: MAX_CMDS_PER_SEC,
         chatCooldown: 0,
+        actionBudget: MAX_ACTION_BURST,
       })
       playerId = id
       // 入场成功，入场期限不再适用。**必须在这里标**：漏了的话一个正在玩的人
@@ -1101,6 +1102,16 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
     }
     const c = room.clients.get(playerId)
     if (!c) return
+
+    // input / chat 各有自己的配额与冷却；其余动作消息原来完全不限，
+    // 一条换一条全房 notice，刷起来能放大整房带宽。超限时静默丢弃，
+    // 不回 notice —— 回一条 notice 本身又是一次广播。
+    if (msg.t !== 'input' && msg.t !== 'chat') {
+      if (c.actionBudget !== undefined) {
+        if (c.actionBudget < 1) return
+        c.actionBudget -= 1
+      }
+    }
 
     switch (msg.t) {
       case 'input': {

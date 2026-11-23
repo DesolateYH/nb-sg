@@ -43,6 +43,8 @@ export interface ClientCtx {
    * 刷屏者一条消息换全房 N 条事件，是现成的放大入口。
    */
   chatWarnedAt?: number
+  /** 非输入类动作消息的配额；可选以兼容手搭 ctx 的单测 */
+  actionBudget?: number
 }
 
 export function newPlayer(

@@ -206,6 +206,14 @@ export const MAX_INPUTS_PER_SEC = 90
  * 丢子步会破坏 1:1 契约，被刷接口时角色位置会两端不一致。
  */
 export const MAX_CMDS_PER_SEC = 20
+/**
+ * 非输入类动作消息（买卖、拾取、采集、社交等）的通用频率闸。
+ * input 有自己的子步/命令配额、chat 有自己的冷却，其余消息原来一条都不限：
+ * 一条 `gather`/`shopSell` 就能换一条全房广播 notice，刷起来是现成的放大器。
+ * 30 的爆发够玩家连点八格背包卖货或连续操作，20/秒把持续刷屏压到正常手速。
+ */
+export const MAX_ACTION_BURST = 30
+export const MAX_ACTIONS_PER_SEC = 20
 
 // 断线重连
 export const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 16000]
