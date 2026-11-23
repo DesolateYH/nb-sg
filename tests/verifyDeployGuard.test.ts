@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import http from 'node:http'
 import { spawn } from 'node:child_process'
 import { WebSocketServer } from 'ws'
+import { KILL_MS, TEST_MS } from './helpers/spawnScript'
 
 /**
  * verify-deploy.mjs 连的是「未知的远端站点」：第二客户端可能因为房间满 /
@@ -50,7 +51,7 @@ describe('verify-deploy.mjs 的失败收尾', () => {
         child.stderr.setEncoding('utf8')
         child.stdout.on('data', (d: string) => { out += d })
         child.stderr.on('data', (d: string) => { out += d })
-        const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(`script timed out: ${out}`)) }, 15_000)
+        const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(`script timed out: ${out}`)) }, KILL_MS)
         child.on('close', (code) => { clearTimeout(timer); lastOut = out; resolve(code) })
       })
       const out = lastOut
@@ -63,5 +64,11 @@ describe('verify-deploy.mjs 的失败收尾', () => {
       wss.close()
       server.close()
     }
-  }, 30_000)
+  }, TEST_MS)
+
+  it('超时常量给足，避免多 lane 抢 CPU 时 WS 握手偶发超时', () => {
+    expect(KILL_MS).toBeGreaterThanOrEqual(90_000)
+    expect(TEST_MS).toBeGreaterThanOrEqual(120_000)
+    expect(TEST_MS).toBeGreaterThan(KILL_MS)
+  })
 })
