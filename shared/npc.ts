@@ -217,7 +217,11 @@ export function nearNpc(npc: NpcDef, x: number, y: number): boolean {
   if (!npc || typeof npc !== 'object') return false
   if (!Number.isFinite(npc.x) || !Number.isFinite(npc.y)) return false
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false
-  return Math.hypot(x - npc.x, y - npc.y) <= NPC_RANGE
+  const dx = x - npc.x
+  const dy = y - npc.y
+  // 欧氏距离不小于任一轴绝对差：一轴已超出交互半径就必然够不着，省下开方。
+  if (Math.abs(dx) > NPC_RANGE || Math.abs(dy) > NPC_RANGE) return false
+  return Math.hypot(dx, dy) <= NPC_RANGE
 }
 
 /** itemId 是不受信任的输入。这一条把它收窄到「货郎确实在卖的那几样」 */
