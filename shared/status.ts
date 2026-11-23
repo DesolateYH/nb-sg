@@ -394,7 +394,9 @@ export function statusMulOf(
     if (!Number.isFinite(s.mag) || s.mag <= 0) continue
     const stacks = Number.isFinite(s.stacks) && s.stacks >= 1
       ? Math.min(Math.floor(s.stacks), STATUSES[s.id].maxStacks ?? 1) : 1
-    const raw = Math.pow(s.mag, Math.max(1, stacks))
+    // 不可叠 / 单层状态指数恒为 1，pow(mag,1) 是恒等映射，白调一次。
+    const exp = Math.max(1, stacks)
+    const raw = exp === 1 ? s.mag : Math.pow(s.mag, exp)
     if (!Number.isFinite(raw) || raw <= 0) continue
     if (raw < 1 && raw < weaken) weaken = raw
     if (raw > 1 && raw > strengthen) strengthen = raw
