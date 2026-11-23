@@ -147,6 +147,32 @@ describe('组队', () => {
     expect(noticed(room, '满')).toBe(true)
   })
 
+  it('队伍满员时接受失败不该吞掉邀请 —— 有人退队后同一封还能接受', () => {
+    const { room, ps } = setup(PARTY_MAX + 1)
+    // 先凑满一支满员队伍
+    for (let i = 1; i < PARTY_MAX; i++) {
+      handlePartyInvite(room, 'p1', ps[i].id)
+      handlePartyAccept(room, ps[i].id)
+    }
+    expect(room.partyOf('p1')).toHaveLength(PARTY_MAX)
+
+    const last = ps[PARTY_MAX].id
+    handlePartyInvite(room, 'p1', last)
+    expect(room.invites.get(last)).toBe('p1')
+    handlePartyAccept(room, last)
+    expect(room.inParty(last)).toBe(false)
+    expect(noticed(room, '满')).toBe(true)
+    // joinParty 失败时邀请不该被消费掉
+    expect(room.invites.get(last)).toBe('p1')
+
+    // 有人退队腾出位置后，同一封邀请还能接着接受
+    handlePartyLeave(room, ps[1].id)
+    expect(room.partyOf('p1')).toHaveLength(PARTY_MAX - 1)
+    handlePartyAccept(room, last)
+    expect(room.inParty(last)).toBe(true)
+    expect(room.partyOf(last)).toContain('p1')
+  })
+
   it('已经在队里的人拉不进第二支队', () => {
     const { room, ps } = setup(3)
     handlePartyInvite(room, 'p1', 'p2')

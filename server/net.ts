@@ -609,11 +609,13 @@ export function handlePartyAccept(room: Room, playerId: string): void {
   // 邀请人可能已经断线了。**先判活人再消费邀请**：死了的接受不成立，
   // 但邀请要留着 —— 三秒后复活还能接受同一封，而不是被这一次误点吞掉
   if (!me || !host || me.dead || room.inParty(playerId)) return
-  room.invites.delete(playerId)
+  // **入队成功才消费邀请**：joinParty 满了会返回 false，失败时邀请要留着 ——
+  // 有人退队腾出位置后同一封还能再用，先删的话这一次失败就把邀请永久吞掉了
   if (!room.joinParty(hostId, playerId)) {
     room.events.push({ type: 'notice', playerId, text: '那支队伍已经满了' })
     return
   }
+  room.invites.delete(playerId)
   for (const id of room.partyOf(playerId)) {
     room.events.push({
       type: 'notice', playerId: id, text: `${me.nickname} 加入了队伍`,
