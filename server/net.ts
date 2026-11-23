@@ -387,7 +387,9 @@ export function handleShopBuy(
     return
   }
   const cost = price * count
-  if (p.wuzhu < cost) {
+  // 与 handleTravel 同口径：NaN < cost 恒 false，会让坏钱袋白拿商品；
+  // 非有限值一律按不够处理。
+  if (!(p.wuzhu >= cost)) {
     room.events.push({
       type: 'notice', playerId: p.id, text: `五铢不够，还差 ${cost - p.wuzhu}`,
     })
