@@ -643,3 +643,10 @@ tier 4（协议 schema / 部署 infra / 依赖升级），无 package.json/lock 
   `codex` tab 并用 `scripts/shot.mjs` 截图验收即可。
 - **图鉴点亮时播特效 / 音效** — 画面改动，node 环境测不到；等接了 Menu tab 后按
   `tests/_probe` 之外的既有渲染测试口径补截图验收。
+
+## LANE AR/5 延期 / 丢弃项（2026-11-23）
+
+- **stepProjectiles 每子步的 `[t]` / `[]` 候选数组**：改动本身是纯分配消除、行为零变化，但 vitest 下 `Array.prototype[Symbol.iterator]` / `push` 的 spy 会递归 OOM，找不到稳定的计数型 RED；未提交，backlog id 51 标记 rejected。若日后有可靠的分配计数手段（如 `--expose-gc` + heap diff）可重做。
+- **stepProjectiles 每子步新建 `{x,y}` targetPos 对象**：backlog id 50，改动方向是复用一个可变对象，但调用 `stepProjectile` 的引用是模块内部绑定，vi.spyOn 导出的函数拦不住，同样缺稳定 RED；留待更合适的探针。
+- **shadowRings 的 Array.from 对象分配**：`client/render/shadow.ts` 值导入 Phaser，node 单测碰不到，需像 `actorDir.ts` 那样先抽纯模块；本批 50 轮用尽，未做。
+- 本批未触碰 tier 4（协议 schema 破坏性变更 / 部署 infra / 依赖升级），无 package.json / lock 变更；未 push / remote / prod。
