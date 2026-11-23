@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findChromium } from './lib/chromium.mjs'
 import { validateShotOpts } from './lib/shotArgs.mjs'
+import { waitForCdpPage } from './lib/cdp.mjs'
 
 // ---------- 参数 ----------
 const argv = process.argv.slice(2)
@@ -189,19 +190,7 @@ const chrome = spawn(CHROME, [
   'about:blank',
 ], { stdio: 'ignore' })
 
-async function cdpPage() {
-  for (let i = 0; i < 40; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()
-      const page = list.find((t) => t.type === 'page')
-      if (page) return page
-    } catch { /* 还没起来 */ }
-    await new Promise((r) => setTimeout(r, 250))
-  }
-  throw new Error('CDP 连不上')
-}
-
-const page = await cdpPage()
+const page = await waitForCdpPage(PORT)
 const ws = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 64 * 1024 * 1024 })
 await new Promise((res) => ws.once('open', res))
 
