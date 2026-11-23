@@ -76,6 +76,10 @@ describe('partyShare', () => {
     expect(partyShare(Infinity, 2)).toBe(0)
     expect(partyShare(-50, 2)).toBe(0)
   })
+
+  it('金额乘倍率溢出成 Infinity 时退化成 0 —— 不能凭空造出无限经验', () => {
+    expect(partyShare(Number.MAX_VALUE, 2)).toBe(0)
+  })
 })
 
 describe('组队', () => {

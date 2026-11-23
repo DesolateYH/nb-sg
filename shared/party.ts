@@ -41,7 +41,9 @@ export function partyShare(amount: number, n: number): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0
   if (!Number.isFinite(n) || n < 1) return 0
   if (n <= 1) return amount
-  return Math.round((amount * PARTY_TOTAL_MUL) / n)
+  const result = Math.round((amount * PARTY_TOTAL_MUL) / n)
+  // amount 本身有限，乘倍率仍可能溢出成 Infinity；退化成 0，别造出无限经验
+  return Number.isFinite(result) ? result : 0
 }
 
 /**
