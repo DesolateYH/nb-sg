@@ -188,11 +188,27 @@ export function touchLayout(
   // 200×150 的 slot2 y=5.5），整颗按钮点不到。放不下就压缩行距，让最上一行的
   // 中心仍留在安全区上缘以内。正常屏 room 远大于所需高度，min 取恒等值，排版不变。
   const rows = Math.ceil(slotCount / perRow)
-  const firstY = bottom - 46 * s
-  const room = firstY - (safe.y + skillR)
-  const rowPitch = rows > 1
-    ? Math.min(pitch, Math.max(0, room / (rows - 1)))
-    : pitch
+  const minY = safe.y + skillR              // 中心能到的最上位置
+  const maxY = bottom - skillR              // 中心能到的最下位置
+  const wantY = bottom - 46 * s             // 原本第 0 行的中心
+  const room = wantY - minY
+  // room>0：首行本就在带内，只压缩行距把整叠塞进去（正常屏/320×180/200×150 走这条，
+  // 逐像素不变）。room<=0：首行已越过上缘（如 200×59 的 wantY=19.9 < r=20.4），
+  // 把行距 clamp 到 0 会让 7 颗叠成一点、只有 slot0 按得到；这时把整叠压进
+  // [minY,maxY] 的带宽：最底行贴 maxY，逐行等比退到 minY，间距取带宽的 (rows-1)
+  // 等分 —— 带宽为正时严格为正、有限，于是每颗中心 distinct 且都落得到、按得到。
+  let rowPitch: number
+  let firstY: number
+  if (rows <= 1) {
+    rowPitch = pitch
+    firstY = Math.min(maxY, Math.max(minY, wantY))
+  } else if (room > 0) {
+    rowPitch = Math.min(pitch, room / (rows - 1))
+    firstY = wantY
+  } else {
+    rowPitch = (maxY - minY) / (rows - 1)
+    firstY = maxY
+  }
   for (let i = 0; i < slotCount; i++) {
     const col = i % perRow
     const row = Math.floor(i / perRow)

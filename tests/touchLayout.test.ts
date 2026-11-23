@@ -456,6 +456,28 @@ describe('极窄矮屏上的技能换行', () => {
     })
   }
 
+  /**
+   * 复核 falsifier：200×59 时 uiScale 触底 0.85，skillR=20.4、单列 7 行，
+   * firstY = 59 - 46*0.85 = 19.9 < r=20.4，`room = firstY - r = -0.5` 为负。
+   * 上一版把行距 clamp 成 `max(0, room/(rows-1)) = 0`，7 颗中心全叠在 y=19.9
+   * （已在视口上缘之外），hitButton 对每一颗都返回 slot0 —— 只有第一颗按得到。
+   * 垂直 room 为负也要把整叠压进 [r, viewH-r] 的带宽里，逐颗 distinct、可命中。
+   */
+  it('200×59 垂直 room 为负时 7 颗中心仍逐颗 distinct、在视口内且都按得到', () => {
+    const l = touchLayout(200, 59, 7)
+    const skills = l.buttons.filter((b) => b.slot >= 0)
+    expect(skills).toHaveLength(7)
+    const ys = skills.map((b) => b.y)
+    // 单列布局 x 全相同，中心必须靠 y 区分，否则 hitButton 只会命中第一颗
+    expect(new Set(ys).size, '7 颗中心必须互不相同').toBe(7)
+    for (const b of skills) {
+      expect(Number.isFinite(b.y), `${b.id} 中心非有限`).toBe(true)
+      expect(b.y, `${b.id} 中心越过上缘`).toBeGreaterThanOrEqual(b.r)
+      expect(b.y, `${b.id} 中心越过下缘`).toBeLessThanOrEqual(59 - b.r)
+      expect(hitButton(l, b.x, b.y)?.id, `${b.id} 按不到`).toBe(b.id)
+    }
+  })
+
   // 行距只在放不下时才压缩：正常手机布局里的技能 y 必须逐像素保持原样
   it('390×844 的技能行距不变 —— 不为矮屏修 bug 而挪动正常手机的一颗按钮', () => {
     const s = 390 / 420
