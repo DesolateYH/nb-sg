@@ -45,6 +45,9 @@ export function cullAoi<T extends Positioned>(
   items: T[], px: number, py: number, radius = AOI_RADIUS,
 ): T[] {
   if (!Array.isArray(items)) return []
+  // 四类实体里 drops/projectiles/fields 常常整表为空，而每 tick 每客户端都要裁一遍。
+  // 空表直接给新空数组，省掉 filter 调用与每次新建的回调闭包（不共享引用）。
+  if (items.length === 0) return []
   return items.filter((i) => {
     if (!i || typeof i !== 'object') return false
     if (!Number.isFinite(i.x) || !Number.isFinite(i.y)) return false
