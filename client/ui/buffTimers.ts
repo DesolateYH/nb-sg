@@ -22,6 +22,8 @@ export interface BuffRow {
 
 export function buffTimerRows(list: StatusNet[] | null, max = 4): BuffRow[] {
   if (!Array.isArray(list)) return []
+  // HUD 每帧都调，绝大多数时候角色身上没有状态；空表早退省掉建行、排序与切片。
+  if (list.length === 0) return []
   const rows: BuffRow[] = []
   for (const s of list) {
     if (!s || typeof s.id !== 'string'
