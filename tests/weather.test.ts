@@ -114,6 +114,12 @@ describe('weatherName', () => {
     expect(weatherName(null as never)).toBe('晴')
     expect(weatherName(undefined as never)).toBe('晴')
   })
+
+  it('原型键 id 退化成晴名 —— 不能把 Object.prototype 上的函数当天气名漏出去', () => {
+    expect(weatherName('toString' as never)).toBe('晴')
+    expect(weatherName('constructor' as never)).toBe('晴')
+    expect(weatherName('__proto__' as never)).toBe('晴')
+  })
 })
 
 describe('trackFadeMul —— 脚印的褪色倍率', () => {

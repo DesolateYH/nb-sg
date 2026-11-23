@@ -87,5 +87,7 @@ const NAME: Record<WeatherId, string> = {
 }
 
 export function weatherName(id: WeatherId): string {
-  return NAME[id] ?? NAME.clear
+  // id 是外部输入：'toString' 之类的原型键会从 Object.prototype 上捞到函数，
+  // `??` 挡不住（函数不是 null/undefined）。只认自有属性，其余退化成晴名。
+  return Object.prototype.hasOwnProperty.call(NAME, id) ? NAME[id] : NAME.clear
 }
