@@ -63,6 +63,20 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   dmgDealtMul: 'dot',
   // 唤灵之盾有自己的护罩光环，不与昏迷的「转星」混为一谈
   absorb: 'shield',
+  // 颤栗是有害的命中下降，走红调；轻灵/破邪是自身的防护与精准，走护体光环
+  accuracyDown: 'dot',
+  accuracyUp: 'block',
+  evasionUp: 'block',
+  // 反伤是护体类自身增益，与玄盾同一档护罩光环
+  reflect: 'shield',
+  // 破甲是有害的防御削减，与衰弱的红调一致
+  defenseDown: 'dot',
+  // 免疫是护体类自身增益，与玄盾同一档护罩光环
+  controlImmune: 'shield',
+  // 抗性是护体类自身增益，与免疫同一档
+  statusResist: 'shield',
+  // 嘲讽是护体类自身增益，与免疫同一档
+  taunt: 'shield',
 }
 
 /**

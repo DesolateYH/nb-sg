@@ -13,10 +13,39 @@ export type StatusId =
   | 'shehun' | 'zhisi' | 'zhuihunfengjian' | 'fuzu' | 'jiying' | 'xuanyun'
   | 'xiandun' | 'zhongshang' | 'shuairuo' | 'wuli' | 'xuruo' | 'huanlingzhi' | 'yishang'
   | 'huanmeng'
+  // 官方命中/回避三兄弟：颤栗（飞羽弩箭）、轻灵（燕行术）、破邪（凝神静心）。
+  // 官方原文见 reference §3.5 / §3.6，幅度是官方点数、换算见 shared/accuracy.ts
+  | 'zhanli' | 'qingling' | 'poxie'
+  // demo 自创：反伤（受击时把一部分伤害弹回攻击者）
+  | 'fanshang'
+  // 官方游侠 120 级鲲鹏凌九霄「移除破甲虚弱」，破甲由此进入状态目录
+  | 'pojia'
+  // 官方唤灵 110 级云篆玄灵阵「免疫减速」，本 demo 推广为控制免疫
+  | 'mianyi'
+  // demo 自创：治疗增效（受到治疗提升），复用已有的 healTakenMul 通道
+  | 'zhiliao'
+  // demo 自创：抗性（缩短挂到身上的异常时长）
+  | 'kangxing'
+  // demo 自创：嘲讽（强制敌人锁定自己）
+  | 'chaofeng'
+  // 官方唤灵 60 级铃音琳琅「附近队友造成的伤害提升」
+  | 'linyun'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
   | 'dmgTakenMul' | 'healTakenMul' | 'attrDown' | 'dmgDealtMul' | 'absorb'
+  /** 命中点数增减（颤栗为负、破邪为正），读法见 shared/accuracy.ts */
+  | 'accuracyDown' | 'accuracyUp' | 'evasionUp'
+  /** 反伤比例，读法见 shared/reflect.ts */
+  | 'reflect'
+  /** 防御下降点数，读法见 shared/defense.ts */
+  | 'defenseDown'
+  /** 控制免疫标记，读法见 shared/immunity.ts */
+  | 'controlImmune'
+  /** 异常时长抗性比例，读法见 shared/statusResist.ts */
+  | 'statusResist'
+  /** 嘲讽标记，读法见 shared/taunt.ts */
+  | 'taunt'
 
 export interface StatusDef {
   /** 官方叫法 */
@@ -167,6 +196,44 @@ export const STATUSES: Record<StatusId, StatusDef> = {
     name: '幻梦', glyph: '梦', color: 0xb58fe0, harmful: true,
     effect: 'moveMul', maxStacks: 3, trigger: { id: 'xuanyun', duration: 2 },
   },
+
+  // ---------- 官方命中/回避三兄弟 ----------
+  // 官方游侠 15 级飞羽弩箭「颤栗（命中率 −10）」。−10 是官方明写的点数，
+  // 时长官方未公布，demo 取 9 秒（自创），换算到百分比见 shared/accuracy.ts
+  zhanli: { name: '颤栗', glyph: '颤', color: 0x9a7ac0, harmful: true, effect: 'accuracyDown' },
+  // 官方仙术士 10 级燕行术「轻灵（回避 +8）」，+8 是官方点数，demo 取 15 秒。
+  // 有益状态所以 harmful=false：太极清灵术的驱散不碰它
+  qingling: { name: '轻灵', glyph: '灵', color: 0x7bf5a8, harmful: false, effect: 'evasionUp' },
+  // 官方仙术士 15 级凝神静心「破邪（命中 +40）」，+40 是官方点数，demo 取 15 秒
+  poxie: { name: '破邪', glyph: '邪', color: 0xe8d47a, harmful: false, effect: 'accuracyUp' },
+
+  // demo 自创：反伤。官方没有这个状态名，但「伤害部分转换」类机制
+  // （唤灵真言灵障的护盾）说明原作有受击转化思路，这里借来做一个自身增益。
+  // 比例官方未公布，取 30%（自创），时长 8 秒（自创）
+  fanshang: { name: '反伤', glyph: '反', color: 0xd94f4f, harmful: false, effect: 'reflect' },
+
+  // 官方游侠 120 级鲲鹏凌九霄明文提到「破甲」，但没给破甲的定义或时长。
+  // demo 定义为「防御 −mag 点」，mag 取 20、时长 9 秒，均为自创
+  pojia: { name: '破甲', glyph: '甲', color: 0xc46a4f, harmful: true, effect: 'defenseDown' },
+
+  // 官方 110 级云篆玄灵阵明文「免疫减速」。demo 把这条推广到全部控制/减速类
+  // 状态（清单见 shared/immunity.ts），但**不挡伤害类**。时长 9 秒 demo 自创
+  mianyi: { name: '免疫', glyph: '免', color: 0xf0e8a8, harmful: false, effect: 'controlImmune' },
+
+  // demo 自创：治疗增效。mag 就是受治疗乘数（>1 增强），时长 9 秒。
+  // 与重伤（healTakenMul <1）一增一减，走 statusMulOf 既有的相乘规则
+  zhiliao: { name: '增效', glyph: '愈', color: 0x6ce0a8, harmful: false, effect: 'healTakenMul' },
+
+  // demo 自创：抗性。mag 是异常时长削减比例，封顶 80%（防止完全免疫一切）。
+  // 与免疫（mianyi）的区别：免疫是完全挡住控制清单，抗性是缩短**所有**异常
+  kangxing: { name: '抗性', glyph: '抗', color: 0x9fd4e8, harmful: false, effect: 'statusResist' },
+
+  // demo 自创：嘲讽。持续时间 6 秒（自创），带此状态者成为敌人的强制目标
+  chaofeng: { name: '嘲讽', glyph: '嘲', color: 0xf0a05f, harmful: false, effect: 'taunt' },
+
+  // 官方 60 级铃音琳琅「附近队友造成的伤害提升」。幅度官方未公布，
+  // demo 取 +15%（mag=1.15），复用 dmgDealtMul 通道，有益所以驱散不碰
+  linyun: { name: '灵韵', glyph: '韵', color: 0xf0d47a, harmful: false, effect: 'dmgDealtMul' },
 }
 
 /**

@@ -42,6 +42,22 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
         return `${def.name} 造成伤害 ×${a.mag ?? 1}，最多 ${def.maxStacks ?? 1} 层，持续 ${a.duration} 秒`
       case 'absorb':
         return `${def.name} 可吸收 ${a.mag ?? 0} 点伤害，持续 ${a.duration} 秒`
+      case 'accuracyDown':
+        return `${def.name} 命中 ${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'accuracyUp':
+        return `${def.name} 命中 +${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'evasionUp':
+        return `${def.name} 回避 +${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'reflect':
+        return `${def.name} 反弹所受伤害的 ${Math.round((a.mag ?? 0) * 100)}%，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'defenseDown':
+        return `${def.name} 防御 −${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'controlImmune':
+        return `${def.name} 免疫控制与减速，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'statusResist':
+        return `${def.name} 异常持续时间 −${Math.round((a.mag ?? 0) * 100)}%，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'taunt':
+        return `${def.name} 强制敌人锁定自己，持续 ${a.duration} 秒${cap}${trigger}`
     }
   })
 }

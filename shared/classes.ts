@@ -30,6 +30,8 @@ export type AttackSpec =
       lowHpBonus?: { threshold: number; bonus: number }
       /** 目标生命比例高于阈值时追加伤害（唤灵 80 级灵飞尊威） */
       highHpBonus?: { threshold: number; bonus: number }
+      /** 目标带指定状态时必定暴击（官方游侠 110 矢灵镇雷霆的机制入口） */
+      forcedCritWhen?: StatusId[]
     }
   | { kind: 'self_aoe'; radius: number; dmgMul: number; dmgType: DmgType; knockback: number }
   | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; dmgType: DmgType; maxRange: number; applies?: StatusApply[] }
@@ -347,10 +349,21 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
       // 官方「己方多人疾影（移动 +15）+ 轻灵（回避 +8）」。
       // demo 做成己方单体（多人目标选择留到组队那一轮），**轻灵待第 3 轮**。
       // 1.15 与 15 秒都是 demo 自创：官方的 +15 是移动力点数，无从换算
+      // 官方「己方多人疾影（移动 +15）+ 轻灵（回避 +8）」。多人目标选择留到组队那轮，
+      // 这里把官方明文的两条状态都补全：轻灵 +8 是官方点数，时长 15 秒 demo 自创
       { name: '燕行术', level: 10, cd: 12, castTime: 0,
         spec: { kind: 'ally_buff', range: 208,
-          applies: [{ id: 'jiying', duration: 15, mag: 1.15 }] },
+          applies: [
+            { id: 'jiying', duration: 15, mag: 1.15 },
+            { id: 'qingling', duration: 15, mag: 8 },
+          ] },
         official: { level: 10, range: null } },
+      // 官方 15 级凝神静心「己方多人破邪（命中 +40）」。
+      // +40 是官方点数，多人目标选择留到组队轮，这里按己方单体实现；时长 15 秒 demo 自创
+      { name: '凝神静心', level: 15, cd: 12, castTime: 0,
+        spec: { kind: 'ally_buff', range: 208,
+          applies: [{ id: 'poxie', duration: 15, mag: 40 }] },
+        official: { level: 15, range: null } },
       // 官方 15 级、260、**「需要较长的蓄气时间」**。这是仙术士唯一要蓄气的招
       { name: '寒冰刺', level: 15, cd: 6, castTime: 0.6,
         spec: { kind: 'projectile', proj: 'hanbing', speed: 380, radius: 10,
@@ -406,9 +419,21 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'projectile', proj: 'lingming', speed: 400, radius: 11,
           dmgMul: 1.65, dmgType: 'magic', maxRange: 192 },
         official: { level: 20, range: 240 } },
+      // 官方 30 级青铃合明「小法阵：附近队友受到伤害降低」。
+      // 半径/时长官方未公布，借游侠御箭阵的 0.9 减伤与 10 秒，明标 demo 自创
+      { name: '青铃合明', level: 30, cd: 12, castTime: 0,
+        spec: { kind: 'guard_field', range: 208, radius: 130,
+          applies: [{ id: 'xiandun', duration: 1.5, mag: 0.9 }], duration: 10 },
+        official: { level: 30, range: null } },
       // 官方 70 级百川激铃「多目标；虚弱（全属性 −3）」。
       // 形状沿用唤灵唯一的群攻（灵脉结络的前方线形）；官方 70 级未公布距离，
       // 借唤灵主力档 240 × 0.8 = 192。持续时长 demo 自创。
+      // 官方 60 级铃音琳琅「小法阵：附近队友造成的伤害提升」。
+      // 幅度/半径/时长官方未公布，demo 取 +15%、半径130、10秒
+      { name: '铃音琳琅', level: 60, cd: 12, castTime: 0,
+        spec: { kind: 'guard_field', range: 208, radius: 130,
+          applies: [{ id: 'linyun', duration: 1.5, mag: 1.15 }], duration: 10 },
+        official: { level: 60, range: null } },
       { name: '百川激铃', level: 70, cd: 10, castTime: 0,
         spec: { kind: 'line_aoe', range: 192, width: 76, dmgMul: 1.8, dmgType: 'magic',
           applies: [{ id: 'xuruo', duration: 9, mag: 3 }] },
@@ -527,7 +552,11 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
       // 阈值 30% 与加成 40 点官方未公布，demo 自创。
       { name: '星火长羽', level: 80, cd: 10, castTime: 0,
         spec: { kind: 'targeted', range: 264, dmgMul: 1.8, dmgType: 'phys',
-          lowHpBonus: { threshold: 0.3, bonus: 40 } },
+          lowHpBonus: { threshold: 0.3, bonus: 40 },
+          // 官方 110 级矢灵镇雷霆「目标带追魂/缚足时必定暴击」。技能栏上限 14
+          // 已被 90 级前的招式占满，新增招式要动协议（tier 4），所以 demo 把
+          // 这条必暴机制承载在 80 级这招上，触发条件仍是官方那两条状态。
+          forcedCritWhen: ['zhuihun', 'zhuihunfengjian', 'fuzu'] },
         official: { level: 80, range: 330 } },
       // 官方 90 级万箭穿心「前方区域持续落箭 + 缚足」。
       // 半径/间隔/时长官方未公布，demo 自创；缚足取 −50%。
