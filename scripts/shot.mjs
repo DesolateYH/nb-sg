@@ -16,6 +16,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findChromium } from './lib/chromium.mjs'
+import { validateShotOpts } from './lib/shotArgs.mjs'
+import { waitForCdpPage } from './lib/cdp.mjs'
 
 // ---------- 参数 ----------
 const argv = process.argv.slice(2)
@@ -124,25 +126,11 @@ const OPT = {
   // 表达式里可以用 game（Phaser.Game）与 scene（game 场景）。
   probe: arg('probe', null),
 }
-// 数值参数写错会变成 NaN 并直接进入快照/截图（悬赏进度、坐标、朝向、世界时钟），
-// 脚本还照样 exit 0。在起浏览器之前先说人话退出。
-if (!Number.isInteger(OPT.bountyKilled) || OPT.bountyKilled < 0) {
-  console.error('参数错误：--bounty-killed 必须是非负整数')
+// 全部参数在起浏览器前过一遍纯校验：第一条错误说人话退出。
+const argError = validateShotOpts(OPT)
+if (argError) {
+  console.error(argError)
   process.exit(1)
-}
-if (OPT.at !== null) {
-  const parts = String(OPT.at).split(',')
-  if (parts.length !== 2 || parts.some((v) => v.trim() === '' || !Number.isFinite(Number(v)))) {
-    console.error('参数错误：--at 形如 2400,2400（世界坐标 x,y）')
-    process.exit(1)
-  }
-}
-if (OPT.daytime !== null) {
-  const t = Number(OPT.daytime)
-  if (!Number.isFinite(t) || t < 0 || t > 1) {
-    console.error('参数错误：--daytime 必须是 0..1 的数')
-    process.exit(1)
-  }
 }
 
 
@@ -202,19 +190,7 @@ const chrome = spawn(CHROME, [
   'about:blank',
 ], { stdio: 'ignore' })
 
-async function cdpPage() {
-  for (let i = 0; i < 40; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()
-      const page = list.find((t) => t.type === 'page')
-      if (page) return page
-    } catch { /* 还没起来 */ }
-    await new Promise((r) => setTimeout(r, 250))
-  }
-  throw new Error('CDP 连不上')
-}
-
-const page = await cdpPage()
+const page = await waitForCdpPage(PORT)
 const ws = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 64 * 1024 * 1024 })
 await new Promise((res) => ws.once('open', res))
 

@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import WebSocket from 'ws'
 import { startServer } from '../server/index.ts'
 import { findChromium } from './lib/chromium.mjs'
+import { waitForCdpPage } from './lib/cdp.mjs'
 import { CLASS_IDS } from '../shared/classes.ts'
 import { CENTER_X, CENTER_Y, INPUT_SEND_MS, SUBSTEPS_PER_TICK, TICK_RATE } from '../shared/constants.ts'
 
@@ -30,24 +31,32 @@ function arg(name, fallback = null) {
   const v = argv[i + 1]
   return v && !v.startsWith('--') ? v : true
 }
+// 布尔开关靠 arg() 返回 true 工作，但数值开关拿到 true 会被 Number(true) 悄悄变成 1。
+// 数值字段统一走这里：无值就当 NaN，交给下方校验说人话退出。
+function numArg(name, fallback) {
+  const v = arg(name, null)
+  if (v === null) return Number(fallback)
+  return v === true ? NaN : Number(v)
+}
+
 const OPT = {
-  bots: Number(arg('bots', 7)),
-  seconds: Number(arg('sec', 20)),
+  bots: numArg('bots', 7),
+  seconds: numArg('sec', 20),
   browser: !arg('no-browser', false),
   build: arg('build', 'on') !== 'off',
   // 阈值。默认值是在这台机器的基线上定的，压到更多人时用命令行放宽。
   //
   // tick 19.4 而不是 19.5：`setInterval(50)` 本身就不精确，空载也只有 19.5 上下，
   // 卡到 19.4 以下才说明 runTick 真的超预算了。
-  tickHzMin: Number(arg('tick-min', 19.4)),
-  frameP95Max: Number(arg('frame-p95-max', 40)),
-  blockMax: Number(arg('block-max', 200)),
+  tickHzMin: numArg('tick-min', 19.4),
+  frameP95Max: numArg('frame-p95-max', 40),
+  blockMax: numArg('block-max', 200),
   // 每客户端线路入站上限。线上那台的公网上行实测 ~78 KB/s，8 个人分摊
   // 就是不到 10 KB/s 一个人 —— 这一栏是**唯一直接对着线上瓶颈的闸**
-  kbMax: Number(arg('kb-max', 10)),
+  kbMax: numArg('kb-max', 10),
   // 快照到达间隔的 p95。标称 50ms，150 已经是「三帧才来一次」——
   // 再高客户端手里的位置就旧得连 RANGE_SLACK 都盖不住了
-  gapP95Max: Number(arg('gap-p95-max', 150)),
+  gapP95Max: numArg('gap-p95-max', 150),
   // 采一份 CPU profile，打印自身耗时前 20 的函数。诊断用 ——
   // 「主线程被占住 1000ms/s」只说明堵了，不说明堵在哪，而没有这一栏就只能靠猜
   profile: !!arg('profile', false),
@@ -270,17 +279,7 @@ if (OPT.browser) {
     'about:blank',
   ], { stdio: 'ignore' })
 
-  const page = await (async () => {
-    for (let i = 0; i < 40; i++) {
-      try {
-        const list = await (await fetch('http://127.0.0.1:9335/json/list')).json()
-        const p = list.find((t) => t.type === 'page')
-        if (p) return p
-      } catch { /* 还没起来 */ }
-      await sleep(250)
-    }
-    throw new Error('CDP 连不上')
-  })()
+  const page = await waitForCdpPage(9335, { sleep })
 
   cdp = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 64 * 1024 * 1024 })
   await new Promise((res) => cdp.once('open', res))

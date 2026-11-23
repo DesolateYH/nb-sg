@@ -686,3 +686,35 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
   --model opencode-go/hy4-flash-free --agent general --auto`，prompt 压成 CLAIM + 精简 diff +
   逐字 RED/GREEN，写明「Do NOT run the full test suite / 不要 spawn 子进程」。
   REJECT 后同一会话继续追问（不换 ID），把 failure_scenario 先变成失败测试再修。
+
+## LANE AP/5（50 轮，测试与验证基建）
+
+本批只动测试脚本/工具/纯函数层，未改协议 schema、部署或依赖。沉淀给下一轮的事：
+
+- **spawn 型用例 flake 的根治在三处**：① 用 `node --import tsx <script>` 取代
+  `spawn('npx',['tsx',...])`——npx 每次要做本地 bin 解析，多 lane 抢 CPU 时冷启
+  30s+，正是 90s 超时的主要来源（脚本虽是 .mjs，但 import 了扩展名缺省的 .ts，
+  必须用 tsx 装载器，纯 `node script.mjs` 会 ERR_MODULE_NOT_FOUND）；
+  ② `detached:true` + 超时 `process.kill(-pid,'SIGKILL')` 杀**进程组**——这些脚本
+  会再起 WebSocket 服务/Chromium，只杀直接子进程时继承 stdio 的孙进程握着管道
+  写端，`close` 永不触发，promise 吊死；③ 统一 `KILL_MS`/`TEST_MS`（120s/150s）
+  并保证 `TEST_MS > KILL_MS`。全部在 `tests/helpers/spawnScript.ts`，别再各抄一份。
+
+- **快速门禁**：`npx vitest run --config vitest.fast.config.ts` 排除全部 7 个
+  spawn 型用例（包括 spawnScriptHelper 自己）、关文件并行、用 threads 池；
+  实测单文件 170ms（默认配置约 1.4s）。全量 `npm test` 留给收尾。
+
+- **共享 fuzz/对拍基建在 `tests/helpers/`**：`rng`（mulberry32，凭 seed 重放）、
+  `arbitraries`、`forAll`（失败记反例+有界 shrink）、`differential`（checkEquivalent）、
+  `golden`（trace 记录/回放/稳定摘要）、`hostile`（原型链键+类型混淆）、
+  `factories`/`tempDir`/`cleanFailure`。写新 property 用例先用这些，别重造。
+
+- **评审 REJECT 的高频模式**：哨兵值与合法值撞车（`undefined` 反例被当成「没失败」、
+  shrink 候选为 `undefined` 被当成「没找到」）、文档/枚举校验漏了链式形式
+  （`it.skipIf(...)`/`test.only.each(...)`）、自测输出没带必需 flag 导致前序断言
+  短路成空测、抽纯函数后调用方还剩一个变量引用旧语义（`failed` 从数字变函数仍被
+  插值）。REJECT 先按 `failure_scenario` 写失败测试，再修，再同会话复审。
+
+- **评审会话固定 `ses-falsify-si-ap`**：`opencode run --session ses-falsify-si-ap
+  --model opencode-go/hy4-flash-free --agent general --auto`，不换 ID、不加 --fork；
+  prompt 压成 CLAIM + diff + 逐字 RED/GREEN，写明「Do NOT run the full test suite」。

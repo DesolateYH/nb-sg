@@ -643,3 +643,20 @@ tier 4（协议 schema / 部署 infra / 依赖升级），无 package.json/lock 
   `codex` tab 并用 `scripts/shot.mjs` 截图验收即可。
 - **图鉴点亮时播特效 / 音效** — 画面改动，node 环境测不到；等接了 Menu tab 后按
   `tests/_probe` 之外的既有渲染测试口径补截图验收。
+
+## LANE AP/20 fuzz 发现：lineOfSight 端点不对称（未改，留人决策）
+
+用 `tests/helpers/{rng,forAll}` 对 `shared/pathfind.ts` 的 `lineOfSight` 做 fuzz 时发现
+**交换端点会得到不同结果**（Bresenham 取格与平手规则的方向性导致）。可复现反例
+（seed 198，grid 字符串按行展开、1=可走）：
+
+```
+lineOfSight(g, 0,1, 1,3) = false
+lineOfSight(g, 1,3, 0,1) = true
+grid = 01111111111001111101101100010110111111111110  (w=11,h=4)
+```
+
+本批没有改它：这是**既有行为**，改 LOS 判据会牵动寻路/视野/服务端可见性，
+属于要把两端行为一起重验的跨文件改动，本批的「不破坏既有行为」红线内不做。
+若确认要对称化，建议把判据换成对称的 supercover 或做双向或运算，并补上
+交换端点的 property 测试 + 截图验收视野边界。
