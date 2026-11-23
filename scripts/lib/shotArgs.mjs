@@ -1,10 +1,19 @@
 import { parseCoord, parseCoordList, parseDrag } from './coord.mjs'
+import { CLASS_IDS } from '../../shared/classes.ts'
 
 /**
  * shot.mjs 全部前置校验的唯一出处（纯函数：入参 → 第一条错误或 null）。
  * 起浏览器/构建之前跑一遍，脏参数说人话退出。
  */
 export function validateShotOpts(o) {
+  // 枚举类开关写错会 silently 走默认值（比如 --via touch 实际当成 key），
+  // 拍出来的图根本不是想验的那条路径，所以起浏览器前先拦。
+  if (!CLASS_IDS.includes(o.cls)) return '参数错误：--cls 必须是合法职业 id'
+  if (o.hud !== 'on' && o.hud !== 'off') return '参数错误：--hud 必须是 on|off'
+  if (o.via !== 'key' && o.via !== 'click') return '参数错误：--via 必须是 key|click'
+  const WEATHERS = ['rain', 'fog', 'dust', 'clear']
+  if (o.weather !== null && !WEATHERS.includes(o.weather)) return '参数错误：--weather 必须是 rain|fog|dust|clear'
+  if (o.face !== null && !Number.isFinite(Number(o.face))) return '参数错误：--face 必须是数字'
   if (!Number.isInteger(o.bountyKilled) || o.bountyKilled < 0) {
     return '参数错误：--bounty-killed 必须是非负整数'
   }

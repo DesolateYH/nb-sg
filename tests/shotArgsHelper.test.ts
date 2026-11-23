@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { validateShotOpts, type ShotOpts } from '../scripts/lib/shotArgs.mjs'
+import { CLASS_IDS } from '../shared/classes'
 
 const base: ShotOpts = {
   at: null, aim: null, moveto: null, drag: null, tap: null, click: null,
   bountyKilled: 0, daytime: null, slot: 1, wait: 3000, zoom: 1, bots: 0,
   notices: 0, freeze: null, eliteWindup: null,
+  cls: 'jianshi', hud: 'on', via: 'key', weather: null, face: null,
 }
 
 describe('validateShotOpts（快照参数前置校验）', () => {
@@ -42,6 +44,25 @@ describe('validateShotOpts（快照参数前置校验）', () => {
   it('坐标类参数走统一解析器，错误带 flag', () => {
     expect(validateShotOpts({ ...base, at: 'abc' })).toMatch(/--at/)
     expect(validateShotOpts({ ...base, drag: '1,2,3' })).toMatch(/--drag/)
+  })
+
+  it.each(['nope', 'KEY', ''])('cls=%s 不在职业表里时报错', (v) => {
+    expect(validateShotOpts({ ...base, cls: v })).toMatch(/--cls/)
+  })
+
+  it('每个合法职业都能通过', () => {
+    for (const cls of CLASS_IDS) expect(validateShotOpts({ ...base, cls })).toBeNull()
+  })
+
+  it.each(['off', 'on'])('hud=%s 是合法值', (v) => {
+    expect(validateShotOpts({ ...base, hud: v })).toBeNull()
+  })
+
+  it('hud/via/weather 非法值报错，face 非数字报错', () => {
+    expect(validateShotOpts({ ...base, hud: 'maybe' })).toMatch(/--hud/)
+    expect(validateShotOpts({ ...base, via: 'touch' })).toMatch(/--via/)
+    expect(validateShotOpts({ ...base, weather: 'snow' })).toMatch(/--weather/)
+    expect(validateShotOpts({ ...base, face: 'abc' })).toMatch(/--face/)
   })
 
   it('多参数同时非法时报第一个，顺序确定', () => {
