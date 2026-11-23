@@ -52,6 +52,8 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
         return `${def.name} 反弹所受伤害的 ${Math.round((a.mag ?? 0) * 100)}%，持续 ${a.duration} 秒${cap}${trigger}`
       case 'defenseDown':
         return `${def.name} 防御 −${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'controlImmune':
+        return `${def.name} 免疫控制与减速，持续 ${a.duration} 秒${cap}${trigger}`
     }
   })
 }

@@ -48,11 +48,13 @@ describe('状态目录', () => {
     }
   })
 
-  it('有益状态是再生、疾影、玄盾、唤灵之盾、轻灵、破邪与反伤', () => {
+  it('有益状态是再生、疾影、玄盾、唤灵之盾、轻灵、破邪、反伤与免疫', () => {
     const benign = Object.entries(STATUSES).filter(([, d]) => !d.harmful).map(([k]) => k)
     // 移速加成（疾影）、减伤（玄盾）、吸收盾（唤灵之盾）、
-    // 回避（轻灵）、命中（破邪）、反伤（fanshang）都是有益状态，驱散不碰
-    expect(benign).toEqual(['zaisheng', 'jiying', 'xiandun', 'huanlingzhi', 'qingling', 'poxie', 'fanshang'])
+    // 回避（轻灵）、命中（破邪）、反伤（fanshang）、免疫（mianyi）都是有益状态
+    expect(benign).toEqual([
+      'zaisheng', 'jiying', 'xiandun', 'huanlingzhi', 'qingling', 'poxie', 'fanshang', 'mianyi',
+    ])
   })
 })
 

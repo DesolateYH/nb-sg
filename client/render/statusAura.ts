@@ -71,6 +71,8 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   reflect: 'shield',
   // 破甲是有害的防御削减，与衰弱的红调一致
   defenseDown: 'dot',
+  // 免疫是护体类自身增益，与玄盾同一档护罩光环
+  controlImmune: 'shield',
 }
 
 /**

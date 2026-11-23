@@ -20,6 +20,8 @@ export type StatusId =
   | 'fanshang'
   // 官方游侠 120 级鲲鹏凌九霄「移除破甲虚弱」，破甲由此进入状态目录
   | 'pojia'
+  // 官方唤灵 110 级云篆玄灵阵「免疫减速」，本 demo 推广为控制免疫
+  | 'mianyi'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
@@ -30,6 +32,8 @@ export type StatusEffect =
   | 'reflect'
   /** 防御下降点数，读法见 shared/defense.ts */
   | 'defenseDown'
+  /** 控制免疫标记，读法见 shared/immunity.ts */
+  | 'controlImmune'
 
 export interface StatusDef {
   /** 官方叫法 */
@@ -199,6 +203,10 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   // 官方游侠 120 级鲲鹏凌九霄明文提到「破甲」，但没给破甲的定义或时长。
   // demo 定义为「防御 −mag 点」，mag 取 20、时长 9 秒，均为自创
   pojia: { name: '破甲', glyph: '甲', color: 0xc46a4f, harmful: true, effect: 'defenseDown' },
+
+  // 官方 110 级云篆玄灵阵明文「免疫减速」。demo 把这条推广到全部控制/减速类
+  // 状态（清单见 shared/immunity.ts），但**不挡伤害类**。时长 9 秒 demo 自创
+  mianyi: { name: '免疫', glyph: '免', color: 0xf0e8a8, harmful: false, effect: 'controlImmune' },
 }
 
 /**
