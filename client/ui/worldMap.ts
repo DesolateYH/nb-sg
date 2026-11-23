@@ -117,7 +117,11 @@ export function worldMapLayout(vw: number, vh: number): MapLayout {
 
 /** 世界坐标 → 全屏地图上的像素。正投影，两轴同一个比例 */
 export function toMap(wx: number, wy: number, l: MapLayout): { x: number; y: number } {
-  return { x: l.x + (wx / MAP_W) * l.size, y: l.y + (wy / MAP_H) * l.size }
+  // 坏快照里的坐标可能是 NaN / Infinity，参与乘法整颗点变成 NaN 像素，
+  // canvas 不会画 —— 自机标记就这么消失了。非有限坐标回退到中心村（出生点）。
+  const x = Number.isFinite(wx) ? wx : CENTER_X
+  const y = Number.isFinite(wy) ? wy : CENTER_Y
+  return { x: l.x + (x / MAP_W) * l.size, y: l.y + (y / MAP_H) * l.size }
 }
 
 export interface MapMark {
@@ -188,7 +192,10 @@ export function mapMarks(visited: readonly string[], selfX: number, selfY: numbe
   }
   // 自己画在**最后**：地图上点会挤在一起，被一座驿站盖住自己的位置
   // 是这块 UI 唯一不能出的错（和小地图同一条规矩）
-  out.push({ x: selfX, y: selfY, label: '', kind: 'self' })
+  // 坐标同样来自快照，非有限时回退到中心村，免得黄点被画在 NaN 上消失
+  const sx = Number.isFinite(selfX) ? selfX : CENTER_X
+  const sy = Number.isFinite(selfY) ? selfY : CENTER_Y
+  out.push({ x: sx, y: sy, label: '', kind: 'self' })
   return out
 }
 

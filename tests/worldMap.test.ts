@@ -159,6 +159,22 @@ describe('toMap', () => {
     const b = toMap(0, 1000, l)
     expect(a.x - l.x).toBeCloseTo(b.y - l.y, 6)
   })
+
+  /**
+   * 坏快照里坐标可能是 NaN。NaN 参与乘法整颗点算出 NaN 像素，canvas 不会画
+   * —— 自机标记就这么消失了。非有限坐标回退到中心村（出生点）。
+   */
+  it('非有限世界坐标回退到中心村，不把 NaN 像素交给渲染层', () => {
+    for (const [x, y] of [[NaN, NaN], [NaN, 100], [100, NaN], [Infinity, -Infinity]] as [number, number][]) {
+      const p = toMap(x, y, l)
+      const fx = Number.isFinite(x) ? x : CENTER_X
+      const fy = Number.isFinite(y) ? y : CENTER_Y
+      expect(Number.isFinite(p.x), `${x},${y} x`).toBe(true)
+      expect(Number.isFinite(p.y), `${x},${y} y`).toBe(true)
+      expect(p.x, `${x},${y} x`).toBeCloseTo(l.x + (fx / MAP_W) * l.size, 6)
+      expect(p.y, `${x},${y} y`).toBeCloseTo(l.y + (fy / MAP_H) * l.size, 6)
+    }
+  })
 })
 
 describe('mapMarks', () => {
@@ -196,6 +212,23 @@ describe('mapMarks', () => {
   it('自己那个点排在最后，画的时候压在最上层', () => {
     const marks = mapMarks([], 123, 456)
     expect(marks[marks.length - 1]).toEqual({ x: 123, y: 456, label: '', kind: 'self' })
+  })
+
+  /**
+   * 自机那颗黄点是「我在哪」的唯一答案。坏快照给 NaN / Infinity 坐标时它被画在
+   * NaN 上而整个消失，回退到中心村后点仍在最后一层压着别的标记。
+   */
+  it('自机坐标非有限时回退到中心村，黄点不消失', () => {
+    for (const [x, y] of [[NaN, NaN], [NaN, 100], [100, NaN], [Infinity, -Infinity]] as [number, number][]) {
+      const marks = mapMarks([], x, y)
+      const self = marks[marks.length - 1]
+      expect(self.kind).toBe('self')
+      expect(Number.isFinite(self.x), `${x},${y} x`).toBe(true)
+      expect(Number.isFinite(self.y), `${x},${y} y`).toBe(true)
+      expect(self.x, `${x},${y} x`).toBe(Number.isFinite(x) ? x : CENTER_X)
+      expect(self.y, `${x},${y} y`).toBe(Number.isFinite(y) ? y : CENTER_Y)
+      expect(marks.filter((m) => m.kind === 'self')).toHaveLength(1)
+    }
   })
 
   /**
@@ -292,6 +325,19 @@ describe('spotCircle', () => {
   it('无穷半径也回下限 7 —— 否则画出一个无限大的圈', () => {
     for (const r of [Infinity, -Infinity]) {
       expect(spotCircle({ x: CENTER_X, y: CENTER_Y, radius: r }, l).r).toBe(7)
+    }
+  })
+
+  /** 圆心走 toMap，非有限世界坐标同样要回退到中心村，不能把 NaN 交给渲染层 */
+  it('非有限圆心回退到中心村，圈画得出来', () => {
+    for (const [x, y] of [[NaN, NaN], [Infinity, 100]] as [number, number][]) {
+      const c = spotCircle({ x, y, radius: PATROL_RADIUS }, l)
+      const fx = Number.isFinite(x) ? x : CENTER_X
+      const fy = Number.isFinite(y) ? y : CENTER_Y
+      expect(Number.isFinite(c.x), `${x},${y} x`).toBe(true)
+      expect(Number.isFinite(c.y), `${x},${y} y`).toBe(true)
+      expect(c.x, `${x},${y} x`).toBeCloseTo(l.x + (fx / MAP_W) * l.size, 6)
+      expect(c.y, `${x},${y} y`).toBeCloseTo(l.y + (fy / MAP_H) * l.size, 6)
     }
   })
 
