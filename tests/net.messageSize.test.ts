@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { Room } from '../server/room'
 import { attachConnection } from '../server/net'
-import { MAX_CLIENT_MSG_BYTES, MAX_SKILL_SLOTS, WS_MAX_PAYLOAD_BYTES } from '../shared/constants'
+import { MAX_CLIENT_MSG_BYTES, MAX_INPUT_SEQ, MAX_SKILL_SLOTS, WS_MAX_PAYLOAD_BYTES } from '../shared/constants'
 import { parseClientMsg } from '../shared/protocol'
 import { FakeWebSocket, join } from './net.testkit'
 
@@ -12,8 +12,8 @@ function largestLegalInput(): string {
   return JSON.stringify({
     t: 'input',
     inputs: Array.from({ length: 60 }, () => ({
-      // seq 上界 MAX_SAFE_INTEGER 本身已被协议拒绝（毒包守卫），取最大的合法值
-      seq: Number.MAX_SAFE_INTEGER - 1,
+      // seq 上界 MAX_INPUT_SEQ 本身已被协议拒绝（毒包守卫），取最大的合法值
+      seq: MAX_INPUT_SEQ - 1,
       cmd: {
         type: 'cast', slot: MAX_SKILL_SLOTS - 1,
         x: -1234.5678901234567, y: -1234.5678901234567,

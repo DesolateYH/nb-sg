@@ -1,4 +1,6 @@
-import { CHAT_MAX_LEN, INVENTORY_SLOTS, MAX_SKILL_SLOTS, NICKNAME_MAX } from './constants'
+import {
+  CHAT_MAX_LEN, INVENTORY_SLOTS, MAX_INPUT_SEQ, MAX_SKILL_SLOTS, NICKNAME_MAX,
+} from './constants'
 import { isClassId } from './classes'
 import { STOCK, isStockItem } from './npc'
 import { isEquipPart, type EquipPart, type Equipped } from './equip'
@@ -492,12 +494,12 @@ function parseCommand(v: unknown): Command | null {
 function parseInput(v: unknown): Input | null {
   if (typeof v !== 'object' || v === null) return null
   const o = v as Record<string, unknown>
-  // **上界必须是安全整数，而且 MAX_SAFE_INTEGER 本身也不能放行。** 用 `>`
-  // 的话恰好等于 9007199254740991 的包会被接受，把 lastSeqAccepted 顶到顶格，
-  // 之后每个正常 seq 都 <= 它、全被当成旧包丢掉 —— 一次坏输入就把连接砖掉。
-  // 1e308 那种值同理。真实客户端一辈子到不了这个数，留作哨兵即可。
+  // **上界用 MAX_INPUT_SEQ 而不是 MAX_SAFE_INTEGER**：接近安全整数上界的
+  // 包照样能把 lastSeqAccepted 顶到顶格，之后每个正常 seq 都 <= 它、全被
+  // 当成旧包丢掉 —— 一次坏输入就把连接砖掉。超界的帧按非法消息断连，
+  // 让客户端重连后从 0 重新计数。1e308 那种值同理。
   if (!Number.isInteger(o.seq) || (o.seq as number) < 0
-    || (o.seq as number) >= Number.MAX_SAFE_INTEGER) return null
+    || (o.seq as number) >= MAX_INPUT_SEQ) return null
   const seq = o.seq as number
   // 绝大多数子步没有命令，缺字段与显式 null 等价
   if (o.cmd === null || o.cmd === undefined) return { seq, cmd: null }

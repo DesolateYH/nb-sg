@@ -200,6 +200,14 @@ export const CHAT_COOLDOWN_S = 2
 // Spec 第 10 节原写 40，那个数会把正常玩家判成超限，此处修正。
 export const MAX_INPUTS_PER_SEC = 90
 /**
+ * 输入子步序号的协议上界。客户端 seq 每子步 +1、从 0 起，60Hz 下跑到 1e9
+ * 要 192 天。上界存在的理由不是「抓大数」，而是**一条 seq 接近上界的毒包
+ * 会把服务端 lastSeqAccepted 顶到顶格**，之后每个正常 seq 都 <= 它、全被
+ * 当成旧包丢掉 —— 单次坏输入就把这条连接砖死。超界的帧当场按非法消息
+ * 断连，客户端重连后从 0 重新计数，比静默砖死好。
+ */
+export const MAX_INPUT_SEQ = 1_000_000_000
+/**
  * 命令闸。输入流仍是每子步一条（seq 与子步 1:1 是和解能收敛的前提，
  * 见 plan 的「对 spec 的三处修正」第 1 条），MAX_INPUTS_PER_SEC 管的是那个流；
  * 这一条只对 cmd !== null 的子步计数。超限时把 cmd 抹成 null 而不是丢掉子步——
