@@ -179,11 +179,16 @@ export const STATUSES: Record<StatusId, StatusDef> = {
  */
 export function knownStatuses<T extends { id: string }>(list: readonly T[]): T[] {
   if (!Array.isArray(list)) return []
-  return list.filter((s) => {
-    if (!s || typeof s !== 'object') return false
-    if (typeof s.id !== 'string') return false
-    return Object.prototype.hasOwnProperty.call(STATUSES, s.id)
-  })
+  // 与快照和解同频（每次快照都跑），用 for 代替 filter 省掉每次的回调闭包。
+  // 判据逐字相同，顺序保持不变。
+  const out: T[] = []
+  for (const s of list) {
+    if (!s || typeof s !== 'object') continue
+    if (typeof s.id !== 'string') continue
+    if (!Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    out.push(s)
+  }
+  return out
 }
 
 export interface StatusInstance {
