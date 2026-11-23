@@ -49,6 +49,9 @@ export class AttemptLimiter {
     // 连一个完整令牌都放不下的桶不能放行，包括第一次见到的键。
     if (this.burst < 1) return false
     const t = this.now()
+    // 坏时钟下 `b.tokens + NaN` 会把令牌变成 NaN，而 `NaN < 1` 为 false
+    // 会让这张闸无限放行。时间不可信时宁可全部拒绝，恢复后自然放行。
+    if (!Number.isFinite(t)) return false
     const b = this.buckets.get(key)
     if (!b) {
       // 满表时拒绝新键而不是挤掉旧桶：挤掉旧桶等于让攻击者用一批新键
