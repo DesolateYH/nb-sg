@@ -559,7 +559,12 @@ export function petCompanionIdle(
   c: PetCompanion, owner: { x: number; y: number } | null | undefined,
 ): boolean {
   if (!c || !owner || !Number.isFinite(owner.x) || !Number.isFinite(owner.y)) return false
-  return Math.hypot(c.x - owner.x, c.y - owner.y) <= PET_FOLLOW_EPS
+  const dx = c.x - owner.x
+  const dy = c.y - owner.y
+  // 欧氏距离不小于任一轴绝对差：一轴已经超出贴身半径就直接判否，省下开方。
+  // 两轴都在阈值内时仍开方，斜向超出的情形不会被放宽。
+  if (Math.abs(dx) > PET_FOLLOW_EPS || Math.abs(dy) > PET_FOLLOW_EPS) return false
+  return Math.hypot(dx, dy) <= PET_FOLLOW_EPS
 }
 
 /**
