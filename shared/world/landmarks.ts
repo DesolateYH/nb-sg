@@ -66,7 +66,14 @@ export function nearestLandmark(
   let bestD = Infinity
   for (const l of LANDMARKS) {
     const p = landmarkPos(l)
-    const d = Math.hypot(x - p.x, y - p.y)
+    const dx = x - p.x
+    const dy = y - p.y
+    // 两条轴早退分别对应原来的 d>limit 与 d>=bestD 跳过条件：
+    // 欧氏距离不小于任一轴绝对差，所以只可能跳过旧代码也会跳过的地标。
+    const ax = Math.abs(dx)
+    const ay = Math.abs(dy)
+    if (ax > limit || ay > limit || ax >= bestD || ay >= bestD) continue
+    const d = Math.hypot(dx, dy)
     if (!Number.isFinite(d) || d > limit || d >= bestD) continue
     bestD = d
     best = l
