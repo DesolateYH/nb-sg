@@ -15,8 +15,8 @@ describe('mapAnnotation — 世界地图上的可读批注', () => {
 
   it('未踏勘时给风闻、踏勘后给传说全文', () => {
     const id = LANDMARKS[0].id
-    const hidden = mapAnnotation(id, [])
-    const shown = mapAnnotation(id, [id])
+    const hidden = mapAnnotation(id, [])!
+    const shown = mapAnnotation(id, [id])!
     expect(hidden.revealed).toBe(false)
     expect(shown.revealed).toBe(true)
     expect(hidden.text).not.toBe(shown.text)
