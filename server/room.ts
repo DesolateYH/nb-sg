@@ -333,6 +333,15 @@ export class Room {
     for (const [projId, pr] of this.projectiles) {
       if (pr.ownerId === id) this.projectiles.delete(projId)
     }
+    /**
+     * 掉落上的 ownerId 也是连接期的 playerId：人一走，这个 id 再也不会有人用。
+     * 重登拿到的是新 playerId，autoPickup 只认 ownerId 本人或队友（见 loop.ts），
+     * 留着就成了一件谁也自动捡不走、又一直占着地的东西。清成无主，
+     * 走近的人按 C 就能手动捡（手动拾取不看归属）。
+     */
+    for (const d of this.drops.values()) {
+      if (d.ownerId === id) d.ownerId = null
+    }
     this.saves.retire(id)
     this.players.delete(id)
     this.clients.delete(id)

@@ -265,6 +265,18 @@ describe('掉落归属', () => {
     killMob(room, m, '', () => 0)
     for (const d of room.drops.values()) expect(d.ownerId).toBeNull()
   })
+
+  it('断线时清掉掉落上的旧 playerId，重登换了 id 也能用手捡走', () => {
+    const { room, p } = setup()
+    const id = dropNear(room, p, 10, 'jinchuangyao', 1, p.id)
+    expect(room.drops.get(id)!.ownerId).toBe(p.id)
+
+    room.removePlayer(p.id)
+
+    // ownerId 是连接期的 playerId。重登换了新 id，autoPickup 永远认不出
+    // 这件东西；清成无主后至少谁走近按 C 都能捡（见 loop.ts 的自动拾取守卫）
+    expect(room.drops.get(id)!.ownerId).toBeNull()
+  })
 })
 
 describe('自动拾取', () => {
