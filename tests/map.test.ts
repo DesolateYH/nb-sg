@@ -331,6 +331,16 @@ describe('pathTo', () => {
     expect(last.x).toBeLessThan(MAP.width)
     expect(last.y).toBeGreaterThanOrEqual(0)
   })
+
+  it('非有限起点退化成空路径，不把坏坐标瞬移到落点', () => {
+    // 坏起点经 cellOf 变成 (-1,-1)，旧实现走「起点在障碍里」那条短路，
+    // 直接吐出 goal —— 等于把 NaN/Infinity 坐标的实体凭空传送到落点。
+    // 宁可这一步不走，也不能给出一条从非法位置出发的路径。
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      expect(pathTo(MAP, bad, CENTER_Y, CENTER_X, CENTER_Y)).toEqual([])
+      expect(pathTo(MAP, CENTER_X, bad, CENTER_X, CENTER_Y)).toEqual([])
+    }
+  })
 })
 
 describe('clampToWalkable', () => {

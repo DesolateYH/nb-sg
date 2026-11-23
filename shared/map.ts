@@ -739,6 +739,11 @@ function stringPull(g: Grid, from: Waypoint, pts: Waypoint[]): Waypoint[] {
 export function pathTo(
   map: MapDef, fromX: number, fromY: number, toX: number, toY: number,
 ): Waypoint[] {
+  // 非有限端点来自坏快照或未受信任的命令：cellOf 会把它们变成 (-1,-1)，
+  // 钳位也救不回 NaN。旧实现会据此吐出「起点在障碍里 -> 直奔落点」的短路，
+  // 等于把非法坐标的实体凭空传送。宁可返回空路径，这一步不走。
+  if (!Number.isFinite(fromX) || !Number.isFinite(fromY)
+    || !Number.isFinite(toX) || !Number.isFinite(toY)) return []
   const g = walkGrid(map)
   // 落点来自未受信任的客户端命令，先钳进图内
   const tx = Math.max(0, Math.min(map.width - 1, toX))
