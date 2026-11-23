@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { parseCoord, parseCoordList, parseDrag } from '../scripts/lib/coord.mjs'
+import { parseCoord, parseCoordList, parseDrag, parseViewport } from '../scripts/lib/coord.mjs'
+
+describe('parseViewport（截图脚本视口参数纯解析）', () => {
+  it('W x H 正整数，x 小写', () => {
+    expect(parseViewport('390x844')).toEqual({ w: 390, h: 844 })
+  })
+  it.each(['', '390', '390X844', '390x', '0x844', '390xNaN', '390x844x1'])('非法视口 %s 报错', (v) => {
+    expect(() => parseViewport(v, 'viewport')).toThrow(/--viewport.*390x844/)
+  })
+})
 
 describe('parseCoord（截图脚本坐标参数纯解析）', () => {
   it('合法坐标返回数值，允许空白', () => {

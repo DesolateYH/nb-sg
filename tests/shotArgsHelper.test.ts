@@ -6,7 +6,7 @@ const base: ShotOpts = {
   at: null, aim: null, moveto: null, drag: null, tap: null, click: null,
   bountyKilled: 0, daytime: null, slot: 1, wait: 3000, zoom: 1, bots: 0,
   notices: 0, freeze: null, eliteWindup: null,
-  cls: 'jianshi', hud: 'on', via: 'key', weather: null, face: null,
+  cls: 'jianshi', hud: 'on', via: 'key', weather: null, face: null, viewport: null,
 }
 
 describe('validateShotOpts（快照参数前置校验）', () => {
@@ -63,6 +63,14 @@ describe('validateShotOpts（快照参数前置校验）', () => {
     expect(validateShotOpts({ ...base, via: 'touch' })).toMatch(/--via/)
     expect(validateShotOpts({ ...base, weather: 'snow' })).toMatch(/--weather/)
     expect(validateShotOpts({ ...base, face: 'abc' })).toMatch(/--face/)
+  })
+
+  it.each(['abc', '390X844', '0x844'])('viewport=%s 在起浏览器前就报错', (v) => {
+    expect(validateShotOpts({ ...base, viewport: v })).toMatch(/--viewport/)
+  })
+
+  it('合法 viewport 通过', () => {
+    expect(validateShotOpts({ ...base, viewport: '390x844' })).toBeNull()
   })
 
   it('多参数同时非法时报第一个，顺序确定', () => {

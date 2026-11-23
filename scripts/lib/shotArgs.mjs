@@ -1,4 +1,4 @@
-import { parseCoord, parseCoordList, parseDrag } from './coord.mjs'
+import { parseCoord, parseCoordList, parseDrag, parseViewport } from './coord.mjs'
 import { CLASS_IDS } from '../../shared/classes.ts'
 
 /**
@@ -37,6 +37,7 @@ export function validateShotOpts(o) {
     if (o.drag !== null) parseDrag(o.drag)
     if (o.tap !== null) parseCoordList(o.tap, 'tap')
     if (o.click !== null) parseCoordList(o.click, 'click')
+    if (o.viewport !== null) parseViewport(o.viewport, 'viewport')
   } catch (e) {
     return e.message
   }

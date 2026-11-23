@@ -27,6 +27,15 @@ export function parseCoordList(value, flag, hint = 'x,y;x,y') {
   return groups.map((g) => parseCoord(g, flag, hint))
 }
 
+/** --viewport 形如 390x844，x 必须小写且两边都是正整数。 */
+export function parseViewport(value, flag = 'viewport') {
+  const parts = String(value).split('x')
+  if (parts.length !== 2 || parts.some((v) => !/^[1-9]\d*$/.test(v))) {
+    throw new Error(`参数错误：--${flag} 形如 390x844`)
+  }
+  return { w: Number(parts[0]), h: Number(parts[1]) }
+}
+
 export function parseDrag(value) {
   const [x0, y0, x1, y1] = nums(value, 'drag', 'x0,y0,x1,y1', 4)
   return { x0, y0, x1, y1 }
