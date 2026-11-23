@@ -17,6 +17,12 @@ export interface AttemptLimiterArgs {
   perSec: number
   /** 取当前时刻（毫秒）。单测注入假时钟，不给就用 Date.now */
   now?: () => number
+  /**
+   * 桶表最多保留多少个键。默认 20000：正常情况下连接数与角色数都远小于它，
+   * 但键是外部可控的（来源地址、登录凭据），不设上限的话攻击者用一批假
+   * token/地址就能让这张只在 prune 时才收缩的表一直涨。
+   */
+  maxBuckets?: number
 }
 
 interface Bucket {
@@ -28,12 +34,14 @@ export class AttemptLimiter {
   private readonly burst: number
   private readonly perSec: number
   private readonly now: () => number
+  private readonly maxBuckets: number
   private readonly buckets = new Map<string, Bucket>()
 
   constructor(args: AttemptLimiterArgs) {
     this.burst = args.burst
     this.perSec = args.perSec
     this.now = args.now ?? Date.now
+    this.maxBuckets = args.maxBuckets ?? 20_000
   }
 
   /** 放行返回 true 并扣掉一个令牌；超限返回 false（不扣，也不惩罚性延长） */
@@ -43,6 +51,9 @@ export class AttemptLimiter {
     const t = this.now()
     const b = this.buckets.get(key)
     if (!b) {
+      // 满表时拒绝新键而不是挤掉旧桶：挤掉旧桶等于让攻击者用一批新键
+      // 把自己的配额反复清零。已有的键照常放行，表满也只影响新来的键。
+      if (this.buckets.size >= this.maxBuckets) return false
       this.buckets.set(key, { tokens: this.burst - 1, at: t })
       return true
     }
