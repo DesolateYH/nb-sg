@@ -118,14 +118,17 @@ export function noiseTileData(o: TileOpts): Uint8ClampedArray {
   const octaves = o.octaves ?? 4
   const amount = o.amount ?? 0.09
   const contrast = o.contrast ?? 0.55
+  // contrast=0 时指数正好是 1，Math.sign(d)*pow(|d|,1) 恒等于 d。
+  // 噪声瓦片 size² 个像素，逐像素白调一次 pow 没必要。
+  const exponent = 1 - contrast
   const out = new Uint8ClampedArray(size * size * 4)
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
       const n = fbm(px / size, py / size, seed, base, octaves)
       // -1..1，0 是中值
       let d = (n - 0.5) * 2
-      // 往两端推：sign(d) * |d|^(1-contrast)。contrast=0 时是恒等
-      d = Math.sign(d) * Math.pow(Math.abs(d), 1 - contrast)
+      // 往两端推：sign(d) * |d|^(1-contrast)。contrast=0 时是恒等，直接跳过 pow
+      if (exponent !== 1) d = Math.sign(d) * Math.pow(Math.abs(d), exponent)
       const i = (py * size + px) * 4
       const white = d > 0
       out[i] = white ? 255 : 0
