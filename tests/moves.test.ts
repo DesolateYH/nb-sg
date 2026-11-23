@@ -67,9 +67,9 @@ describe('moves 的结构不变量', () => {
     }
   })
 
-  it('招式总数 54，各职业 7/7/7/8/11/14', () => {
-    expect(CLASS_IDS.map((id) => CLASSES[id].moves.length)).toEqual([7, 7, 7, 8, 11, 14])
-    expect(CLASS_IDS.reduce((n, id) => n + CLASSES[id].moves.length, 0)).toBe(54)
+  it('招式总数 55，各职业 7/7/7/9/11/14', () => {
+    expect(CLASS_IDS.map((id) => CLASSES[id].moves.length)).toEqual([7, 7, 7, 9, 11, 14])
+    expect(CLASS_IDS.reduce((n, id) => n + CLASSES[id].moves.length, 0)).toBe(55)
   })
 
   it('同职业内招式名不重复，普攻也不和技能同名', () => {

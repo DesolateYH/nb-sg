@@ -358,6 +358,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
             { id: 'qingling', duration: 15, mag: 8 },
           ] },
         official: { level: 10, range: null } },
+      // 官方 15 级凝神静心「己方多人破邪（命中 +40）」。
+      // +40 是官方点数，多人目标选择留到组队轮，这里按己方单体实现；时长 15 秒 demo 自创
+      { name: '凝神静心', level: 15, cd: 12, castTime: 0,
+        spec: { kind: 'ally_buff', range: 208,
+          applies: [{ id: 'poxie', duration: 15, mag: 40 }] },
+        official: { level: 15, range: null } },
       // 官方 15 级、260、**「需要较长的蓄气时间」**。这是仙术士唯一要蓄气的招
       { name: '寒冰刺', level: 15, cd: 6, castTime: 0.6,
         spec: { kind: 'projectile', proj: 'hanbing', speed: 380, radius: 10,
