@@ -119,6 +119,15 @@ describe('fbm', () => {
   it('单层就退化成 valueNoise', () => {
     expect(fbm(0.3, 0.7, 11, 4, 1)).toBeCloseTo(valueNoise(0.3, 0.7, 4, 11), 10)
   })
+
+  it('octaves<=0 也给有限退化值 —— 零层不能算出 0/0 的 NaN', () => {
+    for (const oct of [0, -1, -7]) {
+      const v = fbm(0.3, 0.7, 11, 4, oct)
+      expect(Number.isFinite(v), `oct ${oct}`).toBe(true)
+      expect(v, `oct ${oct}`).toBeGreaterThanOrEqual(0)
+      expect(v, `oct ${oct}`).toBeLessThanOrEqual(1)
+    }
+  })
 })
 
 describe('noiseTileData', () => {

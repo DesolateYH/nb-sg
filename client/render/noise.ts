@@ -80,6 +80,11 @@ export function fbm(
     norm += amp
     amp *= 0.5
   }
+  // octaves<=0 时一层都没叠，norm 还是 0，直接除会得到 0/0=NaN，
+  // 一路传进 noiseTileData 后 alpha 被 Uint8ClampedArray 夹成 0，整张瓦片全透明。
+  // 零层的自然极限是噪声的中值 0.5（valueNoise 的均值）—— 有限、落在 0..1，
+  // 表示「没有起伏」，而不是一个会在下游变成 NaN 的除零结果。
+  if (norm === 0) return 0.5
   return sum / norm
 }
 
