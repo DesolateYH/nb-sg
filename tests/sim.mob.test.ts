@@ -6,6 +6,7 @@ import {
   MOB_COUNT, MOB_R, MOB_RESPAWN_S, PATROL_RADIUS, SIM_DT,
 } from '../shared/constants'
 import { applyStatus } from '../shared/status'
+import { projectileCanHit } from '../shared/proj'
 import { newMob } from '../server/spawner'
 import type { MobState, ProjectileState, Waypoint } from '../shared/types'
 
@@ -440,5 +441,20 @@ describe('stepMob 未知怪种', () => {
     expect(m.x).toBe(x0)
     expect(m.y).toBe(y0)
     expect(Number.isFinite(m.vx)).toBe(true)
+  })
+})
+
+describe('projectileCanHit 的目标 id 守门', () => {
+  it('非字符串 targetId 永不命中 —— 未锁定弹也不能借 null 分支混过去', () => {
+    // id 的既有语义是字符串；数组/对象/数字等坏值经 ToPropertyKey 可能碰到真目标，
+    // 而未锁定弹当前对任何 targetId 都直接返回 true，等于给坏值开了后门。
+    for (const bad of [123, undefined, null, {}, []]) {
+      expect(projectileCanHit({ targetId: null }, bad as any)).toBe(false)
+      expect(projectileCanHit({ targetId: 'm1' }, bad as any)).toBe(false)
+    }
+    // 合法字符串的语义不变
+    expect(projectileCanHit({ targetId: null }, 'm1')).toBe(true)
+    expect(projectileCanHit({ targetId: 'm1' }, 'm1')).toBe(true)
+    expect(projectileCanHit({ targetId: 'm1' }, 'm2')).toBe(false)
   })
 })

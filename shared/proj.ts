@@ -2,6 +2,9 @@ import type { ProjectileState, ProjKind } from './types'
 
 /** 锁定弹只能命中出膛时的目标；未锁定的弹丸沿用碰撞命中规则。 */
 export function projectileCanHit(pr: Pick<ProjectileState, 'targetId'>, targetId: string): boolean {
+  // 目标 id 的既有语义是字符串。未锁定弹靠碰撞命中，但坏值（数字/数组/对象）
+  // 不该借 `targetId === null` 这条分支直接放行；守在最前面，锁定弹同样只认字符串 id。
+  if (typeof targetId !== 'string') return false
   return pr.targetId === null || pr.targetId === targetId
 }
 
