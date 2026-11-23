@@ -73,7 +73,12 @@ export function nextDiscoveryTarget(
   let bestD = Infinity
   for (const w of WAYSTATIONS) {
     if (seen.has(w.id)) continue
-    const d = Math.hypot(x - w.x, y - w.y)
+    const dx = x - w.x
+    const dy = y - w.y
+    // 欧氏距离不小于任一轴绝对差：一轴已拉开到 bestD 之外就不可能更近，
+    // 省下开方。观察点坐标已守成有限，驿站坐标是静态的。
+    if (Math.abs(dx) >= bestD || Math.abs(dy) >= bestD) continue
+    const d = Math.hypot(dx, dy)
     if (!Number.isFinite(d) || d >= bestD) continue
     bestD = d
     best = townOf(w.id)
