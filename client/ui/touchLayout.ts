@@ -183,6 +183,16 @@ export function touchLayout(
   // 左边界要给摇杆让开：摇杆中心在安全区的 18% 处，半径 56s，再留一指的余量
   const leftLimit = stickX + 56 * s + 22 * s
   const perRow = Math.max(1, Math.floor((firstX - leftLimit) / pitch) + 1)
+  // 横向间距不动；纵向行距要按能放下的高度自适应。窄矮屏上技能被挤成单列/两列，
+  // 行数变多，固定退 62s 会把上面几行顶出屏幕（320×180 的 slot6 y=-17.2、
+  // 200×150 的 slot2 y=5.5），整颗按钮点不到。放不下就压缩行距，让最上一行的
+  // 中心仍留在安全区上缘以内。正常屏 room 远大于所需高度，min 取恒等值，排版不变。
+  const rows = Math.ceil(slotCount / perRow)
+  const firstY = bottom - 46 * s
+  const room = firstY - (safe.y + skillR)
+  const rowPitch = rows > 1
+    ? Math.min(pitch, Math.max(0, room / (rows - 1)))
+    : pitch
   for (let i = 0; i < slotCount; i++) {
     const col = i % perRow
     const row = Math.floor(i / perRow)
@@ -191,7 +201,7 @@ export function touchLayout(
       slot: i,
       label: String(i + 1),
       x: firstX - col * pitch,
-      y: bottom - 46 * s - row * pitch,
+      y: firstY - row * rowPitch,
       r: skillR,
     })
   }

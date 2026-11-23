@@ -432,3 +432,39 @@ describe('安全区避让', () => {
     expect(l.buttons.find((b) => b.id === 'atk')!.r).toBeCloseTo(30)
   })
 })
+
+/**
+ * 320×180 / 200×150 上摇杆让出的宽度不够，技能被挤成单列（后者）或两列（前者）。
+ * 原来每往上一行就固定退 `62s`，到 slot6 时 `bottom - 46s - row*62s` 变成负数
+ * （320×180 的 slot6 y=-17.2，200×150 的更负），整颗按钮跑到屏幕上方，
+ * hitButton 命中不到 —— 而技能是手机端放招的唯一入口。
+ * 行距必须按可用高度自适应压缩，保证每颗中心留在 [r, viewH-r] 内。
+ */
+describe('极窄矮屏上的技能换行', () => {
+  const CASES: [number, number][] = [[320, 180], [200, 150]]
+
+  for (const [w, h] of CASES) {
+    it(`${w}×${h} 的 7 颗技能中心都在视口内且都按得到`, () => {
+      const l = touchLayout(w, h, 7)
+      const skills = l.buttons.filter((b) => b.slot >= 0)
+      expect(skills).toHaveLength(7)
+      for (const b of skills) {
+        expect(b.y, `${b.id} 中心越过上缘`).toBeGreaterThanOrEqual(b.r)
+        expect(b.y, `${b.id} 中心越过下缘`).toBeLessThanOrEqual(h - b.r)
+        expect(hitButton(l, b.x, b.y)?.id, `${b.id} 按不到`).toBe(b.id)
+      }
+    })
+  }
+
+  // 行距只在放不下时才压缩：正常手机布局里的技能 y 必须逐像素保持原样
+  it('390×844 的技能行距不变 —— 不为矮屏修 bug 而挪动正常手机的一颗按钮', () => {
+    const s = 390 / 420
+    const pitch = 62 * s
+    const firstY = 844 - 46 * s
+    const skills = PORTRAIT.buttons.filter((b) => b.slot >= 0)
+    for (const b of skills) {
+      const row = Math.floor(b.slot / 3)
+      expect(b.y).toBeCloseTo(firstY - row * pitch, 6)
+    }
+  })
+})
