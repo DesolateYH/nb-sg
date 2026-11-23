@@ -76,6 +76,9 @@ const PRIORITY: Record<AuraKind, number> = { block: 0, shield: 1, dot: 1, slow: 
 const BASE_INTENSITY = 0.55
 
 export function auraFor(list: StatusNet[], max = AURA_MAX): Aura[] {
+  // 同屏绝大多数实体没有状态，而 auraFor 每帧每个实体都调一次。
+  // 空列表时建 Map + 展开 + 排序 + 切片全是白干，直接返回空结果。
+  if (list.length === 0) return []
   const best = new Map<AuraKind, Aura>()
   for (const s of list) {
     // 滚动发布时，旧客户端的快照里可能有新服务端加的状态 id。
