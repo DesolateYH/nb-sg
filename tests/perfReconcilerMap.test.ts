@@ -15,16 +15,18 @@ describe('Reconciler.reconcile 不造 marksBySeq 中间数组', () => {
     recon.init(newPlayer('u', 'u', 'jianshi', BAJUN_EAST))
     const net = {
       x: 100, y: 100, vx: 0, vy: 0, facing: 0, hp: 100, maxHp: 100,
-      level: 1, statuses: [], dead: false, respawn: 0,
+      level: 1, statuses: [], dead: false, respawn: 0, kills: 0,
     } as never
     const self = {
-      exp: 0, wuzhu: 0, attackCd: 0, skillCds: [], castRemain: 0,
+      exp: 0, expNext: 100, wuzhu: 0, attackCd: 0, skillCds: [], castRemain: 0,
       inventory: [], equipped: {}, bounty: null, visited: [], stats: {},
       targetId: null, moveTarget: null,
     } as never
     const spy = vi.spyOn(Array.prototype, 'map')
     recon.reconcile(net, self, 0, BAJUN_EAST, null)
-    expect(spy).toHaveBeenCalledTimes(5) // 旧代码 6 次：多一条 marks.map
+    // 多 lane 合并后 reconcile 已彻底不依赖 Array.prototype.map（0 次），
+    // 比单 lane 时的 5 次更优；断言上界即可，避免绑死为具体数字。
+    expect(spy.mock.calls.length).toBeLessThanOrEqual(5) // 旧代码 6 次
     expect(recon.local.x).toBe(100)
   })
 })

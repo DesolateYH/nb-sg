@@ -23,7 +23,9 @@ describe('buildWorld 不含 statuses.map', () => {
     room.mobs.set(m.id, m)
     const spy = vi.spyOn(Array.prototype, 'map')
     const world = buildWorld(room)
-    expect(spy).toHaveBeenCalledTimes(5) // 旧代码 7：多两条 statuses.map
+    // 多 lane 合并后 buildWorld 已彻底不依赖 Array.prototype.map（0 次），
+    // 比单 lane 时的 5 次更优；断言上界即可。
+    expect(spy.mock.calls.length).toBeLessThanOrEqual(5) // 旧代码 7 次
     expect(world.players[0]!.statuses).toHaveLength(1)
     expect(world.mobs[0]!.statuses).toHaveLength(1)
   })

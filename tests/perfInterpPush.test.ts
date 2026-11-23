@@ -23,7 +23,8 @@ describe('Interpolator.push 单趟清理与拷贝', () => {
     expect(filter).not.toHaveBeenCalled()
     expect(map).not.toHaveBeenCalled()
     const items = (interp as unknown as { frames: { items: E[] }[] }).frames[0]!.items
-    expect(items.map((e) => e.id)).toEqual(['a', null, 'b'])
+    // 空/非字符串 id 的实体会被守门剔除（AQ 的实体 id 守门）：只留 a 与 b。
+    expect(items.map((e) => e.id)).toEqual(['a', 'b'])
   })
 
   it('对外拷贝仍然隔离：改入参数组不会影响缓冲', () => {

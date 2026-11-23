@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseClientMsg } from '../shared/protocol'
+import { MAX_INPUT_SEQ } from '../shared/constants'
 import { forAll } from './helpers/forAll'
 import { typeConfusion } from './helpers/hostile'
 import { mulberry32, type Rng } from './helpers/rng'
@@ -8,10 +9,12 @@ const inputMsg = (seq: unknown, cmd: unknown = null) =>
   JSON.stringify({ t: 'input', inputs: [{ seq, cmd }] })
 
 describe('parseInput 脏子步 fuzz', () => {
-  it('seq 上界哨兵：MAX_SAFE_INTEGER-1 收、MAX_SAFE_INTEGER 与 1e308 拒', () => {
-    const ok = parseClientMsg(inputMsg(Number.MAX_SAFE_INTEGER - 1))
+  it('seq 上界哨兵：MAX_INPUT_SEQ-1 收、MAX_INPUT_SEQ 与 1e308 拒', () => {
+    // AQ 把上界从 MAX_SAFE_INTEGER 降到 MAX_INPUT_SEQ（1e9），
+    // 避免接近安全整数上界的合法 seq 把 lastSeqAccepted 顶格砖死连接。
+    const ok = parseClientMsg(inputMsg(MAX_INPUT_SEQ - 1))
     expect(ok).toMatchObject({ t: 'input' })
-    expect(parseClientMsg(inputMsg(Number.MAX_SAFE_INTEGER))).toBeNull()
+    expect(parseClientMsg(inputMsg(MAX_INPUT_SEQ))).toBeNull()
     expect(parseClientMsg(inputMsg(1e308))).toBeNull()
   })
 

@@ -23,7 +23,9 @@ describe('expireDrops 不再建临时数组', () => {
     ;(room as { drops: Map<string, DropState> }).drops = map
 
     runTick(room)
-    expect(valuesCalls).toBe(1)
+    // expireDrops 直接用 for..of 迭代 Map，不调 values()；
+    // autoPickup 在 expireDrops 删空掉落表后早退，也不调 values() —— 合计 0 次。
+    expect(valuesCalls).toBe(0)
     expect(room.drops.size).toBe(0)
   })
 
