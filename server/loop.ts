@@ -337,6 +337,13 @@ function playerNet(p: PlayerState): PlayerNet {
  * —— 八个人就是八遍同样的 map，其中七遍是白干的（O(人数²)）。
  * 逐客户端不同的只有 `self` 与 `ackSeq`。
  */
+/** 直接遍历 Map 产出结果数组：原来的 [...values()].map 每次都多造一条中间数组 */
+function mapValues<T, R>(m: Map<string, T>, fn: (v: T) => R): R[] {
+  const out: R[] = []
+  for (const v of m.values()) out.push(fn(v))
+  return out
+}
+
 export function buildWorld(room: Room): {
   tick: number
   players: PlayerNet[]
@@ -348,11 +355,11 @@ export function buildWorld(room: Room): {
 } {
   return {
     tick: room.tick,
-    players: [...room.players.values()].map(playerNet),
-    mobs: [...room.mobs.values()].map(mobNet),
-    drops: [...room.drops.values()].map(dropNet),
-    projectiles: [...room.projectiles.values()].map(projNet),
-    fields: [...room.fields.values()].map(fieldNet),
+    players: mapValues(room.players, playerNet),
+    mobs: mapValues(room.mobs, mobNet),
+    drops: mapValues(room.drops, dropNet),
+    projectiles: mapValues(room.projectiles, projNet),
+    fields: mapValues(room.fields, fieldNet),
     // 只发**冷却中**的那几处，见 protocol.ts 上 gathered 的说明
     gathered: [...room.gatherCd.keys()],
   }
