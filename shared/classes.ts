@@ -408,6 +408,12 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         spec: { kind: 'projectile', proj: 'lingming', speed: 400, radius: 11,
           dmgMul: 1.65, dmgType: 'magic', maxRange: 192 },
         official: { level: 20, range: 240 } },
+      // 官方 30 级青铃合明「小法阵：附近队友受到伤害降低」。
+      // 半径/时长官方未公布，借游侠御箭阵的 0.9 减伤与 10 秒，明标 demo 自创
+      { name: '青铃合明', level: 30, cd: 12, castTime: 0,
+        spec: { kind: 'guard_field', range: 208, radius: 130,
+          applies: [{ id: 'xiandun', duration: 1.5, mag: 0.9 }], duration: 10 },
+        official: { level: 30, range: null } },
       // 官方 70 级百川激铃「多目标；虚弱（全属性 −3）」。
       // 形状沿用唤灵唯一的群攻（灵脉结络的前方线形）；官方 70 级未公布距离，
       // 借唤灵主力档 240 × 0.8 = 192。持续时长 demo 自创。
