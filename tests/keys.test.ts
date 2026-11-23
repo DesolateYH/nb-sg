@@ -159,4 +159,20 @@ describe('Keys 的按键守卫', () => {
     fire('keydown', ev(KEY.slots[0]))
     expect(keys.consumePress(KEY.slots[0])).toBe(false)
   })
+
+  it('UI 打开时丢弃未消费的非 UI_ALLOWED 边沿 —— 开菜单那一帧不该喝药', () => {
+    const { keys, fire } = harness()
+    fire('keydown', ev(KEY.useMedicine))
+    fire('keydown', ev(KEY.slots[0]))
+    keys.uiActive = true
+    expect(keys.consumePress(KEY.useMedicine)).toBe(false)
+    expect(keys.consumePress(KEY.slots[0])).toBe(false)
+  })
+
+  it('UI_ALLOWED 的待消费边沿在 UI 打开后仍保留 —— 否则 Enter 关不掉聊天框', () => {
+    const { keys, fire } = harness()
+    fire('keydown', ev(KEY.chat))
+    keys.uiActive = true
+    expect(keys.consumePress(KEY.chat)).toBe(true)
+  })
 })

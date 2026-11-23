@@ -76,11 +76,25 @@ function isEditable(target: unknown): boolean {
 export class Keys {
   private held = new Set<string>()
   private pressed = new Set<string>()
+  private _uiActive = false
+
   /**
    * 有 UI 挡在前面（聊天输入 或 菜单）时，除 UI_ALLOWED 那几个外所有游戏按键失效。
    * 聊天与菜单共用这一个闸——不然在菜单里按 D 会喝掉一瓶金创药。
+   *
+   * 写成存取器而不是裸字段，是因为「变 true」这一刻要做一件事：把此前攒下
+   * 还没被 consumePress 取走的边沿丢掉。否则按 D 的那一帧接着打开菜单，
+   * 下一帧菜单里的逻辑照旧 consumePress 到那个 D，药就在开菜单那一帧喝掉了。
    */
-  uiActive = false
+  get uiActive(): boolean { return this._uiActive }
+  set uiActive(v: boolean) {
+    if (this._uiActive === v) return
+    this._uiActive = v
+    if (!v) return
+    for (const code of [...this.pressed]) {
+      if (!UI_ALLOWED.has(code)) this.pressed.delete(code)
+    }
+  }
 
   /** attach 时记下来，detach 必须摘在同一个 target 上 */
   private target: EventTarget | null = null
