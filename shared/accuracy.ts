@@ -10,6 +10,8 @@
  * 只放纯数据函数：roll 由调用方注入，两端可重放，不进协议。
  */
 
+import { STATUSES, type StatusInstance } from './status'
+
 /** 基础命中率 90%（demo 自创） */
 export const HIT_BASE = 0.9
 /** 每点命中/回避对应 1 个百分点（demo 自创） */
@@ -35,4 +37,43 @@ export function resolveHit(accuracy: number, evasion: number, roll: number): boo
   // 不拦的话脏输入会变成「必中」；大于 1 同理自然是未命中。
   if (!Number.isFinite(roll) || roll < 0) return false
   return roll < hitChanceOf(accuracy, evasion)
+}
+
+/**
+ * 从状态列表汇总命中点数增减。破邪（accuracyUp）为正、颤栗（accuracyDown）为负，
+ * 相抵后交给 hitChanceOf。只认目录里已知、还活着、mag 有限的状态；
+ * 存档/快照带来的未知 id 不能偷偷把命中拉到 0 或 Infinity。
+ */
+export function accuracyFromStatuses(list: StatusInstance[]): number {
+  if (!Array.isArray(list)) return 0
+  let total = 0
+  for (const s of list) {
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    if (!Number.isFinite(s.remain) || s.remain <= 0) continue
+    const effect = STATUSES[s.id].effect
+    if (effect !== 'accuracyUp' && effect !== 'accuracyDown') continue
+    if (!Number.isFinite(s.mag)) continue
+    const stacks = Number.isFinite(s.stacks) && s.stacks >= 1
+      ? Math.min(Math.floor(s.stacks), STATUSES[s.id].maxStacks ?? 1) : 1
+    total += s.mag * stacks * (effect === 'accuracyUp' ? 1 : -1)
+  }
+  return Number.isFinite(total) ? total : 0
+}
+
+/** 从状态列表汇总回避点数。目前只有轻灵（evasionUp）一条 */
+export function evasionFromStatuses(list: StatusInstance[]): number {
+  if (!Array.isArray(list)) return 0
+  let total = 0
+  for (const s of list) {
+    if (!s || typeof s.id !== 'string'
+      || !Object.prototype.hasOwnProperty.call(STATUSES, s.id)) continue
+    if (!Number.isFinite(s.remain) || s.remain <= 0) continue
+    if (STATUSES[s.id].effect !== 'evasionUp') continue
+    if (!Number.isFinite(s.mag)) continue
+    const stacks = Number.isFinite(s.stacks) && s.stacks >= 1
+      ? Math.min(Math.floor(s.stacks), STATUSES[s.id].maxStacks ?? 1) : 1
+    total += s.mag * stacks
+  }
+  return Number.isFinite(total) ? total : 0
 }
