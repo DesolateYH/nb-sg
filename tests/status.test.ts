@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { SIM_DT } from '../shared/constants'
 import {
   STATUSES, STATUS_SCALE, actionBlockedOf, applyStatus, cloneStatuses,
-  knownStatuses, moveMulOf, scaleOfficial, tickStatuses, type StatusId, type StatusInstance, type StatusTick,
+  knownStatuses, moveMulOf, scaleOfficial, tickStatuses, type StatusDef, type StatusId,
+  type StatusInstance, type StatusTick,
 } from '../shared/status'
 
 /** 跑 seconds 秒，每步 SIM_DT，返回全部跳 */
@@ -528,5 +529,25 @@ describe('tickStatuses 资源上限', () => {
     const ticks = tickStatuses(list, 0)
     expect(ticks.length).toBeLessThan(10)
     expect(list[0].acc).toBeLessThan(STATUSES.zhongdu.interval!)
+  })
+
+  it('interval 不大于浮点容差时不空转出海量 tick（0 会直接死循环）', () => {
+    // interval <= EPS 时 `acc >= interval - EPS` 恒真，acc -= interval 后依然成立：
+    // while 会吐出成千上万条 tick；interval=0 时 acc 根本不减，循环永不退出。
+    // 用一个可终止的极小正数造 RED，避免同步死循环把 vitest worker 挂死。
+    const table = STATUSES as unknown as Record<string, StatusDef>
+    table.tiny = {
+      name: '病态间隔', glyph: '病', color: 1, harmful: true,
+      effect: 'dot', interval: 1e-7,
+    }
+    try {
+      const list: StatusInstance[] = [
+        { id: 'tiny' as StatusId, remain: 1, mag: 3, acc: 0, stacks: 1 },
+      ]
+      const ticks = tickStatuses(list, 0.001)
+      expect(ticks.length).toBeLessThanOrEqual(1)
+    } finally {
+      delete table.tiny
+    }
   })
 })

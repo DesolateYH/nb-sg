@@ -243,7 +243,10 @@ export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
     const maxStacks = def.maxStacks ?? 1
     if (!Number.isFinite(inst.stacks) || inst.stacks < 1) inst.stacks = 1
     else inst.stacks = Math.min(Math.floor(inst.stacks), maxStacks)
-    if (def.interval !== undefined) {
+    // interval 必须严格大于浮点容差才进跳逻辑。否则 `interval - EPS <= 0`，
+    // 而 acc 恒 >= 0，while 条件永真：interval=0 时 acc -= 0 不变（死循环），
+    // 极小正数时空转出上万条 tick（脏数据/坏配置就能拖垮整帧）。
+    if (def.interval !== undefined && def.interval > EPS) {
       // 只累积状态「还活着」的那一段。dt 里超过 remain 的部分状态已经到期了，
       // 全额累进 acc 会让存活时间短于跳间隔的状态在到期前多跳一次。
       const active = Math.max(0, Math.min(step, inst.remain))
