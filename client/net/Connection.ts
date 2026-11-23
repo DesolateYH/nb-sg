@@ -353,7 +353,9 @@ export class Connection {
         const drops = keepRecords(msg.drops)
         const projectiles = keepRecords(msg.projectiles)
         const fields = keepRecords(msg.fields)
-        const gathered = msg.gathered.filter((g): g is string => typeof g === 'string')
+        // 空 id 不对应任何采集点，却会在客户端的 Set 里多占一个键
+        const gathered = msg.gathered.filter((g): g is string =>
+          typeof g === 'string' && g.length > 0)
         // self 里那几个会被场景/reconcile 直接展开或 map 的数组同样要守门：
         // [...self.visited]、self.inventory.map、[...self.skillCds] 遇到 null
         // 会当场抛错，崩在 WS 回调里、让整帧停住。与上面的 keepRecords 同一口径：
