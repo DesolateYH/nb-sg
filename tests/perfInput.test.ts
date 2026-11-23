@@ -9,6 +9,10 @@ describe('perf.mjs 的参数边界', () => {
     ['sec', 'abc'],
     ['bots', 'abc'],
     ['tick-min', 'abc'],
+    ['frame-p95-max', 'abc'],
+    ['block-max', 'abc'],
+    ['kb-max', 'abc'],
+    ['gap-p95-max', 'abc'],
   ])('--%s=%s 时干净报错退出，不量出 NaN', async (name, value) => {
     const { status, out } = await runScript(SCRIPT, ['--no-browser', '--build', 'off', `--${name}`, value])
     expect(status, out).toBe(1)
