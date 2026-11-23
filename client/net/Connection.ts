@@ -395,7 +395,8 @@ export class Connection {
         // 混进 null / 42 / 字符串会在 WS 回调里抛错，整批事件连同后面几条全丢。
         // 与 snapshot 的 keepRecords 同一口径：剔掉坏项，合法事件照常按序上送。
         if (this.phase === 'online' && Array.isArray(msg.evs)) {
-          const evs = msg.evs.filter((e): e is GameEvent => isRecord(e))
+          const evs = msg.evs.filter((e): e is GameEvent =>
+            isRecord(e) && typeof (e as { type?: unknown }).type === 'string')
           this.handlers.onEvents({ ...msg, evs })
         }
         return
