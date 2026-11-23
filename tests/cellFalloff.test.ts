@@ -48,6 +48,14 @@ describe('cellFalloff', () => {
     expect(cellFalloff(0, 0, -5, 60)).toBe(0)
   })
 
+  it('dx/dy 非有限值时返回 0，不让 NaN 毒化绘制概率', () => {
+    expect(cellFalloff(NaN, 0, 100, 60)).toBe(0)
+    expect(cellFalloff(0, NaN, 100, 60)).toBe(0)
+    expect(cellFalloff(Infinity, 0, 100, 60)).toBe(0)
+    expect(cellFalloff(0, -Infinity, 100, 60)).toBe(0)
+    expect(cellFalloff(NaN, NaN, 100, 60)).toBe(0)
+  })
+
   it('落在 0..1', () => {
     for (let dx = -150; dx <= 150; dx += 7) {
       for (let dy = -100; dy <= 100; dy += 7) {

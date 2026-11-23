@@ -152,6 +152,9 @@ export function noiseTileData(o: TileOpts): Uint8ClampedArray {
  */
 export function cellFalloff(dx: number, dy: number, rx: number, ry: number): number {
   if (!(rx > 0) || !(ry > 0)) return 0
+  // dx/dy 非有限（NaN/±Infinity）时 (dx/rx)**2 会把 NaN 传进权重，
+  // 下游 rng() < w 恒为 false，整片铺石被静默丢弃；与半径守护一致返回 0。
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return 0
   const r2 = (dx / rx) ** 2 + (dy / ry) ** 2
   return Math.max(0, 1 - r2)
 }
