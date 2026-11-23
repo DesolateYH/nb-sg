@@ -595,7 +595,8 @@ export function handleBountyTake(room: Room, playerId: string, id: BountyId): vo
     })
     return
   }
-  if (p.level < def.level) {
+  // 与穿戴同口径：NaN 等级不该绕过悬赏门槛
+  if (!(p.level >= def.level)) {
     room.events.push({
       type: 'notice', playerId: p.id, text: `${def.title} 需要 ${def.level} 级`,
     })
