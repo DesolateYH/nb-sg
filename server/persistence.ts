@@ -1,13 +1,14 @@
 import Database from 'better-sqlite3'
-import { INVENTORY_SLOTS } from '../shared/constants'
 import { isClassId } from '../shared/classes'
 import { ITEMS } from '../shared/items'
 import { EQUIP_PARTS, emptyEquipped, equipOf, type Equipped } from '../shared/equip'
 import { bountyOf, isBountyId, type BountyState } from '../shared/bounty'
 import { parseStats } from '../shared/stats'
-import { HOME_STATION, isWaystationId, type WaystationId } from '../shared/waystation'
+
 import type { InventorySlot, ItemId } from '../shared/types'
 import type { SavedProfile } from '../shared/domain/player/profile'
+import { sanitizeInventory } from '../shared/domain/player/inventorySanitize'
+import { sanitizeVisited } from '../shared/domain/player/visitedSanitize'
 import type { ProfileRepository } from './domain/profileRepository'
 
 // 「存档里有什么」是玩家规则，定义搬到了 shared/domain/player/profile.ts。
@@ -29,7 +30,8 @@ interface Row {
   visited: string
 }
 
-/** 库里读出来的 JSON 也当外部输入校验：损坏就退化成空背包，不让坏数据进游戏 */
+/** 库里读出来的 JSON 也当外部输入校验：损坏就退化成空背包，不让坏数据进游戏。
+ *  净化规则与领域入口 restoreProfile 共用，见 shared/domain/player/inventorySanitize.ts。 */
 function parseInventory(raw: string): InventorySlot[] {
   let v: unknown
   try {
@@ -37,31 +39,7 @@ function parseInventory(raw: string): InventorySlot[] {
   } catch {
     return []
   }
-  if (!Array.isArray(v)) return []
-  const out: InventorySlot[] = []
-  for (const item of v) {
-    // 背包只有 INVENTORY_SLOTS 格。存档里多出来的条目直接不认：
-    // 协议里的 slot 最远只到 INVENTORY_SLOTS - 1，多出来的格子玩家永远点不到
-    if (out.length >= INVENTORY_SLOTS) break
-    if (typeof item !== 'object' || item === null) continue
-    const o = item as Record<string, unknown>
-    // 必须查自己的键：`'constructor' in ITEMS`、`'__proto__' in ITEMS` 都是 true，
-    // 原型链上的名字会被当成道具放进背包。之后卖店取价拿到的是函数，
-    // `p.wuzhu += price * count` 直接算出 NaN
-    if (typeof o.itemId !== 'string' || !Object.prototype.hasOwnProperty.call(ITEMS, o.itemId)) continue
-    // 五铢是货币，从不在背包里占格子（addItem 只往钱袋加）：
-    // 存档里出现只能是改库/坏数据，留着会在背包页吃掉一格
-    if (o.itemId === 'wuzhu') continue
-    if (!Number.isInteger(o.count) || (o.count as number) <= 0) continue
-    // 不可堆叠的东西一格只能一个。存档里写 count: 99 时夹回 1 而不是整条丢掉：
-    // 丢掉等于把玩家的装备弄没，夹回至少还他一件
-    const count = ITEMS[o.itemId as ItemId].stackable ? (o.count as number) : 1
-    // 超出安全整数范围的堆叠减一后可能仍是原数，药品会用不完。
-    // 装备已夹回一件，继续保留；只拒绝无法精确计数的堆叠。
-    if (!Number.isSafeInteger(count)) continue
-    out.push({ itemId: o.itemId as ItemId, count })
-  }
-  return out
+  return sanitizeInventory(v)
 }
 
 /**
@@ -96,18 +74,15 @@ function parseEquipped(raw: string | undefined): Equipped {
  * 并且**永远保底含中心村那一座** —— 玩家一出生就站在那儿，
  * 存档里没有它（老存档、或者被改坏了）不该导致「连家都传不回去」。
  */
-function parseVisited(raw: string | undefined): WaystationId[] {
-  const out = new Set<WaystationId>([HOME_STATION])
-  if (raw !== undefined) {
-    let v: unknown
-    try {
-      v = JSON.parse(raw)
-    } catch {
-      return [...out]
-    }
-    if (Array.isArray(v)) for (const id of v) if (isWaystationId(id)) out.add(id)
+function parseVisited(raw: string | undefined): ReturnType<typeof sanitizeVisited> {
+  if (raw === undefined) return sanitizeVisited(undefined)
+  let v: unknown
+  try {
+    v = JSON.parse(raw)
+  } catch {
+    return sanitizeVisited(undefined)
   }
-  return [...out]
+  return sanitizeVisited(v)
 }
 
 /**

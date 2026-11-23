@@ -42,10 +42,10 @@ describe('idleCheck 失活判定', () => {
       .toBe('recount')
   })
 
-  it('非有限输入不崩溃，降级为 alive（由调用方层面保证传入有限值，这里只保底不抛）', () => {
-    expect(idleCheck({ sinceLastMsgMs: NaN, lateMs: 0 })).toBe('alive')
-    expect(idleCheck({ sinceLastMsgMs: 100, lateMs: NaN })).toBe('alive')
-    expect(idleCheck({ sinceLastMsgMs: Infinity, lateMs: 0 })).toBe('inactive')
+  it('非有限输入本轮不作数（recount），坏时钟不冒充心跳也不误杀活连接', () => {
+    expect(idleCheck({ sinceLastMsgMs: NaN, lateMs: 0 })).toBe('recount')
+    expect(idleCheck({ sinceLastMsgMs: 100, lateMs: NaN })).toBe('recount')
+    expect(idleCheck({ sinceLastMsgMs: Infinity, lateMs: 0 })).toBe('recount')
     expect(idleCheck({ sinceLastMsgMs: 0, lateMs: Infinity })).toBe('recount')
   })
 })

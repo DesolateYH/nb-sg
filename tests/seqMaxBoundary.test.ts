@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseClientMsg } from '../shared/protocol'
+import { MAX_INPUT_SEQ } from '../shared/constants'
 import { Room } from '../server/room'
 import { attachConnection } from '../server/net'
 import { FakeWebSocket, join } from './net.testkit'
@@ -14,7 +15,9 @@ describe('输入 seq 的上界', () => {
   it('MAX_SAFE_INTEGER 本身也必须拒绝：它会 pin 死去重基准', () => {
     expect(parseClientMsg(wrap(MAX))).toBeNull()
     // 边界内侧仍然合法，别把正常上限也砍掉
-    expect(parseClientMsg(wrap(MAX - 1))).not.toBeNull()
+    expect(parseClientMsg(wrap(MAX_INPUT_SEQ - 1))).not.toBeNull()
+    // 接近安全整数上界但仍越过协议上界的帧同样拒 —— 它照样能 pin 死去重基准
+    expect(parseClientMsg(wrap(MAX - 1))).toBeNull()
   })
 
   it('毒 seq 得到明确的 BAD_MESSAGE，而不是静默把去重基准顶死', () => {

@@ -332,8 +332,14 @@ export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
         ticks.push({
           id: inst.id,
           effect: def.effect as 'dot' | 'regen',
-          // 叠层的状态每跳按层数放大（追魂风箭 10 层就是 10 倍）
-          amount: inst.mag * inst.stacks,
+          // 叠层的状态每跳按层数放大（追魂风箭 10 层就是 10 倍）。
+          // mag 有限、层数有上限，但两者相乘仍可能溢出成 Infinity
+          // （1e308 × 10）；非有限跳量会走进扣血/治疗管线变成 NaN 血量，
+          // 坏数据直接当这一跳没有效果。
+          amount: (() => {
+            const a = inst.mag * inst.stacks
+            return Number.isFinite(a) ? a : 0
+          })(),
         })
       }
     }

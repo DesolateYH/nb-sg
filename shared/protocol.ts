@@ -1,4 +1,6 @@
-import { CHAT_MAX_LEN, INVENTORY_SLOTS, MAX_SKILL_SLOTS, NICKNAME_MAX } from './constants'
+import {
+  CHAT_MAX_LEN, INVENTORY_SLOTS, MAX_INPUT_SEQ, MAX_SKILL_SLOTS, NICKNAME_MAX,
+} from './constants'
 import { isClassId } from './classes'
 import { STOCK, isStockItem } from './npc'
 import { isEquipPart, type EquipPart, type Equipped } from './equip'
@@ -407,9 +409,28 @@ export function sanitizeChat(s: string): string {
     .trim()
     .slice(0, CHAT_MAX_LEN)
   // slice 按 UTF-16 码元数截，恰好切在一个 emoji 的两个代理项之间时
-  // 会留下孤立高位代理项，Phaser 画出来是替换字符。丢掉这半个字符，
-  // 宁可短一格也不画坏。
-  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut
+  // 会留下半个代理项，Phaser 画出来是替换字符。孤立的低位代理项（开头或
+  // 中间）同样画坏，原来只扫了末尾的高位那一种。这里逐码元走一遍，
+  // 成对的代理项原样保留，任何落单的都丢掉 —— 宁可短一格也不画坏。
+  return dropLoneSurrogates(cut)
+}
+
+function dropLoneSurrogates(s: string): string {
+  let out = ''
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i)
+    if (c >= 0xD800 && c <= 0xDBFF) {
+      const next = s.charCodeAt(i + 1)
+      if (next >= 0xDC00 && next <= 0xDFFF) {
+        out += s[i] + s[i + 1]
+        i++
+      }
+      continue
+    }
+    if (c >= 0xDC00 && c <= 0xDFFF) continue
+    out += s[i]
+  }
+  return out
 }
 
 /**
@@ -473,12 +494,12 @@ function parseCommand(v: unknown): Command | null {
 function parseInput(v: unknown): Input | null {
   if (typeof v !== 'object' || v === null) return null
   const o = v as Record<string, unknown>
-  // **上界必须是安全整数，而且 MAX_SAFE_INTEGER 本身也不能放行。** 用 `>`
-  // 的话恰好等于 9007199254740991 的包会被接受，把 lastSeqAccepted 顶到顶格，
-  // 之后每个正常 seq 都 <= 它、全被当成旧包丢掉 —— 一次坏输入就把连接砖掉。
-  // 1e308 那种值同理。真实客户端一辈子到不了这个数，留作哨兵即可。
+  // **上界用 MAX_INPUT_SEQ 而不是 MAX_SAFE_INTEGER**：接近安全整数上界的
+  // 包照样能把 lastSeqAccepted 顶到顶格，之后每个正常 seq 都 <= 它、全被
+  // 当成旧包丢掉 —— 一次坏输入就把连接砖掉。超界的帧按非法消息断连，
+  // 让客户端重连后从 0 重新计数。1e308 那种值同理。
   if (!Number.isInteger(o.seq) || (o.seq as number) < 0
-    || (o.seq as number) >= Number.MAX_SAFE_INTEGER) return null
+    || (o.seq as number) >= MAX_INPUT_SEQ) return null
   const seq = o.seq as number
   // 绝大多数子步没有命令，缺字段与显式 null 等价
   if (o.cmd === null || o.cmd === undefined) return { seq, cmd: null }

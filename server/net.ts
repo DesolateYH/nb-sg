@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import {
-  CHAT_COOLDOWN_S, MAX_CLIENT_MSG_BYTES,
+  CHAT_COOLDOWN_S, MAX_ACTION_BURST, MAX_CLIENT_MSG_BYTES,
   MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, PICKUP_RANGE, TICK_RATE,
 } from '../shared/constants'
 import { CLASSES, maxHpFor } from '../shared/classes'
@@ -161,7 +161,9 @@ export function handleTravel(room: Room, playerId: string, to: string): void {
     })
     return
   }
-  if (p.wuzhu < dest.fee) {
+  // 用 !(>=) 而不是 (<)：NaN 与任何数比较都是 false，`NaN < fee` 会放行
+  // 一次免费发车，而钱袋已经在坏状态里。非有限值一律按不够处理。
+  if (!(p.wuzhu >= dest.fee)) {
     room.events.push({
       type: 'notice', playerId: p.id,
       text: `五铢不够 —— 去${dest.name}要 ${dest.fee}，你有 ${p.wuzhu}`,
@@ -246,7 +248,8 @@ export function handleCraft(room: Room, playerId: string, out: string): void {
   }
   const r = recipeOf(out)
   if (!r) return
-  if (p.level < r.level) {
+  // NaN 等级会让 `<` 恒 false，绕过打造门槛；一律按不够处理
+  if (!(p.level >= r.level)) {
     room.events.push({
       type: 'notice', playerId: p.id,
       text: `${itemName(r.out)}要 ${r.level} 级才造得出`,
@@ -258,7 +261,8 @@ export function handleCraft(room: Room, playerId: string, out: string): void {
     room.events.push({ type: 'notice', playerId: p.id, text: missingText })
     return
   }
-  if (p.wuzhu < r.wuzhu) {
+  // 与前两处货币闸同口径：NaN < r.wuzhu 恒 false，会让坏钱袋白拿造物
+  if (!(p.wuzhu >= r.wuzhu)) {
     room.events.push({
       type: 'notice', playerId: p.id,
       text: `五铢不够，还差 ${r.wuzhu - p.wuzhu}`,
@@ -267,7 +271,16 @@ export function handleCraft(room: Room, playerId: string, out: string): void {
   }
   // 在独立背包上先扣材料再放成品：耗尽材料能腾格，失败也不会改到原槽位。
   const crafted = { ...p, inventory: p.inventory.map((s) => ({ ...s })) }
-  for (const c of r.costs) consumeItem(crafted, c.itemId, c.count)
+  // 任何一种材料没扣到就整笔不做。忽略 consumeItem 的返回值的话，
+  // 上面那道「材料齐了」的检查和真正扣款的口径一旦对不上，成品就白拿了。
+  let paid = true
+  for (const c of r.costs) {
+    if (!consumeItem(crafted, c.itemId, c.count)) paid = false
+  }
+  if (!paid) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '材料没扣齐，打造取消' })
+    return
+  }
   if (!addItem(crafted, r.out, 1)) {
     room.events.push({ type: 'notice', playerId: p.id, text: '背包已满，放不下' })
     return
@@ -313,8 +326,13 @@ export function handleUseItem(room: Room, playerId: string, slot: number): void 
 
   // 满血时这瓶药没有任何效果，**先判再扣**。扣了才发现回 0 点的话，
   // 玩家白白少一瓶药，而服务端还会推一条 amount 为 0 的回血事件
-  if (use.kind === 'heal' && p.hp >= p.maxHp) {
-    room.events.push({ type: 'notice', playerId: p.id, text: '血量已满，不用喝药' })
+  if (use.kind === 'heal' && (!Number.isFinite(p.hp) || p.hp >= p.maxHp)) {
+    // NaN 与任何数比较都是 false，`NaN >= maxHp` 会放行喝药，而
+    // Math.min(maxHp, NaN + heal) 还是 NaN —— 白扣一瓶药、血条照样坏着
+    room.events.push({
+      type: 'notice', playerId: p.id,
+      text: Number.isFinite(p.hp) ? '血量已满，不用喝药' : '生命状态异常，先不喝药',
+    })
     return
   }
 
@@ -376,7 +394,9 @@ export function handleShopBuy(
     return
   }
   const cost = price * count
-  if (p.wuzhu < cost) {
+  // 与 handleTravel 同口径：NaN < cost 恒 false，会让坏钱袋白拿商品；
+  // 非有限值一律按不够处理。
+  if (!(p.wuzhu >= cost)) {
     room.events.push({
       type: 'notice', playerId: p.id, text: `五铢不够，还差 ${cost - p.wuzhu}`,
     })
@@ -435,7 +455,9 @@ export function handleShopSell(
   // 数量不够就整笔不做。部分成交会让 UI 上的数字和实际对不上，
   // 而 UI 是按上一帧的快照画的，玩家看不出自己少卖了几件。
   // 原来这里静默 return —— 点了「卖全部」没反应的话，玩家只会再点一次。
-  if (s.count < count) {
+  // NaN 库存与任何数比较都 false，`NaN < count` 会跳过提示、随后
+  // consumeSlot 又按 validSlot 拒掉，玩家点了「卖」却一声不响。
+  if (!(s.count >= count)) {
     const held = Number.isFinite(s.count) ? Math.max(0, Math.floor(s.count)) : 0
     room.events.push({
       type: 'notice', playerId: p.id,
@@ -481,7 +503,9 @@ export function handleEquip(room: Room, playerId: string, slot: number): void {
     })
     return
   }
-  if (p.level < def.level) {
+  // 用 !(>=) 而不是 (<)：NaN 等级与任何数比较都 false，`NaN < def.level`
+  // 会放行一件本来穿不上的高阶装备。非法等级一律按不够处理。
+  if (!(p.level >= def.level)) {
     room.events.push({
       type: 'notice', playerId: p.id,
       text: `${itemName(s.itemId)} 需要 ${def.level} 级`,
@@ -574,7 +598,8 @@ export function handleBountyTake(room: Room, playerId: string, id: BountyId): vo
     })
     return
   }
-  if (p.level < def.level) {
+  // 与穿戴同口径：NaN 等级不该绕过悬赏门槛
+  if (!(p.level >= def.level)) {
     room.events.push({
       type: 'notice', playerId: p.id, text: `${def.title} 需要 ${def.level} 级`,
     })
@@ -1009,19 +1034,20 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
           '这个页面还是旧版本，服务器已经更新 —— 请刷新页面（Ctrl+Shift+R，Mac 上是 ⌘+Shift+R）后重新进入')
         return
       }
-      // 同凭据的入场尝试闸。**带 token 的才算**：新角色没有凭据可数，
-      // 它那一侧由建连频率闸管。放在这里而不是更后面，是因为下面每一步
-      // （查待保存记录、读库、建角色）都比「建一条连接」贵得多
-      if (msg.token && args.limits && !args.limits.joins.take(msg.token)) {
-        reject('TOO_MANY_ATTEMPTS', '这个角色的入场尝试太频繁了，请等几秒再手动重试')
-        return
-      }
       if (room.isFull()) {
         reject('ROOM_FULL', '房间已满，最多 20 人')
         return
       }
       // 同一个 token 不能同时有两条活连接：两个标签页用同一份存档登录会
       // 各自建一个新玩家，断线时各自存一份档，后存的覆盖先存的，静默丢进度
+      // 同凭据的入场尝试闸。**带 token 的才算**：新角色没有凭据可数，
+      // 它那一侧由建连频率闸管。放在房间满之后：房间满是更便宜也更准确的
+      // 拒绝，不该让门外的人把配额耗光、收到更含糊的限流错误。
+      // 查待保存记录、读库、建角色都在它之后，贵的那一步仍被挡住。
+      if (msg.token && args.limits && !args.limits.joins.take(msg.token)) {
+        reject('TOO_MANY_ATTEMPTS', '这个角色的入场尝试太频繁了，请等几秒再手动重试')
+        return
+      }
       if (msg.token && [...room.clients.values()].some((c) => c.token === msg.token)) {
         reject('ALREADY_JOINED', '这个角色已经在别处登录了')
         return
@@ -1063,7 +1089,10 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
         inputBudget: MAX_INPUTS_PER_SEC,
         cmdBudget: MAX_CMDS_PER_SEC,
         chatCooldown: 0,
+        actionBudget: MAX_ACTION_BURST,
       })
+      // 角色真正接管成功，才把离线待保存那份摘掉（见 commitRecovery）
+      room.saves.commitRecovery(msg.token)
       playerId = id
       // 入场成功，入场期限不再适用。**必须在这里标**：漏了的话一个正在玩的人
       // 会在入场期限到点时被当成「连上来什么都没说」关掉
@@ -1093,12 +1122,32 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
     const c = room.clients.get(playerId)
     if (!c) return
 
+    // input / chat 各有自己的配额与冷却；其余动作消息原来完全不限，
+    // 一条换一条全房 notice，刷起来能放大整房带宽。超限时静默丢弃，
+    // 不回 notice —— 回一条 notice 本身又是一次广播。
+    if (msg.t !== 'input' && msg.t !== 'chat') {
+      if (c.actionBudget !== undefined) {
+        if (c.actionBudget < 1) return
+        c.actionBudget -= 1
+      }
+    }
+
     switch (msg.t) {
       case 'input': {
         // 超配额只丢超出的部分，不整批丢——整批丢会让轻微超速的客户端完全卡住
         const allowed = Math.floor(c.inputBudget)
         if (allowed <= 0) return
-        const ordered = [...msg.inputs].sort((a, b) => a.seq - b.seq).slice(0, allowed)
+        // 先按已收水位剔掉重发/过期的子步，再按配额截断。反过来的话
+        // 一批里排在前面的旧 seq 会把配额占满，后面的新鲜命令整批饿死，
+        // 而配额还照旧被扣掉 —— 一次轻微抖动就能让这一 tick 白丢输入。
+        const fresh: typeof msg.inputs = []
+        const seen = new Set<number>()
+        for (const i of [...msg.inputs].sort((a, b) => a.seq - b.seq)) {
+          if (i.seq <= c.lastSeqAccepted || seen.has(i.seq)) continue
+          seen.add(i.seq)
+          fresh.push(i)
+        }
+        const ordered = fresh.slice(0, allowed)
         c.inputBudget -= ordered.length
 
         // 同一批里只留最后一条 moveTo：连点鼠标时前面几条必然被后面覆盖，
@@ -1131,13 +1180,19 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
         // 冷却中的消息原来直接 return，发送者看不到任何反馈，会以为消息丢了、
         // 于是连按发送——而重发并不缩短冷却。给一句带剩余秒数的提示，
         // 既解释为什么没发出去，也告诉玩家还要等多久。注意**不重置冷却**。
+        // **每个冷却窗口只提示一次**：原来每条被拦的消息都推一条 notice，
+        // 而 notice 是全房广播 —— 一个人刷屏能让全房每秒多收几百条事件。
         if (c.chatCooldown > 0) {
-          room.events.push({
-            type: 'notice', playerId,
-            text: `说话太快了，${c.chatCooldown.toFixed(1)} 秒后再发`,
-          })
+          if (c.chatWarnedAt === undefined) {
+            c.chatWarnedAt = c.chatCooldown
+            room.events.push({
+              type: 'notice', playerId,
+              text: `说话太快了，${c.chatCooldown.toFixed(1)} 秒后再发`,
+            })
+          }
           return
         }
+        c.chatWarnedAt = undefined
         c.chatCooldown = CHAT_COOLDOWN_S
         const p = room.players.get(playerId)
         if (!p) return

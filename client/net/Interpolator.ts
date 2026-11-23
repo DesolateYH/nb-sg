@@ -61,7 +61,8 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
     // 剔完**拷一层**再存：调用方手里还捏着原对象的引用，事后改一下
     // （复用对象、对象池）就会绕过上面的守门直接毒化缓冲。
     const clean = items
-      .filter((e) => e != null && Number.isFinite(e.x) && Number.isFinite(e.y))
+      .filter((e) => e != null && typeof e.id === 'string' && e.id.length > 0
+        && Number.isFinite(e.x) && Number.isFinite(e.y))
       .map((e) => ({ ...e }))
     this.frames.push({ timeMs, items: clean })
     if (this.frames.length > MAX_FRAMES) {
