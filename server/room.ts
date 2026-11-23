@@ -352,6 +352,14 @@ export class Room {
   /** 全房间同一条消息。**只序列化一次** —— 见 ClientCtx.sendRaw */
   broadcast(msg: ServerMsg): void {
     const json = JSON.stringify(msg)
-    for (const c of this.clients.values()) c.sendRaw(json)
+    for (const c of this.clients.values()) {
+      // 一条连接的 send 竞态抛错不能打断循环：否则排在它后面的所有人都收不到
+      // 这一 tick 的事件，而那条坏连接自己会在 close/error 回调里被清掉。
+      try {
+        c.sendRaw(json)
+      } catch (err) {
+        console.error('[net] 广播给单个客户端失败，已跳过：', err)
+      }
+    }
   }
 }
