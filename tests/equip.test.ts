@@ -135,6 +135,20 @@ describe('equipBonus', () => {
   it('部位对不上的装备一条都不加 —— weapon 里塞一件甲不该白拿体质', () => {
     expect(equipBonus({ ...emptyEquipped(), weapon: 'bujia' })).toEqual(ZERO_ATTRS)
   })
+
+  it('非有限 bonus（NaN / Infinity）当 0 —— 坏数值不该把整条属性毒成 NaN', () => {
+    const orig = EQUIPS.tiejian!.bonus.wuli
+    try {
+      for (const bad of [NaN, Infinity, -Infinity]) {
+        ;(EQUIPS.tiejian!.bonus as { wuli: number }).wuli = bad
+        const b = equipBonus({ ...emptyEquipped(), weapon: 'tiejian' })
+        expect(Number.isFinite(b.wuli), String(bad)).toBe(true)
+        expect(b.wuli, String(bad)).toBe(0)
+      }
+    } finally {
+      EQUIPS.tiejian!.bonus.wuli = orig
+    }
+  })
 })
 
 describe('attackCdOf 的下限', () => {

@@ -83,6 +83,11 @@ export function equipOf(id: ItemId): EquipDef | null {
   return EQUIPS[id] ?? null
 }
 
+/** 装备表的 bonus 是外部可写的导出对象：非有限值当 0，别毒进属性 */
+function finiteBonus(v: number | undefined): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0
+}
+
 /**
  * 身上这套装备加了多少属性。
  *
@@ -104,10 +109,10 @@ export function equipBonus(e: Equipped): Attrs {
     if (!def) continue
     // 部位也要对得上：weapon 里塞一件甲，不该白拿甲的那份体质
     if (def.part !== part) continue
-    out.wuli += def.bonus.wuli ?? 0
-    out.zhili += def.bonus.zhili ?? 0
-    out.tizhi += def.bonus.tizhi ?? 0
-    out.minjie += def.bonus.minjie ?? 0
+    out.wuli += finiteBonus(def.bonus.wuli)
+    out.zhili += finiteBonus(def.bonus.zhili)
+    out.tizhi += finiteBonus(def.bonus.tizhi)
+    out.minjie += finiteBonus(def.bonus.minjie)
   }
   return out
 }
