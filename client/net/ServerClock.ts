@@ -74,7 +74,10 @@ export class ServerClock {
   private prune(localNow: number): void {
     const cutoff = localNow - WINDOW_MS
     // 窗口内的样本很少（两秒 × 20Hz = 40 条），直接过滤比维护双端队列清楚
-    if (this.samples.length > 0 && this.samples[0].at < cutoff) {
+    // 不能只看 samples[0]：push 的 localNow 未必单调（页面恢复、注入时钟、
+    // 主线程把自己的时间戳拨回），最早的那条可能不在数组头部。漏掉它就会
+    // 把一个两秒前的延迟偏移留在 best 里，采样点停在过去。
+    if (this.samples.length > 0 && this.samples.some((s) => s.at < cutoff)) {
       this.samples = this.samples.filter((s) => s.at >= cutoff)
     }
     if (this.samples.length === 0) {
