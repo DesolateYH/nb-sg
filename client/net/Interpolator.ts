@@ -134,7 +134,12 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
       // 瞬移（回城符、复活）不插值：两帧之间位移达到 SNAP_PX 直接取新位置。
       // 判据与 Reconciler 的 driftMode 同边界（>= 240），两边对「什么算瞬移」
       // 的口径一致。朝向也一起取新帧——瞬移后不该再慢慢转过去。
-      if (Math.hypot(cur.x - prev.x, cur.y - prev.y) >= SNAP_PX) return { ...cur }
+      const dx = cur.x - prev.x
+      const dy = cur.y - prev.y
+      // 欧氏距离不小于任一轴的绝对差：一轴已经越线就必然是瞬移，省下开方。
+      // push 已把非有限坐标剔掉，这里 dx/dy 一定是有限数。
+      if (Math.abs(dx) >= SNAP_PX || Math.abs(dy) >= SNAP_PX
+        || Math.hypot(dx, dy) >= SNAP_PX) return { ...cur }
       const out: T = { ...cur, x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t }
       // 朝向按最短弧插值：两帧快照之间连续转身，跨 ±π 不绕远路。
       // 两边都得是有限数值才动，否则保持新帧值（不把 NaN 注进朝向）。
