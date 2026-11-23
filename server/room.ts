@@ -37,6 +37,12 @@ export interface ClientCtx {
   cmdBudget: number
   /** 聊天冷却剩余秒数 */
   chatCooldown: number
+  /**
+   * 本次冷却窗口里是否已经提示过「说话太快」。可选是为了兼容只手搭 ctx 的单测。
+   * 没有它的话，冷却期间每条被拦的聊天都会推一条 notice 广播给全房 ——
+   * 刷屏者一条消息换全房 N 条事件，是现成的放大入口。
+   */
+  chatWarnedAt?: number
 }
 
 export function newPlayer(
