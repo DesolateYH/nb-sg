@@ -152,6 +152,12 @@ describe('markForCast', () => {
     expect(at('yinyangshi', 99)).toBe(null)
   })
 
+  it('未知职业 id 的普攻（slot<0）不留痕，返回 null 而不是抛 TypeError', () => {
+    expect(markForCast({
+      cls: 'bogus' as ClassId, slot: -1, x: 2400, y: 2400, facing: 0,
+    })).toBe(null)
+  })
+
   /**
    * 痕迹要落在**实际结算的那个点**上。服务端用 shared/aim 的 clampToRange
    * 把落点夹到射程内，客户端画圈那一处（Effects.groundAoeLanding）也走同一个函数

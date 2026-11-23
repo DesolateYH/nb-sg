@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import type { ClassId, ProjKind } from '../../shared/types'
-import { CLASSES, moveOf } from '../../shared/classes'
+import { CLASSES, isClassId, moveOf } from '../../shared/classes'
 import { clampToRange } from '../../shared/aim'
 import { BAJUN_EAST } from '../../shared/map'
 import { Y_SCALE, depthOf, screenY } from './project'
@@ -96,7 +96,11 @@ export function markForCast(ev: {
   tx?: number
   ty?: number
 }): CastMark | null {
-  const move = ev.slot < 0 ? CLASSES[ev.cls].attack : moveOf(ev.cls, ev.slot)
+  // slot<0 是普攻：直接取 attack，但未知职业 id 必须像 moveOf 那样守住返回 null。
+  // 出招事件里的 cls 来自网络/脚本，可能是类型之外的字符串，裸取 CLASSES[cls].attack 会抛 TypeError。
+  const move = ev.slot < 0
+    ? (isClassId(ev.cls) ? CLASSES[ev.cls].attack : null)
+    : moveOf(ev.cls, ev.slot)
   if (!move) return null
   const spec = move.spec
   // 弹丸出招时不留痕：痕在飞到头炸开的那一处落，走 markOfProj
