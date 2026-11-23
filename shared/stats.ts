@@ -72,16 +72,26 @@ const KEYS: (keyof Stats)[] = ['kills', 'elites', 'deaths', 'bounties']
  * 出现「击杀 −5」这种读数。
  */
 export function parseStats(raw: string | undefined): Stats {
-  const out = emptyStats()
-  if (raw === undefined) return out
+  if (raw === undefined) return emptyStats()
   let v: unknown
   try {
     v = JSON.parse(raw)
   } catch {
-    return out
+    return emptyStats()
   }
-  if (typeof v !== 'object' || v === null || Array.isArray(v)) return out
-  const o = v as Record<string, unknown>
+  return sanitizeStats(v)
+}
+
+/**
+ * 战绩对象的净化口径。与 parseStats 分开是因为存档有两条入口：
+ * `Store.load` 走 parseStats（JSON 字符串），而 `restoreProfile` 收到的是
+ * `profileOf` 的原样拷贝 —— 离线待保存那份根本不经过仓储。只守一条的话，
+ * 负数 / 小数 / NaN / 「精英多于击杀」的坏战绩能直接进到活着的角色。
+ */
+export function sanitizeStats(raw: unknown): Stats {
+  const out = emptyStats()
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return out
+  const o = raw as Record<string, unknown>
   for (const k of KEYS) {
     const n = o[k]
     // 只收精确可数的整数：isInteger 放过 1e21 这类超出安全整数范围的

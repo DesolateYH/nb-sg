@@ -3,7 +3,7 @@ import { expToNext } from '../../constants'
 import { EQUIP_PARTS, equipBonus, equipOf, type Equipped } from '../../equip'
 import { sanitizeInventory } from './inventorySanitize'
 import { bountyOf, isBountyId, type BountyState } from '../../bounty'
-import type { Stats } from '../../stats'
+import { sanitizeStats, type Stats } from '../../stats'
 import { HOME_STATION, type WaystationId } from '../../waystation'
 import type { ClassId, InventorySlot, PlayerState } from '../../types'
 
@@ -120,7 +120,9 @@ export function restoreProfile(p: PlayerState, saved: SavedProfile): void {
       p.bounty = { id: b.id, killed: Math.min(b.killed, def.need) }
     }
   }
-  p.stats = { ...saved.stats }
+  // 战绩同样按外部输入校验，与 Store.parseStats 共用口径。离线待保存那份
+  // 是 profileOf 的原样拷贝，绕过仓储 —— 只有这里挡得住坏战绩进角色。
+  p.stats = sanitizeStats(saved.stats)
   // 踏勘过的驿站。漏掉这一行的后果是「走遍四带之后重登，传送页又只剩中心村」——
   // 而它是只增不减的探索进度，丢了没有任何补回来的途径
   p.visited = Array.isArray(saved.visited) ? [...saved.visited] : []
