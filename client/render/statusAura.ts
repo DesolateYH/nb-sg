@@ -73,6 +73,8 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   defenseDown: 'dot',
   // 免疫是护体类自身增益，与玄盾同一档护罩光环
   controlImmune: 'shield',
+  // 抗性是护体类自身增益，与免疫同一档
+  statusResist: 'shield',
 }
 
 /**
