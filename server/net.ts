@@ -1018,19 +1018,20 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
           '这个页面还是旧版本，服务器已经更新 —— 请刷新页面（Ctrl+Shift+R，Mac 上是 ⌘+Shift+R）后重新进入')
         return
       }
-      // 同凭据的入场尝试闸。**带 token 的才算**：新角色没有凭据可数，
-      // 它那一侧由建连频率闸管。放在这里而不是更后面，是因为下面每一步
-      // （查待保存记录、读库、建角色）都比「建一条连接」贵得多
-      if (msg.token && args.limits && !args.limits.joins.take(msg.token)) {
-        reject('TOO_MANY_ATTEMPTS', '这个角色的入场尝试太频繁了，请等几秒再手动重试')
-        return
-      }
       if (room.isFull()) {
         reject('ROOM_FULL', '房间已满，最多 20 人')
         return
       }
       // 同一个 token 不能同时有两条活连接：两个标签页用同一份存档登录会
       // 各自建一个新玩家，断线时各自存一份档，后存的覆盖先存的，静默丢进度
+      // 同凭据的入场尝试闸。**带 token 的才算**：新角色没有凭据可数，
+      // 它那一侧由建连频率闸管。放在房间满之后：房间满是更便宜也更准确的
+      // 拒绝，不该让门外的人把配额耗光、收到更含糊的限流错误。
+      // 查待保存记录、读库、建角色都在它之后，贵的那一步仍被挡住。
+      if (msg.token && args.limits && !args.limits.joins.take(msg.token)) {
+        reject('TOO_MANY_ATTEMPTS', '这个角色的入场尝试太频繁了，请等几秒再手动重试')
+        return
+      }
       if (msg.token && [...room.clients.values()].some((c) => c.token === msg.token)) {
         reject('ALREADY_JOINED', '这个角色已经在别处登录了')
         return
