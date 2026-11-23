@@ -1118,7 +1118,17 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
         // 超配额只丢超出的部分，不整批丢——整批丢会让轻微超速的客户端完全卡住
         const allowed = Math.floor(c.inputBudget)
         if (allowed <= 0) return
-        const ordered = [...msg.inputs].sort((a, b) => a.seq - b.seq).slice(0, allowed)
+        // 先按已收水位剔掉重发/过期的子步，再按配额截断。反过来的话
+        // 一批里排在前面的旧 seq 会把配额占满，后面的新鲜命令整批饿死，
+        // 而配额还照旧被扣掉 —— 一次轻微抖动就能让这一 tick 白丢输入。
+        const fresh: typeof msg.inputs = []
+        const seen = new Set<number>()
+        for (const i of [...msg.inputs].sort((a, b) => a.seq - b.seq)) {
+          if (i.seq <= c.lastSeqAccepted || seen.has(i.seq)) continue
+          seen.add(i.seq)
+          fresh.push(i)
+        }
+        const ordered = fresh.slice(0, allowed)
         c.inputBudget -= ordered.length
 
         // 同一批里只留最后一条 moveTo：连点鼠标时前面几条必然被后面覆盖，
