@@ -371,6 +371,11 @@ export class Connection {
           // 队友 id 会被地图/HUD 当键和下标用，非字符串会在查表时静默失配
           party: Array.isArray(self.party)
             ? self.party.filter((id): id is string => typeof id === 'string') : [],
+          // 邀请/切磋 id 会被拿去和 playerId 比较、当 Map 键；非字符串
+          // 会静默失配，统一收敛回「没有」。
+          invitedBy: typeof self.invitedBy === 'string' ? self.invitedBy : null,
+          duelFoe: typeof self.duelFoe === 'string' ? self.duelFoe : null,
+          duelInvitedBy: typeof self.duelInvitedBy === 'string' ? self.duelInvitedBy : null,
           // 战绩里的负数 / 小数 / NaN 在入口就收敛，和存档恢复共用一份口径。
           // visited 不在这里按 id 过滤：滚动发布时新服务端可能带来本客户端
           // 还不认识的驿站，原样保留才不会把它的「已踏勘」标记丢掉。
