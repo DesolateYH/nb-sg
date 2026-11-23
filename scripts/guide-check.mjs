@@ -21,6 +21,7 @@ import { startServer } from '../server/index.ts'
 import { findChromium } from './lib/chromium.mjs'
 import { waitForCdpPage } from './lib/cdp.mjs'
 import { formatCdpMessage } from './lib/cdpFormat.mjs'
+import { waitUntil } from './lib/waitUntil.mjs'
 import { Y_SCALE } from '../client/render/project.ts'
 import { guideText, guideKeyOf } from '../client/ui/guide.ts'
 import { CAST, SKILL_BAR_BOTTOM } from '../client/ui/hudLayout.ts'
@@ -100,13 +101,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
  * 一帧要几十毫秒 —— 死等一个数出来的失败读起来像功能坏了，实际只是慢。
  */
 async function waitQuest(pred, ms = 4000) {
-  let last = null
-  for (let i = 0; i * 200 < ms; i++) {
-    last = await quest()
-    if (pred(last)) return last
-    await sleep(200)
-  }
-  return last
+  return waitUntil(quest, pred, ms, sleep)
 }
 
 /** 一条断言。失败只记账不中断 —— 后面几步往往还能验出别的问题 */
