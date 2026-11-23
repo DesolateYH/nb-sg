@@ -142,6 +142,10 @@ export function craftMissingText(
   if (Array.isArray(inv)) {
     for (const s of inv) {
       if (!s || typeof s.itemId !== 'string') continue
+      // NaN / 字符串 / Infinity 不能算成有材料：裸加会把它们混进求和，
+      // 让这一步误报「材料齐了」，而真正扣材料的 consumeItem 按 validSlot
+      // 又扣不到 —— 成品白拿。负数保留原有的相抵语义（既有测试钉住了它）。
+      if (typeof s.count !== 'number' || !Number.isFinite(s.count)) continue
       have.set(s.itemId, (have.get(s.itemId) ?? 0) + s.count)
     }
   }

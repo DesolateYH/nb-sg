@@ -267,7 +267,16 @@ export function handleCraft(room: Room, playerId: string, out: string): void {
   }
   // 在独立背包上先扣材料再放成品：耗尽材料能腾格，失败也不会改到原槽位。
   const crafted = { ...p, inventory: p.inventory.map((s) => ({ ...s })) }
-  for (const c of r.costs) consumeItem(crafted, c.itemId, c.count)
+  // 任何一种材料没扣到就整笔不做。忽略 consumeItem 的返回值的话，
+  // 上面那道「材料齐了」的检查和真正扣款的口径一旦对不上，成品就白拿了。
+  let paid = true
+  for (const c of r.costs) {
+    if (!consumeItem(crafted, c.itemId, c.count)) paid = false
+  }
+  if (!paid) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '材料没扣齐，打造取消' })
+    return
+  }
   if (!addItem(crafted, r.out, 1)) {
     room.events.push({ type: 'notice', playerId: p.id, text: '背包已满，放不下' })
     return
