@@ -265,7 +265,9 @@ function expireDrops(room: Room): void {
  * 背包满的那次一声不响：它下个 tick 还会重试，提示就是每秒 10 条刷屏；
  * 玩家按一下 C 仍然会看到「背包已满」。
  */
-function autoPickup(room: Room): void {
+export function autoPickup(room: Room): void {
+  // 地上没有掉落时每 tick 的这次展开纯属浪费（开局的绝大多数 tick 都如此）。
+  if (room.drops.size === 0) return
   for (const d of [...room.drops.values()]) {
     if (!d.ownerId) continue
     const candidates: { p: PlayerState; dist: number }[] = []
