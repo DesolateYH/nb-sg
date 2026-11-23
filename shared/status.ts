@@ -258,11 +258,14 @@ export function tickStatuses(list: StatusInstance[], dt: number): StatusTick[] {
       if (inst.acc > accCap) inst.acc = accCap
       while (inst.acc >= def.interval - EPS) {
         inst.acc -= def.interval
+        // 叠层的状态每跳按层数放大（追魂风箭 10 层就是 10 倍）。mag 与 stacks
+        // 各自都有限，乘积仍可能溢出成 Infinity（1e308 * 10）：与上面把非有限
+        // mag 有限化的口径一致，非有限一律按 0，绝不把 Infinity 交进扣血。
+        const amount = inst.mag * inst.stacks
         ticks.push({
           id: inst.id,
           effect: def.effect as 'dot' | 'regen',
-          // 叠层的状态每跳按层数放大（追魂风箭 10 层就是 10 倍）
-          amount: inst.mag * inst.stacks,
+          amount: Number.isFinite(amount) ? amount : 0,
         })
       }
     }

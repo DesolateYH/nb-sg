@@ -512,6 +512,17 @@ describe('未知与损坏状态的防御', () => {
       { id: 'zhongdu', effect: 'dot', amount: 0 },
     ])
   })
+
+  it('mag × stacks 溢出成 Infinity 时该跳按 0，不让 Infinity 进扣血', () => {
+    // mag 自身有限但乘层数溢出：1e308 * 10 = Infinity。
+    // 与同函数把非有限 mag 有限化为 0 的口径一致，这跳也该当 0。
+    const list: StatusInstance[] = [
+      { id: 'zhuihunfengjian', remain: 3, mag: 1e308, acc: 0, stacks: 10 },
+    ]
+    const ticks = tickStatuses(list, 3)
+    expect(ticks).toHaveLength(1)
+    expect(ticks[0].amount).toBe(0)
+  })
 })
 
 describe('knownStatuses', () => {
