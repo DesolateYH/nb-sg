@@ -43,7 +43,12 @@ export function grabDrop(
   room: Room, p: PlayerState, d: DropState,
 ): 'ok' | 'full' | 'far' {
   // NaN 坐标的 hypot 是 NaN，NaN > 半径是 false 会放行；改成 !(/<=) 让非有限判远。
-  if (!(Math.hypot(d.x - p.x, d.y - p.y) <= PICKUP_RANGE)) return 'far'
+  const dx = d.x - p.x
+  const dy = d.y - p.y
+  // 欧氏距离不小于任一轴绝对差：一轴已经超出拾取半径就必然判远，省下开方。
+  // NaN 轴上 abs>NaN 为 false，会落到原来的 hypot 守门，行为不变。
+  if (Math.abs(dx) > PICKUP_RANGE || Math.abs(dy) > PICKUP_RANGE
+    || !(Math.hypot(dx, dy) <= PICKUP_RANGE)) return 'far'
   // 「本职业秘籍直接习得」这条路第 2 轮删掉了：招式改成按等级解锁，
   // 秘籍不再解锁任何东西，降级成普通材料照常进背包（第 4 轮的商店会收它们）。
   // learn 事件也随之删除 —— 学到新招现在由客户端从 levelup 事件自己算出来
