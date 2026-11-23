@@ -122,7 +122,10 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
     const span = newer.timeMs - older.timeMs
     const t = span > 0 ? (renderTimeMs - older.timeMs) / span : 1
 
-    const olderById = new Map(older.items.map((e) => [e.id, e]))
+    // 直接填 Map 而不是先 items.map() 出 [id,e] 中间数组再喂进去：
+    // sample 每渲染帧都跑，那一瞬的数组纯属垃圾（实体数 = 数组长度）。
+    const olderById = new Map<string, T>()
+    for (const e of older.items) olderById.set(e.id, e)
     return newer.items.map((cur) => {
       const prev = olderById.get(cur.id)
       // 新出现的实体没有历史，直接用当前帧——但**仍然要拷一层**：
