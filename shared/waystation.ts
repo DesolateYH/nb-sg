@@ -117,10 +117,13 @@ export function nearestUnvisitedWaystation(
   px: number, py: number, visited: readonly string[],
 ): Waystation | null {
   if (!Number.isFinite(px) || !Number.isFinite(py)) return null
+  // visited 来自存档，是外部输入：undefined 会在 .includes 上抛 TypeError，
+  // 字符串则走子串匹配，把 'cun' 之类的 id 误判成踏勘过。非数组一律按「没去过」处理。
+  const seen: readonly string[] = Array.isArray(visited) ? visited : []
   let best: Waystation | null = null
   let bestD = Infinity
   for (const w of WAYSTATIONS) {
-    if (visited.includes(w.id)) continue
+    if (seen.includes(w.id)) continue
     const d = Math.hypot(px - w.x, py - w.y)
     if (!Number.isFinite(d) || d >= bestD) continue
     bestD = d

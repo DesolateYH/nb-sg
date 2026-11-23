@@ -50,4 +50,17 @@ describe('nearestUnvisitedWaystation', () => {
     expect(w).not.toBeNull()
     expect(w!.id).not.toBe('cun')
   })
+
+  it('visited 是字符串时按空列表处理 —— 不能拿子串匹配当踏勘过', () => {
+    // 字符串的 includes 是子串匹配：'cun' 会把中心村驿误判成踏勘过而跳过它
+    const w = nearestUnvisitedWaystation(CENTER_X, CENTER_Y, 'cun' as never)
+    expect(w).not.toBeNull()
+    expect(w!.id).toBe('cun')
+  })
+
+  it('visited 是 undefined 时按空列表处理，不抛 TypeError', () => {
+    const w = nearestUnvisitedWaystation(CENTER_X, CENTER_Y, undefined as never)
+    expect(w).not.toBeNull()
+    expect(w!.id).toBe('cun')
+  })
 })
