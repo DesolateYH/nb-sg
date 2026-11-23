@@ -368,6 +368,9 @@ export class Connection {
         const safeSelf: typeof self = {
           ...self,
           visited: Array.isArray(self.visited) ? self.visited : [],
+          // 队友 id 会被地图/HUD 当键和下标用，非字符串会在查表时静默失配
+          party: Array.isArray(self.party)
+            ? self.party.filter((id): id is string => typeof id === 'string') : [],
           // 战绩里的负数 / 小数 / NaN 在入口就收敛，和存档恢复共用一份口径。
           // visited 不在这里按 id 过滤：滚动发布时新服务端可能带来本客户端
           // 还不认识的驿站，原样保留才不会把它的「已踏勘」标记丢掉。
