@@ -114,7 +114,11 @@ export function serverUrl(): string {
 function credential(join: JoinArgs): string | undefined {
   try {
     const ls = (globalThis as { localStorage?: Storage }).localStorage
-    return ls?.getItem('sg_token') ?? join.token
+    const stored = ls?.getItem('sg_token')
+    // 空串是写坏了的存储值，不是「没有凭据」：原样带进 join 会被
+    // `token ? {...} : {}` 当成空、发出一条没有 token 的入场请求，
+    // 于是每次重连都建一个新角色，旧角色的进度再也找不回来。
+    return stored && stored.length > 0 ? stored : join.token
   } catch {
     // 浏览器的存储权限可能在入场之后变化，不能因此中断连接的 open 回调。
     return join.token
