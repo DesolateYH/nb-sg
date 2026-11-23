@@ -248,7 +248,8 @@ export function handleCraft(room: Room, playerId: string, out: string): void {
   }
   const r = recipeOf(out)
   if (!r) return
-  if (p.level < r.level) {
+  // NaN 等级会让 `<` 恒 false，绕过打造门槛；一律按不够处理
+  if (!(p.level >= r.level)) {
     room.events.push({
       type: 'notice', playerId: p.id,
       text: `${itemName(r.out)}要 ${r.level} 级才造得出`,
