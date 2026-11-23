@@ -131,6 +131,7 @@ interface Harness {
   seen: {
     welcome: number; snapshots: number; chats: number; events: number; errors: string[]
     lastSnapshot: Extract<ServerMsg, { t: 'snapshot' }> | null
+    lastEvents: Extract<ServerMsg, { t: 'events' }> | null
   }
   last(): ConnState
   live(): FakeSocket
@@ -143,6 +144,7 @@ function harness(): Harness {
   const seen = {
     welcome: 0, snapshots: 0, chats: 0, events: 0, errors: [] as string[],
     lastSnapshot: null as Extract<ServerMsg, { t: 'snapshot' }> | null,
+    lastEvents: null as Extract<ServerMsg, { t: 'events' }> | null,
   }
   const conn = new Connection(
     'ws://test',
@@ -150,7 +152,7 @@ function harness(): Harness {
       onWelcome: () => { seen.welcome++ },
       onSnapshot: (m) => { seen.snapshots++; seen.lastSnapshot = m },
       onChat: () => { seen.chats++ },
-      onEvents: () => { seen.events++ },
+      onEvents: (m) => { seen.events++; seen.lastEvents = m },
       onError: (m) => { seen.errors.push(m.code) },
       onState: (s) => { states.push(s) },
     },
@@ -873,6 +875,17 @@ describe('快照与事件的形状：场景那一侧无条件解引用，缺字�
     const before = h.seen.events
     expect(() => h.live().fireMessage({ t: 'events' })).not.toThrow()
     expect(h.seen.events).toBe(before)
+  })
+
+  it('events 里的空项被过滤掉后才往上交 —— 场景的 showEvent 不防空项', () => {
+    const h = harness()
+    goOnline(h)
+    const before = h.seen.events
+    expect(() => h.live().fireMessage({
+      t: 'events', evs: [null, { type: 'hit' }, 3, { type: 'cast' }],
+    })).not.toThrow()
+    expect(h.seen.events).toBe(before + 1)
+    expect(h.seen.lastEvents?.evs).toEqual([{ type: 'hit' }, { type: 'cast' }])
   })
 })
 

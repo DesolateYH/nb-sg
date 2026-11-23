@@ -358,10 +358,14 @@ export class Connection {
         // 位置画飘字，而那两样在首帧之前还没建立起来
         if (this.phase === 'online') this.handlers.onChat(msg)
         return
-      case 'events':
-        // evs 缺失时场景的 for-of 会崩，同 snapshot 的处理
-        if (this.phase === 'online' && Array.isArray(msg.evs)) this.handlers.onEvents(msg)
+      case 'events': {
+        // evs 缺失时场景的 for-of 会崩；数组里混进空项时 showEvent 同样会抛，
+        // 同 snapshot 的 keepRecords 那样把坏元素滤掉再往上交
+        if (this.phase !== 'online' || !Array.isArray(msg.evs)) return
+        const keepRecord = <T>(xs: T[]): T[] => xs.filter((x): x is T => isRecord(x))
+        this.handlers.onEvents({ ...msg, evs: keepRecord(msg.evs) })
         return
+      }
       case 'error':
         this.handlers.onError(msg)
         // **重试分类只认 shared/protocol.ts 的 errorRetry**，客户端不再抄一份
