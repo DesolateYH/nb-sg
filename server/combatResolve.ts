@@ -1125,6 +1125,8 @@ export function stepProjectiles(room: Room): void {
  * 而切磋期间双方是能互相打的，等于被单方面扣住。
  */
 export function tickDuels(room: Room): void {
+  // 每 tick 都跑，而绝大多数房间没有切磋：空表时展开 duels 纯属浪费。
+  if (room.duels.size === 0) return
   for (const [id, d] of [...room.duels]) {
     // endDuel 会把双方都删掉，配对里的另一半在这一轮已经不在表里了
     if (!room.duels.has(id)) continue
