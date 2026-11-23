@@ -1,5 +1,6 @@
 import { RECONNECT_DELAYS_MS } from '../../shared/constants'
 import { sanitizeInventory } from '../../shared/domain/player/inventorySanitize'
+import { sanitizeStats } from '../../shared/stats'
 import {
   CLOSE_SERVER_CLOSING, PROTOCOL_VERSION, errorRetry,
 } from '../../shared/protocol'
@@ -355,6 +356,10 @@ export class Connection {
         const safeSelf: typeof self = {
           ...self,
           visited: Array.isArray(self.visited) ? self.visited : [],
+          // 战绩里的负数 / 小数 / NaN 在入口就收敛，和存档恢复共用一份口径。
+          // visited 不在这里按 id 过滤：滚动发布时新服务端可能带来本客户端
+          // 还不认识的驿站，原样保留才不会把它的「已踏勘」标记丢掉。
+          stats: sanitizeStats(self.stats),
           // 坏槽位（原型键 itemId / 非整数 count / 货币格 / 超格数）在交给
           // 场景之前就清掉，和存档恢复共用同一个净化口径。整帧不丢：
           // 其余字段仍然有用，只把背包这一列收敛成合法槽位。
