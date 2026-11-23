@@ -44,8 +44,10 @@ export function partyShare(amount: number, n: number): number {
   // 进分母，预览说 2 人、结算却按 2.5 人算，数字对不上。单人那份也要取整，
   // 否则返回的带小数经验会破坏「经验是整数」的约定。
   const members = Math.floor(n)
-  if (members === 1) return Math.round(amount)
-  return Math.round((amount * PARTY_TOTAL_MUL) / members)
+  // 大金额乘以倍率会溢出成 Infinity，Math.round 原样放出去；grantExp 虽会
+  // 拒掉非有限经验，但玩家会整场拿不到分账。坏数据当这一份没有。
+  const share = members === 1 ? Math.round(amount) : Math.round((amount * PARTY_TOTAL_MUL) / members)
+  return Number.isFinite(share) ? share : 0
 }
 
 /**
