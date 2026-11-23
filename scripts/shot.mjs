@@ -16,7 +16,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findChromium } from './lib/chromium.mjs'
-import { parseCoord, parseCoordList, parseDrag } from './lib/coord.mjs'
+import { validateShotOpts } from './lib/shotArgs.mjs'
 
 // ---------- 参数 ----------
 const argv = process.argv.slice(2)
@@ -125,28 +125,11 @@ const OPT = {
   // 表达式里可以用 game（Phaser.Game）与 scene（game 场景）。
   probe: arg('probe', null),
 }
-// 数值参数写错会变成 NaN 并直接进入快照/截图（悬赏进度、坐标、朝向、世界时钟），
-// 脚本还照样 exit 0。在起浏览器之前先说人话退出。
-if (!Number.isInteger(OPT.bountyKilled) || OPT.bountyKilled < 0) {
-  console.error('参数错误：--bounty-killed 必须是非负整数')
+// 全部参数在起浏览器前过一遍纯校验：第一条错误说人话退出。
+const argError = validateShotOpts(OPT)
+if (argError) {
+  console.error(argError)
   process.exit(1)
-}
-// 坐标类参数全部走同一个纯解析器，写错就在起浏览器前带 flag 说人话退出。
-const checkArg = (fn) => {
-  try { fn() } catch (e) { console.error(e.message); process.exit(1) }
-}
-if (OPT.at !== null) checkArg(() => parseCoord(OPT.at, 'at', '2400,2400（世界坐标 x,y）'))
-if (OPT.aim !== null) checkArg(() => parseCoord(OPT.aim, 'aim', '2400,2400'))
-if (OPT.moveto !== null) checkArg(() => parseCoord(OPT.moveto, 'moveto', '2400,2400'))
-if (OPT.drag !== null) checkArg(() => parseDrag(OPT.drag))
-if (OPT.tap !== null) checkArg(() => parseCoordList(OPT.tap, 'tap'))
-if (OPT.click !== null) checkArg(() => parseCoordList(OPT.click, 'click'))
-if (OPT.daytime !== null) {
-  const t = Number(OPT.daytime)
-  if (!Number.isFinite(t) || t < 0 || t > 1) {
-    console.error('参数错误：--daytime 必须是 0..1 的数')
-    process.exit(1)
-  }
 }
 
 
