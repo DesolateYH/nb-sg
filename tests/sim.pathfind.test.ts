@@ -193,6 +193,23 @@ describe('nearestWalkable', () => {
       expect(nearestWalkable(g, cx, cy)).toEqual(nearestWalkable(g, cx, cy))
     }
   })
+
+  /**
+   * 小数格坐标折算出的下标也是小数：Uint8Array 记不住小数下标（读写都是
+   * no-op），seen 形同虚设。5 宽网格下 (1.5,1.5) 恰好折算成整数下标 9，
+   * 于是未修时 walkable 直接把小数坐标当格子返回；而 4 宽网格下同一坐标
+   * 折算成小数下标，seen 永远读不到 true，BFS 队列无限增长到挂死（同步
+   * 死循环会卡住 vitest 自身的事件循环，无法在进程内安全测，故这里钉住
+   * 同一个根因的快 manifestation：结果必须是整数格）。
+   */
+  it('小数格坐标先落到整数格，不能把小数坐标当格子返回', () => {
+    const g: Grid = { w: 5, h: 5, cells: new Uint8Array(25).fill(1) }
+    const n = nearestWalkable(g, 1.5, 1.5)
+    expect(n).not.toBeNull()
+    expect(Number.isInteger(n!.cx)).toBe(true)
+    expect(Number.isInteger(n!.cy)).toBe(true)
+    expect(n).toEqual({ cx: 1, cy: 1 })
+  })
 })
 
 describe('lineOfSight', () => {

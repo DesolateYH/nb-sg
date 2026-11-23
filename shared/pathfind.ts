@@ -144,6 +144,12 @@ export function lineOfSight(
  * BFS 的邻居顺序与 aStar 相同，所以「最近的那一格」的选取也是确定的。
  */
 export function nearestWalkable(g: Grid, cx: number, cy: number): Cell | null {
+  // 世界坐标换算过来的坐标可能是小数，但这里全程按整数格下标算：
+  // cy*w+cx 一旦是小数，Uint8Array 的 seen 记不住它（读写都成 no-op），
+  // seen 形同虚设会让 BFS 把同一片格子反复入队（队列无限增长、函数不返回），
+  // 或者干脆把小数坐标当格子直接返回。先落到整数格。
+  cx = Math.floor(cx)
+  cy = Math.floor(cy)
   if (!inBounds(g, cx, cy)) return null
   if (walkable(g, cx, cy)) return { cx, cy }
   const seen = new Uint8Array(g.w * g.h)
