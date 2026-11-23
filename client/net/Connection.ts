@@ -328,6 +328,9 @@ export class Connection {
         // netToState、for (const f of latestFields)），漏一个就是一整帧崩在
         // WS 消息回调里 —— 崩了之后连接还活着、画面永远停在那儿。
         if (!isRecord(msg.self)
+          // self 是对象还不够：场景层会 [...self.skillCds]，空对象照样崩在同一帧。
+          // 和下面几个数组一样，缺这个字段就整帧丢弃，别让它进到 onSnapshot。
+          || !Array.isArray(msg.self.skillCds)
           || !Array.isArray(msg.players) || !Array.isArray(msg.mobs)
           || !Array.isArray(msg.projectiles) || !Array.isArray(msg.fields)
           || !Array.isArray(msg.drops) || !Array.isArray(msg.gathered)

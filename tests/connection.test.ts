@@ -117,7 +117,7 @@ function welcomeMsg(playerId = 'p1'): unknown {
 
 function snapshotMsg(ids: string[]): unknown {
   return {
-    t: 'snapshot', tick: 1, ackSeq: -1, self: {},
+    t: 'snapshot', tick: 1, ackSeq: -1, self: { skillCds: [] },
     players: ids.map((id) => ({ id })), mobs: [], drops: [],
     projectiles: [], fields: [], gathered: [],
   }
@@ -757,13 +757,13 @@ describe('畸形消息不能打断消息泵', () => {
     h.conn.open({ nickname: '甲', cls: 'jianshi' })
     h.live().fireOpen()
     h.live().fireMessage(welcomeMsg('p1'))
-    expect(() => h.live().fireMessage({ t: 'snapshot', tick: 1, ackSeq: -1, self: {} })).not.toThrow()
+    expect(() => h.live().fireMessage({ t: 'snapshot', tick: 1, ackSeq: -1, self: { skillCds: [] } })).not.toThrow()
     expect(h.last().phase).toBe('first')
     expect(h.seen.snapshots).toBe(0)
     // 在线后形状不对的 snapshot 同样不往上交
     h.live().fireMessage(snapshotMsg(['p1']))
     expect(h.last().phase).toBe('online')
-    expect(() => h.live().fireMessage({ t: 'snapshot', tick: 2, ackSeq: 0, self: {} })).not.toThrow()
+    expect(() => h.live().fireMessage({ t: 'snapshot', tick: 2, ackSeq: 0, self: { skillCds: [] } })).not.toThrow()
     expect(h.seen.snapshots).toBe(1)
     expect(h.conn.online).toBe(true)
   })
@@ -774,7 +774,7 @@ describe('畸形消息不能打断消息泵', () => {
     h.live().fireOpen()
     h.live().fireMessage(welcomeMsg('p1'))
     expect(() => h.live().fireMessage({
-      t: 'snapshot', tick: 1, ackSeq: -1, self: {},
+      t: 'snapshot', tick: 1, ackSeq: -1, self: { skillCds: [] },
       players: [null, { id: 'p1' }], mobs: [], drops: [],
       projectiles: [], fields: [], gathered: [],
     })).not.toThrow()
@@ -797,6 +797,19 @@ describe('快照与事件的形状：场景那一侧无条件解引用，缺字�
     h.live().fireMessage(welcomeMsg('p1'))
     const before = h.seen.snapshots
     expect(() => h.live().fireMessage(without('self'))).not.toThrow()
+    expect(h.seen.snapshots).toBe(before)
+    expect(h.last().phase).toBe('first')
+  })
+
+  it('self 缺 skillCds 的 snapshot 当没收到 —— 场景层 [...self.skillCds] 会当场崩', () => {
+    const h = harness()
+    h.conn.open({ nickname: '甲', cls: 'jianshi' })
+    h.live().fireOpen()
+    h.live().fireMessage(welcomeMsg('p1'))
+    const before = h.seen.snapshots
+    const m = full()
+    m.self = {}
+    expect(() => h.live().fireMessage(m)).not.toThrow()
     expect(h.seen.snapshots).toBe(before)
     expect(h.last().phase).toBe('first')
   })
