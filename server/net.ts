@@ -260,7 +260,8 @@ export function handleCraft(room: Room, playerId: string, out: string): void {
     room.events.push({ type: 'notice', playerId: p.id, text: missingText })
     return
   }
-  if (p.wuzhu < r.wuzhu) {
+  // 与前两处货币闸同口径：NaN < r.wuzhu 恒 false，会让坏钱袋白拿造物
+  if (!(p.wuzhu >= r.wuzhu)) {
     room.events.push({
       type: 'notice', playerId: p.id,
       text: `五铢不够，还差 ${r.wuzhu - p.wuzhu}`,
