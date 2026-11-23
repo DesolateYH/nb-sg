@@ -144,80 +144,87 @@ export class Store implements ProfileRepository {
 
   constructor(path: string) {
     this.db = new Database(path)
-    this.db.pragma('journal_mode = WAL')
-    /**
-     * 写锁被别人占着时最多等多久（毫秒）。**默认值 5000 在这里是个陷阱。**
-     *
-     * `save` 是同步调用，而批量保存跑在 20Hz 的 tick 里（server/loop.ts）。
-     * 库一旦被别的写者占住，默认值意味着**每一条**存档都让整个世界停 5 秒
-     * ——满房 20 条就是 100 秒，所有人的画面一起冻住，而真正的代价只是
-     * 「这一轮存档没写上」。
-     *
-     * 200ms 的来处是量出来的：这张表一条 upsert 实测 0.0095ms、满房 20 条
-     * 一轮约 1ms（存档 JSON 约 636 字节）。200ms 是它的两万倍，足够骑过
-     * 一次外部短事务（备份、手动 sqlite3 查一下）；而正常情况下这个数
-     * 永远碰不到。写失败也不再等于数据丢了 —— 记录留在保存协调里下一个
-     * 周期重试，见 server/application/saveCoordinator.ts。
-     *
-     * 生产上其实只有这一个进程在写（单容器、WAL 下同时只允许一个写者），
-     * 所以长时间等待换不回任何东西。
-     */
-    this.db.pragma('busy_timeout = 200')
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS players (
-        id          TEXT PRIMARY KEY,
-        nickname    TEXT NOT NULL,
-        class       TEXT NOT NULL,
-        level       INTEGER NOT NULL DEFAULT 1,
-        exp         INTEGER NOT NULL DEFAULT 0,
-        hp          INTEGER NOT NULL,
-        has_skill   INTEGER NOT NULL DEFAULT 0,
-        wuzhu       INTEGER NOT NULL DEFAULT 0,
-        inventory   TEXT NOT NULL DEFAULT '[]',
-        updated_at  INTEGER NOT NULL
-      );
-    `)
+    // 句柄已经拿到，下面任何一步失败都会让构造抛错 —— 那时没人拿得到这个
+    // Store，close() 永远不会被调用，连接就一直漏到 GC。显式关掉再重抛。
+    try {
+      this.db.pragma('journal_mode = WAL')
+      /**
+       * 写锁被别人占着时最多等多久（毫秒）。**默认值 5000 在这里是个陷阱。**
+       *
+       * `save` 是同步调用，而批量保存跑在 20Hz 的 tick 里（server/loop.ts）。
+       * 库一旦被别的写者占住，默认值意味着**每一条**存档都让整个世界停 5 秒
+       * ——满房 20 条就是 100 秒，所有人的画面一起冻住，而真正的代价只是
+       * 「这一轮存档没写上」。
+       *
+       * 200ms 的来处是量出来的：这张表一条 upsert 实测 0.0095ms、满房 20 条
+       * 一轮约 1ms（存档 JSON 约 636 字节）。200ms 是它的两万倍，足够骑过
+       * 一次外部短事务（备份、手动 sqlite3 查一下）；而正常情况下这个数
+       * 永远碰不到。写失败也不再等于数据丢了 —— 记录留在保存协调里下一个
+       * 周期重试，见 server/application/saveCoordinator.ts。
+       *
+       * 生产上其实只有这一个进程在写（单容器、WAL 下同时只允许一个写者），
+       * 所以长时间等待换不回任何东西。
+       */
+      this.db.pragma('busy_timeout = 200')
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS players (
+          id          TEXT PRIMARY KEY,
+          nickname    TEXT NOT NULL,
+          class       TEXT NOT NULL,
+          level       INTEGER NOT NULL DEFAULT 1,
+          exp         INTEGER NOT NULL DEFAULT 0,
+          hp          INTEGER NOT NULL,
+          has_skill   INTEGER NOT NULL DEFAULT 0,
+          wuzhu       INTEGER NOT NULL DEFAULT 0,
+          inventory   TEXT NOT NULL DEFAULT '[]',
+          updated_at  INTEGER NOT NULL
+        );
+      `)
 
-    // 装备栏是后加的一列。`CREATE TABLE IF NOT EXISTS` 对**已存在**的表
-    // 什么都不做，所以线上那份真实存档不会自己长出这一列 —— 必须显式补。
-    // 判一次再加：ALTER 重复执行会抛「duplicate column name」
-    const cols = this.db.prepare('PRAGMA table_info(players)').all() as { name: string }[]
-    if (!cols.some((c) => c.name === 'equipped')) {
-      this.db.exec(`ALTER TABLE players ADD COLUMN equipped TEXT NOT NULL DEFAULT '{}'`)
-    }
-    if (!cols.some((c) => c.name === 'bounty')) {
-      this.db.exec(`ALTER TABLE players ADD COLUMN bounty TEXT NOT NULL DEFAULT 'null'`)
-    }
-    if (!cols.some((c) => c.name === 'stats')) {
-      this.db.exec(`ALTER TABLE players ADD COLUMN stats TEXT NOT NULL DEFAULT '{}'`)
-    }
-    if (!cols.some((c) => c.name === 'visited')) {
-      this.db.exec(`ALTER TABLE players ADD COLUMN visited TEXT NOT NULL DEFAULT '[]'`)
-    }
+      // 装备栏是后加的一列。`CREATE TABLE IF NOT EXISTS` 对**已存在**的表
+      // 什么都不做，所以线上那份真实存档不会自己长出这一列 —— 必须显式补。
+      // 判一次再加：ALTER 重复执行会抛「duplicate column name」
+      const cols = this.db.prepare('PRAGMA table_info(players)').all() as { name: string }[]
+      if (!cols.some((c) => c.name === 'equipped')) {
+        this.db.exec(`ALTER TABLE players ADD COLUMN equipped TEXT NOT NULL DEFAULT '{}'`)
+      }
+      if (!cols.some((c) => c.name === 'bounty')) {
+        this.db.exec(`ALTER TABLE players ADD COLUMN bounty TEXT NOT NULL DEFAULT 'null'`)
+      }
+      if (!cols.some((c) => c.name === 'stats')) {
+        this.db.exec(`ALTER TABLE players ADD COLUMN stats TEXT NOT NULL DEFAULT '{}'`)
+      }
+      if (!cols.some((c) => c.name === 'visited')) {
+        this.db.exec(`ALTER TABLE players ADD COLUMN visited TEXT NOT NULL DEFAULT '[]'`)
+      }
 
-    // 全部走 prepared statement，不拼接 SQL
-    this.selectStmt = this.db.prepare(
-      'SELECT nickname, class, level, exp, hp, wuzhu, inventory, equipped, bounty, stats, visited'
-      + ' FROM players WHERE id = ?',
-    )
-    this.upsertStmt = this.db.prepare(`
-      INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, equipped, bounty, stats, visited, updated_at)
-      VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @equipped, @bounty, @stats, @visited, @updatedAt)
-      ON CONFLICT(id) DO UPDATE SET
-        nickname = excluded.nickname,
-        class = excluded.class,
-        level = excluded.level,
-        exp = excluded.exp,
-        hp = excluded.hp,
-        has_skill = excluded.has_skill,
-        wuzhu = excluded.wuzhu,
-        inventory = excluded.inventory,
-        equipped = excluded.equipped,
-        bounty = excluded.bounty,
-        stats = excluded.stats,
-        visited = excluded.visited,
-        updated_at = excluded.updated_at
-    `)
+      // 全部走 prepared statement，不拼接 SQL
+      this.selectStmt = this.db.prepare(
+        'SELECT nickname, class, level, exp, hp, wuzhu, inventory, equipped, bounty, stats, visited'
+        + ' FROM players WHERE id = ?',
+      )
+      this.upsertStmt = this.db.prepare(`
+        INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, equipped, bounty, stats, visited, updated_at)
+        VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @equipped, @bounty, @stats, @visited, @updatedAt)
+        ON CONFLICT(id) DO UPDATE SET
+          nickname = excluded.nickname,
+          class = excluded.class,
+          level = excluded.level,
+          exp = excluded.exp,
+          hp = excluded.hp,
+          has_skill = excluded.has_skill,
+          wuzhu = excluded.wuzhu,
+          inventory = excluded.inventory,
+          equipped = excluded.equipped,
+          bounty = excluded.bounty,
+          stats = excluded.stats,
+          visited = excluded.visited,
+          updated_at = excluded.updated_at
+      `)
+    } catch (err) {
+      this.db.close()
+      throw err
+    }
   }
 
   load(token: string): SavedProfile | null {

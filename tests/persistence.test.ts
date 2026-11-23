@@ -1,4 +1,8 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import Database from 'better-sqlite3'
 import { Store, type SavedProfile } from '../server/persistence'
 import { newPlayer, Room } from '../server/room'
 import { restoreProfile } from '../shared/domain/player/profile'
@@ -265,5 +269,23 @@ describe('悬赏存档', () => {
     store.save('t', PROFILE)
     store.rawSetBountyForTest('t', JSON.stringify({ id: '屠龙', killed: 1 }))
     expect(store.load('t')!.bounty).toBeNull()
+  })
+})
+
+describe('构造失败的资源清理', () => {
+  it('schema 初始化抛错时关掉已打开的 DB 句柄，不把它漏给 GC', () => {
+    // 文件能打开、但内容不是 SQLite：journal_mode pragma 会抛，
+    // 此时 new Database 已经拿到句柄，构造失败后没人能再调到 close()
+    const directory = mkdtempSync(join(tmpdir(), 'nb-sg-store-leak-'))
+    const bad = join(directory, 'bad.db')
+    writeFileSync(bad, 'this is not a sqlite database')
+    const close = vi.spyOn(Database.prototype, 'close')
+    try {
+      expect(() => new Store(bad)).toThrow()
+      expect(close).toHaveBeenCalledTimes(1)
+    } finally {
+      close.mockRestore()
+      rmSync(directory, { recursive: true, force: true })
+    }
   })
 })
