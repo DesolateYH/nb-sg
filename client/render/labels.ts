@@ -28,6 +28,8 @@ const LABEL_GAP = 4
  * 返回每个 key 应该用的 y。x 不动——横向挪动会让名字对不上下面的东西。
  */
 export function stackLabels(boxes: LabelBox[], lineH = LABEL_LINE_H): Map<string, number> {
+  // 地上没有掉落 / 名字时每帧都会走到这里；空表早退省掉 map/sort 与几块临时数组。
+  if (boxes.length === 0) return new Map<string, number>()
   const out = new Map<string, number>()
   const lh = Number.isFinite(lineH) && lineH > 0 ? lineH : LABEL_LINE_H
   // 先按 y 再按 key 排：靠前（y 大）的先占底行，与遮挡顺序一致；
