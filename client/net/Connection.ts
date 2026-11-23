@@ -393,13 +393,21 @@ export class Connection {
           this.handlers.onEvents({ ...msg, evs })
         }
         return
-      case 'error':
-        this.handlers.onError(msg)
+      case 'error': {
+        // 与 welcome / snapshot 同一口径：错误帧也是外部输入。code / message
+        // 运行时可能不是字符串（坏服务端、被中间人改过的帧），而 message 直接
+        // 进了界面提示、code 直接进重试分类表 —— 先把它们收窄成字符串。
+        const code = typeof msg.code === 'string' ? msg.code : 'INTERNAL_ERROR'
+        const message = typeof msg.message === 'string'
+          ? msg.message : '服务器返回了无法识别的错误'
+        const safe = { ...msg, code, message }
+        this.handlers.onError(safe)
         // **重试分类只认 shared/protocol.ts 的 errorRetry**，客户端不再抄一份
         // 码表 —— 抄一份就一定会在加新码时漏掉一处
-        if (errorRetry(msg.code) === 'stop') this.stop(msg.code, msg.message)
-        else this.lostConnection(msg.message)
+        if (errorRetry(code) === 'stop') this.stop(code, message)
+        else this.lostConnection(message)
         return
+      }
     }
   }
 
