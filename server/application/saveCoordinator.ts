@@ -181,9 +181,21 @@ export class SaveCoordinator {
     if (!this.repo) return { ok: true, saved: 0, pending: 0 }
     let saved = 0
     let firstErr: unknown = null
-    const started = Date.now()
+    let last = Date.now()
+    let elapsed = 0
     const budget = opts.budgetMs
-    const spent = (): boolean => budget !== undefined && Date.now() - started >= budget
+    const spent = (): boolean => {
+      if (budget === undefined) return false
+      const now = Date.now()
+      // 只对**正向前进**的时间计费。NTP 校时把 Date.now() 拨回去时，
+      // now - started 会变成负数，旧口径会以为预算永远花不完，于是一轮
+      // 存档把全部待保存记录同步写进库 —— 那正是 budget 要防的世界卡顿。
+      // 已经走过的时间不能倒流，与 ConnectionWatch.stamp、AttemptLimiter.take
+      // 处理时钟回拨的口径一致。
+      elapsed += Math.max(0, now - last)
+      last = now
+      return elapsed >= budget
+    }
 
     const online = [...this.dirty]
     const offline = [...this.offline]
