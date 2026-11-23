@@ -191,13 +191,20 @@ function mobNet(m: MobState): MobNet {
     // 起手只有精英会大于 0；取两位小数就够画那个圈
     windup: Math.round(m.windup * 100) / 100,
     anim: m.anim, dead: m.dead,
-    statuses: m.statuses.map(statusNet),
+    statuses: statusList(m.statuses),
   }
 }
 
 /** remain 保留两位小数就够画倒计时；acc 不发（见 shared/status.ts） */
 function statusNet(s: StatusInstance): StatusNet {
   return { id: s.id, remain: Math.round(s.remain * 100) / 100, mag: s.mag, stacks: s.stacks }
+}
+
+/** 逐项转换状态列表。for 循环代替 statuses.map，省掉每实体每 tick 的闭包分配 */
+function statusList(list: StatusInstance[]): StatusNet[] {
+  const out: StatusNet[] = []
+  for (const s of list) out.push(statusNet(s))
+  return out
 }
 
 function fieldNet(f: FieldState): FieldNet {
@@ -318,7 +325,7 @@ function playerNet(p: PlayerState): PlayerNet {
     hp: p.hp, maxHp: p.maxHp, level: p.level,
     kills: p.stats.kills,
     anim: p.anim, dead: p.dead,
-    statuses: p.statuses.map(statusNet),
+    statuses: statusList(p.statuses),
     respawn: Math.round(p.respawn * 100) / 100,
   }
 }
