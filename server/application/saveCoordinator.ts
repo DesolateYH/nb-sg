@@ -191,7 +191,11 @@ export class SaveCoordinator {
     let firstErr: unknown = null
     let last = Date.now()
     let elapsed = 0
-    const budget = opts.budgetMs
+    // 非有限预算（调用方从坏时钟算出 NaN）不能被当成「没有预算」：
+    // 那会一轮同步写光所有待保存记录，正是 budget 要防的世界卡顿。
+    // 当 0 处理：本轮不写，记录留着下一轮再试。
+    let budget = opts.budgetMs
+    if (budget !== undefined && !Number.isFinite(budget)) budget = 0
     const spent = (): boolean => {
       if (budget === undefined) return false
       const now = Date.now()
