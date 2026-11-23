@@ -62,6 +62,14 @@ export function validReconcileFrame(net: PlayerNet, self: SelfNet): boolean {
   if (selfNums.some((n) => typeof n !== 'number' || !Number.isFinite(n))) return false
   if (!Array.isArray(self.skillCds)) return false
   if (self.skillCds.some((n) => typeof n !== 'number' || !Number.isFinite(n))) return false
+  // 落点会被 reconcile / netToState 直接送进 pathTo：坐标非有限时寻路算出
+  // NaN 或空路径，本地角色卡在原地。锁定目标同理会被当 id 去查表。
+  if (self.moveTarget !== null && self.moveTarget !== undefined) {
+    if (typeof self.moveTarget !== 'object') return false
+    if (!Number.isFinite(self.moveTarget.x) || !Number.isFinite(self.moveTarget.y)) return false
+  }
+  if (self.targetId !== null && self.targetId !== undefined
+    && typeof self.targetId !== 'string') return false
   return true
 }
 

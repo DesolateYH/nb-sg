@@ -65,6 +65,9 @@ describe('快照数值帧守门', () => {
       ['self.attackCd', (f) => { f.self.attackCd = NaN }],
       ['self.castRemain', (f) => { f.self.castRemain = Infinity }],
       ['self.skillCds', (f) => { f.self.skillCds[2] = NaN }],
+      ['self.moveTarget.x', (f) => { f.self.moveTarget = { x: NaN, y: 0 } }],
+      ['self.moveTarget.y', (f) => { f.self.moveTarget = { x: 0, y: Infinity } }],
+      ['self.targetId', (f) => { f.self.targetId = 42 as never }],
     ]
     for (const [name, corrupt] of bads) {
       const f = frames(mkPlayer())
@@ -90,5 +93,13 @@ describe('快照数值帧守门', () => {
     self.attackCd = Infinity
     expect(r.reconcile(net, self, -1, MAP, null)).toBe(0)
     expect(Number.isFinite(r.local.attackCd)).toBe(true)
+  })
+
+  it('moveTarget 坐标非有限时整单丢弃，本地落点不被 NaN 污染', () => {
+    const r = reconciler()
+    const { net, self } = frames(mkPlayer())
+    self.moveTarget = { x: NaN, y: 0 }
+    expect(r.reconcile(net, self, -1, MAP, null)).toBe(0)
+    expect(r.local.moveTarget).toBeNull()
   })
 })
