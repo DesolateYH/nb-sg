@@ -103,6 +103,16 @@ describe('rollDrops', () => {
     expect(wuzhu.count).toBeGreaterThanOrEqual(10)
   })
 
+  it('注入的 rand 产出 NaN 时不产生 NaN 数量的掉落 —— NaN 进背包会污染库存', () => {
+    // 只让第二声 rand（第一件的数量）返回 NaN；其余调用都命中且给出合法数量。
+    // 当前实现 raw = min + floor(NaN * n) = NaN，夹逼也救不回来，
+    // 那件东西就成了 NaN 数量；修好后只丢掉那一件，其余照常掉。
+    let calls = 0
+    const out = rollDrops('zhuyeqing', () => (++calls === 2 ? NaN : 0))
+    expect(out.length).toBeGreaterThan(0)
+    for (const d of out) expect(Number.isFinite(d.count)).toBe(true)
+  })
+
   it('未知怪类型一分不掉，不抛错', () => {
     expect(rollDrops('ghost' as never, () => 0)).toEqual([])
   })

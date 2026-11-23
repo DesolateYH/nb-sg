@@ -72,6 +72,9 @@ export function rollDrops(
       // （负掉落进背包会变成倒扣库存），所以上下界都要夹。
       // [0,1) 的源永远走不到这里，结果不变。
       const base = Math.max(min, Math.min(max, raw))
+      // 注入的 rand 一旦返回 NaN，夹逼出来仍是 NaN（Infinity 会被夹到 max，
+      // 不必管）；NaN 数量的掉落进背包会把库存直接污染成 NaN。宁可这一件不掉。
+      if (!Number.isFinite(base)) continue
       out.push({ itemId: d.itemId, count: d.itemId === 'wuzhu' && elite ? base * ELITE.wuzhu : base })
     }
   }
