@@ -500,7 +500,9 @@ export function handleEquip(room: Room, playerId: string, slot: number): void {
     })
     return
   }
-  if (p.level < def.level) {
+  // 用 !(>=) 而不是 (<)：NaN 等级与任何数比较都 false，`NaN < def.level`
+  // 会放行一件本来穿不上的高阶装备。非法等级一律按不够处理。
+  if (!(p.level >= def.level)) {
     room.events.push({
       type: 'notice', playerId: p.id,
       text: `${itemName(s.itemId)} 需要 ${def.level} 级`,
