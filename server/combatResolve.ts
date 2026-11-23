@@ -18,7 +18,8 @@ import {
   STATUSES, applyStatus, damageTakenMulOf, healTakenMulOf, attrPenaltyOf, damageDealtMulOf, consumeAbsorb, absorbOf,
   type StatusApply, type StatusInstance, type StatusTick,
 } from '../shared/status'
-import type { DmgType } from '../shared/attrs'
+import { attrsOf, sumAttrs, type DmgType } from '../shared/attrs'
+import { critMultiplierOf, forcedCritFromStatuses, resolveCrit } from '../shared/crit'
 import {
   bountyCountsMob, bountyOf, bountyUnit,
 } from '../shared/bounty'
@@ -53,6 +54,12 @@ function playerPower(p: PlayerState, dmgType: DmgType): number {
 function playerDamage(p: PlayerState, dmgType: DmgType, dmgMul: number): number {
   const raw = damageOf(playerPower(p, dmgType), dmgMul)
   return Math.max(0, Math.round(raw * damageDealtMulOf(p.statuses)))
+}
+
+/** 必暴招式的暴击倍率：等级属性 + 装备 + 状态削减，与出招伤害同一套有效属性 */
+export function playerCritMultiplier(p: PlayerState): number {
+  const base = sumAttrs(attrsOf(p.cls, p.level), equipBonus(p.equipped))
+  return critMultiplierOf(sumAttrs(base, attrPenaltyOf(p.statuses)))
 }
 
 function applyAll(
@@ -383,6 +390,11 @@ function targetedDamage(
   target: { statuses: StatusInstance[]; hp: number; maxHp: number },
 ): number {
   let base = playerDamage(p, spec.dmgType, spec.dmgMul)
+  // 必暴：目标带指定状态时越过概率、按暴击倍率结算（官方110级机制）。
+  // 没有 forcedCritWhen 的招式一次都不会进这里，既有伤害逐位不变。
+  if (spec.forcedCritWhen && forcedCritFromStatuses(target.statuses, spec.forcedCritWhen)) {
+    base = resolveCrit(base, 1, playerCritMultiplier(p), 0, true).damage
+  }
   // 铃引秘箓：目标有吸收盾就整盾击破，并追加一份伤害（数额 demo 自创）。
   // 击破发生在伤害之前——否则盾会先把追加伤害也吸收掉，读起来像没生效。
   if (spec.breakShield) {

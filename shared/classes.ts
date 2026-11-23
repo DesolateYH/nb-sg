@@ -30,6 +30,8 @@ export type AttackSpec =
       lowHpBonus?: { threshold: number; bonus: number }
       /** 目标生命比例高于阈值时追加伤害（唤灵 80 级灵飞尊威） */
       highHpBonus?: { threshold: number; bonus: number }
+      /** 目标带指定状态时必定暴击（官方游侠 110 矢灵镇雷霆的机制入口） */
+      forcedCritWhen?: StatusId[]
     }
   | { kind: 'self_aoe'; radius: number; dmgMul: number; dmgType: DmgType; knockback: number }
   | { kind: 'projectile'; proj: ProjKind; speed: number; radius: number; dmgMul: number; dmgType: DmgType; maxRange: number; applies?: StatusApply[] }
@@ -527,7 +529,11 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
       // 阈值 30% 与加成 40 点官方未公布，demo 自创。
       { name: '星火长羽', level: 80, cd: 10, castTime: 0,
         spec: { kind: 'targeted', range: 264, dmgMul: 1.8, dmgType: 'phys',
-          lowHpBonus: { threshold: 0.3, bonus: 40 } },
+          lowHpBonus: { threshold: 0.3, bonus: 40 },
+          // 官方 110 级矢灵镇雷霆「目标带追魂/缚足时必定暴击」。技能栏上限 14
+          // 已被 90 级前的招式占满，新增招式要动协议（tier 4），所以 demo 把
+          // 这条必暴机制承载在 80 级这招上，触发条件仍是官方那两条状态。
+          forcedCritWhen: ['zhuihun', 'zhuihunfengjian', 'fuzu'] },
         official: { level: 80, range: 330 } },
       // 官方 90 级万箭穿心「前方区域持续落箭 + 缚足」。
       // 半径/间隔/时长官方未公布，demo 自创；缚足取 −50%。
