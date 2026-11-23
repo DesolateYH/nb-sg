@@ -115,12 +115,18 @@ function applyInputs(room: Room): void {
 }
 
 /** 取 2D 距离最近的活着的玩家。x/y 已经是圆心，不用再加半宽 */
-function nearestPlayer(room: Room, m: MobState): Waypoint | null {
+export function nearestPlayer(room: Room, m: MobState): Waypoint | null {
   let best: Waypoint | null = null
   let bestD = Infinity
   for (const p of room.players.values()) {
     if (p.dead) continue
-    const d = Math.hypot(p.x - m.x, p.y - m.y)
+    const dx = p.x - m.x
+    const dy = p.y - m.y
+    // 欧氏距离不小于任一轴的绝对差：一轴已经拉开到 bestD 之外，就不可能更近，
+    // 省下这次开方。满房 20 人 × 40 怪 × 每 tick 3 子步，省掉的是大头。
+    // 非有限坐标的 abs 比较为 false，会照旧落到 hypot 上，行为不变。
+    if (Math.abs(dx) >= bestD || Math.abs(dy) >= bestD) continue
+    const d = Math.hypot(dx, dy)
     if (d >= bestD) continue
     bestD = d
     best = { x: p.x, y: p.y }
