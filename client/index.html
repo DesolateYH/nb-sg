@@ -126,6 +126,11 @@
         backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
         color: #e6e6ea; box-shadow: 0 0 0 3px #4f9dff22, 0 6px 20px #0008; }
       #chat-input[hidden] { display: none; }
+      /* 聊天输入栏展开：从下方 10px 淡入。keyframes 带上 translateX(-50%) 保住居中。
+         纯数据见 ui/chatScroll.ts。 */
+      #chat-input:not([hidden]) { animation: chatRollIn 180ms ease-out; }
+      @keyframes chatRollIn { from { transform: translate(-50%, 10px); opacity: 0 }
+        to { transform: translate(-50%, 0); opacity: 1 } }
 
       /* 菜单是 DOM 覆盖层而不是 Phaser 对象，理由和 #chat-input 一样：
          canvas 里没有真正的文本排版。它不跟 canvas 一起 FIT 缩放，
@@ -151,6 +156,15 @@
         height: 1px; background: linear-gradient(90deg, transparent, #ffffff26, transparent); }
       /* 和 #join[hidden] 同一个坑：display 被上面这条盖掉，必须显式写 */
       #menu[hidden] { display: none; }
+      /* 打开入场：a/b 两套同名动画内容但名字不同，翻令牌才重放。
+         keyframes 必须带上 translateX(-50%)，否则覆盖掉居中变换面板会跳到左边。
+         纯数据见 ui/menuOpenMotion.ts。 */
+      #menu[data-menu-motion="open-a"] { animation: menuOpenA 200ms ease-out; }
+      #menu[data-menu-motion="open-b"] { animation: menuOpenB 200ms ease-out; }
+      @keyframes menuOpenA { from { transform: translate(-50%, -12px); opacity: 0 }
+        to { transform: translate(-50%, 0); opacity: 1 } }
+      @keyframes menuOpenB { from { transform: translate(-50%, -12px); opacity: 0 }
+        to { transform: translate(-50%, 0); opacity: 1 } }
       /* flex-wrap 与 #taskbar 同一个理由：八颗按钮（七个标签 + ✕）天然要
          390px 宽，小屏手机上面板只有 336px 左右，不换行的话 ✕ 被挤出面板
          右缘——背包打开之后就找不到怎么关了。 */
@@ -166,12 +180,29 @@
       #menu-tabs button:hover { color: #cbd3e6; }
       /* 待办角标：悬赏够数可交差 / 有人邀组队或切磋。
          position:relative 只用来给 ::after 定位，不改变按钮在流里的位置 */
-      #menu-tabs button, #taskbar button { position: relative; }
+      #menu-tabs button, #taskbar button { position: relative;
+        transition: transform 120ms ease-out, filter 120ms ease-out; }
+      /* data-feedback 由 ui/buttonFeedback.ts 的纯函数裁决，CSS 只管表现 */
+      #menu-tabs button[data-feedback="hover"], #taskbar button[data-feedback="hover"] {
+        filter: brightness(1.12); }
+      #menu-tabs button[data-feedback="press"], #taskbar button[data-feedback="press"] {
+        transform: scale(.94); filter: brightness(1.2); }
       #menu-tabs button[data-badge="1"]::after,
       #taskbar button[data-badge="1"]::after {
         content: ''; position: absolute; top: 3px; right: 3px;
         width: 6px; height: 6px; border-radius: 50%;
         background: #e8604c; box-shadow: 0 0 0 1px #05070b;
+        animation: badgePulse 1600ms ease-in-out infinite;
+      }
+      /* 组队邀请要人当场回应，跳得快一档；周期数来自 ui/badgePulse.ts 的 pulsePeriodOf。 */
+      #menu-tabs button[data-badge="1"][data-badge-urgency="urgent"]::after,
+      #taskbar button[data-badge="1"][data-badge-urgency="urgent"]::after {
+        animation-duration: 700ms;
+      }
+      /* 红点脉冲只缩放/透明显眼度，不改变 6px 的定位，避免把按钮文字挤走。 */
+      @keyframes badgePulse {
+        0%, 100% { transform: scale(1); opacity: .62; }
+        50% { transform: scale(1.14); opacity: 1; }
       }
       /* 选中的标签：底色 + 底部一道金线。只换字色的话哪一页是当前页要盯着看 */
       #menu-tabs button[aria-selected="true"] { background: #1c212c; color: #e8c86a;
@@ -209,6 +240,20 @@
         color: #cbd3e6; font-family: inherit; cursor: pointer; }
       #menu-body .slots button:disabled { color: #4d5364; cursor: default; }
       #menu-body .slots button:not(:disabled):hover { border-color: #4f9dff; }
+      /* 换页入场：body 每 10Hz 只换 innerHTML，令牌在 open 那一刻才翻，动画不会被重绘冲掉。
+         a/b 两套 keyframes 内容相同但名字不同，翻令牌才会从头重放。纯数据见 ui/tabMotion.ts。 */
+      #menu-body[data-tab-motion="in-right-a"] { animation: menuInRightA 180ms ease-out; }
+      #menu-body[data-tab-motion="in-right-b"] { animation: menuInRightB 180ms ease-out; }
+      #menu-body[data-tab-motion="in-left-a"]  { animation: menuInLeftA 180ms ease-out; }
+      #menu-body[data-tab-motion="in-left-b"]  { animation: menuInLeftB 180ms ease-out; }
+      @keyframes menuInRightA { from { transform: translateX(24px); opacity: .35 }
+        to { transform: translateX(0); opacity: 1 } }
+      @keyframes menuInRightB { from { transform: translateX(24px); opacity: .35 }
+        to { transform: translateX(0); opacity: 1 } }
+      @keyframes menuInLeftA { from { transform: translateX(-24px); opacity: .35 }
+        to { transform: translateX(0); opacity: 1 } }
+      @keyframes menuInLeftB { from { transform: translateX(-24px); opacity: .35 }
+        to { transform: translateX(0); opacity: 1 } }
       /* 商店页的小按钮。跟着 .row 的 .d 走，所以那一列要能放得下两颗 */
       #menu-body .row .d .mini { margin-left: 6px; padding: 2px 8px; font-size: 11px;
         border: 1px solid #2a2e38; border-radius: 4px; background: #171b24;
@@ -305,7 +350,7 @@
         <label><input type="radio" name="cls" value="youxia" />游侠</label>
       </div>
       <p id="join-error"></p>
-      <button id="join-submit" type="submit" disabled>加载中…</button>
+      <button id="join-submit" type="submit" disabled>进入游戏</button>
       <!--
         操作说明**由 main.ts 从 KEY 现算后填进来**，这里只留一个空容器。
         写死在这里的那份错过两次：转俯视角那轮八项里四项是错的，

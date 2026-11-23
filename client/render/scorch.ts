@@ -96,8 +96,8 @@ export function markForCast(ev: {
   tx?: number
   ty?: number
 }): CastMark | null {
-  // slot<0 是普攻：直接取 attack，但未知职业 id 必须像 moveOf 那样守住返回 null。
-  // 出招事件里的 cls 来自网络/脚本，可能是类型之外的字符串，裸取 CLASSES[cls].attack 会抛 TypeError。
+  // 普攻那一支原来裸读 CLASSES[ev.cls].attack：滚动发布下事件可能带来本地
+  // 还没有的职业 id，读 undefined.attack 会把整帧渲染抛掉。不认识就当没痕。
   const move = ev.slot < 0
     ? (isClassId(ev.cls) ? CLASSES[ev.cls].attack : null)
     : moveOf(ev.cls, ev.slot)

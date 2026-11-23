@@ -95,9 +95,40 @@ export function waterOutline(
  * d 会被夹到短边的一半以内：内缩过头会让轮廓自交，填出来是个蝴蝶结。
  */
 export function insetOutline(pts: Pt[], d: number, w: number, h: number): Pt[] {
-  const cap = Math.max(0, Math.min(w, h) / 2 - 1.5)
-  const k = Math.min(d, cap)
+  // 坏尺寸/坏内缩量会算出 NaN 的 cap 或 k，沿法线把每个点都毒成 NaN，
+  // 水面整层静默消失。非有限按 0 处理：尺寸退成零带宽，内缩量退成不缩。
+  const sw = Number.isFinite(w) && w > 0 ? w : 0
+  const sh = Number.isFinite(h) && h > 0 ? h : 0
+  const cap = Math.max(0, Math.min(sw, sh) / 2 - 1.5)
+  const k = Number.isFinite(d) ? Math.min(d, cap) : 0
   return pts.map((p) => ({ ...p, x: p.x - p.nx * k, y: p.y - p.ny * k }))
+}
+
+/**
+ * 波列的波长与幅度（**demo 自创**，无官方数值出处）。
+ * 46px 大约是画面里一截溪宽的 1.2 倍：再短会变成密集的斑马纹，
+ * 再长一屏只见一两个波峰，读不出「水在流」。幅度 4px 不会把亮线推出岸。
+ */
+const RIPPLE_WAVELENGTH = 46
+const RIPPLE_AMPLITUDE = 4
+
+/**
+ * 一点处的水波相位，0..1。相位只由**沿流向的投影**决定，所以波峰是
+ * 垂直于水流的直线（同一横截面上的点同相），而不是一团随机亮点。
+ *
+ * 用投影长度直接取模而不是另存一张相位图：这样不需要状态，重连后立刻对；
+ * (fx, fy) 是单位流向，未归一时相位按长度缩放，调用方只用单位向量。
+ */
+export function ripplePhase(x: number, y: number, fx: number, fy: number): number {
+  if (![x, y, fx, fy].every(Number.isFinite)) return 0
+  if (fx === 0 && fy === 0) return 0
+  const k = ((x * fx + y * fy) / RIPPLE_WAVELENGTH) % 1
+  return k < 0 ? k + 1 : k
+}
+
+/** 波峰的横向位移。正弦 → 有界、连续、整周期回到零 */
+export function rippleOffset(x: number, y: number, fx: number, fy: number): number {
+  return Math.sin(ripplePhase(x, y, fx, fy) * Math.PI * 2) * RIPPLE_AMPLITUDE
 }
 
 /** 世界坐标的闭合轮廓压成屏幕坐标 */
@@ -172,10 +203,15 @@ export function drawCreek(
   // ── 粼光：位置走 fbm，成片而不是均匀噪点 ───────────
   const n = Math.max(8, Math.floor(Math.max(o.w, o.h) / 11))
   for (let i = 0; i < n; i++) {
-    const px = o.x + 5 + rng() * Math.max(1, o.w - 10)
+    const pxRaw = o.x + 5 + rng() * Math.max(1, o.w - 10)
     const py = o.y + 4 + rng() * Math.max(1, o.h - 8)
-    // fbm 门限：低于门限的点跳过，于是亮点成片出现
-    if (fbm(px / 260, py / 260, 8823, 4, 3) < 0.47) continue
+    // fbm 门限：低于门限的点跳过，于是亮点成片出现。
+    // **必须用未位移的 pxRaw 判定**：用位移后的点判定会让靠近门限的亮线
+    // 翻过门限，shimmer 吞掉的 rng 个数就变了，下游泡沫 / 芦苇会跟着错位。
+    if (fbm(pxRaw / 260, py / 260, 8823, 4, 3) < 0.47) continue
+    // 沿流向推到最近的波峰：亮线成波列，而不是各自随机的一堆短线。
+    // 位移只作用于画出来的位置，不参与门限与 rng 流程。
+    const px = pxRaw + rippleOffset(pxRaw, py, fx, fy)
     const len = 5 + rng() * 13
     const psy = screenY(py)
     g.fillStyle(FOAM, 0.24 + rng() * 0.26)

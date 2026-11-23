@@ -19,6 +19,9 @@ import { join } from 'node:path'
 import WebSocket from 'ws'
 import { startServer } from '../server/index.ts'
 import { findChromium } from './lib/chromium.mjs'
+import { waitForCdpPage } from './lib/cdp.mjs'
+import { formatCdpMessage } from './lib/cdpFormat.mjs'
+import { waitUntil } from './lib/waitUntil.mjs'
 import { Y_SCALE } from '../client/render/project.ts'
 import { guideText, guideKeyOf } from '../client/ui/guide.ts'
 import { CAST, SKILL_BAR_BOTTOM } from '../client/ui/hudLayout.ts'
@@ -62,19 +65,7 @@ const chrome = spawn(CHROME, [
 const failures = []
 const pageErrors = []
 
-async function cdpPage() {
-  for (let i = 0; i < 40; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()
-      const page = list.find((t) => t.type === 'page')
-      if (page) return page
-    } catch { /* 还没起来 */ }
-    await new Promise((r) => setTimeout(r, 250))
-  }
-  throw new Error('CDP 连不上')
-}
-
-const page = await cdpPage()
+const page = await waitForCdpPage(PORT)
 const ws = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 64 * 1024 * 1024 })
 await new Promise((res) => ws.once('open', res))
 
@@ -83,14 +74,8 @@ const pending = new Map()
 ws.on('message', (raw) => {
   const m = JSON.parse(raw.toString())
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return }
-  if (m.method === 'Runtime.exceptionThrown') {
-    const d = m.params.exceptionDetails
-    pageErrors.push(`${d.text} ${d.exception?.description ?? ''}`.trim())
-  }
-  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
-    pageErrors.push('console.error: ' + m.params.args
-      .map((a) => a.description ?? String(a.value)).join(' '))
-  }
+  const f = formatCdpMessage(m, { style: 'guide' })
+  if (f) pageErrors.push(f.text)
 })
 function send(method, params = {}) {
   const id = ++msgId
@@ -116,13 +101,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
  * 一帧要几十毫秒 —— 死等一个数出来的失败读起来像功能坏了，实际只是慢。
  */
 async function waitQuest(pred, ms = 4000) {
-  let last = null
-  for (let i = 0; i * 200 < ms; i++) {
-    last = await quest()
-    if (pred(last)) return last
-    await sleep(200)
-  }
-  return last
+  return waitUntil(quest, pred, ms, sleep)
 }
 
 /** 一条断言。失败只记账不中断 —— 后面几步往往还能验出别的问题 */

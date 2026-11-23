@@ -150,6 +150,16 @@ describe('insetOutline', () => {
     }
   })
 
+  it('非有限的尺寸/内缩量不产出 NaN 坐标', () => {
+    const pts = outline()
+    for (const [d, w, h] of [[5, NaN, H], [5, W, NaN], [NaN, W, H], [Infinity, W, H]]) {
+      const inner = insetOutline(pts, d, w as number, h as number)
+      for (const p of inner) {
+        expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true)
+      }
+    }
+  })
+
   it('wobble = 0 时退化成规整矩形边界（只剩固定的 0.6 内缩）', () => {
     const pts = waterOutline(0, 0, 100, 40, makeRng(1), 0)
     const xs = new Set(pts.map((p) => Math.round(p.x)))

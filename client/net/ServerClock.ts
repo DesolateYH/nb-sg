@@ -31,6 +31,8 @@ export class ServerClock {
   private samples: Sample[] = []
   /** 当前采用的 offset。没有样本时为 null —— 调用方据此退化成「用最新一帧」 */
   private best: number | null = null
+  /** 样本集合变过才需要重新求最优；now() 每帧都调，没变就直接用缓存 */
+  private bestDirty = false
 
   /** tick 号折算成服务器时间轴上的毫秒。插值缓冲的时间戳就用它 */
   static timeOf(tick: number): number {
@@ -48,6 +50,7 @@ export class ServerClock {
   clear(): void {
     this.samples = []
     this.best = null
+    this.bestDirty = false
   }
 
   /** 收到一帧快照。`localNow` 由调用方传（便于测试），一般是 performance.now() */
@@ -56,6 +59,7 @@ export class ServerClock {
     // 之后 now() 一直返回非有限值，插值采样点就成了 NaN。
     if (!Number.isFinite(tick) || !Number.isFinite(localNow)) return
     this.samples.push({ at: localNow, offset: ServerClock.timeOf(tick) - localNow })
+    this.bestDirty = true
     this.prune(localNow)
   }
 
@@ -74,15 +78,23 @@ export class ServerClock {
   private prune(localNow: number): void {
     const cutoff = localNow - WINDOW_MS
     // 窗口内的样本很少（两秒 × 20Hz = 40 条），直接过滤比维护双端队列清楚
-    if (this.samples.length > 0 && this.samples[0].at < cutoff) {
+    // 不能只看 samples[0]：push 的 localNow 未必单调（页面恢复、注入时钟、
+    // 主线程把自己的时间戳拨回），最早的那条可能不在数组头部。漏掉它就会
+    // 把一个两秒前的延迟偏移留在 best 里，采样点停在过去。
+    if (this.samples.length > 0 && this.samples.some((s) => s.at < cutoff)) {
       this.samples = this.samples.filter((s) => s.at >= cutoff)
+      this.bestDirty = true
     }
     if (this.samples.length === 0) {
       this.best = null
+      this.bestDirty = false
       return
     }
+    // 样本没变时缓存仍然有效：now() 每帧都调，没新包就没必要重扫窗口。
+    if (!this.bestDirty) return
     const best = this.samples.reduce((m, s) => (s.offset > m ? s.offset : m), -Infinity)
     // 全是非有限 offset 时当作没有样本，而不是把 -Infinity 当成估计值
     this.best = Number.isFinite(best) ? best : null
+    this.bestDirty = false
   }
 }

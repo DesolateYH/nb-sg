@@ -7,6 +7,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findChromium } from './lib/chromium.mjs'
+import { waitForCdpPage } from './lib/cdp.mjs'
+import { formatCdpMessage } from './lib/cdpFormat.mjs'
 
 const CHROME = findChromium()
 const PORT = 9333
@@ -45,20 +47,7 @@ const chrome = spawn(CHROME, [
   'about:blank',
 ], { stdio: 'ignore' })
 
-async function cdpTargets() {
-  for (let i = 0; i < 40; i++) {
-    try {
-      const r = await fetch(`http://127.0.0.1:${PORT}/json/list`)
-      const list = await r.json()
-      const page = list.find((t) => t.type === 'page')
-      if (page) return page
-    } catch { /* 还没起来 */ }
-    await new Promise((r) => setTimeout(r, 250))
-  }
-  throw new Error('CDP 连不上')
-}
-
-const page = await cdpTargets()
+const page = await waitForCdpPage(PORT)
 const ws = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 64 * 1024 * 1024 })
 await new Promise((res) => ws.once('open', res))
 
@@ -74,19 +63,8 @@ ws.on('message', (raw) => {
     pending.delete(m.id)
     return
   }
-  if (m.method === 'Runtime.consoleAPICalled') {
-    const text = (m.params.args || [])
-      .map((a) => a.value ?? a.description ?? a.unserializableValue ?? JSON.stringify(a.preview ?? ''))
-      .join(' ')
-    logs.push(`[${m.params.type}] ${text}`)
-  }
-  if (m.method === 'Runtime.exceptionThrown') {
-    const d = m.params.exceptionDetails
-    errors.push(`${d.text} ${d.exception?.description ?? ''}`.trim())
-  }
-  if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') {
-    errors.push(`[log] ${m.params.entry.text} ${m.params.entry.url ?? ''}`)
-  }
+  const f = formatCdpMessage(m)
+  if (f) (f.kind === 'error' ? errors : logs).push(f.text)
 })
 
 function send(method, params = {}) {

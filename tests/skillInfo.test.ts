@@ -26,12 +26,14 @@ describe('招式说明', () => {
     }
   })
 
-  it('35 招 + 6 普攻用到 10 种原型 —— 只有 ally_area 没人用', () => {
+  it('51 招 + 6 普攻用到 15 种原型', () => {
     const seen = new Set<string>()
     for (const id of CLASS_IDS) for (const spec of specsOf(id)) seen.add(spec.kind)
-    // ally_area 是群体瞬回，官方对应 40 级天降甘霖，本 demo 不实现
-    expect(seen.has('ally_area')).toBe(false)
-    expect(seen.size).toBe(10)
+    expect(seen.has('ally_area')).toBe(true)
+    expect(seen.has('guard_field')).toBe(true)
+    expect(seen.has('burn_field')).toBe(true)
+    expect(seen.has('rain_field')).toBe(true)
+    expect(seen.size).toBe(15)
   })
 
   it('射程数字现算自 spec，不写死', () => {
@@ -49,14 +51,14 @@ describe('招式说明', () => {
 
   it('状态、击退、阵法时长都进了 extra', () => {
     expect(describeSpec(CLASSES.haojie.moves[0].spec).extra.join()).toContain('昏迷')
-    expect(describeSpec(CLASSES.huanling.moves[0].spec).extra.join()).toContain('减速')
+    expect(describeSpec(CLASSES.huanling.moves.find((m) => m.name === '灵脉结络')!.spec).extra.join()).toContain('减速')
     expect(describeSpec(CLASSES.jianshi.moves[6].spec).extra.join()).toContain('击退')
     expect(describeSpec(CLASSES.jianshi.moves[0].spec).extra.join()).toContain('追魂')
     expect(describeSpec(CLASSES.youxia.moves[0].spec).extra.join()).toContain('秒')
   })
 
   it('可叠状态把官方的层数上限写进说明 —— 旋风箭的 10 层不能只躺在 README 里', () => {
-    const xuan = describeSpec(CLASSES.youxia.moves[1].spec).extra.join()
+    const xuan = describeSpec(CLASSES.youxia.moves.find((m) => m.name === '旋风箭')!.spec).extra.join()
     expect(xuan).toContain('追魂风箭')
     expect(xuan).toContain('10 层')
     // 不可叠的状态不该凭空多出「层」这个字
@@ -65,16 +67,16 @@ describe('招式说明', () => {
   })
 
   it('单体治疗说明要写清挑谁 —— 满血奶妈给自己加血的旧行为已经改了', () => {
-    const healer = describeSpec(CLASSES.xianshushi.moves[0].spec)
+    const healer = describeSpec(CLASSES.xianshushi.moves.find((m) => m.name === '回春术')!.spec)
     expect(healer.proto).toContain('瞬回')
     expect(healer.extra.join()).toContain('生命最少')
   })
 
   it('三个新原型都有说明', () => {
     // 回春术（ally_heal）、太极清灵术（dispel）、旋箭阵（trap_field）
-    expect(describeSpec(CLASSES.xianshushi.moves[0].spec).proto).toContain('瞬回')
-    expect(describeSpec(CLASSES.xianshushi.moves[5].spec).proto).toContain('清除')
-    const xuan = describeSpec(CLASSES.youxia.moves[4].spec)
+    expect(describeSpec(CLASSES.xianshushi.moves.find((m) => m.name === '回春术')!.spec).proto).toContain('瞬回')
+    expect(describeSpec(CLASSES.xianshushi.moves.find((m) => m.name === '太极清灵术')!.spec).proto).toContain('清除')
+    const xuan = describeSpec(CLASSES.youxia.moves.find((m) => m.name === '旋箭阵')!.spec)
     expect(xuan.proto).toContain('陷阱')
     expect(xuan.extra.join()).toContain('眩晕')
   })

@@ -60,7 +60,12 @@ export function clientAddress(args: ClientAddressArgs): string {
   const xff = headerValue(headers['x-forwarded-for'])
   if (xff) {
     const parts = xff.split(',').map((s) => normalizeAddress(s)).filter((s) => s.length > 0)
-    if (parts.length > 0) return parts[parts.length - 1]
+    // 多级反代串联时，末尾那几段可能正是中间代理自己追加的地址。从右往左
+    // 跳过所有已配置的可信代理，取第一级不可信地址才是真客户端；整条链都
+    // 可信就退回直连地址。单级代理下最后一段本来就不可信，行为不变。
+    for (let i = parts.length - 1; i >= 0; i--) {
+      if (!args.trustedProxies.has(parts[i])) return parts[i]
+    }
   }
   // 代理是可信的，但它一个头都没设：退回直连地址，而不是退回「没有地址」——
   // 空字符串会把所有这类连接并成同一个键

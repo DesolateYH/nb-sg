@@ -115,10 +115,10 @@ describe('weatherName', () => {
     expect(weatherName(undefined as never)).toBe('晴')
   })
 
-  it('原型键 id 退化成晴名 —— 不能把 Object.prototype 上的函数当天气名漏出去', () => {
-    expect(weatherName('toString' as never)).toBe('晴')
-    expect(weatherName('constructor' as never)).toBe('晴')
-    expect(weatherName('__proto__' as never)).toBe('晴')
+  it('原型链上的键不算天气名，退化成晴名', () => {
+    for (const key of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+      expect(weatherName(key as never), key).toBe('晴')
+    }
   })
 })
 

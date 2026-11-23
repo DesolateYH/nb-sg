@@ -25,6 +25,19 @@ export function emptyStats(): Stats {
 }
 
 /**
+ * 战绩 +1，封顶在安全整数。
+ *
+ * 四处战绩原来直接 `+= 1`，逼近 MAX_SAFE_INTEGER 时结果丢精度，
+ * 存档读回又因不安全被 parseStats 整条丢弃 —— 玩家一夜的战绩归零。
+ * 与 parseStats 同口径：坏值归一成 0 后 +1，上限不再往上加。
+ */
+export function bumpStat(v: number): number {
+  if (v === Infinity) return Number.MAX_SAFE_INTEGER
+  const cur = Number.isSafeInteger(v) && v > 0 ? v : 0
+  return Math.min(Number.MAX_SAFE_INTEGER, cur + 1)
+}
+
+/**
  * 战绩在人物页上的三行文案。原来四行 `row(...)` 的 label / value / desc / off
  * 都写在 UI 里，抽成纯函数后要用同一份文案的地方（人物页、分享、未来的总结页）
  * 不必各写一遍。精英不单独占一行 —— 它本来就是击杀那行的注脚。
@@ -59,16 +72,26 @@ const KEYS: (keyof Stats)[] = ['kills', 'elites', 'deaths', 'bounties']
  * 出现「击杀 −5」这种读数。
  */
 export function parseStats(raw: string | undefined): Stats {
-  const out = emptyStats()
-  if (raw === undefined) return out
+  if (raw === undefined) return emptyStats()
   let v: unknown
   try {
     v = JSON.parse(raw)
   } catch {
-    return out
+    return emptyStats()
   }
-  if (typeof v !== 'object' || v === null || Array.isArray(v)) return out
-  const o = v as Record<string, unknown>
+  return sanitizeStats(v)
+}
+
+/**
+ * 战绩对象的净化口径。与 parseStats 分开是因为存档有两条入口：
+ * `Store.load` 走 parseStats（JSON 字符串），而 `restoreProfile` 收到的是
+ * `profileOf` 的原样拷贝 —— 离线待保存那份根本不经过仓储。只守一条的话，
+ * 负数 / 小数 / NaN / 「精英多于击杀」的坏战绩能直接进到活着的角色。
+ */
+export function sanitizeStats(raw: unknown): Stats {
+  const out = emptyStats()
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return out
+  const o = raw as Record<string, unknown>
   for (const k of KEYS) {
     const n = o[k]
     // 只收精确可数的整数：isInteger 放过 1e21 这类超出安全整数范围的
@@ -77,6 +100,9 @@ export function parseStats(raw: string | undefined): Stats {
     if (!Number.isSafeInteger(n) || (n as number) < 0) continue
     out[k] = (n as number) === 0 ? 0 : (n as number)
   }
+  // 精英是击杀的子集：逐字段校验挡不住「击杀 1、精英 100」这种整体自相矛盾
+  // 的存档，它会直接画成「击杀 1，其中精英 100 只」。夹回击杀数。
+  if (out.elites > out.kills) out.elites = out.kills
   return out
 }
 

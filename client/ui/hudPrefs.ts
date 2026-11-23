@@ -1,0 +1,52 @@
+/**
+ * HUD 显示开关的**本机偏好**：纯解析 / 序列化，不碰 DOM，可在 node 单测。
+ *
+ * 为什么要单独一份而不是塞进 settings.ts 的 Settings：设置页那三项（音量 /
+ * 小地图 / 震动）是「装上了才发现该关」的，而这三项是**信息密度**开关 ——
+ * 老玩家嫌 HUD 吵可以挨个关掉，新手默认全开。分两份存的原因和 guide 一样：
+ * 一份是音频/画面偏好，一份是「屏幕上要显示什么」，各自演进不互相作废。
+ *
+ * 和 settings.ts / guide.ts 同一条宽容规矩：localStorage 用户能改，坏 JSON
+ * 不该白屏；加一项不该让老存档作废。所以逐字段校验、只认真布尔、多余丢掉。
+ */
+export interface HudPrefs {
+  /** 显示伤害统计面板（见 damageStats.ts） */
+  showDamage: boolean
+  /** 显示队伍血条（见 partyHud.ts） */
+  showParty: boolean
+  /** 显示帧率计数器 */
+  showFps: boolean
+}
+
+export const DEFAULT_HUD_PREFS: HudPrefs = {
+  showDamage: true,
+  showParty: true,
+  showFps: false,
+}
+
+/** 只认真正的布尔；字符串 "false" 是真值，照收会让开关一直开 */
+const bool = (v: unknown, def: boolean): boolean =>
+  typeof v === 'boolean' ? v : def
+
+export function parseHudPrefs(raw: string | null): HudPrefs {
+  if (raw === null) return { ...DEFAULT_HUD_PREFS }
+  let v: unknown
+  try {
+    v = JSON.parse(raw)
+  } catch {
+    return { ...DEFAULT_HUD_PREFS }
+  }
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) {
+    return { ...DEFAULT_HUD_PREFS }
+  }
+  const o = v as Record<string, unknown>
+  return {
+    showDamage: bool(o.showDamage, DEFAULT_HUD_PREFS.showDamage),
+    showParty: bool(o.showParty, DEFAULT_HUD_PREFS.showParty),
+    showFps: bool(o.showFps, DEFAULT_HUD_PREFS.showFps),
+  }
+}
+
+export function serializeHudPrefs(p: HudPrefs): string {
+  return JSON.stringify(p)
+}

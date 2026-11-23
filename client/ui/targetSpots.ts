@@ -41,9 +41,12 @@ export function trackOf(b: BountyState | null): TrackView | null {
   // 比显示一条读不懂的空进度好
   if (def === null) return null
   const done = bountyDone(b)
+  // killed 是存档快照里的数，可能是小数 / 负数 / NaN，而 bountyDone 只认整数。
+  // 不净化就会画出「竹叶青 2.5 / 5」「NaN / 5」这种永远交不了的进度
+  const killed = Number.isFinite(b.killed) && b.killed > 0 ? Math.floor(b.killed) : 0
   return {
     title: def.title,
-    progress: `${bountyTargetName(def)} ${b.killed} / ${def.need}`,
+    progress: `${bountyTargetName(def)} ${killed} / ${def.need}`,
     action: done ? '回木牌交差' : '查看位置',
     done,
   }
@@ -124,7 +127,12 @@ export function nearestSpot(
   let bestD = Infinity
   for (const s of spots) {
     if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.y)) continue
-    const d = Math.hypot(s.x - x, s.y - y)
+    const dx = s.x - x
+    const dy = s.y - y
+    // 欧氏距离不小于任一轴绝对差：一轴已拉开到 bestD 之外就不可能更近，
+    // 省下这次开方。坐标已守成有限，非有限分支不会在这里被绕过。
+    if (Math.abs(dx) >= bestD || Math.abs(dy) >= bestD) continue
+    const d = Math.hypot(dx, dy)
     if (!Number.isFinite(d) || d >= bestD) continue
     bestD = d
     best = s

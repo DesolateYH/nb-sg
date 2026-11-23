@@ -73,6 +73,9 @@ export interface IdleArgs {
 }
 
 export function idleCheck(a: IdleArgs): IdleCheck {
+  // 时钟出了非有限值（页面恢复、坏的时间源）时既不判失活也不假装活着：
+  // 本轮不作数、把计时重新起算，等下一轮拿到正常时间再判。
+  if (!Number.isFinite(a.lateMs) || !Number.isFinite(a.sinceLastMsgMs)) return 'recount'
   // **先判自己迟没迟到。** 顺序反过来就白写了：冻结期间这两个条件同时成立，
   // 先看 sinceLastMsg 的话每次从后台切回来都会先判成失活
   if (a.lateMs > IDLE_LATE_MS) return 'recount'

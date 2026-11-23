@@ -59,6 +59,21 @@ export function questInnerPad(w: number): number {
   return Math.max(0, Math.min(QUEST_PAD_X, Math.floor((w - 2) / 2)))
 }
 
+/**
+ * 追踪条「收起 / 展开」按钮的状态。**纯函数**，把「写什么、要不要显示」
+ * 一次算清。旧代码的展开分支只在有追踪时写回「收起」，于是「只有引导、
+ * 没有悬赏」时展开，按钮会一直停在「展开」—— 点了其实是在收起。
+ */
+export interface FoldState {
+  label: string
+  visible: boolean
+}
+
+export function questFoldState(folded: boolean, hasGuide: boolean, hasTrack: boolean): FoldState {
+  if (!hasGuide && !hasTrack) return { label: '收起', visible: false }
+  return { label: folded ? '展开' : '收起', visible: true }
+}
+
 export interface QuestRectArgs {
   viewW: number
   viewH: number
@@ -107,10 +122,16 @@ export function questRect(a: QuestRectArgs): Rect {
   const w = Math.max(1, Math.min(QUEST_W, safeW - QUEST_MARGIN * 2))
   const h = Math.max(1, rows) * QUEST_ROW_H + QUEST_PAD * 2
   const controlsTop = controlsTopOf({ viewH, insets: { top, right, bottom, left }, bottomUsed })
-  const y = Math.min(blockedTop + QUEST_MARGIN, controlsTop - QUEST_MARGIN - h)
+  // 上限（不压底部控件）必须最后夹：先 max 安全区上沿再 min 的话，外层那个
+  // max 会把内层按控件算出的上限重新推下去，窗口矮、顶部安全区又高时
+  // 任务栏直接盖在触控技能键上。空间充足时两条路算出的值一样。
+  const y = Math.min(
+    Math.max(top + QUEST_MARGIN, blockedTop + QUEST_MARGIN),
+    controlsTop - QUEST_MARGIN - h,
+  )
   return {
     x: left + QUEST_MARGIN,
-    y: Math.max(top + QUEST_MARGIN, y),
+    y,
     w,
     h,
   }

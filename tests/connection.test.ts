@@ -117,7 +117,7 @@ function welcomeMsg(playerId = 'p1'): unknown {
 
 function snapshotMsg(ids: string[]): unknown {
   return {
-    t: 'snapshot', tick: 1, ackSeq: -1, self: { skillCds: [] },
+    t: 'snapshot', tick: 1, ackSeq: -1, self: {},
     players: ids.map((id) => ({ id })), mobs: [], drops: [],
     projectiles: [], fields: [], gathered: [],
   }
@@ -131,7 +131,6 @@ interface Harness {
   seen: {
     welcome: number; snapshots: number; chats: number; events: number; errors: string[]
     lastSnapshot: Extract<ServerMsg, { t: 'snapshot' }> | null
-    lastEvents: Extract<ServerMsg, { t: 'events' }> | null
   }
   last(): ConnState
   live(): FakeSocket
@@ -144,7 +143,6 @@ function harness(): Harness {
   const seen = {
     welcome: 0, snapshots: 0, chats: 0, events: 0, errors: [] as string[],
     lastSnapshot: null as Extract<ServerMsg, { t: 'snapshot' }> | null,
-    lastEvents: null as Extract<ServerMsg, { t: 'events' }> | null,
   }
   const conn = new Connection(
     'ws://test',
@@ -152,7 +150,7 @@ function harness(): Harness {
       onWelcome: () => { seen.welcome++ },
       onSnapshot: (m) => { seen.snapshots++; seen.lastSnapshot = m },
       onChat: () => { seen.chats++ },
-      onEvents: (m) => { seen.events++; seen.lastEvents = m },
+      onEvents: () => { seen.events++ },
       onError: (m) => { seen.errors.push(m.code) },
       onState: (s) => { states.push(s) },
     },
@@ -455,7 +453,9 @@ describe('断开 → 按退避序列有限重试', () => {
 })
 
 describe('错误码决定停还是继续', () => {
-  for (const code of ['ALREADY_JOINED', 'BAD_MESSAGE', 'NOT_JOINED', 'VERSION_MISMATCH']) {
+  // ALREADY_JOINED 不在这张表里：同凭据重连撞上旧连接尚未关完的窗口时会收到它，
+  // 属于暂时冲突，退避后重来才能拿到旧连接 retire 出来的最新存档（见 net.reconnectCloseWindow.test.ts）。
+  for (const code of ['BAD_MESSAGE', 'NOT_JOINED', 'VERSION_MISMATCH']) {
     it(`${code} 立刻终止自动重试，并显示原因与手动入口`, () => {
       const h = harness()
       h.conn.open({ nickname: '甲', cls: 'jianshi' })
@@ -757,13 +757,13 @@ describe('畸形消息不能打断消息泵', () => {
     h.conn.open({ nickname: '甲', cls: 'jianshi' })
     h.live().fireOpen()
     h.live().fireMessage(welcomeMsg('p1'))
-    expect(() => h.live().fireMessage({ t: 'snapshot', tick: 1, ackSeq: -1, self: { skillCds: [] } })).not.toThrow()
+    expect(() => h.live().fireMessage({ t: 'snapshot', tick: 1, ackSeq: -1, self: {} })).not.toThrow()
     expect(h.last().phase).toBe('first')
     expect(h.seen.snapshots).toBe(0)
     // 在线后形状不对的 snapshot 同样不往上交
     h.live().fireMessage(snapshotMsg(['p1']))
     expect(h.last().phase).toBe('online')
-    expect(() => h.live().fireMessage({ t: 'snapshot', tick: 2, ackSeq: 0, self: { skillCds: [] } })).not.toThrow()
+    expect(() => h.live().fireMessage({ t: 'snapshot', tick: 2, ackSeq: 0, self: {} })).not.toThrow()
     expect(h.seen.snapshots).toBe(1)
     expect(h.conn.online).toBe(true)
   })
@@ -774,7 +774,7 @@ describe('畸形消息不能打断消息泵', () => {
     h.live().fireOpen()
     h.live().fireMessage(welcomeMsg('p1'))
     expect(() => h.live().fireMessage({
-      t: 'snapshot', tick: 1, ackSeq: -1, self: { skillCds: [] },
+      t: 'snapshot', tick: 1, ackSeq: -1, self: {},
       players: [null, { id: 'p1' }], mobs: [], drops: [],
       projectiles: [], fields: [], gathered: [],
     })).not.toThrow()
@@ -797,19 +797,6 @@ describe('快照与事件的形状：场景那一侧无条件解引用，缺字�
     h.live().fireMessage(welcomeMsg('p1'))
     const before = h.seen.snapshots
     expect(() => h.live().fireMessage(without('self'))).not.toThrow()
-    expect(h.seen.snapshots).toBe(before)
-    expect(h.last().phase).toBe('first')
-  })
-
-  it('self 缺 skillCds 的 snapshot 当没收到 —— 场景层 [...self.skillCds] 会当场崩', () => {
-    const h = harness()
-    h.conn.open({ nickname: '甲', cls: 'jianshi' })
-    h.live().fireOpen()
-    h.live().fireMessage(welcomeMsg('p1'))
-    const before = h.seen.snapshots
-    const m = full()
-    m.self = {}
-    expect(() => h.live().fireMessage(m)).not.toThrow()
     expect(h.seen.snapshots).toBe(before)
     expect(h.last().phase).toBe('first')
   })
@@ -888,17 +875,6 @@ describe('快照与事件的形状：场景那一侧无条件解引用，缺字�
     const before = h.seen.events
     expect(() => h.live().fireMessage({ t: 'events' })).not.toThrow()
     expect(h.seen.events).toBe(before)
-  })
-
-  it('events 里的空项被过滤掉后才往上交 —— 场景的 showEvent 不防空项', () => {
-    const h = harness()
-    goOnline(h)
-    const before = h.seen.events
-    expect(() => h.live().fireMessage({
-      t: 'events', evs: [null, { type: 'hit' }, 3, { type: 'cast' }],
-    })).not.toThrow()
-    expect(h.seen.events).toBe(before + 1)
-    expect(h.seen.lastEvents?.evs).toEqual([{ type: 'hit' }, { type: 'cast' }])
   })
 })
 

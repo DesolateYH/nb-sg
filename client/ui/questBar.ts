@@ -1,5 +1,6 @@
 import {
-  QUEST_PAD, QUEST_ROW_H, defaultBlockedTop, questFits, questInnerPad, questRect,
+  QUEST_PAD, QUEST_ROW_H, defaultBlockedTop, questFits, questFoldState,
+  questInnerPad, questRect,
 } from './questBarLayout'
 import type { Rect } from './hudLayout'
 import type { Insets } from './safeArea'
@@ -164,9 +165,11 @@ export class QuestBar {
    * 十一颗按钮在窄屏上要换两三行，行数只有浏览器算得出来 —— 所以量，不猜。
    */
   private taskbarBottom(v: QuestBarView): number {
-    const key = `${v.viewW}x${v.viewH}`
-    if (this.measured.key === key) return this.measured.bottom
     const bar = document.getElementById('taskbar') as HTMLDivElement | null
+    // 菜单开合会切 taskbar.hidden，底边随之在「默认高度」与实测高度之间跳，
+    // 而视口尺寸没变。key 必须带上这个状态，否则整段菜单开合期间一直复用旧值。
+    const key = `${v.viewW}x${v.viewH}:${bar?.hidden === true ? 'hidden' : 'shown'}`
+    if (this.measured.key === key) return this.measured.bottom
     const bottom = bar === null || bar.hidden
       ? defaultBlockedTop(v.insets)
       : bar.getBoundingClientRect().bottom
@@ -182,6 +185,10 @@ export class QuestBar {
       this.hide()
       return
     }
+    // 收起按钮的字一次算清：只有引导、没有悬赏时展开分支也得写「收起」
+    const fold = questFoldState(this.folded, v.guide !== null, v.track !== null)
+    this.setFold(fold.label)
+    this.foldBtn.style.display = fold.visible ? 'inline-block' : 'none'
     const rows = this.folded ? 1 : (v.guide === null ? 0 : 1) + (v.track === null ? 0 : 1)
     const rect = questRect({
       viewW: v.viewW,
@@ -202,7 +209,6 @@ export class QuestBar {
       this.set('track', this.trackText, v.track
         ? `${v.track.title}　${v.track.progress}`
         : (v.guide ?? ''))
-      this.setFold('展开')
       return
     }
     this.guideRow.style.display = v.guide === null ? 'none' : 'flex'
@@ -215,7 +221,6 @@ export class QuestBar {
         this.last.action = v.track.action
         this.spotsBtn.textContent = v.track.action
       }
-      this.setFold('收起')
     }
   }
 

@@ -74,6 +74,39 @@ interface Tuft {
   scale: number
 }
 
+/**
+ * 叶高 `frac` 处的横向摆量（0 = 根，1 = 叶尖）。
+ *
+ * **demo 自创的摆动幅度**，无官方数值出处；风本身问 ambient.ts 的 windAt，
+ * 这里只把「一阵风 + 这一撮自己的相位」翻译成一根叶片的弯法。
+ *
+ * 为什么按叶高弯曲而不是整根平移：一根直挺挺整体倾倒的草读作硬塑料片。
+ * 真实叶片是根不动、越往上弯得越多，中段必须在根与尖之间（smootherstep）。
+ * 画法上用两笔从根出发、末端错开（一笔到半高、一笔到叶尖）来读出这层弯，
+ * 不必为此把 Graphics 的画线改成 Bezier。
+ *
+ * 非有限入参一律返回 0：一条 NaN 坐标会让整撮草静默消失；负风强/负高度
+ * 不存在，按「不摆」处理而不是反向。
+ */
+export function swayLean(
+  t: number, phase: number, gust: number, sway: number, h: number, frac: number,
+): number {
+  // 显式链式检查代替数组 + every：这个函数每撮草每帧都跑，不值得造数组与回调。
+  // 判据逐项同序，短路位置也相同。
+  if (!Number.isFinite(t) || !Number.isFinite(phase) || !Number.isFinite(gust)
+    || !Number.isFinite(sway) || !Number.isFinite(h) || !Number.isFinite(frac)) return 0
+  if (!(gust > 0) || !(sway > 0) || !(h > 0)) return 0
+  const f = Math.min(1, Math.max(0, frac))
+  const gu = Math.min(1.5, gust)
+  const sw = Math.min(2, sway)
+  // 两个不互质周期的节拍：单正弦是可数的拍子，一眼看出是程序生成的。
+  // 与 Foliage 原来的整体节拍同源，所以对既有画面只是「弯」这一笔的差别。
+  const s = Math.sin(t * 1.9 + phase) * 0.6 + Math.sin(t * 0.7 + phase * 0.4) * 0.4
+  const bend = f * f * f * (f * (f * 6 - 15) + 10)
+  // +0 把 -0 归一：s 为负且 frac=0 时会算出 -0，Object.is(-0, 0) 为 false
+  return s * gu * sw * h * 0.42 * bend + 0
+}
+
 export class Foliage {
   private t = 0
   /**
@@ -158,16 +191,20 @@ export class Foliage {
     phase: number, scale: number, gust: number,
   ): void {
     const h = st.h * scale
-    // 摆动量：一撮草自己的相位 + 一个较慢的整体节拍，两者相加才不像列队
-    const s = Math.sin(this.t * 1.9 + phase) * 0.6 + Math.sin(this.t * 0.7 + phase * 0.4) * 0.4
-    const lean = s * gust * st.sway * h * 0.42
+    // 根不动、半高弯一半、叶尖弯到底：两段落线读出弧度
+    const midLean = swayLean(this.t, phase, gust, st.sway, h, 0.5)
+    const tipLean = swayLean(this.t, phase, gust, st.sway, h, 1)
     for (let i = 0; i < st.blades; i++) {
       const k = i / Math.max(1, st.blades - 1) - 0.5
       const bx = x + k * 3.4 * scale
       const bh = h * (0.72 + ((i * 3) % 4) * 0.12)
-      // 叶片两端各画一次，宽的暗、窄的亮：一根叶片才有厚度
-      g2(this.g, 1.6, shade(st.color, 0.7), 0.75, bx, sy, bx + lean + k * 2.2, sy - bh)
-      g2(this.g, 0.9, st.color, 0.8, bx, sy, bx + lean + k * 2.2, sy - bh)
+      // 两笔都从根起：宽的暗笔只到半高（按 0.5 的摆量），窄的亮笔到叶尖
+      // （按 1 的摆量）。两笔末端错开，叶片读起来是「下半截有厚度、上半截
+      // 往风向弯出去」，而不是一根两端齐平的硬棍。
+      g2(this.g, 1.6, shade(st.color, 0.7), 0.75,
+        bx, sy, bx + midLean + k * 1.1, sy - bh * 0.5)
+      g2(this.g, 0.9, st.color, 0.8,
+        bx, sy, bx + tipLean + k * 2.2, sy - bh)
     }
   }
 }

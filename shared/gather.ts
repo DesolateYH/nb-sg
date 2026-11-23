@@ -115,7 +115,12 @@ export function nearGatherNode(x: number, y: number): GatherNode | null {
   let best: GatherNode | null = null
   let bestD = Infinity
   for (const n of GATHER_NODES) {
-    const d = Math.hypot(x - n.x, y - n.y)
+    const dx = x - n.x
+    const dy = y - n.y
+    // 欧氏距离不小于任一轴的绝对差：一轴已经超出 GATHER_RANGE 就没必要开方。
+    // 查询点常常在采集点之间（哪一处都够不着），这一层能省掉全部 44 次开方。
+    if (Math.abs(dx) > GATHER_RANGE || Math.abs(dy) > GATHER_RANGE) continue
+    const d = Math.hypot(dx, dy)
     if (d > GATHER_RANGE || d >= bestD) continue
     bestD = d
     best = n
@@ -125,5 +130,9 @@ export function nearGatherNode(x: number, y: number): GatherNode | null {
 
 /** 排序 / 展示用：离中心村多远 */
 export function nodeDistFromVillage(n: GatherNode): number {
+  // 坏快照里的采集点可能是 null 或带非有限坐标；裸算会抛错 / 产出 NaN，
+  // 而这个函数用在排序与「离中心多远」的展示上，NaN 会把整列排乱
+  if (!n || typeof n !== 'object') return 0
+  if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) return 0
   return Math.hypot(n.x - CENTER_X, n.y - CENTER_Y)
 }

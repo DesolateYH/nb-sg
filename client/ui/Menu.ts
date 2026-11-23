@@ -1,7 +1,7 @@
 import { attrsOf, attackCdOf, mainAttrOf, maxHpOf, type Attrs } from '../../shared/attrs'
 import { CLASSES, attackRangeOf, type MoveDef } from '../../shared/classes'
 import { INVENTORY_SLOTS } from '../../shared/constants'
-import { ITEMS, itemDetail, itemName } from '../../shared/items'
+import { itemDetail, itemName } from '../../shared/items'
 import { BUYBACK, MERCHANT, SMITH, STOCK, liquidationValue } from '../../shared/npc'
 import { RECIPES, craftSourceHint } from '../../shared/craft'
 import {
@@ -19,17 +19,24 @@ import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL, partySharePreview } from
 import { rankPlayers, statsLines, type Stats } from '../../shared/stats'
 import { ACHIEVEMENTS, achieveCount } from '../../shared/achievement'
 import type { ClientMsg, StatusNet } from '../../shared/protocol'
-import { STATUSES } from '../../shared/status'
 import { sfx } from '../audio/sfx'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { castHint, describeSpec, nextUnlockOf } from './skillInfo'
-import { inventorySummary } from './bagInfo'
-import { menuBadges, type MenuBadges } from './menuBadges'
-import { craftSummary } from './craftInfo'
+import { bagFillState, inventorySummary, itemKindOf, ownedCount } from './bagInfo'
+import { bagFullBadgeOf, craftBadgeOf, menuBadges, type MenuBadges } from './menuBadges'
+import { bountySummary } from './bountyInfo'
+import { statusRows } from './statusInfo'
+import { classNameOf } from './classInfo'
+import { craftSummary, inventoryCountOf } from './craftInfo'
+import { travelNextHint, travelSummary } from './travelInfo'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
+import { tabMotionToken, tabTransition } from './tabMotion'
+import { badgeUrgency } from './badgePulse'
+import { feedbackState } from './buttonFeedback'
+import { menuOpenToken } from './menuOpenMotion'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -59,6 +66,9 @@ export interface MenuView {
   nearSmith: boolean
   /** 踏勘过的驿站 id。没踏勘过的那几行置灰 */
   visited: string[]
+  /** 自己当前位置。驿站页用它指一句「下一座该去哪」 */
+  selfX: number
+  selfY: number
   /** 自己的 id。组队页要把「我」从名单里区分出来 */
   myId: string
   /** 队友 id（含自己）。空数组 = 没组队 */
@@ -106,18 +116,9 @@ function itemTip(id: string): string {
  * ——和 skillInfo.ts 的 describeApplies 同一条规矩。
  */
 function renderStatuses(list: StatusNet[]): string {
-  if (list.length === 0) return `<div class="row"><span class="d">无</span></div>`
-  return list.map((s) => {
-    const def = STATUSES[s.id]
-    let d: string
-    switch (def.effect) {
-      case 'dot': d = `每 ${def.interval} 秒 −${s.mag}`; break
-      case 'regen': d = `每 ${def.interval} 秒 +${s.mag}`; break
-      case 'moveMul': d = `移速 ×${s.mag}`; break
-      case 'actionBlock': d = '无法行动'; break
-    }
-    return row(def.name, `${s.remain.toFixed(1)}s`, d, !def.harmful)
-  }).join('')
+  const rows = statusRows(list)
+  if (rows.length === 0) return `<div class="row"><span class="d">无</span></div>`
+  return rows.map((r) => row(r.name, r.remain, r.desc, r.off)).join('')
 }
 
 function row(k: string, v: string | number, d: string, off = false): string {
@@ -194,6 +195,17 @@ export class Menu {
         sfx.play('ui')
         this.open(b.dataset.tab as MenuTab)
       }, { signal: this.listeners.signal })
+    }
+    // 页签与任务栏按钮的按下/悬停反馈：只写自己的 data-feedback，CSS 上样式，
+    // 不碰 inline style。状态裁决是纯函数，见 ui/buttonFeedback.ts。
+    for (const b of [...this.tabBtns, ...this.barBtns]) {
+      const set = (hover: boolean, press: boolean): void => {
+        b.setAttribute('data-feedback', feedbackState(hover, press))
+      }
+      b.addEventListener('pointerenter', () => set(true, false), { signal: this.listeners.signal })
+      b.addEventListener('pointerleave', () => set(false, false), { signal: this.listeners.signal })
+      b.addEventListener('pointerdown', () => set(true, true), { signal: this.listeners.signal })
+      b.addEventListener('pointerup', () => set(true, false), { signal: this.listeners.signal })
     }
     const close = document.getElementById('menu-close') as HTMLButtonElement
     close.addEventListener('click', () => this.close(), { signal: this.listeners.signal })
@@ -298,10 +310,20 @@ export class Menu {
       }
     }, { signal: this.listeners.signal })
 
-    // 滑块要听 input 而不是 click：拖动过程中就要能听见 / 看见变化
+    // 滑块要听 input 而不是 click：拖动过程中就要能听见 / 看见变化。
+    // **音量这一步不能走整页 patch()**：render 会用 innerHTML 换掉整个 body，
+    // 浏览器正在拖的那个 input 随即脱离文档，委托在 body 上的后续 input 事件
+    // 全都收不到 —— 表现为拖一下就失灵。只就地改百分比文字。
     this.body.addEventListener('input', (e) => {
       const el = e.target as HTMLInputElement
-      if (el.dataset.set === 'volume') this.patch({ volume: Number(el.value) / 100 })
+      if (el.dataset.set !== 'volume') return
+      const volume = Number(el.value) / 100
+      if (!Number.isFinite(volume)) return
+      this.patch({ volume }, false)
+      // 轻量 DOM 替身（单测里）未必实现 querySelector；找不到就不更新文字，
+      // 设置本身与 onSettings 回调已经生效，不该因为一个标签缺失而抛错。
+      const label = this.body.querySelector?.('[data-volume-label]')
+      if (label) label.textContent = `${Math.round(volume * 100)}%`
     }, { signal: this.listeners.signal })
     this.body.addEventListener('change', (e) => {
       const el = e.target as HTMLInputElement
@@ -336,11 +358,11 @@ export class Menu {
     if (this.isOpen && this.tab === 'sys') this.render()
   }
 
-  private patch(part: Partial<Settings>): void {
+  private patch(part: Partial<Settings>, rerender = true): void {
     this.settings = { ...this.settings, ...part }
     saveSettings(this.settings)
     this.onSettings?.(this.settings)
-    this.render()
+    if (rerender) this.render()
   }
 
   get isOpen(): boolean {
@@ -358,12 +380,20 @@ export class Menu {
   }
 
   open(tab: MenuTab): void {
-    this.tab = TABS.includes(tab) ? tab : 'char'
+    const next = TABS.includes(tab) ? tab : 'char'
+    // 换页入场动画只在 open 这一刻写令牌：body 每 10Hz 只换 innerHTML，
+    // data-tab-motion 不会跟着重绘，动画不会被重放的整页刷新冲掉。
+    const motion = tabTransition(this.tab, next, TABS)
+    const token = tabMotionToken(this.body.getAttribute?.('data-tab-motion'), motion.direction)
+    this.tab = next
     this.root.hidden = false
     // 菜单期间屏蔽游戏按键，否则在菜单里按 D 会喝掉一瓶金创药
     this.keys.uiActive = true
     this.markActive()
     this.render()
+    this.body.setAttribute('data-tab-motion', token)
+    // 打开整块的入场令牌写在 root 上：关闭仍即时，键位/屏蔽时序不变
+    this.root.setAttribute('data-menu-motion', menuOpenToken(this.root.getAttribute?.('data-menu-motion')))
   }
 
   close(): void {
@@ -401,24 +431,40 @@ export class Menu {
 
   update(v: MenuView): void {
     this.last = v
-    this.markBadges(menuBadges(v))
-    if (this.isOpen) this.render()
+    this.markBadges(menuBadges(v), craftBadgeOf(
+      craftSummary(v.inventory, v.wuzhu, v.level, v.nearSmith).craftable,
+    ), bagFullBadgeOf(inventorySummary(v.inventory, v.level)))
+    // 设置页只显示 settings / isFullscreen（由 patch 与 setFullscreen 即时更新），
+    // 不读这一次的 v。10Hz 的整页重绘只会把正在拖动的滑块整块换掉，
+    // 顺带把 syncQuest 补挂的那一行也冲掉（见 GameScene 里那段顺序说明）。
+    // 其他页仍然要跟着快照走，照常重画。
+    if (this.isOpen && this.tab !== 'sys') this.render()
   }
 
   /** 有可交差的悬赏 / 待回应的邀请时，在对应页签与任务栏按钮上点一颗红点 */
-  private markBadges(b: MenuBadges): void {
+  private markBadges(b: MenuBadges, craft: boolean, bagFull: boolean): void {
     const put = (sel: string, on: boolean): void => {
       const nodes = [
         ...this.root.querySelectorAll<HTMLElement>(`[data-tab="${sel}"]`),
         ...this.bar.querySelectorAll<HTMLElement>(`[data-open="${sel}"]`),
       ]
+      // 脉冲紧急度由纯函数定：组队邀请急、其余缓。只写自己的 data-*，
+      // 绝不整段改 style —— 按钮可能已有 inline 样式（位置/颜色），覆盖会破坏布局。
+      const urgency = badgeUrgency(sel)
       for (const el of nodes) {
-        if (on) el.setAttribute('data-badge', '1')
-        else el.removeAttribute('data-badge')
+        if (on) {
+          el.setAttribute('data-badge', '1')
+          el.setAttribute('data-badge-urgency', urgency)
+        } else {
+          el.removeAttribute('data-badge')
+          el.removeAttribute('data-badge-urgency')
+        }
       }
     }
     put('bounty', b.bounty)
     put('party', b.party)
+    put('craft', craft)
+    put('bag', bagFull)
   }
 
   private render(): void {
@@ -480,7 +526,7 @@ export class Menu {
       const crown = i === 0 ? '榜首 ' : ''
       const head2 = `<div class="row"><span class="k">${crown}${esc(o.nickname)}</span>`
         + `<span class="v">Lv.${o.level}</span>`
-        + `<span class="d">${CLASSES[o.cls].name}　杀 ${o.kills}`
+        + `<span class="d">${esc(classNameOf(o.cls))}　杀 ${o.kills}`
       // 自己那一行不给按钮：既不能邀请自己，也不能和自己切磋
       if (o.id === v.myId) return `${head2}　（你）</span></div>`
       const already = v.party.includes(o.id)
@@ -533,9 +579,8 @@ export class Menu {
       + `<p class="sub">共 ${sum.total} 个方子：可造 ${sum.craftable}`
       + ` · 等级未到 ${sum.levelLocked} · 缺料 ${sum.shortMaterials}`
       + ` · 缺钱 ${sum.shortMoney}</p>`
-    const have = (id: string): number => v.inventory
-      .filter((s) => s.itemId === id)
-      .reduce((n, s) => n + s.count, 0)
+    // 与页头摘要同一把尺：坏数量不计入，卡片数字不会和「缺料 N」打架
+    const have = (id: string): number => inventoryCountOf(v.inventory, id)
 
     const rows = RECIPES.map((r) => {
       const def = EQUIPS[r.out]!
@@ -584,7 +629,10 @@ export class Menu {
    * 点一张接不了的悬赏是白跑一趟，而看见一座没去过的驿站是一条线索。
    */
   private renderTravel(v: MenuView): string {
+    // 页首一眼看出走了几座：下面那张九行清单要逐行数「还没到过」才知道进度
     const head = `<h3>驿站</h3>`
+      + `<p class="sub">${esc(travelSummary(v.visited).text)}</p>`
+      + `<p class="sub">${esc(travelNextHint(v.visited, v.selfX, v.selfY))}</p>`
     if (!v.atStation) {
       return head
         + `<div class="note">要站在驿站碑前才能发车。碑上挑着一面黄幡，`
@@ -658,8 +706,10 @@ export class Menu {
         + `接下</button></span></div>`
     }).join('')
 
+    const summary = bountySummary(v.level, false)
     return head
       + `<p class="sub">一次只能接一张。赏金另加经验，打完回木牌前交差</p>`
+      + (summary ? `<p class="sub">${esc(summary)}</p>` : '')
       + rows
       + (v.nearBoard
         ? `<div class="note">悬赏是「顺手多拿一份」，不是唯一的收入 ——`
@@ -690,7 +740,7 @@ export class Menu {
     return `<h3>设置</h3><p class="sub">存在本机，换浏览器要重设</p>`
       + full
       + `<div class="row"><span class="k">音量</span>`
-      + `<span class="v">${pct(s.volume)}</span><span class="d">`
+      + `<span class="v" data-volume-label>${pct(s.volume)}</span><span class="d">`
       + `<input type="range" data-set="volume" min="0" max="100" value="${Math.round(s.volume * 100)}" />`
       + `</span></div>`
       + `<div class="row"><span class="k">小地图</span>`
@@ -725,7 +775,8 @@ export class Menu {
       const afford = v.wuzhu >= price
       const tip = itemTip(id)
       return `<div class="row"><span class="k"${tip ? ` title="${tip}"` : ''}>`
-        + `${esc(itemName(id as never))}</span>`
+        + `${esc(itemName(id as never))}`
+        + `（已有 ${ownedCount(v.inventory, id as never)}）</span>`
         + `<span class="v">${price}</span>`
         + `<span class="d">`
         + `<button type="button" class="mini" data-buy="${id}" data-count="1"`
@@ -848,7 +899,7 @@ export class Menu {
         )
         continue
       }
-      const usable = ITEMS[s.itemId].kind === 'consumable'
+      const usable = itemKindOf(s.itemId) === 'consumable'
       const tip = itemTip(s.itemId)
       cells.push(
         `<button type="button" data-slot="${i}"${usable ? '' : ' disabled'}`
@@ -858,10 +909,12 @@ export class Menu {
     }
     // 占用与分类一眼可见：满包之前该知道，而不是等东西掉在地上收不进来
     const sum = inventorySummary(v.inventory, v.level)
+    const fill = bagFillState(sum)
     return `<h3>背包</h3><p class="sub">五铢 ${v.wuzhu}（货币不占格子）　`
       + `占用 ${sum.used}/${sum.total}：消耗品 ${sum.consumables} · 装备 ${sum.equips}`
       + ` · 材料 ${sum.materials}`
       + `${sum.locked > 0 ? ` · 等级不足 ${sum.locked}` : ''}</p>`
+      + (fill.text ? `<div class="note">${esc(fill.text)}</div>` : '')
       + `<div class="slots">${cells.join('')}</div>`
       + `<div class="note">点消耗品即使用（也可以按 D 直接喝金创药），点装备即穿上。`
       + `材料与秘籍只能放着或卖给货郎。</div>`

@@ -170,6 +170,20 @@ export const BUYBACK: Partial<Record<ItemId, number>> & {
   mj_kuangyanyong: 90,
   mj_lingmaijieluo: 90,
   mj_jianzhen: 90,
+  // 生活职业加工产物。⚠ demo 自创：每一档半成品都比它的原料总价高一点，
+  // 成品再高一档 —— 加工这条路的回报是「多跑几趟 + 专精等级」，不是凭空印钱。
+  // 副产品是碎料，价钱压在半成品一个数量级以下；都不在 STOCK 里，
+  // 所以不存在「买了再卖」的套利（tests/shop.test.ts 的同名价断言不受影响）
+  zhusi: 42,
+  lugao: 84,
+  yufen: 92,
+  tieding: 145,
+  huichunsan: 260,
+  yufu: 420,
+  zhuxie: 4,
+  luzha: 6,
+  suiyu: 10,
+  kuangzha: 12,
 }
 
 /**
@@ -203,7 +217,11 @@ export function nearNpc(npc: NpcDef, x: number, y: number): boolean {
   if (!npc || typeof npc !== 'object') return false
   if (!Number.isFinite(npc.x) || !Number.isFinite(npc.y)) return false
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false
-  return Math.hypot(x - npc.x, y - npc.y) <= NPC_RANGE
+  const dx = x - npc.x
+  const dy = y - npc.y
+  // 欧氏距离不小于任一轴绝对差：一轴已超出交互半径就必然够不着，省下开方。
+  if (Math.abs(dx) > NPC_RANGE || Math.abs(dy) > NPC_RANGE) return false
+  return Math.hypot(dx, dy) <= NPC_RANGE
 }
 
 /** itemId 是不受信任的输入。这一条把它收窄到「货郎确实在卖的那几样」 */

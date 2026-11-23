@@ -56,7 +56,7 @@ export function shadowRings(
   rx: number, ry: number, alpha: number, layers = DEFAULT_LAYERS,
 ): ShadowRing[] {
   const n = clampLayers(layers)
-  const t = Math.min(1, Math.max(0, alpha))
+  const t = Number.isFinite(alpha) ? Math.min(1, Math.max(0, alpha)) : 0
   // 反解每层的 alpha，使 n 层叠加后正好是 t
   const a = n === 1 ? t : 1 - Math.pow(1 - t, 1 / n)
   return Array.from({ length: n }, (_, i) => {

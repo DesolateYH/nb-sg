@@ -7,6 +7,10 @@ import { projColorOf, projPhysicalOf } from '../../shared/proj'
 import type { ClassId, ProjKind } from '../../shared/types'
 import { depthOf, screenY, Y_SCALE } from './project'
 import { CHARGE_R0, chargeMotes } from './castCharge'
+import {
+  canBorrowFx, damagePopDrift, damagePopFontSize, deathPuffDust, DEATH_PUFF_DUST,
+  hitSparkAngles, levelUpRing, LEVEL_UP_RINGS, slamChunks, SLAM_CHUNKS, sparkScatter,
+} from './impactFeel'
 
 /**
  * 技能特效。与 Sprites.ts 一样属于渲染层，纯 Graphics/Shape + Tween 画，不用任何素材。
@@ -86,7 +90,7 @@ function borrowText(scene: Phaser.Scene): Phaser.GameObjects.Text | null {
   // 池是**惰性**建的：这里数的是「已经借出去多少」。用一个自增计数比
   // 预先建 24 个更省 —— 大多数会话根本到不了上限
   const live = (scene.data?.get('fxTextLive') as number | undefined) ?? 0
-  if (live >= POOL_TEXTS) return null
+  if (!canBorrowFx(live, POOL_TEXTS)) return null
   scene.data?.set('fxTextLive', live + 1)
   return scene.add.text(0, 0, '', {}).setDepth(1000000)
 }
@@ -103,7 +107,7 @@ function borrowGraphics(scene: Phaser.Scene): Phaser.GameObjects.Graphics | null
   const g = p.graphics.pop()
   if (g) return g.setVisible(true).setActive(true)
   const live = (scene.data?.get('fxGfxLive') as number | undefined) ?? 0
-  if (live >= POOL_GRAPHICS) return null
+  if (!canBorrowFx(live, POOL_GRAPHICS)) return null
   scene.data?.set('fxGfxLive', live + 1)
   return scene.add.graphics()
 }
@@ -174,13 +178,13 @@ function sparks(
   const duration = opts.duration ?? 320
   const spread = opts.spread ?? Math.PI * 2
   const dir = opts.dir ?? 0
-  for (let i = 0; i < count; i++) {
-    const a = dir + spread * ((i + 0.5) / count - 0.5)
-    const r = dist * (0.55 + 0.45 * ((i * 7) % 5) / 4)
+  // 散射几何走纯数据函数（角度/半径/Y_SCALE 见 impactFeel），这里只管摆放与淡出
+  const pts = sparkScatter(count, dist, { spread, dir })
+  for (const p of pts) {
     const dot = scene.add.circle(sx, sy, size, color, 0.95).setDepth(DEPTH_FX)
     fadeOut(scene, dot, {
-      x: sx + Math.cos(a) * r,
-      y: sy + Math.sin(a) * r * Y_SCALE - (opts.riseBias ?? 0),
+      x: sx + p.dx,
+      y: sy + p.dy - (opts.riseBias ?? 0),
       alpha: 0,
       scale: 0.2,
       duration,
@@ -845,6 +849,51 @@ function classFlourish(
   }
 }
 
+/** 炙火长箭的燃烧地圈：橙红持续火环，与金色护圈一眼分得开 */
+function burnFieldFx(
+  scene: Phaser.Scene, fx: CastFx,
+  spec: Extract<AttackSpec, { kind: 'burn_field' }>,
+): void {
+  const fire = 0xff7a3d
+  const ring = worldRing(scene, fx.x, fx.y, spec.radius, 3, fire)
+  ring.setDepth(DEPTH_FX_GROUND).setAlpha(0.5)
+  fadeOut(scene, ring, { alpha: 0, duration: 520 })
+}
+
+/**
+ * 御箭阵（guard_field）：地上一个淡金持续护圈，与箭阵的攻击圈区分开——
+ * 这一圈的作用是「站在里面的人受伤更低」，所以画的是静止的护罩边而不是箭雨。
+ */
+function guardFieldFx(
+  scene: Phaser.Scene, fx: CastFx,
+  spec: Extract<AttackSpec, { kind: 'guard_field' }>,
+): void {
+  const gold = 0xf0c94b
+  const ring = worldRing(scene, fx.x, fx.y, spec.radius, 3, gold)
+  ring.setDepth(DEPTH_FX_GROUND).setAlpha(0.4)
+  fadeOut(scene, ring, { alpha: 0, duration: 520 })
+}
+
+/**
+ * 己方多人玄盾（玄冰护盾）。范围铺一层淡蓝底盘 + 两道外扩环，
+ * 与单体再生的「往上飘点」、瞬回的「往内收环」都不同——
+ * 玩家要能一眼看出这是一次覆盖一片的护体，不是给某一个人回血。
+ */
+function allyShieldFx(
+  scene: Phaser.Scene, fx: CastFx,
+  spec: Extract<AttackSpec, { kind: 'ally_area_buff' }>,
+): void {
+  const jade = 0x5fb4e8
+  const disc = worldDisc(scene, fx.x, fx.y, spec.radius, jade, 0.08)
+  disc.setDepth(DEPTH_FX_GROUND).setScale(0.2)
+  fadeOut(scene, disc, { scale: 1, alpha: 0, duration: 520, ease: 'Cubic.easeOut' })
+  for (const [delay, w] of [[0, 4], [160, 2]] as const) {
+    const ring = worldRing(scene, fx.x, fx.y, spec.radius, w, jade)
+    ring.setDepth(DEPTH_FX_GROUND).setScale(0.05)
+    fadeOut(scene, ring, { scale: 1, alpha: 0, delay, duration: 560, ease: 'Cubic.easeOut' })
+  }
+}
+
 export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
   const cfg = CLASSES[fx.cls]
   // 普攻是 slot = -1；技能按槽位从 CLASSES 取
@@ -857,12 +906,16 @@ export function playCastEffect(scene: Phaser.Scene, fx: CastFx): void {
     case 'ground_aoe': groundAoeFx(scene, fx, spec); break
     case 'ally_area': allyAreaFx(scene, fx, spec); break
     case 'ally_buff': allyRegenFx(scene, fx, spec); break
+    case 'ally_area_buff': allyShieldFx(scene, fx, spec); break
     case 'projectile': projectileFx(scene, fx, spec); break
     case 'line_aoe': lineAoeFx(scene, fx, spec, cfg.tint); break
     case 'arrow_field': arrowFieldFx(scene, fx, spec, cfg.tint); break
     case 'ally_heal': allyHealFx(scene, fx, spec); break
     case 'dispel': dispelFx(scene, fx, spec); break
     case 'trap_field': trapFieldFx(scene, fx, spec, cfg.tint); break
+    case 'guard_field': guardFieldFx(scene, fx, spec); break
+    case 'burn_field': burnFieldFx(scene, fx, spec); break
+    case 'rain_field': guardFieldFx(scene, fx, { kind: 'guard_field', range: spec.range, radius: spec.radius, applies: spec.applies, duration: spec.duration }); break
     default: {
       // **穷尽检查。** 这个 switch 漏过三个分支（ally_heal / dispel /
       // trap_field），后果是四招放出来一个像素都没有，而且完全没人报错 ——
@@ -1095,14 +1148,14 @@ export function playSlam(
   }
 
   // 掀起来的一圈土块：贴地飞出去，落点正好在判定边缘上
-  for (let i = 0; i < 14; i++) {
-    const a = (Math.PI * 2 * i) / 14 + 0.2
+  const chunks = slamChunks(SLAM_CHUNKS, radius, slamChunkSeq++ % 1024)
+  for (const p of chunks) {
     const d = scene.add
       .ellipse(x, sy, 10, 10 * Y_SCALE, 0x6b5a42, 0.7)
       .setDepth(DEPTH_FX_GROUND + 1)
     fadeOut(scene, d, {
-      x: x + Math.cos(a) * radius * 0.95,
-      y: sy + Math.sin(a) * radius * 0.95 * Y_SCALE,
+      x: x + p.dx,
+      y: sy + p.dy,
       scale: 0.3, alpha: 0,
       duration: 420, ease: 'Cubic.easeOut',
     })
@@ -1329,9 +1382,9 @@ export function playHitSpark(
   const n = heavy ? 9 : 6
   const len = heavy ? 15 : 10
   g.lineStyle(heavy ? 3 : 2, color, 0.95)
-  for (let i = 0; i < n; i++) {
-    // 起始角带一点偏移，每次火花的朝向不同，连打时不会看出是同一张图
-    const a = (i / n) * Math.PI * 2 + Math.random() * 0.5
+  // 起始角带一点确定式抖动，每次火花朝向不同；几何走纯数据函数（见 impactFeel）
+  const angles = hitSparkAngles(n, hitSparkSeq++ % 1024)
+  for (const a of angles) {
     const r0 = heavy ? 5 : 3
     // 纵向压 Y_SCALE：火花是贴在地面那个平面上炸开的
     g.lineBetween(
@@ -1358,6 +1411,13 @@ export function playHitSpark(
  * 现在是 1.7 倍瞬间弹出、80ms 收回 1 倍，再抛物线上抛落下。
  * 伤害越高字越大，一眼能分出「刮了一下」和「打实了」。
  */
+/** 飘字散开的连击序号。纯表现计数，不进协议也不进存档；取模防止长会话溢出 */
+let damageSeq = 0
+/** 命中火花的序号，给射线抖动当种子。同为纯表现计数 */
+let hitSparkSeq = 0
+/** 重击土块的序号，给角度抖动当种子 */
+let slamChunkSeq = 0
+
 export function popDamage(
   scene: Phaser.Scene, x: number, y: number, amount: number,
   color: string, heavy: boolean,
@@ -1366,9 +1426,10 @@ export function popDamage(
   const t = borrowText(scene)
   if (!t) return
   const sy = screenY(y) - 44
-  // 往两侧随机撒开：连击时数字叠在一条竖线上会互相盖住，看不清打了几下
-  const drift = (Math.random() - 0.5) * 34
-  const size = heavy ? 21 : Math.min(19, 13 + Math.floor(amount / 12))
+  // 往两侧撒开：连击时数字叠在一条竖线上会互相盖住，看不清打了几下。
+  // 用「伤害 + 连击序号」当种子，同一个输入散成同样的形状（见 impactFeel）
+  const drift = damagePopDrift(amount * 131 + (damageSeq++ % 1000))
+  const size = damagePopFontSize(amount, heavy)
   t.setText(`${amount}`)
     .setStyle({
       fontSize: `${size}px`, color,
@@ -1431,13 +1492,16 @@ export function playDeathPuff(
   // 「一块彩色的板子塌下去」，把倒地那一笔盖掉了。
   //
   // 这里只补倒地**带起来的东西**：一圈扬尘、几点职业色的余光、一道落地的冲击环。
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < DEATH_PUFF_DUST; i++) {
+    const t = deathPuffDust(i)
     const d = scene.add
-      .ellipse(x + (i - 1) * 6, sy, w * 0.7, w * 0.7 * Y_SCALE, 0xcfc3a6, 0.34)
+      .ellipse(x + t.dx, sy, w * 0.7, w * 0.7 * Y_SCALE, 0xcfc3a6, 0.34)
       .setDepth(depthOf(y) - 1)
     fadeOut(scene, d, {
-      scaleX: 2.4, scaleY: 2.4, alpha: 0,
-      delay: i * 45, duration: 460, ease: 'Sine.easeOut',
+      x: x + t.dx + t.driftX,
+      y: sy - t.riseY,
+      scaleX: t.scale, scaleY: t.scale, alpha: 0,
+      delay: t.delayMs, duration: t.durationMs, ease: 'Sine.easeOut',
     })
   }
   // 落地的冲击环：贴地、扩得快、很淡。它说的是「砸下来了」
@@ -1481,14 +1545,15 @@ export function playLevelUp(scene: Phaser.Scene, x: number, y: number): void {
 
   // 三道自下而上的金环。**y 一路往上走**是关键：原地扩张读作爆炸，
   // 边升边扩才读作「涨上来了」
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < LEVEL_UP_RINGS; i++) {
     const ring = scene.add.ellipse(x, sy, 30, 30 * Y_SCALE).setDepth(DEPTH_FX)
     ring.setFillStyle()
     ring.setStrokeStyle(3, i === 1 ? PALE : GOLD, 0.9)
+    const t = levelUpRing(i)
     fadeOut(scene, ring, {
-      y: sy - 58,
-      scaleX: 2.1, scaleY: 2.1, alpha: 0,
-      delay: i * 110, duration: 520, ease: 'Sine.easeOut',
+      y: sy - t.riseY,
+      scaleX: t.scale, scaleY: t.scale, alpha: 0,
+      delay: t.delayMs, duration: t.durationMs, ease: 'Sine.easeOut',
     })
   }
 

@@ -1,6 +1,7 @@
 import { CLASSES, attackCdFor, attackRangeOf } from '../shared/classes'
 import {
-  MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC, MOB_R, PICKUP_RANGE, RANGE_SLACK, SIM_DT,
+  MAX_ACTION_BURST, MAX_ACTIONS_PER_SEC, MAX_CMDS_PER_SEC, MAX_INPUTS_PER_SEC,
+  MOB_R, PICKUP_RANGE, RANGE_SLACK, SIM_DT,
   SUBSTEPS_PER_TICK, TICK_DT, TICK_RATE, expToNext,
 } from '../shared/constants'
 import { stepMob, stepPlayer, type StepCtx } from '../shared/sim'
@@ -115,12 +116,18 @@ function applyInputs(room: Room): void {
 }
 
 /** 取 2D 距离最近的活着的玩家。x/y 已经是圆心，不用再加半宽 */
-function nearestPlayer(room: Room, m: MobState): Waypoint | null {
+export function nearestPlayer(room: Room, m: MobState): Waypoint | null {
   let best: Waypoint | null = null
   let bestD = Infinity
   for (const p of room.players.values()) {
     if (p.dead) continue
-    const d = Math.hypot(p.x - m.x, p.y - m.y)
+    const dx = p.x - m.x
+    const dy = p.y - m.y
+    // 欧氏距离不小于任一轴的绝对差：一轴已经拉开到 bestD 之外，就不可能更近，
+    // 省下这次开方。满房 20 人 × 40 怪 × 每 tick 3 子步，省掉的是大头。
+    // 非有限坐标的 abs 比较为 false，会照旧落到 hypot 上，行为不变。
+    if (Math.abs(dx) >= bestD || Math.abs(dy) >= bestD) continue
+    const d = Math.hypot(dx, dy)
     if (d >= bestD) continue
     bestD = d
     best = { x: p.x, y: p.y }
@@ -144,6 +151,9 @@ function separateMobs(room: Room): void {
       const b = list[j]
       const dx = b.x - a.x
       const dy = b.y - a.y
+      // 欧氏距离不小于任一轴的绝对差：只要一轴已经拉开了 min，就绝不可能
+      // 需要分离，省下这一次开方。满房 40 怪时这里原本每 tick 要开方 780 次。
+      if (Math.abs(dx) >= min || Math.abs(dy) >= min) continue
       const d = Math.hypot(dx, dy)
       if (d >= min || d < 0.001) continue
       const push = (min - d) / 2
@@ -182,13 +192,20 @@ function mobNet(m: MobState): MobNet {
     // 起手只有精英会大于 0；取两位小数就够画那个圈
     windup: Math.round(m.windup * 100) / 100,
     anim: m.anim, dead: m.dead,
-    statuses: m.statuses.map(statusNet),
+    statuses: statusList(m.statuses),
   }
 }
 
 /** remain 保留两位小数就够画倒计时；acc 不发（见 shared/status.ts） */
 function statusNet(s: StatusInstance): StatusNet {
   return { id: s.id, remain: Math.round(s.remain * 100) / 100, mag: s.mag, stacks: s.stacks }
+}
+
+/** 逐项转换状态列表。for 循环代替 statuses.map，省掉每实体每 tick 的闭包分配 */
+function statusList(list: StatusInstance[]): StatusNet[] {
+  const out: StatusNet[] = []
+  for (const s of list) out.push(statusNet(s))
+  return out
 }
 
 function fieldNet(f: FieldState): FieldNet {
@@ -235,7 +252,9 @@ function flushDirty(room: Room): void {
 }
 
 function expireDrops(room: Room): void {
-  for (const d of [...room.drops.values()]) {
+  // 直接遍历 Map：JS 允许在 for..of 里删除当前项，不必先拷一份数组。
+  // 每 tick 省掉一次数组分配与 values() 调用（掉落常常为空表）。
+  for (const [, d] of room.drops) {
     d.ttl -= TICK_DT
     if (d.ttl <= 0) room.drops.delete(d.id)
   }
@@ -254,7 +273,9 @@ function expireDrops(room: Room): void {
  * 背包满的那次一声不响：它下个 tick 还会重试，提示就是每秒 10 条刷屏；
  * 玩家按一下 C 仍然会看到「背包已满」。
  */
-function autoPickup(room: Room): void {
+export function autoPickup(room: Room): void {
+  // 地上没有掉落时每 tick 的这次展开纯属浪费（开局的绝大多数 tick 都如此）。
+  if (room.drops.size === 0) return
   for (const d of [...room.drops.values()]) {
     if (!d.ownerId) continue
     const candidates: { p: PlayerState; dist: number }[] = []
@@ -265,9 +286,14 @@ function autoPickup(room: Room): void {
       if (dist > PICKUP_RANGE) continue
       candidates.push({ p, dist })
     }
-    candidates.sort((a, b) => (
-      a.dist - b.dist || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0)
-    ))
+    // 0/1 个候选时排序是纯无用功：没组队时 partyOf 就是 [自己]，而掉落
+    // 常常出现在没人附近的地方。跳过这一次 sort，结果完全不变（单元素
+    // 数组排不排都一样；空数组连比较器都不会被调用）。
+    if (candidates.length > 1) {
+      candidates.sort((a, b) => (
+        a.dist - b.dist || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0)
+      ))
+    }
     for (const { p } of candidates) {
       if (grabDrop(room, p, d) !== 'ok') continue
       room.events.push({
@@ -284,6 +310,16 @@ function dropNet(d: DropState): DropNet {
 
 function refillBudgets(room: Room): void {
   for (const c of room.clients.values()) {
+    // 配额要是被算成 NaN / Infinity，Math.min 会把它永久钉死在非有限值上，
+    // 这条连接从此再也收不到输入或命令。回充前先归零，让下一 tick 正常恢复。
+    if (!Number.isFinite(c.inputBudget)) c.inputBudget = 0
+    if (!Number.isFinite(c.cmdBudget)) c.cmdBudget = 0
+    if (c.actionBudget !== undefined) {
+      if (!Number.isFinite(c.actionBudget)) c.actionBudget = MAX_ACTION_BURST
+      c.actionBudget = Math.min(
+        MAX_ACTION_BURST, c.actionBudget + MAX_ACTIONS_PER_SEC * TICK_DT,
+      )
+    }
     c.inputBudget = Math.min(MAX_INPUTS_PER_SEC, c.inputBudget + MAX_INPUTS_PER_SEC * TICK_DT)
     c.cmdBudget = Math.min(MAX_CMDS_PER_SEC, c.cmdBudget + MAX_CMDS_PER_SEC * TICK_DT)
     c.chatCooldown = c.chatCooldown > TICK_DT ? c.chatCooldown - TICK_DT : 0
@@ -300,7 +336,7 @@ function playerNet(p: PlayerState): PlayerNet {
     hp: p.hp, maxHp: p.maxHp, level: p.level,
     kills: p.stats.kills,
     anim: p.anim, dead: p.dead,
-    statuses: p.statuses.map(statusNet),
+    statuses: statusList(p.statuses),
     respawn: Math.round(p.respawn * 100) / 100,
   }
 }
@@ -312,6 +348,13 @@ function playerNet(p: PlayerState): PlayerNet {
  * —— 八个人就是八遍同样的 map，其中七遍是白干的（O(人数²)）。
  * 逐客户端不同的只有 `self` 与 `ackSeq`。
  */
+/** 直接遍历 Map 产出结果数组：原来的 [...values()].map 每次都多造一条中间数组 */
+function mapValues<T, R>(m: Map<string, T>, fn: (v: T) => R): R[] {
+  const out: R[] = []
+  for (const v of m.values()) out.push(fn(v))
+  return out
+}
+
 export function buildWorld(room: Room): {
   tick: number
   players: PlayerNet[]
@@ -323,11 +366,11 @@ export function buildWorld(room: Room): {
 } {
   return {
     tick: room.tick,
-    players: [...room.players.values()].map(playerNet),
-    mobs: [...room.mobs.values()].map(mobNet),
-    drops: [...room.drops.values()].map(dropNet),
-    projectiles: [...room.projectiles.values()].map(projNet),
-    fields: [...room.fields.values()].map(fieldNet),
+    players: mapValues(room.players, playerNet),
+    mobs: mapValues(room.mobs, mobNet),
+    drops: mapValues(room.drops, dropNet),
+    projectiles: mapValues(room.projectiles, projNet),
+    fields: mapValues(room.fields, fieldNet),
     // 只发**冷却中**的那几处，见 protocol.ts 上 gathered 的说明
     gathered: [...room.gatherCd.keys()],
   }

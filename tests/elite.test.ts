@@ -148,6 +148,20 @@ describe('精英的掉落', () => {
     killMob(room, m, 'p1', () => 0.99)
     expect(p.exp).toBe(Math.round(MOBS[m.type].exp * ELITE.exp))
   })
+
+  it('坏存档里 type 不在 MOBS 的精英不抛错、不中断整 tick，公告用「未知」兜底', () => {
+    const room = new Room()
+    const p = newPlayer('p1', '甲', 'jianshi', room.map)
+    room.addPlayer(p, ctx('p1'))
+    spawnAllMobs(room)
+    const m = [...room.mobs.values()].find((x) => x.elite)!
+    m.type = 'bogus' as never
+    expect(() => killMob(room, m, 'p1', () => 0)).not.toThrow()
+    // 不因裸读 MOBS[bad].name 抛错中断 tick；击杀照常结算，公告名字退化成「未知」
+    const notices = room.events.filter((e) => e.type === 'notice')
+    expect(notices).toHaveLength(1)
+    expect((notices[0] as { text: string }).text).toContain('未知')
+  })
 })
 
 describe('精英仍然守老规矩', () => {

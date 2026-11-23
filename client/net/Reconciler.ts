@@ -1,5 +1,5 @@
-import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, isClassId } from '../../shared/classes'
-import { SIM_DT } from '../../shared/constants'
+import { CLASSES, attackCdFor, attackRangeOf, castTimeOf, isClassId, maxHpFor } from '../../shared/classes'
+import { CENTER_X, CENTER_Y, SIM_DT } from '../../shared/constants'
 import { equipBonus } from '../../shared/equip'
 import { pathTo, type MapDef } from '../../shared/map'
 import type { PlayerNet, SelfNet } from '../../shared/protocol'
@@ -42,6 +42,77 @@ export function driftMode(drift: number): 'ignore' | 'smooth' | 'snap' {
   return 'smooth'
 }
 
+/**
+ * 快照里所有会被和解拷进本地基准的数值字段都必须有限。
+ *
+ * 原来只守了 net.x / net.y —— 坐标坏了确实最危险（会把本地位置钉到 NaN，
+ * 之后连纠偏距离都算不出来）。但同一份坏快照里的 hp / maxHp / vx / vy /
+ * facing / level / respawn，以及 self 的 exp / wuzhu / attackCd / skillCds
+ * 同样会被逐字段抄进基准：NaN 生命会让血条画出 NaN、让复活判定失效；
+ * 非有限攻击 CD 会在重放里毒掉下次出招。它们来自同一个不可信源，
+ * 值得和坐标一样整单丢弃，而不是部分采纳。
+ */
+export function validReconcileFrame(net: PlayerNet, self: SelfNet): boolean {
+  const netNums = [
+    net.x, net.y, net.vx, net.vy, net.facing,
+    net.hp, net.maxHp, net.level, net.respawn, net.kills,
+  ]
+  if (netNums.some((n) => typeof n !== 'number' || !Number.isFinite(n))) return false
+  const selfNums = [self.exp, self.expNext, self.wuzhu, self.attackCd, self.castRemain]
+  if (selfNums.some((n) => typeof n !== 'number' || !Number.isFinite(n))) return false
+  if (!Array.isArray(self.skillCds)) return false
+  if (self.skillCds.some((n) => typeof n !== 'number' || !Number.isFinite(n))) return false
+  // 落点会被 reconcile / netToState 直接送进 pathTo：坐标非有限时寻路算出
+  // NaN 或空路径，本地角色卡在原地。锁定目标同理会被当 id 去查表。
+  if (self.moveTarget !== null && self.moveTarget !== undefined) {
+    if (typeof self.moveTarget !== 'object') return false
+    if (!Number.isFinite(self.moveTarget.x) || !Number.isFinite(self.moveTarget.y)) return false
+  }
+  if (self.targetId !== null && self.targetId !== undefined
+    && typeof self.targetId !== 'string') return false
+  return true
+}
+
+/**
+ * 首帧基准的数值守门。
+ *
+ * `init` 收到的第一帧同样来自不可信线路：后面每一帧都会被
+ * `validReconcileFrame` 整单拒掉，可一旦 NaN 已经被写进基准，
+ * 拒帧只会让本地永远停在那份坏状态上（纠偏距离也算不出来）。
+ * 所以入口先把会被预测读取的数值收敛成有限值，合法首帧逐位不变。
+ */
+function finiteBaseline(p: PlayerState): void {
+  if (!Number.isFinite(p.x)) p.x = CENTER_X
+  if (!Number.isFinite(p.y)) p.y = CENTER_Y
+  if (!Number.isFinite(p.vx)) p.vx = 0
+  if (!Number.isFinite(p.vy)) p.vy = 0
+  if (!Number.isFinite(p.facing)) p.facing = 0
+  if (!Number.isFinite(p.level) || p.level < 1) p.level = 1
+  if (!Number.isFinite(p.maxHp) || p.maxHp <= 0) {
+    p.maxHp = maxHpFor(isClassId(p.cls) ? p.cls : 'jianshi', p.level)
+  }
+  if (!Number.isFinite(p.hp) || p.hp <= 0) p.hp = p.maxHp
+  if (!Number.isFinite(p.exp) || p.exp < 0) p.exp = 0
+  if (!Number.isFinite(p.wuzhu) || p.wuzhu < 0) p.wuzhu = 0
+  if (!Number.isFinite(p.attackCd)) p.attackCd = 0
+  if (!Number.isFinite(p.castRemain)) p.castRemain = 0
+  if (!Number.isFinite(p.respawn)) p.respawn = 0
+  if (!Array.isArray(p.skillCds)) p.skillCds = []
+  p.skillCds = p.skillCds.map((n) => (Number.isFinite(n) ? n : 0))
+  // 落点坐标非有限时，netToState 已经用它算过一次 path；把落点清掉的同时
+  // 也要清掉那份派生路径，否则本地会照着坏路径继续走。
+  if (p.moveTarget !== null && p.moveTarget !== undefined) {
+    if (typeof p.moveTarget !== 'object'
+      || !Number.isFinite(p.moveTarget.x) || !Number.isFinite(p.moveTarget.y)) {
+      p.moveTarget = null
+      p.path = []
+    }
+  }
+  if (p.targetId !== null && p.targetId !== undefined && typeof p.targetId !== 'string') {
+    p.targetId = null
+  }
+}
+
 function sameWaypoint(a: Waypoint | null, b: Waypoint | null): boolean {
   if (a === null || b === null) return a === b
   return a.x === b.x && a.y === b.y
@@ -69,6 +140,8 @@ export class Reconciler {
     // 先克隆再动：直接在 p 上改 statuses 等于改写调用方的对象，
     // 而调用方在 init 之后还会继续用它（后续 r.local 与它成了同一份）。
     p = clonePlayer(p)
+    // 首帧的坏数值在入口就收敛，别让 NaN 基准永久留在本地
+    finiteBaseline(p)
     // 首个快照/存档也可能来自比客户端新的服务端：未知 id 在入口就滤掉，
     // 否则下一帧 predict -> stepPlayer -> tickStatuses 会读 undefined 抛错。
     p.statuses = knownStatuses(p.statuses)
@@ -135,10 +208,10 @@ export class Reconciler {
     const prevX = prev.x
     const prevY = prev.y
 
-    // 快照坐标坏了就整单丢掉：拿 NaN 当基准重放只会把本地状态也毒掉，
-    // 而这一单里其余字段（hp/状态等）同样来自同一个坏源，不值得部分采纳。
+    // 快照数值坏了就整单丢掉：拿 NaN 当基准重放只会把本地状态也毒掉，
+    // 而这一单里其余字段同样来自同一个坏源，不值得部分采纳。
     // 距离回 0（= driftMode 的 ignore），调用方什么都不做，等下一 tick 的新快照。
-    if (!Number.isFinite(net.x) || !Number.isFinite(net.y)) return 0
+    if (!validReconcileFrame(net, self)) return 0
 
     const mark = this.marks.find((m) => m.seq === ackSeq) ?? null
     this.pending = this.pending.filter((i) => i.seq > ackSeq)
@@ -196,7 +269,9 @@ export class Reconciler {
     // 重放。targetPos 对所有重放步用同一个值——它只在追击途中影响结果，
     // 误差上限是一个 RTT 内怪的位移，且一进射程就归零。
     const ctx = this.ctxFor(base, map, targetPos)
-    const marksBySeq = new Map(this.marks.map((m) => [m.seq, m]))
+    // 直接填表，省掉 this.marks.map 造出的元组中间数组（每 tick 都跑）。
+    const marksBySeq = new Map<number, PathMark>()
+    for (const m of this.marks) marksBySeq.set(m.seq, m)
     for (const input of this.pending) {
       stepPlayer(base, input.cmd, ctx)
       // 纠偏后 moveTo 可能从新起点寻路；后续 ack 必须取重放后的路径，

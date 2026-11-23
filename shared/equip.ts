@@ -95,7 +95,7 @@ function finiteBonus(v: number | undefined): number {
  * 老存档里可能留着某件已经删掉的装备。
  */
 export function equipBonus(e: Equipped): Attrs {
-  const out: Attrs = { ...ZERO_ATTRS }
+  let out: Attrs = ZERO_ATTRS
   // 装备栏整体也是外部输入：空值或非对象一律当没穿，不让 `e[part]` 抛错
   if (e === null || typeof e !== 'object') return out
   for (const part of EQUIP_PARTS) {
@@ -109,6 +109,7 @@ export function equipBonus(e: Equipped): Attrs {
     if (!def) continue
     // 部位也要对得上：weapon 里塞一件甲，不该白拿甲的那份体质
     if (def.part !== part) continue
+    if (out === ZERO_ATTRS) out = { ...ZERO_ATTRS }
     out.wuli += finiteBonus(def.bonus.wuli)
     out.zhili += finiteBonus(def.bonus.zhili)
     out.tizhi += finiteBonus(def.bonus.tizhi)

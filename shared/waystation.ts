@@ -92,7 +92,14 @@ export function nearWaystation(x: number, y: number): Waystation | null {
   let best: Waystation | null = null
   let bestD = Infinity
   for (const w of WAYSTATIONS) {
-    const d = Math.hypot(x - w.x, y - w.y)
+    const dx = x - w.x
+    const dy = y - w.y
+    // 欧氏距离不小于任一轴绝对差：一轴已经超出交互半径或当前最优就跳过，
+    // 省下开方。两个阈值分别对应原来的两个跳过条件，严格性保持一致。
+    const ax = Math.abs(dx)
+    const ay = Math.abs(dy)
+    if (ax > WAYSTATION_RANGE || ay > WAYSTATION_RANGE || ax >= bestD || ay >= bestD) continue
+    const d = Math.hypot(dx, dy)
     if (d > WAYSTATION_RANGE || d >= bestD) continue
     bestD = d
     best = w
@@ -102,6 +109,10 @@ export function nearWaystation(x: number, y: number): Waystation | null {
 
 /** 排序用：离中心村多远。传送页按这个从近到远列，读起来就是「由内往外」 */
 export function distFromVillage(w: Waystation): number {
+  // 这个函数用在传送页排序上，NaN 比较会打乱整列顺序（DEFERRED lane2 的记录）。
+  // 坏形状 / 非有限坐标退化成 0，让排序至少还是确定的
+  if (!w || typeof w !== 'object') return 0
+  if (!Number.isFinite(w.x) || !Number.isFinite(w.y)) return 0
   return Math.hypot(w.x - CENTER_X, w.y - CENTER_Y)
 }
 
@@ -117,14 +128,22 @@ export function nearestUnvisitedWaystation(
   px: number, py: number, visited: readonly string[],
 ): Waystation | null {
   if (!Number.isFinite(px) || !Number.isFinite(py)) return null
-  // visited 来自存档，是外部输入：undefined 会在 .includes 上抛 TypeError，
-  // 字符串则走子串匹配，把 'cun' 之类的 id 误判成踏勘过。非数组一律按「没去过」处理。
-  const seen: readonly string[] = Array.isArray(visited) ? visited : []
+  // visited 来自存档，是外部输入：损坏的存档可能给 null 或字符串。
+  // 字符串的 includes 是子串匹配（'xigu1' 会把 'xigu10' 也算已踏勘），
+  // null 更是直接抛错。统一收成「字符串 id 的集合」，其它形状按空集合处理。
+  const seen = new Set(
+    Array.isArray(visited) ? visited.filter((v): v is string => typeof v === 'string') : [],
+  )
   let best: Waystation | null = null
   let bestD = Infinity
   for (const w of WAYSTATIONS) {
-    if (seen.includes(w.id)) continue
-    const d = Math.hypot(px - w.x, py - w.y)
+    if (seen.has(w.id)) continue
+    const dx = px - w.x
+    const dy = py - w.y
+    // 欧氏距离不小于任一轴绝对差：一轴已经拉开到 bestD 之外就不可能更近，
+    // 省下这次开方。观察点与驿站坐标都已守成有限。
+    if (Math.abs(dx) >= bestD || Math.abs(dy) >= bestD) continue
+    const d = Math.hypot(dx, dy)
     if (!Number.isFinite(d) || d >= bestD) continue
     bestD = d
     best = w

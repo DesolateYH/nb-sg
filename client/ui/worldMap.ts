@@ -101,12 +101,22 @@ export function worldMapLayout(vw: number, vh: number): MapLayout {
   // 两行说明也要留在屏幕里：第二行顶到 H-12，第一行再压在它上面 16 px。
   // 再兜一道 0：1×1 里连第二行都放不下，坐标也不能变成负数。
   const clampedFoot2Y = Math.max(0, Math.min(foot2Y, H - 12))
+  // 极矮窗口里 head 分不到 46px，legendY 的 -10 会把图例推到标题上方。
+  // 有标题带可用时把它夹进 [0, y-1]，并让标题不越过图例；正常尺寸下 head=46，
+  // 两者仍是 top+12 与 top+36，一个像素都不变。
+  // 1×1 / 0×0 连一行都放不下：那里保留原来的负 legendY（既有测试钉住
+  // 「legendY < y」这个纵序），只保证 titleY 不为负、坐标有限。
+  const rawLegendY = Math.min(top + head - 10, y - 1)
+  const legendY = y > 0 ? Math.max(0, rawLegendY) : rawLegendY
+  const titleY = y > 0
+    ? Math.min(Math.max(0, top + Math.min(12, head)), legendY)
+    : Math.max(0, top + Math.min(12, head))
   return {
     size,
     x: Math.max(0, Math.round((W - size) / 2)),
     y,
-    titleY: Math.max(0, top + Math.min(12, head)),
-    legendY: Math.min(top + head - 10, y - 1),
+    titleY,
+    legendY,
     // 贴着地图底边下方 8 px。**留白只能给这么多**：窗口矮到 240 时地图本身
     // 已经贴着下界，底下只剩三十几像素放这两行
     footY: Math.max(0, Math.min(footY, clampedFoot2Y - 16)),
@@ -117,11 +127,24 @@ export function worldMapLayout(vw: number, vh: number): MapLayout {
 
 /** 世界坐标 → 全屏地图上的像素。正投影，两轴同一个比例 */
 export function toMap(wx: number, wy: number, l: MapLayout): { x: number; y: number } {
-  // 坏快照里的坐标可能是 NaN / Infinity，参与乘法整颗点变成 NaN 像素，
-  // canvas 不会画 —— 自机标记就这么消失了。非有限坐标回退到中心村（出生点）。
-  const x = Number.isFinite(wx) ? wx : CENTER_X
-  const y = Number.isFinite(wy) ? wy : CENTER_Y
-  return { x: l.x + (x / MAP_W) * l.size, y: l.y + (y / MAP_H) * l.size }
+  // 坏快照里的非有限坐标会算出 NaN 像素，喂给 Graphics 静默画坏。
+  // 逐轴退化成地图左上角：好坐标照常投影，坏的那个轴停在图边。
+  const ox = Number.isFinite(l.x) ? l.x : 0
+  const oy = Number.isFinite(l.y) ? l.y : 0
+  const size = Number.isFinite(l.size) ? l.size : 0
+  const x = Number.isFinite(wx) ? wx : 0
+  const y = Number.isFinite(wy) ? wy : 0
+  return { x: ox + (x / MAP_W) * size, y: oy + (y / MAP_H) * size }
+}
+
+/**
+ * 全屏地图上「我」那个点的朝向须。**纯函数**：角度是非有限读数、长度非正时
+ * 退化成零向量（不画 NaN）。小地图早就有朝向须，全屏图原来只是一个圆点 ——
+ * 打开地图决定往哪走时读不出自己正朝哪边。世界地图是正投影，不压 Y_SCALE。
+ */
+export function facingRay(angle: number, len: number): { dx: number; dy: number } {
+  if (!Number.isFinite(angle) || !Number.isFinite(len) || len <= 0) return { dx: 0, dy: 0 }
+  return { dx: Math.cos(angle) * len, dy: Math.sin(angle) * len }
 }
 
 export interface MapMark {
@@ -164,14 +187,24 @@ export const NPC_COLOR: Record<NpcMarkKind, number> = {
  * 加它们的理由：接悬赏、买药、打造这三件事全在这一带，而在这之前，
  * 一张四千八的图上唯一被标出来的中心村设施是驿站碑。
  */
+// 采集点/精英/NPC 的坐标与文案都是静态的，每帧重建这 53 个对象是纯浪费。
+// 画法（worldMapView）只读这些字段，所以模块加载时建一次即可复用。
+const NODE_MARKS: readonly MapMark[] = Object.freeze(
+  GATHER_NODES.map((n) => Object.freeze({ x: n.x, y: n.y, label: '', kind: 'node' } as MapMark)),
+)
+const ELITE_MARKS: readonly MapMark[] = Object.freeze(
+  MOB_SPAWNS.filter((s) => s.elite)
+    .map((s) => Object.freeze({ x: s.x, y: s.y, label: '', kind: 'elite' } as MapMark)),
+)
+const NPC_MARKS: readonly MapMark[] = Object.freeze(
+  NPCS.map((n) => Object.freeze({ x: n.x, y: n.y, label: '', kind: n.kind } as MapMark)),
+)
+
 export function mapMarks(visited: readonly string[], selfX: number, selfY: number): MapMark[] {
   // visited 来自快照的 self.visited，纯函数不该假设它一定是数组：坏快照里
   // 一句 visited.includes 就会抛，整张地图连带 HUD 一起白屏。退化成空 = 全灰
   const seen = Array.isArray(visited) ? visited : []
-  const out: MapMark[] = []
-  for (const n of GATHER_NODES) {
-    out.push({ x: n.x, y: n.y, label: '', kind: 'node' })
-  }
+  const out: MapMark[] = [...NODE_MARKS as MapMark[]]
   for (const w of WAYSTATIONS) {
     out.push({
       x: w.x,
@@ -182,20 +215,13 @@ export function mapMarks(visited: readonly string[], selfX: number, selfY: numbe
   }
   // 守关精英：六只贴着谷壁，是「往边上走」的理由，也是最该标在图上的目标。
   // 坐标取自 MOB_SPAWNS 的 elite 刷新点，和悬赏取刷新点同一处出处，不另开表
-  for (const s of MOB_SPAWNS) {
-    if (s.elite) out.push({ x: s.x, y: s.y, label: '', kind: 'elite' })
-  }
+  out.push(...ELITE_MARKS as MapMark[])
   // NPC 画在驿站**之后**：中心村驿的菱形和这三个三角离得只有十几像素，
   // 后画的压在上面 —— 而「木牌在哪」是新玩家要找的，驿站碑他已经站在跟前了
-  for (const n of NPCS) {
-    out.push({ x: n.x, y: n.y, label: '', kind: n.kind })
-  }
+  out.push(...NPC_MARKS as MapMark[])
   // 自己画在**最后**：地图上点会挤在一起，被一座驿站盖住自己的位置
   // 是这块 UI 唯一不能出的错（和小地图同一条规矩）
-  // 坐标同样来自快照，非有限时回退到中心村，免得黄点被画在 NaN 上消失
-  const sx = Number.isFinite(selfX) ? selfX : CENTER_X
-  const sy = Number.isFinite(selfY) ? selfY : CENTER_Y
-  out.push({ x: sx, y: sy, label: '', kind: 'self' })
+  out.push({ x: selfX, y: selfY, label: '', kind: 'self' })
   return out
 }
 
@@ -214,10 +240,18 @@ export interface LegendItem {
   alpha?: number
 }
 
-/** 图例。一行四项，与 NODE_COLOR 一一对应 —— 只画点不写字的那些靠它认 */
+/**
+ * 图例。一行四项，与 NODE_COLOR 一一对应 —— 只画点不写字的那些靠它认。
+ * 这两张表都是静态的，模块加载时算一次，不再每帧 Object.keys + map。
+ * 返回时逐项浅拷，维持原来「每次调用都是全新对象」的契约。
+ */
+const LEGEND_ITEMS: readonly LegendItem[] = Object.freeze(
+  (Object.keys(NODE_COLOR) as ItemId[])
+    .map((id) => Object.freeze({ color: NODE_COLOR[id]!, text: ITEMS[id].name })),
+)
+
 export function legendItems(): LegendItem[] {
-  return (Object.keys(NODE_COLOR) as ItemId[])
-    .map((id) => ({ color: NODE_COLOR[id]!, text: ITEMS[id].name }))
+  return LEGEND_ITEMS.map((it) => ({ ...it }))
 }
 
 /**
@@ -242,12 +276,17 @@ export function markerLegend(): LegendItem[] {
  * 更不知道越往外怪越强。色号直接取 Backdrop 的 ZONE_FILL，
  * 名字取 zoneTitle —— 图例和脚下那片地、那句播报说的是同一件事。
  */
-export function zoneLegendItems(): LegendItem[] {
-  const order: Terrain[] = ['bamboo', 'creek', 'ruins', 'scree']
-  return order.map((t) => ({
+const ZONE_ORDER: readonly Terrain[] = ['bamboo', 'creek', 'ruins', 'scree']
+const ZONE_LEGEND_ITEMS: readonly LegendItem[] = Object.freeze(
+  ZONE_ORDER.map((t) => Object.freeze({
     color: ZONE_FILL[t],
     text: zoneTitle(t).name.split(' · ')[1] ?? zoneTitle(t).name,
-  }))
+  })),
+)
+
+export function zoneLegendItems(): LegendItem[] {
+  // 四带名与配色都是静态的：加载时算一次，每帧只逐项浅拷。
+  return ZONE_LEGEND_ITEMS.map((it) => ({ ...it }))
 }
 
 /**
@@ -261,7 +300,9 @@ export function spotCircle(s: TargetSpot, l: MapLayout): { x: number; y: number;
   const p = toMap(s.x, s.y, l)
   // 非有限半径当 0，走下限 7：NaN 让圈画不出大小，Infinity 会让圈无限大
   const radius = Number.isFinite(s.radius) ? s.radius : 0
-  return { x: p.x, y: p.y, r: Math.max(7, (radius / MAP_W) * l.size) }
+  // 坏布局尺寸同样会算出 NaN 半径，夹成 0 走下限，圈至少还在
+  const size = Number.isFinite(l.size) ? l.size : 0
+  return { x: p.x, y: p.y, r: Math.max(7, (radius / MAP_W) * size) }
 }
 
 /** 已踏勘 / 未踏勘的驿站各几座。标题那一行要报「9 座里去过几座」 */
@@ -304,11 +345,20 @@ export interface BandMark {
  * 不另抄一份文案，免得改了物品名或怪名之后图上还说着旧名字。守关精英不算
  * 常驻怪：它在四带都有，拿它当「这一带的怪」会把四条提示写成同一句。
  */
+// 采集点/刷怪点坐标与名字都是静态的：加载时算一次四带提示，
+// 不再每帧为每带做两次全表 find（bandMarks 每帧调四次）。
+const BAND_HINTS: Record<Terrain, string> = (() => {
+  const out = {} as Record<Terrain, string>
+  for (const t of ['bamboo', 'creek', 'ruins', 'scree'] as Terrain[]) {
+    const item = GATHER_NODES.find((n) => ringAt(n.x, n.y) === t)?.item
+    const mob = MOB_SPAWNS.find((s) => ringAt(s.x, s.y) === t && !s.elite)?.type
+    out[t] = item && mob ? `${ITEMS[item].name} · ${MOBS[mob].name}` : ''
+  }
+  return out
+})()
+
 export function bandHint(terrain: Terrain): string {
-  const item = GATHER_NODES.find((n) => ringAt(n.x, n.y) === terrain)?.item
-  const mob = MOB_SPAWNS.find((s) => ringAt(s.x, s.y) === terrain && !s.elite)?.type
-  if (!item || !mob) return ''
-  return `${ITEMS[item].name} · ${MOBS[mob].name}`
+  return BAND_HINTS[terrain] ?? ''
 }
 
 /**

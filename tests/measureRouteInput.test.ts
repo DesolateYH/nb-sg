@@ -1,34 +1,40 @@
 import { describe, it, expect } from 'vitest'
-import { spawn } from 'node:child_process'
+import { runScript, TEST_MS } from './helpers/spawnScript'
 
-/**
- * measure-route.mjs 量真实服务端路线，--repeat 写错时单配置分支一圈都不跑，
- * laps 是空的，却照常走到结尾打印「测量完成，无失败项」并 exit 0 —— 零次测量
- * 冒充成功。要的是先校验 REPEAT 并干净报错退出。
- */
-async function run(args: string[]): Promise<{ status: number | null; out: string }> {
-  return await new Promise((resolve, reject) => {
-    // 这里用仓库本地的 tsx 而非 `npx tsx`：后者在本机 npm exec 会卡住不返回
-    const child = spawn('./node_modules/.bin/tsx', ['scripts/measure-route.mjs', ...args],
-      { cwd: process.cwd() })
-    let out = ''
-    child.stdout.setEncoding('utf8')
-    child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (d: string) => { out += d })
-    child.stderr.on('data', (d: string) => { out += d })
-    const timer = setTimeout(() => {
-      child.kill('SIGKILL')
-      reject(new Error(`script timed out: ${out}`))
-    }, 45_000)
-    child.on('close', (code) => { clearTimeout(timer); resolve({ status: code, out }) })
-  })
-}
+/** measure-route.mjs 的数值参数写错要以可读报错退出，别打印「×NaN」还报成功。 */
+const SCRIPT = 'scripts/measure-route.mjs'
 
 describe('measure-route.mjs 的参数边界', () => {
-  it.each(['0', 'abc'])('--repeat %s 时干净报错退出，不空跑一圈却说「无失败项」', async (v) => {
-    const { status, out } = await run(['--repeat', v, '--only', 'jianshi:12:solo'])
+  it('--repeat 非法时干净报错退出，不打印 ×NaN', async () => {
+    const { status, out } = await runScript(SCRIPT, ['--repeat', 'abc', '--only', 'jianshi:12:solo'])
     expect(status, out).toBe(1)
-    expect(out).not.toContain('无失败项')
     expect(out).toMatch(/repeat/)
-  }, 60_000)
+    expect(out).not.toMatch(/×NaN/)
+  }, TEST_MS)
+
+  it('--only 的等级非法时干净报错退出，不跑出 NaN 经验', async () => {
+    const { status, out } = await runScript(SCRIPT, ['--only', 'jianshi:abc:solo'])
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/only/)
+    expect(out).not.toMatch(/NaN/)
+  }, TEST_MS)
+
+  it.each(['jianshi:12:squad', 'foo:12:solo'])('--only=%s 模式/职业非法时干净报错', async (only) => {
+    const { status, out } = await runScript(SCRIPT, ['--only', only])
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/only/)
+    expect(out).not.toMatch(/NaN/)
+  }, TEST_MS)
+
+  it.each(['0', '-1', '1.5'])('--repeat=%s 时干净报错退出，不跑出空结果假成功', async (v) => {
+    const { status, out } = await runScript(SCRIPT, ['--repeat', v, '--only', 'jianshi:12:solo'])
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/--repeat/)
+  }, TEST_MS)
+
+  it.each(['jianshi:0:solo', 'jianshi:12:'])('--only=%s 等级/模式缺失时干净报错', async (only) => {
+    const { status, out } = await runScript(SCRIPT, ['--only', only])
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/only/)
+  }, TEST_MS)
 })

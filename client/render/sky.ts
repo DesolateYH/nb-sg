@@ -50,6 +50,25 @@ export function dayTimeOf(tick: number): number {
   return t < 0 ? t + 1 : t
 }
 
+/**
+ * 五次平滑（smootherstep）。**demo 自创的插值曲线**，无官方数值出处。
+ *
+ * 为什么不用线性插值：每段天色是线性走的，可在两个关键帧相接的那一帧，
+ * 变化速度会突然从「快」折到「慢」（或反过来）。玩家不一定说得出哪里不对，
+ * 但会读成「天色顿了一下」。smootherstep 的两端导数都是 0，接缝处自然接上；
+ * 代价是每段中间变得稍快，总时长不变。
+ *
+ * 非有限值按端点退化：NaN 会把整段色罩算成 NaN（→ 黑），±Infinity 经夹位后
+ * 本就落在端点，这里显式写出来是为了让调用方不必记这条。
+ */
+export function easeInOut(k: number): number {
+  if (Number.isNaN(k)) return 0
+  if (k === Infinity) return 1
+  if (k === -Infinity) return 0
+  const x = Math.min(1, Math.max(0, k))
+  return x * x * x * (x * (x * 6 - 15) + 10)
+}
+
 function lerpColor(a: number, b: number, k: number): number {
   const ch = (c: number, sh: number): number => (c >> sh) & 0xff
   const mix = (sh: number): number => Math.round(ch(a, sh) + (ch(b, sh) - ch(a, sh)) * k)
@@ -64,7 +83,7 @@ export function skyOf(t: number): { color: number; alpha: number } {
     const a = STOPS[i - 1]
     const b = STOPS[i]
     if (x > b.t) continue
-    const k = b.t === a.t ? 0 : (x - a.t) / (b.t - a.t)
+    const k = b.t === a.t ? 0 : easeInOut((x - a.t) / (b.t - a.t))
     return { color: lerpColor(a.color, b.color, k), alpha: a.alpha + (b.alpha - a.alpha) * k }
   }
   const last = STOPS[STOPS.length - 1]

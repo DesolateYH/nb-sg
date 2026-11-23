@@ -1,9 +1,11 @@
 import { RECONNECT_DELAYS_MS } from '../../shared/constants'
+import { sanitizeInventory } from '../../shared/domain/player/inventorySanitize'
+import { sanitizeStats } from '../../shared/stats'
 import {
   CLOSE_SERVER_CLOSING, PROTOCOL_VERSION, errorRetry,
 } from '../../shared/protocol'
 import type { ClassId } from '../../shared/types'
-import type { ClientMsg, PlayerNet, ServerMsg } from '../../shared/protocol'
+import type { ClientMsg, GameEvent, PlayerNet, ServerMsg } from '../../shared/protocol'
 import { IDLE_CHECK_MS, idleCheck } from './idleWatch'
 
 export interface JoinArgs {
@@ -112,7 +114,11 @@ export function serverUrl(): string {
 function credential(join: JoinArgs): string | undefined {
   try {
     const ls = (globalThis as { localStorage?: Storage }).localStorage
-    return ls?.getItem('sg_token') ?? join.token
+    const stored = ls?.getItem('sg_token')
+    // 空串是写坏了的存储值，不是「没有凭据」：原样带进 join 会被
+    // `token ? {...} : {}` 当成空、发出一条没有 token 的入场请求，
+    // 于是每次重连都建一个新角色，旧角色的进度再也找不回来。
+    return stored && stored.length > 0 ? stored : join.token
   } catch {
     // 浏览器的存储权限可能在入场之后变化，不能因此中断连接的 open 回调。
     return join.token
@@ -290,15 +296,6 @@ export class Connection {
   }
 
   private onMessage(ev: unknown): void {
-    const now = this.deps.now()
-    // 第一条消息不算间隔：那是握手 + 回包，不是「两条服务器消息之间」
-    if (this.seenMsg) {
-      const gap = now - this.lastMsgAt
-      if (gap > this.maxGapMs) this.maxGapMs = gap
-    }
-    this.seenMsg = true
-    this.lastMsgAt = now
-
     let parsed: unknown
     try {
       parsed = JSON.parse(String((ev as { data?: unknown }).data))
@@ -307,6 +304,20 @@ export class Connection {
     }
     // 非对象（含 JSON null）不是消息：直接读 msg.t 会抛错打断消息泵
     if (typeof parsed !== 'object' || parsed === null) return
+
+    // **只有解析成功的报文才算「收到服务器消息」。** 这一记必须在解析之后：
+    // 对面如果停止发有效快照、线路上却还在滴进乱码或 42 这种标量，提前记
+    // lastMsgAt 会让失活判定永远看到 sinceLastMsg≈0，连接停在 online ——
+    // 快照不再更新、画面冻在最后一帧，而本地预测仍在往 pending 里堆输入。
+    // 能解析的对象一律算数（包括 t 不认识的消息）：前向兼容不该被失活判定掐断。
+    const now = this.deps.now()
+    // 第一条消息不算间隔：那是握手 + 回包，不是「两条服务器消息之间」
+    if (this.seenMsg) {
+      const gap = now - this.lastMsgAt
+      if (gap > this.maxGapMs) this.maxGapMs = gap
+    }
+    this.seenMsg = true
+    this.lastMsgAt = now
     const msg = parsed as ServerMsg
     switch (msg.t) {
       case 'welcome':
@@ -328,22 +339,53 @@ export class Connection {
         // netToState、for (const f of latestFields)），漏一个就是一整帧崩在
         // WS 消息回调里 —— 崩了之后连接还活着、画面永远停在那儿。
         if (!isRecord(msg.self)
-          // self 是对象还不够：场景层会 [...self.skillCds]，空对象照样崩在同一帧。
-          // 和下面几个数组一样，缺这个字段就整帧丢弃，别让它进到 onSnapshot。
-          || !Array.isArray(msg.self.skillCds)
           || !Array.isArray(msg.players) || !Array.isArray(msg.mobs)
           || !Array.isArray(msg.projectiles) || !Array.isArray(msg.fields)
           || !Array.isArray(msg.drops) || !Array.isArray(msg.gathered)
           || !isFiniteNumber(msg.tick) || !isFiniteNumber(msg.ackSeq)) return
         // 六个数组里混进空项时都要跳过：场景对它们一律无条件解引用 / 遍历，
         // 只守 players 会让 mobs/drops/projectiles/fields 里的 null 崩在同一帧。
-        const keepRecords = <T>(xs: T[]): T[] => xs.filter((x): x is T => isRecord(x))
+        // 记录还必须有非空字符串 id：渲染与插值都按 id 建 Map，缺 id 的
+        // 坏记录会一起挤到 undefined/'' 那个键上，把合法实体顶掉。
+        const keepRecords = <T>(xs: T[]): T[] => xs.filter((x): x is T => {
+          if (!isRecord(x)) return false
+          const id = (x as Record<string, unknown>).id
+          return typeof id === 'string' && id.length > 0
+        })
         const players = keepRecords(msg.players)
         const mobs = keepRecords(msg.mobs)
         const drops = keepRecords(msg.drops)
         const projectiles = keepRecords(msg.projectiles)
         const fields = keepRecords(msg.fields)
-        const gathered = msg.gathered.filter((g): g is string => typeof g === 'string')
+        // 空 id 不对应任何采集点，却会在客户端的 Set 里多占一个键
+        const gathered = msg.gathered.filter((g): g is string =>
+          typeof g === 'string' && g.length > 0)
+        // self 里那几个会被场景/reconcile 直接展开或 map 的数组同样要守门：
+        // [...self.visited]、self.inventory.map、[...self.skillCds] 遇到 null
+        // 会当场抛错，崩在 WS 回调里、让整帧停住。与上面的 keepRecords 同一口径：
+        // 坏项归零而不是丢掉整帧 —— 其余字段仍然有用，丢帧只会让画面多卡一拍。
+        const self = msg.self
+        const safeSelf: typeof self = {
+          ...self,
+          visited: Array.isArray(self.visited) ? self.visited : [],
+          // 队友 id 会被地图/HUD 当键和下标用，非字符串会在查表时静默失配
+          party: Array.isArray(self.party)
+            ? self.party.filter((id): id is string => typeof id === 'string') : [],
+          // 邀请/切磋 id 会被拿去和 playerId 比较、当 Map 键；非字符串
+          // 会静默失配，统一收敛回「没有」。
+          invitedBy: typeof self.invitedBy === 'string' ? self.invitedBy : null,
+          duelFoe: typeof self.duelFoe === 'string' ? self.duelFoe : null,
+          duelInvitedBy: typeof self.duelInvitedBy === 'string' ? self.duelInvitedBy : null,
+          // 战绩里的负数 / 小数 / NaN 在入口就收敛，和存档恢复共用一份口径。
+          // visited 不在这里按 id 过滤：滚动发布时新服务端可能带来本客户端
+          // 还不认识的驿站，原样保留才不会把它的「已踏勘」标记丢掉。
+          stats: sanitizeStats(self.stats),
+          // 坏槽位（原型键 itemId / 非整数 count / 货币格 / 超格数）在交给
+          // 场景之前就清掉，和存档恢复共用同一个净化口径。整帧不丢：
+          // 其余字段仍然有用，只把背包这一列收敛成合法槽位。
+          inventory: sanitizeInventory(self.inventory),
+          skillCds: Array.isArray(self.skillCds) ? self.skillCds : [],
+        }
         // 表第三行：收到**当前角色**的快照才算进入在线。只看「收到快照」是不够的——
         // 刚建连那几帧里服务端可能还没把我加进世界，那时候的快照里没有我，
         // 本地预测没有可对齐的权威位置，恢复输入就是让人在原地凭空走
@@ -352,30 +394,45 @@ export class Connection {
           this.setPhase('online')
         }
         this.handlers.onSnapshot({
-          ...msg, players, mobs, drops, projectiles, fields, gathered,
+          ...msg, self: safeSelf, players, mobs, drops, projectiles, fields, gathered,
         })
         return
       }
       case 'chat':
         // 聊天与事件都要等首帧：它们要按 myId 分「是不是我」、要按本地预测的
         // 位置画飘字，而那两样在首帧之前还没建立起来
-        if (this.phase === 'online') this.handlers.onChat(msg)
+        // text / nickname 直接进 Phaser Text，非字符串会画成 [object Object]
+        if (this.phase === 'online' && typeof msg.text === 'string'
+          && typeof msg.nickname === 'string' && typeof msg.playerId === 'string') {
+          this.handlers.onChat(msg)
+        }
         return
-      case 'events': {
-        // evs 缺失时场景的 for-of 会崩；数组里混进空项时 showEvent 同样会抛，
-        // 同 snapshot 的 keepRecords 那样把坏元素滤掉再往上交
-        if (this.phase !== 'online' || !Array.isArray(msg.evs)) return
-        const keepRecord = <T>(xs: T[]): T[] => xs.filter((x): x is T => isRecord(x))
-        this.handlers.onEvents({ ...msg, evs: keepRecord(msg.evs) })
+      case 'events':
+        // evs 缺失时场景的 for-of 会崩，同 snapshot 的处理。
+        // 元素也要过一遍：场景对 evs 逐条 showEvent(ev)，第一条就读 ev.type，
+        // 混进 null / 42 / 字符串会在 WS 回调里抛错，整批事件连同后面几条全丢。
+        // 与 snapshot 的 keepRecords 同一口径：剔掉坏项，合法事件照常按序上送。
+        if (this.phase === 'online' && Array.isArray(msg.evs)) {
+          const evs = msg.evs.filter((e): e is GameEvent =>
+            isRecord(e) && typeof (e as { type?: unknown }).type === 'string')
+          this.handlers.onEvents({ ...msg, evs })
+        }
         return
-      }
-      case 'error':
-        this.handlers.onError(msg)
+      case 'error': {
+        // 与 welcome / snapshot 同一口径：错误帧也是外部输入。code / message
+        // 运行时可能不是字符串（坏服务端、被中间人改过的帧），而 message 直接
+        // 进了界面提示、code 直接进重试分类表 —— 先把它们收窄成字符串。
+        const code = typeof msg.code === 'string' ? msg.code : 'INTERNAL_ERROR'
+        const message = typeof msg.message === 'string'
+          ? msg.message : '服务器返回了无法识别的错误'
+        const safe = { ...msg, code, message }
+        this.handlers.onError(safe)
         // **重试分类只认 shared/protocol.ts 的 errorRetry**，客户端不再抄一份
         // 码表 —— 抄一份就一定会在加新码时漏掉一处
-        if (errorRetry(msg.code) === 'stop') this.stop(msg.code, msg.message)
-        else this.lostConnection(msg.message)
+        if (errorRetry(code) === 'stop') this.stop(code, message)
+        else this.lostConnection(message)
         return
+      }
     }
   }
 

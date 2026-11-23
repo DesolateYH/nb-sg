@@ -29,7 +29,6 @@ WebSocketServer.prototype.emit = function patched(ev, ...args) {
   }
   return origEmit.call(this, ev, ...args)
 }
-const { startServer } = await import('../server/index.ts')
 
 const argv = process.argv.slice(2)
 const arg = (n, d) => {
@@ -38,13 +37,16 @@ const arg = (n, d) => {
 }
 const BOTS = Number(arg('bots', 20))
 const SEC = Number(arg('sec', 10))
-// --stall 写成 0 / 负数 / 非数字时下面的采样循环一次都不跑，samples=[]，
-// samples.at(-1)[1] 会甩一个看不懂的 TypeError。参数写错先给人话并退出
 const STALL = Number(arg('stall', 60))
-if (!Number.isInteger(STALL) || STALL < 1) {
-  console.error('参数错误：--stall 至少给一个正整数，例如 --stall 60')
-  process.exit(1)
+// 参数写错要在启动服务端之前就说人话退出：否则要跑满一分钟才在 samples.at(-1)
+// 抛 TypeError，更早的几段还会先用 NaN 参数把指标污染成 NaN/-Infinity。
+for (const [name, value] of [['bots', BOTS], ['sec', SEC], ['stall', STALL]]) {
+  if (!Number.isInteger(value) || value <= 0) {
+    console.error(`参数错误：--${name} 必须是正整数`)
+    process.exit(1)
+  }
 }
+const { startServer } = await import('../server/index.ts')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const bytes = (s) => Buffer.byteLength(s, 'utf8')
 

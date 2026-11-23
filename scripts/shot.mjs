@@ -16,6 +16,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findChromium } from './lib/chromium.mjs'
+import { validateShotOpts } from './lib/shotArgs.mjs'
+import { waitForCdpPage } from './lib/cdp.mjs'
 
 // ---------- 参数 ----------
 const argv = process.argv.slice(2)
@@ -124,6 +126,12 @@ const OPT = {
   // 表达式里可以用 game（Phaser.Game）与 scene（game 场景）。
   probe: arg('probe', null),
 }
+// 全部参数在起浏览器前过一遍纯校验：第一条错误说人话退出。
+const argError = validateShotOpts(OPT)
+if (argError) {
+  console.error(argError)
+  process.exit(1)
+}
 
 
 const CHROME = findChromium()
@@ -182,19 +190,7 @@ const chrome = spawn(CHROME, [
   'about:blank',
 ], { stdio: 'ignore' })
 
-async function cdpPage() {
-  for (let i = 0; i < 40; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()
-      const page = list.find((t) => t.type === 'page')
-      if (page) return page
-    } catch { /* 还没起来 */ }
-    await new Promise((r) => setTimeout(r, 250))
-  }
-  throw new Error('CDP 连不上')
-}
-
-const page = await cdpPage()
+const page = await waitForCdpPage(PORT)
 const ws = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 64 * 1024 * 1024 })
 await new Promise((res) => ws.once('open', res))
 

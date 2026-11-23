@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type Phaser from 'phaser'
-import { drawWeather } from '../client/render/weather'
+import { drawWeather, weatherVeil } from '../client/render/weather'
 import type { Weather } from '../shared/weather'
 
 /**
@@ -75,5 +75,17 @@ describe('drawWeather 的零尺寸视口', () => {
     drawWeather(graphics(g), w('rain'), 0, 800, 600)
     expect(g.lineBetween).toHaveBeenCalled()
     expectNoNaN(g)
+  })
+})
+
+describe('weatherVeil', () => {
+  it('未知天气 id 退化成晴罩，不抛错也不返回 undefined 颜色', () => {
+    const bad = ['storm', 'toString', '__proto__'] as unknown as Weather['id'][]
+    for (const id of bad) {
+      expect(() => weatherVeil({ id, strength: 1 })).not.toThrow()
+      const v = weatherVeil({ id, strength: 1 })
+      expect(v.color, `${id} color`).toBe(0x000000)
+      expect(v.alpha, `${id} alpha`).toBe(0)
+    }
   })
 })

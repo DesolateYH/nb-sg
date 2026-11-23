@@ -1,4 +1,6 @@
-import { CHAT_MAX_LEN, INVENTORY_SLOTS, MAX_SKILL_SLOTS, NICKNAME_MAX } from './constants'
+import {
+  CHAT_MAX_LEN, INVENTORY_SLOTS, MAX_INPUT_SEQ, MAX_SKILL_SLOTS, NICKNAME_MAX,
+} from './constants'
 import { isClassId } from './classes'
 import { STOCK, isStockItem } from './npc'
 import { isEquipPart, type EquipPart, type Equipped } from './equip'
@@ -77,6 +79,11 @@ export function errorRetry(code: string): 'retry' | 'stop' {
     case 'ROOM_FULL':
     case 'INTERNAL_ERROR':
     case 'SLOW_CONNECTION':
+    // 同凭据重连撞上旧连接还没关完的窗口时会收到它。旧连接一关就会 retire，
+    // 那时再重登才能拿到最新存档（在旧连接还占着房间时放行，会 recover 到
+    // 库里的旧档、随后被新连接覆盖 —— 那是真丢进度）。所以让客户端退避后
+    // 再试，而不是把它当成永久失败当场停掉自动重连。
+    case 'ALREADY_JOINED':
       return 'retry'
     default:
       return 'stop'
@@ -262,7 +269,7 @@ export interface FieldNet {
   x: number
   y: number
   radius: number
-  kind: 'arrow' | 'trap'
+  kind: 'arrow' | 'trap' | 'guard' | 'burn' | 'rain'
 }
 
 export interface ProjNet {
@@ -358,7 +365,8 @@ export type ServerMsg =
 // ---------- 校验 ----------
 
 const NICKNAME_RE = new RegExp(`^[\\u4e00-\\u9fa5A-Za-z0-9_]{1,${NICKNAME_MAX}}$`)
-const CONTROL_RE = /[\u0000-\u001f\u007f]/g
+// C1 控制字符（80–9f）和 C0 一样不可见，渲染出来只会占一个空白位
+const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g
 /**
  * 双向文本的方向控制字符（LRM/RLM/ALM、嵌入、覆盖、隔离、BOM）。
  * 它们不改写内容，只改写**显示顺序**：一条聊天消息用 U+202E 就能让后半段
@@ -367,20 +375,62 @@ const CONTROL_RE = /[\u0000-\u001f\u007f]/g
  *
  * 不剥 ZWNJ/ZWJ（200C/200D）：波斯语、阿拉伯语和部分印度文字靠它们组词。
  */
-const BIDI_RE = /[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069\ufeff]/g
+// 200b 是零宽空格：不可见却悄悄隔开两个字，聊天里最常见的一种脏字符
+const BIDI_RE = /[\u200b\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069\ufeff]/g
 const MAX_INPUTS_PER_MSG = 60
 
 export function validNickname(s: unknown): s is string {
   return typeof s === 'string' && NICKNAME_RE.test(s)
 }
 
+/**
+ * 这一帧是不是「清洗后为空的聊天」。
+ *
+ * parseClientMsg 把这种消息判为非法（协议语义不变，测试也这么要求），
+ * 但连接层不该因此 reject + 关 socket —— 玩家误粘一行空白就掉线太重了。
+ * 先认出这一类，交给连接层当无操作丢掉；其余非法消息照旧拒绝。
+ */
+export function isEmptyChatFrame(raw: string): boolean {
+  try {
+    const o = JSON.parse(raw) as unknown
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return false
+    const m = o as Record<string, unknown>
+    return m.t === 'chat' && typeof m.text === 'string' && sanitizeChat(m.text).length === 0
+  } catch {
+    return false
+  }
+}
+
 export function sanitizeChat(s: string): string {
-  return s
+  const cut = s
     .replace(BIDI_RE, '')
     .replace(CONTROL_RE, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, CHAT_MAX_LEN)
+  // slice 按 UTF-16 码元数截，恰好切在一个 emoji 的两个代理项之间时
+  // 会留下半个代理项，Phaser 画出来是替换字符。孤立的低位代理项（开头或
+  // 中间）同样画坏，原来只扫了末尾的高位那一种。这里逐码元走一遍，
+  // 成对的代理项原样保留，任何落单的都丢掉 —— 宁可短一格也不画坏。
+  return dropLoneSurrogates(cut)
+}
+
+function dropLoneSurrogates(s: string): string {
+  let out = ''
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i)
+    if (c >= 0xD800 && c <= 0xDBFF) {
+      const next = s.charCodeAt(i + 1)
+      if (next >= 0xDC00 && next <= 0xDFFF) {
+        out += s[i] + s[i + 1]
+        i++
+      }
+      continue
+    }
+    if (c >= 0xDC00 && c <= 0xDFFF) continue
+    out += s[i]
+  }
+  return out
 }
 
 /**
@@ -444,11 +494,12 @@ function parseCommand(v: unknown): Command | null {
 function parseInput(v: unknown): Input | null {
   if (typeof v !== 'object' || v === null) return null
   const o = v as Record<string, unknown>
-  // **上界必须是安全整数。** Number.isInteger(1e308) 是 true，而这样一个 seq
-  // 会把 lastSeqAccepted 顶到 1e308，之后这条连接收到的每个正常 seq 都被
-  // 当成旧包丢掉 —— 一次坏输入就能把连接永久砖掉
+  // **上界用 MAX_INPUT_SEQ 而不是 MAX_SAFE_INTEGER**：接近安全整数上界的
+  // 包照样能把 lastSeqAccepted 顶到顶格，之后每个正常 seq 都 <= 它、全被
+  // 当成旧包丢掉 —— 一次坏输入就把连接砖掉。超界的帧按非法消息断连，
+  // 让客户端重连后从 0 重新计数。1e308 那种值同理。
   if (!Number.isInteger(o.seq) || (o.seq as number) < 0
-    || (o.seq as number) > Number.MAX_SAFE_INTEGER) return null
+    || (o.seq as number) >= MAX_INPUT_SEQ) return null
   const seq = o.seq as number
   // 绝大多数子步没有命令，缺字段与显式 null 等价
   if (o.cmd === null || o.cmd === undefined) return { seq, cmd: null }

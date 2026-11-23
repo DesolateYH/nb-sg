@@ -6,18 +6,30 @@
 // 覆盖：静态页面、JS 产物、base 前缀是否正确重写、WS 握手（反代是否透传 Upgrade）、
 // join 应答、快照推送、输入是否真的被权威服务器应用、两个客户端能否互相看见。
 import WebSocket from 'ws'
+import { parseDeployBase } from './lib/deployArgs.mjs'
+import { createChecker } from './lib/check.mjs'
+import { expectAssetPrefix, bundleDownloadOk } from './lib/deployAssets.mjs'
 
-const base = (process.argv[2] ?? 'http://example.com/sg/').replace(/\/?$/, '/')
-const wsUrl = base.replace(/^http/, 'ws')
-let failed = 0
-
-function check(label, ok, detail = '') {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? '  ' + detail : ''}`)
-  if (!ok) failed++
+let base, wsUrl, basePath
+try {
+  ({ base, wsUrl, basePath } = parseDeployBase(process.argv[2]))
+} catch (e) {
+  console.error(e.message)
+  process.exit(1)
 }
+const checker = createChecker()
+const check = checker.check.bind(checker)
 
 // ---------- 1. 静态资源 ----------
-const page = await fetch(base)
+// 验的就是「站点是否健康」，fetch 自己失败时也要给可读 FAIL，
+// 不能甩一栈 fetch failed —— 那会让诊断脚本看起来像坏了。
+let page
+try {
+  page = await fetch(base)
+} catch (e) {
+  console.error(`FAIL  站点不可达：${e.message}`)
+  process.exit(1)
+}
 const html = await page.text()
 check('页面可访问', page.status === 200, `HTTP ${page.status}`)
 check('是本游戏的页面', html.includes('id="join"') && html.includes('巴郡东郊'))
@@ -26,9 +38,8 @@ const jsMatch = html.match(/src="([^"]*index-[^"]*\.js)"/)
 check('找到 JS 产物引用', !!jsMatch, jsMatch?.[1] ?? '')
 
 // 子路径部署时资源引用必须带前缀，否则会去请求宿主站点根目录
-const basePath = new URL(base).pathname
 if (basePath !== '/') {
-  check('JS 路径带子路径前缀', jsMatch?.[1]?.startsWith(basePath),
+  check('JS 路径带子路径前缀', expectAssetPrefix(jsMatch?.[1], basePath),
     `期望以 ${basePath} 开头，实际 ${jsMatch?.[1]}`)
 }
 
@@ -38,7 +49,7 @@ if (jsMatch) {
   // gzip，而 fetch 会自动解压并**去掉** content-length —— 读头拿到的是 0，
   // 于是这条断言在一个完全正常的部署上报红（实测 1.37 MB 的产物读成 0.00 MB）。
   const len = (await jsRes.arrayBuffer()).byteLength
-  check('JS 产物可下载', jsRes.status === 200 && len > 100_000,
+  check('JS 产物可下载', bundleDownloadOk(jsRes.status, len),
     `HTTP ${jsRes.status}, ${(len / 1024 / 1024).toFixed(2)} MB`)
 }
 
@@ -69,7 +80,7 @@ check('收到快照', a.snaps.length > 0, `${a.snaps.length} 个`)
 // 版本不符拒掉时 b.snaps 是空的，后面的 lastB.players 会抛 TypeError ——
 // 而那正是这个脚本要诊断的「部署好了但有人连不进来」场景
 if (!a.id || a.snaps.length === 0 || !b.id || b.snaps.length === 0) {
-  console.log(`\n${failed} 项失败，后续检查跳过`)
+  console.log(`\n${checker.failed} 项失败，后续检查跳过`)
   process.exit(1)
 }
 
@@ -103,5 +114,5 @@ check('乙能看见甲', !!lastB.players.find((p) => p.id === a.id))
 a.ws.close()
 b.ws.close()
 
-console.log(`\n${failed === 0 ? '全部通过' : failed + ' 项失败'}`)
-process.exit(failed === 0 ? 0 : 1)
+console.log(`\n${checker.failed === 0 ? '全部通过' : checker.failed + ' 项失败'}`)
+process.exit(checker.failed === 0 ? 0 : 1)

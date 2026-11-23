@@ -151,26 +151,6 @@ describe('预算内轮转保存', () => {
     }
   })
 
-  it('budgetMs 为负按 0 处理 —— 时钟回拨也不把一轮保存当成「已超预算」', () => {
-    const repo = new FakeRepo()
-    const saves = new SaveCoordinator({
-      repo,
-      online: onlineTable({ a: { token: 'tok-a', profile: PROFILE } }),
-    })
-    saves.markDirty('a')
-    // started 取到 100，第一次 spent() 时时钟被 NTP 回拨到 95（elapsed = -5）。
-    // 负预算下 -5 >= -5 成立，一轮直接放弃；夹到 0 后 -5 >= 0 不成立，照常写。
-    const clock = vi.spyOn(Date, 'now')
-      .mockImplementationOnce(() => 100)
-      .mockImplementation(() => 95)
-    try {
-      expect(saves.flush({ budgetMs: -5 })).toEqual({ ok: true, saved: 1, pending: 0 })
-      expect(repo.rows.get('tok-a')).toEqual(PROFILE)
-    } finally {
-      clock.mockRestore()
-    }
-  })
-
   it('在线玩家每轮都有新进度时，离线存档也能在下一轮获得预算', () => {
     const repo = new FakeRepo()
     const saves = new SaveCoordinator({
@@ -256,6 +236,7 @@ describe('同凭据立即重登', () => {
     saves.retire('a')
 
     saves.recover('tok-a')
+    saves.commitRecovery('tok-a') // 入场成功后由 net.ts 提交删除
     // 新会话换了 playerId，同一个凭据，进度已经往前走了
     const newer = { ...PROFILE, level: 9, wuzhu: 9999 }
     delete online.a

@@ -1,9 +1,11 @@
 import { maxHpFor } from '../../classes'
 import { expToNext } from '../../constants'
-import { equipBonus, type Equipped } from '../../equip'
-import type { BountyState } from '../../bounty'
-import type { Stats } from '../../stats'
-import { HOME_STATION, type WaystationId } from '../../waystation'
+import { EQUIP_PARTS, equipBonus, equipOf, type Equipped } from '../../equip'
+import { sanitizeInventory } from './inventorySanitize'
+import { bountyOf, isBountyId, type BountyState } from '../../bounty'
+import { sanitizeStats, type Stats } from '../../stats'
+import type { WaystationId } from '../../waystation'
+import { sanitizeVisited } from './visitedSanitize'
 import type { ClassId, InventorySlot, PlayerState } from '../../types'
 
 /**
@@ -92,23 +94,41 @@ export function restoreProfile(p: PlayerState, saved: SavedProfile): void {
   p.wuzhu = Number.isSafeInteger(saved.wuzhu) && saved.wuzhu >= 0 ? saved.wuzhu : 0
   // 容器字段也可能被改坏：null / 非数组时 .map / 展开会直接抛在入场路径上。
   // 退回空容器比崩掉整个 join 好 —— 背包与探索进度丢了，但角色还能进游戏。
-  p.inventory = Array.isArray(saved.inventory) ? saved.inventory.map((s) => ({ ...s })) : []
+  // 背包也按外部输入校验，与 Store.parseInventory 共用同一条净化口径。
+  // 离线待保存那份是 profileOf 的原样拷贝，绕过仓储直接进来 —— 只有这里
+  // 守得住，否则原型链 itemId / 坏 count / 货币格会进到活着的角色背包里。
+  p.inventory = sanitizeInventory(saved.inventory)
   p.equipped = { ...saved.equipped }
-  p.bounty = saved.bounty ? { ...saved.bounty } : null
-  p.stats = { ...saved.stats }
+  // 等级闸也要在领域入口守。仓储的 parseEquipped 只认得装备 id 与部位，
+  // 没拿角色等级去比；存档被改成「1 级拿着 12 级武器」时，handleEquip 的
+  // 「需要 12 级」就被绕过了，战力直接翻倍。离线待保存那份是 profileOf 的
+  // 原样拷贝、不经过仓储解析，所以只有这里守得住。认不出或等级不够都脱下。
+  for (const part of EQUIP_PARTS) {
+    const id = p.equipped[part]
+    if (id === null) continue
+    const def = equipOf(id)
+    if (!def || def.part !== part || def.level > p.level) p.equipped[part] = null
+  }
+  // 悬赏也按外部输入校验，与 Store.parseBounty 同一套规则。领域入口不能只靠
+  // 仓储挡：离线待保存那份是 profileOf 的原样拷贝，绕过 parseBounty 直接进来。
+  // 认不出的 id（含 toString 这类原型键）与非整数/负进度一律当作没接，
+  // 超上限的夹回 need —— 否则幽灵悬赏会卡住接新任务，离谱进度能白领赏金。
+  const b = saved.bounty
+  p.bounty = null
+  if (b && typeof b === 'object' && isBountyId(b.id)) {
+    const def = bountyOf(b.id)
+    if (def && Number.isInteger(b.killed) && b.killed >= 0) {
+      p.bounty = { id: b.id, killed: Math.min(b.killed, def.need) }
+    }
+  }
+  // 战绩同样按外部输入校验，与 Store.parseStats 共用口径。离线待保存那份
+  // 是 profileOf 的原样拷贝，绕过仓储 —— 只有这里挡得住坏战绩进角色。
+  p.stats = sanitizeStats(saved.stats)
   // 踏勘过的驿站。漏掉这一行的后果是「走遍四带之后重登，传送页又只剩中心村」——
   // 而它是只增不减的探索进度，丢了没有任何补回来的途径
-  p.visited = Array.isArray(saved.visited) ? [...saved.visited] : []
-  /**
-   * **中心村永远在列表里。** 玩家一出生就站在那儿，存档里没有它（老存档、
-   * 或者被改坏了）不该导致「连家都传不回去」—— 那是传送页唯一免费的目的地。
-   *
-   * 这条规则原来只在 `Store.parseVisited`（适配层）里兜。可 `restoreProfile`
-   * 才是「存档进角色」的领域入口，任何绕过仓储直接恢复存档的调用点
-   * （离线待保存那份就是 `profileOf` 的原样拷贝）都不经过它 —— 领域层自己
-   * 得把这条不变量守住，不能只靠适配层。
-   */
-  if (!p.visited.includes(HOME_STATION)) p.visited.unshift(HOME_STATION)
+  // 踏勘记录按外部输入净化：认不出的 id 丢掉、去重、保底含中心村。
+  // 规则在 sanitizeVisited 里，与 Store.parseVisited 共用同一口径。
+  p.visited = sanitizeVisited(saved.visited)
 
   // 四条属性不进存档也不进协议：存了 level 与 equipped 就够，由它们现算。
   // 这一行必须排在 equipped 之后、夹血之前

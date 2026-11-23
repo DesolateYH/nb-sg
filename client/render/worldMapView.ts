@@ -6,7 +6,7 @@ import { GATHER_NODES } from '../../shared/gather'
 import type { BountyState } from '../../shared/bounty'
 import { bountySpots } from '../../shared/domain/targetSpots'
 import {
-  NODE_COLOR, NPC_COLOR, bandMarks, legendItems, mapMarks, markerLegend, spotCircle, toMap, visitedCount,
+  NODE_COLOR, NPC_COLOR, bandMarks, facingRay, legendItems, mapMarks, markerLegend, spotCircle, toMap, visitedCount,
   worldMapLayout, zoneLegendItems, type MapLayout, type NpcMarkKind,
 } from '../ui/worldMap'
 import { nextWaystationFoot, spotsFoot, villageFoot } from '../ui/targetSpots'
@@ -45,6 +45,8 @@ export interface WorldMapUpdate {
   visited: readonly string[]
   selfX: number
   selfY: number
+  /** 自己的朝向弧度，画在「我」那个点上的朝向须 */
+  facing: number
   /**
    * 手上那张悬赏。**传状态而不是传算好的位置**：这块 UI 关着的时候一条指令都
    * 不该发，算目标位置也一样（每帧筛一遍 MOB_SPAWNS 是白花的）。
@@ -153,7 +155,7 @@ export class WorldMapView {
   /** 每帧一次。关着的时候立刻返回，一条指令都不发 */
   update(v: WorldMapUpdate): void {
     if (!this.shown) return
-    const { viewW: vw, viewH: vh, visited, selfX: sx, selfY: sy, status } = v
+    const { viewW: vw, viewH: vh, visited, selfX: sx, selfY: sy, facing, status } = v
     const l = worldMapLayout(vw, vh)
     this.dim.setSize(vw, vh).setVisible(true)
 
@@ -178,7 +180,7 @@ export class WorldMapView {
     this.g.setVisible(true)
     // 带名的字标先画，采集点/驿站的小方块压在它上面
     this.drawBands(l)
-    this.drawMarks(l, visited, sx, sy)
+    this.drawMarks(l, visited, sx, sy, facing)
     this.drawLegend(l)
     // 这一帧没用上的全藏起来。**放在这些 draw 之后**：它们共用同一个计数
     for (let i = this.used; i < this.texts.length; i++) this.texts[i].setVisible(false)
@@ -248,7 +250,7 @@ export class WorldMapView {
   }
 
   private drawMarks(
-    l: MapLayout, visited: readonly string[], sx: number, sy: number,
+    l: MapLayout, visited: readonly string[], sx: number, sy: number, facing: number,
   ): void {
     const g = this.g
     for (const m of mapMarks(visited, sx, sy)) {
@@ -283,6 +285,14 @@ export class WorldMapView {
         continue
       }
       if (m.kind === 'self') {
+        // 朝向须：和小地图同一条规矩 —— 没有它「我」就只是个点，读不出正朝哪走
+        const ray = facingRay(facing, 9)
+        if (ray.dx !== 0 || ray.dy !== 0) {
+          g.lineStyle(1.6, 0x000000, 0.55)
+          g.lineBetween(p.x, p.y, p.x + ray.dx, p.y + ray.dy)
+          g.lineStyle(1.2, 0xffe97a, 1)
+          g.lineBetween(p.x, p.y, p.x + ray.dx, p.y + ray.dy)
+        }
         g.fillStyle(0x000000, 0.6)
         g.fillCircle(p.x, p.y, 6)
         g.fillStyle(0xffe97a, 1)

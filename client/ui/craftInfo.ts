@@ -8,6 +8,26 @@ import type { InventorySlot, ItemId } from '../../shared/types'
  * 总览把这件事压缩成四个数：可造 / 等级未到 / 缺料 / 缺钱，
  * 细节仍留在每张卡片上。判据和 renderCraft 的按钮 disabled 用的是同一份数据。
  */
+/**
+ * 背包里某样东西有几件 —— 打造页的**唯一**计数口径。
+ *
+ * 原来页头摘要在这里按「有限非负数向下取整」算，卡片那几行却直接裸加
+ * s.count：一格 NaN 就能让卡片画出「残玉 NaN/2」、按钮却还亮着，
+ * 和页头说的「缺料」自相矛盾。抽出来给两处共用，坏值一律归 0。
+ */
+export function inventoryCountOf(
+  inv: readonly InventorySlot[] | null | undefined, itemId: string,
+): number {
+  if (!Array.isArray(inv)) return 0
+  let n = 0
+  for (const s of inv as readonly InventorySlot[]) {
+    if (!s || s.itemId !== itemId) continue
+    if (!Number.isFinite(s.count)) continue
+    n += Math.max(0, Math.floor(s.count))
+  }
+  return n
+}
+
 export interface CraftSummary {
   total: number
   craftable: number
@@ -20,15 +40,6 @@ export function craftSummary(
   inv: readonly InventorySlot[] | null | undefined, wuzhu: number, level: number,
   nearSmith: boolean,
 ): CraftSummary {
-  const slots: readonly InventorySlot[] = Array.isArray(inv)
-    ? inv as readonly InventorySlot[]
-    : []
-  const have = new Map<ItemId, number>()
-  for (const s of slots) {
-    if (!s || typeof s.itemId !== 'string') continue
-    const n = Number.isFinite(s.count) ? Math.max(0, Math.floor(s.count)) : 0
-    have.set(s.itemId, (have.get(s.itemId) ?? 0) + n)
-  }
   const lv = Number.isFinite(level) ? level : 1
   const money = Number.isFinite(wuzhu) ? Math.max(0, wuzhu) : 0
   const out: CraftSummary = {
@@ -36,7 +47,7 @@ export function craftSummary(
   }
   for (const r of RECIPES) {
     const lvOk = lv >= r.level
-    const matOk = r.costs.every((c) => (have.get(c.itemId) ?? 0) >= c.count)
+    const matOk = r.costs.every((c) => inventoryCountOf(inv, c.itemId) >= c.count)
     const moneyOk = money >= r.wuzhu
     if (!lvOk) out.levelLocked++
     if (!matOk) out.shortMaterials++

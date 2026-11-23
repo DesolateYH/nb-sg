@@ -69,7 +69,11 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'elite10', name: '镇关', desc: '打死 10 只守关精英', progress: (v) => at(v.stats.elites, 10) },
 
   { id: 'bounty5', name: '跑腿', desc: '交差 5 张悬赏', progress: (v) => at(v.stats.bounties, 5) },
+  // 探索成就：踏勘数分三档，给「走遍巴郡」那条长目标补两级台阶。
+  // 与 visit5 同一条 stationCount 判据，3/5/7 座各一级。
+  { id: 'visit3', name: '初探', desc: '走到过 3 座驿站', progress: (v) => at(stationCount(v), 3) },
   { id: 'visit5', name: '踏勘', desc: '走到过 5 座驿站', progress: (v) => at(stationCount(v), 5) },
+  { id: 'visit7', name: '行远', desc: '走到过 7 座驿站', progress: (v) => at(stationCount(v), 7) },
   {
     id: 'visitAll',
     name: '走遍巴郡',

@@ -67,6 +67,15 @@ describe('blinkOpen', () => {
     expect(Number.isFinite(blinkOpen(-3.7, 5))).toBe(true)
     expect(blinkOpen(-3.7, 5)).toBeGreaterThanOrEqual(0)
   })
+
+  it('非有限的 seed/t 仍落在 0..1，不返回 NaN 开合度', () => {
+    for (const [t, seed] of [[0, NaN], [0, Infinity], [NaN, 5], [Infinity, 5]] as const) {
+      const v = blinkOpen(t, seed)
+      expect(Number.isFinite(v), `t=${t} seed=${seed}`).toBe(true)
+      expect(v, `t=${t} seed=${seed}`).toBeGreaterThanOrEqual(0)
+      expect(v, `t=${t} seed=${seed}`).toBeLessThanOrEqual(1)
+    }
+  })
 })
 
 describe('breathe', () => {
@@ -87,6 +96,15 @@ describe('breathe', () => {
     const period = 1 / 0.42
     for (const seed of [1, 9]) {
       expect(breathe(period, seed)).toBeCloseTo(breathe(0, seed), 6)
+    }
+  })
+
+  it('非有限的 t/seed 仍落在 -1..1，不返回 NaN 起伏', () => {
+    for (const [t, seed] of [[0, NaN], [0, Infinity], [NaN, 5], [Infinity, 5]] as const) {
+      const v = breathe(t, seed)
+      expect(Number.isFinite(v), `t=${t} seed=${seed}`).toBe(true)
+      expect(v, `t=${t} seed=${seed}`).toBeGreaterThanOrEqual(-1)
+      expect(v, `t=${t} seed=${seed}`).toBeLessThanOrEqual(1)
     }
   })
 })

@@ -17,8 +17,12 @@ function rangeOf(m: MoveDef): number | null {
     case 'line_aoe': return s.range
     case 'arrow_field': return s.range
     case 'ally_buff': return s.range
+    case 'ally_area_buff': return null
     case 'ally_heal': return s.range
     case 'trap_field': return s.range
+    case 'guard_field': return s.range
+    case 'burn_field': return s.range
+    case 'rain_field': return s.range
     case 'dispel': return s.radius
   }
 }
@@ -63,9 +67,9 @@ describe('moves 的结构不变量', () => {
     }
   })
 
-  it('招式总数 35，各职业 7/7/7/6/3/5', () => {
-    expect(CLASS_IDS.map((id) => CLASSES[id].moves.length)).toEqual([7, 7, 7, 6, 3, 5])
-    expect(CLASS_IDS.reduce((n, id) => n + CLASSES[id].moves.length, 0)).toBe(35)
+  it('招式总数 55，各职业 7/7/7/9/11/14', () => {
+    expect(CLASS_IDS.map((id) => CLASSES[id].moves.length)).toEqual([7, 7, 7, 9, 11, 14])
+    expect(CLASS_IDS.reduce((n, id) => n + CLASSES[id].moves.length, 0)).toBe(55)
   })
 
   it('同职业内招式名不重复，普攻也不和技能同名', () => {
@@ -79,7 +83,7 @@ describe('moves 的结构不变量', () => {
     expect(moveOf('jianshi', 0)).not.toBeNull()
     expect(moveOf('jianshi', -1)).toBeNull()
     expect(moveOf('jianshi', 99)).toBeNull()
-    expect(moveOf('huanling', 3)).toBeNull()   // 唤灵只有 3 招
+    expect(moveOf('huanling', 11)).toBeNull()  // 唤灵现有 11 招，槽位 0~10
   })
 })
 
@@ -196,11 +200,12 @@ describe('几条逐招的官方对照', () => {
     expect(STATUSES.zhuihunfengjian.maxStacks).toBe(10)
   })
 
-  it('唤灵的第一招是 5 级的灵脉结络 —— 1~4 级一招技能都没有', () => {
-    expect(CLASSES.huanling.moves[0].name).toBe('灵脉结络')
-    expect(CLASSES.huanling.moves[0].level).toBe(5)
-    expect(skillsOf('huanling', 4)).toEqual([])
-    expect(skillsOf('huanling', 5)).toHaveLength(1)
+  it('唤灵 1 级只有真言灵障，5 级才解锁第一个攻击招灵脉结络', () => {
+    expect(CLASSES.huanling.moves[0].name).toBe('真言灵障')
+    expect(CLASSES.huanling.moves[1].name).toBe('灵脉结络')
+    expect(CLASSES.huanling.moves[1].level).toBe(5)
+    expect(skillsOf('huanling', 4).map((m) => m.name)).toEqual(['真言灵障'])
+    expect(skillsOf('huanling', 5)).toHaveLength(2)
   })
 
   it('太极清灵术是 dispel，半径借天降甘霖那一档', () => {

@@ -9,9 +9,11 @@ import {
 import type { ClassId } from '../../shared/types'
 import {
   ATTACK, CAST, DEPTH_UI, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
-  SKILL_BAR_BOTTOM, TITLE, WUZHU, targetLabel,
+  SKILL_BAR_BOTTOM, TITLE, WUZHU, attackKeyLabel, castBarLabel, castRemainText,
+  hpPercentText, targetLabel,
 } from './hudLayout'
 import { NO_INSETS, type Insets } from './safeArea'
+import { displayInt, hudReadout } from './hudTween'
 
 export interface HudView {
   hp: number
@@ -65,6 +67,11 @@ export class Hud {
   private off = { x: 0, y: 0 }
   /** 技能栏居中要按安全区算，所以要记住四条边 */
   private insets: Insets = NO_INSETS
+  /** 触屏端桌面技能栏隐藏时为真。普攻那行改印「[攻]」而不是「[右键]」 */
+  private touch = false
+  /** 血数读数补间：数字从旧值滚到新值；血条本身仍走即时快照值 */
+  private shownHp = 0
+  private lastHpAt = 0
 
   private title: Phaser.GameObjects.Text
   private level: Phaser.GameObjects.Text
@@ -77,6 +84,8 @@ export class Hud {
   private attackKey: Phaser.GameObjects.Text
   /** 当前锁定目标。和等级同一列右对齐，占位固定，名字变了 panel 不跳 */
   private targetKey: Phaser.GameObjects.Text
+  /** 蓄气条右侧那一招的名字。触屏端桌面技能栏隐藏，靠这行才知道在蓄什么 */
+  private castKey: Phaser.GameObjects.Text
   private skillBar: SkillBarGfx
 
   constructor(scene: Phaser.Scene, cls: ClassId, nickname: string) {
@@ -112,6 +121,8 @@ export class Hud {
     // 目标名和等级同一列右对齐，空串时是看不见的空 Text，不占视觉位置
     this.targetKey = text(LEVEL_RIGHT, PANEL.y + PANEL.h - 12, '10px', '#ff9f8a')
     this.targetKey.setOrigin(1, 0)
+    this.castKey = text(CAST.x + CAST.w + 8, CAST.y - 3, '11px', '#ffb03a')
+    this.castKey.setVisible(false)
     // 技能栏的格子数由职业决定，一次建好；唤灵只有 3 格
     this.skillBar = makeSkillBar(scene, CLASSES[cls].moves.length)
 
@@ -144,6 +155,7 @@ export class Hud {
       [this.hpText, HP_TEXT], [this.expText, EXP_TEXT],
       [this.wuzhuText, WUZHU], [this.attackKey, ATTACK],
       [this.targetKey, { x: LEVEL_RIGHT, y: PANEL.y + PANEL.h - 12 }],
+      [this.castKey, { x: CAST.x + CAST.w + 8, y: CAST.y - 3 }],
     ] as const) {
       t.setPosition(base.x + this.off.x, base.y + this.off.y)
     }
@@ -154,6 +166,7 @@ export class Hud {
    * 按下去的是触屏那一套，而看到的是桌面那一套——冷却读数会对不上。
    */
   setSkillBarVisible(on: boolean): void {
+    this.touch = !on
     this.skillBar.g.setVisible(on)
     for (const t of [...this.skillBar.labels, ...this.skillBar.keys, ...this.skillBar.cds]) {
       t.setVisible(on)
@@ -203,16 +216,25 @@ export class Hud {
       g.fillStyle(mix(CAST_FILL, 0xffffff, 0.45), 0.85)
       g.fillRect(CAST.x, CAST.y, CAST.w * progress, 1.5)
     }
+    // 蓄气时把招式名摆在条右边。没在蓄气就藏起来，面板不跳
+    const castName = v.castRemain > 0 && castTime > 0 ? castBarLabel(this.cls, v.castSlot) : ''
+    const castRemain = castRemainText(v.castRemain)
+    this.castKey.setText(castName ? `${castName}${castRemain ? `　${castRemain}` : ''}` : '')
+    this.castKey.setVisible(castName !== '')
 
-    this.hpText.setText(`${v.hp} / ${v.maxHp}`)
+    // 血数读数做补间：掉血时数字快速滚过去，余光能读出掉了多少。
+    // 血条本身仍按即时快照值画（上面 drawHpBar 用的是 v.hp），所以判定读数不变。
+    const now = performance.now()
+    const dt = this.lastHpAt === 0 ? 0 : now - this.lastHpAt
+    this.lastHpAt = now
+    // shownHp 保持浮点，只在写文字时取整：每帧取整会让小步进展被抹掉而卡住读数。
+    this.shownHp = this.shownHp === 0 ? v.hp : hudReadout(this.shownHp, v.hp, dt)
+    const pct = hpPercentText(v.hp, v.maxHp)
+    this.hpText.setText(`${displayInt(this.shownHp)} / ${v.maxHp}${pct ? `　${pct}` : ''}`)
     this.expText.setText(xp.text)
     this.wuzhuText.setText(`五铢 ${v.wuzhu}`)
 
-    this.attackKey.setText(
-      v.attackCd > 0
-        ? `[右键] ${c.attack.name}  ${v.attackCd.toFixed(1)}s`
-        : `[右键] ${c.attack.name}`,
-    )
+    this.attackKey.setText(attackKeyLabel(this.touch, c.attack.name, v.attackCd))
     this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#cfd4e0')
 
     // 锁定目标名。混战时不用抬头看世界里的血条也能知道在打谁

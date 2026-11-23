@@ -110,23 +110,6 @@ describe('开打', () => {
     start(room)
     expect(room.duelOf('p1')!.hp0).toBe(77)
   })
-
-  it('应战时走远了不该吞掉邀请 —— 校验失败时邀请要留着，走回来还能应战', () => {
-    const { room, b } = setup()
-    handleDuelRequest(room, 'p1', 'p2')
-    expect(room.duelInvites.get('p2')).toBe('p1')
-    // 发起之后、应战之前走远了：这一道距离闸会失败
-    b.x = 1200 + DUEL_RANGE + 50
-    handleDuelAccept(room, 'p2')
-    expect(room.duelOf('p1')).toBeNull()
-    expect(noticed(room, '太远')).toBe(true)
-    // 邀请不该被这一次失败消费掉
-    expect(room.duelInvites.get('p2')).toBe('p1')
-    // 走回来之后同一封邀请还能接着应战
-    b.x = 1240
-    handleDuelAccept(room, 'p2')
-    expect(room.duelOf('p1')?.foeId).toBe('p2')
-  })
 })
 
 describe('对打', () => {

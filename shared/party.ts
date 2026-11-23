@@ -40,10 +40,14 @@ export const PARTY_SHARE_RANGE = 600
 export function partyShare(amount: number, n: number): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0
   if (!Number.isFinite(n) || n < 1) return 0
-  if (n <= 1) return amount
-  const result = Math.round((amount * PARTY_TOTAL_MUL) / n)
-  // amount 本身有限，乘倍率仍可能溢出成 Infinity；退化成 0，别造出无限经验
-  return Number.isFinite(result) ? result : 0
+  // 人数只认整数，与 partySharePreview 的 Math.floor 同口径：小数人数若直接
+  // 进分母，预览说 2 人、结算却按 2.5 人算，数字对不上。单人那份也要取整，
+  // 否则返回的带小数经验会破坏「经验是整数」的约定。
+  const members = Math.floor(n)
+  // 大金额乘以倍率会溢出成 Infinity，Math.round 原样放出去；grantExp 虽会
+  // 拒掉非有限经验，但玩家会整场拿不到分账。坏数据当这一份没有。
+  const share = members === 1 ? Math.round(amount) : Math.round((amount * PARTY_TOTAL_MUL) / members)
+  return Number.isFinite(share) ? share : 0
 }
 
 /**
@@ -66,8 +70,12 @@ export function partySharePreview(amount: number, n: number): PartySharePreview 
   const members = Number.isFinite(n) ? Math.max(1, Math.floor(n)) : 1
   const each = partyShare(amount, members)
   const total = each * members
+  // members 已经净化，base 却没有：坏金额会原样漏进返回对象，
+  // 调用方拿它去算别的（或直接渲染）就会碰到 NaN / Infinity。
+  // 与 partyShare 的口径一致：非有限与非正数按 0 处理
+  const base = Number.isFinite(amount) && amount > 0 ? amount : 0
   return {
-    base: amount,
+    base,
     members,
     each,
     total,

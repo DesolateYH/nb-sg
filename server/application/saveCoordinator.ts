@@ -156,12 +156,20 @@ export class SaveCoordinator {
    */
   recover(token: string): RecoveredProfile | null {
     const parked = this.offline.get(token)
-    if (parked) {
-      this.offline.delete(token)
-      return { profile: parked, unsaved: true }
-    }
+    if (parked) return { profile: parked, unsaved: true }
     const loaded = this.repo?.load(token) ?? null
     return loaded ? { profile: loaded, unsaved: false } : null
+  }
+
+  /**
+   * 入场成功之后才摘掉那条离线记录。
+   *
+   * recover 曾经顺手删掉它，可重登路径在 recover 之后还要建角色、恢复存档、
+   * 登记连接；任何一步抛错都会走到 reject，而那份**从没写进库的进度**已经
+   * 没了。现在它一直留在表里，直到新连接真正接管才提交删除。
+   */
+  commitRecovery(token: string | undefined): void {
+    if (token !== undefined) this.offline.delete(token)
   }
 
   /**
@@ -181,11 +189,25 @@ export class SaveCoordinator {
     if (!this.repo) return { ok: true, saved: 0, pending: 0 }
     let saved = 0
     let firstErr: unknown = null
-    const started = Date.now()
-    // 负预算没有意义：时钟回拨时 elapsed 为负，未夹取的话「elapsed >= 负预算」
-    // 会提前成立，一轮一条都不写。夹到 0；不传仍旧表示不设预算。
-    const budget = opts.budgetMs === undefined ? undefined : Math.max(0, opts.budgetMs)
-    const spent = (): boolean => budget !== undefined && Date.now() - started >= budget
+    let last = Date.now()
+    let elapsed = 0
+    // 非有限预算（调用方从坏时钟算出 NaN）不能被当成「没有预算」：
+    // 那会一轮同步写光所有待保存记录，正是 budget 要防的世界卡顿。
+    // 当 0 处理：本轮不写，记录留着下一轮再试。
+    let budget = opts.budgetMs
+    if (budget !== undefined && !Number.isFinite(budget)) budget = 0
+    const spent = (): boolean => {
+      if (budget === undefined) return false
+      const now = Date.now()
+      // 只对**正向前进**的时间计费。NTP 校时把 Date.now() 拨回去时，
+      // now - started 会变成负数，旧口径会以为预算永远花不完，于是一轮
+      // 存档把全部待保存记录同步写进库 —— 那正是 budget 要防的世界卡顿。
+      // 已经走过的时间不能倒流，与 ConnectionWatch.stamp、AttemptLimiter.take
+      // 处理时钟回拨的口径一致。
+      elapsed += Math.max(0, now - last)
+      last = now
+      return elapsed >= budget
+    }
 
     const online = [...this.dirty]
     const offline = [...this.offline]

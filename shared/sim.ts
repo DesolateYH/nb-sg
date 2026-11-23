@@ -1,5 +1,5 @@
 import {
-  CELL, KNOCKBACK_FRICTION, MOB_R, PATROL_OMEGA, PATROL_RADIUS,
+  CELL, KNOCKBACK_FRICTION, MOB_ATTACK_ANIM_S, MOB_R, PATROL_OMEGA, PATROL_RADIUS,
   PLAYER_R, WAYPOINT_EPS,
 } from './constants'
 import { moveOf } from './classes'
@@ -440,7 +440,9 @@ export function stepMob(
       m.vx = 0
       m.vy = 0
       m.facing = Math.atan2(target.y - m.y, target.x - m.x)
-      m.anim = 'idle'
+      // 出招是事件：CD 刚开始走的一小段仍读 attack，快照才拿得到这一帧。
+      // 窗口比任何怪的 attackCd 都短，不会变成「一直在挥」。
+      m.anim = cfg.attackCd - m.attackCd < MOB_ATTACK_ANIM_S ? 'attack' : 'idle'
       if (m.attackCd === 0) {
         m.attackCd = cfg.attackCd
         m.attackCount++
@@ -509,23 +511,26 @@ export function stepProjectile(
     return false
   }
   dt = sanitizeDt(dt)
-  const speed = Math.hypot(pr.vx, pr.vy)
-  if (speed === 0) {
-    // 零速度弹丸位置与 traveled 都不动，既不超程也不触界，会永远留在 projectiles
-    // 里泄漏。让它按 dt 消耗寿命（traveled 当存活时间用），到 maxRange 就销毁；
-    // 期间位置不变，仍能命中后来走进射程的目标，不会提前剥夺命中机会。
+  // 零速度弹丸位置与 traveled 都不动，既不超程也不触界，会永远留在 projectiles
+  // 里泄漏。让它按 dt 消耗寿命（traveled 当存活时间用），到 maxRange 就销毁；
+  // 期间位置不变，仍能命中后来走进射程的目标，不会提前剥夺命中机会。
+  // vx/vy 已守成有限数，hypot===0 当且仅当两个分量都为 0，这个判据逐位等价，
+  // 却省掉了「没有追踪目标」那一大常见路径开头的开方。
+  if (pr.vx === 0 && pr.vy === 0) {
     pr.traveled += dt
     if (pr.traveled >= pr.maxRange) return false
     return true
   }
-  // 目标坐标非有限（脏快照 / 坏同步）时不能追踪：dx/d 会是 Infinity/Infinity
-  // = NaN，把 vx/x/traveled 全毒成 NaN，命中距离判定失效，当帧穿透所有目标。
-  // 忽略这种目标，按原方向直飞。
-  if (targetPos && Number.isFinite(targetPos.x) && Number.isFinite(targetPos.y) && speed > 0) {
+  // 追踪目标非有限时 dx/d 会是 Infinity/Infinity=NaN，把弹丸毒成 NaN 当帧穿透所有目标
+  if (targetPos && Number.isFinite(targetPos.x) && Number.isFinite(targetPos.y)) {
     const dx = targetPos.x - pr.x
     const dy = targetPos.y - pr.y
     const d = Math.hypot(dx, dy)
     if (d > 0.001) {
+      // speed 只在真的重定向时才需要；这时 vx/vy 还没被改过，取到的值与
+      // 原来「一开头就算」逐位相同。注意 traveled 仍按重定向后的速度现算，
+      // 不复用 speed——那个乘积的舍入差会改变 maxRange 的存活判定。
+      const speed = Math.hypot(pr.vx, pr.vy)
       pr.vx = (dx / d) * speed
       pr.vy = (dy / d) * speed
     }

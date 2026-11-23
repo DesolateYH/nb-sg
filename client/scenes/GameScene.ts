@@ -14,7 +14,7 @@ import { nearGatherNode } from '../../shared/gather'
 import { GATHER_DEPTH, drawGatherNodes } from '../render/gatherNodes'
 import { WorldMapView } from '../render/worldMapView'
 import { equipBonus } from '../../shared/equip'
-import { MOBS, SLAM_RADIUS, SLAM_WINDUP_S } from '../../shared/mobs'
+import { SLAM_RADIUS, SLAM_WINDUP_S } from '../../shared/mobs'
 import { PROTOCOL_VERSION } from '../../shared/protocol'
 import type {
   DropNet, FieldNet, GameEvent, MobNet, PlayerNet, ProjNet, SelfNet, ServerMsg,
@@ -33,10 +33,11 @@ import { ConnMask } from '../ui/connMask'
 import { Interpolator } from '../net/Interpolator'
 import { ServerClock } from '../net/ServerClock'
 import { Reconciler, driftMode } from '../net/Reconciler'
+import { lerpAngle, correctionDecay } from '../net/motionSmooth'
 import { drawBackdrop } from '../render/Backdrop'
 import { drawRim, rimCameraBounds } from '../render/rim'
 import { drawSteles } from '../render/steles'
-import { Ambient } from '../render/ambient'
+import { Ambient, windAt } from '../render/ambient'
 import {
   drawAimDisc, drawClickMarker, drawSelectRing, markerProgress,
 } from '../render/cursor'
@@ -58,22 +59,40 @@ import {
   destroyStatusIcons, drawStatusIcons, iconRow, makeStatusTexts,
 } from '../render/statusIcons'
 import { depthOf, inView, screenY, Y_SCALE } from '../render/project'
+import {
+  CAM_DEADZONE_X, CAM_DEADZONE_Y, CAM_FOLLOW_LAMBDA,
+  CAM_LOOKAHEAD_LAMBDA, CAM_LOOKAHEAD_MAX, CAM_LOOKAHEAD_REF_SPEED,
+  cameraStep, lockFramingOffset, shakeForHit, shakeOverlap, type RigConfig,
+} from '../render/cameraRig'
 import { drawStatusAura } from '../render/statusAura'
 import { drawEliteAura } from '../render/eliteAura'
 import { ActorAnim, FIGURE_TOP, MOB_TOP, drawMob, drawPlayer } from '../render/Actors'
+import { FLASH_MS, FlashBuffer, flashAmount } from '../render/hitFlash'
+import { angleApproach } from '../render/angle'
+import {
+  FACING_RATE, attackHoldOf, chargePoseOf, dissolveDurationMs, dissolveOf,
+  lerpAngle as lerpAngleMob, mobActionOf, mobConfigOf, mobFootDustOf, type MobAction,
+} from '../render/mobStage'
 import {
   drawCastTelegraphs, drawSlamTelegraph, playCastEffect, playDeathPuff, playFootDust,
   playKill, playSlam,
   groundAoeLanding, playHitSpark, playLevelUp, playProjectileBurst, popDamage,
   drawProjectile, projColor, projGlow, spawnProjectileTrail, disposeFxPool, type CasterPose,
 } from '../render/Effects'
+import { damageShakeFor, heavyHitOf, slamShakeFor } from '../render/impactFeel'
 import { Hud } from '../ui/Hud'
+import { bubbleMotion } from '../ui/slideMotion'
 import { QuestBar } from '../ui/questBar'
+import {
+  storyBagCounts, storyAutoClaim, storyHudGuide, storyTalkedNearby,
+} from '../../shared/storyQuestHud'
 import { Guide, bagPageOpen } from '../ui/guide'
 import { trackOf } from '../ui/targetSpots'
 import { worldStatusLine } from '../ui/worldMap'
 import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
+import { minimapLegendText } from '../ui/minimapLegend'
+import { edgeArrow } from '../render/edgeArrow'
 import { TouchControls } from '../render/touchControls'
 import { NpcLayer } from '../render/npc'
 import { WaystationLayer } from '../render/waystation'
@@ -85,10 +104,13 @@ import { drawWeather, trackFadeMul, weatherAt, weatherVeil } from '../render/wea
 import { weatherName } from '../../shared/weather'
 import { ACHIEVEMENTS, achievedIds } from '../../shared/achievement'
 import { sfx } from '../audio/sfx'
+import { shouldEmitWorldReady, type LoadStage } from '../ui/loadProgress'
 
 interface SceneData {
   nickname: string
   cls: ClassId
+  /** 入场加载遮罩的里程碑回调；老调用方（含单测）不传就不推进度 */
+  onStage?: (stage: LoadStage) => void
 }
 
 /** 受击闪白持续多久。70ms 太短，人形整体闪白时看不清，拉到 110 */
@@ -101,7 +123,11 @@ interface SceneData {
  */
 const FX_VIEW_MARGIN = 120
 
-const FLASH_MS = 110
+/**
+ * 本地朝向的最大角速度，rad/s。**demo 自创的表现参数**：只决定转身在屏幕上
+ * 用多久，不改权威 facing、移动方向或服务端判定。
+ */
+const TURN_RATE = 12
 
 /**
  * 由字符串取一个稳定的相位（0..2π）。掉落物的上下浮动靠它错开——
@@ -121,11 +147,6 @@ function hashId(id: string): number {
   return h
 }
 
-function flashAmount(until: number, now: number): number {
-  if (now >= until) return 0
-  return Math.min(1, (until - now) / FLASH_MS)
-}
-
 interface RemoteView {
   /**
    * 怪的身体还是一个色块矩形；**玩家的身体整个画在 detail 里**，所以是 null。
@@ -143,8 +164,15 @@ interface RemoteView {
   tint: number
   /** 受击闪白结束的时间戳，单位与 scene.time.now 一致 */
   flashUntil: number
+  /** 这一帧之前刚死的时刻；0 表示活着。用于塌陷过渡 */
+  deadSince: number
   /** 步态、挥击、跑停缓动都攒在这里，一个角色一个 */
   anim: ActorAnim
+  /** 上一帧画出来的朝向。跨快照用最短弧抹平，避免骤然换向时抽一下 */
+  facing: number
+  /** 怪出招保持窗口（毫秒时间戳）与上一帧动作，只在 mob 视图上用 */
+  attackUntil?: number
+  prevAction?: MobAction
 }
 
 interface ProjView {
@@ -174,6 +202,8 @@ const ELITE_SCALE = 1.35
 const MENU_INTERVAL_MS = 100
 
 const SMOOTH_MS = 100
+/** demo 自创：远端朝向抹平窗口。快照 100ms 一帧，骤然换向时直接画会抽一下 */
+const TURN_SMOOTH_MS = 80
 
 /** 系统提示：第一条的屏幕 y、每条之间的行距、活多久、末尾淡出多久、最多同时几条 */
 const NOTICE_Y = 90
@@ -224,6 +254,10 @@ export class GameScene extends Phaser.Scene {
   private lastSendAt = 0
   /** true 表示本地状态尚未建立（首次进入或刚重连），下一个快照用来重建 */
   private needsResync = true
+  /** 入场加载遮罩的里程碑回调，来自 main.ts；没有就不推进度 */
+  private onStage?: (stage: LoadStage) => void
+  /** 世界首帧的信号只发一次——update 每帧都跑，不能每帧都推里程碑 */
+  private worldReadySent = false
   /** 上次刷菜单的时刻。菜单是 10Hz，不跟着渲染帧走 —— 见 MENU_INTERVAL_MS */
   private lastMenuAt = 0
 
@@ -241,6 +275,12 @@ export class GameScene extends Phaser.Scene {
   private clickMark: { x: number; y: number; at: number } | null = null
 
   private myFlashUntil = 0
+  /** 屏幕外实体挨打时先记在这里，视图建出来时再领走闪白 */
+  private readonly pendingFlash = new FlashBuffer()
+  /** 本地玩家刚死的时刻；0 表示活着。死亡塌陷过渡用 */
+  private myDeadSince = 0
+  /** 渲染用的朝向：按最大角速度逼近快照 facing，NaN 表示首帧待初始化 */
+  private myRenderFacing = NaN
   private myAnim!: ActorAnim
   private myDetail!: Phaser.GameObjects.Graphics
   private myLabel!: Phaser.GameObjects.Text
@@ -277,6 +317,11 @@ export class GameScene extends Phaser.Scene {
   private scorch!: Scorch
   private fxFrame = 0
   private hud!: Hud
+  /** 锁定目标出画时的边缘箭头与距离（屏幕空间）。见 render/edgeArrow.ts */
+  private targetArrowG!: Phaser.GameObjects.Graphics
+  private targetArrowText!: Phaser.GameObjects.Text
+  /** 小地图方框下方的颜色图例，和小地图一起显隐 */
+  private miniLegend!: Phaser.GameObjects.Text
   /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
   private notices: Phaser.GameObjects.Text[] = []
   private lastSelf: SelfNet | null = null
@@ -285,6 +330,7 @@ export class GameScene extends Phaser.Scene {
     text: Phaser.GameObjects.Text
     /** 气泡下方的尖角，一块小 Graphics */
     tail: Phaser.GameObjects.Graphics
+    born: number
     until: number
   }>()
   private latestDrops: DropNet[] = []
@@ -332,6 +378,13 @@ export class GameScene extends Phaser.Scene {
   private quest!: QuestBar
   private guide = new Guide()
   /**
+   * 主线已领步骤，只在内存（刷新重来）——真入存档要改协议 schema，
+   * 属 tier 4，见 DEFERRED.md。规则全在 shared/storyQuestHud.ts，这里只存数组。
+   */
+  private storyClaimed: string[] = []
+  /** 走到过的 NPC（只内存）。对话类主线的进度来源，见 storyTalkedNearby */
+  private storyTalked: string[] = []
+  /**
    * 静态地面：烤好的块（下标 → 贴图）、待烤的块表、以及那批用来烤的
    * 源 Graphics（藏着不渲染）。见 bakeStatic 与 streamGroundTiles
    */
@@ -343,6 +396,23 @@ export class GameScene extends Phaser.Scene {
   /** 小地图与屏幕震动的开关，来自设置页 */
   private showMinimap = true
   private shakeOn = true
+  /**
+   * 摄像机自己的逻辑中心（投影空间）。**不读 cam.scrollX**——Phaser 的震屏
+   * 会把抖动写进 scroll，拿它当跟随状态会把震屏反馈进阻尼里越晃越远。
+   * 首次进场 / 重连 / 瞬移时 camReady 清零，下一帧直接吸附到角色上。
+   */
+  private camX = 0
+  private camY = 0
+  private camReady = false
+  /** 与 setBounds 同源的投影空间边界，给 clampCameraCenter 用 */
+  private camBounds = { x: 0, y: 0, w: 0, h: 0 }
+  /** 前瞻用的上一帧**原始**位置（不含纠偏偏移，避免纠偏那一下被当成冲刺） */
+  private lastVelX = 0
+  private lastVelY = 0
+  private lookX = 0
+  private lookY = 0
+  /** 上一次震屏的时刻，给 shakeOverlap 算连击衰减 */
+  private lastShakeAt = 0
   /** 小地图的静态层（烤好的贴图）与每帧重画的点层 */
   private miniBase!: Phaser.GameObjects.RenderTexture
   private miniBlips!: Phaser.GameObjects.Graphics
@@ -354,6 +424,10 @@ export class GameScene extends Phaser.Scene {
   init(data: SceneData): void {
     this.nickname = data.nickname
     this.cls = data.cls
+    this.onStage = data.onStage
+    // Scene 实例会被复用：重进一次必须把「首帧信号发过没」重置，
+    // 否则 new init 之后 update 再也不会报 worldReady。
+    this.worldReadySent = false
   }
 
   create(): void {
@@ -361,10 +435,14 @@ export class GameScene extends Phaser.Scene {
     // 摄像机活在投影空间：纵向被压过 Y_SCALE，边界要跟着压。
     // 边界比图**大一圈**，让出来的那一圈是图外的谷壁，见 render/rim.ts
     const cam = rimCameraBounds(map)
+    this.camBounds = cam
     this.cameras.main.setBounds(cam.x, cam.y, cam.w, cam.h)
     // 后处理。**必须在 bakeStatic 之前装**：烤贴图那一帧会走一次完整渲染，
     // 装在后面的话第一帧是没调色的，肉眼看得见闪一下
     installGrade(this.cameras.main)
+    // 同步烤图前推进里程碑。DOM 遮罩已经在 main.ts 的双 rAF 里画过一帧，
+    // 这里把文案切到「描绘山川屋舍」，下一次绘制时玩家看到的就是它。
+    this.onStage?.('baking')
     this.bakeStatic(map)
 
     this.fxTelegraph = this.add.graphics().setDepth(-5)
@@ -443,6 +521,17 @@ export class GameScene extends Phaser.Scene {
     this.miniBase = bakeMinimap(this, map, MINIMAP_SIZE)
       .setScrollFactor(0).setDepth(DEPTH_UI)
     this.miniBlips = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 1)
+    this.miniLegend = this.add.text(0, 0, minimapLegendText(), {
+      fontSize: '10px', color: '#cbd3e6',
+      stroke: '#05070b', strokeThickness: 2,
+    }).setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH_UI + 2)
+    // 锁定目标出画的边缘箭头。和小地图同一深度带，但盖在它上面一档
+    this.targetArrowG = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 5)
+    this.targetArrowText = this.add.text(0, 0, '', {
+      fontFamily: '"PingFang SC", "Microsoft YaHei", sans-serif',
+      fontSize: '12px', color: '#ff9f8a',
+      stroke: '#05070b', strokeThickness: 3,
+    }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(DEPTH_UI + 5).setVisible(false)
     this.banner = new ZoneBanner(this)
     this.npcs = new NpcLayer(this)
     this.waystations = new WaystationLayer(this)
@@ -527,6 +616,7 @@ export class GameScene extends Phaser.Scene {
         this.outbox = []
         this.interp.clear()
         this.mobInterp.clear()
+        this.pendingFlash.clear()
         // 时钟也要清。重连后 offset 是按旧链路的延迟估的，留着会让
         // 采样点停在过去，画面上是「回到几秒前又追上来」
         this.clock.clear()
@@ -565,7 +655,13 @@ export class GameScene extends Phaser.Scene {
       onError: (m) => this.notice(m.message),
       // 建连、入场、首帧、重试、终止全部在这一条上；场景只转发给遮罩，
       // 不自己再记一份「现在算不算在线」
-      onState: (s) => this.connMask.update(s),
+      onState: (s) => {
+        this.connMask.update(s)
+        // 首次入场期间，连接状态本身就是加载的一个真实阶段：建连到首帧快照
+        // 之间可能等好几秒，让遮罩显示「正在连入巴郡…」而不是停在场景就绪。
+        // worldReadySent 保证重连时的回调不会再来动加载文案。
+        if (!this.worldReadySent) this.onStage?.('connecting')
+      },
     })
 
     let token: string | undefined
@@ -584,10 +680,25 @@ export class GameScene extends Phaser.Scene {
       this.layoutNotices()
     })
     this.refreshInsets()
+    // 场景对象全部建好、连接已经发出去。还没到世界首帧：update() 里还要
+    // 等首帧快照烤完地面才真正看得见东西，遮罩继续盖着。
+    this.onStage?.('sceneReady')
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       for (const [ev, fn] of this.scaleHandlers) this.scale.off(ev, fn)
       this.scaleHandlers = []
+      // Scene.restart() 复用同一个实例：镜头 rig 全是实例字段，不清的话
+      // 重进第一帧会拿上一局的逻辑中心当阻尼起点，画面从旧位置滑过来。
+      // 跟 scale 监听 / fx 池一样，属于"场景自己手动清"的那一类。
+      this.camReady = false
+      this.camX = 0
+      this.camY = 0
+      this.lookX = 0
+      this.lookY = 0
+      this.lastVelX = 0
+      this.lastVelY = 0
+      this.lastShakeAt = 0
+      this.camBounds = { x: 0, y: 0, w: 0, h: 0 }
       disposeFxPool(this)
       this.keys.detach()
       this.mouse.detach(this)
@@ -607,6 +718,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.needsResync) {
       this.recon.init(this.netToState(mine, m.self))
+      this.camReady = false
       this.needsResync = false
     } else {
       const prevX = this.recon.local.x
@@ -624,6 +736,7 @@ export class GameScene extends Phaser.Scene {
         this.offsetX = 0
         this.offsetY = 0
         this.offsetLeftMs = 0
+        this.camReady = false
         this.cameras.main.centerOn(this.recon.local.x, screenY(this.recon.local.y))
       }
     }
@@ -741,7 +854,7 @@ export class GameScene extends Phaser.Scene {
       const onMe = ev.targetKind === 'player' && ev.targetId === this.myId
       // 「打实了」的门槛按等级无关的绝对值定：25 以上算重击。
       // 低级普攻十几点，技能几十点，这条线正好把两者分开。
-      const heavy = ev.amount >= 25
+      const heavy = heavyHitOf(ev.amount)
       // **闪白保留**，理由同 cast 的挥手：只是给已有的 view 打个时间戳
       this.flashTarget(ev.targetKind, ev.targetId)
       // 打在自己身上的一律不裁 —— 自己永远在屏幕正中
@@ -751,8 +864,13 @@ export class GameScene extends Phaser.Scene {
         // 挨打和打人是两个音。同一个音的话，混战里分不出「我在挨打」
         sfx.play(onMe ? 'hurt' : 'hit')
       }
-      // 屏幕震动**只在自己被打时**触发。每次打中怪都震会立刻晕
-      if (onMe && this.shakeOn) this.cameras.main.shake(heavy ? 150 : 90, heavy ? 0.006 : 0.003)
+      // 屏幕震动**只在自己被打时**触发。每次打中怪都震会立刻晕。
+      // 强度由 impactFeel 的纯函数按伤害分级（阈值以下逐值保持旧手感），
+      // 再经 cameraRig 的 applyShake 做连击衰减——两批改动的守门都保留。
+      if (onMe && this.shakeOn) {
+        const sh = damageShakeFor(ev.amount)
+        this.applyShake(sh.durationMs, sh.intensity)
+      }
     }
     if (ev.type === 'slam') {
       if (this.visible(ev.x, ev.y)) {
@@ -763,8 +881,13 @@ export class GameScene extends Phaser.Scene {
       // 判据用圈的几何而不是「有没有掉血」—— 掉血那条事件另走一路，
       // 而空砸（人躲开了）同样该有那一下地动的感觉，只是别晃到没被砸的人
       const me = this.recon.local
-      if (this.shakeOn && Math.hypot(me.x - ev.x, me.y - ev.y) <= ev.radius + PLAYER_R) {
-        this.cameras.main.shake(220, 0.009)
+      // 砸地震动按离圈心的深度分级（impactFeel），圈外返回 null 不晃；
+      // 经 applyShake 叠加连击衰减——保留 V 的分级与 X 的衰减两条守门。
+      const slamSh = slamShakeFor(
+        Math.hypot(me.x - ev.x, me.y - ev.y), ev.radius, PLAYER_R,
+      )
+      if (this.shakeOn && slamSh) {
+        this.applyShake(slamSh.durationMs, slamSh.intensity)
       }
     }
     if (ev.type === 'heal' && ev.amount > 0 && this.visible(ev.x, ev.y)) {
@@ -823,19 +946,25 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** 受击闪白。视图还没建出来（怪在屏幕外）就什么都不做 */
+  /**
+   * 受击闪白。视图还没建出来（怪在屏幕外）时先按 id 记下，
+   * 等它滚动进视野、视图建出来那一刻再领走——否则这次挨打在画面上完全丢失。
+   */
   private flashTarget(kind: 'mob' | 'player', id: string): void {
+    const now = this.time.now
     if (kind === 'mob') {
       const v = this.mobViews.get(id)
-      if (v) v.flashUntil = this.time.now + FLASH_MS
+      if (v) v.flashUntil = now + FLASH_MS
+      else this.pendingFlash.mark(id, now)
       return
     }
     if (id === this.myId) {
-      this.myFlashUntil = this.time.now + FLASH_MS
+      this.myFlashUntil = now + FLASH_MS
       return
     }
     const v = this.remotes.get(id)
-    if (v) v.flashUntil = this.time.now + FLASH_MS
+    if (v) v.flashUntil = now + FLASH_MS
+    else this.pendingFlash.mark(id, now)
   }
 
   /** 死亡消散 */
@@ -843,7 +972,7 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'mob') {
       const net = this.latestMobs.find((e) => e.id === id)
       if (!net) return
-      const cfg = MOBS[net.type]
+      const cfg = mobConfigOf(net.type)
       // 用**这只怪自己的那块 Graphics**演死亡，而不是另画一个通用的灰方块。
       // 原来怪一死视图立刻 destroy、只留一个矩形残影，读起来是「凭空消失」。
       // 现在把视图从 mobViews 里摘走（renderMobs 就不再管它），
@@ -862,10 +991,13 @@ export class GameScene extends Phaser.Scene {
           v.detail.destroy()
           return
         }
+        // 终点与时长从纯函数取：普通怪仍是原来的 0.3/1.15/380，
+        // 精英单独一套更慢更扁的节奏（守关精英的死法也该不一样）
+        const end = dissolveOf(1, net.elite)
         this.tweens.add({
           targets: v.detail,
-          scaleY: 0.3, scaleX: 1.15, alpha: 0,
-          duration: 380, ease: 'Cubic.easeIn',
+          scaleY: end.scaleY, scaleX: end.scaleX, alpha: end.alpha,
+          duration: dissolveDurationMs(net.elite), ease: 'Cubic.easeIn',
           onComplete: () => v.detail.destroy(),
         })
         // 脚下扬两团土。playDeathPuff 那个通用灰方块不再需要——
@@ -951,7 +1083,7 @@ export class GameScene extends Phaser.Scene {
     if (!id) return null
     const mob = this.latestMobs.find((e) => e.id === id && !e.dead)
     if (mob) {
-      const cfg = Object.prototype.hasOwnProperty.call(MOBS, mob.type) ? MOBS[mob.type] : null
+      const cfg = mobConfigOf(mob.type)
       if (!cfg) return null
       return `${mob.elite ? '精英 ' : ''}${cfg.name}`
     }
@@ -1069,6 +1201,7 @@ export class GameScene extends Phaser.Scene {
       skillCds: p.skillCds,
       skillMax: cls.moves.map((m) => m.cd),
       locked: cls.moves.map((m) => m.level > p.level),
+      unlockLevels: cls.moves.map((m) => m.level),
       attackCd: p.attackCd,
       attackMax: attackCdFor(p.cls, p.level, equipBonus(p.equipped)),
       canPick: this.latestDrops.some(
@@ -1335,7 +1468,7 @@ export class GameScene extends Phaser.Scene {
     const cam = this.cameras.main
     const camWx = cam.scrollX + cam.width / 2
     const camWy = (cam.scrollY + cam.height / 2) / Y_SCALE
-    this.ambient.update(delta, camWx, camWy)
+    this.ambient.update(delta, camWx, camWy, weatherAt(this.lastTick))
     // 视野的**世界**尺寸：横向就是摄像机宽度，纵向要除回 Y_SCALE
     this.foliage.update(delta, camWx, camWy, cam.width / cam.zoom, cam.height / cam.zoom / Y_SCALE)
     this.tracks.draw(this.time.now, trackFadeMul(weatherAt(this.lastTick)))
@@ -1348,6 +1481,7 @@ export class GameScene extends Phaser.Scene {
     this.renderTelegraphs()
     this.renderCursor()
     this.renderMinimap()
+    this.renderTargetArrow()
     this.renderZone(delta)
     this.npcs.update(this.recon.local.x, this.recon.local.y)
     this.waystations.update(this.recon.local.x, this.recon.local.y)
@@ -1370,12 +1504,24 @@ export class GameScene extends Phaser.Scene {
     this.renderSky()
     this.checkAchievements()
     this.streamGroundTiles()
+    // 地面首帧刚烤完，这才是「世界真的能看了」。放到 streamGroundTiles 之后
+    // 才判：放在 update 一开头的话，地面还是空的就先报了就绪，遮罩晚两帧摘掉
+    // 时露出的是没铺完的深色地面。三个前提收在纯函数里，避免判断散在分支中。
+    if (shouldEmitWorldReady(this.worldReadySent, {
+      online: this.conn.online,
+      needsResync: this.needsResync,
+      groundBaked: this.groundPrimed,
+    })) {
+      this.worldReadySent = true
+      this.onStage?.('worldReady')
+    }
     this.worldMap.update({
       viewW: this.scale.width,
       viewH: this.scale.height,
       visited: this.recon.local.visited,
       selfX: this.recon.local.x,
       selfY: this.recon.local.y,
+      facing: this.recon.local.facing,
       bounty: this.lastSelf?.bounty ?? null,
       status: worldStatusLine(
         this.lastTick, ringAt(this.recon.local.x, this.recon.local.y),
@@ -1417,6 +1563,7 @@ export class GameScene extends Phaser.Scene {
         nearBoard: nearNpc(BOARD, p.x, p.y),
         atStation: nearWaystation(p.x, p.y),
         visited: p.visited,
+        selfX: p.x, selfY: p.y,
         myId: this.myId,
         party: this.lastSelf.party,
         invitedBy: this.lastSelf.invitedBy,
@@ -1460,8 +1607,20 @@ export class GameScene extends Phaser.Scene {
     // 认「地图开着」这个状态而不是某颗键：键盘 M、触屏「图」、追踪条「查看位置」
     // 三条路都算做到，按过哪个键从来不是这条引导要教的事
     if (this.worldMap.isOpen) this.guide.record('map')
+    // 主线是纯派生层：背包折成计数、做满的步骤在内存里领掉，引导优先显示主线。
+    // 全通时 storyGuide 是空串，回落到原有新手引导，既有行为一字不改。
+    const storyAchieve = { level: p.level, stats: self.stats, visited: p.visited }
+    // 对话目标靠「站在 NPC 跟前」这个正在发生的状态记下来——没有 talked 通道
+    // 的话链首那条永远 0/1，自动领奖与全通兜底都成了死代码
+    this.storyTalked = storyTalkedNearby(p.x, p.y, this.storyTalked)
+    const storyChannels = {
+      items: storyBagCounts(self.inventory),
+      talked: this.storyTalked,
+    }
+    this.storyClaimed = storyAutoClaim(this.storyClaimed, { ...storyAchieve, ...storyChannels })
+    const storyGuide = storyHudGuide(this.storyClaimed, storyAchieve, storyChannels)
     this.quest.update({
-      guide: this.guide.hint(this.touchSeen),
+      guide: storyGuide || this.guide.hint(this.touchSeen),
       // 追踪条的内容从 `SelfNet.bounty` 现算，不存第二份任务进度 ——
       // 存了就会出现「追踪条说 4/5、悬赏页说 3/5」，而两者谁对得看快照
       track: trackOf(self.bounty),
@@ -1493,7 +1652,9 @@ export class GameScene extends Phaser.Scene {
     this.weatherVeilRect
       .setSize(this.scale.width, this.scale.height)
       .setFillStyle(veil.color, veil.alpha)
-    drawWeather(this.weatherFx, w, this.time.now, this.scale.width, this.scale.height)
+    // 雨丝倾角问全局风：草往哪边倒，雨就往哪边斜
+    drawWeather(this.weatherFx, w, this.time.now, this.scale.width, this.scale.height,
+      windAt(this.time.now / 1000))
     // 只在**换天**时报一句。每帧比一次 id 就够 —— 强度是连续的，id 不是
     if (w.id !== this.lastWeather) {
       // 开局那一次不报：玩家刚进来，第一条提示该是别的
@@ -1537,10 +1698,12 @@ export class GameScene extends Phaser.Scene {
     if (!rect) {
       this.miniBase.setVisible(false)
       this.miniBlips.setVisible(false).clear()
+      this.miniLegend.setVisible(false)
       return
     }
     this.miniBase.setVisible(true).setPosition(rect.x, rect.y)
     this.miniBlips.setVisible(true)
+    this.miniLegend.setVisible(true).setPosition(rect.x + rect.w, rect.y + rect.h + 4)
 
     const p = this.recon.local
     const blips: MiniBlip[] = [
@@ -1557,6 +1720,41 @@ export class GameScene extends Phaser.Scene {
     }
     for (const d of this.latestDrops) blips.push({ kind: 'drop', x: d.x, y: d.y })
     drawMinimapBlips(this.miniBlips, rect, blips)
+  }
+
+  /**
+   * 锁定目标出画时的边缘箭头（mobile-touch-support §4.3 补偿 2）。
+   * 竖屏横向只看到 ±210 世界单位，游侠射程却有 330 —— 目标打得到却看不见。
+   * 位置 / 朝向 / 距离全由纯函数 edgeArrow 算，这里只把三角形画出来。
+   */
+  private renderTargetArrow(): void {
+    const g = this.targetArrowG
+    g.clear()
+    const tp = this.targetPos()
+    const view = this.cameras.main.worldView
+    const a = tp === null ? null : edgeArrow({
+      view: { x: view.x, y: view.y, w: view.width, h: view.height },
+      tx: tp.x, ty: tp.y,
+      sx: this.recon.local.x, sy: this.recon.local.y,
+    })
+    if (a === null) {
+      this.targetArrowText.setVisible(false)
+      return
+    }
+    // 一个小三角，尖角朝目标。半径 9，留白 24 容得下它和数字
+    const r = 9
+    const tipX = a.x + Math.cos(a.angle) * r
+    const tipY = a.y + Math.sin(a.angle) * r
+    const leftX = a.x + Math.cos(a.angle + 2.5) * r
+    const leftY = a.y + Math.sin(a.angle + 2.5) * r
+    const rightX = a.x + Math.cos(a.angle - 2.5) * r
+    const rightY = a.y + Math.sin(a.angle - 2.5) * r
+    g.fillStyle(0xff9f8a, 0.92)
+    g.fillTriangle(tipX, tipY, leftX, leftY, rightX, rightY)
+    this.targetArrowText
+      .setText(a.distance)
+      .setPosition(a.x, a.y + 12)
+      .setVisible(true)
   }
 
   /**
@@ -1912,15 +2110,14 @@ export class GameScene extends Phaser.Scene {
 
   private renderSelf(delta: number): void {
     const p = this.recon.local
-    if (this.offsetLeftMs > 0) {
-      this.offsetLeftMs = Math.max(0, this.offsetLeftMs - delta)
-      const k = this.offsetLeftMs / SMOOTH_MS
-      this.offsetX *= k
-      this.offsetY *= k
-    } else {
-      this.offsetX = 0
-      this.offsetY = 0
-    }
+    // 纠偏偏移的线性衰减抽成纯函数（口径与原来完全一致：100ms 摊完），
+    // 顺手把非有限 delta 挡在渲染之外。
+    const decay = correctionDecay(
+      { x: this.offsetX, y: this.offsetY }, this.offsetLeftMs, delta, SMOOTH_MS,
+    )
+    this.offsetX = decay.offset.x
+    this.offsetY = decay.offset.y
+    this.offsetLeftMs = decay.remainingMs
 
     const x = p.x + this.offsetX
     const y = p.y + this.offsetY
@@ -1936,14 +2133,28 @@ export class GameScene extends Phaser.Scene {
     // 死亡塌陷、受击挤压这类动作都要缩放，而缩放是绕 Graphics 自己的原点做的，
     // 几何用绝对坐标的话会绕世界原点缩放，整个人会飞到地图角上去。
     this.myDetail.setPosition(x, sy).setDepth(d)
+    // 朝向按最大角速度逼近快照值：每 tick 直接换 facing 会让角色瞬间跳转。
+    // 首帧直接对齐，避免从 0 一路转到真实朝向。
+    if (!Number.isFinite(this.myRenderFacing)) this.myRenderFacing = p.facing
+    const turnDt = Number.isFinite(delta) && delta > 0 ? delta : 0
+    this.myRenderFacing = angleApproach(
+      this.myRenderFacing, p.facing, (TURN_RATE * turnDt) / 1000,
+    )
+    const facing = this.myRenderFacing
+    // 塌陷从「第一次看到 dead 的那一帧」起算；复活后清零，下次死亡重新计时
+    if (p.dead) {
+      if (this.myDeadSince <= 0) this.myDeadSince = this.time.now
+    } else this.myDeadSince = 0
     const a = this.myAnim.sample(this.time.now, delta, p.anim)
     if (a.footfall) {
       playFootDust(this, x, y)
-      this.tracks.add(this.time.now, x, y, p.facing, a.foot)
+      this.tracks.add(this.time.now, x, y, facing, a.foot)
     }
     drawPlayer(this.myDetail, p.cls, {
-      sx: 0, sy: 0, facing: p.facing, anim: p.anim, dead: p.dead,
-      t: a.t, run: a.run, swing: a.swing,
+      sx: 0, sy: 0, facing, anim: p.anim, dead: p.dead,
+      t: a.t, run: a.run, swing: a.swing, swingPhase: a.swingPhase,
+      deadT: this.myDeadSince > 0 ? this.time.now - this.myDeadSince : 0,
+      charge: a.charge,
       flash: flashAmount(this.myFlashUntil, this.time.now),
     })
     // 血条与名字都挂在人形头顶之上。写死 PLAYER_H 会糊在脸上，见 FIGURE_TOP
@@ -1961,7 +2172,64 @@ export class GameScene extends Phaser.Scene {
     // 身上那一层。头顶那一个字告诉你「中了什么」，但混战里没人会把视线
     // 从战场挪到血条上方 11px 的一行去读它
     drawStatusAura(this.fxAura, x, y, p.statuses, this.time.now)
-    this.cameras.main.centerOn(x, sy)
+    // 锁敌构图：目标快出视口时把镜头往它那边偏一点，两者都留在画面里。
+    // 作为独立参数传给 cameraStep（在死区之后叠加）——混进视觉位置会被死区吞掉。
+    let frameOffset = { x: 0, y: 0 }
+    const tp = this.targetPos()
+    if (tp) {
+      const cam0 = this.cameras.main
+      const z = Number.isFinite(cam0.zoom) && cam0.zoom > 0 ? cam0.zoom : 1
+      const w = Number.isFinite(cam0.width) ? cam0.width : 0
+      const h = Number.isFinite(cam0.height) ? cam0.height : 0
+      frameOffset = lockFramingOffset(
+        tp.x - p.x, screenY(tp.y) - screenY(p.y), w / (2 * z), h / (2 * z),
+      )
+    }
+    // 整条跟随管线抽在纯函数 cameraStep 里（测速→前瞻→死区→阻尼→钳制）。
+    // 逻辑中心自己存，不从 cam.scroll 读——震屏会改 scroll，读回来会把抖动
+    // 反馈进阻尼。首次进场 / 重连 / 瞬移由 ready=false 直接吸附。
+    const next = cameraStep(
+      {
+        camX: this.camX, camY: this.camY,
+        lookX: this.lookX, lookY: this.lookY,
+        lastVelX: this.lastVelX, lastVelY: this.lastVelY,
+        ready: this.camReady,
+      },
+      p.x, screenY(p.y), x, sy, delta, this.rigConfig(), frameOffset,
+    )
+    this.camX = next.camX
+    this.camY = next.camY
+    this.lookX = next.lookX
+    this.lookY = next.lookY
+    this.lastVelX = next.lastVelX
+    this.lastVelY = next.lastVelY
+    this.camReady = next.ready
+    this.cameras.main.centerOn(this.camX, this.camY)
+  }
+
+  /** 统一的震屏入口：连击时按间隔衰减，避免每一下都从满强度重启 */
+  private applyShake(durationMs: number, intensity: number): void {
+    const now = this.time.now
+    const scaled = shakeOverlap(now, this.lastShakeAt, intensity)
+    if (scaled > 0) this.cameras.main.shake(durationMs, scaled)
+    this.lastShakeAt = now
+  }
+
+  /** 把常量与场景边界拼成一条跟随配置，交给纯函数 cameraStep */
+  private rigConfig(): RigConfig {
+    const cam = this.cameras.main
+    return {
+      followLambda: CAM_FOLLOW_LAMBDA,
+      deadzoneX: CAM_DEADZONE_X, deadzoneY: CAM_DEADZONE_Y,
+      lookMax: CAM_LOOKAHEAD_MAX, lookRef: CAM_LOOKAHEAD_REF_SPEED,
+      lookLambda: CAM_LOOKAHEAD_LAMBDA,
+      bounds: this.camBounds,
+      view: {
+        width: Number.isFinite(cam.width) ? cam.width : 0,
+        height: Number.isFinite(cam.height) ? cam.height : 0,
+        zoom: Number.isFinite(cam.zoom) && cam.zoom > 0 ? cam.zoom : 1,
+      },
+    }
   }
 
   private renderRemotes(): void {
@@ -1979,22 +2247,33 @@ export class GameScene extends Phaser.Scene {
           statusG: this.add.graphics(),
           statusTexts: makeStatusTexts(this),
           tint: CLASSES[net.cls].tint,
-          flashUntil: 0,
+          flashUntil: this.pendingFlash.consume(net.id, this.time.now),
+          deadSince: 0,
           anim: new ActorAnim(net.id),
+          facing: net.facing,
         }
         this.remotes.set(net.id, view)
       }
+      // 远端朝向走最短弧平滑：快照 100ms 才来一帧，骤然换向时直接画
+      // net.facing 会让整个人抽一下。帧间隔先守门（切后台巨跳不喂给平滑）。
+      const turnK = Math.min(1, Math.min(this.game.loop.delta, 50) / TURN_SMOOTH_MS)
+      view.facing = lerpAngle(view.facing, net.facing, turnK)
       const sy = screenY(net.y)
       const d = depthOf(net.y)
       view.detail.setPosition(net.x, sy).setDepth(d)
+      if (net.dead) {
+        if (view.deadSince <= 0) view.deadSince = this.time.now
+      } else view.deadSince = 0
       const a = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
       if (a.footfall) {
         playFootDust(this, net.x, net.y)
-        this.tracks.add(this.time.now, net.x, net.y, net.facing, a.foot)
+        this.tracks.add(this.time.now, net.x, net.y, view.facing, a.foot)
       }
       drawPlayer(view.detail, net.cls, {
-        sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
-        t: a.t, run: a.run, swing: a.swing,
+        sx: 0, sy: 0, facing: view.facing, anim: net.anim, dead: net.dead,
+        t: a.t, run: a.run, swing: a.swing, swingPhase: a.swingPhase,
+        deadT: view.deadSince > 0 ? this.time.now - view.deadSince : 0,
+        charge: a.charge,
         flash: flashAmount(view.flashUntil, this.time.now),
       })
       view.label.setPosition(net.x, sy + FIGURE_TOP - 20).setDepth(d + 1)
@@ -2026,7 +2305,7 @@ export class GameScene extends Phaser.Scene {
     for (const net of this.latestMobs) {
       if (net.dead) continue
       seen.add(net.id)
-      const cfg = MOBS[net.type]
+      const cfg = mobConfigOf(net.type)
       let view = this.mobViews.get(net.id)
       if (!view) {
         view = {
@@ -2039,21 +2318,49 @@ export class GameScene extends Phaser.Scene {
           statusG: this.add.graphics(),
           statusTexts: makeStatusTexts(this),
           tint: cfg.tint,
-          flashUntil: 0,
+          flashUntil: this.pendingFlash.consume(net.id, this.time.now),
+          deadSince: 0,
           anim: new ActorAnim(net.id),
+          facing: net.facing,
         }
         this.mobViews.set(net.id, view)
       }
+      // 怪同样抹平朝向（与远端玩家同一套，见上面的说明）
+      const turnK = Math.min(1, Math.min(this.game.loop.delta, 50) / TURN_SMOOTH_MS)
+      view.facing = lerpAngle(view.facing, net.facing, turnK)
       const sy = screenY(net.y)
       const d = depthOf(net.y)
       // 精英整只放大。缩放绕 Graphics 自身原点，所以几何仍然画在 (0,0)
       view.detail.setPosition(net.x, sy).setDepth(d)
         .setScale(net.elite ? ELITE_SCALE : 1)
-      const ma = view.anim.sample(this.time.now, this.game.loop.delta, net.anim)
+      // 动作只在一处选：死亡 > 起手 > 出招 > 跑 > 待机。
+      // anim 与 windup 是两条字段，分头判断会画出「圈在收、怪还在跑」
+      const action = mobActionOf(net)
+      // 出招保持一小段：快照频率低于模拟时，单帧 attack 会被整个漏掉
+      const held = attackHoldOf(
+        action, view.prevAction ?? 'idle', this.time.now, view.attackUntil ?? 0,
+      )
+      view.prevAction = action
+      view.attackUntil = held.until
+      if (held.strike) view.anim.strike(this.time.now)
+      const shown = held.action
+      const ma = view.anim.sample(this.time.now, this.game.loop.delta, shown)
+      // 落脚扬尘：ActorAnim 早就算了 footfall，怪此前没接。屏幕外不生成 tween
+      const dust = mobFootDustOf(shown, ma.footfall, net.elite, cfg.rw * 0.25)
+      if (dust.emit && this.visible(net.x, net.y)) {
+        for (const dx of dust.offsets) playFootDust(this, net.x + dx, net.y)
+      }
+      // 快照的 facing 会在跨 ±π 时跳变；走最短弧插值，怪不会瞬间掉头
+      view.facing = lerpAngleMob(
+        view.facing ?? net.facing, net.facing, this.game.loop.delta, FACING_RATE,
+      )
+      // 起手时身体也跟着憋劲：地上圈在收、怪自己下蹲发抖，威胁才读得出来
+      const cp = chargePoseOf(net.windup, SLAM_WINDUP_S, this.time.now)
       drawMob(view.detail, cfg.shape, cfg.tint, {
-        sx: 0, sy: 0, facing: net.facing, anim: net.anim, dead: net.dead,
-        t: ma.t, run: ma.run, swing: ma.swing,
+        sx: 0, sy: 0, facing: view.facing, anim: shown, dead: net.dead,
+        t: ma.t, run: ma.run, swing: ma.swing, seed: ma.seed,
         flash: flashAmount(view.flashUntil, this.time.now),
+        crouch: cp.crouch, tremor: cp.tremor,
       })
       // 蛇矮、貂长、猴高，名字与血条得跟各自的**视觉**高度走。
       // 不能用 cfg.rh —— 那是碰撞盒的渲染尺寸，和「头顶在哪」没有固定关系
@@ -2167,7 +2474,8 @@ export class GameScene extends Phaser.Scene {
     // 尖角。**一块没有尖角的白框只是「屏幕上的一段字」**，加了尖角才读作
     // 「这句话是这个人说的」——一屏几个人同时说话时这一笔是必需的
     const tail = this.add.graphics().setDepth(1000000)
-    this.bubbles.set(playerId, { text: t, tail, until: performance.now() + 5000 })
+    const born = performance.now()
+    this.bubbles.set(playerId, { text: t, tail, born, until: born + 5000 })
   }
 
   private renderBubbles(): void {
@@ -2189,11 +2497,16 @@ export class GameScene extends Phaser.Scene {
         this.bubbles.delete(id)
         continue
       }
-      b.text.setPosition(pos.x, pos.y)
+      // 入场从下方淡入、退场向上淡出，纯数据见 ui/slideMotion.ts
+      const m = bubbleMotion(now - b.born, b.until - b.born)
+      b.text.setAlpha(m.alpha)
+      b.text.setPosition(pos.x, pos.y + m.offsetY)
+      b.tail.setAlpha(m.alpha)
       // 尖角每帧重画：气泡跟着人走，尖角要跟着气泡
       b.tail.clear()
       b.tail.fillStyle(0xe9edf6, 1)
-      b.tail.fillTriangle(pos.x - 5, pos.y - 1, pos.x + 5, pos.y - 1, pos.x, pos.y + 6)
+      const ty = pos.y + m.offsetY
+      b.tail.fillTriangle(pos.x - 5, ty - 1, pos.x + 5, ty - 1, pos.x, ty + 6)
     }
   }
 

@@ -56,6 +56,8 @@ export interface TouchButton {
   r: number
 }
 
+export const MAX_TOUCH_SLOTS = 16
+
 export interface TouchLayout {
   stick: { x: number; y: number; r: number }
   buttons: TouchButton[]
@@ -97,6 +99,10 @@ export function touchLayout(
   const safe = insetRect(w, h, insets)
   // 比例按**安全区的短边**算：刘海吃掉一截之后，按钮该跟着可用区变小
   const s = uiScaleOf(safe.w, safe.h)
+  // 槽位数夹成合法整数：非整数向下取整，负数/非有限退化成 0，天文数字封顶
+  const slots = Number.isFinite(slotCount)
+    ? Math.max(0, Math.min(MAX_TOUCH_SLOTS, Math.floor(slotCount)))
+    : 0
   const buttons: TouchButton[] = []
 
   const right = safe.x + safe.w
@@ -187,7 +193,7 @@ export function touchLayout(
   // 行数变多，固定退 62s 会把上面几行顶出屏幕（320×180 的 slot6 y=-17.2、
   // 200×150 的 slot2 y=5.5），整颗按钮点不到。放不下就压缩行距，让最上一行的
   // 中心仍留在安全区上缘以内。正常屏 room 远大于所需高度，min 取恒等值，排版不变。
-  const rows = Math.ceil(slotCount / perRow)
+  const rows = Math.ceil(slots / perRow)
   const minY = safe.y + skillR              // 中心能到的最上位置
   const maxY = bottom - skillR              // 中心能到的最下位置
   const wantY = bottom - 46 * s             // 原本第 0 行的中心
@@ -209,7 +215,7 @@ export function touchLayout(
     rowPitch = (maxY - minY) / (rows - 1)
     firstY = maxY
   }
-  for (let i = 0; i < slotCount; i++) {
+  for (let i = 0; i < slots; i++) {
     const col = i % perRow
     const row = Math.floor(i / perRow)
     buttons.push({

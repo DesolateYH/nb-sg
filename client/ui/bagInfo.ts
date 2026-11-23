@@ -1,6 +1,7 @@
 import { INVENTORY_SLOTS } from '../../shared/constants'
 import { equipOf } from '../../shared/equip'
-import { ITEMS } from '../../shared/items'
+import { ITEMS, type ItemKind } from '../../shared/items'
+import type { ItemId } from '../../shared/types'
 import type { InventorySlot } from '../../shared/types'
 
 /**
@@ -50,4 +51,65 @@ export function inventorySummary(
     }
   }
   return out
+}
+
+/**
+ * 物品 id → 它的 kind。**纯函数**，坏 id（坏快照、滚动发布的新物品、原型键）
+ * 退化成 `'unknown'` 而不是让 `ITEMS[id].kind` 把整页打白。背包页靠它决定
+ * 一格能不能点「使用」。
+ */
+export function itemKindOf(id: string | null | undefined): ItemKind | 'unknown' {
+  if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(ITEMS, id)) {
+    return 'unknown'
+  }
+  return ITEMS[id as ItemId]?.kind ?? 'unknown'
+}
+
+/**
+ * 背包里某种物品一共有几件。**纯函数，从背包现算**：商店页「买」那一行
+ * 要顺手报出「已有 N」，省得玩家为了知道自己有几瓶药来回翻背包。
+ * 同一物品多行累加，坏读数与坏快照按 0 处理。
+ */
+export function ownedCount(
+  inv: readonly InventorySlot[] | null | undefined, id: ItemId,
+): number {
+  if (!Array.isArray(inv)) return 0
+  let n = 0
+  for (const s of inv) {
+    if (!s || s.itemId !== id) continue
+    n += Number.isFinite(s.count) ? Math.max(0, Math.floor(s.count)) : 0
+  }
+  return n
+}
+
+/**
+ * 背包占用摘要 → 要不要预警、写什么。**纯函数**。
+ *
+ * 摘要里已经有「占用 N/M」，但那是个静态数字，玩家得自己换算「还剩几格、
+ * 满了没有」—— 而掉在地上的东西捡不进来这件事只在服务端拒绝时才知道，
+ * 那时候人已经在野外，回背包清理一趟是白跑。把这件事提前到背包页那一眼。
+ */
+export type BagFill = 'ok' | 'nearly' | 'full'
+
+export interface BagFillState {
+  fill: BagFill
+  /** 需要警告时的文案，否则空串 */
+  text: string
+}
+
+export function bagFillState(summary: BagSummary): BagFillState {
+  const total = summary && Number.isFinite(summary.total) ? summary.total : 0
+  const used = summary && Number.isFinite(summary.used) ? summary.used : 0
+  if (total <= 0) return { fill: 'ok', text: '' }
+  const free = total - used
+  if (free <= 0) {
+    return {
+      fill: 'full',
+      text: '背包满了 —— 路上掉的东西会留在地上，先卖给货郎或用掉一些',
+    }
+  }
+  if (free <= 2) {
+    return { fill: 'nearly', text: `快满了（只剩 ${free} 格）—— 想留的材料先想好` }
+  }
+  return { fill: 'ok', text: '' }
 }

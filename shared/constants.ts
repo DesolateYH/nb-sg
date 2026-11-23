@@ -146,7 +146,9 @@ export const INVENTORY_SLOTS = 8
  * 技能栏格子上限。当前最长的职业有 7 招（剑侍 / 豪杰 / 阴阳士），留一格余量。
  * **协议层用它做 cast.slot 的边界检查** —— slot 是不受信任的输入。
  */
-export const MAX_SKILL_SLOTS = 8
+// 游侠补入御箭阵、炙火长箭、风驰箭走、箭无虚发、星火长羽、万箭穿心后达到 14 招。
+// 协议形状不变，只是合法的 cast.slot 范围从 0..7 变成 0..13。
+export const MAX_SKILL_SLOTS = 14
 export const PLAYER_RESPAWN_S = 3
 
 /**
@@ -183,6 +185,12 @@ export const JINCHUANGYAO_HEAL = 100
 export const KNOCKBACK_STUN_S = 0.25
 /** 硬直期间水平速度的每子步衰减系数 */
 export const KNOCKBACK_FRICTION = 0.88
+/**
+ * 怪出手后 anim 保持 attack 的时长（秒）。**demo 自创的表现参数**：
+ * 快照频率低于模拟，若只在出招那一个子步写 attack，客户端永远收不到。
+ * 只改 anim 这一帧的读法，不改 attackCd、命中判定和伤害。
+ */
+export const MOB_ATTACK_ANIM_S = 0.32
 
 // 校验与限流
 export const NICKNAME_MAX = 12
@@ -192,12 +200,28 @@ export const CHAT_COOLDOWN_S = 2
 // Spec 第 10 节原写 40，那个数会把正常玩家判成超限，此处修正。
 export const MAX_INPUTS_PER_SEC = 90
 /**
+ * 输入子步序号的协议上界。客户端 seq 每子步 +1、从 0 起，60Hz 下跑到 1e9
+ * 要 192 天。上界存在的理由不是「抓大数」，而是**一条 seq 接近上界的毒包
+ * 会把服务端 lastSeqAccepted 顶到顶格**，之后每个正常 seq 都 <= 它、全被
+ * 当成旧包丢掉 —— 单次坏输入就把这条连接砖死。超界的帧当场按非法消息
+ * 断连，客户端重连后从 0 重新计数，比静默砖死好。
+ */
+export const MAX_INPUT_SEQ = 1_000_000_000
+/**
  * 命令闸。输入流仍是每子步一条（seq 与子步 1:1 是和解能收敛的前提，
  * 见 plan 的「对 spec 的三处修正」第 1 条），MAX_INPUTS_PER_SEC 管的是那个流；
  * 这一条只对 cmd !== null 的子步计数。超限时把 cmd 抹成 null 而不是丢掉子步——
  * 丢子步会破坏 1:1 契约，被刷接口时角色位置会两端不一致。
  */
 export const MAX_CMDS_PER_SEC = 20
+/**
+ * 非输入类动作消息（买卖、拾取、采集、社交等）的通用频率闸。
+ * input 有自己的子步/命令配额、chat 有自己的冷却，其余消息原来一条都不限：
+ * 一条 `gather`/`shopSell` 就能换一条全房广播 notice，刷起来是现成的放大器。
+ * 30 的爆发够玩家连点八格背包卖货或连续操作，20/秒把持续刷屏压到正常手速。
+ */
+export const MAX_ACTION_BURST = 30
+export const MAX_ACTIONS_PER_SEC = 20
 
 // 断线重连
 export const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 16000]
@@ -247,8 +271,9 @@ export const WS_MAX_PAYLOAD_BYTES = 32 * 1024
  *   已经堆着的快照后面：按下面 SEND_BUFFER_MAX_BYTES 那个上限、线上 78 KB/s
  *   的上行算，最多压后 0.9 秒；本机回环这一跳实测中位 0.92ms、最大 6.85ms。
  * - **太长会把人锁在自己的角色外面。** 半开连接没被清掉之前，它还占着那个
- *   token，玩家重连过来收到的是 `ALREADY_JOINED` —— 而那个码是「停止重试」。
- *   30 秒是「掉线后最多多久才能用回自己的角色」。
+ *   token，玩家重连过来收到的是 `ALREADY_JOINED`。那个码现在归为可重试
+ *   （见 protocol.ts 的 errorRetry）：客户端会退避等旧连接退场再用同一凭据
+ *   重登，那时才能拿到最新存档。30 秒是「掉线后最多多久才能用回自己的角色」。
  */
 export const PING_INTERVAL_MS = 10_000
 export const PONG_TIMEOUT_MS = 30_000

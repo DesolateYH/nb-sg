@@ -152,10 +152,10 @@ describe('markForCast', () => {
     expect(at('yinyangshi', 99)).toBe(null)
   })
 
-  it('未知职业 id 的普攻（slot<0）不留痕，返回 null 而不是抛 TypeError', () => {
-    expect(markForCast({
-      cls: 'bogus' as ClassId, slot: -1, x: 2400, y: 2400, facing: 0,
-    })).toBe(null)
+  it('未知职业的普攻不抛错，返回 null（滚动发布时的新职业）', () => {
+    const cls = '__future_class__' as ClassId
+    expect(() => at(cls, -1)).not.toThrow()
+    expect(at(cls, -1)).toBe(null)
   })
 
   /**

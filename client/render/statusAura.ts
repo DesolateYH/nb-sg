@@ -29,7 +29,7 @@ import { Y_SCALE, screenY } from './project'
 /** 同时画几种。三种以上就糊了 */
 export const AURA_MAX = 2
 
-export type AuraKind = 'dot' | 'regen' | 'slow' | 'block'
+export type AuraKind = 'dot' | 'regen' | 'slow' | 'block' | 'shield'
 
 export interface Aura {
   kind: AuraKind
@@ -53,6 +53,30 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   regen: 'regen',
   moveMul: 'slow',
   actionBlock: 'block',
+  // 减伤是护体类效果，先复用「护住」那一档光环；有了专门的盾画法再拆开
+  dmgTakenMul: 'block',
+  // 重伤是有害的持续减益，复用「掉血」那一档红调
+  healTakenMul: 'dot',
+  // 衰弱是有害的属性减益，同样走红调
+  attrDown: 'dot',
+  // 无力是有害的输出减益，走红调
+  dmgDealtMul: 'dot',
+  // 唤灵之盾有自己的护罩光环，不与昏迷的「转星」混为一谈
+  absorb: 'shield',
+  // 颤栗是有害的命中下降，走红调；轻灵/破邪是自身的防护与精准，走护体光环
+  accuracyDown: 'dot',
+  accuracyUp: 'block',
+  evasionUp: 'block',
+  // 反伤是护体类自身增益，与玄盾同一档护罩光环
+  reflect: 'shield',
+  // 破甲是有害的防御削减，与衰弱的红调一致
+  defenseDown: 'dot',
+  // 免疫是护体类自身增益，与玄盾同一档护罩光环
+  controlImmune: 'shield',
+  // 抗性是护体类自身增益，与免疫同一档
+  statusResist: 'shield',
+  // 嘲讽是护体类自身增益，与免疫同一档
+  taunt: 'shield',
 }
 
 /**
@@ -60,12 +84,18 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
  * 被 AURA_MAX 挤掉时先保留威胁最大的信息 —— 和 iconRow「有害的排前面」
  * 是同一个道理，只是这里的档位更细。
  */
-const PRIORITY: Record<AuraKind, number> = { block: 0, dot: 1, slow: 2, regen: 3 }
+const PRIORITY: Record<AuraKind, number> = { block: 0, shield: 1, dot: 1, slow: 2, regen: 3 }
 
 /** 不可叠的状态用这个中间档。太淡看不见，太浓会盖住角色 */
 const BASE_INTENSITY = 0.55
 
 export function auraFor(list: StatusNet[], max = AURA_MAX): Aura[] {
+  // 同屏绝大多数实体没有状态，而 auraFor 每帧每个实体都调一次。
+  // 空列表时建 Map + 展开 + 排序 + 切片全是白干，直接返回空结果。
+  if (list.length === 0) return []
+  // 上限归一到 0 时一个都不画：直接早退，省掉建 Map 与排序。
+  const limit = Number.isFinite(max) ? Math.max(0, Math.floor(max)) : 0
+  if (limit === 0) return []
   const best = new Map<AuraKind, Aura>()
   for (const s of list) {
     // 滚动发布时，旧客户端的快照里可能有新服务端加的状态 id。
@@ -74,9 +104,12 @@ export function auraFor(list: StatusNet[], max = AURA_MAX): Aura[] {
     const def = STATUSES[s.id]
     const kind = KIND_OF[def.effect]
     const maxStacks = def.maxStacks ?? 1
+    // 快照里的 stacks 可能是 NaN/Infinity/负数（旧客户端或坏包）。
+    // 非有限或不足一层按一层算，别让 NaN 强度传进 auraMotes 变成 0 个点。
+    const stacks = Number.isFinite(s.stacks) && s.stacks >= 1 ? s.stacks : 1
     const intensity = maxStacks > 1
       // 叠层进强度：一层起步就比不可叠的淡一点，满层到 1
-      ? Math.min(1, 0.3 + 0.7 * (Math.min(s.stacks, maxStacks) / maxStacks))
+      ? Math.min(1, 0.3 + 0.7 * (Math.min(stacks, maxStacks) / maxStacks))
       : BASE_INTENSITY
     const cur = best.get(kind)
     // 同一种画法只留一条。取「更有害 → 更浓」的那条，并列时按 id 定序，
@@ -85,12 +118,12 @@ export function auraFor(list: StatusNet[], max = AURA_MAX): Aura[] {
       || (cur.intensity === intensity && cur.id <= s.id))) continue
     best.set(kind, { kind, id: s.id, color: def.color, intensity })
   }
-  // 上限先归一到非负整数：负数交给 slice 会从**尾部**截，
-  // 结果不是「一个都不画」而是「留下前面几条」。非有限值同样按 0 处理。
-  const limit = Number.isFinite(max) ? Math.max(0, Math.floor(max)) : 0
-  return [...best.values()]
-    .sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind])
-    .slice(0, limit)
+  // limit 已在入口归一（负数/非有限按 0），上面已提前早退。
+  const vals = [...best.values()]
+  // 只有一条（空列表已在入口早退）时排序结果与插入顺序相同，白排一次。
+  // 同屏实体常常只中一种状态，跳过这一次 sort。
+  if (vals.length > 1) vals.sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind])
+  return vals.slice(0, limit)
 }
 
 /** 确定式的伪随机：同一个 i 永远给同一个数，不用建表也不用 Math.random */
@@ -143,6 +176,17 @@ export function auraMotes(aura: Aura, timeMs: number): Mote[] {
           dy: Math.sin(a) * 16 * Y_SCALE,
           r: 3.2,
           alpha: Math.min(1, 1.3 * aura.intensity),
+        })
+        break
+      }
+      case 'shield': {
+        // 护罩：贴身绕一圈稳稳转动的金色光点，不上升——读作「挡在身前」
+        const a = (timeMs / 1400) * Math.PI * 2 * 0.5 + (i / n) * Math.PI * 2
+        out.push({
+          dx: Math.cos(a) * 20,
+          dy: Math.sin(a) * 20 * Y_SCALE - 8,
+          r: 3.6,
+          alpha: Math.min(1, 1.2 * aura.intensity),
         })
         break
       }
