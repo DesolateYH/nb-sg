@@ -115,7 +115,12 @@ export function nearGatherNode(x: number, y: number): GatherNode | null {
   let best: GatherNode | null = null
   let bestD = Infinity
   for (const n of GATHER_NODES) {
-    const d = Math.hypot(x - n.x, y - n.y)
+    const dx = x - n.x
+    const dy = y - n.y
+    // 欧氏距离不小于任一轴的绝对差：一轴已经超出 GATHER_RANGE 就没必要开方。
+    // 查询点常常在采集点之间（哪一处都够不着），这一层能省掉全部 44 次开方。
+    if (Math.abs(dx) > GATHER_RANGE || Math.abs(dy) > GATHER_RANGE) continue
+    const d = Math.hypot(dx, dy)
     if (d > GATHER_RANGE || d >= bestD) continue
     bestD = d
     best = n
