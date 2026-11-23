@@ -49,6 +49,9 @@ export function iconRow(list: StatusNet[], max = ICON_MAX): StatusIcon[] {
   // 坏快照里 statuses 可能不是数组（缺失/被改成对象），list.filter 会抛，
   // 把整帧渲染打断。退化成空图标列表。
   if (!Array.isArray(list)) return []
+  // 同屏绝大多数实体没有状态，而 iconRow 每帧每实体都调；
+  // 空列表时 filter/sort/slice/map 四趟全是无用功。
+  if (list.length === 0) return []
   // 滚动发布时客户端可能比服务端旧，快照里会出现本地状态表没有的 id。
   // 先过滤掉未知 id：否则读 STATUSES[id].harmful 会让整帧渲染直接抛错。
   // 先过形状再读 id：快照数组里混进 null / 标量时 s.id 会当场抛错，
