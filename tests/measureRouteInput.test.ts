@@ -26,9 +26,15 @@ describe('measure-route.mjs 的参数边界', () => {
     expect(out).not.toMatch(/NaN/)
   }, TEST_MS)
 
-  it('--repeat=0 时干净报错退出，不跑出空结果假成功', async () => {
-    const { status, out } = await runScript(SCRIPT, ['--repeat', '0', '--only', 'jianshi:12:solo'])
+  it.each(['0', '-1', '1.5'])('--repeat=%s 时干净报错退出，不跑出空结果假成功', async (v) => {
+    const { status, out } = await runScript(SCRIPT, ['--repeat', v, '--only', 'jianshi:12:solo'])
     expect(status, out).toBe(1)
     expect(out).toMatch(/--repeat/)
+  }, TEST_MS)
+
+  it.each(['jianshi:0:solo', 'jianshi:12:'])('--only=%s 等级/模式缺失时干净报错', async (only) => {
+    const { status, out } = await runScript(SCRIPT, ['--only', only])
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/only/)
   }, TEST_MS)
 })
