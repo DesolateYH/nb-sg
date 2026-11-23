@@ -46,6 +46,7 @@ export function statusRows(list: StatusNet[] | null | undefined): StatusRow[] {
       case 'defenseDown': desc = `防御 −${mag} 点`; break
       case 'controlImmune': desc = '免疫控制与减速'; break
       case 'statusResist': desc = `异常时长 −${Math.round(mag * 100)}%`; break
+      case 'taunt': desc = '敌人强制锁定自己'; break
     }
     out.push({ name: def.name, remain, desc, off: !def.harmful })
   }

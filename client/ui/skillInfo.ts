@@ -56,6 +56,8 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
         return `${def.name} 免疫控制与减速，持续 ${a.duration} 秒${cap}${trigger}`
       case 'statusResist':
         return `${def.name} 异常持续时间 −${Math.round((a.mag ?? 0) * 100)}%，持续 ${a.duration} 秒${cap}${trigger}`
+      case 'taunt':
+        return `${def.name} 强制敌人锁定自己，持续 ${a.duration} 秒${cap}${trigger}`
     }
   })
 }

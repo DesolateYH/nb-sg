@@ -75,6 +75,8 @@ const KIND_OF: Record<StatusDef['effect'], AuraKind> = {
   controlImmune: 'shield',
   // 抗性是护体类自身增益，与免疫同一档
   statusResist: 'shield',
+  // 嘲讽是护体类自身增益，与免疫同一档
+  taunt: 'shield',
 }
 
 /**

@@ -26,6 +26,8 @@ export type StatusId =
   | 'zhiliao'
   // demo 自创：抗性（缩短挂到身上的异常时长）
   | 'kangxing'
+  // demo 自创：嘲讽（强制敌人锁定自己）
+  | 'chaofeng'
 
 export type StatusEffect =
   | 'dot' | 'regen' | 'moveMul' | 'actionBlock'
@@ -40,6 +42,8 @@ export type StatusEffect =
   | 'controlImmune'
   /** 异常时长抗性比例，读法见 shared/statusResist.ts */
   | 'statusResist'
+  /** 嘲讽标记，读法见 shared/taunt.ts */
+  | 'taunt'
 
 export interface StatusDef {
   /** 官方叫法 */
@@ -221,6 +225,9 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   // demo 自创：抗性。mag 是异常时长削减比例，封顶 80%（防止完全免疫一切）。
   // 与免疫（mianyi）的区别：免疫是完全挡住控制清单，抗性是缩短**所有**异常
   kangxing: { name: '抗性', glyph: '抗', color: 0x9fd4e8, harmful: false, effect: 'statusResist' },
+
+  // demo 自创：嘲讽。持续时间 6 秒（自创），带此状态者成为敌人的强制目标
+  chaofeng: { name: '嘲讽', glyph: '嘲', color: 0xf0a05f, harmful: false, effect: 'taunt' },
 }
 
 /**
