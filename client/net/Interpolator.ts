@@ -60,9 +60,12 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
     // 在入队时剔掉（等于该帧里它消失，下一有效帧按新出现实体吸附）。
     // 剔完**拷一层**再存：调用方手里还捏着原对象的引用，事后改一下
     // （复用对象、对象池）就会绕过上面的守门直接毒化缓冲。
-    const clean = items
-      .filter((e) => e != null && Number.isFinite(e.x) && Number.isFinite(e.y))
-      .map((e) => ({ ...e }))
+    // 一趟循环同时做有限性守门与浅拷：原来的 filter+map 走两趟还造中间数组，
+    // 而每个快照到达时都要跑（20Hz × 同屏实体数）。
+    const clean: T[] = []
+    for (const e of items) {
+      if (e != null && Number.isFinite(e.x) && Number.isFinite(e.y)) clean.push({ ...e })
+    }
     this.frames.push({ timeMs, items: clean })
     if (this.frames.length > MAX_FRAMES) {
       this.frames.splice(0, this.frames.length - MAX_FRAMES)
