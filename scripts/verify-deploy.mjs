@@ -10,12 +10,26 @@ import { parseDeployBase } from './lib/deployArgs.mjs'
 import { createChecker } from './lib/check.mjs'
 import { expectAssetPrefix, bundleDownloadOk } from './lib/deployAssets.mjs'
 
-const { base, wsUrl, basePath } = parseDeployBase(process.argv[2])
+let base, wsUrl, basePath
+try {
+  ({ base, wsUrl, basePath } = parseDeployBase(process.argv[2]))
+} catch (e) {
+  console.error(e.message)
+  process.exit(1)
+}
 const checker = createChecker()
 const check = checker.check.bind(checker)
 
 // ---------- 1. 静态资源 ----------
-const page = await fetch(base)
+// 验的就是「站点是否健康」，fetch 自己失败时也要给可读 FAIL，
+// 不能甩一栈 fetch failed —— 那会让诊断脚本看起来像坏了。
+let page
+try {
+  page = await fetch(base)
+} catch (e) {
+  console.error(`FAIL  站点不可达：${e.message}`)
+  process.exit(1)
+}
 const html = await page.text()
 check('页面可访问', page.status === 200, `HTTP ${page.status}`)
 check('是本游戏的页面', html.includes('id="join"') && html.includes('巴郡东郊'))
