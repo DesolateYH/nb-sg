@@ -325,6 +325,22 @@ describe('stepProjectile 追踪弹道', () => {
     expect(pr.x).toBeGreaterThan(1200)
   })
 
+  it('追踪目标坐标非有限时忽略目标保持直线，不把 vx/x/traveled 毒成 NaN', () => {
+    // Infinity/Infinity = NaN：目标坏一个坐标，整发弹丸当帧坐标变 NaN，
+    // 命中距离判定全失效，等于穿透所有目标。
+    const pr = mkProj()
+    expect(stepProjectile(pr, SIM_DT, MAP, { x: Infinity, y: 1200 })).toBe(true)
+    expect(pr.vx).toBe(420)
+    expect(pr.vy).toBe(0)
+    expect(pr.x).toBeGreaterThan(1200)
+    expect(Number.isFinite(pr.traveled)).toBe(true)
+
+    const pr2 = mkProj()
+    expect(stepProjectile(pr2, SIM_DT, MAP, { x: NaN, y: NaN })).toBe(true)
+    expect(pr2.vx).toBe(420)
+    expect(Number.isFinite(pr2.traveled)).toBe(true)
+  })
+
   it('飞够 maxRange 后销毁', () => {
     const pr = mkProj({ maxRange: 30 })
     let alive = true

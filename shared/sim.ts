@@ -518,7 +518,10 @@ export function stepProjectile(
     if (pr.traveled >= pr.maxRange) return false
     return true
   }
-  if (targetPos && speed > 0) {
+  // 目标坐标非有限（脏快照 / 坏同步）时不能追踪：dx/d 会是 Infinity/Infinity
+  // = NaN，把 vx/x/traveled 全毒成 NaN，命中距离判定失效，当帧穿透所有目标。
+  // 忽略这种目标，按原方向直飞。
+  if (targetPos && Number.isFinite(targetPos.x) && Number.isFinite(targetPos.y) && speed > 0) {
     const dx = targetPos.x - pr.x
     const dy = targetPos.y - pr.y
     const d = Math.hypot(dx, dy)
