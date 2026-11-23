@@ -56,6 +56,10 @@ export function ringRadiusAt(base: number, angle: number): number {
 }
 
 export function ringAt(x: number, y: number): Terrain {
+  // 非有限坐标经 hypot/atan2 仍是 NaN，四次半径比较全为假会掉进最后的
+  // 'scree'，把坏快照说成最外围、最危险的一带。与 weatherAt 对非有限 tick
+  // 退化成晴天的口径一致：坏读数落到安全的第一档（中心村竹林）。
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return 'bamboo'
   const dx = x - CENTER_X
   const dy = y - CENTER_Y
   const d = Math.hypot(dx, dy)

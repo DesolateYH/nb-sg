@@ -21,4 +21,15 @@ describe('gatherDistribution', () => {
       expect(ringAt(n.x, n.y), n.id).toBe(ITEM_RING[n.item])
     }
   })
+
+  it('非有限坐标退化成中心村地带，不把坏快照误判成最外环', () => {
+    // 与 weatherAt 对非有限 tick 退化成晴天同一口径：坏读数要落到安全的第一档。
+    // NaN 会让四次半径比较全为假，旧实现直接掉进最后的 'scree' —— 等于把
+    // 坏坐标说成最外围、最危险的一带，下游按它挑地表/怪种/道具全跟着错。
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      expect(ringAt(bad, bad)).toBe('bamboo')
+      expect(ringAt(bad, 0)).toBe('bamboo')
+      expect(ringAt(0, bad)).toBe('bamboo')
+    }
+  })
 })
