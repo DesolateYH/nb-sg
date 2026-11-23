@@ -56,6 +56,7 @@ describe('verify-deploy.mjs 的失败收尾', () => {
       const out = lastOut
       expect(status, out).toBe(1)
       expect(out).toContain('后续检查跳过')
+      expect(out).toMatch(/\d+ 项失败，后续检查跳过/)
       expect(out).not.toContain('TypeError')
     } finally {
       for (const c of wss.clients) c.terminate()

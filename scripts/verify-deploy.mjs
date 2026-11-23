@@ -7,14 +7,11 @@
 // join 应答、快照推送、输入是否真的被权威服务器应用、两个客户端能否互相看见。
 import WebSocket from 'ws'
 import { parseDeployBase } from './lib/deployArgs.mjs'
+import { createChecker } from './lib/check.mjs'
 
 const { base, wsUrl, basePath } = parseDeployBase(process.argv[2])
-let failed = 0
-
-function check(label, ok, detail = '') {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? '  ' + detail : ''}`)
-  if (!ok) failed++
-}
+const checker = createChecker()
+const check = checker.check.bind(checker)
 
 // ---------- 1. 静态资源 ----------
 const page = await fetch(base)
@@ -68,7 +65,7 @@ check('收到快照', a.snaps.length > 0, `${a.snaps.length} 个`)
 // 版本不符拒掉时 b.snaps 是空的，后面的 lastB.players 会抛 TypeError ——
 // 而那正是这个脚本要诊断的「部署好了但有人连不进来」场景
 if (!a.id || a.snaps.length === 0 || !b.id || b.snaps.length === 0) {
-  console.log(`\n${failed} 项失败，后续检查跳过`)
+  console.log(`\n${checker.failed} 项失败，后续检查跳过`)
   process.exit(1)
 }
 
@@ -102,5 +99,5 @@ check('乙能看见甲', !!lastB.players.find((p) => p.id === a.id))
 a.ws.close()
 b.ws.close()
 
-console.log(`\n${failed === 0 ? '全部通过' : failed + ' 项失败'}`)
-process.exit(failed === 0 ? 0 : 1)
+console.log(`\n${checker.failed === 0 ? '全部通过' : checker.failed + ' 项失败'}`)
+process.exit(checker.failed === 0 ? 0 : 1)
