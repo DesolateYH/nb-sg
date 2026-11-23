@@ -156,12 +156,20 @@ export class SaveCoordinator {
    */
   recover(token: string): RecoveredProfile | null {
     const parked = this.offline.get(token)
-    if (parked) {
-      this.offline.delete(token)
-      return { profile: parked, unsaved: true }
-    }
+    if (parked) return { profile: parked, unsaved: true }
     const loaded = this.repo?.load(token) ?? null
     return loaded ? { profile: loaded, unsaved: false } : null
+  }
+
+  /**
+   * 入场成功之后才摘掉那条离线记录。
+   *
+   * recover 曾经顺手删掉它，可重登路径在 recover 之后还要建角色、恢复存档、
+   * 登记连接；任何一步抛错都会走到 reject，而那份**从没写进库的进度**已经
+   * 没了。现在它一直留在表里，直到新连接真正接管才提交删除。
+   */
+  commitRecovery(token: string | undefined): void {
+    if (token !== undefined) this.offline.delete(token)
   }
 
   /**

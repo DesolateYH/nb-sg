@@ -1075,6 +1075,8 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
         chatCooldown: 0,
         actionBudget: MAX_ACTION_BURST,
       })
+      // 角色真正接管成功，才把离线待保存那份摘掉（见 commitRecovery）
+      room.saves.commitRecovery(msg.token)
       playerId = id
       // 入场成功，入场期限不再适用。**必须在这里标**：漏了的话一个正在玩的人
       // 会在入场期限到点时被当成「连上来什么都没说」关掉

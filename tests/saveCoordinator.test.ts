@@ -236,6 +236,7 @@ describe('同凭据立即重登', () => {
     saves.retire('a')
 
     saves.recover('tok-a')
+    saves.commitRecovery('tok-a') // 入场成功后由 net.ts 提交删除
     // 新会话换了 playerId，同一个凭据，进度已经往前走了
     const newer = { ...PROFILE, level: 9, wuzhu: 9999 }
     delete online.a
