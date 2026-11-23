@@ -473,7 +473,11 @@ export function isClassId(v: unknown): v is ClassId {
  */
 export function damageOf(atk: number, dmgMul: number): number {
   if (!Number.isFinite(atk) || !Number.isFinite(dmgMul) || atk < 0 || dmgMul < 0) return 0
-  return Math.round(atk * dmgMul)
+  const dmg = atk * dmgMul
+  // 两个有限数相乘仍可能溢出（MAX_VALUE × 2 = Infinity），Math.round 不会把它
+  // 收回来；这样的值写进 hp 会让后续所有比较恒假，按非法伤害当 0 处理。
+  if (!Number.isFinite(dmg)) return 0
+  return Math.round(dmg)
 }
 
 /**

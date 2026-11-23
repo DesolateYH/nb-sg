@@ -134,6 +134,16 @@ describe('派生查询', () => {
     expect(damageOf(Infinity, 1.5)).toBe(0)
     expect(damageOf(10, Infinity)).toBe(0)
   })
+
+  it('damageOf 溢出成 Infinity 时返回 0 —— 有限输入乘出无限也不能写进血量', () => {
+    // MAX_VALUE 本身是有限数，现有守门放它过去；乘 2 之后溢出成 Infinity，
+    // Math.round(Infinity) 还是 Infinity，写进 hp 后任何比较都恒假。
+    expect(damageOf(Number.MAX_VALUE, 2)).toBe(0)
+    expect(damageOf(Number.MAX_VALUE, -2)).toBe(0)
+    expect(damageOf(-Number.MAX_VALUE, 2)).toBe(0)
+    // 没溢出的大数仍然正常结算，不能被连带削掉
+    expect(damageOf(Number.MAX_VALUE, 0.5)).toBeGreaterThan(0)
+  })
 })
 
 describe('maxHpFor 输入清洗', () => {
