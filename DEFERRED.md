@@ -643,3 +643,30 @@ tier 4（协议 schema / 部署 infra / 依赖升级），无 package.json/lock 
   `codex` tab 并用 `scripts/shot.mjs` 截图验收即可。
 - **图鉴点亮时播特效 / 音效** — 画面改动，node 环境测不到；等接了 Menu tab 后按
   `tests/_probe` 之外的既有渲染测试口径补截图验收。
+
+## LANE AT/5（2026-11-23，世界探索 / 叙事 / 内容，恰好 50 轮，4624 → 4831 测试）
+
+50 轮全部为 tier 2 的 `shared/world/` 纯数据模块 + 对应 node 单测，全部经红线与固定
+falsifier 会话评审通过；4 次 REJECT 均按 failure_scenario 修复后重审 PASS，无丢弃项。
+未触碰 tier 4：无协议/存档 schema 变更、无部署 infra、无依赖升级、无 package.json/lock 改动，
+无 push / 远端 / 生产操作。
+
+因「纯派生、不进协议」边界而**没做**、但真实的后续项：
+
+- **藏宝/寻宝链的真实奖励与埋宝实体**（`treasureMap` / `treasureHunt`）：目前宝藏坐标从
+  既有地标现算，线索是纯文案，玩家按图走到地标后没有「挖出东西」的服务端实体与奖励结算。
+  要做需新增宝藏实体类型、发现状态字段与协议，属 schema 变更（tier 4）。
+- **福币真正进背包**：`luckyCoin` 只是坐标+tick 的纯派生彩头，没有服务端实体、拾取事件与
+  五铢入账。接进掉落/拾取链路需要新实体与协议字段（tier 4）。
+- **彩蛋 / 书信 / 铭文 / 谜语的「已发现」持久化**：现在全部由外部传入的 id 列表现算，
+  换机重登按同一列表复算。若要服务端记住「你什么时候撞见/解开」，需给 SelfNet 与存档
+  增加 discovered 字段并做旧存档迁移（tier 4）。有限元叙事层已就绪，接线时只需换数据源。
+- **NPC 日程真的移动 NPC**：`npcSchedule` 只是「这会儿不在摊上」的叙事说法，不改变实际
+  位置。真要按时辰挪 NPC 需服务端权威位置状态 + 寻路/碰撞（tier 4）。
+- **天象影响画面/战斗**：`skyEvent` 只产文案，不挂光效、不改战斗。要让星河/血月真的改变
+  光照或数值，需两端认同同一世界事件状态（tier 4），与 LANE AN 的边界一致。
+- **客户端呈现接线**：本批 50 个模块的文案/行数据尚未接进 `GameScene` / `Hud` / `Menu` /
+  `WorldMapView`。接线改的是渲染路径，须用 `scripts/shot.mjs` 截图验收，不是 node 单测能覆盖。
+  优先接：`mapAnnotation`（地图批注）、`regionReveal`（跨带横幅）、`explorationJournal`
+  （探索日志）与 `explorationBadge`（徽章）到现有 HUD/菜单通道，复用既有成就与聊天通道即可，
+  不需要新协议。
