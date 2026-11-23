@@ -38,6 +38,13 @@ const arg = (n, d) => {
 }
 const BOTS = Number(arg('bots', 20))
 const SEC = Number(arg('sec', 10))
+// --stall 写成 0 / 负数 / 非数字时下面的采样循环一次都不跑，samples=[]，
+// samples.at(-1)[1] 会甩一个看不懂的 TypeError。参数写错先给人话并退出
+const STALL = Number(arg('stall', 60))
+if (!Number.isInteger(STALL) || STALL < 1) {
+  console.error('参数错误：--stall 至少给一个正整数，例如 --stall 60')
+  process.exit(1)
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const bytes = (s) => Buffer.byteLength(s, 'utf8')
 
@@ -205,7 +212,7 @@ victim.ws._socket.pause() // 不再从 TCP 读：内核窗口填满之后服务�
 const before = others.map((b) => b.snaps)
 const vStart = performance.now()
 const samples = []
-for (let i = 0; i < Number(arg('stall', 60)); i++) {
+for (let i = 0; i < STALL; i++) {
   await sleep(1000)
   samples.push([
     (performance.now() - vStart) / 1000,
