@@ -777,3 +777,25 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **评审固定会话 `ses-falsify-si-as`**：`opencode run --session ses-falsify-si-as
   --model opencode-go/hy4-flash-free --agent general --auto`，只给 claim + 精简 diff + 逐字 RED/GREEN，
   不给推理与 backlog。REJECT 后同一会话继续，先把 failure_scenario 变成失败测试再修。
+## 2026-11-23 LANE AT/5 自我迭代沉淀（世界探索 / 叙事 / 内容，恰好 50 轮，4624 → 4831）
+
+- **叙事/探索内容的最佳落点**：地标传说、编年史、NPC 对话/好感/传闻/关系/小传/赠礼/暗号/日程、
+  四季时辰、天气预兆/招呼、区域回响/险境/旁白/方言/色彩、寻宝/彩蛋/福币、旅途/回城/商队文案
+  全部做成 `shared/world/` 下不依赖环境的纯数据模块；解锁与进度判据一律来自外部传入的 id 列表
+  （与 `explorationProgress` 同一口径），两端现算、不进协议、不进存档。名字/坐标/数值都从
+  WAYSTATIONS / LANDMARKS / MOBS / ITEMS / GATHER_NODES / FESTIVAL_IDS / REGIONS 现取，
+  只在注释里标 demo 自创。这套模式连做 50 个模块没有一次触碰 tier 4。
+- **每轮一个闸脚本**：把 GREEN 单文件 vitest + `tsc --noEmit` + `redline-check.sh` + 固定会话
+  falsifier 串成 `.self-iteration/gate.sh`，每轮一次调用。**但闸脚本必须检查 typecheck 的退出码**：
+  本轮 gate 只 `tail` 了输出没看 `$?`，round 38 的 4 条 TS18047 一路绿到收尾才被全量 typecheck
+  抓出来（补非空断言后修掉）。判据永远是「输出 + 退出码」，不是「没看到红字」。
+- **两个被评审抓出的纯函数经典坑**：① `OBJ[key] ?? 默认` 会读到 `Object.prototype` 的
+  `toString`/`constructor`/`__proto__`，把函数源码泄漏进文案（photoSpot 天气、weatherGreeting
+  各中一次）——查表前必须 `Object.prototype.hasOwnProperty.call(OBJ, key)`；② JS 的 `%` 保留符号，
+  坐标哈希用负坐标会索引到 `rows[-1]` 得到 `{}`——取模要 `((raw % len) + len) % len`。
+  另：`(n*(n-1))/2` 在 n=0 得 `-0`，严格 `toBe(0)` 会挂，先判 `n<2 ? 0 : ...`。
+- **评审固定会话 `ses-falsify-si-at`**：`opencode run --session ses-falsify-si-at
+  --model opencode-go/hy4-flash-free --agent general --auto`，prompt 只给 CLAIM + 完整 diff +
+  逐字 RED/GREEN，明确「Do NOT run the full test suite」。4 次 REJECT 全部是真实边界缺陷
+  （null 解锁、坏等级钳到 0、天气原型键泄漏、同带旅途对称/完成文案漏计数/负坐标/-0），
+  把 failure_scenario 直接写成新的失败断言再修、同一会话重审即 PASS。
