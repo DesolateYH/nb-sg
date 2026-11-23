@@ -30,24 +30,32 @@ function arg(name, fallback = null) {
   const v = argv[i + 1]
   return v && !v.startsWith('--') ? v : true
 }
+// 布尔开关靠 arg() 返回 true 工作，但数值开关拿到 true 会被 Number(true) 悄悄变成 1。
+// 数值字段统一走这里：无值就当 NaN，交给下方校验说人话退出。
+function numArg(name, fallback) {
+  const v = arg(name, null)
+  if (v === null) return Number(fallback)
+  return v === true ? NaN : Number(v)
+}
+
 const OPT = {
-  bots: Number(arg('bots', 7)),
-  seconds: Number(arg('sec', 20)),
+  bots: numArg('bots', 7),
+  seconds: numArg('sec', 20),
   browser: !arg('no-browser', false),
   build: arg('build', 'on') !== 'off',
   // 阈值。默认值是在这台机器的基线上定的，压到更多人时用命令行放宽。
   //
   // tick 19.4 而不是 19.5：`setInterval(50)` 本身就不精确，空载也只有 19.5 上下，
   // 卡到 19.4 以下才说明 runTick 真的超预算了。
-  tickHzMin: Number(arg('tick-min', 19.4)),
-  frameP95Max: Number(arg('frame-p95-max', 40)),
-  blockMax: Number(arg('block-max', 200)),
+  tickHzMin: numArg('tick-min', 19.4),
+  frameP95Max: numArg('frame-p95-max', 40),
+  blockMax: numArg('block-max', 200),
   // 每客户端线路入站上限。线上那台的公网上行实测 ~78 KB/s，8 个人分摊
   // 就是不到 10 KB/s 一个人 —— 这一栏是**唯一直接对着线上瓶颈的闸**
-  kbMax: Number(arg('kb-max', 10)),
+  kbMax: numArg('kb-max', 10),
   // 快照到达间隔的 p95。标称 50ms，150 已经是「三帧才来一次」——
   // 再高客户端手里的位置就旧得连 RANGE_SLACK 都盖不住了
-  gapP95Max: Number(arg('gap-p95-max', 150)),
+  gapP95Max: numArg('gap-p95-max', 150),
   // 采一份 CPU profile，打印自身耗时前 20 的函数。诊断用 ——
   // 「主线程被占住 1000ms/s」只说明堵了，不说明堵在哪，而没有这一栏就只能靠猜
   profile: !!arg('profile', false),
