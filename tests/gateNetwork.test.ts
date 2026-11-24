@@ -1,0 +1,110 @@
+import { describe, it, expect } from 'vitest'
+import {
+  GATES, gateOf, isGateId, gateBetween, shortestGateRoute, routeToll, routeHops,
+  type GateId, type GateNode,
+} from '../shared/world/gateNetwork'
+
+describe('九域关隘路网 gateNetwork', () => {
+  const nodes: GateNode[] = [
+    'beimo', 'tianqiong', 'donglai',
+    'xichui', 'zhongzhou', 'donghai',
+    'huoshan', 'youxu', 'nanjiang',
+  ]
+
+  it('十二道关隘连接九域的相邻对：每条边两端是真域且不同，无重复边', () => {
+    expect(GATES).toHaveLength(12)
+    const seen = new Set<string>()
+    for (const g of GATES) {
+      expect(nodes).toContain(g.from)
+      expect(nodes).toContain(g.to)
+      expect(g.from).not.toBe(g.to)
+      const key = [g.from, g.to].sort().join('|')
+      expect(seen.has(key), key).toBe(false)
+      seen.add(key)
+      expect(g.toll).toBeGreaterThan(0)
+      expect(g.capacity).toBeGreaterThan(0)
+      expect(Number.isFinite(g.openAt)).toBe(true)
+    }
+  })
+
+  it('gateOf / isGateId 收窄不受信任的 id', () => {
+    expect(gateOf('g-zhongzhou-donghai')?.name).toBe('东海关')
+    expect(gateOf('g-nope')).toBeNull()
+    expect(gateOf('toString')).toBeNull()
+    expect(gateOf(42 as unknown as string)).toBeNull()
+    expect(isGateId('g-beimo-tianqiong')).toBe(true)
+    expect(isGateId('nope')).toBe(false)
+  })
+
+  it('gateBetween 找到相邻两域之间唯一的关隘', () => {
+    expect(gateBetween('zhongzhou', 'donghai')?.id).toBe('g-zhongzhou-donghai')
+    expect(gateBetween('donghai', 'zhongzhou')?.id).toBe('g-zhongzhou-donghai')
+    expect(gateBetween('beimo', 'nanjiang')).toBeNull()
+  })
+
+  it('最短路：相邻域直接过关，toll 就是那一关的过路费', () => {
+    const route = shortestGateRoute('zhongzhou', 'donghai')!
+    expect(route.gates).toEqual(['g-zhongzhou-donghai'])
+    expect(route.nodes).toEqual(['zhongzhou', 'donghai'])
+    expect(route.hops).toBe(1)
+    expect(route.toll).toBe(35)
+  })
+
+  it('最短路：跨越九域按过路费求和取全局最优，不是逐段贪心', () => {
+    // beimo→tianqiong(40)→zhongzhou(30)→youxu(30)→nanjiang(30) = 130
+    // 经 xichui 的路线是 140，经 donghai 的是 175 —— 最优唯一。
+    const route = shortestGateRoute('beimo', 'nanjiang')!
+    expect(route.gates).toEqual([
+      'g-beimo-tianqiong', 'g-tianqiong-zhongzhou',
+      'g-zhongzhou-youxu', 'g-youxu-nanjiang',
+    ])
+    expect(route.nodes).toEqual(['beimo', 'tianqiong', 'zhongzhou', 'youxu', 'nanjiang'])
+    expect(route.toll).toBe(130)
+    expect(route.hops).toBe(4)
+  })
+
+  it('未开启的关隘被绕行：now=0 时天中关(openAt=100)不可走', () => {
+    const route = shortestGateRoute('beimo', 'nanjiang', { now: 0 })!
+    expect(route.gates).not.toContain('g-tianqiong-zhongzhou')
+    expect(route.gates).toEqual([
+      'g-beimo-xichui', 'g-xichui-zhongzhou',
+      'g-zhongzhou-youxu', 'g-youxu-nanjiang',
+    ])
+    expect(route.toll).toBe(140)
+  })
+
+  it('容量满的关隘被绕行：东海关用满后不能再走', () => {
+    const used = { 'g-zhongzhou-donghai': 3 }
+    const route = shortestGateRoute('zhongzhou', 'donghai', { used })!
+    expect(route.gates).not.toContain('g-zhongzhou-donghai')
+    expect(route.nodes[route.nodes.length - 1]).toBe('donghai')
+    // 绕行 zhongzhou→youxu(30)→nanjiang(30)→donghai(35) = 95
+    expect(route.toll).toBe(95)
+  })
+
+  it('同域返回零跳路线；孤岛/坏 id 返回 null，绝不产出半截路线', () => {
+    expect(shortestGateRoute('zhongzhou', 'zhongzhou')).toEqual({
+      nodes: ['zhongzhou'], gates: [], toll: 0, hops: 0,
+    })
+    const ids = nodes as string[]
+    for (const from of ids) {
+      for (const to of ids) {
+        const r = shortestGateRoute(from as GateNode, to as GateNode)
+        expect(r, `${from}->${to}`).not.toBeNull()
+        expect(r!.nodes[0]).toBe(from)
+        expect(r!.nodes[r!.nodes.length - 1]).toBe(to)
+        expect(r!.gates).toHaveLength(r!.hops)
+      }
+    }
+    expect(shortestGateRoute('nope' as GateNode, 'zhongzhou')).toBeNull()
+  })
+
+  it('routeToll / routeHops 逐关求和，未知 id 计 0 且不产 NaN', () => {
+    const gates: GateId[] = ['g-beimo-tianqiong', 'g-tianqiong-zhongzhou']
+    expect(routeToll(gates)).toBe(70)
+    expect(routeHops(gates)).toBe(2)
+    expect(routeToll(['g-nope' as GateId])).toBe(0)
+    expect(routeToll(null as unknown as GateId[])).toBe(0)
+    expect(routeHops(null as unknown as GateId[])).toBe(0)
+  })
+})
