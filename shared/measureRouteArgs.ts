@@ -26,6 +26,15 @@ export type ParseOnlyResult =
   | { ok: true; spec: OnlySpec }
   | { ok: false; reason: OnlyReason }
 
+/** 等级只认十进制正整数字面量：0x10 / +12 / 1e2 / 012 / 尾随空格都不算 */
+const DECIMAL_INT = /^[1-9]\d*$/
+
+function parseLevel(text: string): number | null {
+  if (!DECIMAL_INT.test(text)) return null
+  const n = Number(text)
+  return Number.isSafeInteger(n) ? n : null
+}
+
 /** 解析 jianshi:12:solo。失败时给出**具体原因**，而不是一句笼统的格式提示 */
 export function parseOnlySpec(value: unknown): ParseOnlyResult {
   if (typeof value !== 'string' || value.length === 0) {
@@ -37,8 +46,8 @@ export function parseOnlySpec(value: unknown): ParseOnlyResult {
   const [cls, lv, mode] = parts
   // id 是不可信输入，走现成的类型守卫收窄；别把原型链键当成合法职业
   if (!isClassId(cls)) return { ok: false, reason: 'bad-class' }
-  const level = Number(lv)
-  if (!Number.isInteger(level) || level <= 0) return { ok: false, reason: 'bad-level' }
+  const level = parseLevel(lv)
+  if (level === null) return { ok: false, reason: 'bad-level' }
   if (mode === '') return { ok: false, reason: 'missing-mode' }
   if (mode !== 'solo' && mode !== 'party') return { ok: false, reason: 'bad-mode' }
   return { ok: true, spec: { cls, level, mode } }

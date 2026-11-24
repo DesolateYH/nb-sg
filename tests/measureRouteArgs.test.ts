@@ -23,3 +23,24 @@ describe('measure-route --only 参数解析', () => {
     if (!r.ok) expect(argErrorText(r)).toContain('--only')
   })
 })
+
+describe('measure-route --only 等级边界', () => {
+  it.each([
+    'jianshi:0x10:solo', 'jianshi:+12:solo', 'jianshi:12 :solo',
+    'jianshi:1e2:solo', 'jianshi:012:solo',
+  ])('--only=%s 非十进制正整数写法一律拒绝', (value) => {
+    expect(parseOnlySpec(value)).toEqual({ ok: false, reason: 'bad-level' })
+  })
+
+  it('超出安全整数与非有限等级拒绝，合法十进制仍通过', () => {
+    expect(parseOnlySpec('jianshi:9007199254740993:solo')).toEqual({
+      ok: false, reason: 'bad-level',
+    })
+    expect(parseOnlySpec('jianshi:Infinity:solo')).toEqual({
+      ok: false, reason: 'bad-level',
+    })
+    expect(parseOnlySpec('jianshi:25:solo')).toEqual({
+      ok: true, spec: { cls: 'jianshi', level: 25, mode: 'solo' },
+    })
+  })
+})
