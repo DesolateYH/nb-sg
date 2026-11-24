@@ -10,7 +10,9 @@ import {
   COAST_DOMAIN, coastPointAt, coastPolyline,
   PORTS, FERRY_ROUTES, ferryRoutesFrom, ferryBetween,
   nearestCoastPoint, distanceToCoast, portsNear, portOf,
+  nearestPortTo, portForTown, ferriesForTown,
 } from '../shared/world/coastline'
+import { TOWNS } from '../shared/world/towns'
 
 describe('coastline —— 核心采样', () => {
   it('同一参数采到同一点，且坐标落在全域边界内', () => {
@@ -105,5 +107,30 @@ describe('coastline —— 边界与坏值守门', () => {
     expect(portOf('__proto__')).toBeNull()
     expect(portOf('')).toBeNull()
     expect(ferryBetween('__proto__', 'toString')).toBeNull()
+  })
+})
+
+describe('coastline —— 与既有城镇数据集成', () => {
+  it('每座既有城镇都能挂到最近的港口，距离不比别的港口远', () => {
+    expect(TOWNS.length).toBe(9)
+    for (const t of TOWNS) {
+      const link = portForTown(t.id)
+      expect(link).not.toBeNull()
+      expect(PORTS).toContain(link!.port)
+      expect(Number.isFinite(link!.distance)).toBe(true)
+      expect(link!.distance).toBeGreaterThanOrEqual(0)
+      for (const other of PORTS) {
+        expect(link!.distance).toBeLessThanOrEqual(Math.hypot(t.x - other.x, t.y - other.y) + 1e-9)
+      }
+    }
+  })
+
+  it('城镇问问航线来自它挂靠的港口；未知/坏 id 返回空', () => {
+    const link = portForTown('cun')!
+    expect(ferriesForTown('cun')).toEqual(ferryRoutesFrom(link.port.id))
+    expect(ferriesForTown('cun').length).toBeGreaterThan(0)
+    expect(portForTown('__proto__')).toBeNull()
+    expect(ferriesForTown('no-such-town')).toEqual([])
+    expect(nearestPortTo(NaN, NaN)).toBeNull()
   })
 })

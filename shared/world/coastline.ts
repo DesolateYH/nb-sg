@@ -8,6 +8,7 @@
  * ⚠ 港口名、渡轮票价与航行时长是 demo 自创（官方考据没有海路表）。
  */
 import { MAP_W } from '../constants'
+import { townOf } from './towns'
 
 /** 全域海岸线的坐标域。与 WORLD_SCALE=3 的大世界对齐（28800²）。 */
 export const COAST_DOMAIN = {
@@ -194,4 +195,43 @@ export function ferryBetween(from: string, to: string): FerryRoute | null {
   if (typeof from !== 'string' || typeof to !== 'string') return null
   return FERRY_ROUTES.find((r) =>
     (r.from === from && r.to === to) || (r.from === to && r.to === from)) ?? null
+}
+
+/** 与既有 TOWNS 的挂靠关系：城镇不存港口 id，按坐标现算最近的真港口。 */
+export interface TownPortLink {
+  townId: string
+  port: Port
+  distance: number
+}
+
+/** 离给定坐标最近的港口；坏坐标返回 null，不让 NaN 混进距离。 */
+export function nearestPortTo(x: number, y: number): TownPortLink | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  let best: Port | null = null
+  let bestD = Infinity
+  for (const p of PORTS) {
+    const d = Math.hypot(x - p.x, y - p.y)
+    if (d < bestD) {
+      bestD = d
+      best = p
+    }
+  }
+  return best ? { townId: '', port: best, distance: bestD } : null
+}
+
+/**
+ * 既有城镇 → 最近港口。id 走 townOf 的自有键查表，未知 id / 原型键
+ * 一律回退 null —— 不凭 id 猜港口，坐标变了挂靠会跟着变。
+ */
+export function portForTown(townId: string): TownPortLink | null {
+  const town = townOf(townId)
+  if (!town) return null
+  const link = nearestPortTo(town.x, town.y)
+  return link ? { townId: town.id, port: link.port, distance: link.distance } : null
+}
+
+/** 城镇可搭的渡轮 = 它挂靠港口的全部航线；查不到城镇返回空。 */
+export function ferriesForTown(townId: string): FerryRoute[] {
+  const link = portForTown(townId)
+  return link ? ferryRoutesFrom(link.port.id) : []
 }
