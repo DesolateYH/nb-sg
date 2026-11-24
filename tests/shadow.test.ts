@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { compositeAlpha, shadowRings, softShadowRect } from '../client/render/shadow'
+import { compositeAlpha, shadowRings, softShadowRect, softShadowWorldRect } from '../client/render/shadow'
+import { screenY, Y_SCALE } from '../client/render/project'
 
 describe('shadowRings', () => {
   it('层数就是返回的条数', () => {
@@ -185,5 +186,24 @@ describe('softShadowRect 层数夹取', () => {
     const { g, rects } = fakeGraphics()
     softShadowRect(g, NaN, NaN, 40, 20, 0.3, 4)
     expect(rects.every((r) => Number.isFinite(r.x) && Number.isFinite(r.y))).toBe(true)
+  })
+
+  it('集成：世界矩形阴影经 project 投影，与手算的屏幕矩形逐字一致', () => {
+    const { g, rects } = fakeGraphics()
+    softShadowWorldRect(g, 100, 200, 40, 20, 0.3, 4)
+    expect(rects[0]).toEqual({ x: 100, y: screenY(200), w: 40, h: 20 * Y_SCALE })
+    const manual = fakeGraphics()
+    softShadowRect(manual.g, 100, screenY(200), 40, 20 * Y_SCALE, 0.3, 4)
+    expect(manual.rects).toEqual(rects)
+  })
+
+  it('集成：坏世界坐标/尺寸经两级守门后不产 NaN 坐标或负尺寸', () => {
+    for (const args of [[NaN, 200, 40, 20], [100, NaN, 40, 20], [100, 200, NaN, 20], [100, 200, 40, -20]] as const) {
+      const { g, rects } = fakeGraphics()
+      softShadowWorldRect(g, args[0], args[1], args[2], args[3], 0.3, 4)
+      expect(rects).toHaveLength(4)
+      expect(rects.every((r) => Number.isFinite(r.x) && Number.isFinite(r.y)
+        && r.w >= 1 && r.h >= 1 && Number.isFinite(r.w) && Number.isFinite(r.h))).toBe(true)
+    }
   })
 })
