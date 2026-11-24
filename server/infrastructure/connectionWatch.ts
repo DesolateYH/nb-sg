@@ -2,7 +2,7 @@ import {
   JOIN_DEADLINE_MS, PING_INTERVAL_MS, PONG_TIMEOUT_MS,
   SEND_BUFFER_MAX_BYTES, SLOW_CONNECTION_GRACE_MS,
 } from '../../shared/constants'
-import { ClockDiscipline } from './clockDiscipline'
+import { createClockDiscipline, type ClockDiscipline } from './clockDiscipline'
 
 /**
  * 连接的三条期限：入场、失活、慢连接。
@@ -16,13 +16,6 @@ import { ClockDiscipline } from './clockDiscipline'
  * 给每个人发 20 次 ping；而且 ws 的 `pong` 是**连接级**事件 —— 还没入场的
  * 连接压根没有玩家，正在被移除的玩家可能还有一条连接，两边不是一一对应。
  */
-
-/**
- * 生产用的单调钟。只在调用方没注入 `now`（也就是真实 Date.now）时自动挂上 ——
- * 注入假墙钟的单测如果意外挂了真实单调钟，假墙钟的大跳会被当成校准，
- * 原本「单次大跳 = 时间流逝」的语义就被悄悄改掉了。
- */
-const realMonotonicNow = (): number => performance.now()
 
 /** WebSocket 的四个 readyState。这里只关心「还开着吗」 */
 const OPEN = 1
@@ -112,11 +105,11 @@ export class ConnectionWatch {
     this.slowGraceMs = args.slowGraceMs ?? SLOW_CONNECTION_GRACE_MS
     this.closeGraceMs = args.closeGraceMs ?? 1_000
     this.now = args.now ?? Date.now
-    this.clock = new ClockDiscipline({
-      now: this.now,
-      monotonicNow: args.monotonicNow
-        ?? (args.now === undefined ? realMonotonicNow : undefined),
-      forwardThresholdMs: args.forwardJumpThresholdMs,
+    this.clock = createClockDiscipline({
+      // 传原始 args.now：工厂靠它是否缺省来决定要不要自动挂单调钟
+      now: args.now,
+      monotonicNow: args.monotonicNow,
+      forwardJumpThresholdMs: args.forwardJumpThresholdMs,
     })
   }
 

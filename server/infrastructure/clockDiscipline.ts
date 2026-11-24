@@ -42,6 +42,29 @@ export interface ClockDisciplineArgs {
  */
 export const DEFAULT_FORWARD_THRESHOLD_MS = 2_000
 
+/** Node 自带的单调钟。生产默认用它，不受 NTP / VM 恢复影响 */
+export const realMonotonicNow = (): number => performance.now()
+
+/**
+ * 所有「按墙钟绝对时刻计时」的模块共用这一个构造入口。
+ *
+ * 只有调用方完全没注入 `now`（也就是真的用 Date.now）时才自动挂单调钟；
+ * 注入假墙钟的单测保持前跳识别关闭，否则假时钟的一次大跳会被当成校准，
+ * 原本「单次大跳 = 时间流逝」的既有语义就被悄悄改掉。
+ */
+export function createClockDiscipline(args: {
+  now?: () => number
+  monotonicNow?: () => number
+  forwardJumpThresholdMs?: number
+}): ClockDiscipline {
+  return new ClockDiscipline({
+    now: args.now ?? Date.now,
+    monotonicNow: args.monotonicNow
+      ?? (args.now === undefined ? realMonotonicNow : undefined),
+    forwardThresholdMs: args.forwardJumpThresholdMs,
+  })
+}
+
 export class ClockDiscipline {
   private readonly now: () => number
   private readonly monotonicNow: (() => number) | undefined

@@ -10,6 +10,8 @@
  * 阈值本身不在这里定，见 shared/constants.ts 的 CONNECT_BURST 一段 ——
  * 那里写了「同一出口地址下的合法玩家」是怎么算出来的。
  */
+import { createClockDiscipline, type ClockDiscipline } from './clockDiscipline'
+
 export interface AttemptLimiterArgs {
   /** 桶容量：一次最多放过多少 */
   burst: number
@@ -23,6 +25,9 @@ export interface AttemptLimiterArgs {
    * token/地址就能让这张只在 prune 时才收缩的表一直涨。
    */
   maxBuckets?: number
+  /** 单调钟，与 ConnectionWatch 共用同一套前跳识别；缺省时行为不变 */
+  monotonicNow?: () => number
+  forwardJumpThresholdMs?: number
 }
 
 interface Bucket {
@@ -35,6 +40,7 @@ export class AttemptLimiter {
   private readonly perSec: number
   private readonly now: () => number
   private readonly maxBuckets: number
+  private readonly clock: ClockDiscipline
   private readonly buckets = new Map<string, Bucket>()
 
   constructor(args: AttemptLimiterArgs) {
@@ -42,16 +48,34 @@ export class AttemptLimiter {
     this.perSec = args.perSec
     this.now = args.now ?? Date.now
     this.maxBuckets = args.maxBuckets ?? 20_000
+    this.clock = createClockDiscipline({
+      now: args.now,
+      monotonicNow: args.monotonicNow,
+      forwardJumpThresholdMs: args.forwardJumpThresholdMs,
+    })
+  }
+
+  /**
+   * 墙钟跳变时把桶的计时原点整体平移。与 ConnectionWatch 平移期限是同一条规矩：
+   * NTP 校准 / VM 恢复凭空多出来的墙钟时间不能算进回充，否则攻击者白拿一桶
+   * 新配额，限流闸在重启恢复的一瞬间形同虚设。
+   */
+  private shiftBuckets(shift: number): void {
+    if (shift === 0) return
+    for (const b of this.buckets.values()) b.at += shift
   }
 
   /** 放行返回 true 并扣掉一个令牌；超限返回 false（不扣，也不惩罚性延长） */
   take(key: string): boolean {
     // 连一个完整令牌都放不下的桶不能放行，包括第一次见到的键。
     if (this.burst < 1) return false
-    const t = this.now()
     // 坏时钟下 `b.tokens + NaN` 会把令牌变成 NaN，而 `NaN < 1` 为 false
     // 会让这张闸无限放行。时间不可信时宁可全部拒绝，恢复后自然放行。
-    if (!Number.isFinite(t)) return false
+    // 先按原始读数判坏，再让共享时钟做跳变识别（它坏读数时会回退到上次有效值）。
+    if (!Number.isFinite(this.now())) return false
+    const sample = this.clock.sample()
+    this.shiftBuckets(sample.shift)
+    const t = sample.wall
     const b = this.buckets.get(key)
     if (!b) {
       // 满表时拒绝新键而不是挤掉旧桶：挤掉旧桶等于让攻击者用一批新键
@@ -77,7 +101,10 @@ export class AttemptLimiter {
    * 回满的桶和一条没见过的键行为完全一样，所以删掉不改变任何判定。
    */
   prune(): void {
-    const t = this.now()
+    if (!Number.isFinite(this.now())) return
+    const sample = this.clock.sample()
+    this.shiftBuckets(sample.shift)
+    const t = sample.wall
     for (const [key, b] of this.buckets) {
       // 回拨时 dt 是负数，桶看起来更不满，不会被误删 —— 与 take 的夹法同向
       if (b.tokens + ((t - b.at) / 1000) * this.perSec >= this.burst) {
