@@ -164,3 +164,69 @@ export function gateAt(x: number, y: number, radius = GATE_RADIUS): BorderSegmen
   }
   return best
 }
+
+/**
+ * 九域名录，按 3×3 格栅排布（行→列）。中心是中州，也就是旧「巴郡东郊」所在域。
+ * 名字来自九域蓝图，是纯展示数据；格索引与坐标换算仍由上面的几何函数决定。
+ */
+const NAME_BY_CELL = [
+  ['北漠', '天穹', '东莱'],
+  ['西陲', '中州', '东海'],
+  ['火山', '幽墟', '南疆'],
+] as const
+
+export interface ProvinceMeta {
+  index: ProvinceIndex
+  key: string
+  name: string
+}
+
+/** 九域元数据表，行优先，索引 = row*GRID+col */
+export const PROVINCES: readonly ProvinceMeta[] = NAME_BY_CELL.flatMap(
+  (row, r) => row.map((name, c) => ({
+    index: cell(c, r),
+    key: provinceKey(cell(c, r)),
+    name,
+  })),
+)
+
+function metaAt(x: number, y: number): ProvinceMeta | null {
+  const idx = provinceIndexAt(x, y)
+  if (!idx) return null
+  return PROVINCES[idx.row * GRID + idx.col] ?? null
+}
+
+/** 全域坐标落在哪个域（的名字与元数据）。坏输入回退为 null */
+export function provinceAt(x: number, y: number): ProvinceMeta | null {
+  return metaAt(x, y)
+}
+
+/**
+ * 全域坐标 → 域内局部坐标。中州的局部坐标恰好就是旧图坐标：
+ * 旧 (4800,4800) = 全域 (14400,14400)。坏输入返回 null。
+ */
+export function worldToLocal(x: number, y: number): (Point & { province: string }) | null {
+  const idx = provinceIndexAt(x, y)
+  if (!idx) return null
+  return {
+    x: x - idx.col * PROVINCE_SIZE,
+    y: y - idx.row * PROVINCE_SIZE,
+    province: PROVINCES[idx.row * GRID + idx.col].name,
+  }
+}
+
+/**
+ * 域内局部坐标 → 全域坐标；域索引或局部坐标非法返回 null。
+ * 局部坐标必须落在本域 [0, PROVINCE_SIZE) 内，否则换算结果会跑进邻域甚至世界外，
+ * 「我指定的是哪一域」与「换算后落在哪一域」就不一致了。
+ */
+export function localToWorld(index: ProvinceIndex, x: number, y: number): Point | null {
+  if (!index || !Number.isInteger(index.col) || !Number.isInteger(index.row)
+    || index.col < 0 || index.col >= GRID || index.row < 0 || index.row >= GRID
+    || !Number.isFinite(x) || !Number.isFinite(y)
+    || x < 0 || x >= PROVINCE_SIZE || y < 0 || y >= PROVINCE_SIZE) return null
+  return {
+    x: index.col * PROVINCE_SIZE + x,
+    y: index.row * PROVINCE_SIZE + y,
+  }
+}

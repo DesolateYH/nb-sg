@@ -3,6 +3,7 @@ import {
   WORLD_SCALE, GREATER_W, GREATER_H, PROVINCE_SIZE, GRID, WORLD_CENTER,
   provinceKey, provinceIndexAt, borderSegments, segmentById,
   GATE_RADIUS, gateAt, clampToWorld, distanceToBorder,
+  PROVINCES, provinceAt, worldToLocal, localToWorld,
 } from '../shared/world/borderSegments'
 
 describe('borderSegments — 大世界域边界几何', () => {
@@ -61,5 +62,35 @@ describe('borderSegments — 守门与边界', () => {
     const s = segmentById('v-r1-c1')!
     expect(distanceToBorder(s.fixed + 30, s.gate.y, s)).toBe(30)
     expect(distanceToBorder(NaN, 0, s)).toBe(Infinity)
+  })
+})
+
+describe('borderSegments — 与既有数据集成', () => {
+  it('九域名字与格栅一一对应，中州在正中', () => {
+    expect(PROVINCES).toHaveLength(9)
+    expect(provinceAt(0, 0)!.name).toBe('北漠')
+    expect(provinceAt(28799, 0)!.name).toBe('东莱')
+    expect(provinceAt(0, 28799)!.name).toBe('火山')
+    expect(provinceAt(28799, 28799)!.name).toBe('南疆')
+    expect(provinceAt(14400, 14400)!.name).toBe('中州')
+  })
+
+  it('中州局部坐标就是旧图坐标，全域/局部往返一致', () => {
+    expect(worldToLocal(14400, 14400)).toEqual({ x: 4800, y: 4800, province: '中州' })
+    expect(localToWorld({ col: 1, row: 1 }, 0, 0)).toEqual({ x: 9600, y: 9600 })
+    expect(worldToLocal(0, 0)).toEqual({ x: 0, y: 0, province: '北漠' })
+    expect(localToWorld({ col: 0, row: 0 }, 4800, 4800)).toEqual({ x: 4800, y: 4800 })
+  })
+
+  it('越界 / 非有限坐标的派生查询回退为 null', () => {
+    expect(provinceAt(NaN, 0)).toBeNull()
+    expect(worldToLocal(28800, 0)).toBeNull()
+    expect(localToWorld({ col: 9, row: 9 }, 0, 0)).toBeNull()
+  })
+
+  it('localToWorld 拒绝域外局部坐标，保证往返仍落在声明的域', () => {
+    expect(localToWorld({ col: 0, row: 0 }, 9600, 0)).toBeNull()
+    expect(localToWorld({ col: 0, row: 0 }, -1, 0)).toBeNull()
+    expect(localToWorld({ col: 1, row: 1 }, 0, 9600)).toBeNull()
   })
 })
