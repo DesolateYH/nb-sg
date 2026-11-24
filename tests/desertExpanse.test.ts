@@ -5,8 +5,90 @@ import {
   duneResistanceAt,
   nearestOasis,
   desertTravelCost,
+  inDesert,
+  sandstormAt,
+  desertSupplyNeed,
+  duneSlopeAt,
 } from '../shared/world/desertExpanse'
 import { MAP_W, MAP_H } from '../shared/constants'
+
+describe('沙域边界极值守门', () => {
+  it('inDesert 只认图内有限坐标', () => {
+    expect(inDesert(0, 0)).toBe(true)
+    expect(inDesert(MAP_W, MAP_H)).toBe(true)
+    expect(inDesert(-1, 0)).toBe(false)
+    expect(inDesert(0, MAP_H + 1)).toBe(false)
+    expect(inDesert(NaN, 0)).toBe(false)
+    expect(inDesert(Infinity, 0)).toBe(false)
+  })
+
+  it('域外坐标的高度/阻力归零，不产出一个假的沙丘', () => {
+    expect(duneHeightAt(-1, 0)).toBe(0)
+    expect(duneHeightAt(MAP_W + 1, 0)).toBe(0)
+    expect(duneHeightAt(0, NaN)).toBe(0)
+    expect(duneResistanceAt(-1, 0)).toBe(1)
+    expect(duneResistanceAt(Infinity, 0)).toBe(1)
+  })
+
+  it('域外坐标找不到绿洲，也不会算出跋涉代价', () => {
+    expect(nearestOasis(-1, 0)).toBeNull()
+    expect(nearestOasis(MAP_W + 1, MAP_H)).toBeNull()
+    expect(desertTravelCost(-1, 0, 100, 100)).toBe(0)
+    expect(desertTravelCost(0, 0, MAP_W + 1, 0)).toBe(0)
+    expect(desertTravelCost(NaN, 0, 1, 1)).toBe(0)
+  })
+
+  it('贴着图边缘的坡度与代价不因邻点越界而暴涨', () => {
+    // 取差分用的 x+1 / y+1 必须夹在图内，否则边界点的"邻点"被当作 0
+    // 会凭空造出一道陡崖，把跋涉代价放大几百倍
+    expect(duneSlopeAt(MAP_W, 1000)).toBeLessThan(0.01)
+    expect(duneSlopeAt(1000, MAP_H)).toBeLessThan(0.01)
+    const edgeCost = desertTravelCost(MAP_W - 0.5, 1000, MAP_W - 0.5, 2000)
+    expect(edgeCost).toBeLessThan(3000)
+    expect(desertSupplyNeed(edgeCost)).toBeLessThan(20)
+  })
+
+  it('极大有限坐标不溢出成 Infinity 代价', () => {
+    expect(desertTravelCost(0, 0, Number.MAX_VALUE, 0)).toBe(0)
+    expect(duneHeightAt(Number.MAX_VALUE, 0)).toBe(0)
+  })
+})
+
+describe('sandstormAt 沙暴锋面', () => {
+  it('风险恒在 0..1，确定性，随时间推移', () => {
+    const a = sandstormAt(1200, 3400, 0)
+    expect(Number.isFinite(a)).toBe(true)
+    expect(a).toBeGreaterThanOrEqual(0)
+    expect(a).toBeLessThanOrEqual(1)
+    expect(sandstormAt(1200, 3400, 0)).toBe(a)
+    const samples = new Set<number>()
+    for (let t = 0; t < 60; t += 5) samples.add(sandstormAt(1200, 3400, t))
+    expect(samples.size).toBeGreaterThan(1)
+  })
+
+  it('坏 tick / 域外坐标返回 0，不假装沙暴', () => {
+    expect(sandstormAt(1200, 3400, NaN)).toBe(0)
+    expect(sandstormAt(1200, 3400, -1)).toBe(0)
+    expect(sandstormAt(1200, 3400, Infinity)).toBe(0)
+    expect(sandstormAt(-1, 0, 5)).toBe(0)
+  })
+})
+
+describe('desertSupplyNeed 补给消耗', () => {
+  it('按跋涉代价整格向上取水量，0 与坏值返回 0', () => {
+    expect(desertSupplyNeed(0)).toBe(0)
+    expect(desertSupplyNeed(-5)).toBe(0)
+    expect(desertSupplyNeed(NaN)).toBe(0)
+    expect(desertSupplyNeed(1)).toBe(1)
+    expect(desertSupplyNeed(501)).toBe(2)
+  })
+
+  it('补给有上限，极端代价不会要求无限水', () => {
+    expect(desertSupplyNeed(Number.MAX_VALUE)).toBe(99)
+    expect(desertSupplyNeed(Infinity)).toBe(99)
+    expect(desertSupplyNeed(1e9)).toBe(99)
+  })
+})
 
 describe('duneHeightAt 沙丘高度场', () => {
   it('由坐标确定性派生，取值有界且两次调用一致', () => {
