@@ -1,6 +1,7 @@
 import { RECONNECT_DELAYS_MS } from '../../shared/constants'
 import { sanitizeInventory } from '../../shared/domain/player/inventorySanitize'
 import { sanitizeStats } from '../../shared/stats'
+import { sanitizeSelfNumerics } from '../../shared/domain/player/selfSanitize'
 import {
   CLOSE_SERVER_CLOSING, PROTOCOL_VERSION, errorRetry,
 } from '../../shared/protocol'
@@ -384,7 +385,9 @@ export class Connection {
           // 场景之前就清掉，和存档恢复共用同一个净化口径。整帧不丢：
           // 其余字段仍然有用，只把背包这一列收敛成合法槽位。
           inventory: sanitizeInventory(self.inventory),
-          skillCds: Array.isArray(self.skillCds) ? self.skillCds : [],
+          // exp / expNext / wuzhu / attackCd / castRemain / skillCds 同样会被
+          // Reconciler 逐字段抄进本地基准；坏值在这里收敛，整帧仍照常上送。
+          ...sanitizeSelfNumerics(self),
         }
         // 表第三行：收到**当前角色**的快照才算进入在线。只看「收到快照」是不够的——
         // 刚建连那几帧里服务端可能还没把我加进世界，那时候的快照里没有我，

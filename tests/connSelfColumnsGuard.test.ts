@@ -48,6 +48,30 @@ function drive(over: Record<string, unknown>): Extract<ServerMsg, { t: 'snapshot
 }
 
 describe('客户端网络入口的其余 self 列守门', () => {
+  it('数值列（exp/expNext/wuzhu/attackCd/castRemain/skillCds）坏值归零，合法值逐位保留', () => {
+    const bad = drive({
+      exp: 'oops', expNext: null, wuzhu: -5, attackCd: {}, castRemain: 'NaN',
+      skillCds: [1, null, '3', -4],
+    }).self
+    expect(bad.exp).toBe(0)
+    expect(bad.expNext).toBe(1)
+    expect(bad.wuzhu).toBe(0)
+    expect(bad.attackCd).toBe(0)
+    expect(bad.castRemain).toBe(0)
+    expect(bad.skillCds).toEqual([1, 0, 0, 0])
+
+    const good = drive({
+      exp: 123, expNext: 456, wuzhu: 50, attackCd: 1.5, castRemain: 0.25,
+      skillCds: [0, 1, 2, 3, 4, 5, 6],
+    }).self
+    expect(good.exp).toBe(123)
+    expect(good.expNext).toBe(456)
+    expect(good.wuzhu).toBe(50)
+    expect(good.attackCd).toBe(1.5)
+    expect(good.castRemain).toBe(0.25)
+    expect(good.skillCds).toEqual([0, 1, 2, 3, 4, 5, 6])
+  })
+
   it('坏 stats 被净化，精英夹回击杀数', () => {
     const self = drive({ stats: { kills: -5, elites: 2, deaths: NaN, bounties: 1.5 } }).self
     expect(self.stats).toEqual({ kills: 0, elites: 0, deaths: 0, bounties: 0 })
