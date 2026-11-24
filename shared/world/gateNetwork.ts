@@ -1,0 +1,209 @@
+/**
+ * 九域关隘路网 —— 把「域与域之间不可穿行、只能过关隘」变成一张能算最短路的图。
+ *
+ * 为什么要做：大世界是 3×3 的九域格栅，邻域之间被边界隔开，玩家真正关心的问题
+ * 从「直线距离多远」变成「要走哪几道关、多少过路费、哪道关还没开」。这张图把每一道
+ * 关隘的过路费 / 容量 / 开启时刻读成边权与通行条件，用 Dijkstra 给出一条确定的、
+ * 全局最优的过关路线：关没开或容量用满时自动绕行，而不是让玩家对着地图猜。
+ *
+ * 全部是纯数据派生：节点 id 是本模块内的字符串类型（不依赖 provinces.ts，避免跨包
+ * 耦合），数据 demo 自创，不进协议、不进存档、不新增 MobType/ItemId/WaystationId。
+ */
+
+/** 九域节点。3×3 格栅：北漠|天穹|东莱 / 西陲|中州|东海 / 火山|幽墟|南疆 */
+export type GateNode =
+  | 'beimo' | 'tianqiong' | 'donglai'
+  | 'xichui' | 'zhongzhou' | 'donghai'
+  | 'huoshan' | 'youxu' | 'nanjiang'
+
+/** 十二道关隘：格栅里每一对相邻域恰好一道（横向 6 + 纵向 6） */
+export type GateId =
+  | 'g-beimo-tianqiong' | 'g-tianqiong-donglai'
+  | 'g-xichui-zhongzhou' | 'g-zhongzhou-donghai'
+  | 'g-huoshan-youxu' | 'g-youxu-nanjiang'
+  | 'g-beimo-xichui' | 'g-xichui-huoshan'
+  | 'g-tianqiong-zhongzhou' | 'g-zhongzhou-youxu'
+  | 'g-donglai-donghai' | 'g-donghai-nanjiang'
+
+export interface Gate {
+  id: GateId
+  /** 关隘名。demo 自创 */
+  name: string
+  from: GateNode
+  to: GateNode
+  /** 过路费（五铢），同时是 Dijkstra 的边权 */
+  toll: number
+  /** 一批商队能通过的上限；已用量达到上限即视为拥堵不可走 */
+  capacity: number
+  /** 开启时刻（刻）；now 小于它时这道关视为关闭 */
+  openAt: number
+}
+
+/** 图的遍历顺序。固定顺序 + 只在严格更小时改写，保证最短路确定可复现 */
+export const GATE_NODES: readonly GateNode[] = [
+  'beimo', 'tianqiong', 'donglai',
+  'xichui', 'zhongzhou', 'donghai',
+  'huoshan', 'youxu', 'nanjiang',
+]
+
+/**
+ * 十二道关隘。toll / capacity / openAt 全是 demo 自创的平衡值；
+ * 天中关故意要等到第 100 刻才开，东海关延迟到第 20 刻，用来演示「关闭时绕行」。
+ */
+export const GATES: readonly Gate[] = [
+  { id: 'g-beimo-tianqiong', name: '北陉关', from: 'beimo', to: 'tianqiong', toll: 40, capacity: 6, openAt: 0 },
+  { id: 'g-tianqiong-donglai', name: '东穹关', from: 'tianqiong', to: 'donglai', toll: 45, capacity: 4, openAt: 0 },
+  { id: 'g-xichui-zhongzhou', name: '西陲关', from: 'xichui', to: 'zhongzhou', toll: 30, capacity: 8, openAt: 0 },
+  { id: 'g-zhongzhou-donghai', name: '东海关', from: 'zhongzhou', to: 'donghai', toll: 35, capacity: 3, openAt: 20 },
+  { id: 'g-huoshan-youxu', name: '炎幽关', from: 'huoshan', to: 'youxu', toll: 25, capacity: 5, openAt: 0 },
+  { id: 'g-youxu-nanjiang', name: '幽南关', from: 'youxu', to: 'nanjiang', toll: 30, capacity: 4, openAt: 0 },
+  { id: 'g-beimo-xichui', name: '漠西关', from: 'beimo', to: 'xichui', toll: 50, capacity: 5, openAt: 0 },
+  { id: 'g-xichui-huoshan', name: '陲炎关', from: 'xichui', to: 'huoshan', toll: 40, capacity: 6, openAt: 0 },
+  { id: 'g-tianqiong-zhongzhou', name: '天中关', from: 'tianqiong', to: 'zhongzhou', toll: 30, capacity: 8, openAt: 100 },
+  { id: 'g-zhongzhou-youxu', name: '中幽关', from: 'zhongzhou', to: 'youxu', toll: 30, capacity: 7, openAt: 0 },
+  { id: 'g-donglai-donghai', name: '莱海关', from: 'donglai', to: 'donghai', toll: 55, capacity: 2, openAt: 0 },
+  { id: 'g-donghai-nanjiang', name: '海南关', from: 'donghai', to: 'nanjiang', toll: 35, capacity: 4, openAt: 0 },
+]
+
+const NODE_SET = new Set<string>(GATE_NODES)
+const GATE_BY_ID = new Map<string, Gate>(GATES.map((g) => [g.id, g]))
+const GATE_BY_PAIR = new Map<string, Gate>(
+  GATES.flatMap((g) => [
+    [`${g.from}|${g.to}`, g] as const,
+    [`${g.to}|${g.from}`, g] as const,
+  ]),
+)
+
+/** id 是不受信任的输入（存档 / 消息），先按真值收窄再查表；原型链键查不到 */
+export function isGateNode(v: unknown): v is GateNode {
+  return typeof v === 'string' && NODE_SET.has(v)
+}
+
+export function isGateId(v: unknown): v is GateId {
+  return typeof v === 'string' && GATE_BY_ID.has(v)
+}
+
+export function gateOf(id: unknown): Gate | null {
+  return isGateId(id) ? GATE_BY_ID.get(id)! : null
+}
+
+/** 相邻两域之间的关隘（无向）；两域不相邻或 id 非法返回 null */
+export function gateBetween(a: unknown, b: unknown): Gate | null {
+  if (!isGateNode(a) || !isGateNode(b) || a === b) return null
+  return GATE_BY_PAIR.get(`${a}|${b}`) ?? null
+}
+
+/** 一座域直连的关隘列表，顺序与 GATES 一致（确定） */
+export function adjacentGates(node: unknown): Gate[] {
+  if (!isGateNode(node)) return []
+  return GATES.filter((g) => g.from === node || g.to === node)
+}
+
+export interface RouteOptions {
+  /** 当前时刻；缺省 / 非有限视为无穷（所有关隘已开） */
+  now?: number
+  /** 各关隘已用容量；缺省为空（全空） */
+  used?: Readonly<Partial<Record<GateId, number>>>
+}
+
+export interface GateRoute {
+  /** 经过的域序列，含首尾 */
+  nodes: GateNode[]
+  /** 依次穿过的关隘 id */
+  gates: GateId[]
+  /** 过路费合计 */
+  toll: number
+  /** 关隘数（= gates.length = nodes.length-1） */
+  hops: number
+}
+
+/** 这道关此刻能否通行：已开启、且已用量没吃满容量 */
+export function gateUsable(gate: Gate, options: RouteOptions = {}): boolean {
+  // 缺省 / NaN / ±Infinity 的 now 一律当作「已到遥远未来」：所有按时刻开启的关都已开。
+  const now = typeof options.now === 'number' && Number.isFinite(options.now)
+    ? options.now
+    : Infinity
+  if (gate.openAt > now) return false
+  const used = options.used
+  const usedN = used && typeof used === 'object' ? used[gate.id] : 0
+  return (typeof usedN === 'number' && Number.isFinite(usedN) ? usedN : 0) < gate.capacity
+}
+
+/**
+ * 从 from 到 to 的最低过路费路线。Dijkstra，边权是过路费；
+ * 固定 GATE_NODES / GATES 遍历序 + 只在严格更小时改写，平手规则确定。
+ * 关隘关闭或容量用满时那一条边不可用，自然产生绕行。
+ *
+ * 同域返回零跳路线；坏 id / 不可达返回 null，绝不返回半截路线。
+ */
+export function shortestGateRoute(
+  from: unknown, to: unknown, options: RouteOptions = {},
+): GateRoute | null {
+  if (!isGateNode(from) || !isGateNode(to)) return null
+  if (from === to) return { nodes: [from], gates: [], toll: 0, hops: 0 }
+
+  const dist = new Map<GateNode, number>([[from, 0]])
+  const prevGate = new Map<GateNode, GateId>()
+  const done = new Set<GateNode>()
+
+  for (let step = 0; step < GATE_NODES.length; step++) {
+    // 取未定稿的、距离最小的点；平手按 GATE_NODES 顺序（先遇到的更小）
+    let u: GateNode | null = null
+    let bestD = Infinity
+    for (const n of GATE_NODES) {
+      if (done.has(n)) continue
+      const d = dist.get(n)
+      if (d === undefined || d > bestD) continue
+      bestD = d
+      u = n
+    }
+    if (u === null) break
+    if (u === to) break
+    done.add(u)
+
+    for (const g of GATES) {
+      if (!gateUsable(g, options)) continue
+      const v = g.from === u ? g.to : g.to === u ? g.from : null
+      if (v === null || done.has(v)) continue
+      const nd = bestD + g.toll
+      if (!Number.isFinite(nd)) continue
+      const old = dist.get(v)
+      if (old === undefined || nd < old) {
+        dist.set(v, nd)
+        prevGate.set(v, g.id)
+      }
+    }
+  }
+
+  if (!dist.has(to)) return null
+  const gates: GateId[] = []
+  const nodes: GateNode[] = [to]
+  let cur: GateNode = to
+  while (cur !== from) {
+    const gid = prevGate.get(cur)
+    if (!gid) return null
+    gates.push(gid)
+    const g = GATE_BY_ID.get(gid)!
+    cur = g.from === cur ? g.to : g.from
+    nodes.push(cur)
+  }
+  gates.reverse()
+  nodes.reverse()
+  return { nodes, gates, toll: dist.get(to)!, hops: gates.length }
+}
+
+/** 一串关隘的过路费合计。未知 id 计 0；坏输入回退 0，绝不产 NaN */
+export function routeToll(gates: unknown): number {
+  if (!Array.isArray(gates)) return 0
+  let sum = 0
+  for (const id of gates) {
+    const g = gateOf(id)
+    if (g) sum += g.toll
+  }
+  return sum
+}
+
+/** 一串关隘的跳数。坏输入回退 0 */
+export function routeHops(gates: unknown): number {
+  return Array.isArray(gates) ? gates.length : 0
+}
