@@ -12,6 +12,9 @@
  * 总名），但**格栅位置与邻接**是结构性的：后续关隘图 / 跨域旅行 / 图志都认这里的
  * id 与 row/col，不在各自模块里另抄一份坐标。全部纯数据派生，不进协议、不进存档。
  */
+import { MAP_H, MAP_W } from '../constants'
+import { ringAt } from '../map'
+import { REGIONS, type RegionId } from './regions'
 
 export type ProvinceId =
   | 'beimo'      // 北漠
@@ -140,4 +143,76 @@ export function provinceNeighbors(id: string): ProvinceNeighbors | null {
     west: provinceAtGrid(p.row, p.col - 1)?.id ?? null,
     east: provinceAtGrid(p.row, p.col + 1)?.id ?? null,
   }
+}
+
+// ---------- 全域坐标 ↔ 域内坐标 ----------
+
+/** 一域边长直接复用旧图边长：旧地图整体成为中州域，不另立一个尺寸常量。 */
+export const PROVINCE_SIZE = MAP_W
+/** 全域边长 = 3 × 一域边长（28800），九宫格铺满 */
+export const GREATER_W = 3 * MAP_W
+export const GREATER_H = 3 * MAP_H
+/** 全域中心 = 中州域中心 = (14400,14400) */
+export const WORLD_CENTER = { x: GREATER_W / 2, y: GREATER_H / 2 } as const
+
+function inWorld(x: number, y: number): boolean {
+  return Number.isFinite(x) && Number.isFinite(y)
+    && x >= 0 && y >= 0 && x < GREATER_W && y < GREATER_H
+}
+
+function inProvince(x: number, y: number): boolean {
+  return Number.isFinite(x) && Number.isFinite(y)
+    && x >= 0 && y >= 0 && x < PROVINCE_SIZE && y < PROVINCE_SIZE
+}
+
+/**
+ * 全域坐标落在哪一域。行自北向南（y 越大越南）、列自西向东（x 越大越东），
+ * 与 provinceAtGrid 的 row/col 同一口径。非有限 / 全域外坐标返回 null。
+ */
+export function provinceAt(x: number, y: number): Province | null {
+  if (!inWorld(x, y)) return null
+  return provinceAtGrid(
+    Math.floor(y / PROVINCE_SIZE),
+    Math.floor(x / PROVINCE_SIZE),
+  )
+}
+
+/** 全域坐标在所属域内的局部坐标（0..PROVINCE_SIZE）。接口同上守门。 */
+export function provinceLocal(x: number, y: number): { x: number; y: number } | null {
+  if (!inWorld(x, y)) return null
+  return { x: x % PROVINCE_SIZE, y: y % PROVINCE_SIZE }
+}
+
+/** 域内坐标 → 全域坐标。未知域 / 非有限 / 越界 local 返回 null，不拼出半个坐标。 */
+export function worldPosOf(
+  id: string, localX: number, localY: number,
+): { x: number; y: number } | null {
+  const p = provinceOf(id)
+  if (!p || !inProvince(localX, localY)) return null
+  return {
+    x: p.col * PROVINCE_SIZE + localX,
+    y: p.row * PROVINCE_SIZE + localY,
+  }
+}
+
+// ---------- 与既有四带数据的集成 ----------
+
+/**
+ * 每域内部仍用旧图那套四带（竹林/溪谷/古迹/乱石岗）作难度带，直接引用
+ * REGIONS 的 id 顺序，不在各省再抄一份。未知 id 返回空数组。
+ */
+export function provinceBands(id: string): readonly RegionId[] {
+  return provinceOf(id) ? REGIONS.map((r) => r.id) : []
+}
+
+/**
+ * 域内坐标继续由既有的 ringAt 归带 —— 「看着是哪一带」与旧地图完全同源。
+ * 结果同时带上 provinceId，跨越关隘后 UI 不必再猜归属；坏输入返回 null。
+ */
+export function provinceBandAt(
+  id: string, localX: number, localY: number,
+): { provinceId: ProvinceId; band: RegionId } | null {
+  const p = provinceOf(id)
+  if (!p || !inProvince(localX, localY)) return null
+  return { provinceId: p.id, band: ringAt(localX, localY) }
 }

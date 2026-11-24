@@ -1,12 +1,22 @@
 import { describe, it, expect } from 'vitest'
 import {
   PROVINCES,
+  GREATER_W,
+  GREATER_H,
+  WORLD_CENTER,
   provinceOf,
   provinceAtGrid,
   provinceLevelRange,
   provinceNeighbors,
+  provinceAt,
+  provinceLocal,
+  worldPosOf,
+  provinceBands,
+  provinceBandAt,
   type ProvinceId,
 } from '../shared/world/provinces'
+import { CENTER_X, CENTER_Y, MAP_W, MAP_H } from '../shared/constants'
+import { REGIONS } from '../shared/world/regions'
 
 describe('九域表 PROVINCES', () => {
   it('恰有九域，id 唯一，顺序为北漠/天穹/东莱、西陲/中州/东海、火山/幽墟/南疆', () => {
@@ -126,6 +136,86 @@ describe('provinceNeighbors 四邻与边界', () => {
     for (const bad of ['nope', 'toString', '__proto__', 42, null] as unknown[]) {
       expect(provinceNeighbors(bad as string)).toBeNull()
     }
+  })
+})
+
+describe('全域坐标 ↔ 域内坐标', () => {
+  it('全域边长 = 3 × 旧图边长，中心落在中州域中心 14400,14400', () => {
+    expect(GREATER_W).toBe(3 * MAP_W)
+    expect(GREATER_H).toBe(3 * MAP_H)
+    expect(WORLD_CENTER).toEqual({ x: 14400, y: 14400 })
+    expect(provinceAt(WORLD_CENTER.x, WORLD_CENTER.y)?.id).toBe('zhongzhou')
+    expect(provinceLocal(WORLD_CENTER.x, WORLD_CENTER.y)).toEqual({ x: 4800, y: 4800 })
+  })
+
+  it('九域中心各自命中本域且 local 恰是 4800,4800', () => {
+    for (const p of PROVINCES) {
+      const x = p.col * MAP_W + CENTER_X
+      const y = p.row * MAP_H + CENTER_Y
+      expect(provinceAt(x, y)?.id).toBe(p.id)
+      expect(provinceLocal(x, y)).toEqual({ x: CENTER_X, y: CENTER_Y })
+    }
+  })
+
+  it('worldPosOf 是 provinceAt/provinceLocal 的逆：绕一圈回到原点', () => {
+    for (const p of PROVINCES) {
+      const pos = worldPosOf(p.id, 1234, 4321)
+      expect(pos).not.toBeNull()
+      expect(provinceAt(pos!.x, pos!.y)?.id).toBe(p.id)
+      expect(provinceLocal(pos!.x, pos!.y)).toEqual({ x: 1234, y: 4321 })
+    }
+  })
+
+  it('旧地图中心村坐标经 worldPosOf 落到全域中心', () => {
+    expect(worldPosOf('zhongzhou', CENTER_X, CENTER_Y)).toEqual(WORLD_CENTER)
+  })
+
+  it('全域外的坐标与坏坐标返回 null，不伪造一个域', () => {
+    for (const [x, y] of [[-1, 0], [0, -1], [GREATER_W, 0], [0, GREATER_H],
+      [NaN, 0], [0, NaN], [Infinity, 0], [0, -Infinity]] as const) {
+      expect(provinceAt(x, y)).toBeNull()
+      expect(provinceLocal(x, y)).toBeNull()
+    }
+  })
+
+  it('worldPosOf 对未知 id / 越界 local / 坏 local 返回 null', () => {
+    expect(worldPosOf('nope', 1, 1)).toBeNull()
+    expect(worldPosOf('__proto__', 1, 1)).toBeNull()
+    expect(worldPosOf('zhongzhou', -1, 1)).toBeNull()
+    expect(worldPosOf('zhongzhou', MAP_W, 1)).toBeNull()
+    expect(worldPosOf('zhongzhou', NaN, 1)).toBeNull()
+    expect(worldPosOf('zhongzhou', 1, Infinity)).toBeNull()
+  })
+})
+
+describe('与既有四带数据的集成', () => {
+  it('每域内部沿用同一套四带，id 顺序与 REGIONS 一致', () => {
+    const expected = REGIONS.map((r) => r.id)
+    for (const p of PROVINCES) expect(provinceBands(p.id)).toEqual(expected)
+  })
+
+  it('未知 id 的四带列表为空，不抛错', () => {
+    expect(provinceBands('nope')).toEqual([])
+    expect(provinceBands('toString')).toEqual([])
+  })
+
+  it('域内坐标继续用既有的 ringAt 归带：中心村在竹林', () => {
+    expect(provinceBandAt('zhongzhou', CENTER_X, CENTER_Y)).toEqual({
+      provinceId: 'zhongzhou', band: 'bamboo',
+    })
+  })
+
+  it('归带同时带上所属域，换一域同样坐标 band 不变但 provinceId 变', () => {
+    expect(provinceBandAt('beimo', CENTER_X, CENTER_Y)).toEqual({
+      provinceId: 'beimo', band: 'bamboo',
+    })
+  })
+
+  it('坏 id / 坏 local 坐标返回 null，不产出半个结果', () => {
+    expect(provinceBandAt('nope', CENTER_X, CENTER_Y)).toBeNull()
+    expect(provinceBandAt('zhongzhou', NaN, CENTER_Y)).toBeNull()
+    expect(provinceBandAt('zhongzhou', -1, CENTER_Y)).toBeNull()
+    expect(provinceBandAt('zhongzhou', MAP_W, CENTER_Y)).toBeNull()
   })
 })
 
