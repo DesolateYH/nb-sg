@@ -124,3 +124,43 @@ export function segmentById(id: string): BorderSegment | null {
   if (typeof id !== 'string') return null
   return BY_ID.get(id) ?? null
 }
+
+/** 离关隘多近算「在关隘口」。门的通行判定与渲染共用这一个阈值 */
+export const GATE_RADIUS = 200
+
+/**
+ * 把坐标夹回大世界内。合法值只收窄到 [0, 边长-1]，保证仍落在某个域里；
+ * NaN / Infinity 一律回退到世界中心 —— 坏快照不该被说成某个边角域。
+ */
+export function clampToWorld(x: number, y: number): Point {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return { ...WORLD_CENTER }
+  return {
+    x: Math.min(Math.max(0, x), GREATER_W - 1),
+    y: Math.min(Math.max(0, y), GREATER_H - 1),
+  }
+}
+
+/** 一点到某条边界线段所在直线的垂距；非有限坐标或未知线段返回 Infinity */
+export function distanceToBorder(x: number, y: number, s: BorderSegment): number {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !s) return Infinity
+  return s.orientation === 'vertical' ? Math.abs(x - s.fixed) : Math.abs(y - s.fixed)
+}
+
+/**
+ * 点是否落在某个关隘口。半径内返回那条线段（唯一最近者），否则 null。
+ * 关隘间的距离远大于半径，不会同时命中两条。
+ */
+export function gateAt(x: number, y: number, radius = GATE_RADIUS): BorderSegment | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)
+    || !Number.isFinite(radius) || radius < 0) return null
+  let best: BorderSegment | null = null
+  let bestD = radius
+  for (const s of SEGMENTS) {
+    const d = Math.hypot(x - s.gate.x, y - s.gate.y)
+    if (d <= bestD) {
+      best = s
+      bestD = d
+    }
+  }
+  return best
+}
