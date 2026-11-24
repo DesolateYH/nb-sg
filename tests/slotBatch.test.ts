@@ -9,6 +9,7 @@ import {
   planText,
   receiptText,
   reasonText,
+  slotBatchAudit,
   type SlotIntent,
 } from '../server/slotBatch'
 import { newPlayer, Room } from '../server/room'
@@ -136,6 +137,34 @@ describe('批量消费的派生文案', () => {
     expect(reasonText('insufficient')).toBe('数量不足')
     expect(reasonText('weird-new-reason')).toBe('weird-new-reason')
     expect(reasonText('')).toBe('未知原因')
+  })
+})
+
+describe('slotBatchAudit 不变量审计', () => {
+  it('默认确定性遍历通过全部不变量', () => {
+    const a = slotBatchAudit()
+    expect(a.ok).toBe(true)
+    expect(a.mismatch).toEqual([])
+    expect(a.runs).toBeGreaterThan(0)
+  })
+
+  it('runs 参数守门：0 / 负数 / 非整数 / 超大数', () => {
+    expect(slotBatchAudit(0).runs).toBe(0)
+    expect(slotBatchAudit(-5).runs).toBe(0)
+    expect(slotBatchAudit(1.5).runs).toBe(0)
+    expect(slotBatchAudit(1e9).runs).toBe(1000)
+    expect(slotBatchAudit('20' as unknown as number).runs).toBe(0)
+  })
+
+  it('确定性：两次默认审计逐字段相同', () => {
+    expect(slotBatchAudit()).toEqual(slotBatchAudit())
+  })
+
+  it('每次从同一随机种子起步，不被上一次调用带偏', () => {
+    const a = slotBatchAudit(50)
+    slotBatchAudit(200)
+    const b = slotBatchAudit(50)
+    expect(a).toEqual(b)
   })
 })
 

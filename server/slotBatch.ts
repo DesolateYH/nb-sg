@@ -230,3 +230,93 @@ export function receiptText(result: ApplyResult): string {
   if (result.applied === 0) return '无需结算'
   return `已结算 ${result.applied} 笔`
 }
+
+// ---------- 不变量审计 ----------
+
+export interface SlotBatchAudit {
+  ok: boolean
+  runs: number
+  mismatch: string[]
+}
+
+/** 固定种子的 LCG：审计可复现，两次调用结果逐字段相同，不受调用顺序影响。 */
+function auditRng(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+/**
+ * 对结算器的不变量做确定性抽查：合法批次必须整笔成功、扣的物品就是快照里那件、
+ * 每种物品的总数恰好少掉意图数量、应用后不残留非正 / 非安全整数格。
+ * runs 非整数 / 负数按 0 处理，上限 1000 防止误调用跑飞。纯函数，不改任何状态。
+ */
+export function slotBatchAudit(runs = 200): SlotBatchAudit {
+  const total = Number.isInteger(runs) ? Math.max(0, Math.min(1000, runs)) : 0
+  const mismatch: string[] = []
+  const rand = auditRng(0x9e3779b9)
+  const ids = ['jinchuangyao', 'zhusun', 'lugen', 'dongwupi'] as const
+
+  for (let k = 0; k < total; k++) {
+    const size = 1 + Math.floor(rand() * 6)
+    const before = Array.from({ length: size }, () => ({
+      itemId: ids[Math.floor(rand() * ids.length)],
+      count: 1 + Math.floor(rand() * 5),
+    }))
+    const p = { inventory: before.map((s) => ({ ...s })) } as PlayerState
+    const snap = snapshotSlots(p)
+
+    const take = Math.min(size, 1 + Math.floor(rand() * 3))
+    const chosen: number[] = []
+    const seen = new Set<number>()
+    for (let attempt = 0; attempt < 100 && chosen.length < take; attempt++) {
+      const slot = Math.floor(rand() * size)
+      if (seen.has(slot)) continue
+      seen.add(slot)
+      chosen.push(slot)
+    }
+    const intents: SlotIntent[] = chosen.map((slot) => ({
+      slot,
+      n: 1 + Math.floor(rand() * snap[slot].count),
+    }))
+
+    const sumByItem = (rows: readonly { itemId: string; count: number }[]) => {
+      const m = new Map<string, number>()
+      for (const s of rows) m.set(s.itemId, (m.get(s.itemId) ?? 0) + s.count)
+      return m
+    }
+    const beforeSum = sumByItem(before)
+    const result = consumeWithSnapshot(p, intents)
+    if (!result.ok) {
+      mismatch.push(`run ${k}: rejected ${result.reason}`)
+      continue
+    }
+    if (result.applied !== chosen.length) {
+      mismatch.push(`run ${k}: applied ${result.applied} != ${chosen.length}`)
+    }
+    const afterSum = sumByItem(p.inventory)
+    // 同一物品可能分布在多格、被多条意图各扣一次：先按物品把扣除量合计，
+    // 再和最终总数比一次，不能逐条拿原总数减 —— 那会重复扣同一笔。
+    const deduct = new Map<string, number>()
+    for (const intent of intents) {
+      const itemId = snap[intent.slot].itemId
+      deduct.set(itemId, (deduct.get(itemId) ?? 0) + intent.n)
+    }
+    for (const [itemId, amount] of deduct) {
+      const want = (beforeSum.get(itemId) ?? 0) - amount
+      const got = afterSum.get(itemId) ?? 0
+      if (got !== want) {
+        mismatch.push(`run ${k}: ${itemId} got ${got}, want ${want}`)
+      }
+    }
+    for (const s of p.inventory) {
+      if (!Number.isSafeInteger(s.count) || s.count <= 0) {
+        mismatch.push(`run ${k}: leftover slot ${s.itemId}/${s.count}`)
+      }
+    }
+  }
+
+  return { ok: mismatch.length === 0, runs: total, mismatch }
+}
