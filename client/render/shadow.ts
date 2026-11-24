@@ -105,12 +105,21 @@ export function softShadowRect(
   // 和 shadowRings 共用同一套层数守门：NaN 会退回默认层（否则一次都不画），
   // Infinity 退回默认层、天文数字夹到 MAX_LAYERS（否则 for 循环永不结束）。
   const n = clampLayers(layers)
-  const a = n === 1 ? alpha : 1 - Math.pow(1 - alpha, 1 / n)
-  const inset = (Math.min(w, h) * (1 - INNER_SCALE)) / 2
+  // 浓度和几何都来自配置 / 存档，可能是 NaN、Infinity 或负数：
+  // NaN alpha 会让 fillStyle 收到 NaN（影子静默消失），NaN 宽高/坐标会让 fillRect
+  // 画到 NaN 上。统一先收成有限数：非有限浓度当 0（不画），非有限尺寸当 0，
+  // 负尺寸当 0，最后用 Math.max(1, …) 保证至少画出一个像素的矩形。
+  const t = Number.isFinite(alpha) ? Math.min(1, Math.max(0, alpha)) : 0
+  const a = n === 1 ? t : 1 - Math.pow(1 - t, 1 / n)
+  const fw = Number.isFinite(w) ? Math.max(0, w) : 0
+  const fh = Number.isFinite(h) ? Math.max(0, h) : 0
+  const cx = Number.isFinite(x) ? x : 0
+  const cy = Number.isFinite(y) ? y : 0
+  const inset = (Math.min(fw, fh) * (1 - INNER_SCALE)) / 2
   for (let i = 0; i < n; i++) {
     const k = n === 1 ? 0 : i / (n - 1)
     const d = inset * k
     g.fillStyle(0x000000, a)
-    g.fillRect(x + d, y + d, Math.max(1, w - d * 2), Math.max(1, h - d * 2))
+    g.fillRect(cx + d, cy + d, Math.max(1, fw - d * 2), Math.max(1, fh - d * 2))
   }
 }

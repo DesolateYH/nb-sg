@@ -153,4 +153,37 @@ describe('softShadowRect 层数夹取', () => {
       expect(rects[i].h).toBeGreaterThan(0)
     }
   })
+
+  it('浓度非有限时退回 0，不再把 NaN 喂给 fillStyle', () => {
+    const { g, styles, rects } = fakeGraphics()
+    softShadowRect(g, 0, 0, 40, 20, NaN, 4)
+    expect(rects).toHaveLength(4)
+    expect(styles.every((s) => Number.isFinite(s.alpha))).toBe(true)
+    expect(styles.every((s) => s.alpha === 0)).toBe(true)
+  })
+
+  it('浓度超过 0..1 被夹住，多层叠加不会读出非法 alpha', () => {
+    const { g, styles } = fakeGraphics()
+    softShadowRect(g, 0, 0, 40, 20, 3, 4)
+    expect(styles.every((s) => s.alpha >= 0 && s.alpha <= 1)).toBe(true)
+    const neg = fakeGraphics()
+    softShadowRect(neg.g, 0, 0, 40, 20, -1, 4)
+    expect(neg.styles.every((s) => s.alpha === 0)).toBe(true)
+  })
+
+  it('宽高 NaN/负数退回最小正矩形，不画 NaN 坐标或负尺寸', () => {
+    for (const w of [NaN, -40, Infinity]) {
+      const { g, rects } = fakeGraphics()
+      softShadowRect(g, 0, 0, w, 20, 0.3, 4)
+      expect(rects).toHaveLength(4)
+      expect(rects.every((r) => Number.isFinite(r.x) && Number.isFinite(r.y))).toBe(true)
+      expect(rects.every((r) => r.w >= 1 && r.h >= 1 && Number.isFinite(r.w))).toBe(true)
+    }
+  })
+
+  it('坐标 NaN 退回 0，阴影不会落到 NaN 上静默消失', () => {
+    const { g, rects } = fakeGraphics()
+    softShadowRect(g, NaN, NaN, 40, 20, 0.3, 4)
+    expect(rects.every((r) => Number.isFinite(r.x) && Number.isFinite(r.y))).toBe(true)
+  })
 })
