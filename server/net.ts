@@ -93,6 +93,25 @@ function interruptDuelOnTeleport(room: Room, p: PlayerState): void {
           : duelTeleportNotice(room.players.get(p.id)?.nickname ?? '有人'),
       })
     }
+    // 收场后扫一遍残留：若有条目仍指向已结束的一方（坏状态或早先漏收场），
+    // 走同一个 endDuel 收口把血与异常还原，别把孤立条目带到新地点。
+    let swept = true
+    while (swept) {
+      swept = false
+      for (const [id, d] of [...room.duels]) {
+        // 坏条目（值为空 / foeId 不是字符串）没有可还原的状态，直接摘掉；
+        // 交给 endDuel 会因为它读不到 d 而空转，while 循环就出不来了。
+        if (!d || typeof d.foeId !== 'string') {
+          room.duels.delete(id)
+          swept = true
+          continue
+        }
+        if (!room.duels.has(d.foeId) || d.foeId === id) {
+          room.endDuel(id)
+          swept = true
+        }
+      }
+    }
   }
 }
 

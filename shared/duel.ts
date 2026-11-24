@@ -63,3 +63,28 @@ export function duelTeleportNotice(nickname: string, teleporter = false): string
   const who = typeof nickname === 'string' && nickname ? nickname : '有人'
   return `${who} 传送离开，切磋结束`
 }
+
+export interface DuelTableAudit {
+  entries: number
+  /** 双方互指、索引一一对称的条目数 */
+  paired: number
+  /** 对手不在表里 / 自指 / 单向指向的条目数 */
+  orphaned: number
+  ok: boolean
+}
+
+/**
+ * 切磋表一致性审计：一份合法的切磋必须双方各存一条且互指。
+ * 只读，不修改传入的表；供传送收场后的自检与 falsifier 加固复用。
+ */
+export function auditDuelTable(entries: Iterable<readonly [string, DuelState]>): DuelTableAudit {
+  const table = new Map<string, DuelState>(entries)
+  let paired = 0
+  let orphaned = 0
+  for (const [id, d] of table) {
+    const other = d && typeof d.foeId === 'string' ? table.get(d.foeId) : undefined
+    if (other && d.foeId !== id && other.foeId === id) paired += 1
+    else orphaned += 1
+  }
+  return { entries: table.size, paired, orphaned, ok: orphaned === 0 }
+}
