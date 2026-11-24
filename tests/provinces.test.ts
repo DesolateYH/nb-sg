@@ -13,6 +13,11 @@ import {
   worldPosOf,
   provinceBands,
   provinceBandAt,
+  provinceLabel,
+  provinceProductsText,
+  provinceBiomeColor,
+  provinceLegendRows,
+  provinceSummaryText,
   type ProvinceId,
 } from '../shared/world/provinces'
 import { CENTER_X, CENTER_Y, MAP_W, MAP_H } from '../shared/constants'
@@ -216,6 +221,59 @@ describe('与既有四带数据的集成', () => {
     expect(provinceBandAt('zhongzhou', NaN, CENTER_Y)).toBeNull()
     expect(provinceBandAt('zhongzhou', -1, CENTER_Y)).toBeNull()
     expect(provinceBandAt('zhongzhou', MAP_W, CENTER_Y)).toBeNull()
+  })
+})
+
+describe('九域派生文案与图例', () => {
+  it('provinceLabel 是地名 + 等级带，与 provinceLevelRange 同源', () => {
+    for (const p of PROVINCES) {
+      expect(provinceLabel(p.id)).toBe(`${p.name} · Lv.${p.levelMin}~${p.levelMax}`)
+    }
+    expect(provinceLabel('zhongzhou')).toBe('中州 · Lv.1~10')
+  })
+
+  it('provinceLabel 对坏 id 返回空串，不抛错', () => {
+    for (const bad of ['nope', '__proto__', 'constructor', 42, null] as unknown[]) {
+      expect(provinceLabel(bad as string)).toBe('')
+    }
+  })
+
+  it('provinceProductsText 用顿号串起物产，坏 id 为空串', () => {
+    expect(provinceProductsText('zhongzhou')).toBe('五谷、丝绸、瓷器')
+    expect(provinceProductsText('nope')).toBe('')
+    expect(provinceProductsText('toString')).toBe('')
+  })
+
+  it('provinceBiomeColor 给每域一个有限色值，坏 id 与原型键回退灰', () => {
+    const seen = new Set<number>()
+    for (const p of PROVINCES) {
+      const c = provinceBiomeColor(p.id)
+      expect(Number.isFinite(c)).toBe(true)
+      expect(c).toBeGreaterThan(0)
+      seen.add(c)
+    }
+    expect(seen.size).toBe(9)
+    expect(provinceBiomeColor('nope')).toBe(0x888888)
+    expect(provinceBiomeColor('constructor')).toBe(0x888888)
+  })
+
+  it('provinceLegendRows 九行，id/色值/等级文案与表一致', () => {
+    const rows = provinceLegendRows()
+    expect(rows).toHaveLength(9)
+    expect(rows.map((r) => r.id)).toEqual(PROVINCES.map((p) => p.id))
+    for (let i = 0; i < rows.length; i++) {
+      expect(rows[i].name).toBe(PROVINCES[i].name)
+      expect(rows[i].biome).toBe(PROVINCES[i].biome)
+      expect(rows[i].fill).toBe(provinceBiomeColor(PROVINCES[i].id))
+      expect(rows[i].levelText).toBe(`Lv.${PROVINCES[i].levelMin}~${PROVINCES[i].levelMax}`)
+    }
+  })
+
+  it('provinceSummaryText 一行列出九域，确定性且改表即改文', () => {
+    const text = provinceSummaryText()
+    expect(text).toBe(provinceSummaryText())
+    expect(text.startsWith('九域图志：')).toBe(true)
+    for (const p of PROVINCES) expect(text).toContain(p.name)
   })
 })
 
