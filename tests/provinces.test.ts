@@ -3,6 +3,8 @@ import {
   PROVINCES,
   provinceOf,
   provinceAtGrid,
+  provinceLevelRange,
+  provinceNeighbors,
   type ProvinceId,
 } from '../shared/world/provinces'
 
@@ -66,6 +68,64 @@ describe('provinceAtGrid 非法输入守门', () => {
   it('非数字坐标返回 null，不靠 JS 隐式转换命中格子', () => {
     expect(provinceAtGrid('1' as unknown as number, 0)).toBeNull()
     expect(provinceAtGrid(1, '0' as unknown as number)).toBeNull()
+  })
+})
+
+describe('provinceLevelRange 等级带与极值守门', () => {
+  it('九域各有等级带，text 由 min/max 派生', () => {
+    for (const p of PROVINCES) {
+      const lv = provinceLevelRange(p.id)
+      expect(lv).not.toBeNull()
+      expect(lv!.min).toBe(p.levelMin)
+      expect(lv!.max).toBe(p.levelMax)
+      expect(lv!.min).toBeGreaterThan(0)
+      expect(lv!.max).toBeGreaterThanOrEqual(lv!.min)
+      expect(lv!.text).toBe(`Lv.${p.levelMin}~${p.levelMax}`)
+    }
+  })
+
+  it('未知 id / 原型链键 / 非字符串一律返回 null', () => {
+    for (const bad of ['nope', '', '__proto__', 'constructor', 'toString', 42, null] as unknown[]) {
+      expect(provinceLevelRange(bad as string)).toBeNull()
+    }
+  })
+})
+
+describe('provinceNeighbors 四邻与边界', () => {
+  it('中州四面都有邻域', () => {
+    expect(provinceNeighbors('zhongzhou')).toEqual({
+      north: 'tianqiong', south: 'youxu', west: 'xichui', east: 'donghai',
+    })
+  })
+
+  it('西北角北漠：北与西越界为 null，南与东有邻域', () => {
+    expect(provinceNeighbors('beimo')).toEqual({
+      north: null, south: 'xichui', west: null, east: 'tianqiong',
+    })
+  })
+
+  it('东南角南疆：南与东越界为 null，北与西有邻域', () => {
+    expect(provinceNeighbors('nanjiang')).toEqual({
+      north: 'donghai', south: null, west: 'youxu', east: null,
+    })
+  })
+
+  it('邻接对称：A 的东邻 B，则 B 的西邻是 A', () => {
+    for (const p of PROVINCES) {
+      const n = provinceNeighbors(p.id)!
+      for (const [dir, other] of Object.entries(n)) {
+        if (!other) continue
+        const back = provinceNeighbors(other)!
+        const opposite = { north: 'south', south: 'north', west: 'east', east: 'west' }[dir]
+        expect(back[opposite as keyof typeof back]).toBe(p.id)
+      }
+    }
+  })
+
+  it('未知 id / 原型链键 / 非字符串一律返回 null', () => {
+    for (const bad of ['nope', 'toString', '__proto__', 42, null] as unknown[]) {
+      expect(provinceNeighbors(bad as string)).toBeNull()
+    }
   })
 })
 

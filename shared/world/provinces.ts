@@ -105,3 +105,39 @@ export function provinceAtGrid(row: number, col: number): Province | null {
   if (row < 0 || row > 2 || col < 0 || col > 2) return null
   return PROVINCES[row * 3 + col] ?? null
 }
+
+/**
+ * 推荐等级带。等级只从表里现算，不另存：改一域的等级带只动一处。
+ * 未知 id / 原型链键 / 非字符串先被 provinceOf 挡掉，返回 null —— 不产出一个
+ * min/max 都是 undefined 的假等级带让 UI 去画经验条。
+ */
+export function provinceLevelRange(
+  id: string,
+): { min: number; max: number; text: string } | null {
+  const p = provinceOf(id)
+  if (!p) return null
+  return { min: p.levelMin, max: p.levelMax, text: `Lv.${p.levelMin}~${p.levelMax}` }
+}
+
+export interface ProvinceNeighbors {
+  north: ProvinceId | null
+  south: ProvinceId | null
+  west: ProvinceId | null
+  east: ProvinceId | null
+}
+
+/**
+ * 四邻（上下左右，格栅边界方向为 null）。邻接由 row/col 现算，不再抄一张邻接表 ——
+ * 九宫格挪动一域的位置时，邻接、关隘图与跨域旅行自动跟着变。
+ * 越界方向经 provinceAtGrid 的守门自然返回 null；未知 id 直接 null。
+ */
+export function provinceNeighbors(id: string): ProvinceNeighbors | null {
+  const p = provinceOf(id)
+  if (!p) return null
+  return {
+    north: provinceAtGrid(p.row - 1, p.col)?.id ?? null,
+    south: provinceAtGrid(p.row + 1, p.col)?.id ?? null,
+    west: provinceAtGrid(p.row, p.col - 1)?.id ?? null,
+    east: provinceAtGrid(p.row, p.col + 1)?.id ?? null,
+  }
+}
