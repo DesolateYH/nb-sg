@@ -109,3 +109,11 @@ export function sanitizeSelfOptionals(raw: unknown): SelfOptionalColumns {
     moveTarget: sanitizeMoveTarget(self.moveTarget),
   }
 }
+
+/**
+ * 一次净化全部十列，网络入口与 Reconciler 帧守门共用。
+ * 对服务端 buildSelf 的真实帧是逐字段恒等的 —— 只修坏值，不改语义。
+ */
+export function sanitizeSelfFrame(raw: unknown): SelfNumericColumns & SelfOptionalColumns {
+  return { ...sanitizeSelfNumerics(raw), ...sanitizeSelfOptionals(raw) }
+}

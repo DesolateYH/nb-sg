@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { Room, newPlayer, type ClientCtx } from '../server/room'
 import { buildSelf } from '../server/loop'
+import { sanitizeSelfFrame } from '../shared/domain/player/selfSanitize'
 import {
   handleDuelAccept, handleDuelRequest, handlePartyAccept, handlePartyInvite,
 } from '../server/net'
@@ -72,6 +73,19 @@ describe('buildSelf —— 邀请 / 切磋的待处理状态', () => {
     handleDuelAccept(room, 'p2')
     expect(buildSelf(room, 'p1').duelFoe).toBe('p2')
     expect(buildSelf(room, 'p2').duelFoe).toBe('p1')
+  })
+})
+
+describe('buildSelf —— 与入口净化的往返一致性', () => {
+  it('服务端真实自帧过一遍净化后逐字段不变，不被误伤', () => {
+    const { room } = twoPlayers()
+    const self = buildSelf(room, 'p1')
+    expect(sanitizeSelfFrame(self)).toEqual({
+      exp: self.exp, expNext: self.expNext, wuzhu: self.wuzhu,
+      attackCd: self.attackCd, castRemain: self.castRemain, skillCds: self.skillCds,
+      equipped: self.equipped, bounty: self.bounty,
+      targetId: self.targetId, moveTarget: self.moveTarget,
+    })
   })
 })
 

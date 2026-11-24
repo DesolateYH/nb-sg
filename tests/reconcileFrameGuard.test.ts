@@ -8,6 +8,7 @@ import { emptyEquipped } from '../shared/equip'
 import { emptyStats } from '../shared/stats'
 import type { PlayerState } from '../shared/types'
 import type { PlayerNet, SelfNet } from '../shared/protocol'
+import { sanitizeSelfFrame } from '../shared/domain/player/selfSanitize'
 
 const MAP = BAJUN_EAST
 
@@ -48,6 +49,17 @@ function reconciler() {
 }
 
 describe('快照数值帧守门', () => {
+  it('损坏的 self 列经入口净化后能通过 Reconciler 帧守门（未净化则被拒）', () => {
+    const { net, self } = frames(mkPlayer())
+    const bad = {
+      ...self, exp: NaN, expNext: 0, wuzhu: Infinity, attackCd: null,
+      castRemain: 'x', skillCds: [1, NaN], targetId: 42, moveTarget: { x: NaN, y: 0 },
+    }
+    expect(validReconcileFrame(net, bad as unknown as SelfNet)).toBe(false)
+    const safe = { ...bad, ...sanitizeSelfFrame(bad) } as SelfNet
+    expect(validReconcileFrame(net, safe)).toBe(true)
+  })
+
   it('干净帧通过；任一被和解拷贝的数值字段非有限都拒', () => {
     const clean = frames(mkPlayer())
     expect(validReconcileFrame(clean.net, clean.self)).toBe(true)
