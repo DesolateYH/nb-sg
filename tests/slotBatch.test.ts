@@ -4,9 +4,11 @@ import {
   snapshotSlots,
   planConsumes,
   applyConsumePlan,
+  consumeWithSnapshot,
   type SlotIntent,
 } from '../server/slotBatch'
 import { newPlayer, Room } from '../server/room'
+import { consumeSlot, countOf } from '../server/inventory'
 import { INVENTORY_SLOTS } from '../shared/constants'
 import type { PlayerState } from '../shared/types'
 
@@ -28,6 +30,67 @@ describe('snapshotSlots 快照与下标对齐', () => {
     ])
     p.inventory[1].count = 99
     expect(snap[1].count).toBe(3)
+  })
+})
+
+describe('与既有背包数据的集成', () => {
+  const setup = () => {
+    const p = player()
+    p.inventory = [
+      { itemId: 'jinchuangyao', count: 1 },
+      { itemId: 'zhusun', count: 3 },
+      { itemId: 'lugen', count: 2 },
+    ]
+    return p
+  }
+
+  it('consumeWithSnapshot 一次调用完成快照→编排→应用，结果与分步调用一致', () => {
+    const a = setup()
+    const b = setup()
+    const intents: SlotIntent[] = [{ slot: 0, n: 1 }, { slot: 1, n: 1 }]
+    const plan = planConsumes(snapshotSlots(a), intents)
+    const expected = applyConsumePlan(a, plan)
+    expect(consumeWithSnapshot(b, intents)).toEqual(expected)
+    expect(b.inventory).toEqual(a.inventory)
+  })
+
+  it('对照：串行 consumeSlot 同一帧两意图会错位，批量结算不会', () => {
+    const naive = setup()
+    // 旧做法：两条消息各按「当前下标」扣 —— 第一格 splice 后，第二条的 slot=1
+    // 已经变成鹿茸，竹笋完全没动
+    consumeSlot(naive, 0, 1)
+    consumeSlot(naive, 1, 1)
+    expect(countOf(naive, 'zhusun')).toBe(3)
+    expect(countOf(naive, 'lugen')).toBe(1)
+
+    const fixed = setup()
+    const result = consumeWithSnapshot(fixed, [{ slot: 0, n: 1 }, { slot: 1, n: 1 }])
+    expect(result.ok).toBe(true)
+    expect(countOf(fixed, 'zhusun')).toBe(2)
+    expect(countOf(fixed, 'lugen')).toBe(2)
+  })
+
+  it('批量结算复用既有 countOf 口径，坏格子不影响计数', () => {
+    const p = setup()
+    p.inventory.push(null as never)
+    const result = consumeWithSnapshot(p, [{ slot: 2, n: 2 }])
+    expect(result.ok).toBe(true)
+    expect(countOf(p, 'lugen')).toBe(0)
+    expect(p.inventory).toHaveLength(3)
+  })
+
+  it('计划被拒时背包与钱袋分毫不动', () => {
+    const p = setup()
+    p.wuzhu = 123
+    const result = consumeWithSnapshot(p, [{ slot: 1, n: 99 }])
+    expect(result.ok).toBe(false)
+    expect(result.applied).toBe(0)
+    expect(p.wuzhu).toBe(123)
+    expect(p.inventory).toEqual([
+      { itemId: 'jinchuangyao', count: 1 },
+      { itemId: 'zhusun', count: 3 },
+      { itemId: 'lugen', count: 2 },
+    ])
   })
 })
 
