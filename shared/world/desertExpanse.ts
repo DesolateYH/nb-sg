@@ -12,22 +12,33 @@ import { MAP_H, MAP_W } from '../constants'
 /** 沙丘波长（px）：一个正弦波的距离。700 让一屏里能看见数道起伏。 */
 export const DUNE_WAVE = 700
 
+/** 沙域坐标守门：只认 [0,MAP_W] × [0,MAP_H] 内的有限坐标。 */
+export function inDesert(x: number, y: number): boolean {
+  return Number.isFinite(x) && Number.isFinite(y)
+    && x >= 0 && y >= 0 && x <= MAP_W && y <= MAP_H
+}
+
 /**
  * 沙丘高度 [-1,1]。两条不同频率的正弦叠加，避免"每隔 700px 一座同样的丘"。
- * 非有限坐标按 0 处理 —— 坏快照不该让高度场产出 NaN 污染整个代价计算。
+ * 域外 / 非有限坐标按 0 处理 —— 坏快照不该让高度场产出 NaN 或把域外的
+ * 坐标当成真沙丘（极大有限数会让 dist 溢出成 Infinity 污染整个代价计算）。
  */
 export function duneHeightAt(x: number, y: number): number {
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return 0
+  if (!inDesert(x, y)) return 0
   return 0.55 * Math.sin(x / DUNE_WAVE)
     + 0.45 * Math.cos(y / (DUNE_WAVE * 1.7))
 }
 
 /** 局部坡度（相邻一格的高度差绝对值之和），恒非负。 */
 export function duneSlopeAt(x: number, y: number): number {
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return 0
+  if (!inDesert(x, y)) return 0
   const h = duneHeightAt(x, y)
-  return Math.abs(duneHeightAt(x + 1, y) - h)
-    + Math.abs(duneHeightAt(x, y + 1) - h)
+  // 差分邻点夹在图内：边界处若让 x+1 越界，duneHeightAt 会按 0 回退，
+  // 凭空造出一道陡崖，把边界附近的跋涉代价放大几百倍。
+  const nx = Math.min(MAP_W, x + 1)
+  const ny = Math.min(MAP_H, y + 1)
+  return Math.abs(duneHeightAt(nx, y) - h)
+    + Math.abs(duneHeightAt(x, ny) - h)
 }
 
 /**
@@ -60,7 +71,7 @@ export const OASES: readonly Oasis[] = [
 export function nearestOasis(
   x: number, y: number,
 ): { oasis: Oasis; distance: number } | null {
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  if (!inDesert(x, y)) return null
   let best: Oasis | null = null
   let bestDist = Infinity
   for (const o of OASES) {
@@ -82,10 +93,29 @@ export function nearestOasis(
 export function desertTravelCost(
   x1: number, y1: number, x2: number, y2: number,
 ): number {
-  if (![x1, y1, x2, y2].every(Number.isFinite)) return 0
+  if (!inDesert(x1, y1) || !inDesert(x2, y2)) return 0
   const dist = Math.hypot(x2 - x1, y2 - y1)
   if (!Number.isFinite(dist)) return 0
   const midX = (x1 + x2) / 2
   const midY = (y1 + y2) / 2
   return dist * duneResistanceAt(midX, midY)
+}
+
+/**
+ * 沙暴锋面风险 [0,1]：一条沿 (x+y) 方向推进的正弦带，tick 决定相位。
+ * tick 是服务器权威计数（不是墙上时间），因此两端可各算各的、无需同步报文。
+ * 坏 tick / 域外坐标返回 0。
+ */
+export function sandstormAt(x: number, y: number, tick: number): number {
+  if (!inDesert(x, y) || !Number.isFinite(tick) || tick < 0) return 0
+  const phase = (x + y) / 1400 - tick / 30
+  return (Math.sin(phase) + 1) / 2
+}
+
+/** 跋涉补给：按代价整格向上取水量，上限 99 —— 极端代价不该要求无限水。 */
+export function desertSupplyNeed(cost: number): number {
+  // NaN 是坏值按 0；+Infinity 是"代价大到没边"，按上限 99 处理而不是当 0 放行。
+  if (Number.isNaN(cost) || cost <= 0) return 0
+  if (!Number.isFinite(cost)) return 99
+  return Math.min(99, Math.ceil(cost / 500))
 }
