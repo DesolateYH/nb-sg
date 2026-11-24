@@ -105,6 +105,61 @@ export function neighborProvinces(id: string): ProvinceId[] | null {
   return out
 }
 
+/** 坐标非有限、或落在大世界矩形之外时，返回这个安全哨兵 */
+export type WorldEdge = 'north' | 'west' | 'east' | 'south' | 'interior' | 'outside'
+
+/** 有限且落在 [0, GREATER_W] × [0, GREATER_H] 内才算界内（边界本身算界内） */
+export function worldInBounds(x: number, y: number): boolean {
+  return Number.isFinite(x) && Number.isFinite(y)
+    && x >= 0 && x <= GREATER_W && y >= 0 && y <= GREATER_H
+}
+
+/**
+ * 把任意读数拉回有效世界范围。坏快照里的非有限读数不能原样流到渲染层
+ * （会画出 NaN 多边形）：NaN 退回世界中心，±Infinity 按方向夹到对应的外缘，
+ * 有限值只做夹取，不改写有效输入。
+ */
+function clampAxis(v: number, hi: number, center: number): number {
+  if (Number.isNaN(v)) return center
+  if (v === -Infinity) return 0
+  if (v === Infinity) return hi
+  return Math.min(hi, Math.max(0, v))
+}
+
+export function clampToWorld(x: number, y: number): WorldPoint {
+  return {
+    x: clampAxis(x, GREATER_W, WORLD_CENTER.x),
+    y: clampAxis(y, GREATER_H, WORLD_CENTER.y),
+  }
+}
+
+/** 到大世界最近外缘的距离。界外 / 非有限一律 0 —— 没有「负距离」这种读数 */
+export function edgeDistance(x: number, y: number): number {
+  if (!worldInBounds(x, y)) return 0
+  return Math.min(x, y, GREATER_W - x, GREATER_H - y)
+}
+
+/** 最近的是哪条外缘。恰好在正中心（最远点）时记作 interior */
+export function nearestBorder(x: number, y: number): { edge: WorldEdge; distance: number } {
+  if (!worldInBounds(x, y)) return { edge: 'outside', distance: 0 }
+  const d = edgeDistance(x, y)
+  if (d >= Math.min(GREATER_W, GREATER_H) / 2) return { edge: 'interior', distance: d }
+  let edge: WorldEdge = 'west'
+  let best = x
+  if (GREATER_W - x < best) { edge = 'east'; best = GREATER_W - x }
+  if (y < best) { edge = 'north'; best = y }
+  if (GREATER_H - y < best) { edge = 'south'; best = GREATER_H - y }
+  return { edge, distance: best }
+}
+
+/** 局部点是否贴着域边界（eps 容差）。关隘锚点常落在边界上，需要容差判定 */
+export function isProvinceEdge(lx: number, ly: number, eps = 0): boolean {
+  if (!Number.isFinite(lx) || !Number.isFinite(ly)) return false
+  if (!Number.isFinite(eps) || eps < 0) return false
+  return lx <= eps || lx >= PROVINCE_SIZE - eps
+    || ly <= eps || ly >= PROVINCE_SIZE - eps
+}
+
 /** provinceAt 的内部版：返回格而不是 id，供 localAt 复用 */
 function provinceCellRaw(x: number, y: number): ProvinceCell | null {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null

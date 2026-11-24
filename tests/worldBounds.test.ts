@@ -4,6 +4,7 @@ import {
   ALL_PROVINCES, PROVINCE_GRID,
   provinceCell, provinceAtCell, provinceAt, localAt, worldAt,
   neighborProvinces,
+  worldInBounds, clampToWorld, edgeDistance, nearestBorder, isProvinceEdge,
 } from '../shared/world/worldBounds'
 
 describe('worldBounds 常量与九域格栅', () => {
@@ -74,5 +75,58 @@ describe('邻域', () => {
     expect(neighborProvinces('beimo')).toEqual(['tianqiong', 'xichui'])
     expect(neighborProvinces('nanjiang')).toEqual(['donghai', 'youxu'])
     expect(neighborProvinces('__proto__')).toBeNull()
+  })
+})
+
+describe('worldBounds 边界 / 极值 / 守门', () => {
+  it('有限且落在大世界内才算在界内，边界本身算界内', () => {
+    expect(worldInBounds(0, 0)).toBe(true)
+    expect(worldInBounds(GREATER_W, GREATER_H)).toBe(true)
+    expect(worldInBounds(WORLD_CENTER.x, WORLD_CENTER.y)).toBe(true)
+    expect(worldInBounds(GREATER_W + 1, 0)).toBe(false)
+    expect(worldInBounds(-1, 0)).toBe(false)
+    expect(worldInBounds(NaN, 0)).toBe(false)
+    expect(worldInBounds(0, Infinity)).toBe(false)
+  })
+
+  it('clampToWorld 把坏读数拉回有效范围，非有限落到世界中心', () => {
+    expect(clampToWorld(-100, GREATER_H + 500)).toEqual({ x: 0, y: GREATER_H })
+    expect(clampToWorld(NaN, Infinity)).toEqual({ x: WORLD_CENTER.x, y: GREATER_H })
+    expect(clampToWorld(-Infinity, 3)).toEqual({ x: 0, y: 3 })
+    expect(clampToWorld(4800, 4800)).toEqual({ x: 4800, y: 4800 })
+  })
+
+  it('极大有限值不溢出：查域 / 局部坐标返回 null，域内局部非法也返回 null', () => {
+    expect(provinceAt(1e308, 1e308)).toBeNull()
+    expect(provinceAt(-1e308, 0)).toBeNull()
+    expect(localAt(1e308, 0)).toBeNull()
+    expect(worldAt('zhongzhou', Infinity, 0)).toBeNull()
+    expect(worldAt('zhongzhou', -1, 0)).toBeNull()
+    expect(worldAt('__proto__', 1, 1)).toBeNull()
+  })
+
+  it('edgeDistance 给出到最近大世界边缘的距离', () => {
+    expect(edgeDistance(0, 0)).toBe(0)
+    expect(edgeDistance(WORLD_CENTER.x, WORLD_CENTER.y)).toBe(14400)
+    expect(edgeDistance(GREATER_W, 100)).toBe(0)
+    expect(edgeDistance(1e308, 0)).toBe(0)
+  })
+
+  it('nearestBorder 标出最近的边，中心视作 interior', () => {
+    expect(nearestBorder(10, 14400)).toEqual({ edge: 'west', distance: 10 })
+    expect(nearestBorder(14400, GREATER_H - 5)).toEqual({ edge: 'south', distance: 5 })
+    expect(nearestBorder(GREATER_W - 7, 14400)).toEqual({ edge: 'east', distance: 7 })
+    expect(nearestBorder(14400, 9)).toEqual({ edge: 'north', distance: 9 })
+    expect(nearestBorder(WORLD_CENTER.x, WORLD_CENTER.y)).toEqual({
+      edge: 'interior', distance: 14400,
+    })
+  })
+
+  it('isProvinceEdge 判断局部点是否贴着域边界，支持 eps 容差', () => {
+    expect(isProvinceEdge(0, 100)).toBe(true)
+    expect(isProvinceEdge(PROVINCE_SIZE, 100)).toBe(true)
+    expect(isProvinceEdge(4800, 100)).toBe(false)
+    expect(isProvinceEdge(100, PROVINCE_SIZE - 0.5, 1)).toBe(true)
+    expect(isProvinceEdge(NaN, 0)).toBe(false)
   })
 })
