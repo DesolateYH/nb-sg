@@ -1,8 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import {
   GATES, gateOf, isGateId, gateBetween, shortestGateRoute, routeToll, routeHops,
+  gateAnchor, gateApproach, gateBand,
   type GateId, type GateNode, type RouteOptions,
 } from '../shared/world/gateNetwork'
+import { TOWNS } from '../shared/world/towns'
+import { waystationOf } from '../shared/waystation'
+import { regionAt } from '../shared/world/regions'
 
 describe('九域关隘路网 gateNetwork', () => {
   const nodes: GateNode[] = [
@@ -135,5 +139,34 @@ describe('九域关隘路网 gateNetwork', () => {
     })
     expect(route).not.toBeNull()
     expect(Number.isFinite(route!.toll)).toBe(true)
+  })
+
+  it('集成：关隘锚点由九域格栅现算，中州四邻落在旧地图边界上', () => {
+    for (const g of GATES) {
+      const a = gateAnchor(g.id)!
+      expect(Number.isFinite(a.x) && Number.isFinite(a.y), g.id).toBe(true)
+    }
+    expect(gateAnchor('g-xichui-zhongzhou')).toEqual({ x: 0, y: 4800 })
+    expect(gateAnchor('g-zhongzhou-donghai')).toEqual({ x: 9600, y: 4800 })
+    expect(gateAnchor('g-tianqiong-zhongzhou')).toEqual({ x: 4800, y: 0 })
+    expect(gateAnchor('g-zhongzhou-youxu')).toEqual({ x: 4800, y: 9600 })
+    expect(gateAnchor('nope')).toBeNull()
+  })
+
+  it('集成：接驳城镇与车费都取既有 TOWNS/WAYSTATIONS 的真对象，不另造表', () => {
+    for (const g of GATES) {
+      const ap = gateApproach(g.id)!
+      expect(TOWNS).toContain(ap.town)
+      expect(waystationOf(ap.town.id)?.fee).toBe(ap.fee)
+      expect(gateApproach('nope')).toBeNull()
+    }
+    // 西陲关在旧地图西边界，最近的真据点是古迹西驿（guji4）
+    expect(gateApproach('g-xichui-zhongzhou')!.town.id).toBe('guji4')
+  })
+
+  it('集成：关隘所在带由 regionAt 现算，域外关隘不给假带', () => {
+    expect(gateBand('g-xichui-zhongzhou')).toBe(regionAt(0, 4800)?.id)
+    expect(gateBand('g-beimo-tianqiong')).toBeNull()
+    expect(gateBand('nope')).toBeNull()
   })
 })
