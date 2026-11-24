@@ -4,6 +4,7 @@ import type { ServerMsg } from '../shared/protocol'
 import { emptyEquipped } from '../shared/equip'
 import { emptyStats } from '../shared/stats'
 import { HOME_STATION } from '../shared/waystation'
+import { selfRepairReport, selfRepairText } from '../shared/domain/player/selfSanitize'
 
 class FakeSocket implements SocketLike {
   readyState = 0
@@ -94,6 +95,48 @@ describe('客户端网络入口的其余 self 列守门', () => {
     expect(good.bounty).toEqual({ id: 'zhuyeqing', killed: 3 })
     expect(good.targetId).toBe('m1')
     expect(good.moveTarget).toEqual({ x: 12, y: 34 })
+  })
+
+  it('修复报告列出被改的列并给可读文案', () => {
+    const clean = drive({}).self
+    expect(selfRepairReport(clean)).toEqual({ repaired: [], kept: 10, total: 10, ok: true })
+    expect(selfRepairText(selfRepairReport(clean))).toContain('正常')
+
+    const bad = {
+      ...clean, exp: null, skillCds: [1, null], equipped: null,
+      bounty: { id: 'nope' }, targetId: 7, moveTarget: { x: NaN, y: 0 },
+    }
+    const rep = selfRepairReport(bad)
+    expect(rep.ok).toBe(false)
+    expect(rep.repaired).toEqual(expect.arrayContaining([
+      'exp', 'skillCds', 'equipped', 'bounty', 'targetId', 'moveTarget',
+    ]))
+    expect(rep.kept).toBe(rep.total - rep.repaired.length)
+    const text = selfRepairText(rep)
+    expect(text).toContain(String(rep.repaired.length))
+    expect(text).toContain('exp')
+  })
+
+  it('报告要认出被净化丢掉的未知键，不把改写过的列报成正常', () => {
+    const raw = {
+      ...drive({}).self,
+      equipped: { weapon: 'tiejian', armor: null, accessory: null, newSlot: 'x' },
+      bounty: { id: 'zhuyeqing', killed: 2, reward: 99 },
+      moveTarget: { x: 1, y: 2, z: 9 },
+    }
+    const rep = selfRepairReport(raw)
+    expect(rep.repaired).toEqual(expect.arrayContaining(['equipped', 'bounty', 'moveTarget']))
+    expect(rep.ok).toBe(false)
+  })
+
+  it('非对象输入十列全报修复，文案不为空', () => {
+    for (const raw of [null, undefined, 42, 'self']) {
+      const rep = selfRepairReport(raw)
+      expect(rep.repaired).toHaveLength(10)
+      expect(rep.kept).toBe(0)
+      expect(rep.ok).toBe(false)
+      expect(selfRepairText(rep).length).toBeGreaterThan(0)
+    }
   })
 
   it('坏 stats 被净化，精英夹回击杀数', () => {

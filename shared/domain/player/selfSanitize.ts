@@ -117,3 +117,73 @@ export function sanitizeSelfOptionals(raw: unknown): SelfOptionalColumns {
 export function sanitizeSelfFrame(raw: unknown): SelfNumericColumns & SelfOptionalColumns {
   return { ...sanitizeSelfNumerics(raw), ...sanitizeSelfOptionals(raw) }
 }
+
+/** 十列的稳定顺序，报告与文案都按它排，便于日志比对。 */
+export const SELF_COLUMNS = [
+  'exp', 'expNext', 'wuzhu', 'attackCd', 'castRemain', 'skillCds',
+  'equipped', 'bounty', 'targetId', 'moveTarget',
+] as const
+
+export type SelfColumn = (typeof SELF_COLUMNS)[number]
+
+export interface SelfRepairReport {
+  /** 被净化的列名 */
+  repaired: SelfColumn[]
+  kept: number
+  total: number
+  ok: boolean
+}
+
+/** 连未知键一起比：净化会丢掉新服务端多发的键，那也是「改过」。 */
+function sameShape(raw: unknown, safe: unknown): boolean {
+  if (raw === null || typeof raw !== 'object') return safe === null
+  if (safe === null || typeof safe !== 'object') return false
+  const a = raw as Record<string, unknown>
+  const b = safe as Record<string, unknown>
+  const ka = Object.keys(a).sort()
+  const kb = Object.keys(b).sort()
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k])
+}
+
+function sameColumn(col: SelfColumn, raw: unknown, safe: unknown): boolean {
+  if (col === 'skillCds') {
+    if (!Array.isArray(raw)) return false
+    const out = safe as number[]
+    return raw.length === out.length && raw.every((v, i) => v === out[i])
+  }
+  if (col === 'equipped' || col === 'bounty' || col === 'moveTarget') {
+    return sameShape(raw, safe)
+  }
+  return raw === safe
+}
+
+/**
+ * 修复报告：逐列比较原值与净化值。只报告真正被改的列，
+ * 供坏快照诊断与「是不是服务端又发了新格式」的判断用 —— 不进协议。
+ */
+export function selfRepairReport(raw: unknown): SelfRepairReport {
+  // 整个 self 不是对象时十列全缺，直接全报修复，不靠逐列比较兜。
+  if (raw === null || typeof raw !== 'object') {
+    return {
+      repaired: [...SELF_COLUMNS], kept: 0, total: SELF_COLUMNS.length, ok: false,
+    }
+  }
+  const src = raw as Record<string, unknown>
+  const safe = sanitizeSelfFrame(src) as unknown as Record<string, unknown>
+  const repaired: SelfColumn[] = []
+  for (const col of SELF_COLUMNS) {
+    if (!sameColumn(col, src[col], safe[col])) repaired.push(col)
+  }
+  return {
+    repaired,
+    kept: SELF_COLUMNS.length - repaired.length,
+    total: SELF_COLUMNS.length,
+    ok: repaired.length === 0,
+  }
+}
+
+/** 报告文案：正常一句话，损坏则列出修复列，便于贴日志/工单。 */
+export function selfRepairText(rep: SelfRepairReport): string {
+  if (rep.ok) return `快照 self ${rep.total} 列正常`
+  return `快照 self 已修复 ${rep.repaired.length} 列：${rep.repaired.join('、')}`
+}
