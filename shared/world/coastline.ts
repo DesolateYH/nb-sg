@@ -168,6 +168,16 @@ const FERRY_LINKS: readonly (readonly [PortId, PortId])[] = [
   ['qiongya', 'xiangshan'], ['haimen', 'penglai'], ['wusong', 'qiongya'],
 ]
 
+/**
+ * 一条航线的最低通航潮位由**两端更深的那个港口**决定：
+ * 吃水 4 尺约 -0.12，10 尺约 0.6，封顶 0.8（最高潮才让最深船进）。
+ * 取 max 而不是 min —— 浅港能进的时候深港进不去，整条船都得等。
+ */
+export function minTideForDepth(depth: number): number {
+  if (!Number.isFinite(depth)) return 0.8
+  return Math.min(0.8, Math.max(-0.6, -0.6 + depth * 0.12))
+}
+
 function makeRoute(from: PortId, to: PortId): FerryRoute {
   const a = PORT_BY_ID.get(from)!
   const b = PORT_BY_ID.get(to)!
@@ -178,7 +188,7 @@ function makeRoute(from: PortId, to: PortId): FerryRoute {
     distance,
     minutes: Math.max(1, Math.ceil(distance / 6)),
     fare: Math.max(1, Math.ceil(distance / 120) + 2),
-    minTide: -0.3,
+    minTide: Math.max(minTideForDepth(a.depth), minTideForDepth(b.depth)),
   }
 }
 
@@ -234,4 +244,54 @@ export function portForTown(townId: string): TownPortLink | null {
 export function ferriesForTown(townId: string): FerryRoute[] {
   const link = portForTown(townId)
   return link ? ferryRoutesFrom(link.port.id) : []
+}
+
+/**
+ * 潮汐：12 小时一个周期，归一化水位 [-1,1]。时间来自外部（客户端时钟、
+ * 世界时钟），非有限值回退平潮，绝不让 NaN 流进「能否靠岸」的判断。
+ * ⚠ 周期与相位是 demo 自创；真实潮汐要查当地潮表。
+ */
+export const TIDE_CYCLE_MS = 12 * 60 * 60 * 1000
+
+export type TidePhase = '涨潮' | '落潮' | '高潮' | '低潮' | '平潮'
+
+export interface Tide {
+  level: number
+  phase: TidePhase
+}
+
+export function tideAt(timeMs: number): Tide {
+  if (!Number.isFinite(timeMs)) return { level: 0, phase: '平潮' }
+  const u = (((timeMs % TIDE_CYCLE_MS) + TIDE_CYCLE_MS) % TIDE_CYCLE_MS) / TIDE_CYCLE_MS
+  const level = Math.sin(2 * Math.PI * u)
+  if (level >= 0.98) return { level, phase: '高潮' }
+  if (level <= -0.98) return { level, phase: '低潮' }
+  return { level, phase: Math.cos(2 * Math.PI * u) >= 0 ? '涨潮' : '落潮' }
+}
+
+/** 吃水够深才放行。坏时刻一律不通航 —— 宁可等一拍，也不让船搁浅。 */
+export function isFerryNavigable(route: FerryRoute, timeMs: number): boolean {
+  if (!Number.isFinite(timeMs) || !Number.isFinite(route?.minTide)) return false
+  return tideAt(timeMs).level >= route.minTide
+}
+
+/** 港口路牌：名字 + 所属域 + 吃水，供地图悬浮与港口面板复用。 */
+export function portSign(port: Port): string {
+  return `${port.name} · ${port.province} · 潮深${port.depth}尺`
+}
+
+/** 船票：两端港口名 + 航时 + 票价，坏引用退回 id 而不是空串。 */
+export function ferryTicketText(route: FerryRoute): string {
+  const from = portOf(route.from)?.name ?? route.from
+  const to = portOf(route.to)?.name ?? route.to
+  return `${from} → ${to} · ${route.minutes}刻 · ${route.fare}五铢`
+}
+
+/** 图例：港口 / 航线 / 潮汐三类，返回新数组，调用方改动不污染常量。 */
+export function coastLegend(): { key: string; label: string; color: number }[] {
+  return [
+    { key: 'port', label: '港口', color: 0xd8b25a },
+    { key: 'ferry', label: '渡轮航线', color: 0x4a9fd8 },
+    { key: 'tide', label: '潮汐带', color: 0x2f6f9e },
+  ]
 }

@@ -11,6 +11,7 @@ import {
   PORTS, FERRY_ROUTES, ferryRoutesFrom, ferryBetween,
   nearestCoastPoint, distanceToCoast, portsNear, portOf,
   nearestPortTo, portForTown, ferriesForTown,
+  TIDE_CYCLE_MS, tideAt, isFerryNavigable, portSign, ferryTicketText, coastLegend,
 } from '../shared/world/coastline'
 import { TOWNS } from '../shared/world/towns'
 
@@ -132,5 +133,50 @@ describe('coastline —— 与既有城镇数据集成', () => {
     expect(portForTown('__proto__')).toBeNull()
     expect(ferriesForTown('no-such-town')).toEqual([])
     expect(nearestPortTo(NaN, NaN)).toBeNull()
+  })
+})
+
+describe('coastline —— 派生数据与呈现', () => {
+  it('潮位有界、按周期循环，坏时刻回退平潮', () => {
+    for (const ms of [0, 1000, TIDE_CYCLE_MS / 4, TIDE_CYCLE_MS / 2, 3 * TIDE_CYCLE_MS / 4]) {
+      const tide = tideAt(ms)
+      expect(tide.level).toBeGreaterThanOrEqual(-1)
+      expect(tide.level).toBeLessThanOrEqual(1)
+      expect(tideAt(ms)).toEqual(tide)
+    }
+    expect(tideAt(TIDE_CYCLE_MS).level).toBeCloseTo(tideAt(0).level, 10)
+    expect(tideAt(NaN).phase).toBe('平潮')
+    expect(tideAt(Infinity).phase).toBe('平潮')
+  })
+
+  it('高吃水航线只在涨到要求潮位时才通航', () => {
+    const picky = { ...FERRY_ROUTES[0], minTide: 0.9 }
+    expect(tideAt(TIDE_CYCLE_MS / 4).level).toBeGreaterThan(0.9)
+    expect(tideAt(3 * TIDE_CYCLE_MS / 4).level).toBeLessThan(-0.9)
+    expect(isFerryNavigable(picky, TIDE_CYCLE_MS / 4)).toBe(true)
+    expect(isFerryNavigable(picky, 3 * TIDE_CYCLE_MS / 4)).toBe(false)
+    expect(isFerryNavigable(picky, NaN)).toBe(false)
+  })
+
+  it('真表里的深吃水港口要求更高潮位，不能和浅港同判', () => {
+    const deep = FERRY_ROUTES.find((r) => r.from === 'yuegang' || r.to === 'yuegang')!
+    const shallow = FERRY_ROUTES.find((r) => r.from === 'qiongya' && r.to === 'xiangshan')!
+    expect(deep.minTide).toBeGreaterThan(shallow.minTide)
+    // 潮位 0.2：够浅港靠岸，不够深吃水的月港
+    const ms = (Math.asin(0.2) / (2 * Math.PI)) * TIDE_CYCLE_MS
+    expect(tideAt(ms).level).toBeCloseTo(0.2, 6)
+    expect(isFerryNavigable(shallow, ms)).toBe(true)
+    expect(isFerryNavigable(deep, ms)).toBe(false)
+  })
+
+  it('港口/船票文案与图例给的是可读的派生文字', () => {
+    const p = PORTS[0]
+    const r = FERRY_ROUTES[0]
+    expect(portSign(p)).toContain(p.name)
+    expect(portSign(p)).toContain(String(p.depth))
+    expect(ferryTicketText(r)).toContain(portOf(r.from)!.name)
+    expect(ferryTicketText(r)).toContain(String(r.fare))
+    expect(coastLegend().map((l) => l.label)).toEqual(['港口', '渡轮航线', '潮汐带'])
+    expect(coastLegend()).not.toBe(coastLegend())
   })
 })
