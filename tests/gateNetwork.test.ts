@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   GATES, gateOf, isGateId, gateBetween, shortestGateRoute, routeToll, routeHops,
-  type GateId, type GateNode,
+  type GateId, type GateNode, type RouteOptions,
 } from '../shared/world/gateNetwork'
 
 describe('九域关隘路网 gateNetwork', () => {
@@ -106,5 +106,34 @@ describe('九域关隘路网 gateNetwork', () => {
     expect(routeToll(['g-nope' as GateId])).toBe(0)
     expect(routeToll(null as unknown as GateId[])).toBe(0)
     expect(routeHops(null as unknown as GateId[])).toBe(0)
+  })
+
+  it('守门：options 为 null / 坏形状时按默认值处理，不抛 TypeError', () => {
+    const baseline = shortestGateRoute('beimo', 'nanjiang')
+    expect(shortestGateRoute('beimo', 'nanjiang', null as unknown as RouteOptions)).toEqual(baseline)
+    expect(shortestGateRoute('beimo', 'nanjiang', 42 as unknown as RouteOptions)).toEqual(baseline)
+    expect(shortestGateRoute('beimo', 'nanjiang', 'x' as unknown as RouteOptions)).toEqual(baseline)
+  })
+
+  it('守门：used 的原型链属性不算已用量，否则继承键会凭空封死一道关', () => {
+    const inherited = Object.create({ 'g-beimo-tianqiong': 999 })
+    const route = shortestGateRoute('beimo', 'tianqiong', { used: inherited })!
+    expect(route.gates).toEqual(['g-beimo-tianqiong'])
+    expect(shortestGateRoute('beimo', 'tianqiong', {
+      used: { 'g-beimo-tianqiong': 999 },
+    })!.gates).not.toEqual(['g-beimo-tianqiong'])
+  })
+
+  it('边界：NaN/±Infinity 的 now 与 NaN/字符串容量都安全回退，不产 NaN', () => {
+    for (const now of [NaN, Infinity, -Infinity]) {
+      const route = shortestGateRoute('beimo', 'nanjiang', { now })
+      expect(route).not.toBeNull()
+      expect(Number.isFinite(route!.toll)).toBe(true)
+    }
+    const route = shortestGateRoute('beimo', 'nanjiang', {
+      used: { 'g-beimo-tianqiong': NaN, 'g-beimo-xichui': 'full' as unknown as number },
+    })
+    expect(route).not.toBeNull()
+    expect(Number.isFinite(route!.toll)).toBe(true)
   })
 })
