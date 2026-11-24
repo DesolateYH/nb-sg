@@ -216,3 +216,61 @@ export function provinceBandAt(
   if (!p || !inProvince(localX, localY)) return null
   return { provinceId: p.id, band: ringAt(localX, localY) }
 }
+
+// ---------- 派生 / 呈现 ----------
+
+/** 列表行文案：地名 + 推荐等级带。等级从 provinceLevelRange 派生，不抄数字。 */
+export function provinceLabel(id: string): string {
+  const lv = provinceLevelRange(id)
+  if (!lv) return ''
+  const p = provinceOf(id)!
+  return `${p.name} · ${lv.text}`
+}
+
+/** 物产一行：按表顺序用顿号串起，坏 id 返回空串。 */
+export function provinceProductsText(id: string): string {
+  const p = provinceOf(id)
+  return p ? p.products.join('、') : ''
+}
+
+/** 地貌色板（demo 自创，与地面色系一致即可）。按 biome 查，坏 id 回退灰。 */
+const BIOME_PALETTE: Record<string, number> = {
+  寒漠: 0xb8c8d8,
+  天空: 0x9ec9e8,
+  海屿: 0x4aa3a2,
+  荒陲: 0x9a8b6a,
+  平原: 0x6ba35a,
+  沧溟: 0x2f6f9e,
+  熔岩: 0xb5492f,
+  幽墟: 0x5b4b7a,
+  雨林: 0x2f7d4f,
+}
+
+export function provinceBiomeColor(id: string): number {
+  const p = provinceOf(id)
+  if (!p) return 0x888888
+  return BIOME_PALETTE[p.biome] ?? 0x888888
+}
+
+/** 全域地图图例行：id + 名字 + 地貌 + 色值 + 等级文案，全部现算。 */
+export function provinceLegendRows(): Array<{
+  id: ProvinceId
+  name: string
+  biome: string
+  fill: number
+  levelText: string
+}> {
+  return PROVINCES.map((p) => ({
+    id: p.id,
+    name: p.name,
+    biome: p.biome,
+    fill: provinceBiomeColor(p.id),
+    levelText: `Lv.${p.levelMin}~${p.levelMax}`,
+  }))
+}
+
+/** 图志 readable 摘要：一行列尽九域。纯派生，改 PROVINCES 一处即改文。 */
+export function provinceSummaryText(): string {
+  const parts = PROVINCES.map((p) => `${p.name}（${p.biome} · ${provinceLabel(p.id)}）`)
+  return `九域图志：${parts.join('；')}。`
+}
