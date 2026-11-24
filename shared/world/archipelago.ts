@@ -196,3 +196,84 @@ export function nearestPortWorld(x: number, y: number): { port: PortNode; world:
   const world = localToWorld(EAST_SEA_INDEX, port.x, port.y)
   return world ? { port, world } : null
 }
+
+/** 从一个港口出发的全部直连海路；坏 id 返回空表 */
+export function lanesFromPort(portId: string): SeaLane[] {
+  if (typeof portId !== 'string') return []
+  return SEA_LANES.filter((l) => l.from === portId || l.to === portId)
+}
+
+export interface SeaRoute {
+  /** 港口 id 序列，含首尾 */
+  ports: string[]
+  distance: number
+  /** 沿途最高风浪等级（0..3），不是求和 */
+  danger: number
+}
+
+/**
+ * 两港间最短跳岛路线（Dijkstra，边权是航程）。海路无向，图上直接双向展开。
+ * 同港是零距离的空跳；未知港口或不可达返回 null。
+ */
+export function seaRoute(from: string, to: string): SeaRoute | null {
+  if (typeof from !== 'string' || typeof to !== 'string') return null
+  if (!portOf(from) || !portOf(to)) return null
+  if (from === to) return { ports: [from], distance: 0, danger: 0 }
+
+  const dist = new Map<string, number>([[from, 0]])
+  const prev = new Map<string, string>()
+  const done = new Set<string>()
+  for (;;) {
+    let cur: string | null = null
+    let best = Infinity
+    for (const [id, d] of dist) {
+      if (!done.has(id) && d < best) {
+        best = d
+        cur = id
+      }
+    }
+    if (cur === null || cur === to) break
+    done.add(cur)
+    for (const l of lanesFromPort(cur)) {
+      const next = l.from === cur ? l.to : l.from
+      const nd = best + l.distance
+      if (nd < (dist.get(next) ?? Infinity)) {
+        dist.set(next, nd)
+        prev.set(next, cur)
+      }
+    }
+  }
+  if (!dist.has(to)) return null
+
+  const ports = [to]
+  let at = to
+  while (at !== from) {
+    const p = prev.get(at)
+    if (!p) return null
+    ports.unshift(p)
+    at = p
+  }
+  let danger = 0
+  for (let i = 0; i < ports.length - 1; i++) {
+    const l = laneBetween(ports[i], ports[i + 1])
+    if (l) danger = Math.max(danger, l.danger)
+  }
+  return { ports, distance: dist.get(to)!, danger }
+}
+
+/** 展示层：港口标签含名字与 id */
+export function portLabel(p: PortNode): string {
+  return `${p.name}（${p.id}）`
+}
+
+/** 展示层：海路标签含两端港名、航程与风浪等级 */
+export function laneLabel(l: SeaLane): string {
+  const a = portOf(l.from)?.name ?? l.from
+  const b = portOf(l.to)?.name ?? l.to
+  return `${a} → ${b} · ${l.distance}px · 风浪${l.danger}`
+}
+
+/** 海图图例：每条海路一行，文案含两端故互不相同 */
+export function seaLegend(): Array<{ id: string; text: string }> {
+  return SEA_LANES.map((l) => ({ id: l.id, text: laneLabel(l) }))
+}

@@ -3,6 +3,7 @@ import {
   ISLANDS, PORTS, SEA_LANES, islandOf, portOf, laneBetween, nearestPort,
   PROVINCE_SIZE, ISLAND_RADIUS, islandAt, seaLaneOf,
   EAST_SEA_INDEX, portWorld, islandWorld, islandAtWorld, nearestPortWorld,
+  seaRoute, portLabel, laneLabel, seaLegend,
 } from '../shared/world/archipelago'
 import { provinceAt, localToWorld } from '../shared/world/borderSegments'
 
@@ -88,5 +89,32 @@ describe('archipelago — 与九域坐标集成', () => {
     expect(near.port.islandId).toBe('q1')
     expect(near.world.x).toBe(9600 * 2 + near.port.x)
     expect(nearestPortWorld(NaN, 0)).toBeNull()
+  })
+})
+
+describe('archipelago — 派生跳岛路线与文案', () => {
+  it('seaRoute 给出最短跳岛路线，端点与航程自洽', () => {
+    const r = seaRoute('p-q1', 'p-c2')!
+    expect(r.ports[0]).toBe('p-q1')
+    expect(r.ports[r.ports.length - 1]).toBe('p-c2')
+    expect(r.distance).toBeGreaterThan(0)
+    expect(r.danger).toBeGreaterThanOrEqual(0)
+    for (let i = 0; i < r.ports.length - 1; i++) {
+      expect(laneBetween(r.ports[i], r.ports[i + 1])).toBeTruthy()
+    }
+  })
+
+  it('同港零距离，坏 id 与未知港口返回 null', () => {
+    expect(seaRoute('p-q1', 'p-q1')).toEqual({ ports: ['p-q1'], distance: 0, danger: 0 })
+    expect(seaRoute('p-q1', 'nope')).toBeNull()
+    expect(seaRoute(3 as never, 'p-q1')).toBeNull()
+  })
+
+  it('港口/海路标签与图例覆盖全部海路', () => {
+    expect(portLabel(portOf('p-q1')!)).toContain('青屿港')
+    expect(laneLabel(laneBetween('p-q1', 'p-q2')!)).toContain('→')
+    const legend = seaLegend()
+    expect(legend).toHaveLength(SEA_LANES.length)
+    expect(new Set(legend.map((x) => x.text)).size).toBe(legend.length)
   })
 })
