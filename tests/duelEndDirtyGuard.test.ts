@@ -5,6 +5,7 @@ import type { SavedProfile } from '../shared/domain/player/profile'
 import { addItem } from '../server/inventory'
 import { handleTravel, handleUseItem } from '../server/net'
 import { waystationOf } from '../shared/waystation'
+import type { ProjectileState } from '../shared/types'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -110,5 +111,65 @@ describe('传送后切磋结束 — 驿站发车与边界', () => {
     handleUseItem(room, 'a', 0)
     expect(room.duelOf('a')).toBeNull()
     expect(a.hp).toBe(60)
+  })
+})
+
+describe('传送后切磋结束 — 与既有状态集成', () => {
+  function proj(id: string, ownerId: string, targetId: string): ProjectileState {
+    return {
+      id, kind: 'baiyujian', ownerId, targetId,
+      x: 0, y: 0, vx: 0, vy: 0, radius: 5, damage: 10,
+      applies: [], traveled: 0, maxRange: 1000,
+    }
+  }
+
+  it('回城同时清掉该人收到和发出的切磋邀战，别人的邀战不受影响', () => {
+    const room = new Room({ repo: repo() })
+    duelPair(room)
+    room.addPlayer(newPlayer('c', '丙', 'jianshi', room.map), ctx('c'))
+    room.duelInvites.set('a', 'b') // a 收到 b 的邀战
+    room.duelInvites.set('c', 'a') // a 发出的邀战
+    room.duelInvites.set('b', 'c') // 与 a 无关，必须留下
+    addItem(room.players.get('a')!, 'huichengfu', 1)
+    handleUseItem(room, 'a', 0)
+    expect(room.duelInvites.has('a')).toBe(false)
+    expect(room.duelInvites.has('c')).toBe(false)
+    expect(room.duelInvites.get('b')).toBe('c')
+  })
+
+  it('即使不在切磋中，回城也清掉在途的切磋邀战', () => {
+    const room = new Room({ repo: repo() })
+    for (const id of ['a', 'b']) {
+      room.addPlayer(newPlayer(id, id, 'jianshi', room.map), ctx(id))
+    }
+    room.duelInvites.set('a', 'b')
+    room.duelInvites.set('b', 'a')
+    addItem(room.players.get('a')!, 'huichengfu', 1)
+    handleUseItem(room, 'a', 0)
+    expect(room.duelInvites.has('a')).toBe(false)
+    expect(room.duelInvites.has('b')).toBe(false)
+  })
+
+  it('传送收场把双方血量登记为待保存', () => {
+    const room = new Room({ repo: repo() })
+    duelPair(room)
+    expect(room.saves.pendingCount()).toBe(0)
+    addItem(room.players.get('a')!, 'huichengfu', 1)
+    handleUseItem(room, 'a', 0)
+    expect(room.saves.pendingCount()).toBe(2)
+  })
+
+  it('传送收场只清双方对射的弹丸，打第三人的继续飞', () => {
+    const room = new Room({ repo: repo() })
+    duelPair(room)
+    room.addPlayer(newPlayer('c', '丙', 'jianshi', room.map), ctx('c'))
+    room.projectiles.set('x', proj('x', 'a', 'b'))
+    room.projectiles.set('y', proj('y', 'b', 'a'))
+    room.projectiles.set('z', proj('z', 'a', 'c'))
+    addItem(room.players.get('a')!, 'huichengfu', 1)
+    handleUseItem(room, 'a', 0)
+    expect(room.projectiles.has('x')).toBe(false)
+    expect(room.projectiles.has('y')).toBe(false)
+    expect(room.projectiles.has('z')).toBe(true)
   })
 })

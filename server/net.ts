@@ -79,6 +79,10 @@ export function handlePickup(room: Room, playerId: string, dropId: string): void
  * 没有切磋时是纯空操作，不在切磋中的行为逐位不变。
  */
 function interruptDuelOnTeleport(room: Room, p: PlayerState): void {
+  // 邀战是按「站在对方面前」发起的，人一走就不作数了。收到与发出的都撤，
+  // 否则在新地点点接受，会带着旧的那场邀战去匹配一个早不在身边的人。
+  // 与 endDuel 分开：没在切磋时也要清，in-flight 的邀请同样会过期。
+  room.clearDuelInvites(p.id)
   if (room.duelOf(p.id)) room.endDuel(p.id)
 }
 
