@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { Y_SCALE } from './project'
+import { screenY, Y_SCALE } from './project'
 
 /**
  * 软化的接触阴影。
@@ -122,4 +122,17 @@ export function softShadowRect(
     g.fillStyle(0x000000, a)
     g.fillRect(cx + d, cy + d, Math.max(1, fw - d * 2), Math.max(1, fh - d * 2))
   }
+}
+
+/**
+ * 世界坐标系下的矩形足迹阴影。房基 / 断墙的布局数据是世界坐标，投影换算必须走
+ * project.ts 的 screenY / Y_SCALE —— 自己写一遍乘法迟早和地面、物件错位。
+ * 投影与阴影两级都守门：坏世界坐标先被 screenY 收成 0，坏尺寸再被 softShadowRect 收住。
+ */
+export function softShadowWorldRect(
+  g: Phaser.GameObjects.Graphics,
+  x: number, worldY: number, w: number, worldH: number,
+  alpha = 0.3, layers = DEFAULT_LAYERS,
+): void {
+  softShadowRect(g, x, screenY(worldY), w, worldH * Y_SCALE, alpha, layers)
 }
