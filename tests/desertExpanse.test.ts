@@ -20,6 +20,7 @@ import {
   desertTravelText,
   desertLegendRows,
   desertSummaryText,
+  desertAudit,
 } from '../shared/world/desertExpanse'
 import {
   worldPosOf,
@@ -191,6 +192,35 @@ describe('沙漠派生文案与图例', () => {
     expect(text).toBe(desertSummaryText())
     expect(text).toContain('北漠')
     for (const o of OASES) expect(text).toContain(o.name)
+  })
+})
+
+describe('desertAudit 不变量审计', () => {
+  it('默认确定性抽查通过全部不变量', () => {
+    const a = desertAudit()
+    expect(a.ok).toBe(true)
+    expect(a.mismatch).toEqual([])
+    expect(a.samples).toBeGreaterThan(0)
+  })
+
+  it('samples 参数守门：0 / 负数 / 非整数 / 超大数', () => {
+    expect(desertAudit(0).samples).toBe(0)
+    expect(desertAudit(-3).samples).toBe(0)
+    expect(desertAudit(2.5).samples).toBe(0)
+    expect(desertAudit(1e9).samples).toBe(1000)
+    expect(desertAudit('10' as unknown as number).samples).toBe(0)
+    expect(desertAudit(NaN).samples).toBe(0)
+  })
+
+  it('确定性：两次默认审计逐字段相同', () => {
+    expect(desertAudit()).toEqual(desertAudit())
+  })
+
+  it('每次从同一种子起步，不被上次调用带偏', () => {
+    const a = desertAudit(40)
+    desertAudit(200)
+    const b = desertAudit(40)
+    expect(a).toEqual(b)
   })
 })
 
