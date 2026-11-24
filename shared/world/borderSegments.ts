@@ -230,3 +230,25 @@ export function localToWorld(index: ProvinceIndex, x: number, y: number): Point 
     y: index.row * PROVINCE_SIZE + y,
   }
 }
+
+/** 按格索引取域名；非法索引返回 null。文案层用它拼关隘标签 */
+export function provinceName(index: ProvinceIndex): string | null {
+  if (!index || !Number.isInteger(index.col) || !Number.isInteger(index.row)
+    || index.col < 0 || index.col >= GRID || index.row < 0 || index.row >= GRID) return null
+  return PROVINCES[index.row * GRID + index.col].name
+}
+
+/**
+ * 一条边界的关隘标签。两侧域名 + 线段 id 都在里面：
+ * 域名给玩家看，id 给日志/调试定位，避免「哪道关隘」只剩一个编号。
+ */
+export function gateLabel(s: BorderSegment): string {
+  const a = provinceName(s.a) ?? '未知域'
+  const b = provinceName(s.b) ?? '未知域'
+  return `${a} ↔ ${b} · ${s.id} 关隘`
+}
+
+/** 全域地图图例：12 条边界各一行，文案含 id 故互不相同 */
+export function borderLegend(): Array<{ id: string; text: string }> {
+  return SEGMENTS.map((s) => ({ id: s.id, text: gateLabel(s) }))
+}

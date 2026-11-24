@@ -4,6 +4,7 @@ import {
   provinceKey, provinceIndexAt, borderSegments, segmentById,
   GATE_RADIUS, gateAt, clampToWorld, distanceToBorder,
   PROVINCES, provinceAt, worldToLocal, localToWorld,
+  provinceName, gateLabel, borderLegend,
 } from '../shared/world/borderSegments'
 
 describe('borderSegments — 大世界域边界几何', () => {
@@ -92,5 +93,29 @@ describe('borderSegments — 与既有数据集成', () => {
     expect(localToWorld({ col: 0, row: 0 }, 9600, 0)).toBeNull()
     expect(localToWorld({ col: 0, row: 0 }, -1, 0)).toBeNull()
     expect(localToWorld({ col: 1, row: 1 }, 0, 9600)).toBeNull()
+  })
+})
+
+describe('borderSegments — 派生文案', () => {
+  it('关隘标签含两侧域名与线段 id', () => {
+    const s = segmentById('v-r1-c1')!
+    const label = gateLabel(s)
+    expect(label).toContain('关隘')
+    expect(label).toContain('↔')
+    expect(label).toContain('v-r1-c1')
+    expect(label).toContain(provinceName(s.a)!)
+    expect(label).toContain(provinceName(s.b)!)
+  })
+
+  it('图例覆盖全部 12 条边界且文案互不相同', () => {
+    const legend = borderLegend()
+    expect(legend).toHaveLength(12)
+    expect(legend[0].id).toBe('v-r0-c0')
+    expect(new Set(legend.map((l) => l.text)).size).toBe(12)
+  })
+
+  it('域名查询对非法格索引回退为 null', () => {
+    expect(provinceName({ col: 1, row: 1 })).toBe('中州')
+    expect(provinceName({ col: 9, row: 9 })).toBeNull()
   })
 })
