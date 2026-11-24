@@ -57,3 +57,51 @@ export function parsePerfArgs(argv = []) {
     remote: arg(args, 'remote', null),
   }
 }
+
+/**
+ * 校验解析后的 OPT，一次列全所有违规字段。数值写错会变成 NaN：sleep(NaN)
+ * 立即返回、NaN 与阈值比恒 false —— 一整套指标和回归门全是假的，所以必须先挡。
+ * --remote 不给值是 true，交给 new URL 会抛裸 Invalid URL；这里改成可读字段名。
+ */
+export function validatePerfArgs(opt) {
+  const errors = []
+  if (!opt || typeof opt !== 'object') return { ok: false, errors: ['参数对象'] }
+  const positiveInt = ['bots']
+  const positive = ['seconds']
+  const nonnegative = ['tickHzMin', 'frameP95Max', 'blockMax', 'kbMax', 'gapP95Max']
+  const flagOf = {
+    bots: '--bots', seconds: '--sec', tickHzMin: '--tick-min',
+    frameP95Max: '--frame-p95-max', blockMax: '--block-max',
+    kbMax: '--kb-max', gapP95Max: '--gap-p95-max',
+  }
+  for (const key of positiveInt) {
+    if (!Number.isInteger(opt[key]) || opt[key] <= 0) errors.push(flagOf[key])
+  }
+  for (const key of positive) {
+    if (!Number.isFinite(opt[key]) || opt[key] <= 0) errors.push(flagOf[key])
+  }
+  for (const key of nonnegative) {
+    if (!Number.isFinite(opt[key]) || opt[key] < 0) errors.push(flagOf[key])
+  }
+  if (opt.remote !== null) {
+    let ok = typeof opt.remote === 'string'
+    if (ok) {
+      try {
+        const url = new URL(opt.remote)
+        ok = url.protocol === 'http:' || url.protocol === 'https:'
+      } catch {
+        ok = false
+      }
+    }
+    if (!ok) errors.push('--remote')
+  }
+  return { ok: errors.length === 0, errors }
+}
+
+/** 解析 + 校验：坏参数抛一条可读错误，供脚本顶部直接用来退出。 */
+export function parsePerfArgsChecked(argv = []) {
+  const opt = parsePerfArgs(argv)
+  const v = validatePerfArgs(opt)
+  if (!v.ok) throw new Error(`参数错误：${v.errors.join('、')} 必须是有效值`)
+  return opt
+}
