@@ -187,3 +187,74 @@ export function selfRepairText(rep: SelfRepairReport): string {
   if (rep.ok) return `快照 self ${rep.total} 列正常`
   return `快照 self 已修复 ${rep.repaired.length} 列：${rep.repaired.join('、')}`
 }
+
+/** 嵌套结构里是否藏着 NaN/Infinity；深度上限挡住自引用对象。 */
+export function hasNonFinite(v: unknown, depth = 0): boolean {
+  if (depth > 8) return false
+  if (typeof v === 'number') return !Number.isFinite(v)
+  if (Array.isArray(v)) return v.some((x) => hasNonFinite(x, depth + 1))
+  if (v !== null && typeof v === 'object') {
+    return Object.values(v as Record<string, unknown>).some((x) => hasNonFinite(x, depth + 1))
+  }
+  return false
+}
+
+const AUDIT_SAMPLES: readonly unknown[] = [
+  {
+    exp: 12, expNext: 100, wuzhu: 30, attackCd: 0.5, castRemain: 0.2,
+    skillCds: [0, 1, 2, 3, 4, 5, 6], equipped: { weapon: 'tiejian', armor: null, accessory: 'yupei' },
+    bounty: { id: 'zhuyeqing', killed: 2 }, targetId: 'm1', moveTarget: { x: 1, y: 2 },
+  },
+  {
+    exp: null, expNext: 0, wuzhu: 'x', attackCd: NaN, castRemain: Infinity,
+    skillCds: [1, null, '3'], equipped: { weapon: 'bujia' },
+    bounty: { id: '__proto__', killed: -1 }, targetId: 42, moveTarget: { x: NaN, y: 0 },
+  },
+  null, undefined, 42, 'self', [], {},
+]
+
+export interface SelfSanitizeAudit {
+  ok: boolean
+  problems: string[]
+}
+
+/**
+ * 净化器不变量审计：对一批样本验证「不抛错、十列齐全、无 NaN、
+ * 幂等、不与输入共享容器引用、报告列数自洽」。可注入样本以自证有效性。
+ */
+export function auditSelfSanitizer(samples: readonly unknown[] = AUDIT_SAMPLES): SelfSanitizeAudit {
+  const problems: string[] = []
+  samples.forEach((sample, i) => {
+    let out: ReturnType<typeof sanitizeSelfFrame>
+    try {
+      out = sanitizeSelfFrame(sample)
+    } catch {
+      problems.push(`样本 ${i} 净化抛错`)
+      return
+    }
+    if (Object.keys(out).length !== SELF_COLUMNS.length) problems.push(`样本 ${i} 列数不全`)
+    if (hasNonFinite(out)) problems.push(`样本 ${i} 输出含非有限数`)
+    try {
+      if (JSON.stringify(sanitizeSelfFrame(out)) !== JSON.stringify(out)) {
+        problems.push(`样本 ${i} 净化不幂等`)
+      }
+    } catch {
+      problems.push(`样本 ${i} 幂等检查抛错`)
+    }
+    if (sample !== null && typeof sample === 'object') {
+      const src = sample as Record<string, unknown>
+      for (const col of ['skillCds', 'equipped', 'bounty', 'moveTarget'] as const) {
+        const v = src[col]
+        if (v !== null && typeof v === 'object' && (out[col] as unknown) === v) {
+          problems.push(`样本 ${i} ${col} 与输入共享引用`)
+        }
+      }
+    }
+    const rep = selfRepairReport(sample)
+    if (rep.total !== SELF_COLUMNS.length || rep.repaired.length > rep.total
+      || rep.kept !== rep.total - rep.repaired.length) {
+      problems.push(`样本 ${i} 修复报告不自洽`)
+    }
+  })
+  return { ok: problems.length === 0, problems }
+}

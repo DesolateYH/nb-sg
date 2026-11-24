@@ -4,7 +4,10 @@ import type { ServerMsg } from '../shared/protocol'
 import { emptyEquipped } from '../shared/equip'
 import { emptyStats } from '../shared/stats'
 import { HOME_STATION } from '../shared/waystation'
-import { selfRepairReport, selfRepairText } from '../shared/domain/player/selfSanitize'
+import {
+  selfRepairReport, selfRepairText, sanitizeSelfFrame,
+  auditSelfSanitizer, hasNonFinite,
+} from '../shared/domain/player/selfSanitize'
 
 class FakeSocket implements SocketLike {
   readyState = 0
@@ -137,6 +140,31 @@ describe('客户端网络入口的其余 self 列守门', () => {
       expect(rep.ok).toBe(false)
       expect(selfRepairText(rep).length).toBeGreaterThan(0)
     }
+  })
+
+  it('净化器不变量审计：默认样本全绿，抛错与嵌套 NaN 能被抓出', () => {
+    expect(auditSelfSanitizer()).toEqual({ ok: true, problems: [] })
+    const throwing = new Proxy({}, { get() { throw new Error('boom') } })
+    const audited = auditSelfSanitizer([throwing])
+    expect(audited.ok).toBe(false)
+    expect(audited.problems.length).toBeGreaterThan(0)
+    expect(hasNonFinite({ a: [1, NaN] })).toBe(true)
+    expect(hasNonFinite({ a: [1, Infinity] })).toBe(true)
+    expect(hasNonFinite({ a: [1, 2] })).toBe(false)
+  })
+
+  it('净化输出幂等、十列齐全、容器不与坏输入共享引用', () => {
+    const raw = {
+      ...drive({}).self,
+      skillCds: [1, null], equipped: null, moveTarget: { x: 1, y: 2 },
+    }
+    expect(auditSelfSanitizer([raw]).ok).toBe(true)
+    const out = sanitizeSelfFrame(raw)
+    expect(Object.keys(out)).toHaveLength(10)
+    expect(sanitizeSelfFrame(out)).toEqual(out)
+    expect(out.skillCds).not.toBe(raw.skillCds)
+    expect(out.equipped).not.toBe(raw.equipped)
+    expect(out.moveTarget).not.toBe(raw.moveTarget)
   })
 
   it('坏 stats 被净化，精英夹回击杀数', () => {
