@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   GATES, gateOf, isGateId, gateBetween, shortestGateRoute, routeToll, routeHops,
   gateAnchor, gateApproach, gateBand,
+  GATE_NODE_NAMES, gateNodeName, gateRouteText, gateLegendRows,
   type GateId, type GateNode, type RouteOptions,
 } from '../shared/world/gateNetwork'
 import { TOWNS } from '../shared/world/towns'
@@ -168,5 +169,36 @@ describe('九域关隘路网 gateNetwork', () => {
     expect(gateBand('g-xichui-zhongzhou')).toBe(regionAt(0, 4800)?.id)
     expect(gateBand('g-beimo-tianqiong')).toBeNull()
     expect(gateBand('nope')).toBeNull()
+  })
+
+  it('派生：九域展示名与关隘文案表覆盖全部 id，坏输入给空串', () => {
+    expect(GATE_NODE_NAMES.zhongzhou).toBe('中州')
+    expect(GATE_NODE_NAMES.beimo).toBe('北漠')
+    expect(GATE_NODE_NAMES.nanjiang).toBe('南疆')
+    expect(gateNodeName('nope')).toBe('')
+    expect(gateNodeName('toString')).toBe('')
+    for (const g of GATES) {
+      expect(gateNodeName(g.from), g.id).not.toBe('')
+      expect(gateNodeName(g.to), g.id).not.toBe('')
+    }
+  })
+
+  it('呈现：路线文案逐关列名并带上总过路费，不是只说「有路」', () => {
+    const route = shortestGateRoute('beimo', 'nanjiang')!
+    expect(gateRouteText(route)).toBe('北陉关 → 天中关 → 中幽关 → 幽南关 · 130 五铢 · 4 关')
+    expect(gateRouteText(shortestGateRoute('zhongzhou', 'zhongzhou')!)).toBe('已在中州')
+    expect(gateRouteText(null)).toBe('无路可走')
+  })
+
+  it('呈现：图例行按关隘列出费用/容量/开启时刻，并按 now 标注是否可走', () => {
+    const rows = gateLegendRows()
+    expect(rows).toHaveLength(12)
+    expect(rows).toEqual(gateLegendRows())
+    const tian = rows.find((r) => r.id === 'g-tianqiong-zhongzhou')!
+    expect(tian.name).toBe('天中关')
+    expect(tian.text).toContain('第100刻开')
+    expect(tian.open).toBe(true)
+    expect(gateLegendRows(0).find((r) => r.id === 'g-tianqiong-zhongzhou')!.open).toBe(false)
+    expect(rows.every((r) => r.text.includes('五铢') && r.text.includes('队'))).toBe(true)
   })
 })
