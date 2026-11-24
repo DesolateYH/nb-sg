@@ -102,7 +102,9 @@ export function softShadowRect(
   x: number, y: number, w: number, h: number,
   alpha = 0.3, layers = DEFAULT_LAYERS,
 ): void {
-  const n = Math.max(1, Math.round(layers))
+  // 和 shadowRings 共用同一套层数守门：NaN 会退回默认层（否则一次都不画），
+  // Infinity 退回默认层、天文数字夹到 MAX_LAYERS（否则 for 循环永不结束）。
+  const n = clampLayers(layers)
   const a = n === 1 ? alpha : 1 - Math.pow(1 - alpha, 1 / n)
   const inset = (Math.min(w, h) * (1 - INNER_SCALE)) / 2
   for (let i = 0; i < n; i++) {

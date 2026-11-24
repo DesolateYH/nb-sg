@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { compositeAlpha, shadowRings } from '../client/render/shadow'
+import { compositeAlpha, shadowRings, softShadowRect } from '../client/render/shadow'
 
 describe('shadowRings', () => {
   it('层数就是返回的条数', () => {
@@ -109,5 +109,48 @@ describe('compositeAlpha', () => {
 
   it('每层 alpha 为 0 时叠不出任何东西', () => {
     expect(compositeAlpha(0, 7)).toBe(0)
+  })
+})
+
+describe('softShadowRect 层数夹取', () => {
+  function fakeGraphics() {
+    const rects: Array<{ x: number; y: number; w: number; h: number }> = []
+    const styles: Array<{ color: number; alpha: number }> = []
+    const g = {
+      fillStyle(color: number, alpha: number) { styles.push({ color, alpha }) },
+      fillRect(x: number, y: number, w: number, h: number) { rects.push({ x, y, w, h }) },
+    } as unknown as Parameters<typeof softShadowRect>[0]
+    return { g, rects, styles }
+  }
+
+  it('层数 NaN 退回默认 6 层 —— 否则循环一次都不跑，矩形阴影静默消失', () => {
+    const { g, rects } = fakeGraphics()
+    softShadowRect(g, 0, 0, 40, 20, 0.3, NaN)
+    expect(rects).toHaveLength(6)
+  })
+
+  it('层数 Infinity 退回默认 6 层 —— 否则 for 循环永不结束', () => {
+    const { g, rects } = fakeGraphics()
+    softShadowRect(g, 0, 0, 40, 20, 0.3, Infinity)
+    expect(rects).toHaveLength(6)
+  })
+
+  it('层数天文数字夹到 32 层，不分配天文数字的矩形', () => {
+    const { g, rects } = fakeGraphics()
+    softShadowRect(g, 0, 0, 40, 20, 0.3, Number.MAX_SAFE_INTEGER)
+    expect(rects).toHaveLength(32)
+    expect(rects.every((r) => r.w > 0 && r.h > 0 && Number.isFinite(r.x))).toBe(true)
+  })
+
+  it('正常层数逐层内缩且保持正数尺寸', () => {
+    const { g, rects } = fakeGraphics()
+    softShadowRect(g, 10, 10, 40, 20, 0.3, 5)
+    expect(rects).toHaveLength(5)
+    expect(rects[0]).toEqual({ x: 10, y: 10, w: 40, h: 20 })
+    for (let i = 1; i < rects.length; i++) {
+      expect(rects[i].x).toBeGreaterThan(rects[i - 1].x)
+      expect(rects[i].w).toBeLessThan(rects[i - 1].w)
+      expect(rects[i].h).toBeGreaterThan(0)
+    }
   })
 })
