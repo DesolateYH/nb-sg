@@ -8,6 +8,7 @@ import {
   skyBridgesFrom, skyBridgeBetween, skyRoute,
   UPDRAFTS, updraftFor, liftedAltitude, skyIslandCenter, skyIslandAt,
   skyIslandContext, skyBridgeGate,
+  skyIslandLabel, skyRouteText, skyLegendRows, skyBridgeText,
   type SkyIslandId,
 } from '../shared/world/skyIslands'
 
@@ -191,5 +192,32 @@ describe('九域浮空岛 skyIslands', () => {
       const pb = skyIslandOf(b.to)!.province
       expect([g!.from, g!.to].sort()).toEqual([pa, pb].sort())
     }
+  })
+
+  it('派生：浮岛标签与路线文案逐岛列名并带体力，不是只说「有路」', () => {
+    expect(skyIslandLabel('si-zhongzhou')).toBe('中州浮台 · 云海 · 1200米')
+    expect(skyIslandLabel('nope')).toBe('')
+    const route = skyRoute('si-beimo', 'si-nanjiang')!
+    expect(skyRouteText(route)).toBe('北漠冰屿 → 天穹白玉京 → 中州浮台 → 幽墟玄台 → 南疆翠屿 · 105 体力 · 4 桥')
+    expect(skyRouteText(skyRoute('si-beimo', 'si-beimo'))).toBe('已在北漠冰屿')
+    expect(skyRouteText(null)).toBe('无路可走')
+  })
+
+  it('派生：图例行覆盖九岛，展示名/高度带/风强都取自既有数据', () => {
+    const rows = skyLegendRows()
+    expect(rows).toHaveLength(9)
+    expect(rows).toEqual(skyLegendRows())
+    const z = rows.find((r) => r.id === 'si-zhongzhou')!
+    expect(z.name).toBe('中州浮台')
+    expect(z.provinceName).toBe('中州')
+    expect(z.band).toBe('云海')
+    expect(z.text).toContain('1200米')
+    expect(z.text).toContain('风1')
+    expect(rows.every((r) => r.band !== '' && r.text.includes('米'))).toBe(true)
+  })
+
+  it('派生：天桥文案两端都是真岛名并带体力/长度', () => {
+    expect(skyBridgeText('b-zhongzhou-tianqiong')).toBe('中州浮台 → 天穹白玉京 · 20 体力 · 2400 步')
+    expect(skyBridgeText('nope')).toBe('')
   })
 })
