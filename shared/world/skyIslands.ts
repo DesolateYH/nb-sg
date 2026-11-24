@@ -8,8 +8,10 @@
  * 和 gateNetwork 一样是纯数据派生：不进协议、不进存档、不新增 MobType/ItemId/
  * WaystationId；岛、桥、气流的数据与数值全是 demo 自创。
  */
-import type { GateNode } from './gateNetwork'
+import { adjacentGates, gateBetween, gateNodeName, type Gate, type GateId, type GateNode } from './gateNetwork'
 import { CENTER_X, CENTER_Y, MAP_H, MAP_W } from '../constants'
+import { nearestTown } from './towns'
+import { regionAt, type RegionId } from './regions'
 
 /** 九座浮空岛，与九域一一对应 */
 export type SkyIslandId =
@@ -210,6 +212,48 @@ export function skyIslandCenter(id: unknown): { x: number; y: number } | null {
     x: CENTER_X + (i.col - 1) * MAP_W,
     y: CENTER_Y + (i.row - 1) * MAP_H,
   }
+}
+
+/** 集成：一座浮岛在既有世界里的落点、接驳城镇、所在带与出境关隘 */
+export interface SkyIslandContext {
+  island: SkyIslandId
+  provinceName: string
+  anchor: { x: number; y: number }
+  /** 离锚点最近的既有城镇 id（TOWNS 的真 id） */
+  townId: string | null
+  /** 锚点所在带，复用 regionAt 的唯一几何判定 */
+  band: RegionId | null
+  /** 这座域出境的一道关隘（gateNetwork 的真 id） */
+  gate: GateId | null
+}
+
+export function skyIslandContext(id: unknown): SkyIslandContext | null {
+  const i = skyIslandOf(id)
+  if (!i) return null
+  const anchor = skyIslandCenter(id)!
+  return {
+    island: i.id,
+    provinceName: gateNodeName(i.province),
+    anchor,
+    townId: nearestTown(anchor.x, anchor.y)?.id ?? null,
+    band: regionAt(anchor.x, anchor.y)?.id ?? null,
+    gate: adjacentGates(i.province)[0]?.id ?? null,
+  }
+}
+
+/** 一座天桥；坏 id 返回 null */
+export function skyBridgeOf(id: unknown): SkyBridge | null {
+  return typeof id === 'string' ? SKY_BRIDGES.find((b) => b.id === id) ?? null : null
+}
+
+/** 天桥两端的域若相邻，复用 gateNetwork 的真关隘；坏 id / 不相邻返回 null */
+export function skyBridgeGate(id: unknown): Gate | null {
+  const b = skyBridgeOf(id)
+  if (!b) return null
+  const a = skyIslandOf(b.from)
+  const z = skyIslandOf(b.to)
+  if (!a || !z) return null
+  return gateBetween(a.province, z.province)
 }
 
 /** 上升气流：从 fromAlt 抬到岛面 altitude，附带一点横向漂移。demo 自创 */

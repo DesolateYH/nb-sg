@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest'
+import { gateOf, gateBetween, GATE_NODE_NAMES, type Gate, type GateId } from '../shared/world/gateNetwork'
+import { nearestTown } from '../shared/world/towns'
+import { regionAt, type RegionId } from '../shared/world/regions'
 import {
   SKY_ISLANDS, SKY_BRIDGES, ALTITUDE_BANDS,
   isSkyIslandId, skyIslandOf, altitudeBand, skyIslandsInBand,
   skyBridgesFrom, skyBridgeBetween, skyRoute,
   UPDRAFTS, updraftFor, liftedAltitude, skyIslandCenter, skyIslandAt,
+  skyIslandContext, skyBridgeGate,
   type SkyIslandId,
 } from '../shared/world/skyIslands'
 
@@ -157,5 +161,35 @@ describe('九域浮空岛 skyIslands', () => {
     expect(skyIslandAt(center.x, center.y, 1300)?.id).toBe('si-zhongzhou')
     expect(skyIslandAt(center.x, center.y, 9999)).toBeNull()
     expect(skyIslandAt(center.x, center.y, NaN)).toBeNull()
+  })
+
+  it('集成：浮岛上下文复用既有 gateNetwork / TOWNS / regionAt，不另造域表', () => {
+    const ctx = skyIslandContext('si-zhongzhou')!
+    expect(ctx.island).toBe('si-zhongzhou')
+    expect(ctx.provinceName).toBe('中州')
+    expect(ctx.anchor).toEqual({ x: 4800, y: 4800 })
+    expect(ctx.townId).toBe('cun')
+    expect(ctx.band).toBe(regionAt(4800, 4800)?.id)
+    expect(gateOf(ctx.gate!)?.from === 'zhongzhou' || gateOf(ctx.gate!)?.to === 'zhongzhou').toBe(true)
+    for (const i of SKY_ISLANDS) {
+      const c = skyIslandContext(i.id)!
+      expect(c.provinceName, i.id).toBe(GATE_NODE_NAMES[i.province])
+      expect(c.anchor, i.id).toEqual(skyIslandCenter(i.id))
+      expect(gateOf(c.gate!), i.id).not.toBeNull()
+    }
+    expect(skyIslandContext('nope')).toBeNull()
+  })
+
+  it('集成：天桥两端的域若相邻，复用 gateNetwork 的真关隘', () => {
+    expect(skyBridgeGate('b-zhongzhou-tianqiong')?.id).toBe('g-tianqiong-zhongzhou')
+    expect(skyBridgeGate('b-beimo-xichui')?.id).toBe('g-beimo-xichui')
+    expect(skyBridgeGate('nope')).toBeNull()
+    for (const b of SKY_BRIDGES) {
+      const g = skyBridgeGate(b.id)
+      expect(g, b.id).not.toBeNull()
+      const pa = skyIslandOf(b.from)!.province
+      const pb = skyIslandOf(b.to)!.province
+      expect([g!.from, g!.to].sort()).toEqual([pa, pb].sort())
+    }
   })
 })
