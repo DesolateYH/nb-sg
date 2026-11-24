@@ -18,6 +18,7 @@ import {
   provinceBiomeColor,
   provinceLegendRows,
   provinceSummaryText,
+  provinceAudit,
   type ProvinceId,
 } from '../shared/world/provinces'
 import { CENTER_X, CENTER_Y, MAP_W, MAP_H } from '../shared/constants'
@@ -274,6 +275,62 @@ describe('九域派生文案与图例', () => {
     expect(text).toBe(provinceSummaryText())
     expect(text.startsWith('九域图志：')).toBe(true)
     for (const p of PROVINCES) expect(text).toContain(p.name)
+  })
+})
+
+describe('provinceAudit 不变量审计', () => {
+  it('默认九域表通过全部不变量', () => {
+    const a = provinceAudit()
+    expect(a.ok).toBe(true)
+    expect(a.mismatch).toEqual([])
+    expect(a.count).toBe(9)
+  })
+
+  it('重复 id 被点名', () => {
+    const bad = PROVINCES.map((p, i) => (i === 8 ? { ...p, id: PROVINCES[0].id } : p))
+    const a = provinceAudit(bad)
+    expect(a.ok).toBe(false)
+    expect(a.mismatch.some((m) => m.includes('duplicate'))).toBe(true)
+  })
+
+  it('格栅坐标重复或缺格被点名', () => {
+    const bad = PROVINCES.map((p, i) => (i === 4 ? { ...p, row: 0, col: 0 } : p))
+    const a = provinceAudit(bad)
+    expect(a.ok).toBe(false)
+    expect(a.mismatch.some((m) => m.includes('grid'))).toBe(true)
+  })
+
+  it('空物产与非法等级带被分别点名', () => {
+    const bad = PROVINCES.map((p, i) => (
+      i === 0 ? { ...p, products: [] as string[], levelMin: 40, levelMax: 5 } : p
+    ))
+    const a = provinceAudit(bad)
+    expect(a.ok).toBe(false)
+    expect(a.mismatch.some((m) => m.includes('products'))).toBe(true)
+    expect(a.mismatch.some((m) => m.includes('level'))).toBe(true)
+  })
+
+  it('空 id / 空势力 / 空风物 / 空物产条目被点名', () => {
+    const bad = PROVINCES.map((p, i) => (
+      i === 0 ? { ...p, id: '' as ProvinceId, faction: '', blurb: '', products: [''] } : p
+    ))
+    const a = provinceAudit(bad)
+    expect(a.ok).toBe(false)
+    expect(a.mismatch.some((m) => m.includes('id'))).toBe(true)
+    expect(a.mismatch.some((m) => m.includes('faction'))).toBe(true)
+    expect(a.mismatch.some((m) => m.includes('blurb'))).toBe(true)
+    expect(a.mismatch.some((m) => m.includes('products'))).toBe(true)
+  })
+
+  it('未知地貌缺色板被点名', () => {
+    const bad = PROVINCES.map((p, i) => (i === 0 ? { ...p, biome: '未知地貌' } : p))
+    const a = provinceAudit(bad)
+    expect(a.ok).toBe(false)
+    expect(a.mismatch.some((m) => m.includes('palette'))).toBe(true)
+  })
+
+  it('确定性：两次审计结果逐字段相同', () => {
+    expect(provinceAudit()).toEqual(provinceAudit())
   })
 })
 

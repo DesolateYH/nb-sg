@@ -274,3 +274,63 @@ export function provinceSummaryText(): string {
   const parts = PROVINCES.map((p) => `${p.name}（${p.biome} · ${provinceLabel(p.id)}）`)
   return `九域图志：${parts.join('；')}。`
 }
+
+// ---------- 不变量审计 ----------
+
+export interface ProvinceAudit {
+  ok: boolean
+  count: number
+  mismatch: string[]
+}
+
+/**
+ * 九域表的一致性自检：数量、id 唯一、九宫格无重无漏、字段非空、等级带合法、
+ * 地貌都有色板。传自定义表进去可用来验证「改坏了会不会被点名」，默认审 PROVINCES。
+ * 报表按表顺序逐条追加，确定性可比；不改任何状态，也不进协议/存档。
+ */
+export function provinceAudit(list: readonly Province[] = PROVINCES): ProvinceAudit {
+  const mismatch: string[] = []
+  const ids = new Set<string>()
+  const cells = new Set<string>()
+
+  for (const p of list) {
+    if (!p || typeof p !== 'object') {
+      mismatch.push('entry: not an object')
+      continue
+    }
+    if (typeof p.id !== 'string' || p.id.length === 0) mismatch.push('id: empty')
+    if (ids.has(p.id)) mismatch.push(`duplicate: ${p.id}`)
+    ids.add(p.id)
+
+    if (typeof p.name !== 'string' || p.name.length === 0) mismatch.push(`name: ${p.id}`)
+    if (typeof p.biome !== 'string' || p.biome.length === 0) mismatch.push(`biome: ${p.id}`)
+    if (typeof p.faction !== 'string' || p.faction.length === 0) mismatch.push(`faction: ${p.id}`)
+    if (typeof p.blurb !== 'string' || p.blurb.length === 0) mismatch.push(`blurb: ${p.id}`)
+    if (!Array.isArray(p.products) || p.products.length === 0
+      || p.products.some((s) => typeof s !== 'string' || s.length === 0)) {
+      mismatch.push(`products: ${p.id}`)
+    }
+    if (!Number.isInteger(p.levelMin) || p.levelMin <= 0
+      || !Number.isInteger(p.levelMax) || p.levelMax < p.levelMin) {
+      mismatch.push(`level: ${p.id} ${p.levelMin}~${p.levelMax}`)
+    }
+    if (!Object.prototype.hasOwnProperty.call(BIOME_PALETTE, p.biome)) {
+      mismatch.push(`palette: ${p.id}/${p.biome}`)
+    }
+
+    if (!Number.isInteger(p.row) || !Number.isInteger(p.col)
+      || p.row < 0 || p.row > 2 || p.col < 0 || p.col > 2) {
+      mismatch.push(`grid: ${p.id} ${p.row},${p.col}`)
+    } else {
+      const cell = `${p.row},${p.col}`
+      if (cells.has(cell)) mismatch.push(`grid: duplicate cell ${cell}`)
+      cells.add(cell)
+    }
+  }
+
+  if (list.length !== 9) mismatch.push(`count: ${list.length} != 9`)
+  if (ids.size !== 9) mismatch.push(`ids: ${ids.size} != 9`)
+  if (cells.size !== 9) mismatch.push(`grid: ${cells.size} cells != 9`)
+
+  return { ok: mismatch.length === 0, count: list.length, mismatch }
+}
