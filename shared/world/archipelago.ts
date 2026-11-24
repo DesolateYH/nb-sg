@@ -277,3 +277,66 @@ export function laneLabel(l: SeaLane): string {
 export function seaLegend(): Array<{ id: string; text: string }> {
   return SEA_LANES.map((l) => ({ id: l.id, text: laneLabel(l) }))
 }
+
+export interface ArchipelagoAudit {
+  islands: number
+  ports: number
+  lanes: number
+  uniquePortIds: number
+  uniqueLaneIds: number
+  allLaneEndpointsReal: boolean
+  connected: boolean
+  allCoordsInDomain: boolean
+  ok: boolean
+}
+
+/**
+ * 结构不变量审计：一岛一港、id 唯一、海路端点真实且航程为正、
+ * 海路图连通、所有坐标落在东海域内。只读；供启动自检与 falsifier 复用。
+ */
+export function archipelagoAudit(): ArchipelagoAudit {
+  const uniquePortIds = new Set(PORTS.map((p) => p.id)).size
+  const uniqueLaneIds = new Set(SEA_LANES.map((l) => l.id)).size
+  let allLaneEndpointsReal = true
+  for (const l of SEA_LANES) {
+    if (!portOf(l.from) || !portOf(l.to) || !(l.distance > 0)
+      || !Number.isFinite(l.danger) || l.danger < 0 || l.danger > 3) {
+      allLaneEndpointsReal = false
+    }
+  }
+  const allCoordsInDomain = [...ISLANDS, ...PORTS].every((p) => inDomain(p.x, p.y))
+    && ISLANDS.every((i) => !!islandOf(i.id))
+
+  // 连通性：从第一座港出发按海路 BFS，能否走到全部港口
+  const seen = new Set<string>()
+  if (PORTS.length > 0) {
+    const queue = [PORTS[0].id]
+    seen.add(PORTS[0].id)
+    while (queue.length > 0) {
+      const cur = queue.shift()!
+      for (const l of lanesFromPort(cur)) {
+        const next = l.from === cur ? l.to : l.from
+        if (!seen.has(next)) {
+          seen.add(next)
+          queue.push(next)
+        }
+      }
+    }
+  }
+  const connected = seen.size === PORTS.length
+
+  return {
+    islands: ISLANDS.length,
+    ports: PORTS.length,
+    lanes: SEA_LANES.length,
+    uniquePortIds,
+    uniqueLaneIds,
+    allLaneEndpointsReal,
+    connected,
+    allCoordsInDomain,
+    ok: PORTS.length === ISLANDS.length
+      && uniquePortIds === PORTS.length
+      && uniqueLaneIds === SEA_LANES.length
+      && allLaneEndpointsReal && connected && allCoordsInDomain,
+  }
+}

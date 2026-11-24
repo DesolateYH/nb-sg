@@ -3,7 +3,7 @@ import {
   ISLANDS, PORTS, SEA_LANES, islandOf, portOf, laneBetween, nearestPort,
   PROVINCE_SIZE, ISLAND_RADIUS, islandAt, seaLaneOf,
   EAST_SEA_INDEX, portWorld, islandWorld, islandAtWorld, nearestPortWorld,
-  seaRoute, portLabel, laneLabel, seaLegend,
+  seaRoute, portLabel, laneLabel, seaLegend, archipelagoAudit,
 } from '../shared/world/archipelago'
 import { provinceAt, localToWorld } from '../shared/world/borderSegments'
 
@@ -116,5 +116,26 @@ describe('archipelago — 派生跳岛路线与文案', () => {
     const legend = seaLegend()
     expect(legend).toHaveLength(SEA_LANES.length)
     expect(new Set(legend.map((x) => x.text)).size).toBe(legend.length)
+  })
+})
+
+describe('archipelago — 不变量审计', () => {
+  it('港口/海路表完整、端点真实、海路图连通且坐标在域内', () => {
+    const a = archipelagoAudit()
+    expect(a.islands).toBe(6)
+    expect(a.ports).toBe(a.islands)
+    expect(a.lanes).toBe(8)
+    expect(a.uniquePortIds).toBe(a.ports)
+    expect(a.uniqueLaneIds).toBe(a.lanes)
+    expect(a.allLaneEndpointsReal).toBe(true)
+    expect(a.connected).toBe(true)
+    expect(a.allCoordsInDomain).toBe(true)
+    expect(a.ok).toBe(true)
+  })
+
+  it('确定性：重复调用结构一致', () => {
+    expect(archipelagoAudit()).toEqual(archipelagoAudit())
+    expect(ISLANDS).toEqual(ISLANDS)
+    expect(SEA_LANES).toEqual(SEA_LANES)
   })
 })
