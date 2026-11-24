@@ -1,0 +1,107 @@
+/**
+ * 九域定义 —— 把「巴郡东郊」之外的八方域放进一张 3×3 格栅，作为大世界扩展的
+ * 数据地基。旧的四带（bamboo/creek/ruins/scree）原样保留为「中州·巴郡」，
+ * 这里只定义**域**这一层：每个域是一块 9600² 的独立地图，内部仍用四环带作难度带。
+ *
+ * 格栅（行号 row 自北向南、列号 col 自西向东），与 WORLD_DESIGN 的九宫格一致：
+ *   北漠 | 天穹 | 东莱
+ *   西陲 | 中州 | 东海
+ *   火山 | 幽墟 | 南疆
+ *
+ * ⚠ 九域的名字、地貌、势力、物产与风物全部是 demo 自创（官方只给了「巴郡东郊」
+ * 总名），但**格栅位置与邻接**是结构性的：后续关隘图 / 跨域旅行 / 图志都认这里的
+ * id 与 row/col，不在各自模块里另抄一份坐标。全部纯数据派生，不进协议、不进存档。
+ */
+
+export type ProvinceId =
+  | 'beimo'      // 北漠
+  | 'tianqiong'  // 天穹
+  | 'donglai'    // 东莱
+  | 'xichui'     // 西陲
+  | 'zhongzhou'  // 中州
+  | 'donghai'    // 东海
+  | 'huoshan'    // 火山
+  | 'youxu'      // 幽墟
+  | 'nanjiang'   // 南疆
+
+export interface Province {
+  id: ProvinceId
+  /** 展示名 */
+  name: string
+  /** 格栅行号 0..2，自北向南 */
+  row: number
+  /** 格栅列号 0..2，自西向东 */
+  col: number
+  /** 地貌 */
+  biome: string
+  /** 盘踞势力（demo 自创） */
+  faction: string
+  /** 物产（demo 自创），供商队 / 图志引用 */
+  products: readonly string[]
+  /** 推荐等级带下界 */
+  levelMin: number
+  /** 推荐等级带上界 */
+  levelMax: number
+  /** 一句话风物 */
+  blurb: string
+}
+
+/** 九域，按 row-major 排列：下标 = row * 3 + col。顺序即格栅顺序。 */
+export const PROVINCES: readonly Province[] = [
+  { id: 'beimo', name: '北漠', row: 0, col: 0, biome: '寒漠', faction: '朔风部',
+    products: ['雪盐', '寒铁', '狐裘'], levelMin: 20, levelMax: 30,
+    blurb: '风卷白沙，昼夜皆寒，朔风部的游骑在沙丘间出没。' },
+  { id: 'tianqiong', name: '天穹', row: 0, col: 1, biome: '天空', faction: '浮空仙宗',
+    products: ['云母', '星砂', '浮木'], levelMin: 10, levelMax: 20,
+    blurb: '浮岛悬于云海，天桥断裂处只有气流可渡。' },
+  { id: 'donglai', name: '东莱', row: 0, col: 2, biome: '海屿', faction: '海市盟',
+    products: ['珍珠', '海盐', '珊瑚'], levelMin: 20, levelMax: 30,
+    blurb: '群岛棋布，潮落时礁石相连，海市盟的舟楫往来其间。' },
+  { id: 'xichui', name: '西陲', row: 1, col: 0, biome: '荒陲', faction: '镇西军',
+    products: ['良马', '皮货', '硝石'], levelMin: 10, levelMax: 20,
+    blurb: '关山连绵，镇西军扼守要道，商旅须过验牒。' },
+  { id: 'zhongzhou', name: '中州', row: 1, col: 1, biome: '平原', faction: '朝廷',
+    products: ['五谷', '丝绸', '瓷器'], levelMin: 1, levelMax: 10,
+    blurb: '沃野千里，帝都所在，也是旧地图「巴郡东郊」的所在。' },
+  { id: 'donghai', name: '东海', row: 1, col: 2, biome: '沧溟', faction: '龙宫',
+    products: ['鲛绡', '海月', '蓝玉'], levelMin: 10, levelMax: 20,
+    blurb: '汪洋无际，港口林立，渡轮随潮汐往来。' },
+  { id: 'huoshan', name: '火山', row: 2, col: 0, biome: '熔岩', faction: '熔火教',
+    products: ['硫磺', '赤晶', '火纹钢'], levelMin: 20, levelMax: 30,
+    blurb: '山脊喷薄，熔流成河，熔火教在火口祭祀。' },
+  { id: 'youxu', name: '幽墟', row: 2, col: 1, biome: '幽墟', faction: '幽墟司',
+    products: ['幽魂石', '冥槐木', '忘川水'], levelMin: 10, levelMax: 20,
+    blurb: '幽墟层层封印，腐蚀蔓延，归返之门只在子时开启。' },
+  { id: 'nanjiang', name: '南疆', row: 2, col: 2, biome: '雨林', faction: '百蛊寨',
+    products: ['蛊虫', '南香', '雀羽'], levelMin: 20, levelMax: 30,
+    blurb: '瘴林密布，百蛊寨据寨自守，毒雾随节令涨落。' },
+] as const
+
+const BY_ID: Record<string, Province> = Object.fromEntries(
+  PROVINCES.map((p) => [p.id, p]),
+)
+
+/**
+ * 按 id 查域。id 是不受信任的输入（存档 / 消息 / UI 参数），先收窄再查自己的键：
+ * BY_ID 是 Object.fromEntries 造出的普通对象，`__proto__` / `constructor` /
+ * `toString` 之类会沿原型链命中 Object.prototype 或内置函数，`?? null` 只挡
+ * null/undefined、挡不住这些 —— 不拦的话一个假 id 会被当成真域，下游读
+ * p.products / p.row 全是 undefined。
+ */
+export function provinceOf(id: string): Province | null {
+  if (typeof id !== 'string') return null
+  if (!Object.prototype.hasOwnProperty.call(BY_ID, id)) return null
+  return BY_ID[id] ?? null
+}
+
+/**
+ * 按 3×3 格栅坐标查域。row/col 必须是 0..2 的整数：非整数坐标虽然可能让
+ * row*3+col 恰好落在某个整数下标上（如 0.5,0.5 -> 2 命中东莱），但格栅里
+ * 并不存在这个格子；字符串坐标靠 JS 隐式转换也会命中（'1'*3 -> 3）。两者
+ * 都按无效输入返回 null，和 provinceOf 的守门口径一致。
+ */
+export function provinceAtGrid(row: number, col: number): Province | null {
+  if (!Number.isInteger(row) || !Number.isInteger(col)) return null
+  if (row < 0 || row > 2 || col < 0 || col > 2) return null
+  return PROVINCES[row * 3 + col] ?? null
+}
