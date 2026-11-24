@@ -302,3 +302,48 @@ export function skyIslandAt(x: number, y: number, alt?: number): SkyIsland | nul
   }
   return null
 }
+
+/** 浮岛的一行标签：岛名 + 高度带 + 海拔。坏 id 给空串 */
+export function skyIslandLabel(id: unknown): string {
+  const i = skyIslandOf(id)
+  if (!i) return ''
+  return `${i.name} · ${altitudeBand(i.altitude)?.name ?? ''} · ${i.altitude}米`
+}
+
+/** 路线文案：逐岛列名 + 总体力 + 桥数。空路线 / 无路各有明确说法 */
+export function skyRouteText(route: SkyRoute | null): string {
+  if (!route) return '无路可走'
+  if (route.hops === 0) return `已在${skyIslandOf(route.islands[0])?.name ?? ''}`
+  const names = route.islands.map((id) => skyIslandOf(id)?.name ?? '').join(' → ')
+  return `${names} · ${route.cost} 体力 · ${route.hops} 桥`
+}
+
+export interface SkyLegendRow {
+  id: SkyIslandId
+  name: string
+  provinceName: string
+  band: string
+  altitude: number
+  wind: number
+  text: string
+}
+
+/** 世界地图图例逐行数据。展示名与带都取自既有表，不另抄常量 */
+export function skyLegendRows(): SkyLegendRow[] {
+  return SKY_ISLANDS.map((i) => ({
+    id: i.id,
+    name: i.name,
+    provinceName: gateNodeName(i.province),
+    band: altitudeBand(i.altitude)?.name ?? '',
+    altitude: i.altitude,
+    wind: i.wind,
+    text: `${i.name} · ${i.altitude}米 · ${altitudeBand(i.altitude)?.name ?? ''} · 风${i.wind}`,
+  }))
+}
+
+/** 天桥的一句话文案：两端岛名 + 体力 + 桥长 */
+export function skyBridgeText(id: unknown): string {
+  const b = skyBridgeOf(id)
+  if (!b) return ''
+  return `${skyIslandOf(b.from)?.name ?? ''} → ${skyIslandOf(b.to)?.name ?? ''} · ${b.cost} 体力 · ${b.length} 步`
+}
