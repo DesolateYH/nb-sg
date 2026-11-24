@@ -97,11 +97,25 @@ export function softShadow(
  * 收缩是**按边等量内缩**而不是按比例缩：长条形的院墙按比例缩会让短边先缩没，
  * 影子变成中间一条细线。内缩量取短边的一个比例。
  */
-export function softShadowRect(
-  g: Phaser.GameObjects.Graphics,
+export interface ShadowRectRing {
+  x: number
+  y: number
+  w: number
+  h: number
+  alpha: number
+}
+
+/**
+ * 矩形阴影的层次表 —— 和 shadowRings 是同一套思路，只是形状从椭圆换成矩形：
+ * 先按短边等量内缩算出每一层的矩形，再用每层同一个 alpha 靠叠加长出梯度。
+ *
+ * 抽成纯函数是为了让「画出来是什么」和「应该画什么」能分开验证：
+ * 审计、图例、单测可以直接查这张表，不必造一个假的 Phaser Graphics。
+ */
+export function softShadowRectRings(
   x: number, y: number, w: number, h: number,
   alpha = 0.3, layers = DEFAULT_LAYERS,
-): void {
+): ShadowRectRing[] {
   // 和 shadowRings 共用同一套层数守门：NaN 会退回默认层（否则一次都不画），
   // Infinity 退回默认层、天文数字夹到 MAX_LAYERS（否则 for 循环永不结束）。
   const n = clampLayers(layers)
@@ -116,11 +130,25 @@ export function softShadowRect(
   const cx = Number.isFinite(x) ? x : 0
   const cy = Number.isFinite(y) ? y : 0
   const inset = (Math.min(fw, fh) * (1 - INNER_SCALE)) / 2
-  for (let i = 0; i < n; i++) {
+  return Array.from({ length: n }, (_, i) => {
     const k = n === 1 ? 0 : i / (n - 1)
     const d = inset * k
-    g.fillStyle(0x000000, a)
-    g.fillRect(cx + d, cy + d, Math.max(1, fw - d * 2), Math.max(1, fh - d * 2))
+    return {
+      x: cx + d, y: cy + d,
+      w: Math.max(1, fw - d * 2), h: Math.max(1, fh - d * 2),
+      alpha: a,
+    }
+  })
+}
+
+export function softShadowRect(
+  g: Phaser.GameObjects.Graphics,
+  x: number, y: number, w: number, h: number,
+  alpha = 0.3, layers = DEFAULT_LAYERS,
+): void {
+  for (const r of softShadowRectRings(x, y, w, h, alpha, layers)) {
+    g.fillStyle(0x000000, r.alpha)
+    g.fillRect(r.x, r.y, r.w, r.h)
   }
 }
 
