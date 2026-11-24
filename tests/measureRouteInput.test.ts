@@ -12,6 +12,13 @@ describe('measure-route.mjs 的参数边界', () => {
     expect(out).not.toMatch(/×NaN/)
   }, TEST_MS)
 
+  it('--only 缺 mode 时报错点名缺 mode，不把单人标成组队2', async () => {
+    const { status, out } = await runScript(SCRIPT, ['--only', 'jianshi:12'])
+    expect(status, out).toBe(1)
+    expect(out).toMatch(/缺.*mode/)
+    expect(out).not.toMatch(/单配置/)
+  }, TEST_MS)
+
   it('--only 的等级非法时干净报错退出，不跑出 NaN 经验', async () => {
     const { status, out } = await runScript(SCRIPT, ['--only', 'jianshi:abc:solo'])
     expect(status, out).toBe(1)

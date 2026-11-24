@@ -44,6 +44,7 @@ import { RECIPES } from '../shared/craft.ts'
 import { BOUNTIES } from '../shared/bounty.ts'
 import { ITEMS } from '../shared/items.ts'
 import { INVENTORY_SLOTS, TICK_DT, TICK_RATE, expToNext } from '../shared/constants.ts'
+import { parseOnlySpec, argErrorText } from '../shared/measureRouteArgs.ts'
 
 // ── 定种子随机 ────────────────────────────────────────────────────
 const SEED = 20260918
@@ -70,12 +71,15 @@ if (!Number.isInteger(REPEAT) || REPEAT <= 0) {
   process.exit(1)
 }
 // --only 写错时 Number(lv) 是 NaN，会把经验/等级运算整条链污染成 NaN 还报成功。
+// 连值都没给（--only 排在最后）不能静默跑全矩阵，那会把单人标成「组队2」还报成功。
+if (argv.includes('--only') && !ONLY) {
+  console.error(argErrorText({ ok: false, reason: 'missing-value' }))
+  process.exit(1)
+}
 if (ONLY) {
-  const [cls, lv, mode] = ONLY.split(':')
-  const level = Number(lv)
-  if (!CLASS_IDS.includes(cls) || !Number.isInteger(level) || level <= 0
-    || (mode !== 'solo' && mode !== 'party')) {
-    console.error('参数错误：--only 形如 jianshi:12:solo（职业:正整数等级:solo|party）')
+  const parsed = parseOnlySpec(ONLY)
+  if (!parsed.ok) {
+    console.error(argErrorText(parsed))
     process.exit(1)
   }
 }
