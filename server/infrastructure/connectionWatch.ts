@@ -81,8 +81,15 @@ export interface ConnectionWatchArgs {
    * 缺省关闭 —— 只喂 now() 的既有调用行为逐字不变。
    */
   monotonicNow?: () => number
-  /** 前跳阈值，默认 60s；只有墙钟比单调钟多走超过它才算跳变 */
+  /** 前跳阈值，默认 2s；只有墙钟比单调钟多走超过它才算跳变 */
   forwardJumpThresholdMs?: number
+  /**
+   * 检测到跳变时回调上层记账（例如 ClockJumpJournal）。缺省 no-op —— 不改变
+   * 任何期限判定，只是把「悄悄平移了多少」变成可观测的量。
+   */
+  onClockJump?: (event: {
+    kind: 'forward' | 'backward'; shift: number; wall: number
+  }) => void
 }
 
 export class ConnectionWatch {
@@ -95,6 +102,7 @@ export class ConnectionWatch {
   private readonly now: () => number
   /** 墙钟跳变识别：回拨照旧平移，前跳靠单调钟佐证 */
   private readonly clock: ClockDiscipline
+  private readonly onClockJump: ConnectionWatchArgs['onClockJump']
   private readonly entries = new Map<WatchedSocket, Entry>()
 
   constructor(args: ConnectionWatchArgs = {}) {
@@ -105,6 +113,7 @@ export class ConnectionWatch {
     this.slowGraceMs = args.slowGraceMs ?? SLOW_CONNECTION_GRACE_MS
     this.closeGraceMs = args.closeGraceMs ?? 1_000
     this.now = args.now ?? Date.now
+    this.onClockJump = args.onClockJump
     this.clock = createClockDiscipline({
       // 传原始 args.now：工厂靠它是否缺省来决定要不要自动挂单调钟
       now: args.now,
@@ -131,6 +140,15 @@ export class ConnectionWatch {
    */
   private stamp(): number {
     const sample = this.clock.sample()
+    if (sample.kind !== 'none') {
+      // 记账是旁路：日志 / 指标钩子抛错绝不能挡住后面的期限平移，否则一次
+      // 跳变会因记账故障变成「期限没平移 + 异常冒到 setInterval」，把连接全踢掉。
+      try {
+        this.onClockJump?.({ kind: sample.kind, shift: sample.shift, wall: sample.wall })
+      } catch {
+        // 故意吞掉：可观测性失败不影响连接生命周期
+      }
+    }
     if (sample.shift !== 0) {
       for (const e of this.entries.values()) {
         e.openedAt += sample.shift
