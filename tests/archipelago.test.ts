@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   ISLANDS, PORTS, SEA_LANES, islandOf, portOf, laneBetween, nearestPort,
+  PROVINCE_SIZE, ISLAND_RADIUS, islandAt, seaLaneOf,
 } from '../shared/world/archipelago'
 
 describe('archipelago — 群岛/港口/海路基础表', () => {
@@ -32,5 +33,31 @@ describe('archipelago — 群岛/港口/海路基础表', () => {
     const p = portOf('p-q1')!
     expect(nearestPort(p.x + 10, p.y + 10)).toBe(p)
     expect(nearestPort(NaN, 0)).toBeNull()
+  })
+})
+
+describe('archipelago — 边界与守门', () => {
+  it('越界/非有限坐标不查港口：域外的点不该落到某座港', () => {
+    expect(PROVINCE_SIZE).toBe(9600)
+    expect(nearestPort(-1, 0)).toBeNull()
+    expect(nearestPort(PROVINCE_SIZE, 0)).toBeNull()
+    expect(nearestPort(0, PROVINCE_SIZE)).toBeNull()
+    expect(nearestPort(Infinity, 0)).toBeNull()
+  })
+
+  it('islandAt 只在岛半径内命中，半径外/坏输入为 null', () => {
+    const i = islandOf('q1')!
+    expect(islandAt(i.x, i.y)).toBe(i)
+    expect(islandAt(i.x + ISLAND_RADIUS - 1, i.y)).toBe(i)
+    expect(islandAt(i.x + ISLAND_RADIUS + 1, i.y)).toBeNull()
+    expect(islandAt(NaN, 0)).toBeNull()
+    expect(islandAt(PROVINCE_SIZE, 0)).toBeNull()
+  })
+
+  it('海路与港口查询对空值/原型键守门', () => {
+    expect(seaLaneOf('toString')).toBeNull()
+    expect(seaLaneOf(undefined as never)).toBeNull()
+    expect(laneBetween('p-q1', '')).toBeNull()
+    expect(portOf('__proto__')).toBeNull()
   })
 })

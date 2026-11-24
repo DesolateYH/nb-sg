@@ -8,6 +8,19 @@
  * 坐标一律是**东海域内局部坐标**（0..PROVINCE_SIZE），与 `localToWorld`
  * 配合即可换到大世界；本模块不碰协议、不碰存档。
  */
+import { MAP_W } from '../constants'
+
+/** 本模块所有坐标的合法域：与单域边长同为旧图 9600 */
+export const PROVINCE_SIZE = MAP_W
+
+/** 岛的判定半径：点到岛心多近算「站在岛上」 */
+export const ISLAND_RADIUS = 400
+
+function inDomain(x: number, y: number): boolean {
+  return Number.isFinite(x) && Number.isFinite(y)
+    && x >= 0 && x < PROVINCE_SIZE && y >= 0 && y < PROVINCE_SIZE
+}
+
 export interface Island {
   id: string
   name: string
@@ -108,15 +121,36 @@ export function laneBetween(a: string, b: string): SeaLane | null {
   return reverse ?? null
 }
 
-/** 离 (x,y) 最近的港口；非有限坐标返回 null。距离相同取表序靠前者 */
+/**
+ * 离 (x,y) 最近的港口；坐标必须落在东海域内，域外/非有限返回 null。
+ * 距离相同取表序靠前者。
+ */
 export function nearestPort(x: number, y: number): PortNode | null {
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  if (!inDomain(x, y)) return null
   let best: PortNode | null = null
   let bestD = Infinity
   for (const p of PORTS) {
     const d = Math.hypot(x - p.x, y - p.y)
     if (d < bestD) {
       best = p
+      bestD = d
+    }
+  }
+  return best
+}
+
+/**
+ * 点落在哪座岛上：域内且在岛判定半径内则返回最近者，否则 null。
+ * 半径可被调小做精确判定；非有限半径一律返回 null。
+ */
+export function islandAt(x: number, y: number, radius = ISLAND_RADIUS): Island | null {
+  if (!inDomain(x, y) || !Number.isFinite(radius) || radius < 0) return null
+  let best: Island | null = null
+  let bestD = radius
+  for (const i of ISLANDS) {
+    const d = Math.hypot(x - i.x, y - i.y)
+    if (d <= bestD) {
+      best = i
       bestD = d
     }
   }
