@@ -10,6 +10,11 @@
  * 不进存档。旧地图原样成为中州·巴郡，老存档的坐标不需要迁移。
  */
 import { MAP_W, MAP_H, CENTER_X, CENTER_Y } from '../constants'
+import { ringAt } from '../map'
+import { WAYSTATIONS } from '../waystation'
+import { regionAt, type RegionId } from './regions'
+import { LANDMARKS, landmarkPos } from './landmarks'
+import { worldAtlas } from './atlas'
 
 /** 大世界每边有几个域 */
 export const WORLD_SCALE = 3
@@ -103,6 +108,79 @@ export function neighborProvinces(id: string): ProvinceId[] | null {
     if (n) out.push(n)
   }
   return out
+}
+
+/** 旧表里的一个实体挂到大世界后的锚点：保留原 id / 名字 / 地带，再标出所属域 */
+export interface WorldAnchor {
+  id: string
+  name: string
+  band: RegionId
+  province: ProvinceId
+  x: number
+  y: number
+}
+
+/**
+ * 旧地图（中州·巴郡）坐标 → 大世界坐标。
+ *
+ * 旧地图的定义域是 [0, 9600) —— 右/下边恰好 9600 的点是与邻域共用的界，
+ * 按 provinceAt 的规则归右/下的域（东海 / 南疆）。把这样的点硬塞进中州会
+ * 得到一个 provinceAt 认不回中州的世界坐标，往返直接断掉，所以这里必须拒绝。
+ */
+export function oldMapToWorld(x: number, y: number): WorldPoint | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  if (x < 0 || y < 0 || x >= PROVINCE_SIZE || y >= PROVINCE_SIZE) return null
+  return worldAt('zhongzhou', x, y)
+}
+
+/** 大世界坐标 → 旧地图坐标；只有中州内的点才可逆，其它八域返回 null */
+export function worldToOldMap(x: number, y: number): LocalPoint | null {
+  if (provinceAt(x, y) !== 'zhongzhou') return null
+  return localAt(x, y)
+}
+
+/** 世界点落在哪个旧地带。先换局部坐标再交给唯一的 ringAt 判定 */
+export function regionAtWorld(x: number, y: number): RegionId | null {
+  const local = localAt(x, y)
+  return local ? (regionAt(local.lx, local.ly)?.id ?? null) : null
+}
+
+/** 既有地标挂到大世界。坐标由 landmarkPos 现算，绝不在本层抄一份 */
+export function worldLandmarks(): WorldAnchor[] {
+  return LANDMARKS.map((l) => {
+    const p = landmarkPos(l)
+    const w = oldMapToWorld(p.x, p.y)!
+    return { id: l.id, name: l.name, band: l.band, province: 'zhongzhou', x: w.x, y: w.y }
+  })
+}
+
+/** 既有驿站挂到大世界。band 仍由 ringAt 现算，与 census 同一口径 */
+export function worldWaystations(): WorldAnchor[] {
+  return WAYSTATIONS.map((w) => {
+    const world = oldMapToWorld(w.x, w.y)!
+    return {
+      id: w.id, name: w.name, band: ringAt(w.x, w.y),
+      province: 'zhongzhou', x: world.x, y: world.y,
+    }
+  })
+}
+
+/** 九域内容普查行数：每域一行，统计旧表里的地标 / 驿站 / 城镇 */
+export function provinceContentCounts(): Array<{
+  province: ProvinceId; landmarks: number; waystations: number; towns: number
+}> {
+  const rows = ALL_PROVINCES.map((province) => ({
+    province, landmarks: 0, waystations: 0, towns: 0,
+  }))
+  const byId = new Map(rows.map((r) => [r.province, r]))
+  for (const a of worldLandmarks()) byId.get(a.province)!.landmarks++
+  for (const a of worldWaystations()) byId.get(a.province)!.waystations++
+  for (const t of worldAtlas().towns) {
+    const w = oldMapToWorld(t.x, t.y)
+    const province = w ? provinceAt(w.x, w.y) : null
+    if (province) byId.get(province)!.towns++
+  }
+  return rows
 }
 
 /** 坐标非有限、或落在大世界矩形之外时，返回这个安全哨兵 */

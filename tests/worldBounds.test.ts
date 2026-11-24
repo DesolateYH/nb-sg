@@ -5,7 +5,13 @@ import {
   provinceCell, provinceAtCell, provinceAt, localAt, worldAt,
   neighborProvinces,
   worldInBounds, clampToWorld, edgeDistance, nearestBorder, isProvinceEdge,
+  oldMapToWorld, worldToOldMap, regionAtWorld,
+  worldLandmarks, worldWaystations, provinceContentCounts,
 } from '../shared/world/worldBounds'
+import { LANDMARKS } from '../shared/world/landmarks'
+import { WAYSTATIONS } from '../shared/waystation'
+import { worldAtlas } from '../shared/world/atlas'
+import { ringAt } from '../shared/map'
 
 describe('worldBounds 常量与九域格栅', () => {
   it('大世界是 3×3 个旧地图，中州在正中', () => {
@@ -128,5 +134,66 @@ describe('worldBounds 边界 / 极值 / 守门', () => {
     expect(isProvinceEdge(4800, 100)).toBe(false)
     expect(isProvinceEdge(100, PROVINCE_SIZE - 0.5, 1)).toBe(true)
     expect(isProvinceEdge(NaN, 0)).toBe(false)
+  })
+})
+
+describe('worldBounds 与既有数据集成', () => {
+  it('旧地图坐标直接平移进中州，反过来只在 中州 内有意义', () => {
+    expect(oldMapToWorld(4800, 4800)).toEqual({ x: 14400, y: 14400 })
+    expect(oldMapToWorld(0, 0)).toEqual({ x: 9600, y: 9600 })
+    expect(worldToOldMap(14400, 14400)).toEqual({ lx: 4800, ly: 4800 })
+    expect(worldToOldMap(9600, 9600)).toEqual({ lx: 0, ly: 0 })
+    expect(worldToOldMap(0, 0)).toBeNull()
+    expect(worldToOldMap(1e308, 0)).toBeNull()
+    expect(oldMapToWorld(NaN, 0)).toBeNull()
+  })
+
+  it('旧地图右/下边是排他边界：恰好 9600 不归中州，不能换算出一个回不去的点', () => {
+    // falsifier: oldMapToWorld(9600,4800) 曾落在东海，worldToOldMap 再也认不回来
+    expect(provinceAt(19200, 14400)).toBe('donghai')
+    expect(oldMapToWorld(9600, 4800)).toBeNull()
+    expect(oldMapToWorld(4800, 9600)).toBeNull()
+    expect(oldMapToWorld(9600, 9600)).toBeNull()
+    expect(oldMapToWorld(9599.999, 9599.999)).not.toBeNull()
+  })
+
+  it('regionAtWorld 复用旧 ringAt 判定，但没有越界域不会凭空造出地带', () => {
+    expect(regionAtWorld(14400, 14400)).toBe('bamboo')
+    expect(regionAtWorld(0, 0)).toBe(ringAt(0, 0))
+    expect(regionAtWorld(1e308, 0)).toBeNull()
+  })
+
+  it('既有地标 / 驿站挂到中州，坐标与 band 都来自原表', () => {
+    const lm = worldLandmarks()
+    const ws = worldWaystations()
+    expect(lm).toHaveLength(LANDMARKS.length)
+    expect(ws).toHaveLength(WAYSTATIONS.length)
+    for (let i = 0; i < lm.length; i++) {
+      expect(lm[i]).toMatchObject({
+        id: LANDMARKS[i].id, name: LANDMARKS[i].name,
+        band: LANDMARKS[i].band, province: 'zhongzhou',
+      })
+      expect(worldToOldMap(lm[i].x, lm[i].y)).not.toBeNull()
+    }
+    for (let i = 0; i < ws.length; i++) {
+      expect(ws[i]).toMatchObject({
+        id: WAYSTATIONS[i].id, name: WAYSTATIONS[i].name,
+        band: ringAt(WAYSTATIONS[i].x, WAYSTATIONS[i].y),
+        province: 'zhongzhou',
+      })
+    }
+  })
+
+  it('九域内容普查：全部既有内容在中州，其余八域为空', () => {
+    const rows = provinceContentCounts()
+    expect(rows).toHaveLength(9)
+    const z = rows.find((r) => r.province === 'zhongzhou')!
+    expect(z.landmarks).toBe(LANDMARKS.length)
+    expect(z.waystations).toBe(WAYSTATIONS.length)
+    expect(z.towns).toBe(worldAtlas().towns.length)
+    for (const r of rows) {
+      if (r.province === 'zhongzhou') continue
+      expect(r).toMatchObject({ landmarks: 0, waystations: 0, towns: 0 })
+    }
   })
 })
