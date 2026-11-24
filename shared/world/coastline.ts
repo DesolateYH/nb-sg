@@ -43,12 +43,63 @@ export function coastPointAt(t: number): CoastPoint {
   return { t: u, x: u * COAST_DOMAIN.width, y }
 }
 
-/** 把曲线离散成折线，steps 段 → steps+1 个点。 */
+/** 折线采样上限：坏调用不该一次性申请上百万个点把主线程卡死。 */
+const MAX_POLYLINE_STEPS = 4096
+
+/** 把曲线离散成折线，steps 段 → steps+1 个点；步数夹到 [1,4096]。 */
 export function coastPolyline(steps: number): CoastPoint[] {
-  const n = Number.isFinite(steps) ? Math.max(1, Math.floor(steps)) : 16
+  const n = Number.isFinite(steps)
+    ? Math.min(MAX_POLYLINE_STEPS, Math.max(1, Math.floor(steps))) : 16
   const out: CoastPoint[] = []
   for (let i = 0; i <= n; i++) out.push(coastPointAt(i / n))
   return out
+}
+
+/** 投影搜索的分辨率：256 段足够把最近点误差压到几像素内。 */
+const PROJECTION_STEPS = 256
+
+/**
+ * 离 (x,y) 最近的海岸点。固定 256 段折线上逐段投影，返回落在曲线上的真点，
+ * 不返回折线顶点 —— 否则港口/迷雾标记会按段跳。坏坐标回退到曲线中点。
+ */
+export function nearestCoastPoint(x: number, y: number): CoastPoint {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return coastPointAt(0.5)
+  let bestD = Infinity
+  let bestT = 0
+  const a = coastPointAt(0)
+  for (let i = 0; i < PROJECTION_STEPS; i++) {
+    const b = coastPointAt((i + 1) / PROJECTION_STEPS)
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const len2 = dx * dx + dy * dy
+    let u = len2 > 0 ? ((x - a.x) * dx + (y - a.y) * dy) / len2 : 0
+    u = Math.min(1, Math.max(0, u))
+    const d = Math.hypot(x - (a.x + u * dx), y - (a.y + u * dy))
+    if (d < bestD) {
+      bestD = d
+      bestT = (i + u) / PROJECTION_STEPS
+    }
+    a.x = b.x
+    a.y = b.y
+  }
+  return coastPointAt(bestT)
+}
+
+/**
+ * 到海岸的最短距离。坏坐标返回 Infinity（「不可判定」），而不是 0 ——
+ * 0 会被下游当成「就在岸边」而放行靠岸。
+ */
+export function distanceToCoast(x: number, y: number): number {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return Infinity
+  const p = nearestCoastPoint(x, y)
+  return Math.hypot(x - p.x, y - p.y)
+}
+
+/** 半径内的港口；半径必须有限且非负，坏输入返回空数组。 */
+export function portsNear(x: number, y: number, radius: number): Port[] {
+  if (!Number.isFinite(x) || !Number.isFinite(y)
+    || !Number.isFinite(radius) || radius < 0) return []
+  return PORTS.filter((p) => Math.hypot(x - p.x, y - p.y) <= radius)
 }
 
 /** 港口锚点：t 决定岸线位置，offset 把锚点推到岸上（正）或水上（负）。 */

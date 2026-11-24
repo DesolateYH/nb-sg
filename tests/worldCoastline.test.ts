@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest'
 import {
   COAST_DOMAIN, coastPointAt, coastPolyline,
   PORTS, FERRY_ROUTES, ferryRoutesFrom, ferryBetween,
+  nearestCoastPoint, distanceToCoast, portsNear, portOf,
 } from '../shared/world/coastline'
 
 describe('coastline —— 核心采样', () => {
@@ -59,5 +60,50 @@ describe('coastline —— 港口与渡轮表', () => {
     expect(ferryRoutesFrom(r.to)).toContain(r)
     expect(ferryBetween(r.from, r.to)).toBe(r)
     expect(ferryBetween(r.to, r.from)).toBe(r)
+  })
+})
+
+describe('coastline —— 边界与坏值守门', () => {
+  it('非有限 / 越界 t 都夹回域内，不把 NaN 送进坐标', () => {
+    for (const t of [NaN, Infinity, -Infinity, -0.01, 1.01]) {
+      const p = coastPointAt(t)
+      expect(Number.isFinite(p.x)).toBe(true)
+      expect(Number.isFinite(p.y)).toBe(true)
+      expect(p.t).toBeGreaterThanOrEqual(0)
+      expect(p.t).toBeLessThanOrEqual(1)
+      expect(p.x).toBeGreaterThanOrEqual(0)
+      expect(p.x).toBeLessThanOrEqual(COAST_DOMAIN.width)
+    }
+  })
+
+  it('折线采样步数被夹到安全上限，坏步数回退默认', () => {
+    expect(coastPolyline(100000).length).toBeLessThanOrEqual(4097)
+    const bad = coastPolyline(NaN)
+    expect(bad).toHaveLength(17)
+    expect(bad.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true)
+  })
+
+  it('岸上一点到海岸的距离接近零，坏坐标返回无穷而不是 NaN', () => {
+    const onCoast = coastPointAt(0.37)
+    expect(distanceToCoast(onCoast.x, onCoast.y)).toBeLessThan(20)
+    const near = nearestCoastPoint(onCoast.x, onCoast.y)
+    expect(Number.isFinite(near.t)).toBe(true)
+    expect(Number.isFinite(near.x)).toBe(true)
+    expect(Number.isFinite(near.y)).toBe(true)
+    expect(distanceToCoast(NaN, 0)).toBe(Infinity)
+    expect(distanceToCoast(0, Infinity)).toBe(Infinity)
+    expect(Number.isFinite(nearestCoastPoint(NaN, NaN).x)).toBe(true)
+  })
+
+  it('按半径查港口：坏输入返回空，合法半径只回收录在圈内', () => {
+    const p = PORTS[0]
+    expect(portsNear(p.x, p.y, 1)).toEqual([p])
+    expect(portsNear(0, 0, 0)).toEqual([])
+    expect(portsNear(NaN, NaN, 100)).toEqual([])
+    expect(portsNear(p.x, p.y, -1)).toEqual([])
+    expect(portsNear(p.x, p.y, Infinity)).toEqual([])
+    expect(portOf('__proto__')).toBeNull()
+    expect(portOf('')).toBeNull()
+    expect(ferryBetween('__proto__', 'toString')).toBeNull()
   })
 })
