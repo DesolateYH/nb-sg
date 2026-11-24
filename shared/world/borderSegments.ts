@@ -252,3 +252,45 @@ export function gateLabel(s: BorderSegment): string {
 export function borderLegend(): Array<{ id: string; text: string }> {
   return SEGMENTS.map((s) => ({ id: s.id, text: gateLabel(s) }))
 }
+
+export interface BorderAudit {
+  segments: number
+  /** 关隘锚点能被 gateAt 反查回本线段的条数 */
+  gates: number
+  uniqueIds: number
+  allOnSegment: boolean
+  adjacentSides: boolean
+  ok: boolean
+}
+
+/**
+ * 结构不变量审计：条数、id 唯一、锚点落在自己线段上且可反查、两侧格相邻。
+ * 纯读取，不改任何状态；供启动自检与 falsifier 加固复用。
+ */
+export function auditBorders(): BorderAudit {
+  const uniqueIds = new Set(SEGMENTS.map((s) => s.id)).size
+  let gates = 0
+  let allOnSegment = true
+  let adjacentSides = true
+  for (const s of SEGMENTS) {
+    if (gateAt(s.gate.x, s.gate.y) === s) gates += 1
+    const onLine = s.orientation === 'vertical'
+      ? s.gate.x === s.fixed && s.gate.y >= s.lo && s.gate.y < s.hi
+      : s.gate.y === s.fixed && s.gate.x >= s.lo && s.gate.x < s.hi
+    if (!onLine) allOnSegment = false
+    const dc = Math.abs(s.a.col - s.b.col)
+    const dr = Math.abs(s.a.row - s.b.row)
+    if (!((dc === 1 && dr === 0) || (dc === 0 && dr === 1))) adjacentSides = false
+  }
+  const segments = SEGMENTS.length
+  const want = (GRID - 1) * GRID * 2
+  return {
+    segments,
+    gates,
+    uniqueIds,
+    allOnSegment,
+    adjacentSides,
+    ok: segments === want && gates === segments && uniqueIds === segments
+      && allOnSegment && adjacentSides,
+  }
+}

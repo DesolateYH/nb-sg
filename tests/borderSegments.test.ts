@@ -4,7 +4,7 @@ import {
   provinceKey, provinceIndexAt, borderSegments, segmentById,
   GATE_RADIUS, gateAt, clampToWorld, distanceToBorder,
   PROVINCES, provinceAt, worldToLocal, localToWorld,
-  provinceName, gateLabel, borderLegend,
+  provinceName, gateLabel, borderLegend, auditBorders,
 } from '../shared/world/borderSegments'
 
 describe('borderSegments — 大世界域边界几何', () => {
@@ -117,5 +117,22 @@ describe('borderSegments — 派生文案', () => {
   it('域名查询对非法格索引回退为 null', () => {
     expect(provinceName({ col: 1, row: 1 })).toBe('中州')
     expect(provinceName({ col: 9, row: 9 })).toBeNull()
+  })
+})
+
+describe('borderSegments — 不变量审计', () => {
+  it('12 条线段唯一、锚点在线段上、两侧域相邻、门可反查', () => {
+    const a = auditBorders()
+    expect(a.segments).toBe(12)
+    expect(a.gates).toBe(12)
+    expect(a.uniqueIds).toBe(12)
+    expect(a.allOnSegment).toBe(true)
+    expect(a.adjacentSides).toBe(true)
+    expect(a.ok).toBe(true)
+  })
+
+  it('确定性：重复调用结构与审计结果一致', () => {
+    expect(borderSegments()).toEqual(borderSegments())
+    expect(auditBorders()).toEqual(auditBorders())
   })
 })
