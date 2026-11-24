@@ -217,3 +217,74 @@ export function desertLegendRows(): Array<{
 export function desertSummaryText(): string {
   return `北漠图志：${OASES.length} 座绿洲（${OASES.map((o) => o.name).join('、')}）；沙暴分晴沙/扬沙/沙暴三档。`
 }
+
+// ---------- 不变量审计 ----------
+
+export interface DesertAudit {
+  ok: boolean
+  samples: number
+  mismatch: string[]
+}
+
+/** 固定种子 LCG：审计可复现，调用顺序不影响结果。 */
+function auditRng(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+/**
+ * 沙漠模块的一致性抽查：静态表（绿洲 id 唯一、坐标在图内、供水为正）每次都查；
+ * 随机样本检查高度有界、阻力 >=1、沙暴风险在 0..1、最近绿洲与暴力搜索一致、
+ * 跋涉代价对称且不低于直线距离。samples 非整数/负数按 0，上限 1000。
+ */
+export function desertAudit(samples = 200): DesertAudit {
+  const total = Number.isInteger(samples) ? Math.max(0, Math.min(1000, samples)) : 0
+  const mismatch: string[] = []
+
+  if (new Set(OASES.map((o) => o.id)).size !== OASES.length) {
+    mismatch.push('oasis: duplicate id')
+  }
+  for (const o of OASES) {
+    if (!inDesert(o.x, o.y)) mismatch.push(`oasis: ${o.id} out of domain`)
+    if (!Number.isFinite(o.water) || o.water <= 0) mismatch.push(`oasis: ${o.id} water`)
+  }
+
+  const rand = auditRng(0x1a2b3c4d)
+  for (let k = 0; k < total; k++) {
+    const x = rand() * MAP_W
+    const y = rand() * MAP_H
+    const tick = rand() * 600
+    const h = duneHeightAt(x, y)
+    if (!Number.isFinite(h) || h < -1 || h > 1) mismatch.push(`sample ${k}: height ${h}`)
+    const r = duneResistanceAt(x, y)
+    if (!Number.isFinite(r) || r < 1) mismatch.push(`sample ${k}: resistance ${r}`)
+    const storm = sandstormAt(x, y, tick)
+    if (!Number.isFinite(storm) || storm < 0 || storm > 1) {
+      mismatch.push(`sample ${k}: storm ${storm}`)
+    }
+
+    const found = nearestOasis(x, y)
+    let best: Oasis | null = null
+    let bestDist = Infinity
+    for (const o of OASES) {
+      const d = Math.hypot(o.x - x, o.y - y)
+      if (d < bestDist) { best = o; bestDist = d }
+    }
+    if (!found || found.oasis.id !== best?.id || Math.abs(found.distance - bestDist) > 1e-9) {
+      mismatch.push(`sample ${k}: nearest oasis mismatch`)
+    }
+
+    const x2 = rand() * MAP_W
+    const y2 = rand() * MAP_H
+    const c1 = desertTravelCost(x, y, x2, y2)
+    const c2 = desertTravelCost(x2, y2, x, y)
+    if (c1 !== c2) mismatch.push(`sample ${k}: asymmetric cost ${c1} != ${c2}`)
+    const dist = Math.hypot(x2 - x, y2 - y)
+    if (c1 < dist - 1e-9) mismatch.push(`sample ${k}: cost ${c1} < dist ${dist}`)
+  }
+
+  return { ok: mismatch.length === 0, samples: total, mismatch }
+}
