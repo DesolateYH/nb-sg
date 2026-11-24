@@ -2,6 +2,7 @@ import {
   JOIN_DEADLINE_MS, PING_INTERVAL_MS, PONG_TIMEOUT_MS,
   SEND_BUFFER_MAX_BYTES, SLOW_CONNECTION_GRACE_MS,
 } from '../../shared/constants'
+import { ClockDiscipline } from './clockDiscipline'
 
 /**
  * 连接的三条期限：入场、失活、慢连接。
@@ -15,6 +16,13 @@ import {
  * 给每个人发 20 次 ping；而且 ws 的 `pong` 是**连接级**事件 —— 还没入场的
  * 连接压根没有玩家，正在被移除的玩家可能还有一条连接，两边不是一一对应。
  */
+
+/**
+ * 生产用的单调钟。只在调用方没注入 `now`（也就是真实 Date.now）时自动挂上 ——
+ * 注入假墙钟的单测如果意外挂了真实单调钟，假墙钟的大跳会被当成校准，
+ * 原本「单次大跳 = 时间流逝」的语义就被悄悄改掉了。
+ */
+const realMonotonicNow = (): number => performance.now()
 
 /** WebSocket 的四个 readyState。这里只关心「还开着吗」 */
 const OPEN = 1
@@ -75,6 +83,13 @@ export interface ConnectionWatchArgs {
   closeGraceMs?: number
   /** 取当前时刻（毫秒）。单测注入假时钟 */
   now?: () => number
+  /**
+   * 单调时钟（毫秒），用来识别墙钟前跳（NTP 校准 / VM 恢复）。
+   * 缺省关闭 —— 只喂 now() 的既有调用行为逐字不变。
+   */
+  monotonicNow?: () => number
+  /** 前跳阈值，默认 60s；只有墙钟比单调钟多走超过它才算跳变 */
+  forwardJumpThresholdMs?: number
 }
 
 export class ConnectionWatch {
@@ -85,8 +100,8 @@ export class ConnectionWatch {
   private readonly slowGraceMs: number
   private readonly closeGraceMs: number
   private readonly now: () => number
-  /** 上一次读到的时钟。用来识别 NTP 回拨 */
-  private lastNow: number | null = null
+  /** 墙钟跳变识别：回拨照旧平移，前跳靠单调钟佐证 */
+  private readonly clock: ClockDiscipline
   private readonly entries = new Map<WatchedSocket, Entry>()
 
   constructor(args: ConnectionWatchArgs = {}) {
@@ -97,31 +112,42 @@ export class ConnectionWatch {
     this.slowGraceMs = args.slowGraceMs ?? SLOW_CONNECTION_GRACE_MS
     this.closeGraceMs = args.closeGraceMs ?? 1_000
     this.now = args.now ?? Date.now
+    this.clock = new ClockDiscipline({
+      now: this.now,
+      monotonicNow: args.monotonicNow
+        ?? (args.now === undefined ? realMonotonicNow : undefined),
+      forwardThresholdMs: args.forwardJumpThresholdMs,
+    })
+  }
+
+  /** 是否挂了单调钟（前跳识别是否生效）。给运维与测试一个可观测面 */
+  get clockArmed(): boolean {
+    return this.clock.armed
   }
 
   /**
-   * 取当前时刻，并把时钟回拨的影响消化掉。
+   * 取当前时刻，并消化墙钟跳变。
    *
-   * 期限都存成绝对时刻，回拨后 `t - openedAt` 会变成负数，所有判定失效：
-   * 正在关闭的连接再也到不了 killAt，占着房间名额和 token，重连的人收到
-   * ALREADY_JOINED。回拨多少就把所有期限整体平移多少 —— 已经走过的等待
+   * 期限都存成绝对时刻。回拨后 `t - openedAt` 变负数；前跳后它变成一大截
+   * （NTP 校准 / VM 恢复 +1 天），两种都会让所有期限同时到点，一次踢光所有
+   * 连接 —— 包括正在玩的。前跳还更隐蔽：连接不是说句话就能自证清白，墙钟
+   * 单点读数与「事件循环真的卡了一天」无法区分，所以由 ClockDiscipline 拿
+   * 单调钟佐证。判定出跳变后按跳变量整体平移所有已存期限：已经等过的等待
    * 保住，之后照常推进。和 AttemptLimiter.take 里 `dt = max(0, t - at)`
-   * 是同一条规矩：时间可以倒流，已经等过的时间不能倒流。
+   * 是同一条规矩：时间可以跳，已经等过的时间不能跳。
    */
   private stamp(): number {
-    const raw = this.now()
-    if (this.lastNow !== null && raw < this.lastNow) {
-      const shift = this.lastNow - raw
+    const sample = this.clock.sample()
+    if (sample.shift !== 0) {
       for (const e of this.entries.values()) {
-        e.openedAt -= shift
-        e.lastPingAt -= shift
-        e.lastPongAt -= shift
-        if (e.overSince !== null) e.overSince -= shift
-        if (e.killAt !== null) e.killAt -= shift
+        e.openedAt += sample.shift
+        e.lastPingAt += sample.shift
+        e.lastPongAt += sample.shift
+        if (e.overSince !== null) e.overSince += sample.shift
+        if (e.killAt !== null) e.killAt += sample.shift
       }
     }
-    this.lastNow = raw
-    return raw
+    return sample.wall
   }
 
   add(ws: WatchedSocket, hooks: WatchHooks): void {

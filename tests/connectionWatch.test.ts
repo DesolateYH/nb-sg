@@ -254,3 +254,67 @@ describe('计时表本身', () => {
     expect(reasons).toEqual([])
   })
 })
+
+describe('墙钟前向大跳', () => {
+  function jumpSetup() {
+    let wall = 1_000_000
+    let mono = 100
+    const watch = new ConnectionWatch({
+      pingIntervalMs: 10_000,
+      pongTimeoutMs: 30_000,
+      joinDeadlineMs: 10_000,
+      sendBufferMax: 64 * 1024,
+      slowGraceMs: 3_000,
+      closeGraceMs: 1_000,
+      now: () => wall,
+      monotonicNow: () => mono,
+    })
+    const ws = new FakeSocket()
+    const reasons: ExpireReason[] = []
+    watch.add(ws, { onExpire: (r) => reasons.push(r) })
+    return {
+      watch, ws, reasons,
+      advance: (dw: number, dm: number) => { wall += dw; mono += dm },
+    }
+  }
+
+  it('VM 恢复 +1 天不会一次踢光健康的已入场连接', () => {
+    const s = jumpSetup()
+    s.watch.markJoined(s.ws)
+    s.advance(86_400_000, 1_000)
+    s.watch.sweep()
+    expect(s.ws.terminated).toBe(false)
+    expect(s.ws.closed).toBe(false)
+    expect(s.reasons).toEqual([])
+    expect(s.watch.size).toBe(1)
+    // 跳变之后仍按单调时间正常推进心跳
+    s.advance(10_000, 10_000)
+    s.watch.sweep()
+    expect(s.ws.pings).toBe(1)
+  })
+
+  it('生产默认（没注入 now）会自动挂上单调钟，前跳识别不是摆设', () => {
+    expect(new ConnectionWatch().clockArmed).toBe(true)
+    // 注入假墙钟的既有用法必须保持关闭，否则假墙钟大跳会被当成校准
+    expect(new ConnectionWatch({ now: () => 1_000_000 }).clockArmed).toBe(false)
+  })
+
+  it('+45 秒的短 VM 恢复也不能一次踢光健康连接', () => {
+    const s = jumpSetup()
+    s.watch.markJoined(s.ws)
+    s.advance(45_000, 0)
+    s.watch.sweep()
+    expect(s.ws.terminated).toBe(false)
+    expect(s.ws.closed).toBe(false)
+    expect(s.reasons).toEqual([])
+    expect(s.watch.size).toBe(1)
+  })
+
+  it('未注入单调钟的既有用法不变：单次大墙钟跳仍代表时间流逝', () => {
+    const { c, watch, ws } = setup()
+    watch.markJoined(ws)
+    c.advance(30_000)
+    watch.sweep()
+    expect(ws.terminated).toBe(true)
+  })
+})
