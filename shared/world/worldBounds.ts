@@ -1,0 +1,116 @@
+/**
+ * 九域大世界坐标系 —— 把旧的 9600×9600「巴郡东郊」放大成 3×3 格栅的大世界。
+ *
+ * 为什么要单独一层：旧地图的所有几何（ringAt 四环带、障碍、刷怪点、地标）都在
+ * 4800×4800 为原点的局部坐标里。大世界不重写这些判定，而是给每个域一个局部原点，
+ * 让老函数拿到局部坐标就能继续用。坐标换算集中在这里，其它模块（关隘、海岸线、
+ * 迷雾、地图标记）都引用本层的常量与函数，避免各自写一套 9600 与 14400。
+ *
+ * ⚠ 九域的 id / 中文名 / 格栅排布均出自 run5 蓝图，属 demo 自创数据；不进协议、
+ * 不进存档。旧地图原样成为中州·巴郡，老存档的坐标不需要迁移。
+ */
+import { MAP_W, MAP_H, CENTER_X, CENTER_Y } from '../constants'
+
+/** 大世界每边有几个域 */
+export const WORLD_SCALE = 3
+/** 一个域的边长（等于旧地图边长） */
+export const PROVINCE_SIZE = MAP_W
+/** 大世界总宽 / 总高 */
+export const GREATER_W = PROVINCE_SIZE * WORLD_SCALE
+export const GREATER_H = MAP_H * WORLD_SCALE
+/** 大世界中心 = 中州中心 = 旧地图中心平移到中州局部原点 */
+export const WORLD_CENTER = {
+  x: PROVINCE_SIZE + CENTER_X,
+  y: PROVINCE_SIZE + CENTER_Y,
+} as const
+
+/** 九域 id（ASCII，便于做 Map 键与存档兼容） */
+export type ProvinceId =
+  | 'beimo' | 'tianqiong' | 'donglai'
+  | 'xichui' | 'zhongzhou' | 'donghai'
+  | 'huoshan' | 'youxu' | 'nanjiang'
+
+/** 格栅单元：col 向东递增，row 向南递增 */
+export interface ProvinceCell { col: number; row: number }
+/** 域内（局部）坐标：与原旧地图同一坐标系，[0, PROVINCE_SIZE] */
+export interface LocalPoint { lx: number; ly: number }
+/** 大世界坐标：[0, GREATER_W] */
+export interface WorldPoint { x: number; y: number }
+
+/** 3×3 格栅，row 优先。顺序即九域图志的默认阅读顺序 */
+export const PROVINCE_GRID: readonly (readonly ProvinceId[])[] = [
+  ['beimo', 'tianqiong', 'donglai'],
+  ['xichui', 'zhongzhou', 'donghai'],
+  ['huoshan', 'youxu', 'nanjiang'],
+] as const
+
+export const ALL_PROVINCES: readonly ProvinceId[] = PROVINCE_GRID.flat() as ProvinceId[]
+
+const CELL_OF = new Map<ProvinceId, ProvinceCell>()
+for (let row = 0; row < WORLD_SCALE; row++) {
+  for (let col = 0; col < WORLD_SCALE; col++) {
+    CELL_OF.set(PROVINCE_GRID[row][col], { col, row })
+  }
+}
+
+/** id → 格索引。未知 id / 原型链键返回 null */
+export function provinceCell(id: string): ProvinceCell | null {
+  if (typeof id !== 'string') return null
+  return CELL_OF.get(id as ProvinceId) ?? null
+}
+
+/** 格索引 → id。越界或非整数返回 null */
+export function provinceAtCell(col: number, row: number): ProvinceId | null {
+  if (!Number.isInteger(col) || !Number.isInteger(row)) return null
+  if (col < 0 || col >= WORLD_SCALE || row < 0 || row >= WORLD_SCALE) return null
+  return PROVINCE_GRID[row][col] ?? null
+}
+
+/** 大世界坐标落在哪个域。非有限 / 越界返回 null；边界上的点归右/下的域 */
+export function provinceAt(x: number, y: number): ProvinceId | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  if (x < 0 || y < 0 || x > GREATER_W || y > GREATER_H) return null
+  const col = Math.min(WORLD_SCALE - 1, Math.floor(x / PROVINCE_SIZE))
+  const row = Math.min(WORLD_SCALE - 1, Math.floor(y / PROVINCE_SIZE))
+  return provinceAtCell(col, row)
+}
+
+/** 大世界坐标 → 所在域的局部坐标（旧地图坐标系） */
+export function localAt(x: number, y: number): LocalPoint | null {
+  const cell = provinceCellRaw(x, y)
+  if (!cell) return null
+  return { lx: x - cell.col * PROVINCE_SIZE, ly: y - cell.row * PROVINCE_SIZE }
+}
+
+/** 域 id + 局部坐标 → 大世界坐标。未知 id / 非有限 / 局部越界返回 null */
+export function worldAt(id: string, lx: number, ly: number): WorldPoint | null {
+  const cell = provinceCell(id)
+  if (!cell || !Number.isFinite(lx) || !Number.isFinite(ly)) return null
+  if (lx < 0 || lx > PROVINCE_SIZE || ly < 0 || ly > PROVINCE_SIZE) return null
+  return { x: cell.col * PROVINCE_SIZE + lx, y: cell.row * PROVINCE_SIZE + ly }
+}
+
+/** 四邻（北/西/东/南），顺序固定便于路线推导。角域不足四个；未知 id 返回 null */
+export function neighborProvinces(id: string): ProvinceId[] | null {
+  const cell = provinceCell(id)
+  if (!cell) return null
+  const dirs: ReadonlyArray<readonly [number, number]> = [
+    [0, -1], [-1, 0], [1, 0], [0, 1],
+  ]
+  const out: ProvinceId[] = []
+  for (const [dc, dr] of dirs) {
+    const n = provinceAtCell(cell.col + dc, cell.row + dr)
+    if (n) out.push(n)
+  }
+  return out
+}
+
+/** provinceAt 的内部版：返回格而不是 id，供 localAt 复用 */
+function provinceCellRaw(x: number, y: number): ProvinceCell | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  if (x < 0 || y < 0 || x > GREATER_W || y > GREATER_H) return null
+  return {
+    col: Math.min(WORLD_SCALE - 1, Math.floor(x / PROVINCE_SIZE)),
+    row: Math.min(WORLD_SCALE - 1, Math.floor(y / PROVINCE_SIZE)),
+  }
+}
