@@ -72,6 +72,30 @@ describe('客户端网络入口的其余 self 列守门', () => {
     expect(good.skillCds).toEqual([0, 1, 2, 3, 4, 5, 6])
   })
 
+  it('装备/悬赏/锁定目标/落点四类坏值收敛回「没有」，合法值逐位保留', () => {
+    const bad = drive({
+      equipped: { weapon: 'bujia', armor: '__proto__', accessory: ['yupei'] },
+      bounty: { id: '__proto__', killed: -1 },
+      targetId: 42,
+      moveTarget: { x: NaN, y: 5 },
+    }).self
+    expect(bad.equipped).toEqual(emptyEquipped())
+    expect(bad.bounty).toBeNull()
+    expect(bad.targetId).toBeNull()
+    expect(bad.moveTarget).toBeNull()
+
+    const good = drive({
+      equipped: { weapon: 'tiejian', armor: null, accessory: 'yupei' },
+      bounty: { id: 'zhuyeqing', killed: 3 },
+      targetId: 'm1',
+      moveTarget: { x: 12, y: 34 },
+    }).self
+    expect(good.equipped).toEqual({ weapon: 'tiejian', armor: null, accessory: 'yupei' })
+    expect(good.bounty).toEqual({ id: 'zhuyeqing', killed: 3 })
+    expect(good.targetId).toBe('m1')
+    expect(good.moveTarget).toEqual({ x: 12, y: 34 })
+  })
+
   it('坏 stats 被净化，精英夹回击杀数', () => {
     const self = drive({ stats: { kills: -5, elites: 2, deaths: NaN, bounties: 1.5 } }).self
     expect(self.stats).toEqual({ kills: 0, elites: 0, deaths: 0, bounties: 0 })

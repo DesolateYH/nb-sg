@@ -1,7 +1,9 @@
 import { RECONNECT_DELAYS_MS } from '../../shared/constants'
 import { sanitizeInventory } from '../../shared/domain/player/inventorySanitize'
 import { sanitizeStats } from '../../shared/stats'
-import { sanitizeSelfNumerics } from '../../shared/domain/player/selfSanitize'
+import {
+  sanitizeSelfNumerics, sanitizeSelfOptionals,
+} from '../../shared/domain/player/selfSanitize'
 import {
   CLOSE_SERVER_CLOSING, PROTOCOL_VERSION, errorRetry,
 } from '../../shared/protocol'
@@ -388,6 +390,7 @@ export class Connection {
           // exp / expNext / wuzhu / attackCd / castRemain / skillCds 同样会被
           // Reconciler 逐字段抄进本地基准；坏值在这里收敛，整帧仍照常上送。
           ...sanitizeSelfNumerics(self),
+          ...sanitizeSelfOptionals(self),
         }
         // 表第三行：收到**当前角色**的快照才算进入在线。只看「收到快照」是不够的——
         // 刚建连那几帧里服务端可能还没把我加进世界，那时候的快照里没有我，
