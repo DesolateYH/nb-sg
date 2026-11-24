@@ -13,7 +13,14 @@
  *
  * 不进协议、不改存档 schema、不碰既有 consumeSlot —— 纯服务端结算辅助。
  */
+import { INVENTORY_SLOTS } from '../shared/constants'
 import type { PlayerState } from '../shared/types'
+
+/**
+ * 一条 input 消息里最多能塞多少条消费意图。背包本来就只有 INVENTORY_SLOTS 格，
+ * 超过这个数的批次只可能是畸形包或攻击，整批拒绝。
+ */
+export const MAX_BATCH_INTENTS = INVENTORY_SLOTS
 
 /** 一格的快照视图。valid=false 也要占位，否则下标会和真实背包错位。 */
 export interface SlotView {
@@ -78,8 +85,12 @@ export function planConsumes(
   if (!Array.isArray(snapshot) || !Array.isArray(intents)) {
     return { ok: false, reason: 'bad-input', steps: [] }
   }
+  if (intents.length > MAX_BATCH_INTENTS) {
+    return { ok: false, reason: 'too-many-intents', steps: [] }
+  }
   const steps: BatchStep[] = []
   const seen = new Set<number>()
+  let total = 0
   for (const intent of intents) {
     if (!intent || typeof intent !== 'object') {
       return { ok: false, reason: 'bad-intent', steps: [] }
@@ -91,11 +102,21 @@ export function planConsumes(
     if (!Number.isSafeInteger(n) || n <= 0) {
       return { ok: false, reason: 'bad-count', steps: [] }
     }
+    // 单条 n 安全不代表整批求和安全：两条 MAX_SAFE_INTEGER 相加会丢精度，
+    // 之后任何按总量算的展示 / 校验都是错的。溢出就整批拒绝。
+    const nextTotal = total + n
+    if (!Number.isSafeInteger(nextTotal)) {
+      return { ok: false, reason: 'overflow', steps: [] }
+    }
+    total = nextTotal
     if (seen.has(slot)) return { ok: false, reason: 'duplicate-slot', steps: [] }
     seen.add(slot)
 
     const view = snapshot[slot]
     if (!view || !view.valid) return { ok: false, reason: 'invalid-slot', steps: [] }
+    if (intent.itemId !== undefined && typeof intent.itemId !== 'string') {
+      return { ok: false, reason: 'bad-item-id', steps: [] }
+    }
     if (intent.itemId !== undefined && intent.itemId !== view.itemId) {
       return { ok: false, reason: 'item-mismatch', steps: [] }
     }
