@@ -5,6 +5,10 @@ import {
   planConsumes,
   applyConsumePlan,
   consumeWithSnapshot,
+  planRows,
+  planText,
+  receiptText,
+  reasonText,
   type SlotIntent,
 } from '../server/slotBatch'
 import { newPlayer, Room } from '../server/room'
@@ -91,6 +95,47 @@ describe('与既有背包数据的集成', () => {
       { itemId: 'zhusun', count: 3 },
       { itemId: 'lugen', count: 2 },
     ])
+  })
+})
+
+describe('批量消费的派生文案', () => {
+  const samplePlan = () => {
+    const p = player()
+    p.inventory = [{ itemId: 'jinchuangyao', count: 1 }, { itemId: 'zhusun', count: 3 }]
+    return planConsumes(snapshotSlots(p), [{ slot: 0, n: 1 }, { slot: 1, n: 2 }])
+  }
+
+  it('planRows 按应用顺序列出每步，含物品名与行文案', () => {
+    expect(planRows(samplePlan())).toEqual([
+      { slot: 1, itemId: 'zhusun', name: '竹笋', n: 2, text: '第2格 竹笋 ×2' },
+      { slot: 0, itemId: 'jinchuangyao', name: '金创药', n: 1, text: '第1格 金创药 ×1（清空）' },
+    ])
+  })
+
+  it('planText 汇总计划，来自派生行而非另抄物品名', () => {
+    const text = planText(samplePlan())
+    expect(text).toBe('结算 2 笔：第2格 竹笋 ×2、第1格 金创药 ×1（清空）')
+    expect(text).toBe(planText(samplePlan()))
+  })
+
+  it('失败的计划给出原因，不伪装成一笔可执行的交易', () => {
+    const failed = planConsumes([], [{ slot: 0, n: 1 }])
+    expect(planRows(failed)).toEqual([])
+    expect(planText(failed)).toBe('无法结算：快照下标无效')
+  })
+
+  it('receiptText 区分成功与失败', () => {
+    expect(receiptText({ ok: true, applied: 2, failed: 0, reason: '' })).toBe('已结算 2 笔')
+    expect(receiptText({ ok: true, applied: 0, failed: 0, reason: '' })).toBe('无需结算')
+    expect(receiptText({ ok: false, applied: 0, failed: 0, reason: 'stale-snapshot' }))
+      .toBe('未结算：快照已变化，请按最新背包重试')
+  })
+
+  it('reasonText 给已知原因中文，未知原因原样回退', () => {
+    expect(reasonText('stale-snapshot')).toBe('快照已变化，请按最新背包重试')
+    expect(reasonText('insufficient')).toBe('数量不足')
+    expect(reasonText('weird-new-reason')).toBe('weird-new-reason')
+    expect(reasonText('')).toBe('未知原因')
   })
 })
 
