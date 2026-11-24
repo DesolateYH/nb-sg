@@ -14,6 +14,12 @@ import {
   desertAtWorld,
   desertTravelCostWorld,
   nearestOasisWorld,
+  sandstormLevel,
+  sandstormText,
+  oasisText,
+  desertTravelText,
+  desertLegendRows,
+  desertSummaryText,
 } from '../shared/world/desertExpanse'
 import {
   worldPosOf,
@@ -137,6 +143,54 @@ describe('与九域坐标系统集成', () => {
       expect(found?.distance).toBe(0)
     }
     expect(nearestOasisWorld(WORLD_CENTER.x, WORLD_CENTER.y)).toBeNull()
+  })
+})
+
+describe('沙漠派生文案与图例', () => {
+  it('sandstormLevel 按风险分三档，坏值退到晴沙', () => {
+    expect(sandstormLevel(0)).toBe('clear')
+    expect(sandstormLevel(0.34)).toBe('clear')
+    expect(sandstormLevel(0.35)).toBe('breeze')
+    expect(sandstormLevel(0.69)).toBe('breeze')
+    expect(sandstormLevel(0.7)).toBe('storm')
+    expect(sandstormLevel(1)).toBe('storm')
+    expect(sandstormLevel(NaN)).toBe('clear')
+    expect(sandstormLevel(-1)).toBe('clear')
+    expect(sandstormLevel(Infinity)).toBe('storm')
+  })
+
+  it('sandstormText 与档位同源', () => {
+    expect(sandstormText(sandstormLevel(0))).toBe('晴沙')
+    expect(sandstormText(sandstormLevel(0.5))).toBe('扬沙')
+    expect(sandstormText(sandstormLevel(0.9))).toBe('沙暴')
+  })
+
+  it('oasisText 写出绿洲名与供水量', () => {
+    for (const o of OASES) {
+      const text = oasisText(o)
+      expect(text).toContain(o.name)
+      expect(text).toContain(String(o.water))
+    }
+  })
+
+  it('desertTravelText 把代价与补给写成一行，坏值也有兜底', () => {
+    expect(desertTravelText(1234.6, 3)).toBe('跋涉 1235 步，需水 3')
+    expect(desertTravelText(0, 0)).toBe('跋涉 0 步，需水 0')
+    expect(desertTravelText(NaN, NaN)).toBe('无法估算跋涉')
+  })
+
+  it('desertLegendRows 三档齐全且色值唯一', () => {
+    const rows = desertLegendRows()
+    expect(rows.map((r) => r.level)).toEqual(['clear', 'breeze', 'storm'])
+    expect(new Set(rows.map((r) => r.fill)).size).toBe(3)
+    for (const r of rows) expect(sandstormText(r.level)).toBe(r.label)
+  })
+
+  it('desertSummaryText 一行列尽绿洲，确定性', () => {
+    const text = desertSummaryText()
+    expect(text).toBe(desertSummaryText())
+    expect(text).toContain('北漠')
+    for (const o of OASES) expect(text).toContain(o.name)
   })
 })
 

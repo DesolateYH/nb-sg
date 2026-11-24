@@ -167,3 +167,53 @@ export function nearestOasisWorld(
   const world = desertWorldOasis(found.oasis)
   return { oasis: found.oasis, distance: Math.hypot(world.x - x, world.y - y) }
 }
+
+// ---------- 派生 / 呈现 ----------
+
+export type SandstormLevel = 'clear' | 'breeze' | 'storm'
+
+/** 风险分档阈值。0.35 起算扬沙、0.7 起算沙暴 —— demo 自创的可读分界。 */
+export function sandstormLevel(risk: number): SandstormLevel {
+  if (!Number.isFinite(risk) && risk !== Infinity) return 'clear'
+  if (risk < 0.35) return 'clear'
+  if (risk < 0.7) return 'breeze'
+  return 'storm'
+}
+
+const STORM_TEXT: Record<SandstormLevel, string> = {
+  clear: '晴沙', breeze: '扬沙', storm: '沙暴',
+}
+
+export function sandstormText(level: SandstormLevel): string {
+  if (typeof level !== 'string') return STORM_TEXT.clear
+  return Object.prototype.hasOwnProperty.call(STORM_TEXT, level)
+    ? STORM_TEXT[level] : STORM_TEXT.clear
+}
+
+/** 绿洲一行：名字 + 供水量，供驿站 / 图志列表复用。 */
+export function oasisText(o: Oasis): string {
+  return `${o.name}（水 ${o.water}）`
+}
+
+/** 跋涉提示：代价按整步读，补给按格读；任一坏值给兜底，不画出 NaN。 */
+export function desertTravelText(cost: number, supply: number): string {
+  if (!Number.isFinite(cost) || !Number.isFinite(supply)) return '无法估算跋涉'
+  return `跋涉 ${Math.round(cost)} 步，需水 ${supply}`
+}
+
+/** 沙暴图例三行：档位 + 色值 + 文案，色值 demo 自创，与地面色系一致。 */
+export function desertLegendRows(): Array<{
+  level: SandstormLevel; fill: number; label: string
+}> {
+  const colors: Record<SandstormLevel, number> = {
+    clear: 0xe8d8a0, breeze: 0xc9a24b, storm: 0x8a4f2a,
+  }
+  return (['clear', 'breeze', 'storm'] as const).map((level) => ({
+    level, fill: colors[level], label: sandstormText(level),
+  }))
+}
+
+/** 北漠图志摘要：一行列尽绿洲，纯派生，改 OASES 一处即改文。 */
+export function desertSummaryText(): string {
+  return `北漠图志：${OASES.length} 座绿洲（${OASES.map((o) => o.name).join('、')}）；沙暴分晴沙/扬沙/沙暴三档。`
+}
