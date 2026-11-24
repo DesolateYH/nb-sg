@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest'
 import {
   ISLANDS, PORTS, SEA_LANES, islandOf, portOf, laneBetween, nearestPort,
   PROVINCE_SIZE, ISLAND_RADIUS, islandAt, seaLaneOf,
+  EAST_SEA_INDEX, portWorld, islandWorld, islandAtWorld, nearestPortWorld,
 } from '../shared/world/archipelago'
+import { provinceAt, localToWorld } from '../shared/world/borderSegments'
 
 describe('archipelago — 群岛/港口/海路基础表', () => {
   it('群岛与港口表自洽：每岛一港、港口 id 唯一', () => {
@@ -59,5 +61,32 @@ describe('archipelago — 边界与守门', () => {
     expect(seaLaneOf(undefined as never)).toBeNull()
     expect(laneBetween('p-q1', '')).toBeNull()
     expect(portOf('__proto__')).toBeNull()
+  })
+})
+
+describe('archipelago — 与九域坐标集成', () => {
+  it('六岛全部落在东海域，世界坐标可由局部坐标换算', () => {
+    expect(EAST_SEA_INDEX).toEqual({ col: 2, row: 1 })
+    for (const i of ISLANDS) {
+      const w = islandWorld(i)!
+      expect(w).toEqual(localToWorld(EAST_SEA_INDEX, i.x, i.y))
+      expect(provinceAt(w.x, w.y)!.name).toBe('东海')
+    }
+  })
+
+  it('港口世界坐标往返一致', () => {
+    const p = portOf('p-q1')!
+    expect(portWorld(p)).toEqual({ x: 9600 * 2 + p.x, y: 9600 + p.y })
+  })
+
+  it('全域坐标查岛/查最近港，中州的坐标不误命中东海', () => {
+    const i = islandOf('q1')!
+    const w = islandWorld(i)!
+    expect(islandAtWorld(w.x, w.y)).toBe(i)
+    expect(islandAtWorld(14400, 14400)).toBeNull()
+    const near = nearestPortWorld(w.x, w.y)!
+    expect(near.port.islandId).toBe('q1')
+    expect(near.world.x).toBe(9600 * 2 + near.port.x)
+    expect(nearestPortWorld(NaN, 0)).toBeNull()
   })
 })

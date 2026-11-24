@@ -9,6 +9,9 @@
  * 配合即可换到大世界；本模块不碰协议、不碰存档。
  */
 import { MAP_W } from '../constants'
+import {
+  localToWorld, worldToLocal, type Point, type ProvinceIndex,
+} from './borderSegments'
 
 /** 本模块所有坐标的合法域：与单域边长同为旧图 9600 */
 export const PROVINCE_SIZE = MAP_W
@@ -155,4 +158,41 @@ export function islandAt(x: number, y: number, radius = ISLAND_RADIUS): Island |
     }
   }
   return best
+}
+
+/** 群岛所在的域：3×3 格栅的中排右列，即东海 */
+export const EAST_SEA_INDEX: ProvinceIndex = { col: 2, row: 1 }
+
+/** 岛/港的局部坐标 → 全域坐标，走 borderSegments 的同一套换算 */
+export function islandWorld(i: Island): Point | null {
+  if (!i) return null
+  return localToWorld(EAST_SEA_INDEX, i.x, i.y)
+}
+
+export function portWorld(p: PortNode): Point | null {
+  if (!p) return null
+  return localToWorld(EAST_SEA_INDEX, p.x, p.y)
+}
+
+/** 全域坐标转东海局部坐标；不在东海（含坏输入）返回 null */
+function eastSeaLocal(x: number, y: number): Point | null {
+  const local = worldToLocal(x, y)
+  if (!local || local.province !== '东海') return null
+  return { x: local.x, y: local.y }
+}
+
+/** 全域坐标查岛；中州等别的域不会误命中海里的岛 */
+export function islandAtWorld(x: number, y: number): Island | null {
+  const local = eastSeaLocal(x, y)
+  return local ? islandAt(local.x, local.y) : null
+}
+
+/** 全域坐标查最近港，连港口的全域坐标一起返回 */
+export function nearestPortWorld(x: number, y: number): { port: PortNode; world: Point } | null {
+  const local = eastSeaLocal(x, y)
+  if (!local) return null
+  const port = nearestPort(local.x, local.y)
+  if (!port) return null
+  const world = localToWorld(EAST_SEA_INDEX, port.x, port.y)
+  return world ? { port, world } : null
 }
