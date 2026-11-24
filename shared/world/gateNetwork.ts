@@ -119,13 +119,18 @@ export interface GateRoute {
 
 /** 这道关此刻能否通行：已开启、且已用量没吃满容量 */
 export function gateUsable(gate: Gate, options: RouteOptions = {}): boolean {
+  // options / used 来自外部（脚本、坏存档），可能是 null 或标量；先收成空对象再读，
+  // 否则 `null.now` 直接抛 TypeError，把「算一条路」变成一次崩溃。
+  const o: RouteOptions = options && typeof options === 'object' ? options : {}
   // 缺省 / NaN / ±Infinity 的 now 一律当作「已到遥远未来」：所有按时刻开启的关都已开。
-  const now = typeof options.now === 'number' && Number.isFinite(options.now)
-    ? options.now
-    : Infinity
+  const now = typeof o.now === 'number' && Number.isFinite(o.now) ? o.now : Infinity
   if (gate.openAt > now) return false
-  const used = options.used
-  const usedN = used && typeof used === 'object' ? used[gate.id] : 0
+  const used = o.used
+  // 只读自己的属性：used 若来自 Object.create(proto)，继承来的同名键会把一道空关
+  // 误判成满员而封死，凭空改变最短路。
+  const hasOwn = used && typeof used === 'object'
+    && Object.prototype.hasOwnProperty.call(used, gate.id)
+  const usedN = hasOwn ? used![gate.id] : 0
   return (typeof usedN === 'number' && Number.isFinite(usedN) ? usedN : 0) < gate.capacity
 }
 
