@@ -260,6 +260,58 @@ export function gateBand(gateId: unknown): RegionId | null {
   return anchor ? regionAt(anchor.x, anchor.y)?.id ?? null : null
 }
 
+/** 九域的展示名。demo 自创，只用于文案；几何与查询一律用 GateNode id */
+export const GATE_NODE_NAMES: Readonly<Record<GateNode, string>> = {
+  beimo: '北漠', tianqiong: '天穹', donglai: '东莱',
+  xichui: '西陲', zhongzhou: '中州', donghai: '东海',
+  huoshan: '火山', youxu: '幽墟', nanjiang: '南疆',
+}
+
+/** 域的展示名；未知 id / 原型键给空串，不抛错 */
+export function gateNodeName(id: unknown): string {
+  return isGateNode(id) ? GATE_NODE_NAMES[id] : ''
+}
+
+/** 路线的一句话文案：逐关列名 + 总过路费 + 关数。空路线 / 无路可走各有明确说法 */
+export function gateRouteText(route: GateRoute | null): string {
+  if (!route) return '无路可走'
+  if (route.hops === 0) return `已在${gateNodeName(route.nodes[0])}`
+  const names = route.gates.map((id) => gateOf(id)?.name ?? '').join(' → ')
+  return `${names} · ${route.toll} 五铢 · ${route.hops} 关`
+}
+
+export interface GateLegendRow {
+  id: GateId
+  name: string
+  from: string
+  to: string
+  toll: number
+  capacity: number
+  openAt: number
+  text: string
+  /** 给定 now 时刻这道关是否已开启 */
+  open: boolean
+}
+
+/**
+ * 地图图例的一行一行数据。费用 / 容量 / 开启时刻都直接取自 GATES，
+ * 文案不另抄一份常量；缺省 now 视为遥远未来（全开），坏 now 同样回退。
+ */
+export function gateLegendRows(now?: number): GateLegendRow[] {
+  const t = typeof now === 'number' && Number.isFinite(now) ? now : Infinity
+  return GATES.map((g) => ({
+    id: g.id,
+    name: g.name,
+    from: gateNodeName(g.from),
+    to: gateNodeName(g.to),
+    toll: g.toll,
+    capacity: g.capacity,
+    openAt: g.openAt,
+    text: `${g.name} · ${g.toll} 五铢 · ${g.capacity} 队 · ${g.openAt <= 0 ? '常开' : `第${g.openAt}刻开`}`,
+    open: g.openAt <= t,
+  }))
+}
+
 /** 一串关隘的过路费合计。未知 id 计 0；坏输入回退 0，绝不产 NaN */
 export function routeToll(gates: unknown): number {
   if (!Array.isArray(gates)) return 0
