@@ -186,6 +186,9 @@ export function handleTravel(room: Room, playerId: string, to: string): void {
     return
   }
   p.wuzhu -= dest.fee
+  // 发车与回城符走的是同一条传送路径，切磋也必须同样收场：
+  // 人到了另一座驿站，不该还和原地那个人打着一场。
+  interruptDuelOnTeleport(room, p)
   teleport(p, dest.x, dest.y)
   room.markDirty(p.id)
   room.events.push({
