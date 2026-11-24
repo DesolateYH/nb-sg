@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { compositeAlpha, shadowRings, softShadowRect, softShadowWorldRect } from '../client/render/shadow'
+import { compositeAlpha, shadowRings, softShadowRect, softShadowWorldRect, softShadowRectRings } from '../client/render/shadow'
 import { screenY, Y_SCALE } from '../client/render/project'
 
 describe('shadowRings', () => {
@@ -205,5 +205,45 @@ describe('softShadowRect 层数夹取', () => {
       expect(rects.every((r) => Number.isFinite(r.x) && Number.isFinite(r.y)
         && r.w >= 1 && r.h >= 1 && Number.isFinite(r.w) && Number.isFinite(r.h))).toBe(true)
     }
+  })
+
+  it('派生：矩形阴影层次表给出每层的矩形与 alpha，层数就是条数', () => {
+    const rings = softShadowRectRings(10, 10, 40, 20, 0.3, 5)
+    expect(rings).toHaveLength(5)
+    expect(rings[0]).toEqual({ x: 10, y: 10, w: 40, h: 20, alpha: rings[0].alpha })
+    expect(softShadowRectRings(10, 10, 40, 20, 0.3, NaN)).toHaveLength(6)
+    expect(softShadowRectRings(10, 10, 40, 20, 0.3)).toEqual(
+      softShadowRectRings(10, 10, 40, 20, 0.3),
+    )
+  })
+
+  it('派生：逐层按短边等量内缩，宽高单调收小且始终为正', () => {
+    const rings = softShadowRectRings(10, 10, 40, 20, 0.3, 6)
+    for (let i = 1; i < rings.length; i++) {
+      expect(rings[i].x).toBeGreaterThan(rings[i - 1].x)
+      expect(rings[i].y).toBeGreaterThan(rings[i - 1].y)
+      expect(rings[i].w).toBeLessThan(rings[i - 1].w)
+      expect(rings[i].h).toBeLessThan(rings[i - 1].h)
+      expect(rings[i].w).toBeGreaterThan(0)
+      expect(rings[i].h).toBeGreaterThan(0)
+    }
+    // 长条墙不能把短边缩没：短边 20 的最内层仍是一个有面积的矩形
+    expect(rings[rings.length - 1].h).toBeGreaterThan(0)
+  })
+
+  it('派生：每层 alpha 反解自目标浓度，叠加后正好等于目标值', () => {
+    for (const target of [0.1, 0.3, 0.5, 0.8]) {
+      const rings = softShadowRectRings(0, 0, 40, 20, target, 4)
+      expect(compositeAlpha(rings[0].alpha, 4)).toBeCloseTo(target, 10)
+      for (const r of rings) expect(r.alpha).toBeCloseTo(rings[0].alpha, 12)
+    }
+  })
+
+  it('派生：softShadowRect 的绘制结果就是层次表逐层画出的结果', () => {
+    const rings = softShadowRectRings(10, 10, 40, 20, 0.36, 6)
+    const { g, rects, styles } = fakeGraphics()
+    softShadowRect(g, 10, 10, 40, 20, 0.36, 6)
+    expect(rects).toEqual(rings.map(({ x, y, w, h }) => ({ x, y, w, h })))
+    expect(styles).toEqual(rings.map(({ alpha }) => ({ color: 0x000000, alpha })))
   })
 })
