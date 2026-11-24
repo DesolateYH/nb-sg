@@ -162,3 +162,19 @@ export function applyConsumePlan(p: PlayerState, plan: ConsumePlan): ApplyResult
   }
   return { ok: true, applied: plan.steps.length, failed: 0, reason: '' }
 }
+
+/**
+ * 单调用入口：给一帧里的多个消费意图拍快照、编排、整笔应用。拆成三个导出函数
+ * 是为了单测每一步；真正要用的时候（handler 侧按快照身份结算）走这一个门，
+ * 免得有人漏掉「先快照」或「先核对」其中一步又退回串行错位。
+ *
+ * 注意：net.ts 的消息分发目前仍是一条消息一个 handler；把同一 tick 的两条
+ * 消费消息合成一次调用需要协议层先定「按快照 id 还是当前索引」的语义，
+ * 那次接线是独立的一轮，这里先把可复用的结算入口与其对既有背包数据的行为钉住。
+ */
+export function consumeWithSnapshot(
+  p: PlayerState, intents: readonly SlotIntent[],
+): ApplyResult {
+  const plan = planConsumes(snapshotSlots(p), intents)
+  return applyConsumePlan(p, plan)
+}
