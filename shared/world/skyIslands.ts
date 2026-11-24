@@ -9,6 +9,7 @@
  * WaystationId；岛、桥、气流的数据与数值全是 demo 自创。
  */
 import type { GateNode } from './gateNetwork'
+import { CENTER_X, CENTER_Y, MAP_H, MAP_W } from '../constants'
 
 /** 九座浮空岛，与九域一一对应 */
 export type SkyIslandId =
@@ -199,4 +200,61 @@ export function skyRoute(from: unknown, to: unknown): SkyRoute | null {
   bridges.reverse()
   islands.reverse()
   return { islands, bridges, cost: dist.get(to)!, hops: bridges.length }
+}
+
+/** 浮岛在世界坐标系里的中心：九域格栅每格一块 MAP_W×MAP_H，中州居中 */
+export function skyIslandCenter(id: unknown): { x: number; y: number } | null {
+  const i = skyIslandOf(id)
+  if (!i) return null
+  return {
+    x: CENTER_X + (i.col - 1) * MAP_W,
+    y: CENTER_Y + (i.row - 1) * MAP_H,
+  }
+}
+
+/** 上升气流：从 fromAlt 抬到岛面 altitude，附带一点横向漂移。demo 自创 */
+export interface Updraft {
+  id: string
+  island: SkyIslandId
+  fromAlt: number
+  toAlt: number
+  dx: number
+  dy: number
+}
+
+export const UPDRAFTS: readonly Updraft[] = SKY_ISLANDS.map((i) => ({
+  id: `u-${i.id.slice(3)}`,
+  island: i.id,
+  fromAlt: i.altitude - 300,
+  toAlt: i.altitude,
+  dx: 20,
+  dy: -10,
+}))
+
+/** 这座岛在这个高度有没有气流；坏 id / 非有限 / 负海拔都给 null */
+export function updraftFor(id: unknown, alt: number): Updraft | null {
+  if (!isSkyIslandId(id) || !Number.isFinite(alt) || alt < 0) return null
+  for (const u of UPDRAFTS) {
+    if (u.island === id && alt >= u.fromAlt && alt < u.toAlt) return u
+  }
+  return null
+}
+
+/** 乘气流之后的海拔：在气流里抬到岛面；不在则保持原高度，坏输入回退 0 */
+export function liftedAltitude(id: unknown, alt: number): number {
+  if (!isSkyIslandId(id) || !Number.isFinite(alt) || alt < 0) return 0
+  return updraftFor(id, alt)?.toAlt ?? alt
+}
+
+/** 世界坐标落在哪座浮岛的岛面上。可选 alt 用来排除「站在岛正下方」的误判 */
+export function skyIslandAt(x: number, y: number, alt?: number): SkyIsland | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  if (alt !== undefined && (!Number.isFinite(alt) || alt < 0)) return null
+  for (const i of SKY_ISLANDS) {
+    const c = skyIslandCenter(i.id)!
+    if (Math.hypot(x - c.x, y - c.y) > i.radius) continue
+    if (alt !== undefined && Math.abs(alt - i.altitude) > 100) continue
+    return i
+  }
+  return null
 }

@@ -3,6 +3,7 @@ import {
   SKY_ISLANDS, SKY_BRIDGES, ALTITUDE_BANDS,
   isSkyIslandId, skyIslandOf, altitudeBand, skyIslandsInBand,
   skyBridgesFrom, skyBridgeBetween, skyRoute,
+  UPDRAFTS, updraftFor, liftedAltitude, skyIslandCenter, skyIslandAt,
   type SkyIslandId,
 } from '../shared/world/skyIslands'
 
@@ -113,5 +114,48 @@ describe('九域浮空岛 skyIslands', () => {
     for (const from of ids) for (const to of ids) {
       expect(skyRoute(from, to)).toEqual(skyRoute(from, to))
     }
+  })
+
+  it('边界：气流只认真岛与非负有限海拔，坏 id/坏高度不给假气流', () => {
+    expect(UPDRAFTS).toHaveLength(9)
+    for (const u of UPDRAFTS) {
+      expect(ids).toContain(u.island)
+      expect(u.fromAlt).toBeLessThan(u.toAlt)
+      expect(u.toAlt).toBe(skyIslandOf(u.island)!.altitude)
+      expect(Number.isFinite(u.dx) && Number.isFinite(u.dy)).toBe(true)
+    }
+    expect(updraftFor('si-zhongzhou', 1000)?.island).toBe('si-zhongzhou')
+    expect(updraftFor('nope', 1000)).toBeNull()
+    expect(updraftFor('si-zhongzhou', NaN)).toBeNull()
+    expect(updraftFor('si-zhongzhou', -1)).toBeNull()
+    expect(updraftFor('si-zhongzhou', Infinity)).toBeNull()
+  })
+
+  it('边界：乘气流把海拔抬到岛面，坏输入安全回退 0 或原值，不产 NaN', () => {
+    expect(liftedAltitude('si-zhongzhou', 1000)).toBe(1200)
+    expect(liftedAltitude('si-beimo', 2300)).toBe(2600)
+    expect(liftedAltitude('nope', 1000)).toBe(0)
+    expect(liftedAltitude('si-zhongzhou', NaN)).toBe(0)
+    expect(liftedAltitude('si-zhongzhou', -1)).toBe(0)
+    expect(liftedAltitude('si-zhongzhou', 1e308)).toBe(1e308)
+  })
+
+  it('边界：按世界坐标找岛只认有限坐标与岛面半径，域外/远处不给假岛', () => {
+    const center = skyIslandCenter('si-zhongzhou')!
+    expect(skyIslandAt(center.x, center.y)?.id).toBe('si-zhongzhou')
+    expect(skyIslandAt(center.x + 200, center.y - 200)?.id).toBe('si-zhongzhou')
+    expect(skyIslandAt(center.x + 5000, center.y)).toBeNull()
+    expect(skyIslandAt(NaN, center.y)).toBeNull()
+    expect(skyIslandAt(center.x, Infinity)).toBeNull()
+    expect(skyIslandAt(1e308, 1e308)).toBeNull()
+    expect(skyIslandCenter('nope')).toBeNull()
+  })
+
+  it('边界：带海拔查询时高度差过大不算站上岛面', () => {
+    const center = skyIslandCenter('si-zhongzhou')!
+    expect(skyIslandAt(center.x, center.y, 1200)?.id).toBe('si-zhongzhou')
+    expect(skyIslandAt(center.x, center.y, 1300)?.id).toBe('si-zhongzhou')
+    expect(skyIslandAt(center.x, center.y, 9999)).toBeNull()
+    expect(skyIslandAt(center.x, center.y, NaN)).toBeNull()
   })
 })
