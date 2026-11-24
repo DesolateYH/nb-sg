@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { compositeAlpha, shadowRings, softShadowRect, softShadowWorldRect, softShadowRectRings } from '../client/render/shadow'
+import { compositeAlpha, shadowRings, softShadowRect, softShadowWorldRect, softShadowRectRings, shadowRectProblems, auditSoftShadows } from '../client/render/shadow'
 import { screenY, Y_SCALE } from '../client/render/project'
 
 describe('shadowRings', () => {
@@ -245,5 +245,34 @@ describe('softShadowRect 层数夹取', () => {
     softShadowRect(g, 10, 10, 40, 20, 0.36, 6)
     expect(rects).toEqual(rings.map(({ x, y, w, h }) => ({ x, y, w, h })))
     expect(styles).toEqual(rings.map(({ alpha }) => ({ color: 0x000000, alpha })))
+  })
+
+  it('审计：层次表检查器抓出 NaN 坐标/负尺寸/非法浓度，干净表零问题', () => {
+    const clean = softShadowRectRings(10, 10, 40, 20, 0.3, 4)
+    expect(shadowRectProblems(clean, { alpha: 0.3, layers: 4 })).toEqual([])
+    const bad = [
+      { x: NaN, y: 0, w: 10, h: 10, alpha: 0.3 },
+      { x: 0, y: 0, w: -1, h: 10, alpha: 0.3 },
+      { x: 0, y: 0, w: 10, h: 10, alpha: NaN },
+      { x: 0, y: 0, w: 10, h: 10, alpha: 2 },
+    ]
+    const problems = shadowRectProblems(bad, { alpha: 0.3, layers: 4 })
+    expect(problems.some((p) => p.includes('NaN'))).toBe(true)
+    expect(problems.some((p) => p.includes('尺寸'))).toBe(true)
+    expect(problems.some((p) => p.includes('alpha'))).toBe(true)
+  })
+
+  it('审计：全域输入扫描零失败，报告确定可复现', () => {
+    const report = auditSoftShadows()
+    expect(report.cases).toBeGreaterThan(100)
+    expect(report.failures).toEqual([])
+    expect(report).toEqual(auditSoftShadows())
+  })
+
+  it('审计：大有限坐标/尺寸相加不溢出成 Infinity，检查器与全域扫描都不漏', () => {
+    const rings = softShadowRectRings(Number.MAX_VALUE, 0, 1e308, 1e308, 0.3, 2)
+    expect(rings.every((r) => Number.isFinite(r.x) && Number.isFinite(r.y)
+      && Number.isFinite(r.w) && Number.isFinite(r.h))).toBe(true)
+    expect(shadowRectProblems(rings, { alpha: 0.3, layers: 2 })).toEqual([])
   })
 })
