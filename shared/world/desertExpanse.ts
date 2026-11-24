@@ -8,6 +8,9 @@
  * ⚠ 沙丘波长、绿洲坐标与补给数值都是 demo 自创（官方没有北漠细节）。
  */
 import { MAP_H, MAP_W } from '../constants'
+import {
+  provinceAt, provinceLocal, worldPosOf, type ProvinceId,
+} from './provinces'
 
 /** 沙丘波长（px）：一个正弦波的距离。700 让一屏里能看见数道起伏。 */
 export const DUNE_WAVE = 700
@@ -118,4 +121,49 @@ export function desertSupplyNeed(cost: number): number {
   if (Number.isNaN(cost) || cost <= 0) return 0
   if (!Number.isFinite(cost)) return 99
   return Math.min(99, Math.ceil(cost / 500))
+}
+
+// ---------- 与九域全域坐标的集成 ----------
+
+/** 沙漠整体落在北漠域；本模块所有局部坐标都相对这一域。 */
+export const DESERT_PROVINCE: ProvinceId = 'beimo'
+
+/** 全域坐标若落在北漠，拆出域内局部坐标；否则返回 null（不伪造一个沙漠点）。 */
+function desertLocalAt(x: number, y: number): { x: number; y: number } | null {
+  const p = provinceAt(x, y)
+  if (!p || p.id !== DESERT_PROVINCE) return null
+  return provinceLocal(x, y)
+}
+
+/** 绿洲的局部坐标 → 全域坐标，沿用 worldPosOf 的同一套格栅口径。 */
+export function desertWorldOasis(o: Oasis): { x: number; y: number } {
+  return worldPosOf(DESERT_PROVINCE, o.x, o.y) ?? { x: 0, y: 0 }
+}
+
+/** 全域坐标上的沙暴风险：只在北漠有意义，其余域恒 0。 */
+export function desertAtWorld(x: number, y: number, tick: number): number {
+  const local = desertLocalAt(x, y)
+  return local ? sandstormAt(local.x, local.y, tick) : 0
+}
+
+/** 全域坐标下的沙漠跋涉代价；任一端不在北漠则返回 null（跨域要走关隘图）。 */
+export function desertTravelCostWorld(
+  x1: number, y1: number, x2: number, y2: number,
+): number | null {
+  const a = desertLocalAt(x1, y1)
+  const b = desertLocalAt(x2, y2)
+  if (!a || !b) return null
+  return desertTravelCost(a.x, a.y, b.x, b.y)
+}
+
+/** 全域坐标找最近绿洲，返回全域距离；不在北漠返回 null。 */
+export function nearestOasisWorld(
+  x: number, y: number,
+): { oasis: Oasis; distance: number } | null {
+  const local = desertLocalAt(x, y)
+  if (!local) return null
+  const found = nearestOasis(local.x, local.y)
+  if (!found) return null
+  const world = desertWorldOasis(found.oasis)
+  return { oasis: found.oasis, distance: Math.hypot(world.x - x, world.y - y) }
 }
