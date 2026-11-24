@@ -14,7 +14,8 @@
  * 不进协议、不改存档 schema、不碰既有 consumeSlot —— 纯服务端结算辅助。
  */
 import { INVENTORY_SLOTS } from '../shared/constants'
-import type { PlayerState } from '../shared/types'
+import { itemName } from '../shared/items'
+import type { ItemId, PlayerState } from '../shared/types'
 
 /**
  * 一条 input 消息里最多能塞多少条消费意图。背包本来就只有 INVENTORY_SLOTS 格，
@@ -177,4 +178,55 @@ export function consumeWithSnapshot(
 ): ApplyResult {
   const plan = planConsumes(snapshotSlots(p), intents)
   return applyConsumePlan(p, plan)
+}
+
+// ---------- 派生 / 呈现 ----------
+
+/** 拒绝原因的可读文案。未知码原样回退，空串给兜底，不抛错。 */
+export function reasonText(reason: string): string {
+  if (typeof reason !== 'string' || reason.length === 0) return '未知原因'
+  const known: Record<string, string> = {
+    'bad-input': '输入异常',
+    'bad-intent': '意图格式不对',
+    'bad-slot': '快照下标无效',
+    'bad-count': '数量不对',
+    'bad-item-id': '物品标识不对',
+    'duplicate-slot': '同一格被点了多次',
+    'invalid-slot': '这一格不可用',
+    'item-mismatch': '物品与快照不符',
+    insufficient: '数量不足',
+    'too-many-intents': '一次最多结算 8 笔',
+    overflow: '数量合计过大',
+    'bad-plan': '计划无效',
+    'bad-inventory': '背包状态异常',
+    'stale-snapshot': '快照已变化，请按最新背包重试',
+  }
+  return Object.prototype.hasOwnProperty.call(known, reason) ? known[reason] : reason
+}
+
+/** 图例行：每步一行，名字从既有 itemName 取，不在结算器里再抄一份道具名。 */
+export function planRows(plan: ConsumePlan): Array<{
+  slot: number; itemId: string; name: string; n: number; text: string
+}> {
+  if (!plan || !plan.ok || !Array.isArray(plan.steps)) return []
+  return plan.steps.map((s) => {
+    const name = itemName(s.itemId as ItemId)
+    const text = `第${s.slot + 1}格 ${name} ×${s.n}${s.removesSlot ? '（清空）' : ''}`
+    return { slot: s.slot, itemId: s.itemId, name, n: s.n, text }
+  })
+}
+
+/** 计划摘要：失败时明说原因，不摆出一笔像是要执行的交易。 */
+export function planText(plan: ConsumePlan): string {
+  if (!plan || !plan.ok) return `无法结算：${reasonText(plan?.reason ?? '')}`
+  const rows = planRows(plan)
+  if (rows.length === 0) return '无可结算的扣减'
+  return `结算 ${rows.length} 笔：${rows.map((r) => r.text).join('、')}`
+}
+
+/** 结算回执：成功 / 空批次 / 失败三态分开，供 notice 与调试面板共用。 */
+export function receiptText(result: ApplyResult): string {
+  if (!result || !result.ok) return `未结算：${reasonText(result?.reason ?? '')}`
+  if (result.applied === 0) return '无需结算'
+  return `已结算 ${result.applied} 笔`
 }
