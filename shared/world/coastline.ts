@@ -253,6 +253,52 @@ export function ferriesForTown(townId: string): FerryRoute[] {
  */
 export const TIDE_CYCLE_MS = 12 * 60 * 60 * 1000
 
+export interface CoastlineFiniteAuditInput {
+  ports?: readonly Port[]
+  tSamples?: readonly number[]
+}
+
+export interface CoastlineFiniteAudit {
+  ok: boolean
+  problems: string[]
+}
+
+/** 窄范围审计：只查有限 t 的确定性与港口贴岸，可注入假港口以自证。 */
+export function auditCoastlineFinite(input: CoastlineFiniteAuditInput = {}): CoastlineFiniteAudit {
+  const problems: string[] = []
+  const ports = input.ports ?? PORTS
+  const samples = input.tSamples ?? [0, 0.25, 0.5, 0.75, 1]
+  for (const t of samples) {
+    if (!Number.isFinite(t)) {
+      problems.push('采样 t 非有限')
+      continue
+    }
+    const a = coastPointAt(t)
+    const b = coastPointAt(t)
+    if (a.x !== b.x || a.y !== b.y || a.t !== b.t) problems.push(`采样 t=${t} 不确定`)
+  }
+  if (ports.length === 0) problems.push('港口表为空')
+  for (const p of ports) {
+    if (typeof p.id !== 'string' || p.id.length === 0) {
+      problems.push('港口 id 非法')
+      continue
+    }
+    if (!Number.isFinite(p.t)) {
+      problems.push(`港口 ${p.id} 锚点 t 非法`)
+      continue
+    }
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+      problems.push(`港口 ${p.id} 坐标非有限`)
+      continue
+    }
+    // 两轴都要查：只比 y 时，港口沿 x 挪出几千像素仍会「贴岸」通过。
+    const anchor = coastPointAt(p.t)
+    if (Math.abs(p.x - anchor.x) > 1) problems.push(`港口 ${p.id} 横向漂离锚点`)
+    if (Math.abs(p.y - anchor.y) > 200) problems.push(`港口 ${p.id} 漂离海岸`)
+  }
+  return { ok: problems.length === 0, problems }
+}
+
 export type TidePhase = '涨潮' | '落潮' | '高潮' | '低潮' | '平潮'
 
 export interface Tide {

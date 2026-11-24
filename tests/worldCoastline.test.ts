@@ -12,6 +12,7 @@ import {
   nearestCoastPoint, distanceToCoast, portsNear, portOf,
   nearestPortTo, portForTown, ferriesForTown,
   TIDE_CYCLE_MS, tideAt, isFerryNavigable, portSign, ferryTicketText, coastLegend,
+  auditCoastlineFinite,
 } from '../shared/world/coastline'
 import { TOWNS } from '../shared/world/towns'
 
@@ -178,5 +179,44 @@ describe('coastline —— 派生数据与呈现', () => {
     expect(ferryTicketText(r)).toContain(String(r.fare))
     expect(coastLegend().map((l) => l.label)).toEqual(['港口', '渡轮航线', '潮汐带'])
     expect(coastLegend()).not.toBe(coastLegend())
+  })
+})
+
+/**
+ * W05-R5b：只查「有限 t 的确定性」与「港口 x/y 漂移」。
+ * 断言一律用 startWith 点名港口，绝不用 includes(id) —— 后者会被航线错误串
+ * (如 '航线 donglai>haimen 端点非法') 误满足，是一个 vacuous 断言。
+ */
+describe('coastline —— 有限 t 审计（窄范围）', () => {
+  it('默认表通过，且重复调用结果一致', () => {
+    const a = auditCoastlineFinite()
+    expect(a.problems).toEqual([])
+    expect(a.ok).toBe(true)
+    expect(auditCoastlineFinite()).toEqual(a)
+  })
+
+  it('横向漂移必须被点名：y 没动、x 挪 5000 也要报错', () => {
+    const drifted = { ...PORTS[0], x: PORTS[0].x + 5000 }
+    const rep = auditCoastlineFinite({ ports: [drifted] })
+    expect(rep.problems.some((p) => p.startsWith(`港口 ${drifted.id} 横向漂离锚点`))).toBe(true)
+  })
+
+  it('纵向漂移、非有限坐标与非有限 t 都各自报错，不静默跳过', () => {
+    const driftedY = { ...PORTS[0], y: PORTS[0].y + 5000 }
+    expect(auditCoastlineFinite({ ports: [driftedY] })
+      .problems.some((p) => p.startsWith(`港口 ${driftedY.id} 漂离海岸`))).toBe(true)
+    const nan = { ...PORTS[0], x: NaN }
+    expect(auditCoastlineFinite({ ports: [nan] })
+      .problems.some((p) => p.startsWith(`港口 ${nan.id} 坐标非有限`))).toBe(true)
+    const badT = { ...PORTS[0], t: NaN }
+    expect(auditCoastlineFinite({ ports: [badT] })
+      .problems.some((p) => p.startsWith(`港口 ${badT.id} 锚点 t 非法`))).toBe(true)
+  })
+
+  it('非有限 t 采样被点名；有限 t 的确定性检查有真实样本', () => {
+    const rep = auditCoastlineFinite({ tSamples: [NaN, Infinity, 0.25] })
+    expect(rep.problems.filter((p) => p.startsWith('采样 t 非有限'))).toHaveLength(2)
+    expect(rep.ok).toBe(false)
+    expect(auditCoastlineFinite({ tSamples: [0.25] }).ok).toBe(true)
   })
 })
