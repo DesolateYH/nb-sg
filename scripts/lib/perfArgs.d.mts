@@ -16,4 +16,13 @@ export interface PerfArgs {
 
 export const PERF_DEFAULTS: Readonly<Omit<PerfArgs, 'remote'> & { remote: null }>
 
+export interface PerfValidation {
+  ok: boolean
+  errors: string[]
+}
+
 export function parsePerfArgs(argv?: string[]): PerfArgs
+
+export function validatePerfArgs(opt: PerfArgs): PerfValidation
+
+export function parsePerfArgsChecked(argv?: string[]): PerfArgs
