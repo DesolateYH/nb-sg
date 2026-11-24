@@ -9,7 +9,17 @@ import {
   sandstormAt,
   desertSupplyNeed,
   duneSlopeAt,
+  DESERT_PROVINCE,
+  desertWorldOasis,
+  desertAtWorld,
+  desertTravelCostWorld,
+  nearestOasisWorld,
 } from '../shared/world/desertExpanse'
+import {
+  worldPosOf,
+  provinceAt,
+  WORLD_CENTER,
+} from '../shared/world/provinces'
 import { MAP_W, MAP_H } from '../shared/constants'
 
 describe('沙域边界极值守门', () => {
@@ -87,6 +97,46 @@ describe('desertSupplyNeed 补给消耗', () => {
     expect(desertSupplyNeed(Number.MAX_VALUE)).toBe(99)
     expect(desertSupplyNeed(Infinity)).toBe(99)
     expect(desertSupplyNeed(1e9)).toBe(99)
+  })
+})
+
+describe('与九域坐标系统集成', () => {
+  it('沙漠归属北漠域，绿洲局部坐标经 worldPosOf 落到全域', () => {
+    expect(DESERT_PROVINCE).toBe('beimo')
+    for (const o of OASES) {
+      const world = desertWorldOasis(o)
+      expect(world).toEqual(worldPosOf('beimo', o.x, o.y))
+      expect(provinceAt(world.x, world.y)?.id).toBe('beimo')
+    }
+  })
+
+  it('全域坐标上的沙暴风险只在北漠非零，且与局部计算一致', () => {
+    const local = { x: 1200, y: 3400 }
+    const world = worldPosOf('beimo', local.x, local.y)!
+    expect(desertAtWorld(world.x, world.y, 7))
+      .toBe(sandstormAt(local.x, local.y, 7))
+    // 中州是全域中心，不属于沙漠
+    expect(desertAtWorld(WORLD_CENTER.x, WORLD_CENTER.y, 7)).toBe(0)
+    expect(desertAtWorld(NaN, 0, 7)).toBe(0)
+  })
+
+  it('跨域跋涉代价返回 null，域内与局部口径一致', () => {
+    const a = worldPosOf('beimo', 100, 200)!
+    const b = worldPosOf('beimo', 300, 400)!
+    expect(desertTravelCostWorld(a.x, a.y, b.x, b.y))
+      .toBe(desertTravelCost(100, 200, 300, 400))
+    expect(desertTravelCostWorld(a.x, a.y, WORLD_CENTER.x, WORLD_CENTER.y)).toBeNull()
+    expect(desertTravelCostWorld(NaN, 0, b.x, b.y)).toBeNull()
+  })
+
+  it('全域最近绿洲带全域距离，站在绿洲上距离 0', () => {
+    for (const o of OASES) {
+      const world = desertWorldOasis(o)
+      const found = nearestOasisWorld(world.x, world.y)
+      expect(found?.oasis.id).toBe(o.id)
+      expect(found?.distance).toBe(0)
+    }
+    expect(nearestOasisWorld(WORLD_CENTER.x, WORLD_CENTER.y)).toBeNull()
   })
 })
 
