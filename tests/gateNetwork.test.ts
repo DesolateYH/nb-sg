@@ -3,7 +3,8 @@ import {
   GATES, gateOf, isGateId, gateBetween, shortestGateRoute, routeToll, routeHops,
   gateAnchor, gateApproach, gateBand,
   GATE_NODE_NAMES, gateNodeName, gateRouteText, gateLegendRows,
-  type GateId, type GateNode, type RouteOptions,
+  auditGateData, auditGateNetwork,
+  type Gate, type GateId, type GateNode, type RouteOptions,
 } from '../shared/world/gateNetwork'
 import { TOWNS } from '../shared/world/towns'
 import { waystationOf } from '../shared/waystation'
@@ -200,5 +201,42 @@ describe('九域关隘路网 gateNetwork', () => {
     expect(tian.open).toBe(true)
     expect(gateLegendRows(0).find((r) => r.id === 'g-tianqiong-zhongzhou')!.open).toBe(false)
     expect(rows.every((r) => r.text.includes('五铢') && r.text.includes('队'))).toBe(true)
+  })
+
+  it('审计：数据体检抓出负费用/坏时刻/坏端点/重复边，真数据零问题', () => {
+    expect(auditGateData(GATES)).toEqual([])
+    const bad = [
+      { id: 'g-beimo-tianqiong', name: 'x', from: 'beimo', to: 'tianqiong', toll: -1, capacity: 6, openAt: 0 },
+      { id: 'g-x', name: 'x', from: 'beimo', to: 'tianqiong', toll: 5, capacity: 6, openAt: NaN },
+      { id: 'g-y', name: 'x', from: 'beimo', to: 'nope', toll: 5, capacity: 6, openAt: 0 },
+    ] as unknown as Gate[]
+    const problems = auditGateData(bad)
+    expect(problems.some((p) => p.includes('toll'))).toBe(true)
+    expect(problems.some((p) => p.includes('openAt'))).toBe(true)
+    expect(problems.some((p) => p.includes('端点'))).toBe(true)
+    expect(problems.some((p) => p.includes('重复'))).toBe(true)
+  })
+
+  it('审计：整图连通、无孤立域/重复边，报告确定可复现', () => {
+    const report = auditGateNetwork()
+    expect(report.nodes).toBe(9)
+    expect(report.gates).toBe(12)
+    expect(report.connected).toBe(true)
+    expect(report.isolated).toEqual([])
+    expect(report.duplicatePairs).toEqual([])
+    expect(report.badGates).toEqual([])
+    expect(report.deterministic).toBe(true)
+    expect(report).toEqual(auditGateNetwork())
+  })
+
+  it('审计：导出数据与对象冻结，外部误改不会污染路网', () => {
+    expect(Object.isFrozen(GATES)).toBe(true)
+    expect(auditGateNetwork().frozen).toBe(true)
+    const g = gateOf('g-beimo-tianqiong')! as { toll: number }
+    let threw = false
+    try { g.toll = 9999 } catch { threw = true }
+    expect(threw).toBe(true)
+    expect(gateOf('g-beimo-tianqiong')!.toll).toBe(40)
+    expect(shortestGateRoute('beimo', 'nanjiang')!.toll).toBe(130)
   })
 })

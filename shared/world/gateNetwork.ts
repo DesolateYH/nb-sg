@@ -327,3 +327,87 @@ export function routeToll(gates: unknown): number {
 export function routeHops(gates: unknown): number {
   return Array.isArray(gates) ? gates.length : 0
 }
+
+/** 数据体检：对任意一批关隘数据报出所有问题，空数组表示干净 */
+export function auditGateData(data: readonly Gate[]): string[] {
+  const problems: string[] = []
+  if (!Array.isArray(data)) return ['关隘表不是数组']
+  const pairs = new Map<string, number>()
+  for (const g of data) {
+    if (!g || typeof g !== 'object') { problems.push('关隘不是对象'); continue }
+    if (!isGateId(g.id)) problems.push(`id ${String(g.id)} 非法`)
+    if (!isGateNode(g.from) || !isGateNode(g.to) || g.from === g.to) {
+      problems.push(`端点 ${String(g.from)}|${String(g.to)} 非法`)
+    }
+    if (typeof g.toll !== 'number' || !Number.isFinite(g.toll) || g.toll <= 0) {
+      problems.push(`${g.id} toll 非法`)
+    }
+    if (typeof g.capacity !== 'number' || !Number.isFinite(g.capacity) || g.capacity <= 0) {
+      problems.push(`${g.id} capacity 非法`)
+    }
+    if (typeof g.openAt !== 'number' || !Number.isFinite(g.openAt)) {
+      problems.push(`${g.id} openAt 非法`)
+    }
+    if (isGateNode(g.from) && isGateNode(g.to)) {
+      const key = [g.from, g.to].sort().join('|')
+      pairs.set(key, (pairs.get(key) ?? 0) + 1)
+    }
+  }
+  for (const [key, n] of pairs) if (n > 1) problems.push(`重复边 ${key}`)
+  return problems
+}
+
+export interface GateAudit {
+  nodes: number
+  gates: number
+  connected: boolean
+  isolated: GateNode[]
+  duplicatePairs: string[]
+  badGates: GateId[]
+  frozen: boolean
+  deterministic: boolean
+}
+
+/**
+ * 整图不变量审计：连通性、孤立域、重复边、坏数据、确定性、导出表冻结。
+ * 供 falsifier / 上线前体检用，纯读取不写状态。
+ */
+export function auditGateNetwork(): GateAudit {
+  const problems = auditGateData(GATES)
+  const seen = new Set<GateNode>([GATE_NODES[0]])
+  const q: GateNode[] = [GATE_NODES[0]]
+  for (let h = 0; h < q.length; h++) {
+    for (const g of GATES) {
+      const u = q[h]
+      const v = g.from === u ? g.to : g.to === u ? g.from : null
+      if (v !== null && !seen.has(v)) { seen.add(v); q.push(v) }
+    }
+  }
+  const isolated = GATE_NODES.filter((n) => !seen.has(n))
+  // 同一批输入算两次，逐字相等才算确定
+  let deterministic = true
+  for (const from of GATE_NODES) {
+    for (const to of GATE_NODES) {
+      if (JSON.stringify(shortestGateRoute(from, to))
+        !== JSON.stringify(shortestGateRoute(from, to))) {
+        deterministic = false
+      }
+    }
+  }
+  return {
+    nodes: GATE_NODES.length,
+    gates: GATES.length,
+    connected: isolated.length === 0,
+    isolated,
+    duplicatePairs: problems.filter((p) => p.startsWith('重复边')).map((p) => p.slice(4)),
+    badGates: GATES.filter((g) => auditGateData([g]).length > 0).map((g) => g.id),
+    frozen: Object.isFrozen(GATES) && GATES.every((g) => Object.isFrozen(g)),
+    deterministic,
+  }
+}
+
+// 导出表冻结：路网是全局常量，外部误改一条 toll 会让所有算路结果悄悄漂移。
+for (const g of GATES) Object.freeze(g)
+Object.freeze(GATES)
+Object.freeze(GATE_NODES)
+Object.freeze(GATE_NODE_NAMES)
