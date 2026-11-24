@@ -9,6 +9,10 @@
  * 全部是纯数据派生：节点 id 是本模块内的字符串类型（不依赖 provinces.ts，避免跨包
  * 耦合），数据 demo 自创，不进协议、不进存档、不新增 MobType/ItemId/WaystationId。
  */
+import { CENTER_X, CENTER_Y, MAP_H, MAP_W } from '../constants'
+import { waystationOf } from '../waystation'
+import { nearestTown, type Town } from './towns'
+import { regionAt, type RegionId } from './regions'
 
 /** 九域节点。3×3 格栅：北漠|天穹|东莱 / 西陲|中州|东海 / 火山|幽墟|南疆 */
 export type GateNode =
@@ -195,6 +199,65 @@ export function shortestGateRoute(
   gates.reverse()
   nodes.reverse()
   return { nodes, gates, toll: dist.get(to)!, hops: gates.length }
+}
+
+/**
+ * 九域在旧地图坐标系里的格栅格。每域一块 9600²，中州居中 (col=1,row=1)，
+ * 所以域中心 = (CENTER_X + (col-1)*MAP_W, CENTER_Y + (row-1)*MAP_H)。
+ * 这是坐标系层面的扩展：不依赖其他 lane 的 worldBounds/provinces，也不改旧地图。
+ */
+const PROVINCE_CELL: Record<GateNode, { col: number; row: number }> = {
+  beimo: { col: 0, row: 0 }, tianqiong: { col: 1, row: 0 }, donglai: { col: 2, row: 0 },
+  xichui: { col: 0, row: 1 }, zhongzhou: { col: 1, row: 1 }, donghai: { col: 2, row: 1 },
+  huoshan: { col: 0, row: 2 }, youxu: { col: 1, row: 2 }, nanjiang: { col: 2, row: 2 },
+}
+
+/** 关隘锚点 = 相邻两域中心的中点。中州四邻刚好落在旧地图的四条边上 */
+export function gateAnchor(gateId: unknown): { x: number; y: number } | null {
+  const g = gateOf(gateId)
+  if (!g) return null
+  const a = PROVINCE_CELL[g.from]
+  const b = PROVINCE_CELL[g.to]
+  return {
+    x: CENTER_X + ((a.col + b.col) / 2 - 1) * MAP_W,
+    y: CENTER_Y + ((a.row + b.row) / 2 - 1) * MAP_H,
+  }
+}
+
+export interface GateApproach {
+  gate: GateId
+  anchor: { x: number; y: number }
+  /** 离锚点最近的既有城镇（TOWNS 里的真对象，不另造表） */
+  town: Town
+  /** 锚点到该镇的距离 */
+  dist: number
+  /** 该镇对应驿站的既有车费 */
+  fee: number
+}
+
+/**
+ * 从旧地图一侧到这道关的接驳点：复用 nearestTown / waystationOf 的既有数据，
+ * 城镇表或车费表改一处，这里自动跟着变。坏 id 返回 null。
+ */
+export function gateApproach(gateId: unknown): GateApproach | null {
+  const g = gateOf(gateId)
+  const anchor = gateAnchor(gateId)
+  if (!g || !anchor) return null
+  const town = nearestTown(anchor.x, anchor.y)
+  if (!town) return null
+  return {
+    gate: g.id,
+    anchor,
+    town,
+    dist: Math.hypot(anchor.x - town.x, anchor.y - town.y),
+    fee: waystationOf(town.id)?.fee ?? 0,
+  }
+}
+
+/** 关隘锚点所在带：复用 regionAt（唯一几何判定）。锚点在旧地图外则无带 */
+export function gateBand(gateId: unknown): RegionId | null {
+  const anchor = gateAnchor(gateId)
+  return anchor ? regionAt(anchor.x, anchor.y)?.id ?? null : null
 }
 
 /** 一串关隘的过路费合计。未知 id 计 0；坏输入回退 0，绝不产 NaN */
