@@ -74,6 +74,15 @@ export function handlePickup(room: Room, playerId: string, dropId: string): void
 }
 
 /**
+ * 传送离场等同退出切磋：人已经不在原地，不该继续和那边的对手切磋。
+ * 必须在坐标改写之前收场 —— endDuel 要按 playerId 找双方、按开打时的血量还原。
+ * 没有切磋时是纯空操作，不在切磋中的行为逐位不变。
+ */
+function interruptDuelOnTeleport(room: Room, p: PlayerState): void {
+  if (room.duelOf(p.id)) room.endDuel(p.id)
+}
+
+/**
  * 回城：传送回中心村。
  *
  * **在途的状态必须一起清掉。** 只改 x/y 的话，下一子步 `advance` 照着旧
@@ -81,6 +90,7 @@ export function handlePickup(room: Room, playerId: string, dropId: string): void
  * 放出一个朝着几百像素外旧落点的技能。
  */
 function recall(room: Room, p: PlayerState): void {
+  interruptDuelOnTeleport(room, p)
   teleport(p, room.map.spawnX, room.map.spawnY)
   room.events.push({
     type: 'notice', playerId: p.id, text: '回城符生效 —— 已回到中心村',
