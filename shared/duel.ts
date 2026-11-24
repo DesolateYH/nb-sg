@@ -52,3 +52,14 @@ export function duelDamage(hp: number, amount: number): number {
 export function duelOver(hp: number): boolean {
   return hp <= DUEL_MIN_HP
 }
+
+/**
+ * 传送中断切磋时的提示文案。对离场者说「你」，对留下的人说对方的名字，
+ * 这样两边都能立刻明白这场是怎么结束的（而不是只有一句笼统的「切磋结束」）。
+ * 名字是可能损坏的外部输入，非字符串/空串退化成「有人」。
+ */
+export function duelTeleportNotice(nickname: string, teleporter = false): string {
+  if (teleporter) return '你传送离开，切磋结束'
+  const who = typeof nickname === 'string' && nickname ? nickname : '有人'
+  return `${who} 传送离开，切磋结束`
+}

@@ -11,7 +11,7 @@ import { craftMissingText, recipeOf } from '../shared/craft'
 import {
   bountyCountsItem, bountyDone, bountyOf, bountyTargetName, bountyUnit, type BountyId,
 } from '../shared/bounty'
-import { DUEL_MAX_S, DUEL_RANGE } from '../shared/duel'
+import { DUEL_MAX_S, DUEL_RANGE, duelTeleportNotice } from '../shared/duel'
 import { nearWaystation, waystationOf } from '../shared/waystation'
 import {
   GATHER_MAX, GATHER_MIN, GATHER_RANGE, GATHER_RESPAWN_S, gatherNodeOf,
@@ -83,7 +83,17 @@ function interruptDuelOnTeleport(room: Room, p: PlayerState): void {
   // 否则在新地点点接受，会带着旧的那场邀战去匹配一个早不在身边的人。
   // 与 endDuel 分开：没在切磋时也要清，in-flight 的邀请同样会过期。
   room.clearDuelInvites(p.id)
-  if (room.duelOf(p.id)) room.endDuel(p.id)
+  if (room.duelOf(p.id)) {
+    const ids = room.endDuel(p.id)
+    for (const id of ids) {
+      room.events.push({
+        type: 'notice',
+        playerId: id,
+        text: id === p.id ? duelTeleportNotice('', true)
+          : duelTeleportNotice(room.players.get(p.id)?.nickname ?? '有人'),
+      })
+    }
+  }
 }
 
 /**

@@ -6,6 +6,7 @@ import { addItem } from '../server/inventory'
 import { handleTravel, handleUseItem } from '../server/net'
 import { waystationOf } from '../shared/waystation'
 import type { ProjectileState } from '../shared/types'
+import { duelTeleportNotice } from '../shared/duel'
 
 function ctx(id: string): ClientCtx {
   return {
@@ -171,5 +172,19 @@ describe('传送后切磋结束 — 与既有状态集成', () => {
     expect(room.projectiles.has('x')).toBe(false)
     expect(room.projectiles.has('y')).toBe(false)
     expect(room.projectiles.has('z')).toBe(true)
+  })
+
+  it('传送中断切磋给双方一条带原因的提示', () => {
+    const room = new Room({ repo: repo() })
+    duelPair(room)
+    addItem(room.players.get('a')!, 'huichengfu', 1)
+    handleUseItem(room, 'a', 0)
+    expect(room.events.some((e) => e.type === 'notice'
+      && e.playerId === 'a' && e.text.includes('传送离开'))).toBe(true)
+    expect(room.events.some((e) => e.type === 'notice'
+      && e.playerId === 'b' && e.text.includes('传送离开'))).toBe(true)
+    expect(duelTeleportNotice('甲')).toContain('甲')
+    expect(duelTeleportNotice('甲')).toContain('切磋结束')
+    expect(duelTeleportNotice('', true)).toContain('你传送离开')
   })
 })
