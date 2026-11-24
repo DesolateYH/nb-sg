@@ -125,10 +125,10 @@ export function softShadowRectRings(
   // 负尺寸当 0，最后用 Math.max(1, …) 保证至少画出一个像素的矩形。
   const t = Number.isFinite(alpha) ? Math.min(1, Math.max(0, alpha)) : 0
   const a = n === 1 ? t : 1 - Math.pow(1 - t, 1 / n)
-  const fw = Number.isFinite(w) ? Math.max(0, w) : 0
-  const fh = Number.isFinite(h) ? Math.max(0, h) : 0
-  const cx = Number.isFinite(x) ? x : 0
-  const cy = Number.isFinite(y) ? y : 0
+  const fw = Math.max(0, safeCoord(w))
+  const fh = Math.max(0, safeCoord(h))
+  const cx = safeCoord(x)
+  const cy = safeCoord(y)
   const inset = (Math.min(fw, fh) * (1 - INNER_SCALE)) / 2
   return Array.from({ length: n }, (_, i) => {
     const k = n === 1 ? 0 : i / (n - 1)
@@ -163,4 +163,71 @@ export function softShadowWorldRect(
   alpha = 0.3, layers = DEFAULT_LAYERS,
 ): void {
   softShadowRect(g, x, screenY(worldY), w, worldH * Y_SCALE, alpha, layers)
+}
+
+/**
+ * 把外部数值收进有限、且彼此相加也不会溢出的范围。
+ * 只判 Number.isFinite 不够：1e308 和 Number.MAX_VALUE 都是有限数，
+ * 但「坐标 + 内缩量」会加出 Infinity，照样把影子画丢。
+ */
+function safeCoord(v: number): number {
+  if (!Number.isFinite(v)) return 0
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(-Number.MAX_SAFE_INTEGER, v))
+}
+
+/** 层次表体检：层数和每层的坐标 / 尺寸 / alpha 都必须合法 */
+export function shadowRectProblems(
+  rings: readonly ShadowRectRing[],
+  options: { alpha?: number; layers?: number } = {},
+): string[] {
+  if (!Array.isArray(rings)) return ['层次表不是数组']
+  const problems: string[] = []
+  const want = clampLayers(options.layers ?? DEFAULT_LAYERS)
+  if (rings.length !== want) problems.push(`层数 ${rings.length} 应为 ${want}`)
+  rings.forEach((r, i) => {
+    if (!r || !Number.isFinite(r.x) || !Number.isFinite(r.y)) {
+      problems.push(`第${i}层坐标 NaN`)
+    }
+    if (!r || !Number.isFinite(r.w) || !Number.isFinite(r.h) || r.w <= 0 || r.h <= 0) {
+      problems.push(`第${i}层尺寸非法`)
+    }
+    if (!r || !Number.isFinite(r.alpha) || r.alpha < 0 || r.alpha > 1) {
+      problems.push(`第${i}层 alpha 非法`)
+    }
+  })
+  return problems
+}
+
+export interface ShadowAudit {
+  cases: number
+  failures: string[]
+}
+
+/**
+ * 全域输入扫描：坐标 / 尺寸 / 浓度 / 层数各取正常与坏值，笛卡尔积逐组算层次表并体检。
+ * 任何一组画出 NaN 坐标、非正尺寸或非法 alpha 都会被记进 failures。
+ * 纯计算、不碰 Graphics；报告确定可复现，适合 falsifier 与上线前审计。
+ */
+export function auditSoftShadows(): ShadowAudit {
+  // 大有限值必须进扫描集：它们能骗过 Number.isFinite，却在相加时溢出成 Infinity
+  const xs = [0, 10, -5, NaN, Number.MAX_VALUE]
+  const ys = [0, 200, NaN, -Number.MAX_VALUE]
+  const ws = [0, 1, 40, 200, -10, NaN, 1e308]
+  const hs = [0, 20, 120, NaN, 1e308]
+  const alphas = [0, 0.3, 1, -1, 2, NaN, Infinity]
+  const layersList = [1, 2, 6, 32, -3, NaN, Infinity, Number.MAX_SAFE_INTEGER]
+  let cases = 0
+  const failures: string[] = []
+  for (const x of xs) for (const y of ys) for (const w of ws) for (const h of hs) {
+    for (const alpha of alphas) for (const layers of layersList) {
+      cases++
+      const problems = shadowRectProblems(
+        softShadowRectRings(x, y, w, h, alpha, layers), { alpha, layers },
+      )
+      if (problems.length) {
+        failures.push(`(${x},${y},${w},${h},${alpha},${layers}): ${problems.join(';')}`)
+      }
+    }
+  }
+  return { cases, failures }
 }
