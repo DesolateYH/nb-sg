@@ -1,0 +1,143 @@
+/**
+ * 同 tick 多槽位消费的「按快照身份」结算器。
+ *
+ * 问题：客户端基于同一帧快照连发 shopSell / useItem，每条都带着「第几格」。
+ * 服务端串行处理时，前一条把某格扣到 0 并 splice 掉，后面的格子整体左移，
+ * 后一条于是打在错误的物品上。协议形状不能改（加 slotId 要动 protocol.ts），
+ * 所以这里在服务端把一帧里的多次消费**合成一笔**：先给该帧拍一份逐格快照，
+ * 把所有意图按快照下标校验并重排，再一次性应用到背包。
+ *
+ * 语义：意图认「快照里那一格是什么」，不认「应用时的当前下标」。每一步都带
+ * 快照里读到的 itemId，应用前再核对一次现背包该格是否仍是这件东西；认不上就
+ * 整笔拒绝，绝不部分生效。应用顺序按下标从大到小，splice 不会挪动尚未处理的格。
+ *
+ * 不进协议、不改存档 schema、不碰既有 consumeSlot —— 纯服务端结算辅助。
+ */
+import type { PlayerState } from '../shared/types'
+
+/** 一格的快照视图。valid=false 也要占位，否则下标会和真实背包错位。 */
+export interface SlotView {
+  itemId: string
+  count: number
+  valid: boolean
+}
+
+/** 一次消费意图：slot 是快照下标；itemId 可选，是客户端看到的那格物品。 */
+export interface SlotIntent {
+  slot: number
+  n: number
+  itemId?: string
+}
+
+export interface BatchStep {
+  slot: number
+  itemId: string
+  n: number
+  /** 快照那一刻这一格的数量。应用时要求 CURRENT 数量仍等于它，整笔才生效。 */
+  snapshotCount: number
+  removesSlot: boolean
+}
+
+export interface ConsumePlan {
+  ok: boolean
+  reason: string
+  steps: BatchStep[]
+}
+
+export interface ApplyResult {
+  ok: boolean
+  applied: number
+  failed: number
+  reason: string
+}
+
+function isSlot(s: unknown): s is { itemId: string; count: number } {
+  if (typeof s !== 'object' || s === null) return false
+  const x = s as { itemId?: unknown; count?: unknown }
+  return typeof x.itemId === 'string'
+    && Number.isSafeInteger(x.count) && (x.count as number) > 0
+}
+
+/** 给背包拍快照：坏格子也保留一个 invalid 占位，保证下标一一对应。 */
+export function snapshotSlots(p: PlayerState): SlotView[] {
+  const inv: unknown = p && p.inventory
+  if (!Array.isArray(inv)) return []
+  return inv.map((s: unknown) => {
+    if (!isSlot(s)) return { itemId: '', count: 0, valid: false }
+    return { itemId: s.itemId, count: s.count, valid: true }
+  })
+}
+
+/**
+ * 把该帧的多次消费意图编排成一笔计划。重复瞄准同一格、坏下标、坏数量、
+ * 目标已变、数量不足都让整笔失败 —— 不产出半张计划让调用方误以为能执行。
+ */
+export function planConsumes(
+  snapshot: readonly SlotView[], intents: readonly SlotIntent[],
+): ConsumePlan {
+  if (!Array.isArray(snapshot) || !Array.isArray(intents)) {
+    return { ok: false, reason: 'bad-input', steps: [] }
+  }
+  const steps: BatchStep[] = []
+  const seen = new Set<number>()
+  for (const intent of intents) {
+    if (!intent || typeof intent !== 'object') {
+      return { ok: false, reason: 'bad-intent', steps: [] }
+    }
+    const { slot, n } = intent
+    if (!Number.isInteger(slot) || slot < 0 || slot >= snapshot.length) {
+      return { ok: false, reason: 'bad-slot', steps: [] }
+    }
+    if (!Number.isSafeInteger(n) || n <= 0) {
+      return { ok: false, reason: 'bad-count', steps: [] }
+    }
+    if (seen.has(slot)) return { ok: false, reason: 'duplicate-slot', steps: [] }
+    seen.add(slot)
+
+    const view = snapshot[slot]
+    if (!view || !view.valid) return { ok: false, reason: 'invalid-slot', steps: [] }
+    if (intent.itemId !== undefined && intent.itemId !== view.itemId) {
+      return { ok: false, reason: 'item-mismatch', steps: [] }
+    }
+    if (view.count < n) return { ok: false, reason: 'insufficient', steps: [] }
+    steps.push({
+      slot,
+      itemId: view.itemId,
+      n,
+      snapshotCount: view.count,
+      removesSlot: view.count === n,
+    })
+  }
+  // 从大到小应用：高下标的 splice 不影响还没处理的低下标
+  steps.sort((a, b) => b.slot - a.slot)
+  return { ok: true, reason: '', steps }
+}
+
+/**
+ * 把计划应用到背包。先整笔核对当前背包每格是否仍是快照里那件东西、数量够不够，
+ * 有任何一格变了就整笔拒绝（并发消费 / 过期快照都不该造成部分结算）；核对通过
+ * 后按 step 顺序应用。空计划合法，applied=0。
+ */
+export function applyConsumePlan(p: PlayerState, plan: ConsumePlan): ApplyResult {
+  if (!plan || !plan.ok) {
+    return { ok: false, applied: 0, failed: 0, reason: plan?.reason ?? 'bad-plan' }
+  }
+  if (!p || !Array.isArray(p.inventory)) {
+    return { ok: false, applied: 0, failed: 0, reason: 'bad-inventory' }
+  }
+  for (const step of plan.steps) {
+    const s = p.inventory[step.slot]
+    // 认的是「快照里那一格」：物品和数量都得没变。只查 count>=n 的话，中间有人
+    // 补货会让快照计数失真，removesSlot 与实扣不一致，可能整格被移走 —— 宁可
+    // 整笔拒绝让客户端按新快照重试，也不按过期身份结算。
+    if (!isSlot(s) || s.itemId !== step.itemId || s.count !== step.snapshotCount) {
+      return { ok: false, applied: 0, failed: 0, reason: 'stale-snapshot' }
+    }
+  }
+  for (const step of plan.steps) {
+    const s = p.inventory[step.slot] as { itemId: string; count: number }
+    s.count -= step.n
+    if (s.count === 0) p.inventory.splice(step.slot, 1)
+  }
+  return { ok: true, applied: plan.steps.length, failed: 0, reason: '' }
+}
