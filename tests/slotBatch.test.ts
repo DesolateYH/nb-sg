@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import {
+  MAX_BATCH_INTENTS,
   snapshotSlots,
   planConsumes,
   applyConsumePlan,
   type SlotIntent,
 } from '../server/slotBatch'
 import { newPlayer, Room } from '../server/room'
+import { INVENTORY_SLOTS } from '../shared/constants'
 import type { PlayerState } from '../shared/types'
 
 function player(): PlayerState {
@@ -76,6 +78,78 @@ describe('同 tick 多槽位消费', () => {
       { slot: 1, itemId: 'lugen', n: 1, removesSlot: true, snapshotCount: 1 },
     ])
   })
+
+describe('批量消费的极值守门', () => {
+  it('一次最多 INVENTORY_SLOTS 条意图，超出整批拒绝', () => {
+    expect(MAX_BATCH_INTENTS).toBe(INVENTORY_SLOTS)
+    const snap = Array.from({ length: INVENTORY_SLOTS + 1 }, () => ({
+      itemId: 'zhusun', count: 5, valid: true,
+    }))
+    const intents = snap.map((_, i) => ({ slot: i, n: 1 }))
+    const plan = planConsumes(snap, intents)
+    expect(plan.ok).toBe(false)
+    expect(plan.reason).toBe('too-many-intents')
+  })
+
+  it('恰好 INVENTORY_SLOTS 条仍可编排', () => {
+    const snap = Array.from({ length: INVENTORY_SLOTS }, () => ({
+      itemId: 'zhusun', count: 5, valid: true,
+    }))
+    const intents = snap.map((_, i) => ({ slot: i, n: 1 }))
+    expect(planConsumes(snap, intents).ok).toBe(true)
+  })
+
+  it('意图里的 itemId 若给了却不是字符串，单独报 bad-item-id', () => {
+    const p = player()
+    p.inventory = [{ itemId: 'zhusun', count: 2 }]
+    const plan = planConsumes(snapshotSlots(p), [
+      { slot: 0, n: 1, itemId: 42 as unknown as string },
+    ])
+    expect(plan.ok).toBe(false)
+    expect(plan.reason).toBe('bad-item-id')
+  })
+
+  it('整批扣除总量溢出安全整数时拒绝，不产出会丢精度的计划', () => {
+    const snap = [
+      { itemId: 'dongwupi', count: Number.MAX_SAFE_INTEGER, valid: true },
+      { itemId: 'dongwupi', count: Number.MAX_SAFE_INTEGER, valid: true },
+    ]
+    const plan = planConsumes(snap, [
+      { slot: 0, n: Number.MAX_SAFE_INTEGER },
+      { slot: 1, n: Number.MAX_SAFE_INTEGER },
+    ])
+    expect(plan.ok).toBe(false)
+    expect(plan.reason).toBe('overflow')
+  })
+
+  it('空意图是合法的空批次，应用后背包不变', () => {
+    const p = player()
+    p.inventory = [{ itemId: 'zhusun', count: 3 }]
+    const plan = planConsumes(snapshotSlots(p), [])
+    expect(plan).toEqual({ ok: true, reason: '', steps: [] })
+    const result = applyConsumePlan(p, plan)
+    expect(result).toEqual({ ok: true, applied: 0, failed: 0, reason: '' })
+    expect(p.inventory).toEqual([{ itemId: 'zhusun', count: 3 }])
+  })
+
+  it('坏形状的快照格子不冒充有效格，瞄准它就整批拒绝', () => {
+    const p = player()
+    p.inventory = [null as never, { itemId: 'zhusun', count: 3 }]
+    const snap = snapshotSlots(p)
+    expect(snap[0]).toEqual({ itemId: '', count: 0, valid: false })
+    expect(planConsumes(snap, [{ slot: 0, n: 1 }]).reason).toBe('invalid-slot')
+    expect(planConsumes(snap, [{ slot: 1, n: 1 }]).ok).toBe(true)
+  })
+
+  it('背包形状坏了不崩：快照为空，批量一律拒绝', () => {
+    const p = player()
+    p.inventory = null as never
+    expect(snapshotSlots(p)).toEqual([])
+    const plan = planConsumes(snapshotSlots(p), [{ slot: 0, n: 1 }])
+    expect(plan.reason).toBe('bad-slot')
+    expect(applyConsumePlan(p, plan).ok).toBe(false)
+  })
+})
 
   it('快照之后该格数量变了就整笔拒绝，不按旧快照多扣或整格移走', () => {
     const p = player()
