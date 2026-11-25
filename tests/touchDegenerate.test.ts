@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   touchLayout, touchLayoutSafe, hitButton,
-  touchLayoutRows, touchOverlayText,
+  touchLayoutRows, touchOverlayText, auditTouchLayout,
 } from '../client/ui/touchLayout'
 import { NO_INSETS } from '../client/ui/safeArea'
 
@@ -125,5 +125,39 @@ describe('touchLayout 叠层派生数据', () => {
     expect(text).toContain('触屏布局')
     expect(text).toContain(`${layout.buttons.length}`)
     expect(text).toContain('摇杆')
+  })
+})
+
+describe('touchLayout 审计 —— R5 不变量', () => {
+  it('真实布局（正常/退化/零面积）零问题，报告可复现', () => {
+    for (const [w, h] of [[390, 844], [390, 40], [100, 0]] as Array<[number, number]>) {
+      const l = touchLayout(w, h, 7)
+      const report = auditTouchLayout(l, { w, h })
+      expect(report.ok, `${w}×${h}: ${report.problems.join(';')}`).toBe(true)
+      expect(report.problems).toEqual([])
+      expect(report.buttons).toBe(l.buttons.length)
+      expect(report.deterministic).toBe(true)
+      expect(report).toEqual(auditTouchLayout(l, { w, h }))
+    }
+  })
+
+  it('注入坏布局：出界/重叠/非有限坐标都被抓出', () => {
+    const good = touchLayout(390, 844, 7)
+    const out = {
+      ...good,
+      buttons: [{ ...good.buttons[0], x: -100 }, ...good.buttons.slice(1)],
+    }
+    expect(auditTouchLayout(out, { w: 390, h: 844 }).problems.some((p) => p.includes('出界'))).toBe(true)
+    const overlap = {
+      ...good,
+      buttons: [{ ...good.buttons[0] }, { ...good.buttons[0] }, ...good.buttons.slice(1)],
+    }
+    expect(auditTouchLayout(overlap, { w: 390, h: 844 }).problems.some((p) => p.includes('重叠'))).toBe(true)
+    const nan = {
+      ...good,
+      buttons: [{ ...good.buttons[0], y: NaN }, ...good.buttons.slice(1)],
+    }
+    expect(auditTouchLayout(nan, { w: 390, h: 844 }).problems.some((p) => p.includes('非有限'))).toBe(true)
+    expect(auditTouchLayout(null, { w: 390, h: 844 }).problems).toEqual(['布局非法'])
   })
 })

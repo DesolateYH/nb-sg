@@ -124,9 +124,14 @@ export function touchLayout(
   const skillR = Math.min(24 * s, halfW)
   // 软键盘或分屏把有效高度压窄时，静止摇杆也要先缩到安全区放得下。
   const stickR = Math.min(56 * s, halfW, safe.h / 2)
+  // 底部一簇（攻/药/拾）竖着叠两层需要 2*(atkR+smallR) 的高度。更矮的
+  // 视口里它们必然越界或互相压住，按出去谁响都不确定 —— 不如不摆，
+  // 只留自适应收窄的技能与摇杆。正常屏这个条件恒真，排版逐像素不变。
+  const clusterFits = safe.h >= 2 * (atkR + smallR)
   // 按钮列与摇杆都夹回安全区。正常安全区下这几个 min/max 全是恒等变换，
   // 只有可用区退化时才会真的挪动
   const colX = Math.min(right - atkR, Math.max(safe.x + atkR, right - 66 * s))
+  if (clusterFits) {
 
   buttons.push({ id: 'atk', slot: -1, label: '攻', x: colX, y: bottom - 66 * s, r: atkR })
 
@@ -163,6 +168,7 @@ export function touchLayout(
   } else {
     small('med', '药', colX, rowA)
     small('pick', '拾', colX, rowB)
+  }
   }
 
   const stickX = Math.min(
@@ -370,4 +376,64 @@ export function touchOverlayText(l: TouchLayout | null | undefined): string {
   const rows = touchLayoutRows(l)
   if (rows.length === 0) return ''
   return `触屏布局：${rows.length - 1}键 · 摇杆(${Math.round(rows[0].x)},${Math.round(rows[0].y)})`
+}
+
+/**
+ * R5 排版审计：检查每颗按钮与摇杆都在安全区内、按钮两两不重叠、
+ * 叠层读数确定。可注入坏布局自证；纯读取，不写状态。
+ */
+export interface TouchAuditInput {
+  w?: number
+  h?: number
+  insets?: Insets
+}
+
+export interface TouchAudit {
+  ok: boolean
+  problems: string[]
+  buttons: number
+  checked: number
+  deterministic: boolean
+}
+
+export function auditTouchLayout(
+  l: TouchLayout | null | undefined,
+  input: TouchAuditInput = {},
+): TouchAudit {
+  if (!l || typeof l !== 'object' || !Array.isArray(l.buttons) || !l.stick
+    || !Number.isFinite(l.stick.x) || !Number.isFinite(l.stick.y)
+    || !Number.isFinite(l.stick.r)) {
+    return { ok: false, problems: ['布局非法'], buttons: 0, checked: 0, deterministic: false }
+  }
+  const problems: string[] = []
+  const safe = insetRect(input.w ?? 390, input.h ?? 844, input.insets ?? NO_INSETS)
+  const eps = 1e-6
+  const inside = (x: number, y: number, r: number): boolean => (
+    x - r >= safe.x - eps && x + r <= safe.x + safe.w + eps
+    && y - r >= safe.y - eps && y + r <= safe.y + safe.h + eps
+  )
+  if (!inside(l.stick.x, l.stick.y, l.stick.r)) problems.push('摇杆出界')
+  let checked = 0
+  for (const b of l.buttons) {
+    if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y) || !Number.isFinite(b.r)) {
+      problems.push('按钮非有限')
+      continue
+    }
+    if (!inside(b.x, b.y, b.r)) problems.push(`按钮 ${b.id} 出界`)
+    for (const other of l.buttons) {
+      if (other === b || !other) continue
+      if (Math.hypot(b.x - other.x, b.y - other.y) <= b.r + other.r) {
+        problems.push(`按钮 ${b.id} 与 ${other.id} 重叠`)
+      }
+    }
+    checked++
+  }
+  const deterministic = JSON.stringify(touchLayoutRows(l)) === JSON.stringify(touchLayoutRows(l))
+  return {
+    ok: problems.length === 0 && deterministic,
+    problems,
+    buttons: l.buttons.length,
+    checked,
+    deterministic,
+  }
 }
