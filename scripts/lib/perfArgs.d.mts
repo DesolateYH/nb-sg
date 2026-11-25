@@ -26,3 +26,14 @@ export function parsePerfArgs(argv?: string[]): PerfArgs
 export function validatePerfArgs(opt: PerfArgs): PerfValidation
 
 export function parsePerfArgsChecked(argv?: string[]): PerfArgs
+
+export interface PerfUrls {
+  httpBase: string
+  wsUrl: string
+}
+
+export function perfUrls(opt: PerfArgs, port: number): Readonly<PerfUrls>
+
+export function perfBuildEnabled(opt: PerfArgs): boolean
+
+export function perfBanner(opt: PerfArgs, urls: PerfUrls, port: number): string

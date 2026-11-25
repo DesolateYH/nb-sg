@@ -1,8 +1,12 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
 import {
   parsePerfArgs,
   validatePerfArgs,
   parsePerfArgsChecked,
+  perfUrls,
+  perfBuildEnabled,
+  perfBanner,
 } from '../scripts/lib/perfArgs.mjs'
 
 describe('parsePerfArgs 参数归一化', () => {
@@ -105,5 +109,48 @@ describe('parsePerfArgsChecked 说人话退出', () => {
     expect(() => parsePerfArgsChecked(['--sec', '0'])).toThrow(/--sec/)
     expect(() => parsePerfArgsChecked(['--remote'])).toThrow(/--remote/)
     expect(() => parsePerfArgsChecked(['--remote'])).toThrow(/参数错误/)
+  })
+})
+
+describe('perf.mjs 运行参数集成', () => {
+  it('本地模式基址指向本机端口，ws 同源；远端模式补尾斜杠并升级为 ws/wss', () => {
+    expect(perfUrls(parsePerfArgs([]), 43127)).toEqual({
+      httpBase: 'http://127.0.0.1:43127/',
+      wsUrl: 'ws://127.0.0.1:43127/',
+    })
+    expect(perfUrls(parsePerfArgs(['--remote', 'http://example.com/sg']), 43127))
+      .toEqual({
+        httpBase: 'http://example.com/sg/',
+        wsUrl: 'ws://example.com/sg/',
+      })
+    expect(perfUrls(parsePerfArgs(['--remote', 'https://x/sg/']), 0))
+      .toEqual({ httpBase: 'https://x/sg/', wsUrl: 'wss://x/sg/' })
+  })
+
+  it('远端模式不在本机构建 —— 与本机构建开关同源，不各判一次', () => {
+    expect(perfBuildEnabled(parsePerfArgs([]))).toBe(true)
+    expect(perfBuildEnabled(parsePerfArgs(['--build', 'off']))).toBe(false)
+    expect(perfBuildEnabled(parsePerfArgs(['--remote', 'http://x/sg']))).toBe(false)
+    expect(perfBuildEnabled(parsePerfArgs(['--build', 'off', '--remote', 'http://x/sg'])))
+      .toBe(false)
+  })
+
+  it('启动横幅从同一份 OPT 派生，远端标注（远端）', () => {
+    const local = perfBanner(parsePerfArgs(['--bots', '3', '--no-browser']),
+      perfUrls(parsePerfArgs([]), 9000), 9000)
+    expect(local).toBe('服务器 :9000  机器人 3  浏览器 关  窗口 20s')
+    const remote = perfBanner(parsePerfArgs(['--remote', 'http://x/sg/']),
+      perfUrls(parsePerfArgs(['--remote', 'http://x/sg/']), 0), 0)
+    expect(remote).toBe('服务器 http://x/sg/（远端）  机器人 7  浏览器 开  窗口 20s')
+  })
+
+  it('perf.mjs 顶部不再内联第二套解析/校验，统一走纯模块', () => {
+    const src = readFileSync('scripts/perf.mjs', 'utf8')
+    expect(src).toContain('parsePerfArgsChecked(')
+    expect(src).toContain('perfUrls(')
+    expect(src).toContain('perfBuildEnabled(')
+    expect(src).toContain('perfBanner(')
+    expect(src).not.toContain('function numArg')
+    expect(src).not.toContain('const numericArgs')
   })
 })

@@ -105,3 +105,33 @@ export function parsePerfArgsChecked(argv = []) {
   if (!v.ok) throw new Error(`参数错误：${v.errors.join('、')} 必须是有效值`)
   return opt
 }
+
+/**
+ * 运行基址 —— 原本散在 perf.mjs 的服务器段，现在和参数同处一份出处：
+ * 远端补尾斜杠（否则页面的相对资源会指到上级路径），http(s) 同步升级成 ws(s)。
+ * 本地端口由调用方（脚本拿 startServer 的真实端口）注入，这里不猜。
+ */
+export function perfUrls(opt, port) {
+  if (!opt || typeof opt !== 'object') throw new TypeError('参数对象')
+  if (opt.remote !== null && opt.remote !== undefined) {
+    if (typeof opt.remote !== 'string') throw new TypeError('--remote')
+    const httpBase = opt.remote.replace(/\/?$/, '/')
+    return Object.freeze({ httpBase, wsUrl: httpBase.replace(/^http/, 'ws') })
+  }
+  const p = Number.isInteger(port) && port >= 0 ? port : 0
+  return Object.freeze({
+    httpBase: `http://127.0.0.1:${p}/`,
+    wsUrl: `ws://127.0.0.1:${p}/`,
+  })
+}
+
+/** 远端压的是别人那一版，本机构建毫无作用 —— 这一把锁只认同一份 OPT。 */
+export function perfBuildEnabled(opt) {
+  return !!(opt && typeof opt === 'object' && opt.build && !opt.remote)
+}
+
+/** 启动横幅：服务器位置 / 机器人数 / 浏览器开关 / 窗口都从同一份 OPT 派生。 */
+export function perfBanner(opt, urls, port) {
+  const where = opt.remote ? `${urls.httpBase}（远端）` : `:${port}`
+  return `服务器 ${where}  机器人 ${opt.bots}  浏览器 ${opt.browser ? '开' : '关'}  窗口 ${opt.seconds}s`
+}
