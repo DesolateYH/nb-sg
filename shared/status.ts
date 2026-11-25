@@ -331,6 +331,10 @@ export function applyStatus(
   // find/push 会直接抛 TypeError，把一次挂状态变成整帧崩掉。与 moveMulOf /
   // cloneStatuses 的坏列表口径一致：不是数组就当无事发生。
   if (!Array.isArray(list)) return
+  // 快照/冻结数据里容器可能只读。push 会抛 TypeError，把挂状态变成整帧崩掉；
+  // 容器只读时没有安全的就地写法（函数返回 void，不能另交一个新数组），
+  // 所以和坏列表一样当无事发生，而不是半改半抛。
+  if (!Object.isExtensible(list)) return
   if (!Object.prototype.hasOwnProperty.call(STATUSES, id)) return
   if (!Number.isFinite(duration) || duration <= 0) return
   const def = STATUSES[id]
@@ -343,6 +347,8 @@ export function applyStatus(
   const m = Math.max(0, raw)
   // 空洞/null/非对象条目不参与同名匹配，但不能让它们把整批状态打断。
   const cur = list.find((s) => s != null && typeof s === 'object' && s.id === id)
+  // 同名条目本身只读时，写 mag/remain 会抛；跳过且不再 push 一个同 id 的副本。
+  if (cur && !Object.isExtensible(cur)) return
   if (cur) {
     cur.mag = m
     const curRemain = Number.isFinite(cur.remain) && cur.remain > 0 ? cur.remain : 0
