@@ -6,7 +6,14 @@ import {
   recipeCounts,
 } from '../client/ui/craftCount'
 import { inventoryCountOf, craftSummary } from '../client/ui/craftInfo'
-import { craftCountBoard } from '../client/ui/craftCount'
+import {
+  craftCountBoard,
+  materialShortText,
+  craftBoardText,
+  craftBoardRows,
+  craftCountBadge,
+} from '../client/ui/craftCount'
+import { itemName } from '../shared/items'
 import { RECIPES, type Recipe } from '../shared/craft'
 import type { InventorySlot, ItemId } from '../shared/types'
 
@@ -117,5 +124,35 @@ describe('craftCount R3 与既有数据集成', () => {
       expect([board.craftable, board.levelLocked, board.shortMaterials, board.shortMoney])
         .toEqual([s.craftable, s.levelLocked, s.shortMaterials, s.shortMoney])
     }
+  })
+})
+
+describe('craftCount R4 派生/呈现', () => {
+  it('materialShortText 用既有 itemName 拼缺口，齐料返回空串', () => {
+    const r = RECIPES[0]
+    const rows = recipeCounts(r, [])
+    const text = materialShortText(rows)
+    expect(text).toContain(itemName(r.costs[0].itemId))
+    expect(text).toContain('还差')
+    const full = recipeCounts(r, r.costs.map((c) => slot(c.itemId, c.count)))
+    expect(materialShortText(full)).toBe('')
+  })
+
+  it('craftBoardText / craftBoardRows 四类读数同源，坏 board 不产 NaN', () => {
+    const board = craftCountBoard([], 0, 1, true)
+    expect(craftBoardText(board)).toContain('可造 0')
+    expect(craftBoardText(board)).toContain('缺料')
+    const rows = craftBoardRows(board)
+    expect(rows.map((x) => x.name)).toEqual(['可造', '等级未到', '缺料', '缺钱'])
+    expect(rows.every((x) => Number.isInteger(x.value))).toBe(true)
+  })
+
+  it('craftCountBadge 有可造突出可造数，否则按第一道锁给提示', () => {
+    const none = craftCountBadge(craftCountBoard([], 0, 1, true))
+    expect(none).toContain('缺')
+    const ready = craftCountBoard([
+      slot('chitiekuang', 6), slot('dongwupi', 3), slot('canyu', 2),
+    ], 260, 12, true)
+    expect(craftCountBadge(ready)).toContain('可造 1')
   })
 })

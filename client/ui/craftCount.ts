@@ -9,6 +9,7 @@
  * 也不能因为一个异常大的存档数字把玩家本来能造的东西判成缺料。
  */
 import { RECIPES, type Recipe } from '../../shared/craft'
+import { itemName } from '../../shared/items'
 import type { InventorySlot, ItemId } from '../../shared/types'
 
 /**
@@ -126,4 +127,54 @@ export function craftCountBoard(
     shortMaterials: rows.filter((r) => !r.matOk).length,
     shortMoney: rows.filter((r) => !r.moneyOk).length,
   }
+}
+
+// ---------- 派生 / 呈现 ----------
+
+/** 逐材料缺口文案，名字复用 itemName，齐料返回空串。 */
+export function materialShortText(rows: readonly RecipeCountRow[]): string {
+  if (!Array.isArray(rows)) return ''
+  const parts: string[] = []
+  for (const r of rows) {
+    if (!r || !Number.isFinite(r.short) || r.short <= 0) continue
+    parts.push(`${itemName(r.itemId)}不够，还差 ${r.short}`)
+  }
+  return parts.join('；')
+}
+
+export interface CraftBoardRow {
+  name: string
+  value: number
+  tone: 'good' | 'warn' | 'bad'
+}
+
+/** 页头四格读数；tone 只影响配色，数值与 craftSummary 同源。 */
+export function craftBoardRows(board: CraftCountBoard): CraftBoardRow[] {
+  if (!board) return []
+  return [
+    { name: '可造', value: board.craftable, tone: 'good' as const },
+    { name: '等级未到', value: board.levelLocked, tone: 'warn' as const },
+    { name: '缺料', value: board.shortMaterials, tone: 'bad' as const },
+    { name: '缺钱', value: board.shortMoney, tone: 'bad' as const },
+  ]
+}
+
+/** 一行概览文案。 */
+export function craftBoardText(board: CraftCountBoard): string {
+  return craftBoardRows(board)
+    .map((r) => `${r.name} ${r.value}`)
+    .join(' · ')
+}
+
+/**
+ * 红点短标：有可造就突出可造数；否则按玩家最该先解决的一道锁给提示
+ * （缺料 > 缺钱 > 等级），全齐但不在炉前也算「可造 0」。
+ */
+export function craftCountBadge(board: CraftCountBoard): string {
+  if (!board) return ''
+  if (board.craftable > 0) return `可造 ${board.craftable}`
+  if (board.shortMaterials > 0) return `缺料 ${board.shortMaterials}`
+  if (board.shortMoney > 0) return `缺钱 ${board.shortMoney}`
+  if (board.levelLocked > 0) return `等级未到 ${board.levelLocked}`
+  return '可造 0'
 }
