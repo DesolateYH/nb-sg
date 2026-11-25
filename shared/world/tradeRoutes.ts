@@ -233,3 +233,79 @@ export function profitText(
   if (!q) return ''
   return `${itemName(q.itemId as ItemId)} ×${q.qty} · 送达${q.arrival} · 净赚${q.profit}五铢`
 }
+
+/**
+ * R5 路网体检：可注入假路网自证有效，真表零问题。
+ * 与 gateNetwork / underworld / veil 的审计同一口径 —— 纯读取、清单可复现。
+ */
+export interface TradeAuditInput {
+  routes?: readonly TradeRoute[]
+}
+
+export function auditTradeData(input: TradeAuditInput = {}): string[] {
+  const problems: string[] = []
+  // 区分「没传 routes」（审真表）与「显式传了空/坏表」（要报问题）
+  const routes = input && 'routes' in input ? input.routes : TRADE_ROUTES
+  if (!Array.isArray(routes) || routes.length === 0) return ['路线表为空']
+  const ids = new Set<string>()
+  for (const r of routes) {
+    if (!r || typeof r !== 'object') { problems.push('路线不是对象'); continue }
+    if (typeof r.id !== 'string' || !r.id) problems.push('路线 id 非法')
+    else if (ids.has(r.id)) problems.push(`路线 ${r.id} 重复`)
+    else ids.add(r.id)
+    if (r.mode !== 'land' && r.mode !== 'sea') problems.push(`路线 ${r.id} 路种非法`)
+    if (typeof r.from !== 'string' || !r.from
+      || typeof r.to !== 'string' || !r.to || r.from === r.to) {
+      problems.push(`路线 ${r.id} 端点非法`)
+    } else {
+      const sea = r.mode === 'sea'
+      const a = sea ? portOf(r.from) : waystationOf(r.from)
+      const b = sea ? portOf(r.to) : waystationOf(r.to)
+      if (!a || !b) problems.push(`路线 ${r.id} 端点无对应表项`)
+    }
+    if (!Number.isFinite(r.distance) || r.distance <= 0) problems.push(`路线 ${r.id} 距离非法`)
+    if (!Number.isSafeInteger(r.minutes) || r.minutes <= 0) problems.push(`路线 ${r.id} 耗时非法`)
+    if (!Number.isSafeInteger(r.tariff) || r.tariff <= 0) problems.push(`路线 ${r.id} 关税非法`)
+    if (!Number.isFinite(r.banditRisk) || r.banditRisk < 0 || r.banditRisk > 1) {
+      problems.push(`路线 ${r.id} 风险越界`)
+    }
+  }
+  return problems
+}
+
+export interface TradeAudit {
+  ok: boolean
+  problems: string[]
+  land: number
+  sea: number
+  deterministic: boolean
+  frozen: boolean
+}
+
+/** 整网审计：真表干净、逐条派生确定、导出表冻结。 */
+export function auditTradeRoutes(): TradeAudit {
+  const problems = auditTradeData()
+  let deterministic = true
+  for (const r of TRADE_ROUTES) {
+    if (routeSign(r) !== routeSign(r)
+      || JSON.stringify(caravanQuote(r, 10)) !== JSON.stringify(caravanQuote(r, 10))
+      || JSON.stringify(routeProfit(r, 'jinchuangyao', 10))
+        !== JSON.stringify(routeProfit(r, 'jinchuangyao', 10))) deterministic = false
+  }
+  const frozen = Object.isFrozen(TRADE_ROUTES) && TRADE_ROUTES.every((r) => Object.isFrozen(r))
+    && Object.isFrozen(LAND_ROUTES) && Object.isFrozen(SEA_ROUTES)
+  return {
+    ok: problems.length === 0 && deterministic && frozen,
+    problems,
+    land: LAND_ROUTES.length,
+    sea: SEA_ROUTES.length,
+    deterministic,
+    frozen,
+  }
+}
+
+// 路网是全局常量：外部误改一条关税会让所有报价与图例悄悄漂移。
+for (const r of TRADE_ROUTES) Object.freeze(r)
+Object.freeze(LAND_ROUTES)
+Object.freeze(SEA_ROUTES)
+Object.freeze(TRADE_ROUTES)

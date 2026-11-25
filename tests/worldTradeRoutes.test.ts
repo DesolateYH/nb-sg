@@ -9,6 +9,7 @@ import {
   LAND_ROUTES, SEA_ROUTES, TRADE_ROUTES,
   routeOf, routesFrom, routesBetween, caravanQuote, routeProfit,
   CARGO_CAP, routeSign, tradeLegend, caravanBoard, profitText,
+  auditTradeData, auditTradeRoutes,
 } from '../shared/world/tradeRoutes'
 import { caravanFleet } from '../shared/travel'
 import { itemName } from '../shared/items'
@@ -196,5 +197,61 @@ describe('商路文案与图例 —— 派生呈现', () => {
     expect(text).toContain(`${q.profit}`)
     expect(profitText(land, 'no-such', 10)).toBe('')
     expect(profitText(null, 'jinchuangyao', 10)).toBe('')
+  })
+})
+
+describe('tradeRoutes 审计 —— R5 不变量与确定性', () => {
+  it('真表零问题，报告陆海计数正确、确定且冻结', () => {
+    expect(auditTradeData()).toEqual([])
+    const report = auditTradeRoutes()
+    expect(report.ok).toBe(true)
+    expect(report.problems).toEqual([])
+    expect(report.land).toBe(LAND_ROUTES.length)
+    expect(report.sea).toBe(SEA_ROUTES.length)
+    expect(report.deterministic).toBe(true)
+    expect(report.frozen).toBe(true)
+    expect(report).toEqual(auditTradeRoutes())
+  })
+
+  it('注入坏路网：重复 id / 坏路种 / 坏端点 / 坏数值都被抓出', () => {
+    const good = LAND_ROUTES[0]
+    const bad = [
+      { ...good },
+      { ...good, id: good.id },
+      { ...good, id: 'x-bad-mode', mode: 'air' },
+      { ...good, id: 'x-bad-end', from: 'no-such' },
+      {
+        ...good, id: 'x-bad-num', distance: NaN,
+        minutes: 0, tariff: -1, banditRisk: 5,
+      },
+    ] as unknown as TradeRoute[]
+    const problems = auditTradeData({ routes: bad })
+    expect(problems.some((p) => p.includes('重复'))).toBe(true)
+    expect(problems.some((p) => p.includes('路种'))).toBe(true)
+    expect(problems.some((p) => p.includes('端点'))).toBe(true)
+    expect(problems.some((p) => p.includes('距离'))).toBe(true)
+    expect(problems.some((p) => p.includes('耗时'))).toBe(true)
+    expect(problems.some((p) => p.includes('关税'))).toBe(true)
+    expect(problems.some((p) => p.includes('风险'))).toBe(true)
+    expect(auditTradeData({ routes: null as never })).toEqual(['路线表为空'])
+  })
+
+  it('每条真路线派生逐字确定：路牌/报价/利润两次调用相等', () => {
+    for (const r of TRADE_ROUTES) {
+      expect(routeSign(r)).toBe(routeSign(r))
+      expect(caravanQuote(r, 10)).toEqual(caravanQuote(r, 10))
+      expect(routeProfit(r, 'jinchuangyao', 10)).toEqual(routeProfit(r, 'jinchuangyao', 10))
+    }
+  })
+
+  it('导出表冻结，误改路线数值会抛错', () => {
+    expect(Object.isFrozen(TRADE_ROUTES)).toBe(true)
+    expect(Object.isFrozen(LAND_ROUTES)).toBe(true)
+    const r = TRADE_ROUTES[0] as { tariff: number }
+    const before = r.tariff
+    let threw = false
+    try { r.tariff = 9999 } catch { threw = true }
+    expect(threw).toBe(true)
+    expect(TRADE_ROUTES[0].tariff).toBe(before)
   })
 })
