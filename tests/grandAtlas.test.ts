@@ -9,6 +9,8 @@ import {
   grandAtlas, grandAtlasCounts,
   atlasRegionOf, atlasPortOf, atlasLayerAt, atlasRouteOf, atlasLandmarkAt,
   grandAtlasLinks, grandAtlasText, grandAtlasLegend,
+  auditGrandAtlasData, auditGrandAtlas,
+  type GrandAtlas,
 } from '../shared/world/grandAtlas'
 import { worldAtlas } from '../shared/world/atlas'
 import { mapCensus } from '../shared/world/census'
@@ -145,5 +147,39 @@ describe('grandAtlas —— 图志文案与图例', () => {
     expect(again).not.toBe(rows)
     rows[0].name = '改过'
     expect(grandAtlasLegend(a)[0].name).not.toBe('改过')
+  })
+})
+
+describe('grandAtlas 审计 —— R5 不变量', () => {
+  it('真汇总零问题，报告计数正确且两次调用逐字相等', () => {
+    expect(auditGrandAtlasData()).toEqual([])
+    const report = auditGrandAtlas()
+    expect(report.ok).toBe(true)
+    expect(report.problems).toEqual([])
+    expect(report.regions).toBe(grandAtlas().regions.length)
+    expect(report.routes).toBe(grandAtlas().routes.length)
+    expect(report.deterministic).toBe(true)
+    expect(report).toEqual(auditGrandAtlas())
+  })
+
+  it('注入坏汇总：重复 id / 坏带 / 坏坐标 / 坏层级 / 坏关税 / 普查不平都被抓出', () => {
+    const a = grandAtlas()
+    const bad = {
+      ...a,
+      regions: [{ ...a.regions[0] }, { ...a.regions[0] }],
+      landmarks: [{ ...a.landmarks[0], band: 'no-such', x: NaN }],
+      ports: [{ ...a.ports[0], y: Infinity }],
+      layers: [{ ...a.layers[0], index: -1 }],
+      routes: [{ ...a.routes[0], tariff: 0 }],
+      census: { ...a.census, mobs: a.census.mobs + 1 },
+    } as unknown as GrandAtlas
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('重复'))).toBe(true)
+    expect(problems.some((p) => p.includes('带'))).toBe(true)
+    expect(problems.some((p) => p.includes('坐标'))).toBe(true)
+    expect(problems.some((p) => p.includes('层级'))).toBe(true)
+    expect(problems.some((p) => p.includes('关税'))).toBe(true)
+    expect(problems.some((p) => p.includes('普查'))).toBe(true)
+    expect(auditGrandAtlasData(null)).toEqual(['汇总对象非法'])
   })
 })

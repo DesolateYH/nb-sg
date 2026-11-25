@@ -232,3 +232,82 @@ export function grandAtlasLegend(a: GrandAtlas | null | undefined): GrandAtlasLe
     }
   })
 }
+
+/**
+ * R5 汇总体检：可注入假汇总自证有效，真汇总零问题。
+ * 与 gateNetwork / tradeRoutes 的审计同一口径 —— 纯读取、清单可复现。
+ */
+export function auditGrandAtlasData(
+  a: GrandAtlas | null | undefined = grandAtlas(),
+): string[] {
+  if (!a || typeof a !== 'object') return ['汇总对象非法']
+  const problems: string[] = []
+  const checkIds = (list: Array<{ id: string }>, label: string) => {
+    const seen = new Set<string>()
+    for (const row of list) {
+      if (!row || typeof row.id !== 'string' || !row.id) {
+        problems.push(`${label} id 非法`)
+        continue
+      }
+      if (seen.has(row.id)) problems.push(`${label} ${row.id} 重复`)
+      seen.add(row.id)
+    }
+    return seen
+  }
+  const regionIds = checkIds(rows<AtlasRegion>(a, 'regions'), '分区')
+  checkIds(rows<Town>(a, 'towns'), '城镇')
+  checkIds(rows<AtlasLandmark>(a, 'landmarks'), '地标')
+  checkIds(rows<AtlasPort>(a, 'ports'), '港口')
+  checkIds(rows<AtlasRoute>(a, 'routes'), '商路')
+
+  for (const l of rows<AtlasLandmark>(a, 'landmarks')) {
+    if (!regionIds.has(l.band)) problems.push(`地标 ${l.id} 所属带不存在`)
+    if (!Number.isFinite(l.x) || !Number.isFinite(l.y)) problems.push(`地标 ${l.id} 坐标非法`)
+  }
+  for (const p of rows<AtlasPort>(a, 'ports')) {
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) problems.push(`港口 ${p.id} 坐标非法`)
+  }
+  const layerIndexes = new Set<number>()
+  for (const l of rows<AtlasLayer>(a, 'layers')) {
+    if (!Number.isInteger(l.index) || l.index < 0) problems.push(`层级 ${l.id} 下标非法`)
+    else if (layerIndexes.has(l.index)) problems.push(`层级 ${l.id} 下标重复`)
+    else layerIndexes.add(l.index)
+  }
+  for (const r of rows<AtlasRoute>(a, 'routes')) {
+    if (!Number.isSafeInteger(r.tariff) || r.tariff <= 0) problems.push(`商路 ${r.id} 关税非法`)
+  }
+
+  const census = a.census
+  if (!census || !Array.isArray(census.bands)) {
+    problems.push('普查表非法')
+  } else {
+    for (const key of ['mobs', 'gather', 'waystations', 'landmarks'] as const) {
+      const summed = census.bands.reduce((n, b) => n + (Number.isFinite(b[key]) ? b[key] : 0), 0)
+      if (summed !== census[key]) problems.push(`普查 ${key} 与分带合计不符`)
+    }
+  }
+  return problems
+}
+
+export interface GrandAtlasAudit {
+  ok: boolean
+  problems: string[]
+  regions: number
+  routes: number
+  deterministic: boolean
+}
+
+/** 整份图志审计：数据干净、两次汇总与交叉引用逐字确定。 */
+export function auditGrandAtlas(): GrandAtlasAudit {
+  const a = grandAtlas()
+  const problems = auditGrandAtlasData(a)
+  const deterministic = JSON.stringify(a) === JSON.stringify(grandAtlas())
+    && JSON.stringify(grandAtlasLinks(a)) === JSON.stringify(grandAtlasLinks(grandAtlas()))
+  return {
+    ok: problems.length === 0 && deterministic,
+    problems,
+    regions: a.regions.length,
+    routes: a.routes.length,
+    deterministic,
+  }
+}
