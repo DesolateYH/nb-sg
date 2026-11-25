@@ -1,5 +1,7 @@
 import { minimapRect } from './hudLayout'
-import { NO_INSETS, insetRect, type Insets } from './safeArea'
+import {
+  NO_INSETS, insetRect, clampInsets, parseInsetsParam, type Insets,
+} from './safeArea'
 
 /**
  * 触屏控件的排版。**纯数据，不碰 Phaser**，所以「有没有两颗按钮叠在一起」
@@ -97,6 +99,12 @@ export function touchLayout(
   w: number, h: number, slotCount: number, insets: Insets = NO_INSETS,
 ): TouchLayout {
   const safe = insetRect(w, h, insets)
+  // 安全区面积归零（窗口被拖成一条线、安全区吃满视口、坏视口）时，任何
+  // 按钮都落不到可点区域：半径会被夹到 0，几颗中心挤在一起，hitButton
+  // 只能命中其中一颗。不如干脆不摆 —— 空布局安全、确定，也不会误导玩家。
+  if (safe.w <= 0 || safe.h <= 0) {
+    return { stick: { x: safe.x, y: safe.y, r: 0 }, buttons: [] }
+  }
   // 比例按**安全区的短边**算：刘海吃掉一截之后，按钮该跟着可用区变小
   const s = uiScaleOf(safe.w, safe.h)
   // 槽位数夹成合法整数：非整数向下取整，负数/非有限退化成 0，天文数字封顶
@@ -250,7 +258,9 @@ export function touchLayout(
       slot: i,
       label: String(i + 1),
       x: firstX - col * pitch,
-      y: firstY - row * rowPitch,
+      // 浮点累积可能让最上一行比 minY 小几个 ULP；夹回带宽，避免
+      // 「中心越过上缘」这种差 2e-15 的假越界。正常屏全是恒等变换。
+      y: Math.min(maxY, Math.max(minY, firstY - row * rowPitch)),
       r: skillRadius,
     })
   }
@@ -310,4 +320,19 @@ export function stickKnob(
   const d = Math.hypot(dx, dy)
   if (d <= STICK_FULL) return { dx, dy }
   return { dx: (dx / d) * STICK_FULL, dy: (dy / d) * STICK_FULL }
+}
+
+/**
+ * 带调试覆盖的完整排版入口：?insets= 先经安全区模块夹到视口的 40%，
+ * 再交给 touchLayout。把「读参数 → 夹取 → 排版」三步收在一处，
+ * 调用方不必自己记着先 clamp（漏了 clamp 就会让安全区吃满视口）。
+ * 纯函数，返回实际采用的 insets 供 DOM 覆盖层同口径避让。
+ */
+export function touchLayoutSafe(
+  w: number, h: number, slotCount: number,
+  insets: Insets = NO_INSETS, search = '',
+): { layout: TouchLayout; insets: Insets } {
+  const forced = parseInsetsParam(search)
+  const used = clampInsets(forced ?? insets, w, h)
+  return { layout: touchLayout(w, h, slotCount, used), insets: used }
 }

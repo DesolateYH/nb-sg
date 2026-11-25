@@ -37,3 +37,31 @@ describe('touchLayout —— 技能带宽不足的退化视口', () => {
   }
 })
 
+describe('touchLayout —— 安全区面积归零', () => {
+  const CASES: Array<{
+    name: string; w: number; h: number; insets?: typeof NO_INSETS
+  }> = [
+    { name: '零高视口', w: 100, h: 0 },
+    { name: '零宽视口', w: 0, h: 100 },
+    { name: '零面积', w: 0, h: 0 },
+    { name: '上下安全区吃满高度', w: 390, h: 100, insets: { top: 50, right: 0, bottom: 50, left: 0 } },
+    { name: '非有限视口', w: NaN, h: NaN },
+  ]
+
+  for (const c of CASES) {
+    it(`${c.name} 不摆不可点的按钮，坐标全有限`, () => {
+      const layout = touchLayout(c.w, c.h, 7, c.insets ?? NO_INSETS)
+      expect(layout.buttons).toEqual([])
+      expect(Number.isFinite(layout.stick.x)).toBe(true)
+      expect(Number.isFinite(layout.stick.y)).toBe(true)
+      expect(layout.stick.r).toBe(0)
+      expect(hitButton(layout, 0, 0)).toBeNull()
+    })
+  }
+
+  it('正常视口仍摆满按钮，不因退化守门误伤', () => {
+    expect(touchLayout(390, 844, 7).buttons.length).toBeGreaterThan(0)
+    expect(touchLayout(844, 390, 7).buttons.length).toBeGreaterThan(0)
+  })
+})
+
