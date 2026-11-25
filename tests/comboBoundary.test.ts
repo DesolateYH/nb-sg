@@ -7,6 +7,8 @@ import {
   comboEdgeDamage,
   normalizeComboState,
   chainBasisPoints,
+  comboCastDamage,
+  comboChainText,
 } from '../shared/comboBoundary'
 import type { ComboState } from '../shared/combo'
 
@@ -68,5 +70,25 @@ describe('comboBoundary R2 边界/极值/守门', () => {
   it('chainBasisPoints 原型键与非字符串归零', () => {
     expect(chainBasisPoints('constructor', 'toString')).toBe(0)
     expect(chainBasisPoints('', '')).toBe(0)
+  })
+})
+
+describe('comboBoundary R3 与既有连招数据集成', () => {
+  it('comboCastDamage 一步完成推进与结算，与分步调用一致', () => {
+    const s0 = emptyCombo()
+    const s1 = comboStep(s0, 10, 0)
+    const s2 = comboStep(s1, 12, 1)
+    expect(comboCastDamage(100, s1, 12, 1, '', ''))
+      .toBe(comboEdgeDamage(100, s2, '', ''))
+    expect(comboCastDamage(100, s1, 12, 1, '', '')).toBe(105)
+    expect(comboCastDamage(100, s1, 12, 1, '旋风箭', '追风逐电')).toBe(120)
+  })
+
+  it('comboChainText 复用既有 chainLabel，连环与连击读数同源', () => {
+    expect(comboChainText({ count: 3 } as ComboState, '旋风箭', '追风逐电'))
+      .toContain('风箭追击')
+    expect(comboChainText({ count: 3 } as ComboState, '旋风箭', '追风逐电'))
+      .toContain('3 连')
+    expect(comboChainText({ count: 3 } as ComboState, '', '')).toContain('未成链')
   })
 })

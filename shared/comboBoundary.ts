@@ -12,7 +12,7 @@
 import {
   COMBO_MAX, COMBO_WINDOW_S, advanceCombo, emptyCombo, type ComboState,
 } from './combo'
-import { CHAIN_DEFS, chainBonus } from './skillChain'
+import { CHAIN_DEFS, chainBonus, chainLabel } from './skillChain'
 
 /** 窗口边界容差（秒）：只补浮点误差，不真正延长连招窗口。 */
 export const COMBO_EPS = 1e-9
@@ -84,4 +84,27 @@ export function comboEdgeDamage(
     return Number.MAX_SAFE_INTEGER
   }
   return result
+}
+
+// ---------- 与既有连招数据的集成 ----------
+
+/**
+ * 一次出招的「推进 + 结算」：先用 comboStep 更新连击，再用更新后的档位与链
+ * 算伤害。分步调用与单调用必须逐位一致，避免两端各自拼装时漏掉一步。
+ */
+export function comboCastDamage(
+  damage: number, state: ComboState | null | undefined,
+  now: number, slot: number, from: string, to: string,
+): number {
+  const stepped = comboStep(state, now, slot)
+  return comboEdgeDamage(damage, stepped, from, to)
+}
+
+/** 连环文案复用既有 chainLabel，连击档位从同一份归一化状态取。 */
+export function comboChainText(
+  state: ComboState | null | undefined, from: string, to: string,
+): string {
+  const label = chainLabel(from, to) || '未成链'
+  const count = normalizeComboState(state).count
+  return `${label} · ${count} 连`
 }
