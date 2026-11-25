@@ -25,5 +25,7 @@ describe('measure-connection.mjs 的参数边界', () => {
     const { status, out } = await runScript(SCRIPT, [...BASE, '--stall', '1'])
     expect(status, out).toBe(0)
     expect(out).toMatch(/合法最大消息/)
+    // bots=1 时「其余人」为 0 人：旧代码 0/0 在这里印 NaN 却仍 exit 0。
+    expect(out, out).not.toMatch(/NaN|Infinity|undefined/i)
   }, TEST_MS)
 })

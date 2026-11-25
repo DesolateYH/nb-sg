@@ -17,6 +17,7 @@ import {
   CENTER_X, CENTER_Y, CHAT_MAX_LEN, INPUT_SEND_MS, INVENTORY_SLOTS,
   MAX_SKILL_SLOTS, NICKNAME_MAX, SUBSTEPS_PER_TICK,
 } from '../shared/constants.ts'
+import { safeDiv, rateText } from '../shared/connectionRate.ts'
 
 // 服务端那一侧的 WebSocket 对象：只有它身上才有 bufferedAmount 与 bytesWritten，
 // 而 startServer 不导出 wss。按**对端端口**配对，比按 accept 顺序配对可靠。
@@ -188,21 +189,23 @@ const sampler = setInterval(() => {
 await sleep(SEC * 1000)
 clearInterval(sampler)
 const ms = performance.now() - t0
+// 每客户端速率走 safeDiv：bots=1 / 窗口退化时回退 0，正常量级逐位不变。
 const perBot = bots.map((b, i) => ({
-  kb: (wire(b) - w0[i]) / 1024 / (ms / 1000),
-  snaps: (b.snaps - s0[i]) / (ms / 1000),
+  kb: safeDiv(wire(b) - w0[i], ms / 1000) / 1024,
+  snaps: safeDiv(b.snaps - s0[i], ms / 1000),
 }))
 const live = perBot.filter((p) => p.snaps > 0)
-const avgKb = live.reduce((s, p) => s + p.kb, 0) / live.length
-const maxKb = Math.max(...live.map((p) => p.kb))
-const avgSnap = live.reduce((s, p) => s + p.snaps, 0) / live.length
+const avgKb = safeDiv(live.reduce((s, p) => s + p.kb, 0), live.length)
+const maxKb = live.length ? live.reduce((m, p) => (p.kb > m ? p.kb : m), -Infinity) : 0
+const avgSnap = safeDiv(live.reduce((s, p) => s + p.snaps, 0), live.length)
 healthy.sort((a, b) => a - b)
-const pc = (p) => healthy[Math.min(healthy.length - 1, Math.floor(p * (healthy.length - 1)))]
-console.log(`  每客户端线路出站：平均 ${avgKb.toFixed(1)} KB/s，最大 ${maxKb.toFixed(1)} KB/s`)
-console.log(`  每客户端快照条数：${avgSnap.toFixed(1)} 条/s（标称 20）`)
-console.log(`  一条快照的线路字节：平均 ${((avgKb * 1024) / avgSnap).toFixed(0)} 字节`)
+// 零样本时没有分位数可报，回 undefined 让 rateText 打占位符。
+const pc = (p) => (healthy.length ? healthy[Math.max(0, Math.min(healthy.length - 1, Math.floor(p * (healthy.length - 1))))] : undefined)
+console.log(`  每客户端线路出站：平均 ${rateText(avgKb)} KB/s，最大 ${rateText(maxKb)} KB/s`)
+console.log(`  每客户端快照条数：${rateText(avgSnap)} 条/s（标称 20）`)
+console.log(`  一条快照的线路字节：平均 ${rateText(safeDiv(avgKb * 1024, avgSnap), 0)} 字节`)
 console.log(`  健康连接的 bufferedAmount（${healthy.length} 个样本，20ms 一采）：` +
-  `p50 ${pc(0.5)}  p95 ${pc(0.95)}  p999 ${pc(0.999)}  最大 ${healthy.at(-1)} 字节`)
+  `p50 ${rateText(pc(0.5), 0, '—')}  p95 ${rateText(pc(0.95), 0, '—')}  p999 ${rateText(pc(0.999), 0, '—')}  最大 ${rateText(healthy.at(-1), 0, '—')} 字节`)
 
 // ---------- 3. 停止读取的客户端 ----------
 console.log('')
@@ -211,7 +214,8 @@ const victim = bots.find((b) => b.id !== null)
 const others = bots.filter((b) => b !== victim && b.id !== null)
 victim.paused = true
 victim.ws._socket.pause() // 不再从 TCP 读：内核窗口填满之后服务端那侧开始排队
-const before = others.map((b) => b.snaps)
+// 按 bot 对象记基线：过滤后的下标与 bots 原下标不同，别用 i 错位配对。
+const before = new Map(others.map((b) => [b, b.snaps]))
 const vStart = performance.now()
 const samples = []
 for (let i = 0; i < STALL; i++) {
@@ -226,10 +230,15 @@ console.log('  卡住的那条连接，服务端 bufferedAmount 随时间：')
 for (const [t, v] of samples) {
   console.log(`    ${t.toFixed(1).padStart(5)}s  ${String(v).padStart(9)} 字节`)
 }
-const grow = samples.at(-1)[1] / win
-console.log(`  → 排队增速 ≈ ${(grow / 1024).toFixed(1)} KB/s`)
-console.log(`  同期其余 ${others.length} 人收到的快照：` +
-  `${(others.reduce((s, b, i) => s + (b.snaps - before[i]), 0) / others.length / win).toFixed(1)} 条/s（标称 20）`)
+const grow = safeDiv(samples.at(-1)?.[1] ?? NaN, win)
+console.log(`  → 排队增速 ≈ ${rateText(grow / 1024)} KB/s`)
+// bots=1 时 others 为 0 人：旧代码 0/0 在这里印 NaN，现在 safeDiv 回退 0。
+// 保持旧式 (总量/人数)/窗口 的逐位顺序，合并成单次除法会差一 ULP。
+const othersRate = safeDiv(
+  safeDiv(others.reduce((s, b) => s + (b.snaps - (before.get(b) ?? b.snaps)), 0), others.length),
+  win,
+)
+console.log(`  同期其余 ${others.length} 人收到的快照：${rateText(othersRate)} 条/s（标称 20）`)
 
 // ---------- 4. ping/pong 往返 ----------
 console.log('')
@@ -245,7 +254,7 @@ console.log('=== 4. ping/pong 往返（本机回环这一跳）===')
     await sleep(50)
   }
   rtts.sort((a, b) => a - b)
-  console.log(`  20 次：中位 ${rtts[10].toFixed(2)}ms，最大 ${rtts.at(-1).toFixed(2)}ms`)
+  console.log(`  20 次：中位 ${rateText(rtts[10], 2, '—')}ms，最大 ${rateText(rtts.at(-1), 2, '—')}ms`)
   console.log('  （只说明本机这一跳。跨公网那一跳没有量，取值依据见报告）')
   c.terminate()
 }
