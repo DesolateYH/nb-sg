@@ -93,10 +93,10 @@ describe('measure-connection.mjs 接入 connectionRate', () => {
     expect(src).toMatch(/\bothers\.length\),\s*win,/)
   })
 
-  it('报表用 TICK_RATE 派生的标称值，不硬编码「标称 20」', () => {
-    expect(src).toMatch(/\bNOMINAL_SNAP_HZ\b/)
-    expect(src).toMatch(/\brateDeviationPct\(/)
-    expect(src).toMatch(/\brateVerdict\(/)
+  it('报表文案交给 connectionReport，不再硬编码「标称 20」', () => {
+    expect(src).toMatch(/\brenderSnapRow\(/)
+    expect(src).toMatch(/\bsnapRow\(/)
+    expect(src).toMatch(/\bconnectionSectionTitle\(/)
     expect(raw).not.toMatch(/标称 20/)
   })
 
