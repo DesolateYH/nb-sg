@@ -233,3 +233,51 @@ export function returnAnchorFor(layer: number): Waystation | null {
   const band = BAND_ORDER[layer]
   return WAYSTATIONS.find((w) => ringAt(w.x, w.y) === band) ?? null
 }
+
+/** 层牌：层名 + 深度 + 腐蚀基数。坏层序给空串，不给「undefined 层」。 */
+export function layerSign(index: number): string {
+  const l = layerOf(index)
+  if (!l) return ''
+  return `${l.name} · 深度${Math.round(l.depth * 100)}% · 腐蚀${l.corruptionBase}`
+}
+
+/** 封印告示：信物名 + 抗性门槛 + 过路代价，坏门给空串。 */
+export function gateNotice(gate: SealGate): string {
+  const relic = sealRelic(gate)
+  if (!gate || !relic) return ''
+  return `${relic.name} · 抗${gate.minResistance} · 过路${gate.toll}`
+}
+
+/** 地图图例：层 / 封印 / 腐蚀 / 归返锚点四类，返回新数组。 */
+export function underworldLegend(): Array<{ key: string; label: string; color: number }> {
+  return [
+    { key: 'layer', label: '幽墟层级', color: 0x4b3f63 },
+    { key: 'seal', label: '封印门', color: 0xc9a227 },
+    { key: 'corruption', label: '腐蚀区', color: 0x7d3b8c },
+    { key: 'anchor', label: '归返锚点', color: 0x6ac4c8 },
+  ]
+}
+
+export interface UnderworldAtlasRow {
+  layer: number
+  name: string
+  relicName: string
+  anchorName: string
+  corruption: number
+}
+
+/** 九域图志的幽墟分页：逐层列出信物、锚点与腐蚀，全部现算不另存表。 */
+export function underworldAtlasRows(): UnderworldAtlasRow[] {
+  const rows: UnderworldAtlasRow[] = []
+  for (const l of LAYERS) {
+    const gate = gateFromTo(l.index, l.index + 1)
+    rows.push({
+      layer: l.index,
+      name: l.name,
+      relicName: gate ? sealRelic(gate)?.name ?? '' : '',
+      anchorName: returnAnchorFor(l.index)?.name ?? '',
+      corruption: l.corruptionBase,
+    })
+  }
+  return rows
+}

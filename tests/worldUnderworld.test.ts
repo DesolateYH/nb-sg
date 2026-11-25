@@ -10,6 +10,7 @@ import {
   SEAL_GATES, gateOf, gateFromTo, canPassGate,
   CORRUPTION_ZONES, corruptionAt,
   planReturn, sealRelic, corruptionAtLandmark, returnAnchorFor,
+  layerSign, gateNotice, underworldLegend, underworldAtlasRows,
   type ExplorerState,
 } from '../shared/world/underworld'
 import { LANDMARKS, landmarkPos } from '../shared/world/landmarks'
@@ -206,3 +207,50 @@ describe('underworld —— 与既有世界数据集成', () => {
     expect(returnAnchorFor(NaN)).toBeNull()
   })
 })
+
+describe('underworld —— 派生数据与呈现', () => {
+  it('层牌给出层名、深度与腐蚀，坏层序给空串', () => {
+    const s = layerSign(8)
+    expect(s).toContain(LAYERS[8].name)
+    expect(s).toContain('100%')
+    expect(s).toContain(String(LAYERS[8].corruptionBase))
+    expect(layerSign(NaN)).toBe('')
+    expect(layerSign(9)).toBe('')
+  })
+
+  it('封印告示点名信物与过门代价，坏门给空串', () => {
+    const g = SEAL_GATES[0]
+    const text = gateNotice(g)
+    expect(text).toContain(landmarkOfSafe(g.key))
+    expect(text).toContain(String(g.toll))
+    expect(text).toContain(String(g.minResistance))
+    expect(gateNotice(null as never)).toBe('')
+  })
+
+  it('图例四类且每次返回新数组，调用方改动不污染常量', () => {
+    const a = underworldLegend()
+    expect(a.map((x) => x.key)).toEqual(['layer', 'seal', 'corruption', 'anchor'])
+    expect(underworldLegend()).not.toBe(a)
+    a[0].label = '改过'
+    expect(underworldLegend()[0].label).not.toBe('改过')
+  })
+
+  it('图志九行逐层给出信物与锚点名，深层没有锚点', () => {
+    const rows = underworldAtlasRows()
+    expect(rows).toHaveLength(9)
+    for (let i = 0; i < 9; i++) {
+      expect(rows[i].layer).toBe(i)
+      expect(rows[i].name).toBe(LAYERS[i].name)
+      expect(typeof rows[i].corruption).toBe('number')
+    }
+    expect(rows[0].relicName).toBe('望竹台')
+    expect(rows[0].anchorName).toBe('中心村驿')
+    expect(rows[8].relicName).toBe('')
+    expect(rows[8].anchorName).toBe('')
+  })
+})
+
+/** 从既有表读信物名，测试不自己抄一份常量。 */
+function landmarkOfSafe(id: string): string {
+  return LANDMARKS.find((l) => l.id === id)!.name
+}
