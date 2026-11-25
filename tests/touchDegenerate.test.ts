@@ -65,3 +65,32 @@ describe('touchLayout —— 安全区面积归零', () => {
   })
 })
 
+describe('touchLayoutSafe —— 与调试安全区参数集成', () => {
+  it('没有调试参数时用传入 insets，布局与 touchLayout 逐字一致', () => {
+    const a = touchLayoutSafe(390, 844, 7, NO_INSETS, '')
+    expect(a.insets).toEqual(NO_INSETS)
+    expect(a.layout).toEqual(touchLayout(390, 844, 7))
+    const notch = { top: 20, right: 10, bottom: 30, left: 40 }
+    expect(touchLayoutSafe(390, 844, 7, notch, '').insets).toEqual(notch)
+  })
+
+  it('?insets= 覆盖后先夹到 40% 再排版，按钮不越可用区', () => {
+    const a = touchLayoutSafe(390, 100, 7, NO_INSETS, '?insets=50,0,50,0')
+    expect(a.insets.top).toBe(40)
+    expect(a.insets.bottom).toBe(40)
+    // 集成契约：夹后的 insets 就是 touchLayout 收到的那一份
+    expect(a.layout).toEqual(touchLayout(390, 100, 7, a.insets))
+    expect(a.layout.buttons.length).toBeGreaterThan(0)
+  })
+
+  it('残缺/坏调试参数回退到调用方 insets，重复调用确定', () => {
+    const notch = { top: 5, right: 6, bottom: 7, left: 8 }
+    for (const s of ['?insets=x', '?insets=1,2,3', '?insets=1,,3,4']) {
+      const a = touchLayoutSafe(390, 844, 7, notch, s)
+      expect(a.insets).toEqual(notch)
+      expect(a.layout).toEqual(touchLayout(390, 844, 7, notch))
+    }
+    expect(touchLayoutSafe(390, 844, 7, notch, '?insets=1,2,3,4'))
+      .toEqual(touchLayoutSafe(390, 844, 7, notch, '?insets=1,2,3,4'))
+  })
+})
