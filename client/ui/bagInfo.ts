@@ -132,9 +132,15 @@ export function ownedCount(
   let n = 0
   for (const s of inv) {
     if (!s || s.itemId !== id) continue
-    n += Number.isFinite(s.count) ? Math.max(0, Math.floor(s.count)) : 0
+    if (!Number.isFinite(s.count) || s.count < 0) continue
+    const part = Math.floor(s.count)
+    // 1e308 这类「参数有限、结果越界」的坏读数按 0 处理，别让它进累加。
+    if (!Number.isSafeInteger(part)) continue
+    n += part
   }
-  return n
+  // 多个安全整数相加仍可能丢精度（40 × MAX_SAFE_INTEGER）；整单退化而不是
+  // 把一个已经不许确的数显示成「已有 N」。
+  return Number.isSafeInteger(n) ? n : 0
 }
 
 /**

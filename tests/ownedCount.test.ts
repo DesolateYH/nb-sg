@@ -23,3 +23,20 @@ describe('ownedCount', () => {
     expect(ownedCount(null, 'jinchuangyao')).toBe(0)
   })
 })
+
+describe('ownedCount 数值边界', () => {
+  it('超大有限件数按坏读数丢弃，不把 Infinity 显示给玩家', () => {
+    expect(ownedCount([
+      ...inv('jinchuangyao', 1e308), ...inv('jinchuangyao', 1e308),
+    ], 'jinchuangyao')).toBe(0)
+    expect(ownedCount(inv('jinchuangyao', Infinity), 'jinchuangyao')).toBe(0)
+    expect(ownedCount(inv('jinchuangyao', -5), 'jinchuangyao')).toBe(0)
+  })
+
+  it('多行安全整数累加溢出时也退化为 0，合法小数仍向下取整', () => {
+    const many = Array.from({ length: 40 }, () => inv('jinchuangyao', 9007199254740991))
+    expect(ownedCount(many.flat(), 'jinchuangyao')).toBe(0)
+    expect(ownedCount(inv('jinchuangyao', 2.9), 'jinchuangyao')).toBe(2)
+    expect(ownedCount(inv('jinchuangyao', 3), 'jinchuangyao')).toBe(3)
+  })
+})
