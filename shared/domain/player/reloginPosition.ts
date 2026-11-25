@@ -47,6 +47,16 @@ export function spawnOrDefault(spawn: unknown, map: MapExtent): Point {
 }
 
 /**
+ * 从地图定义里取出生点：字段也要经 readProp，坏 getter 不能直接抛进入场路径。
+ * MapDef 的 spawnX/spawnY 字段名与这里通用的 x/y 不同，故单独收口一处。
+ */
+export function spawnFromMap(
+  map: MapExtent & { spawnX?: unknown; spawnY?: unknown },
+): Point {
+  return spawnOrDefault({ x: readProp(map, 'spawnX'), y: readProp(map, 'spawnY') }, map)
+}
+
+/**
  * 重登落点：合法候选（自有有限坐标、在图内、可选 walkable 判据为真）原位复归，
  * 否则回出生点。候选带原型链坐标不算合法，坏判据抛错按不可行走处理。
  */

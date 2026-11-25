@@ -8,6 +8,7 @@ import type { DuelState } from '../shared/duel'
 import { STATUSES } from '../shared/status'
 import { emptyStats } from '../shared/stats'
 import { profileOf } from '../shared/domain/player/profile'
+import { spawnFromMap } from '../shared/domain/player/reloginPosition'
 import type { GameEvent, ServerMsg } from '../shared/protocol'
 import type {
   ClassId, DropState, FieldState, Input, MobState, PlayerState, ProjectileState,
@@ -51,12 +52,15 @@ export function newPlayer(
   id: string, nickname: string, cls: ClassId, map: MapDef,
 ): PlayerState {
   const maxHp = maxHpFor(cls, 1)
+  // 入场落点走领域守门：地图里的出生点一旦坏掉（NaN / 越界 / 抛错 getter），
+  // 不能让一个坐标非有限的角色进到快照与寻路里。正常地图逐位不变。
+  const spawn = spawnFromMap(map)
   return {
     id,
     nickname,
     cls,
-    x: map.spawnX,
-    y: map.spawnY,
+    x: spawn.x,
+    y: spawn.y,
     vx: 0,
     vy: 0,
     facing: 0,
