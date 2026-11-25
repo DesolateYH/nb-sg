@@ -3,6 +3,7 @@ import { PROVINCES } from '../shared/world/borderSegments'
 import {
   WORLD_EVENTS, worldEventById, worldEventAt, activeWorldEvents,
   worldEventInProvince, worldEventCoverage, worldEventNextAt,
+  worldEventLine, worldEventBroadcastLines,
 } from '../shared/world/worldEvents'
 
 describe('WORLD_EVENTS 九域事件表', () => {
@@ -95,5 +96,26 @@ describe('worldEvents 与九域名录集成', () => {
     expect(later.id).toBe(def.id)
     expect(Number.isFinite(worldEventNextAt(NaN, def).inS)).toBe(true)
     expect(worldEventNextAt(20, null as never).inS).toBe(0)
+  })
+})
+
+describe('worldEvents 呈现与广播文案', () => {
+  it('事件一行含域名与剩余秒，坏窗口不产出 NaN', () => {
+    const w = worldEventAt(20, WORLD_EVENTS[0])!
+    const line = worldEventLine(w)
+    expect(line).toContain(w.name)
+    expect(line).toContain('北漠')
+    expect(line).toContain(Math.round(w.remainS).toString())
+    expect(worldEventLine(null as never)).toBe('')
+    expect(worldEventLine({ ...w, remainS: NaN })).not.toMatch(/NaN/)
+  })
+
+  it('广播只在开窗那一 tick 出一行，窗口中部安静', () => {
+    const start = worldEventBroadcastLines(0)
+    expect(start.length).toBeGreaterThan(0)
+    expect(start.every((l) => l.includes('域'))).toBe(true)
+    expect(worldEventBroadcastLines(1)).toEqual([])
+    expect(worldEventBroadcastLines(NaN)).toEqual([])
+    expect(worldEventBroadcastLines(0)).toEqual(start)
   })
 })

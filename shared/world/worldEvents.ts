@@ -165,3 +165,30 @@ export function worldEventNextAt(tick: number, def: WorldEventDef): { inS: numbe
   const phase = ((t - offset) % period + period) % period
   return { inS: phase < window ? 0 : period - phase, id }
 }
+
+/** 一行事件播报；域名取自九域名录，坏读数不产出 NaN 文案 */
+export function worldEventLine(w: WorldEventWindow | null | undefined): string {
+  if (!w || typeof w !== 'object') return ''
+  const remain = Number.isFinite(w.remainS) ? Math.max(0, Math.round(w.remainS)) : 0
+  const name = typeof w.name === 'string' && w.name.length > 0 ? w.name : '未知事件'
+  const province = PROVINCES.find((p) => p.key === w.province)?.name ?? '未知域'
+  return `⚔ ${name} · ${province}域 · 剩 ${remain} 秒`
+}
+
+/**
+ * 只在开窗那一 tick 出一行：当前有窗口、上一 tick 没有或换了轮次。
+ * 顺序按 WORLD_EVENTS（行优先九域），坏 tick 返回空数组。
+ */
+export function worldEventBroadcastLines(tick: number): string[] {
+  if (!Number.isFinite(tick)) return []
+  const lines: string[] = []
+  for (const def of WORLD_EVENTS) {
+    const now = worldEventAt(tick, def)
+    if (!now) continue
+    const prev = worldEventAt(tick - 1, def)
+    if (prev && prev.index === now.index) continue
+    const line = worldEventLine(now)
+    if (line) lines.push(line)
+  }
+  return lines
+}
