@@ -184,6 +184,9 @@ export function veilCover(w: Weather): number {
 
 /** 这一刻的全屏色罩。与 sky 那层叠在一起 —— 两层各说一件事：天色与天气 */
 export function weatherVeil(w: Weather): { color: number; alpha: number } {
+  // null / 非对象不能取 w.id —— 调用方拿到的是 tick 现算结果，但防御性守门
+  // 要在读 id 之前：裸读 null.id 会抛错中断整层渲染。退化成晴罩即可。
+  if (!w || typeof w !== 'object') return { color: VEIL.clear.color, alpha: 0 }
   // 与天气名同源的守门：未知 id / 原型链键在 VEIL 上取不到配置，
   // 裸读 v.color 会抛错中断整层渲染。退化成晴罩（全透明）即可。
   const v = Object.prototype.hasOwnProperty.call(VEIL, w.id) ? VEIL[w.id] : VEIL.clear

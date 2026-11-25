@@ -40,3 +40,28 @@ describe('veilCover —— 镜头前的总遮蔽', () => {
     }
   })
 })
+
+describe('weatherVeil / veilCover —— 坏值守门', () => {
+  it('null / undefined / 原型链 id 退化成晴罩，不抛 TypeError', () => {
+    for (const bad of [null, undefined, 42, 'rain', { strength: 1 }] as unknown as Weather[]) {
+      expect(() => weatherVeil(bad), `veil ${String(bad)}`).not.toThrow()
+      expect(weatherVeil(bad)).toEqual({ color: 0x000000, alpha: 0 })
+      expect(() => veilCover(bad), `cover ${String(bad)}`).not.toThrow()
+      expect(veilCover(bad)).toBe(0)
+    }
+  })
+
+  it('非有限与极端强度不产出 NaN，遮蔽封顶在 1', () => {
+    for (const s of [NaN, Infinity, -Infinity, -1, 2, 1e308]) {
+      const v = weatherVeil(w('rain', s))
+      expect(Number.isFinite(v.color)).toBe(true)
+      expect(Number.isFinite(v.alpha)).toBe(true)
+      expect(v.alpha).toBeGreaterThanOrEqual(0)
+      expect(v.alpha).toBeLessThanOrEqual(0.32)
+      const c = veilCover(w('rain', s))
+      expect(Number.isFinite(c)).toBe(true)
+      expect(c).toBeGreaterThanOrEqual(0)
+      expect(c).toBeLessThanOrEqual(1)
+    }
+  })
+})
