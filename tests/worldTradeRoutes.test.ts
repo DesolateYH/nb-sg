@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   LAND_ROUTES, SEA_ROUTES, TRADE_ROUTES,
-  routeOf, routesFrom, routesBetween,
+  routeOf, routesFrom, routesBetween, caravanQuote,
 } from '../shared/world/tradeRoutes'
 import { travelEdges } from '../shared/travel'
 import { FERRY_ROUTES } from '../shared/world/coastline'
@@ -56,5 +56,45 @@ describe('tradeRoutes —— 陆海路线核心', () => {
     expect(routesBetween(land.to, land.from)).toContain(land)
     expect(routeOf('route-no-such')).toBeNull()
     expect(routesFrom('route-no-such')).toEqual([])
+  })
+})
+
+describe('caravanQuote —— 坏值与极值守门', () => {
+  const route = LAND_ROUTES[0]
+
+  it('合法货物给出关税、折损与送达，逐字确定', () => {
+    const q = caravanQuote(route, 10)
+    expect(q.tariff).toBe(route.tariff)
+    expect(q.loss).toBe(Math.floor(10 * route.banditRisk))
+    expect(q.arrival).toBe(10 - q.loss)
+    expect(caravanQuote(route, 10)).toEqual(q)
+    expect(caravanQuote(route, 0)).toEqual({ tariff: route.tariff, loss: 0, arrival: 0 })
+  })
+
+  it('非安全整数 / 负数 / 超大件数一律退化为空报价，不产 NaN', () => {
+    for (const qty of [NaN, Infinity, -Infinity, -1, 2.5, 1e308, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(caravanQuote(route, qty)).toEqual({ tariff: 0, loss: 0, arrival: 0 })
+    }
+  })
+
+  it('坏路线保守全额折损，坏风险按满载拒收；风险越界夹到 0..1', () => {
+    expect(caravanQuote(null, 10)).toEqual({ tariff: 0, loss: 0, arrival: 0 })
+    expect(caravanQuote(undefined, 10)).toEqual({ tariff: 0, loss: 0, arrival: 0 })
+    const badRisk = { ...route, banditRisk: NaN } as TradeRoute
+    expect(caravanQuote(badRisk, 10)).toEqual({ tariff: route.tariff, loss: 10, arrival: 0 })
+    const over = { ...route, banditRisk: 5 } as TradeRoute
+    expect(caravanQuote(over, 10).loss).toBe(10)
+    const under = { ...route, banditRisk: -1 } as TradeRoute
+    expect(caravanQuote(under, 10).loss).toBe(0)
+    const badTariff = { ...route, tariff: NaN } as TradeRoute
+    expect(caravanQuote(badTariff, 10).tariff).toBe(0)
+  })
+
+  it('极端安全整数件数：折损不越界、送达非负且仍是安全整数', () => {
+    const q = caravanQuote(route, Number.MAX_SAFE_INTEGER)
+    expect(q.loss).toBeGreaterThanOrEqual(0)
+    expect(q.loss).toBeLessThanOrEqual(Number.MAX_SAFE_INTEGER)
+    expect(q.arrival).toBeGreaterThanOrEqual(0)
+    expect(Number.isSafeInteger(q.arrival)).toBe(true)
   })
 })

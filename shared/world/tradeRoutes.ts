@@ -110,3 +110,32 @@ export function routesBetween(from: string, to: string): TradeRoute[] {
   return TRADE_ROUTES.filter((r) =>
     (r.from === from && r.to === to) || (r.from === to && r.to === from))
 }
+
+export interface CaravanQuote {
+  /** 关税（五铢） */
+  tariff: number
+  /** 预计折损件数 */
+  loss: number
+  /** 预计送达件数 */
+  arrival: number
+}
+
+/**
+ * 出发前的风险报价。件数必须是安全整数，坏件数退化为空报价；
+ * 风险不可判定时按满载拒收（不是当成 0 风险白送）。全程整数运算，
+ * 两端同算同值，不进协议。
+ */
+export function caravanQuote(
+  route: TradeRoute | null | undefined, qty: number,
+): CaravanQuote {
+  if (!route || !Number.isSafeInteger(qty) || qty < 0) {
+    return { tariff: 0, loss: 0, arrival: 0 }
+  }
+  const risk = Number.isFinite(route.banditRisk)
+    ? Math.min(1, Math.max(0, route.banditRisk))
+    : 1
+  const raw = Math.floor(qty * risk)
+  const loss = Number.isSafeInteger(raw) ? Math.min(qty, Math.max(0, raw)) : qty
+  const tariff = Number.isSafeInteger(route.tariff) && route.tariff > 0 ? route.tariff : 0
+  return { tariff, loss, arrival: qty - loss }
+}
