@@ -286,4 +286,69 @@ export function trackFadeMul(w: Weather): number {
   return 1
 }
 
+/**
+ * R5 色罩审计：可注入假表自证体检有效，真表零问题。
+ * 与 gateNetwork / underworld 的审计同一口径 —— 纯读取、问题清单可复现。
+ */
+export type VeilTable = Readonly<Record<string, { color: number; alpha: number }>>
+
+export function auditVeilData(table: VeilTable | null | undefined): string[] {
+  const problems: string[] = []
+  if (!table || typeof table !== 'object') return ['表非法']
+  for (const id of WEATHER_IDS) {
+    if (!Object.prototype.hasOwnProperty.call(table, id)) { problems.push(`${id} 缺键`); continue }
+    const v = table[id]
+    if (!v || typeof v !== 'object') { problems.push(`${id} 项非法`); continue }
+    if (!Number.isInteger(v.color) || v.color < 0 || v.color > 0xffffff) problems.push(`${id} 色非法`)
+    if (!Number.isFinite(v.alpha) || v.alpha < 0 || v.alpha > 1) problems.push(`${id} 浓度越界`)
+  }
+  const clear = table.clear
+  if (clear && Number.isFinite(clear.alpha) && clear.alpha !== 0) problems.push('clear 浓度应为 0')
+  return problems
+}
+
+export interface VeilAudit {
+  ok: boolean
+  problems: string[]
+  ids: number
+  deterministic: boolean
+  frozen: boolean
+}
+
+/** 整域色罩审计：表数据干净、所有 id×强度读数有限且确定、原型键退化晴罩、表冻结。 */
+export function auditVeil(): VeilAudit {
+  const problems = auditVeilData(VEIL)
+  let deterministic = true
+  for (const id of WEATHER_IDS) {
+    for (const s of [0, 0.25, 0.5, 0.75, 1]) {
+      const x: Weather = { id, strength: s }
+      const a = weatherVeil(x)
+      const b = weatherVeil(x)
+      const ca = veilCover(x)
+      const cb = veilCover(x)
+      if (a.color !== b.color || a.alpha !== b.alpha || ca !== cb
+        || veilPercent(x) !== veilPercent(x)) deterministic = false
+      if (!Number.isFinite(a.color) || !Number.isFinite(a.alpha)
+        || !Number.isFinite(ca) || ca < 0 || ca > 1) problems.push(`${id} 读数非法`)
+    }
+  }
+  for (const bad of ['__proto__', 'toString', 'storm']) {
+    const x = { id: bad, strength: 1 } as unknown as Weather
+    const v = weatherVeil(x)
+    if (v.color !== VEIL.clear.color || v.alpha !== 0) problems.push(`${bad} 未退化晴罩`)
+  }
+  const frozen = Object.isFrozen(VEIL) && Object.values(VEIL).every((v) => Object.isFrozen(v))
+  return {
+    ok: problems.length === 0 && deterministic,
+    problems,
+    ids: WEATHER_IDS.length,
+    deterministic,
+    frozen,
+  }
+}
+
+// 色罩表是全局常量：外部误改一档浓度会让所有天气读数悄悄漂移。
+for (const v of Object.values(VEIL)) Object.freeze(v)
+Object.freeze(VEIL)
+
 export { weatherAt }

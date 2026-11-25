@@ -8,6 +8,7 @@ import { describe, it, expect } from 'vitest'
 import {
   veilCover, weatherVeil, wetVeil, screenVeil,
   veilPercent, veilCaption, veilLegend, screenVeilCaption,
+  auditVeilData, auditVeil,
 } from '../client/render/weather'
 import { weatherAt, weatherName, WEATHER_IDS, WEATHER_SPELL_S } from '../shared/weather'
 import { TICK_RATE } from '../shared/constants'
@@ -155,6 +156,56 @@ describe('veil 文案与图例 —— 派生呈现', () => {
     expect(text).toContain(weatherName('clear'))
     for (const tick of [NaN, Infinity, -Infinity]) {
       expect(screenVeilCaption(tick)).toBe(text)
+    }
+  })
+})
+
+describe('veil 审计 —— R5 不变量与确定性', () => {
+  it('真表零问题，报告四种天气确定且冻结', () => {
+    expect(auditVeil().ok).toBe(true)
+    const report = auditVeil()
+    expect(report.problems).toEqual([])
+    expect(report.ids).toBe(4)
+    expect(report.deterministic).toBe(true)
+    expect(report.frozen).toBe(true)
+    expect(report).toEqual(auditVeil())
+  })
+
+  it('注入坏色罩表：缺键/非法色/负浓度都被抓出', () => {
+    const bad = {
+      clear: { color: 0x000000, alpha: 0 },
+      rain: { color: NaN, alpha: -1 },
+      fog: { color: 0xc8d2d6, alpha: 0 },
+    }
+    const problems = auditVeilData(bad)
+    expect(problems.some((p) => p.includes('缺'))).toBe(true)
+    expect(problems.some((p) => p.includes('色'))).toBe(true)
+    expect(problems.some((p) => p.includes('浓度'))).toBe(true)
+    expect(auditVeilData(null)).toEqual(['表非法'])
+  })
+
+  it('坏 id 的对象也退化晴罩，不把原型链名写进文案', () => {
+    const bad = ['__proto__', 'toString', 'storm'] as unknown as Weather['id'][]
+    for (const id of bad) {
+      const badW = { id, strength: 1 } as Weather
+      expect(weatherVeil(badW)).toEqual({ color: 0x000000, alpha: 0 })
+      expect(veilPercent(badW)).toBe(0)
+      expect(veilCaption(badW)).toBe(veilCaption(w('clear')))
+    }
+  })
+
+  it('四种天气 × 五档强度的读数全有限、遮蔽封顶且逐字确定', () => {
+    for (const id of WEATHER_IDS) {
+      for (const s of [0, 0.25, 0.5, 0.75, 1]) {
+        const w = { id, strength: s }
+        const v = weatherVeil(w)
+        expect(Number.isFinite(v.color)).toBe(true)
+        expect(Number.isFinite(v.alpha)).toBe(true)
+        expect(veilCover(w)).toBe(veilCover(w))
+        expect(veilCover(w)).toBeGreaterThanOrEqual(0)
+        expect(veilCover(w)).toBeLessThanOrEqual(1)
+        expect(veilPercent(w)).toBe(Math.round(veilCover(w) * 100))
+      }
     }
   })
 })
