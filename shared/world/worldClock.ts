@@ -87,8 +87,11 @@ export interface LocalClock {
  * 负的时差可能让 raw 为负，用双取模把 inDay 折回正区间；day 仍按权威 tick 算。
  */
 export function localClockOf(tick: number, id: string): LocalClock {
-  const valid = Number.isFinite(tick) && Number.isInteger(tick) && tick >= 0
   const offsetTicks = provinceHourOffset(id) * TICKS_PER_HOUR
+  // 加上时差后仍须是安全整数：否则 tick+offsetTicks 会丢精度，取模得到的
+  // inDay 是错的（如 MAX_SAFE_INTEGER + 800 会被四舍五入）。按域分别留足余量。
+  const valid = Number.isFinite(tick) && Number.isInteger(tick) && tick >= 0 &&
+    tick <= Number.MAX_SAFE_INTEGER - Math.abs(offsetTicks)
   if (!valid) {
     return { inDay: 0, day: 0, offsetTicks: 0, localHour: 0, valid: false }
   }
@@ -112,4 +115,62 @@ export interface ClockReading extends LocalClock {
 export function clockPhaseAt(tick: number, id: string): ClockReading {
   const clock = localClockOf(tick, id)
   return { ...clock, phase: phaseAtTick(clock.inDay) }
+}
+
+export interface PhaseSpan {
+  id: ClockPhaseId
+  /** 起始 tick（含） */
+  startTick: number
+  /** 结束 tick（不含）；夜相跨 0 点时小于 startTick */
+  endTick: number
+  /** 相位长度（tick） */
+  spanTicks: number
+  /** 是否跨过 0 点 */
+  wraps: boolean
+}
+
+/**
+ * 某相位的起止与跨度。四相首尾相接铺满一天：dawn/day/dusk 顺序排布，
+ * night 从 7680 到次日 1920，wraps=true 且 endTick 回到首界点。
+ * 未知 id 退化成 0 跨度，调用方据此判"无相位"而不必猜。
+ */
+export function phaseSpanOf(id: string): PhaseSpan {
+  const index = CLOCK_PHASES.findIndex((p) => p.id === id)
+  if (index < 0) {
+    return { id: 'night', startTick: 0, endTick: 0, spanTicks: 0, wraps: false }
+  }
+  const p = CLOCK_PHASES[index]
+  const next = CLOCK_PHASES[(index + 1) % CLOCK_PHASES.length]
+  const wraps = next.startTick <= p.startTick
+  const endTick = wraps ? CLOCK_PHASES[0].startTick : next.startTick
+  const spanTicks = wraps
+    ? DAY_TICKS - p.startTick + CLOCK_PHASES[0].startTick
+    : endTick - p.startTick
+  return { id: p.id, startTick: p.startTick, endTick, spanTicks, wraps }
+}
+
+export interface PhaseProgress {
+  phase: ClockPhase
+  /** 相位内进度，落在 0..1 */
+  progress: number
+  /** 距本相结束的秒数 */
+  remainS: number
+}
+
+/**
+ * 本地钟点在当前相位里的进度与剩余秒数。夜相跨 0 点：t<1920 时把 into 加上
+ * 一天再算，保证 0 点前后进度连续（午夜恰在夜相正中）。非有限/负数按 0 处理。
+ */
+export function phaseProgressInDay(inDay: number): PhaseProgress {
+  const t = Number.isFinite(inDay) ? Math.max(0, inDay) : 0
+  const phase = phaseAtTick(t)
+  const span = phaseSpanOf(phase.id)
+  let into = t - span.startTick
+  if (span.wraps && into < 0) into += DAY_TICKS
+  into = Math.max(0, Math.min(span.spanTicks, into))
+  return {
+    phase,
+    progress: span.spanTicks > 0 ? into / span.spanTicks : 0,
+    remainS: (span.spanTicks - into) / TICK_RATE,
+  }
 }

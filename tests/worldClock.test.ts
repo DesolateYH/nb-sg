@@ -7,6 +7,8 @@ import {
   phaseAtTick,
   localClockOf,
   clockPhaseAt,
+  phaseSpanOf,
+  phaseProgressInDay,
 } from '../shared/world/worldClock'
 
 describe('worldClock R1 域时差与晨昏地基', () => {
@@ -55,5 +57,57 @@ describe('worldClock R1 域时差与晨昏地基', () => {
     expect(a.phase.name.length).toBeGreaterThan(0)
     expect(a.inDay).toBeGreaterThanOrEqual(0)
     expect(a.inDay).toBeLessThan(DAY_TICKS)
+  })
+})
+
+describe('worldClock R2 边界/极值/守门', () => {
+  it('phaseSpanOf 四相跨度连续覆盖一天，夜相跨 0 点', () => {
+    expect(phaseSpanOf('dawn')).toEqual({
+      id: 'dawn', startTick: 1920, endTick: 2880, spanTicks: 960, wraps: false,
+    })
+    expect(phaseSpanOf('day').spanTicks).toBe(3840)
+    expect(phaseSpanOf('dusk').spanTicks).toBe(960)
+    const night = phaseSpanOf('night')
+    expect(night.wraps).toBe(true)
+    expect(night.startTick).toBe(7680)
+    expect(night.endTick).toBe(1920)
+    expect(night.spanTicks).toBe(1920 + (DAY_TICKS - 7680))
+    expect(phaseSpanOf('bogus').spanTicks).toBe(0)
+  })
+
+  it('phaseProgressInDay 相位内进度与剩余秒数：界点归零、夜相跨 0 点连续', () => {
+    expect(phaseProgressInDay(1920).progress).toBe(0)
+    expect(phaseProgressInDay(2879).progress).toBeCloseTo(959 / 960, 6)
+    const midnight = phaseProgressInDay(0)
+    expect(midnight.phase.id).toBe('night')
+    expect(midnight.progress).toBeCloseTo(0.5, 6)
+    expect(midnight.remainS).toBeCloseTo(96, 6)
+    // 无效输入按 0 点处理，午夜恰在夜相正中（与 phaseAtTick 的守门口径一致）
+    expect(phaseProgressInDay(NaN).progress).toBeCloseTo(0.5, 6)
+    expect(phaseProgressInDay(Infinity).progress).toBeCloseTo(0.5, 6)
+  })
+
+  it('localClockOf 拒绝非有限/负数/小数/超大 tick，不传播 NaN', () => {
+    const zero = { inDay: 0, day: 0, offsetTicks: 0, localHour: 0, valid: false }
+    for (const bad of [NaN, Infinity, -Infinity, -1, 1.5, Number.MAX_SAFE_INTEGER]) {
+      expect(localClockOf(bad as number, 'beimo')).toEqual(zero)
+    }
+    for (const bad of ['10', null, undefined, {}]) {
+      expect(localClockOf(bad as unknown as number, 'beimo')).toEqual(zero)
+    }
+  })
+
+  it('clockPhaseAt 坏输入退化成夜相零点', () => {
+    const c = clockPhaseAt(NaN, 'donglai')
+    expect(c.valid).toBe(false)
+    expect(c.phase.id).toBe('night')
+    expect(c.inDay).toBe(0)
+  })
+
+  it('跨日边界：DAY_TICKS-1 与 DAY_TICKS 的日序递增、本地钟点连续', () => {
+    const a = localClockOf(DAY_TICKS - 1, 'zhongzhou')
+    const b = localClockOf(DAY_TICKS, 'zhongzhou')
+    expect(b.day).toBe(a.day + 1)
+    expect(b.inDay).toBe(0)
   })
 })
