@@ -12,9 +12,11 @@
  */
 import {
   GREATER_H, GREATER_W, GRID, PROVINCE_SIZE, PROVINCES, WORLD_CENTER,
-  borderSegments, provinceIndexAt, provinceKey,
-  type BorderSegment, type Point,
+  borderSegments, gateLabel, localToWorld, provinceIndexAt, provinceKey,
+  type BorderSegment, type Point, type ProvinceIndex,
 } from './borderSegments'
+import { LANDMARKS, landmarkPos } from './landmarks'
+import { WAYSTATIONS } from '../waystation'
 
 /** 全域里一块域的多边形（四角，顺时针）与它的格索引 */
 export interface OverlayPolygon {
@@ -170,4 +172,47 @@ export function visibleGates(vp: OverlayViewport): readonly BorderSegment[] {
 /** 世界中心那一档视口，供「回到全图」按钮与初始化复用 */
 export function homeViewport(): OverlayViewport {
   return overlayViewport(0, WORLD_CENTER.x, WORLD_CENTER.y)
+}
+
+/** 旧「巴郡东郊」那一域就是中州（格栅 r1c1），旧坐标即它的域内局部坐标 */
+const ZHONGZHOU: ProvinceIndex = { col: 1, row: 1 }
+
+/** 旧图坐标 → 全域坐标；坏输入返回 null（复用 borderSegments 的域内换算守门） */
+export function oldToWorld(x: number, y: number): Point | null {
+  return localToWorld(ZHONGZHOU, x, y)
+}
+
+/** 叠层上一个可标注的图元。id/名字来自既有表，不另造一套 */
+export interface OverlayMarker {
+  id: string
+  name: string
+  kind: 'landmark' | 'waystation' | 'gate'
+  x: number
+  y: number
+}
+
+function buildMarkers(): OverlayMarker[] {
+  const out: OverlayMarker[] = []
+  for (const l of LANDMARKS) {
+    const p = landmarkPos(l)
+    const w = oldToWorld(p.x, p.y)
+    if (w) out.push({ id: l.id, name: l.name, kind: 'landmark', x: w.x, y: w.y })
+  }
+  for (const s of WAYSTATIONS) {
+    const w = oldToWorld(s.x, s.y)
+    if (w) out.push({ id: s.id, name: s.name, kind: 'waystation', x: w.x, y: w.y })
+  }
+  for (const s of borderSegments()) {
+    out.push({ id: s.id, name: gateLabel(s), kind: 'gate', x: s.gate.x, y: s.gate.y })
+  }
+  return out
+}
+
+/** 全部既有图元（地标 + 驿站 + 关隘）在全域的坐标，行优先顺序稳定 */
+const MARKERS: readonly OverlayMarker[] = buildMarkers()
+
+/** 当前视口内可见的图元。坐标全来自既有表，视口外的一律裁掉 */
+export function overlayMarkers(vp: OverlayViewport): readonly OverlayMarker[] {
+  if (!vp || !Number.isFinite(vp.span) || vp.span <= 0) return []
+  return MARKERS.filter((m) => inViewport(m.x, m.y, vp))
 }

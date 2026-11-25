@@ -2,10 +2,12 @@ import { describe, it, expect } from 'vitest'
 import {
   GREATER_W, GREATER_H, PROVINCE_SIZE, WORLD_CENTER, borderSegments,
 } from '../shared/world/borderSegments'
+import { LANDMARKS } from '../shared/world/landmarks'
+import { WAYSTATIONS } from '../shared/waystation'
 import {
   overlayPolygons, polygonById, polygonAt, zoomSteps, zoomStepAt,
   overlayViewport, worldToOverlay, overlayToWorld, inViewport,
-  visiblePolygons, visibleGates, homeViewport,
+  visiblePolygons, visibleGates, homeViewport, oldToWorld, overlayMarkers,
 } from '../shared/world/worldMapOverlay'
 
 describe('worldMapOverlay 全域多边形', () => {
@@ -122,5 +124,32 @@ describe('worldMapOverlay 边界与畸形视口守门', () => {
     expect(overlayToWorld(1e308, 0.5, home)).toBeNull()
     expect(overlayToWorld(0.5, -1e308, home)).toBeNull()
     expect(worldToOverlay(1e308, 0, { wx0: 0, wy0: 0, span: 1e-308 })).toBeNull()
+  })
+})
+
+describe('worldMapOverlay 接入既有世界数据', () => {
+  it('旧图坐标映射到中州全域坐标，坏坐标返回 null', () => {
+    expect(oldToWorld(4800, 4800)).toEqual(WORLD_CENTER)
+    expect(oldToWorld(0, 0)).toEqual({ x: PROVINCE_SIZE, y: PROVINCE_SIZE })
+    expect(oldToWorld(NaN, 100)).toBeNull()
+    expect(oldToWorld(PROVINCE_SIZE, 100)).toBeNull()
+  })
+
+  it('全图叠层把地标、驿站、关隘一起摆进世界坐标', () => {
+    const marks = overlayMarkers(homeViewport())
+    expect(marks).toHaveLength(LANDMARKS.length + WAYSTATIONS.length + borderSegments().length)
+    expect(marks.find((m) => m.name === '望竹台')?.kind).toBe('landmark')
+    expect(marks.find((m) => m.name === '中心村驿')?.kind).toBe('waystation')
+    expect(marks.find((m) => m.kind === 'gate')?.id).toMatch(/^[vh]-r\d-c\d$/)
+    expect(marks.every((m) => inViewport(m.x, m.y, homeViewport()))).toBe(true)
+  })
+
+  it('放大到中州时只剩本地图元与贴边关隘，远方图元被裁掉', () => {
+    const v = overlayViewport(2, WORLD_CENTER.x, WORLD_CENTER.y)
+    const marks = overlayMarkers(v)
+    expect(marks.length).toBeLessThan(LANDMARKS.length + WAYSTATIONS.length + borderSegments().length)
+    expect(marks.some((m) => m.kind === 'landmark')).toBe(true)
+    expect(marks.some((m) => m.kind === 'waystation')).toBe(true)
+    expect(marks.every((m) => inViewport(m.x, m.y, v))).toBe(true)
   })
 })
