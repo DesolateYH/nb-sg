@@ -8,9 +8,11 @@
  * 所有查询对坏输入统一返回 null / 空带，绝不把 NaN 海拔送进渲染或寻路。
  */
 import {
-  PROVINCE_SIZE, ALL_PROVINCES, provinceCell, provinceAt, localAt,
+  PROVINCE_SIZE, ALL_PROVINCES, provinceCell, provinceAt, localAt, worldAt,
+  regionAtWorld, provinceContentCounts, worldLandmarks, worldWaystations,
   type ProvinceId,
 } from './worldBounds'
+import type { RegionId } from './regions'
 
 export type AltitudeBand = 'foot' | 'slope' | 'highland' | 'snow'
 
@@ -228,4 +230,83 @@ export function passById(id: string, passId: string): MountainPass | null {
   if (!range || typeof passId !== 'string') return null
   const found = range.passes.find((p) => p.id === passId)
   return found ? { ...found } : null
+}
+
+/** 山口挂到既有世界数据后的锚点：世界坐标与地带现算，邻近地标/驿站只取 id */
+export interface MountainPassAnchor {
+  id: string
+  province: ProvinceId
+  pass: MountainPass
+  x: number
+  y: number
+  band: RegionId | null
+  landmarkId: string | null
+  waystationId: string | null
+}
+
+function nearestAnchorId(
+  anchors: readonly { id: string; x: number; y: number }[], x: number, y: number,
+): string | null {
+  let best: string | null = null
+  let bestD = Infinity
+  for (const a of anchors) {
+    const d = Math.hypot(a.x - x, a.y - y)
+    if (Number.isFinite(d) && d < bestD) { bestD = d; best = a.id }
+  }
+  return best
+}
+
+/** 十八处山口的世界锚点。地标/驿站仍从 worldBounds 的旧表映射现算，本层不抄坐标 */
+export function mountainPassAnchors(): MountainPassAnchor[] {
+  const landmarks = worldLandmarks()
+  const waystations = worldWaystations()
+  const out: MountainPassAnchor[] = []
+  for (const province of ALL_PROVINCES) {
+    const range = RANGES.get(province)!
+    for (const pass of range.passes) {
+      const world = worldAt(province, pass.x, pass.y)
+      if (!world) continue
+      out.push({
+        id: pass.id,
+        province,
+        pass: { ...pass },
+        x: world.x,
+        y: world.y,
+        band: regionAtWorld(world.x, world.y),
+        landmarkId: nearestAnchorId(landmarks, world.x, world.y),
+        waystationId: nearestAnchorId(waystations, world.x, world.y),
+      })
+    }
+  }
+  return out
+}
+
+export interface MountainProvinceSummary {
+  province: ProvinceId
+  name: string
+  snowLine: number
+  passCount: number
+  ridgeSpan: number
+  landmarks: number
+  waystations: number
+  towns: number
+}
+
+/** 九域一行：山脉数据与既有内容普查逐域对齐 */
+export function mountainProvinceSummary(): MountainProvinceSummary[] {
+  const counts = provinceContentCounts()
+  return ALL_PROVINCES.map((province, i) => {
+    const range = RANGES.get(province)!
+    const bounds = rangeBounds(province)!
+    return {
+      province,
+      name: range.name,
+      snowLine: range.snowLine,
+      passCount: range.passes.length,
+      ridgeSpan: bounds.maxX - bounds.minX,
+      landmarks: counts[i].landmarks,
+      waystations: counts[i].waystations,
+      towns: counts[i].towns,
+    }
+  })
 }

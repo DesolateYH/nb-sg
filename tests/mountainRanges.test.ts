@@ -1,8 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { PROVINCE_SIZE, ALL_PROVINCES, worldAt } from '../shared/world/worldBounds'
+import {
+  PROVINCE_SIZE, ALL_PROVINCES, worldAt, provinceContentCounts,
+  worldLandmarks, worldWaystations,
+} from '../shared/world/worldBounds'
+import { regionOf } from '../shared/world/regions'
 import {
   mountainRangeOf, altitudeAt, altitudeAtWorld, altitudeBandOf,
   nearestPass, climbCostBetween, elevationProfile, rangeBounds, passById,
+  mountainPassAnchors, mountainProvinceSummary,
 } from '../shared/world/mountainRanges'
 
 describe('mountainRanges 九域山脊核心', () => {
@@ -123,5 +128,40 @@ describe('mountainRanges 边界与极值守门', () => {
     expect(altitudeAt('zhongzhou', -Infinity, 0)).toBeNull()
     expect(climbCostBetween('zhongzhou', 0, 0, 1e308, 0)).toBeNull()
     expect(climbCostBetween('zhongzhou', 0, -Infinity, 10, 0)).toBeNull()
+  })
+})
+
+describe('mountainRanges 与既有世界数据集成', () => {
+  it('每个山口锚点都能换算到世界坐标，地带与邻近锚点都来自既有表', () => {
+    const anchors = mountainPassAnchors()
+    expect(anchors).toHaveLength(18)
+    const landmarkIds = new Set(worldLandmarks().map((a) => a.id))
+    const waystationIds = new Set(worldWaystations().map((a) => a.id))
+    for (const a of anchors) {
+      expect(ALL_PROVINCES).toContain(a.province)
+      expect(Number.isFinite(a.x) && Number.isFinite(a.y)).toBe(true)
+      expect(worldAt(a.province, a.pass.x, a.pass.y)).toEqual({ x: a.x, y: a.y })
+      expect(a.band === null || regionOf(a.band) !== null).toBe(true)
+      expect(a.landmarkId === null || landmarkIds.has(a.landmarkId)).toBe(true)
+      expect(a.waystationId === null || waystationIds.has(a.waystationId)).toBe(true)
+    }
+    expect(mountainPassAnchors()).toEqual(anchors)
+  })
+
+  it('九域汇总的行数、山口数与内容普查与既有表逐行对齐', () => {
+    const rows = mountainProvinceSummary()
+    const census = provinceContentCounts()
+    expect(rows).toHaveLength(9)
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]
+      expect(row.province).toBe(ALL_PROVINCES[i])
+      expect(row.passCount).toBe(2)
+      expect(row.name).toBe(mountainRangeOf(row.province)!.name)
+      expect(Number.isFinite(row.snowLine) && Number.isFinite(row.ridgeSpan)).toBe(true)
+      expect(row.landmarks).toBe(census[i].landmarks)
+      expect(row.waystations).toBe(census[i].waystations)
+      expect(row.towns).toBe(census[i].towns)
+    }
+    expect(mountainProvinceSummary()).toEqual(rows)
   })
 })
