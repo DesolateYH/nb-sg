@@ -243,3 +243,48 @@ export function travelQuote(
     waitedCycles: fallback.waitedCycles,
   }
 }
+
+// ---------- 派生 / 呈现 ----------
+
+export interface TravelRouteRow {
+  name: string
+  value: string
+  tone: 'good' | 'warn' | 'muted'
+}
+
+/** 行程概览五行：域名路线、关隘数、过路费、耗时、等待轮次。 */
+export function travelRouteRows(
+  quote: TravelQuote | null | undefined,
+): TravelRouteRow[] {
+  if (!quote) return []
+  const names = quote.path.map((id) => provinceOf(id)?.name ?? id).join(' → ')
+  return [
+    { name: '路线', value: names, tone: 'good' },
+    { name: '关隘', value: `${quote.gates.length} 道`, tone: 'good' },
+    { name: '过路费', value: `${quote.fee} 五铢`, tone: 'warn' },
+    { name: '耗时', value: `${quote.seconds.toFixed(1)}s`, tone: 'good' },
+    { name: '等待', value: quote.waitedCycles > 0
+      ? `${quote.waitedCycles} 轮` : '即行',
+    tone: quote.waitedCycles > 0 ? 'warn' : 'muted' },
+  ]
+}
+
+/** 一行行程文案。 */
+export function travelRouteText(quote: TravelQuote | null | undefined): string {
+  return travelRouteRows(quote).map((r) => `${r.name} ${r.value}`).join(' · ')
+}
+
+export interface GateLegendRow {
+  id: string
+  a: ProvinceId
+  b: ProvinceId
+  fee: number
+  offset: number
+}
+
+/** 关隘图例：十二道关隘的费用与关闭相位，全从 travelGraph 派生。 */
+export function travelGateLegendRows(): GateLegendRow[] {
+  return travelGraph().map((e) => ({
+    id: e.id, a: e.a, b: e.b, fee: e.fee, offset: e.offset,
+  }))
+}

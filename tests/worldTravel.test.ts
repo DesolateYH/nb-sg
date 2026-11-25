@@ -15,6 +15,9 @@ import {
   gateClockText,
   travelLegs,
   travelQuote,
+  travelRouteRows,
+  travelRouteText,
+  travelGateLegendRows,
 } from '../shared/world/worldTravel'
 
 describe('stationDistance 守门', () => {
@@ -195,5 +198,31 @@ describe('worldTravel R3 与既有数据集成', () => {
     expect(q.path[0]).toBe('beimo')
     expect(q.gates).toHaveLength(4)
     expect(travelQuote('beimo', 'bogus', 0)).toBeNull()
+  })
+})
+
+describe('worldTravel R4 派生/呈现', () => {
+  it('travelRouteRows 五行读数与 quote 同源', () => {
+    const rows = travelRouteRows(travelQuote('beimo', 'nanjiang', 0))
+    expect(rows.map((r) => r.name)).toEqual(['路线', '关隘', '过路费', '耗时', '等待'])
+    expect(rows[0].value).toContain('北漠')
+    expect(rows[0].value).toContain('南疆')
+    expect(rows[1].value).toBe('4 道')
+    expect(rows[4].value).toBe('即行')
+    expect(travelRouteRows(null)).toEqual([])
+  })
+
+  it('travelRouteText 串联五行', () => {
+    const text = travelRouteText(travelQuote('beimo', 'nanjiang', 0))
+    expect(text).toContain('过路费')
+    expect(text).toContain('即行')
+  })
+
+  it('travelGateLegendRows 十二行，费用/相位齐全且确定性', () => {
+    const rows = travelGateLegendRows()
+    expect(rows).toHaveLength(12)
+    expect(rows[0].fee).toBeGreaterThan(0)
+    expect(rows[0].offset).toBeGreaterThan(0)
+    expect(travelGateLegendRows()).toEqual(rows)
   })
 })
