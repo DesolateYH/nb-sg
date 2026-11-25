@@ -211,3 +211,102 @@ export function bossLegendRows(): BossLegendRow[] {
     }
   })
 }
+
+// ---------- 不变量审计 ----------
+
+export interface WorldBossAudit {
+  ok: boolean
+  samples: number
+  mismatch: string[]
+}
+
+/** 固定种子 LCG：审计可复现，调用顺序不影响结果。 */
+function auditRng(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+/**
+ * 对域 BOSS 层做确定性一致性抽查：静态表（九域配置、图例、倍率）每次都查；
+ * 随机样本检查窗口读数有界、开窗只在偶数轮、开域才有实例且只此一域、
+ * 分账不超过满额、状态/倒计时文案与窗口同判、同输入两次派生完全相同。
+ * samples 非整数 / 负数按 0，上限 1000 防跑飞。
+ */
+export function worldBossAudit(samples = 200): WorldBossAudit {
+  const total = Number.isInteger(samples) ? Math.max(0, Math.min(1000, samples)) : 0
+  const mismatch: string[] = []
+  const mobTypes = new Set(['zhuyeqing', 'xiaomihou', 'hongdiao', 'xiaohongzhu'])
+
+  const legend = bossLegendRows()
+  if (legend.length !== PROVINCES.length) mismatch.push('legend length')
+  for (const row of legend) {
+    const cfg = bossConfigOf(row.provinceId)
+    if (!cfg || !mobTypes.has(cfg.mobType)) mismatch.push(`config ${row.provinceId}`)
+    if (cfg && (cfg.hpMul <= 0 || cfg.expMul <= 0 || cfg.dropRolls <= 0)) {
+      mismatch.push(`multiplier ${row.provinceId}`)
+    }
+    if (row.bossName !== cfg?.name) mismatch.push(`legend name ${row.provinceId}`)
+  }
+
+  const rand = auditRng(0x30515a7)
+  for (let k = 0; k < total; k++) {
+    const tick = rand() < 0.2
+      ? -Math.floor(rand() * 4 * TICKS_PER_BOSS_CYCLE)
+      : Math.floor(rand() * (Number.MAX_SAFE_INTEGER - 4 * TICKS_PER_BOSS_CYCLE))
+    const w = bossWindowAt(tick)
+    if (w.into < 0 || w.into >= TICKS_PER_BOSS_CYCLE ||
+        w.remain < 0 || w.remain > BOSS_WINDOW_TICKS) {
+      mismatch.push(`sample ${k}: window bounds`)
+    }
+    if (!w.open && w.remain !== 0) mismatch.push(`sample ${k}: closed remain`)
+    if (w.open && w.cycle % BOSS_EVERY_N_CYCLES !== 0) {
+      mismatch.push(`sample ${k}: odd open`)
+    }
+
+    const active = activeProvinceAt(tick)
+    if (w.open && !active) mismatch.push(`sample ${k}: open without active`)
+    if (!w.open && active) mismatch.push(`sample ${k}: closed with active`)
+    const boss = active ? provinceBossAt(tick, active) : null
+    if (active && !boss) mismatch.push(`sample ${k}: active without boss`)
+    if (boss && boss.remain !== w.remain) mismatch.push(`sample ${k}: remain drift`)
+    if (boss && boss.provinceId !== active) mismatch.push(`sample ${k}: province drift`)
+    const other = PROVINCES.find((p) => p.id !== active)
+    if (other && provinceBossAt(tick, other.id)) {
+      mismatch.push(`sample ${k}: second boss`)
+    }
+
+    if (boss) {
+      const full = bossRewardFor(tick, active!, 12, 100, 100)
+      const part = bossRewardFor(tick, active!, 12, 30, 100)
+      if (![full.exp, full.wuzhu, full.dropRolls].every(
+        (v) => Number.isSafeInteger(v) && v >= 0,
+      ) || part.exp > full.exp || part.wuzhu > full.wuzhu) {
+        mismatch.push(`sample ${k}: reward share`)
+      }
+      const text = bossStatusText(tick, active!)
+      if (!text.includes(boss.name) || !text.includes('剩余')) {
+        mismatch.push(`sample ${k}: status text`)
+      }
+    } else {
+      if (!bossStatusText(tick, 'beimo').includes('无')) {
+        mismatch.push(`sample ${k}: closed status text`)
+      }
+    }
+    const countdown = bossCountdownText(tick, 'beimo')
+    if (!countdown.startsWith(w.open ? '剩余' : '距开启')) {
+      mismatch.push(`sample ${k}: countdown`)
+    }
+
+    const bossAgain = active ? provinceBossAt(tick, active) : null
+    if (JSON.stringify(bossWindowAt(tick)) !== JSON.stringify(w) ||
+        JSON.stringify(bossAgain) !== JSON.stringify(boss) ||
+        activeProvinceAt(tick) !== active) {
+      mismatch.push(`sample ${k}: non-deterministic`)
+    }
+  }
+
+  return { ok: mismatch.length === 0, samples: total, mismatch }
+}

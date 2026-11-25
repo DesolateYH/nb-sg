@@ -13,6 +13,7 @@ import {
   bossStatusText,
   bossCountdownText,
   bossLegendRows,
+  worldBossAudit,
 } from '../shared/world/worldBosses'
 import { bossBaseReward, bossRewardShare } from '../shared/worldBossReward'
 import { MOBS } from '../shared/mobs'
@@ -145,5 +146,34 @@ describe('worldBosses R4 派生/呈现', () => {
     expect(rows[0].bossName).toContain('守关')
     expect(rows.every((r) => r.mobType.length > 0)).toBe(true)
     expect(bossLegendRows()).toEqual(rows)
+  })
+})
+
+describe('worldBosses R5 不变量审计', () => {
+  it('默认确定性抽查通过全部 BOSS 不变量', () => {
+    const a = worldBossAudit()
+    expect(a.ok).toBe(true)
+    expect(a.mismatch).toEqual([])
+    expect(a.samples).toBeGreaterThan(0)
+  })
+
+  it('samples 参数守门：0 / 负数 / 非整数 / 超大数 / 非数字', () => {
+    expect(worldBossAudit(0).samples).toBe(0)
+    expect(worldBossAudit(-3).samples).toBe(0)
+    expect(worldBossAudit(2.5).samples).toBe(0)
+    expect(worldBossAudit(1e9).samples).toBe(1000)
+    expect(worldBossAudit('10' as unknown as number).samples).toBe(0)
+    expect(worldBossAudit(NaN).samples).toBe(0)
+  })
+
+  it('确定性：两次默认审计逐字段相同', () => {
+    expect(worldBossAudit()).toEqual(worldBossAudit())
+  })
+
+  it('每次从同一随机种子起步，不被上一次调用带偏', () => {
+    const a = worldBossAudit(40)
+    worldBossAudit(200)
+    const b = worldBossAudit(40)
+    expect(a).toEqual(b)
   })
 })
