@@ -111,6 +111,12 @@ class OpenHeap {
 export function lineOfSight(
   g: Grid, ax: number, ay: number, bx: number, by: number,
 ): boolean {
+  // 网格与端点都可能是外部输入（快照 / 手输坐标）：坏网格直接拒，
+  // 小数端点不许进 cells 索引 —— 小数下标在 TypedArray 上静默读到 undefined，
+  // 看起来只是「不可见」，实际是悄悄读了一个不存在的格子。
+  if (!g || !Number.isFinite(g.w) || !Number.isFinite(g.h) || !g.cells
+    || !Number.isInteger(ax) || !Number.isInteger(ay)
+    || !Number.isInteger(bx) || !Number.isInteger(by)) return false
   if (!inBounds(g, ax, ay) || !inBounds(g, bx, by)) return false
   // 视线是「这两格之间有没有遮挡」，与谁写在前面无关。Bresenham 的平手
   // 规则在反向走时会挑另一条对角缝，同一对端点正反查询结果会不同
