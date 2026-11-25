@@ -11,6 +11,10 @@ import {
   worldRoute,
   routeGateIds,
   worldRouteWithFallback,
+  gateCenter,
+  gateClockText,
+  travelLegs,
+  travelQuote,
 } from '../shared/world/worldTravel'
 
 describe('stationDistance 守门', () => {
@@ -156,5 +160,40 @@ describe('worldTravel R2 边界/关隘关闭回退', () => {
     expect(r).not.toBeNull()
     expect(r!.waitedCycles).toBeGreaterThanOrEqual(0)
     expect(r!.waitedCycles).toBeLessThan(GATE_PERIOD)
+  })
+})
+
+describe('worldTravel R3 与既有数据集成', () => {
+  const edge = travelGraph().find((e) => e.id === 'gate-beimo-tianqiong')!
+
+  it('gateCenter 取两域中心的中点，坏 edge 返回 null', () => {
+    const c = gateCenter(edge)
+    expect(c).not.toBeNull()
+    expect(c!.x).toBeCloseTo((4800 + 14400) / 2)
+    expect(c!.y).toBeCloseTo(4800)
+    expect(gateCenter(null as never)).toBeNull()
+  })
+
+  it('gateClockText 复用既有 clockAtPosition，给本地钟点与相位', () => {
+    const t = gateClockText(edge, 0)
+    expect(t).toMatch(/\d\d:\d\d/)
+    expect(t).toContain('夜')
+    expect(gateClockText(null as never, 0)).toBe('')
+  })
+
+  it('travelLegs 逐跳给出关隘/费用/距离/秒数', () => {
+    const legs = travelLegs(worldRoute('beimo', 'nanjiang', 0))
+    expect(legs).toHaveLength(4)
+    expect(legs[0].gateId).toBe('gate-beimo-tianqiong')
+    expect(legs.every((l) => l.fee > 0 && l.dist > 0 && l.seconds > 0)).toBe(true)
+  })
+
+  it('travelQuote 汇总费用/秒数，坏输入返回 null', () => {
+    const q = travelQuote('beimo', 'nanjiang', 0)!
+    expect(q.fee).toBeGreaterThan(0)
+    expect(q.seconds).toBeGreaterThan(0)
+    expect(q.path[0]).toBe('beimo')
+    expect(q.gates).toHaveLength(4)
+    expect(travelQuote('beimo', 'bogus', 0)).toBeNull()
   })
 })

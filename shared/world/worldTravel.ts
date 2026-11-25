@@ -8,8 +8,11 @@
  * ⚠ 关隘周期（一轮 5 分钟）、过路费、轮换规则全部 demo 自创；官方无跨域旅行。
  */
 import { TICK_RATE } from '../constants'
+import { walkSeconds } from '../travel'
+import { clockAtPosition, formatClockHour } from './worldClock'
 import {
-  PROVINCES, provinceNeighbors, provinceOf, type ProvinceId,
+  PROVINCES, PROVINCE_SIZE, provinceNeighbors, provinceOf, worldPosOf,
+  type ProvinceId,
 } from './provinces'
 
 /** 一轮 300 秒；每 4 轮关一次某批关隘。 */
@@ -154,4 +157,89 @@ export function worldRouteWithFallback(
     if (route) return { route, waitedCycles: i }
   }
   return null
+}
+
+// ---------- 与既有数据的集成 ----------
+
+/** 跨域步速：沿用旧图剑侍的 220px/s，不另造一套速度表。 */
+export const TRAVEL_SPEED = 220
+
+function provinceCenter(id: ProvinceId): { x: number; y: number } | null {
+  return worldPosOf(id, PROVINCE_SIZE / 2, PROVINCE_SIZE / 2)
+}
+
+/** 关隘锚点取两域中心的中点；坏 edge 返回 null。 */
+export function gateCenter(edge: TravelEdge): { x: number; y: number } | null {
+  if (!edge) return null
+  const a = provinceCenter(edge.a)
+  const b = provinceCenter(edge.b)
+  if (!a || !b) return null
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+}
+
+/** 关隘处本地钟点文案，复用 worldClock 的域时差与晨昏表。 */
+export function gateClockText(edge: TravelEdge, tick: number): string {
+  const c = gateCenter(edge)
+  if (!c) return ''
+  const clock = clockAtPosition(c.x, c.y, tick)
+  return `${formatClockHour(clock.localHour)} ${clock.phase.name}`
+}
+
+export interface TravelLeg {
+  from: ProvinceId
+  to: ProvinceId
+  gateId: string
+  fee: number
+  dist: number
+  seconds: number
+}
+
+/**
+ * 路径逐跳：关隘 id / 过路费从 travelGraph 现取，距离取两域中心间距，
+ * 秒数复用既有 walkSeconds —— 不在跨域层另算一套移动时间。
+ */
+export function travelLegs(route: WorldRoute | null | undefined): TravelLeg[] {
+  if (!route || !Array.isArray(route.path)) return []
+  const edges = travelGraph()
+  const legs: TravelLeg[] = []
+  for (let i = 1; i < route.path.length; i++) {
+    const from = route.path[i - 1]
+    const to = route.path[i]
+    const id = gateId(from, to) ?? ''
+    const edge = edges.find((e) => e.id === id)
+    const a = provinceCenter(from)
+    const b = provinceCenter(to)
+    const dist = a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 0
+    legs.push({
+      from, to, gateId: id,
+      fee: edge?.fee ?? 0,
+      dist,
+      seconds: walkSeconds(dist, TRAVEL_SPEED),
+    })
+  }
+  return legs
+}
+
+export interface TravelQuote {
+  path: ProvinceId[]
+  fee: number
+  seconds: number
+  gates: string[]
+  waitedCycles: number
+}
+
+/** 一整趟 travel 的费用/耗时/关隘清单，全部从路径现算。 */
+export function travelQuote(
+  from: string, to: string, tick: number,
+): TravelQuote | null {
+  const fallback = worldRouteWithFallback(from, to, tick)
+  if (!fallback) return null
+  const legs = travelLegs(fallback.route)
+  return {
+    path: fallback.route.path,
+    fee: legs.reduce((sum, l) => sum + l.fee, 0),
+    seconds: legs.reduce((sum, l) => sum + l.seconds, 0),
+    gates: legs.map((l) => l.gateId),
+    waitedCycles: fallback.waitedCycles,
+  }
 }
