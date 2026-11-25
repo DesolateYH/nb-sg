@@ -11,7 +11,9 @@
  * 晨昏系统）；结构性部分只有"一天=DAY_TICKS"与九域 id，沿用既有常量与 provinces。
  */
 import { DAY_LENGTH_S, TICK_RATE } from '../constants'
-import { provinceOf, type ProvinceId } from './provinces'
+import { provinceOf, provinceAt, worldPosOf, type ProvinceId } from './provinces'
+import { waystationOf } from '../waystation'
+import { seasonAt, type Season } from './season'
 
 /** 一天的 tick 数：与季节/昼夜共用同一条时间轴。 */
 export const DAY_TICKS = DAY_LENGTH_S * TICK_RATE
@@ -172,5 +174,81 @@ export function phaseProgressInDay(inDay: number): PhaseProgress {
     phase,
     progress: span.spanTicks > 0 ? into / span.spanTicks : 0,
     remainS: (span.spanTicks - into) / TICK_RATE,
+  }
+}
+
+// ---------- 与既有数据的集成 ----------
+
+export interface PositionClock extends ClockReading {
+  /** 坐标落在哪一域；域外 / 非有限坐标为 null */
+  provinceId: ProvinceId | null
+  /** 坐标是否能解析到一域 */
+  positionValid: boolean
+}
+
+/**
+ * 全域坐标 → 所在域 → 该域本地钟点。坐标必须能经 provinceAt 落到九域之一，
+ * 否则保留中州钟点但把 provinceId 置 null、positionValid 置 false —— 不拿一个
+ * 域外的假坐标冒充中州驿站。
+ */
+export function clockAtPosition(x: number, y: number, tick: number): PositionClock {
+  const province = Number.isFinite(x) && Number.isFinite(y) ? provinceAt(x, y) : null
+  const id: ProvinceId = province?.id ?? 'zhongzhou'
+  return {
+    ...clockPhaseAt(tick, id),
+    provinceId: province?.id ?? null,
+    positionValid: !!province,
+  }
+}
+
+/**
+ * 旧地图坐标（0..MAP_W）属于「中州·巴郡」，先用 worldPosOf 换到全域坐标再取钟点。
+ * 不能直接把旧坐标喂给 clockAtPosition —— 那会被 provinces 当成北漠格栅的局部坐标。
+ */
+export function clockAtOldMap(x: number, y: number, tick: number): PositionClock {
+  const pos = worldPosOf('zhongzhou', x, y)
+  if (!pos) {
+    return { ...clockPhaseAt(tick, 'zhongzhou'), provinceId: null, positionValid: false }
+  }
+  return clockAtPosition(pos.x, pos.y, tick)
+}
+
+export interface StationClock extends PositionClock {
+  /** 驿站碑名；未知 id 为空串 */
+  stationName: string
+}
+
+/** 驿站 id → 该站所在域的钟点，站名复用 waystationOf，不另抄一份。 */
+export function clockAtWaystation(id: string, tick: number): StationClock {
+  const w = waystationOf(id)
+  if (!w) {
+    return { ...clockAtPosition(NaN, NaN, tick), stationName: '' }
+  }
+  return { ...clockAtOldMap(w.x, w.y, tick), stationName: w.name }
+}
+
+export interface CalendarStamp {
+  /** 全域日序（从 tick 现算） */
+  day: number
+  season: Season
+  phase: ClockPhase
+  /** 中州本地钟点 */
+  localHour: number
+  text: string
+}
+
+/**
+ * 历法读数：日序 + 四季（复用 seasonAt）+ 晨昏（复用中州钟点）拼成一行文案。
+ * 全部从 tick 现算，两端同值，不进协议、不进存档。
+ */
+export function calendarOf(tick: number): CalendarStamp {
+  const reading = clockPhaseAt(tick, 'zhongzhou')
+  const season = seasonAt(tick)
+  return {
+    day: reading.day,
+    season,
+    phase: reading.phase,
+    localHour: reading.localHour,
+    text: `第 ${reading.day + 1} 日 · ${season.name} · ${reading.phase.name}`,
   }
 }

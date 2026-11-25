@@ -9,7 +9,14 @@ import {
   clockPhaseAt,
   phaseSpanOf,
   phaseProgressInDay,
+  clockAtPosition,
+  clockAtOldMap,
+  clockAtWaystation,
+  calendarOf,
 } from '../shared/world/worldClock'
+import { WORLD_CENTER } from '../shared/world/provinces'
+import { WAYSTATIONS } from '../shared/waystation'
+import { seasonAt } from '../shared/world/season'
 
 describe('worldClock R1 域时差与晨昏地基', () => {
   it('一天 9600 tick，四相起止 tick 是整点且按序覆盖', () => {
@@ -109,5 +116,52 @@ describe('worldClock R2 边界/极值/守门', () => {
     const b = localClockOf(DAY_TICKS, 'zhongzhou')
     expect(b.day).toBe(a.day + 1)
     expect(b.inDay).toBe(0)
+  })
+})
+
+describe('worldClock R3 与既有数据集成', () => {
+  it('clockAtPosition 全域坐标落域，坏/域外坐标退中州并标记无效', () => {
+    const c = clockAtPosition(WORLD_CENTER.x, WORLD_CENTER.y, DAY_TICKS)
+    expect(c.provinceId).toBe('zhongzhou')
+    expect(c.inDay).toBe(0)
+    const north = clockAtPosition(100, 100, DAY_TICKS)
+    expect(north.provinceId).toBe('beimo')
+    expect(north.offsetTicks).toBe(800)
+    const bad = clockAtPosition(NaN, 0, 0)
+    expect(bad.positionValid).toBe(false)
+    expect(bad.provinceId).toBeNull()
+    expect(clockAtPosition(1e9, 0, 0).positionValid).toBe(false)
+  })
+
+  it('clockAtOldMap 把旧图坐标当中州局部坐标，中心村落在中州', () => {
+    const c = clockAtOldMap(4800, 4800, 0)
+    expect(c.provinceId).toBe('zhongzhou')
+    expect(c.offsetTicks).toBe(0)
+    expect(c.positionValid).toBe(true)
+    expect(clockAtOldMap(NaN, 4800, 0).positionValid).toBe(false)
+  })
+
+  it('clockAtWaystation 九站都读得出站名与钟点，坏 id 退中州且不冒充站名', () => {
+    for (const w of WAYSTATIONS) {
+      const c = clockAtWaystation(w.id, 1234)
+      expect(c.stationName).toBe(w.name)
+      expect(c.provinceId).toBe('zhongzhou')
+      expect(c.valid).toBe(true)
+    }
+    const bad = clockAtWaystation('bogus', 1234)
+    expect(bad.stationName).toBe('')
+    expect(bad.valid).toBe(true)
+    expect(bad.positionValid).toBe(false)
+  })
+
+  it('calendarOf 把日序/季节/晨昏拼成一条历法读数', () => {
+    const cal = calendarOf(0)
+    expect(cal.day).toBe(0)
+    expect(cal.season.id).toBe(seasonAt(0).id)
+    expect(cal.phase.id).toBe('night')
+    expect(cal.text).toContain('夜')
+    expect(cal.text).toContain(cal.season.name)
+    const later = calendarOf(DAY_TICKS * 2 + 100)
+    expect(later.day).toBe(2)
   })
 })
