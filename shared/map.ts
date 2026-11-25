@@ -682,7 +682,7 @@ export function clampToWalkable(map: MapDef, x: number, y: number): Waypoint {
  * 世界几何读取实际小数坐标；整数 A* 的代价、启发式和平手规则不受影响。
  * 两端对同一输入运行同一纯函数，不量化角色位置或精确落点。
  */
-function worldLineOfSight(g: Grid, from: Waypoint, to: Waypoint): boolean {
+export function worldLineOfSight(g: Grid, from: Waypoint, to: Waypoint): boolean {
   const start = cellOf(from.x, from.y)
   const end = cellOf(to.x, to.y)
   if (!lineOfSight(g, start.cx, start.cy, end.cx, end.cy)) return false
