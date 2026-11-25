@@ -108,3 +108,40 @@ export function comboChainText(
   const count = normalizeComboState(state).count
   return `${label} · ${count} 连`
 }
+
+// ---------- 派生 / 呈现 ----------
+
+export interface ComboBoundaryRow {
+  name: string
+  value: string
+  tone: 'good' | 'warn' | 'muted'
+}
+
+/** 四格连招读数：连击档、窗口余秒、连招加成、组合技加成，全从同一状态派生。 */
+export function comboBoundaryRows(
+  state: ComboState | null | undefined, now: number, from: string, to: string,
+): ComboBoundaryRow[] {
+  const s = normalizeComboState(state)
+  const open = comboWindowOpen(now, s.lastAt)
+  const comboPct = comboBasisPoints(s.count) / 100
+  const chainPct = chainBasisPoints(from, to) / 100
+  const remain = open
+    ? Math.max(0, COMBO_WINDOW_S - (now - s.lastAt)).toFixed(1) + 's'
+    : '已断'
+  return [
+    { name: '连击', value: `${s.count} 连`, tone: s.count > 0 ? 'good' : 'muted' },
+    { name: '窗口', value: remain, tone: open ? 'good' : 'warn' },
+    { name: '连招加成', value: `+${comboPct}%`, tone: comboPct > 0 ? 'good' : 'muted' },
+    { name: '组合技', value: chainPct > 0 ? `+${chainPct}%` : '未成链',
+      tone: chainPct > 0 ? 'good' : 'muted' },
+  ]
+}
+
+/** 一行连招概览文案。 */
+export function comboBoundaryText(
+  state: ComboState | null | undefined, now: number, from: string, to: string,
+): string {
+  return comboBoundaryRows(state, now, from, to)
+    .map((r) => `${r.name} ${r.value}`)
+    .join(' · ')
+}

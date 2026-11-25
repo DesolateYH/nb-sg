@@ -9,6 +9,8 @@ import {
   chainBasisPoints,
   comboCastDamage,
   comboChainText,
+  comboBoundaryRows,
+  comboBoundaryText,
 } from '../shared/comboBoundary'
 import type { ComboState } from '../shared/combo'
 
@@ -90,5 +92,30 @@ describe('comboBoundary R3 与既有连招数据集成', () => {
     expect(comboChainText({ count: 3 } as ComboState, '旋风箭', '追风逐电'))
       .toContain('3 连')
     expect(comboChainText({ count: 3 } as ComboState, '', '')).toContain('未成链')
+  })
+})
+
+describe('comboBoundary R4 派生/呈现', () => {
+  it('comboBoundaryRows 四行读数与状态同源', () => {
+    const rows = comboBoundaryRows(
+      { count: 3, lastAt: 10, lastSlot: 1 }, 12, '旋风箭', '追风逐电',
+    )
+    expect(rows.map((r) => r.name)).toEqual(['连击', '窗口', '连招加成', '组合技'])
+    expect(rows[0].value).toBe('3 连')
+    expect(rows[1].value).toBe('1.0s')
+    expect(rows[2].value).toBe('+10%')
+    expect(rows[3].value).toBe('+15%')
+  })
+
+  it('comboBoundaryText 串联四格，断连/坏输入给可读文案', () => {
+    const text = comboBoundaryText(
+      { count: 3, lastAt: 10, lastSlot: 1 }, 12, '', '',
+    )
+    expect(text).toContain('3 连')
+    expect(text).toContain('未成链')
+    expect(comboBoundaryText(
+      { count: 3, lastAt: 10, lastSlot: 1 }, 20, '', '',
+    )).toContain('已断')
+    expect(comboBoundaryText(null, NaN, '', '')).toContain('0 连')
   })
 })
