@@ -11,7 +11,13 @@
  */
 export function pavingRadiusAt(angle: number): number {
   if (!Number.isFinite(angle)) return 208
-  return 208 + Math.sin(angle * 3 + 1.4) * 26 + Math.sin(angle * 7 - 0.5) * 14
+  // 角度本身有限不代表乘完还有限：1e308 * 3 会溢出成 Infinity，
+  // Math.sin(Infinity) 是 NaN，半径就成了 NaN。先查两次乘加的结果，
+  // 普通角度下与旧公式逐位一致，只有溢出/非有限才回退中性半径。
+  const k1 = angle * 3 + 1.4
+  const k2 = angle * 7 - 0.5
+  if (!Number.isFinite(k1) || !Number.isFinite(k2)) return 208
+  return 208 + Math.sin(k1) * 26 + Math.sin(k2) * 14
 }
 
 export interface PavingPoint { x: number; y: number }
