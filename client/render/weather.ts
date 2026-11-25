@@ -1,8 +1,10 @@
 import type Phaser from 'phaser'
-import { weatherAt, type Weather, type WeatherId } from '../../shared/weather'
+import {
+  weatherAt, weatherName, WEATHER_IDS, type Weather, type WeatherId,
+} from '../../shared/weather'
 import type { Wind } from './ambient'
 import { mix } from './light'
-import { dayTimeOf, skyOf } from './sky'
+import { dayTimeOf, dayPhase, skyOf } from './sky'
 import { Y_SCALE } from './project'
 
 /**
@@ -214,6 +216,44 @@ export function screenVeil(tick: number): ScreenVeil {
     skyAlpha: sky.alpha,
     weatherAlpha: veil.alpha,
   }
+}
+
+/** 遮蔽读数写成整数百分比，供面板一眼读出「视野几成」。 */
+export function veilPercent(w: Weather): number {
+  return Math.round(veilCover(w) * 100)
+}
+
+/** 四种天气的遮蔽图例：名称取既有 weatherName，浓度取满强度遮蔽，不另抄常量。 */
+export interface VeilLegendRow {
+  id: WeatherId
+  label: string
+  color: number
+  cover: number
+}
+
+export function veilLegend(): VeilLegendRow[] {
+  return WEATHER_IDS.map((id) => {
+    const full: Weather = { id, strength: 1 }
+    return {
+      id,
+      label: weatherName(id),
+      color: weatherVeil(full).color,
+      cover: veilCover(full),
+    }
+  })
+}
+
+/** 单条天气面板文案。坏对象/未知 id 退化成晴天，不把原型链键写进玩家看的文本。 */
+export function veilCaption(w: Weather): string {
+  const id = w && typeof w === 'object' && typeof w.id === 'string' ? w.id : 'clear'
+  return `${weatherName(id as WeatherId)} · 遮蔽${veilPercent(w)}%`
+}
+
+/** 整屏状态行：时辰 + 天气 + 合成遮蔽。坏 tick 与晴天天同读法。 */
+export function screenVeilCaption(tick: number): string {
+  const phase = dayPhase(dayTimeOf(tick))
+  const weather = weatherAt(tick)
+  return `${phase} · ${weatherName(weather.id)} · 遮蔽${Math.round(screenVeil(tick).alpha * 100)}%`
 }
 
 /** 这一刻的全屏色罩。与 sky 那层叠在一起 —— 两层各说一件事：天色与天气 */

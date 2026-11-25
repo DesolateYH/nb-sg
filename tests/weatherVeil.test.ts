@@ -5,10 +5,13 @@
  * 「遮蔽读数随天气单调」「坏输入不把 NaN 送进 Graphics」这类契约。
  */
 import { describe, it, expect } from 'vitest'
-import { veilCover, weatherVeil, wetVeil, screenVeil } from '../client/render/weather'
-import { weatherAt, WEATHER_SPELL_S } from '../shared/weather'
+import {
+  veilCover, weatherVeil, wetVeil, screenVeil,
+  veilPercent, veilCaption, veilLegend, screenVeilCaption,
+} from '../client/render/weather'
+import { weatherAt, weatherName, WEATHER_IDS, WEATHER_SPELL_S } from '../shared/weather'
 import { TICK_RATE } from '../shared/constants'
-import { dayTimeOf, skyOf } from '../client/render/sky'
+import { dayTimeOf, skyOf, dayPhase } from '../client/render/sky'
 import type { Weather } from '../shared/weather'
 
 const w = (id: Weather['id'], strength = 1): Weather => ({ id, strength })
@@ -99,5 +102,59 @@ describe('screenVeil —— 天色与天气同 tick 现算（集成）', () => {
     expect(s.alpha).toBeCloseTo(1 - (1 - sky.alpha) * (1 - veil.alpha), 12)
     expect(s.alpha).toBeGreaterThanOrEqual(sky.alpha)
     expect(s.alpha).toBeGreaterThanOrEqual(veil.alpha)
+  })
+})
+
+describe('veil 文案与图例 —— 派生呈现', () => {
+  it('遮蔽百分比是 0..100 的整数，随强度单调', () => {
+    expect(veilPercent(w('clear'))).toBe(0)
+    let prev = -1
+    for (const s of [0, 0.25, 0.5, 0.75, 1]) {
+      const p = veilPercent(w('rain', s))
+      expect(Number.isSafeInteger(p)).toBe(true)
+      expect(p).toBeGreaterThanOrEqual(prev)
+      expect(p).toBeLessThanOrEqual(100)
+      prev = p
+    }
+  })
+
+  it('单条文案点名天气与遮蔽，坏 id/坏对象退化成晴天文案不泄漏原型键', () => {
+    const text = veilCaption(w('rain'))
+    expect(text).toContain(weatherName('rain'))
+    expect(text).toContain(`${veilPercent(w('rain'))}%`)
+    const clear = veilCaption(w('clear'))
+    expect(clear).toContain(weatherName('clear'))
+    expect(clear).toContain('0%')
+    for (const bad of [null, undefined, 'toString', '__proto__', 'storm'] as unknown as Weather[]) {
+      expect(veilCaption(bad)).toBe(clear)
+    }
+  })
+
+  it('图例按 WEATHER_IDS 顺序列四种天气，浓度递增且每次返回新数组', () => {
+    const rows = veilLegend()
+    expect(rows.map((r) => r.id)).toEqual([...WEATHER_IDS])
+    expect(rows[0].cover).toBe(0)
+    const byId = (id: Weather['id']) => rows.find((r) => r.id === id)!.cover
+    // 湿地面那一层让细雨比起雾更遮蔽；扬尘两层都厚，最遮。
+    expect(byId('dust')).toBeGreaterThan(byId('rain'))
+    expect(byId('rain')).toBeGreaterThan(byId('fog'))
+    expect(byId('fog')).toBeGreaterThan(byId('clear'))
+    for (const r of rows) {
+      expect(r.label).toBe(weatherName(r.id))
+      expect(Number.isFinite(r.color)).toBe(true)
+    }
+    const again = veilLegend()
+    expect(again).not.toBe(rows)
+    rows[0].label = '改过'
+    expect(veilLegend()[0].label).not.toBe('改过')
+  })
+
+  it('整屏文案同时说出时辰与天气，坏 tick 与晴天同读法且逐字确定', () => {
+    const text = screenVeilCaption(0)
+    expect(text).toContain(dayPhase(dayTimeOf(0)))
+    expect(text).toContain(weatherName('clear'))
+    for (const tick of [NaN, Infinity, -Infinity]) {
+      expect(screenVeilCaption(tick)).toBe(text)
+    }
   })
 })
