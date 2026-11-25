@@ -1,0 +1,116 @@
+/**
+ * 存档迁移的**纯函数层**：把一份来自旧版本或被改坏的原始存档搬成当前 SavedProfile。
+ *
+ * 老存档的字段可能缺失、改名（`class` → `cls`）、装备栏是平铺的顶层字段、
+ * 经验/五铢是离谱的有限大数、踏勘记录完全没有。这些都不该让入场路径抛异常，
+ * 更不该把「1 级拿着 12 级武器」「MAX_SAFE_INTEGER 经验」带进活着的角色。
+ *
+ * 这里只产出数据，**不动 SQLite 表、不动协议、不改 SavedProfile 的形状**；
+ * 容器净化复用已有的唯一口径（sanitizeInventory / sanitizeVisited / sanitizeStats），
+ * 避免和 Store.parse* / restoreProfile 漂移。
+ */
+import { CLASS_IDS, isClassId, maxHpFor } from '../../classes'
+import { expToNext } from '../../constants'
+import { EQUIP_PARTS, emptyEquipped, equipBonus, equipOf, type Equipped } from '../../equip'
+import { bountyOf, isBountyId, type BountyState } from '../../bounty'
+import { sanitizeStats, emptyStats, type Stats } from '../../stats'
+import { sanitizeInventory } from './inventorySanitize'
+import { sanitizeVisited } from './visitedSanitize'
+import type { SavedProfile } from './profile'
+import type { ClassId, ItemId } from '../../types'
+
+export interface MigrationResult {
+  profile: SavedProfile
+  /** 按顺序记下改了什么，供日志与「存档需要修复」提示复用 */
+  applied: string[]
+}
+
+function positiveInt(v: unknown): number | null {
+  return Number.isSafeInteger(v) && (v as number) >= 1 ? (v as number) : null
+}
+
+function nonNegativeInt(v: unknown): number | null {
+  return Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : null
+}
+
+/** 装备栏：认得的对象逐部位校验；老存档的平铺字段也认（weapon/armor/accessory） */
+function migrateEquipped(o: Record<string, unknown>, raw: unknown, level: number): Equipped {
+  const out = emptyEquipped()
+  const src: Record<string, unknown> = raw && typeof raw === 'object' && !Array.isArray(raw)
+    ? raw as Record<string, unknown>
+    : o
+  for (const part of EQUIP_PARTS) {
+    const id = src[part]
+    if (typeof id !== 'string') continue
+    const def = equipOf(id as ItemId)
+    if (!def || def.part !== part || def.level > level) continue
+    out[part] = def.id
+  }
+  return out
+}
+
+function migrateBounty(raw: unknown): BountyState | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const o = raw as Record<string, unknown>
+  if (!isBountyId(o.id)) return null
+  const def = bountyOf(o.id)
+  if (!def || !Number.isInteger(o.killed) || (o.killed as number) < 0) return null
+  return { id: o.id, killed: Math.min(o.killed as number, def.need) }
+}
+
+/**
+ * 把任意外部输入搬成当前存档。所有字段逐项守门，坏的退回新角色起点；
+ * 记录下来的 applied 只用于展示与审计，不影响产物本身。
+ */
+export function migrateProfile(raw: unknown): MigrationResult {
+  const applied: string[] = []
+  const o = raw && typeof raw === 'object' && !Array.isArray(raw)
+    ? raw as Record<string, unknown>
+    : {}
+  if (o !== raw) applied.push('整份存档不是对象，按新角色处理')
+
+  let cls: ClassId = CLASS_IDS[0]
+  if (isClassId(o.cls)) cls = o.cls
+  else if (isClassId(o.class)) { cls = o.class; applied.push('老字段 class 迁到 cls') }
+  else applied.push('职业缺失或非法，回到默认职业')
+
+  const lv = positiveInt(o.level)
+  const level = lv ?? 1
+  if (lv === null) applied.push('等级非法，回到 1 级')
+
+  const expRaw = nonNegativeInt(o.exp)
+  // 有限但离谱的经验会让 restoreProfile 的升级 while 循环空转，夹回本级上限
+  const exp = expRaw === null ? 0 : Math.min(expRaw, expToNext(level) - 1)
+  if (expRaw === null) applied.push('经验非法，清零')
+  else if (exp !== expRaw) applied.push('经验超出本级上限，夹回合法区间')
+
+  const wu = nonNegativeInt(o.wuzhu)
+  const wuzhu = wu ?? 0
+  if (wu === null) applied.push('五铢非法，清零')
+
+  const equipped = migrateEquipped(o, o.equipped, level)
+  let hp = maxHpFor(cls, level, equipBonus(equipped))
+  if (typeof o.hp === 'number' && Number.isFinite(o.hp) && o.hp > 0) {
+    hp = Math.min(o.hp, hp)
+  } else if ('hp' in o) {
+    applied.push('生命非法，回满')
+  }
+
+  const inventory = sanitizeInventory(o.inventory)
+  const bounty = migrateBounty(o.bounty)
+  const stats: Stats = sanitizeStats(o.stats ?? emptyStats())
+  const visited = sanitizeVisited(o.visited)
+  if (!Array.isArray(o.visited)) applied.push('踏勘记录缺失或非法，保底中心村')
+
+  const nickname = typeof o.nickname === 'string' && o.nickname.trim().length > 0
+    ? o.nickname.trim() : '无名'
+  if (nickname === '无名') applied.push('昵称缺失，给默认名')
+
+  return {
+    profile: {
+      nickname, cls, level, exp, hp, wuzhu,
+      inventory, equipped, bounty, stats, visited,
+    },
+    applied,
+  }
+}
