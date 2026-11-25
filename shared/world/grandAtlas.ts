@@ -97,3 +97,45 @@ export function grandAtlasCounts(): GrandAtlasCounts {
       + counts.ports + counts.layers + counts.routes,
   }
 }
+
+/**
+ * 汇总表的查询入口。外部可能递来坏对象/坏 id/坏下标：一律 null，
+ * 不让 undefined 流进下游的 `.name` 或用负数下标折回数组末尾。
+ */
+function rows<T>(a: GrandAtlas | null | undefined, key: keyof GrandAtlas): T[] {
+  if (!a || typeof a !== 'object') return []
+  const list = a[key]
+  return Array.isArray(list) ? list as T[] : []
+}
+
+function byId<T extends { id: string }>(a: GrandAtlas | null | undefined, key: keyof GrandAtlas, id: string): T | null {
+  if (typeof id !== 'string') return null
+  return rows<T>(a, key).find((r) => r.id === id) ?? null
+}
+
+function atIndex<T>(a: GrandAtlas | null | undefined, key: keyof GrandAtlas, index: number): T | null {
+  if (!Number.isInteger(index) || index < 0) return null
+  return rows<T>(a, key)[index] ?? null
+}
+
+export function atlasRegionOf(a: GrandAtlas | null | undefined, id: string): AtlasRegion | null {
+  return byId<AtlasRegion>(a, 'regions', id)
+}
+
+export function atlasPortOf(a: GrandAtlas | null | undefined, id: string): AtlasPort | null {
+  return byId<AtlasPort>(a, 'ports', id)
+}
+
+export function atlasRouteOf(a: GrandAtlas | null | undefined, id: string): AtlasRoute | null {
+  return byId<AtlasRoute>(a, 'routes', id)
+}
+
+export function atlasLayerAt(a: GrandAtlas | null | undefined, index: number): AtlasLayer | null {
+  return atIndex<AtlasLayer>(a, 'layers', index)
+}
+
+export function atlasLandmarkAt(
+  a: GrandAtlas | null | undefined, index: number,
+): AtlasLandmark | null {
+  return atIndex<AtlasLandmark>(a, 'landmarks', index)
+}

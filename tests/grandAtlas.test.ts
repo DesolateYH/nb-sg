@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   grandAtlas, grandAtlasCounts,
+  atlasRegionOf, atlasPortOf, atlasLayerAt, atlasRouteOf, atlasLandmarkAt,
 } from '../shared/world/grandAtlas'
 import { worldAtlas } from '../shared/world/atlas'
 import { mapCensus } from '../shared/world/census'
@@ -48,5 +49,44 @@ describe('grandAtlas —— 五表汇总核心', () => {
     expect(second.ports[0].name).not.toBe('改过')
     expect(second.routes[0].id).not.toBe('改过')
     expect(grandAtlas()).toEqual(grandAtlas())
+  })
+})
+
+describe('grandAtlas —— 查询坏值守门', () => {
+  const a = grandAtlas()
+
+  it('按 id 查区/港/路，坏 id 与原型链键返回 null', () => {
+    expect(atlasRegionOf(a, a.regions[0].id)).toBe(a.regions[0])
+    expect(atlasPortOf(a, a.ports[0].id)).toBe(a.ports[0])
+    expect(atlasRouteOf(a, a.routes[0].id)).toBe(a.routes[0])
+    for (const bad of ['toString', '__proto__', '', 'no-such', 42, null] as unknown as string[]) {
+      expect(atlasRegionOf(a, bad)).toBeNull()
+      expect(atlasPortOf(a, bad)).toBeNull()
+      expect(atlasRouteOf(a, bad)).toBeNull()
+    }
+  })
+
+  it('按序查层/地标，非整数与越界下标返回 null，负数不折回末尾', () => {
+    expect(atlasLayerAt(a, 0)).toBe(a.layers[0])
+    expect(atlasLandmarkAt(a, 0)).toBe(a.landmarks[0])
+    for (const bad of [-1, 0.5, NaN, Infinity]) {
+      expect(atlasLayerAt(a, bad)).toBeNull()
+      expect(atlasLandmarkAt(a, bad)).toBeNull()
+    }
+    expect(atlasLayerAt(a, a.layers.length)).toBeNull()
+    expect(atlasLayerAt(a, a.layers.length + 1)).toBeNull()
+    expect(atlasLandmarkAt(a, a.landmarks.length)).toBeNull()
+    expect(atlasLandmarkAt(a, a.landmarks.length + 1)).toBeNull()
+  })
+
+  it('坏汇总对象不抛 TypeError，一律 null', () => {
+    for (const bad of [null, undefined, {}, 42] as unknown as Parameters<typeof atlasLayerAt>[0][]) {
+      expect(() => atlasRegionOf(bad, 'x')).not.toThrow()
+      expect(atlasRegionOf(bad, 'x')).toBeNull()
+      expect(atlasPortOf(bad, 'x')).toBeNull()
+      expect(atlasRouteOf(bad, 'x')).toBeNull()
+      expect(atlasLayerAt(bad, 0)).toBeNull()
+      expect(atlasLandmarkAt(bad, 0)).toBeNull()
+    }
   })
 })
