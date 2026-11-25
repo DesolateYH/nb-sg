@@ -346,3 +346,101 @@ export function dawnDuskTable(): DawnDuskRow[] {
     }
   })
 }
+
+// ---------- 不变量审计 ----------
+
+export interface WorldClockAudit {
+  ok: boolean
+  samples: number
+  mismatch: string[]
+}
+
+/** 固定种子 LCG：审计可复现，调用顺序不影响结果。 */
+function auditRng(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+/**
+ * 全域时钟的一致性抽查：静态表（四相跨度铺满一天、界点自洽、九域晨昏表反解
+ * 一致）每次都查；随机样本检查本地钟点有界、日序与权威 tick 一致、时差反解
+ * 可往返、相位/进度/状态文案/历法都从同一 tick 派生且两次调用完全相同。
+ * samples 非整数 / 负数按 0，上限 1000 防跑飞。纯函数，不改任何状态。
+ */
+export function worldClockAudit(samples = 200): WorldClockAudit {
+  const total = Number.isInteger(samples) ? Math.max(0, Math.min(1000, samples)) : 0
+  const mismatch: string[] = []
+
+  const spanTotal = CLOCK_PHASES.reduce(
+    (sum, p) => sum + phaseSpanOf(p.id).spanTicks, 0,
+  )
+  if (spanTotal !== DAY_TICKS) mismatch.push(`phase spans total ${spanTotal}`)
+  for (const p of CLOCK_PHASES) {
+    if (phaseAtTick(p.startTick).id !== p.id) mismatch.push(`phase start ${p.id}`)
+    const span = phaseSpanOf(p.id)
+    if (span.spanTicks <= 0 || span.endTick < 0 || span.endTick > DAY_TICKS) {
+      mismatch.push(`phase span ${p.id}`)
+    }
+  }
+
+  const table = dawnDuskTable()
+  if (table.length !== PROVINCES.length) mismatch.push(`dawnDuskTable ${table.length}`)
+  for (const row of table) {
+    if (localClockOf(row.dawnTick, row.id).inDay !== CLOCK_PHASES[0].startTick) {
+      mismatch.push(`dawnTick ${row.id}`)
+    }
+    if (localClockOf(row.duskTick, row.id).inDay !== CLOCK_PHASES[2].startTick) {
+      mismatch.push(`duskTick ${row.id}`)
+    }
+    if (row.dawnClock !== '04:48') mismatch.push(`dawnClock ${row.id}`)
+  }
+
+  const rand = auditRng(0x51a7c10c)
+  for (let k = 0; k < total; k++) {
+    // 留够时差余量，保证 tick + offset 仍是安全整数。
+    const tick = Math.floor(rand() * (Number.MAX_SAFE_INTEGER - 2000))
+    const province = PROVINCES[Math.floor(rand() * PROVINCES.length)]
+    const id = province.id
+
+    const c = localClockOf(tick, id)
+    if (!c.valid || c.day !== Math.floor(tick / DAY_TICKS)) {
+      mismatch.push(`sample ${k}: day/valid`)
+    }
+    if (!(c.inDay >= 0 && c.inDay < DAY_TICKS &&
+          c.localHour >= 0 && c.localHour < 24)) {
+      mismatch.push(`sample ${k}: bounds`)
+    }
+    if (localClockOf(globalTickOfLocal(id, c.inDay), id).inDay !== c.inDay) {
+      mismatch.push(`sample ${k}: offset roundtrip`)
+    }
+
+    const reading = clockPhaseAt(tick, id)
+    if (reading.phase.id !== phaseAtTick(c.inDay).id) {
+      mismatch.push(`sample ${k}: phase mismatch`)
+    }
+    const prog = phaseProgressInDay(c.inDay)
+    if (!(prog.progress >= 0 && prog.progress <= 1 && prog.remainS >= 0) ||
+        prog.phase.id !== reading.phase.id) {
+      mismatch.push(`sample ${k}: progress`)
+    }
+    const text = clockStatusText(tick, id)
+    if (!text.includes(province.name) || !text.includes(reading.phase.name)) {
+      mismatch.push(`sample ${k}: status text`)
+    }
+    const cal = calendarOf(tick)
+    if (cal.day !== localClockOf(tick, 'zhongzhou').day ||
+        cal.season.id !== seasonAt(tick).id ||
+        !cal.text.includes(cal.phase.name)) {
+      mismatch.push(`sample ${k}: calendar`)
+    }
+    if (JSON.stringify(clockPhaseAt(tick, id)) !== JSON.stringify(reading) ||
+        clockStatusText(tick, id) !== text) {
+      mismatch.push(`sample ${k}: non-deterministic`)
+    }
+  }
+
+  return { ok: mismatch.length === 0, samples: total, mismatch }
+}

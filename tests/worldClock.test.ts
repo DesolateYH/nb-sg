@@ -18,6 +18,7 @@ import {
   clockStatusText,
   globalTickOfLocal,
   dawnDuskTable,
+  worldClockAudit,
 } from '../shared/world/worldClock'
 import { WORLD_CENTER } from '../shared/world/provinces'
 import { WAYSTATIONS } from '../shared/waystation'
@@ -215,5 +216,34 @@ describe('worldClock R4 派生/呈现', () => {
       expect(localClockOf(r.duskTick, r.id).inDay).toBe(6720)
       expect(r.dawnClock).toBe('04:48')
     }
+  })
+})
+
+describe('worldClock R5 不变量审计', () => {
+  it('默认确定性抽查通过全部时钟不变量', () => {
+    const a = worldClockAudit()
+    expect(a.ok).toBe(true)
+    expect(a.mismatch).toEqual([])
+    expect(a.samples).toBeGreaterThan(0)
+  })
+
+  it('samples 参数守门：0 / 负数 / 非整数 / 超大数 / 非数字', () => {
+    expect(worldClockAudit(0).samples).toBe(0)
+    expect(worldClockAudit(-3).samples).toBe(0)
+    expect(worldClockAudit(2.5).samples).toBe(0)
+    expect(worldClockAudit(1e9).samples).toBe(1000)
+    expect(worldClockAudit('10' as unknown as number).samples).toBe(0)
+    expect(worldClockAudit(NaN).samples).toBe(0)
+  })
+
+  it('确定性：两次默认审计逐字段相同', () => {
+    expect(worldClockAudit()).toEqual(worldClockAudit())
+  })
+
+  it('每次从同一随机种子起步，不被上一次调用带偏', () => {
+    const a = worldClockAudit(40)
+    worldClockAudit(200)
+    const b = worldClockAudit(40)
+    expect(a).toEqual(b)
   })
 })
