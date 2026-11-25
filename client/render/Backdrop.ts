@@ -3,6 +3,11 @@ import { CENTER_X, CENTER_Y, RING_INNER, RING_MID, RING_OUTER } from '../../shar
 import { ringBoundary, type MapDef } from '../../shared/map'
 import { screenY, Y_SCALE } from './project'
 import { ZONE_FILL as RING_FILL } from './zoneColors'
+import { pavingRadiusAt } from './pavingCurve'
+
+// 曲线本体在 pavingCurve.ts（纯函数，node 可单测）；这里保留导出名，
+// ground.ts 仍然从 Backdrop 取同一条曲线，两端不会各画一套。
+export { pavingRadiusAt } from './pavingCurve'
 
 /** 与 Sprites.ts 同一套确定式伪随机 */
 function makeRng(seed: number): () => number {
@@ -11,17 +16,6 @@ function makeRng(seed: number): () => number {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0
     return s / 4294967296
   }
-}
-
-/**
- * 村口石铺的边界半径（世界像素）。
- *
- * **必须是纯函数，而且两处共用。** Backdrop 铺石色的底、ground.ts 在上面撒石缝，
- * 原来一个用这条不规则曲线、一个用固定半径 205 的圆，边上就有一圈石块落在
- * 铺石外面的草地上。写成一个导出的函数，两边就不会再各画一套。
- */
-export function pavingRadiusAt(angle: number): number {
-  return 208 + Math.sin(angle * 3 + 1.4) * 26 + Math.sin(angle * 7 - 0.5) * 14
 }
 
 /** 把世界坐标的闭合轮廓压成屏幕坐标。只有 project.ts 知道 Y_SCALE */
