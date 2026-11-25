@@ -21,20 +21,29 @@ function finiteIn(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 }
 
+/** 外部对象可能是带抛错 getter 的 Proxy；读不到就当这列不存在 */
+function readProp(obj: unknown, key: string): unknown {
+  if (!obj || (typeof obj !== 'object' && typeof obj !== 'function')) return undefined
+  try { return (obj as Record<string, unknown>)[key] } catch { return undefined }
+}
+
 /**
  * 出生点兜底：图内有限就用它，否则回地图中心；地图尺寸本身坏了再退到 (0,0)。
  * 返回的永远是新对象，调用方改不动共享地图数据。
  */
 export function spawnOrDefault(spawn: unknown, map: MapExtent): Point {
-  const width = finiteIn(map?.width, 0, Number.MAX_VALUE) ? map.width : 0
-  const height = finiteIn(map?.height, 0, Number.MAX_VALUE) ? map.height : 0
+  const rawW = readProp(map, 'width')
+  const rawH = readProp(map, 'height')
+  const width = finiteIn(rawW, 0, Number.MAX_VALUE) ? rawW : 0
+  const height = finiteIn(rawH, 0, Number.MAX_VALUE) ? rawH : 0
   const center = { x: width / 2, y: height / 2 }
   if (!spawn || typeof spawn !== 'object') return center
-  const p = spawn as Point
-  if (!Object.prototype.hasOwnProperty.call(p, 'x')
-    || !Object.prototype.hasOwnProperty.call(p, 'y')) return center
-  if (!finiteIn(p.x, 0, width) || !finiteIn(p.y, 0, height)) return center
-  return { x: p.x, y: p.y }
+  if (!Object.prototype.hasOwnProperty.call(spawn, 'x')
+    || !Object.prototype.hasOwnProperty.call(spawn, 'y')) return center
+  const x = readProp(spawn, 'x')
+  const y = readProp(spawn, 'y')
+  if (!finiteIn(x, 0, width) || !finiteIn(y, 0, height)) return center
+  return { x, y }
 }
 
 /**
@@ -48,18 +57,21 @@ export function safeReloginPosition(
   walkable?: (x: number, y: number) => boolean,
 ): SafePosition {
   const fallback = spawnOrDefault(spawn, map)
-  const width = finiteIn(map?.width, 0, Number.MAX_VALUE) ? map.width : 0
-  const height = finiteIn(map?.height, 0, Number.MAX_VALUE) ? map.height : 0
+  const rawW = readProp(map, 'width')
+  const rawH = readProp(map, 'height')
+  const width = finiteIn(rawW, 0, Number.MAX_VALUE) ? rawW : 0
+  const height = finiteIn(rawH, 0, Number.MAX_VALUE) ? rawH : 0
   if (candidate && typeof candidate === 'object'
     && Object.prototype.hasOwnProperty.call(candidate, 'x')
     && Object.prototype.hasOwnProperty.call(candidate, 'y')) {
-    const p = candidate as Point
-    if (finiteIn(p.x, 0, width) && finiteIn(p.y, 0, height)) {
+    const x = readProp(candidate, 'x')
+    const y = readProp(candidate, 'y')
+    if (finiteIn(x, 0, width) && finiteIn(y, 0, height)) {
       let ok = true
       if (typeof walkable === 'function') {
-        try { ok = walkable(p.x, p.y) === true } catch { ok = false }
+        try { ok = walkable(x, y) === true } catch { ok = false }
       }
-      if (ok) return { x: p.x, y: p.y, source: 'candidate' }
+      if (ok) return { x, y, source: 'candidate' }
     }
   }
   // 出生点已由 spawnOrDefault 校验为图内有限值，直接采用即可。
