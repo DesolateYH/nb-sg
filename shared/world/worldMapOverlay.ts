@@ -124,15 +124,24 @@ export function worldToOverlay(x: number, y: number, vp: OverlayViewport): Point
   if (!Number.isFinite(x) || !Number.isFinite(y) || !vp
     || !Number.isFinite(vp.wx0) || !Number.isFinite(vp.wy0)
     || !Number.isFinite(vp.span) || vp.span <= 0) return null
-  return { x: (x - vp.wx0) / vp.span, y: (y - vp.wy0) / vp.span }
+  const px = (x - vp.wx0) / vp.span
+  const py = (y - vp.wy0) / vp.span
+  // 两个有限数相减/相除仍可能溢出或下溢出有限域（1e308 / 1e-308），
+  // 结果非有限时整单丢弃，别把 Infinity 当成合法屏幕坐标送到画法层。
+  if (!Number.isFinite(px) || !Number.isFinite(py)) return null
+  return { x: px, y: py }
 }
 
-/** 视口归一化坐标 → 世界坐标；坏输入返回 null */
+/** 视口归一化坐标 → 世界坐标；坏输入或溢出结果返回 null */
 export function overlayToWorld(nx: number, ny: number, vp: OverlayViewport): Point | null {
   if (!Number.isFinite(nx) || !Number.isFinite(ny) || !vp
     || !Number.isFinite(vp.wx0) || !Number.isFinite(vp.wy0)
     || !Number.isFinite(vp.span) || vp.span <= 0) return null
-  return { x: vp.wx0 + nx * vp.span, y: vp.wy0 + ny * vp.span }
+  const wx = vp.wx0 + nx * vp.span
+  const wy = vp.wy0 + ny * vp.span
+  // nx=1e308 × span=28800 会溢出成 Infinity；参数有限不代表结果有限。
+  if (!Number.isFinite(wx) || !Number.isFinite(wy)) return null
+  return { x: wx, y: wy }
 }
 
 /** 世界点是否落在视口内（右/下开区间，贴边不重复计入下一屏） */

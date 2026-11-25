@@ -85,3 +85,42 @@ describe('worldMapOverlay 缩放档与视口', () => {
     expect(gates.every((s) => inViewport(s.gate.x, s.gate.y, v))).toBe(true)
   })
 })
+
+describe('worldMapOverlay 边界与畸形视口守门', () => {
+  it('非有限 span 的视口在投影里一律拒绝，不产出 0/NaN 假坐标', () => {
+    const inf = { wx0: 0, wy0: 0, span: Infinity }
+    const nan = { wx0: 0, wy0: 0, span: NaN }
+    expect(worldToOverlay(100, 200, inf)).toBeNull()
+    expect(worldToOverlay(100, 200, nan)).toBeNull()
+    expect(overlayToWorld(0.5, 0.5, inf)).toBeNull()
+    expect(overlayToWorld(0.5, 0.5, nan)).toBeNull()
+    expect(inViewport(100, 200, inf)).toBe(false)
+  })
+
+  it('非有限 wx0/wy0 的视口让可见集合退化为空，不抛出也不画满', () => {
+    expect(visiblePolygons({ wx0: NaN, wy0: 0, span: PROVINCE_SIZE })).toEqual([])
+    expect(visibleGates({ wx0: 0, wy0: Infinity, span: PROVINCE_SIZE })).toEqual([])
+    expect(visiblePolygons({ wx0: 0, wy0: 0, span: -1 })).toEqual([])
+  })
+
+  it('有限但超大的焦点被夹到世界边缘，退化视口不越界', () => {
+    const huge = overlayViewport(2, 1e308, -1e308)
+    expect(huge.wx0).toBe(GREATER_W - PROVINCE_SIZE)
+    expect(huge.wy0).toBe(0)
+    expect(huge.wx0 + huge.span).toBeLessThanOrEqual(GREATER_W)
+  })
+
+  it('零跨度与空视口对象不会让投影除零或抛错', () => {
+    expect(worldToOverlay(1, 2, { wx0: 0, wy0: 0, span: 0 })).toBeNull()
+    expect(overlayToWorld(1, 2, { wx0: 0, wy0: 0, span: -5 })).toBeNull()
+    expect(worldToOverlay(1, 2, null as never)).toBeNull()
+    expect(polygonAt(Infinity, 0)).toBeNull()
+  })
+
+  it('有限操作数溢出成 Infinity 的投影结果一律拒绝，不放行坏坐标', () => {
+    const home = homeViewport()
+    expect(overlayToWorld(1e308, 0.5, home)).toBeNull()
+    expect(overlayToWorld(0.5, -1e308, home)).toBeNull()
+    expect(worldToOverlay(1e308, 0, { wx0: 0, wy0: 0, span: 1e-308 })).toBeNull()
+  })
+})
