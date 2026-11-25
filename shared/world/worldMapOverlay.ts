@@ -1,0 +1,164 @@
+/**
+ * 九域大世界地图叠层 —— 全域多边形、缩放档、视口与坐标投影的**纯数据层**。
+ *
+ * 全屏地图现在只画旧「巴郡东郊」那一块 9600²（见 client/ui/worldMap*.ts）。
+ * 九域大世界是 28800²，把九域、十二条关隘边界画进同一张图需要先有一层
+ * 与画法无关的数据：每域一块四边形、几档缩放、当前视口、世界↔屏幕投影、
+ * 以及「这一屏看得见哪几域 / 哪几道关隘」。本模块只做这些，不碰 Phaser、
+ * 不进协议、不进存档；画法层照着这里的数去铺多边形与摆标签。
+ *
+ * ⚠ demo 自创：原作没有九域大地图，也没有自由缩放；所有名字/档位来自
+ * 九域蓝图（WORLD_DESIGN.md）与 borderSegments.ts 的既有格栅，不另造坐标表。
+ */
+import {
+  GREATER_H, GREATER_W, GRID, PROVINCE_SIZE, PROVINCES, WORLD_CENTER,
+  borderSegments, provinceIndexAt, provinceKey,
+  type BorderSegment, type Point,
+} from './borderSegments'
+
+/** 全域里一块域的多边形（四角，顺时针）与它的格索引 */
+export interface OverlayPolygon {
+  /** 稳定的域键，如 r1c1 */
+  id: string
+  name: string
+  col: number
+  row: number
+  corners: readonly Point[]
+  center: Point
+}
+
+function buildPolygons(): OverlayPolygon[] {
+  return PROVINCES.map((p) => {
+    const { col, row } = p.index
+    const x0 = col * PROVINCE_SIZE
+    const y0 = row * PROVINCE_SIZE
+    const x1 = x0 + PROVINCE_SIZE
+    const y1 = y0 + PROVINCE_SIZE
+    return {
+      id: p.key,
+      name: p.name,
+      col,
+      row,
+      corners: [
+        { x: x0, y: y0 }, { x: x1, y: y0 },
+        { x: x1, y: y1 }, { x: x0, y: y1 },
+      ],
+      center: { x: (x0 + x1) / 2, y: (y0 + y1) / 2 },
+    }
+  })
+}
+
+/** 九块域多边形（冻结缓存，逐次调用同一批对象） */
+const POLYGONS: readonly OverlayPolygon[] = buildPolygons()
+export function overlayPolygons(): readonly OverlayPolygon[] {
+  return POLYGONS
+}
+
+const POLYGON_BY_ID = new Map(POLYGONS.map((p) => [p.id, p]))
+/** 按域键查多边形；原型链键 / 非字符串 / 未知键返回 null */
+export function polygonById(id: string): OverlayPolygon | null {
+  if (typeof id !== 'string') return null
+  return POLYGON_BY_ID.get(id) ?? null
+}
+
+/** 全域坐标落在哪一块域多边形；坏坐标 / 越界返回 null */
+export function polygonAt(x: number, y: number): OverlayPolygon | null {
+  const idx = provinceIndexAt(x, y)
+  if (!idx) return null
+  return polygonById(provinceKey(idx))
+}
+
+/** 一档缩放：level 越大看得越细，span 是视口边长（世界单位） */
+export interface ZoomStep {
+  level: number
+  span: number
+  /** 给图例看的中文名 */
+  label: string
+}
+
+/**
+ * 四档缩放：全图 → 三域 → 一域 → 半域（关隘级）。
+ * 每档 span 都整除 PROVINCE_SIZE，视口边界与域/关隘坐标对齐，不会切在半路上。
+ */
+const ZOOM_STEPS: readonly ZoomStep[] = [
+  { level: 0, span: GREATER_W, label: '九域全图' },
+  { level: 1, span: PROVINCE_SIZE * GRID, label: '三域' },
+  { level: 2, span: PROVINCE_SIZE, label: '一域' },
+  { level: 3, span: PROVINCE_SIZE / 2, label: '关隘' },
+] as const
+
+export function zoomSteps(): readonly ZoomStep[] {
+  return ZOOM_STEPS
+}
+
+/** 缩放档索引：只认 0..3 的整数，坏值退化到全图，越界夹到端点 */
+export function zoomStepAt(level: number): ZoomStep {
+  if (!Number.isFinite(level)) return ZOOM_STEPS[0]
+  const i = Math.floor(level)
+  if (i <= 0) return ZOOM_STEPS[0]
+  if (i >= ZOOM_STEPS.length - 1) return ZOOM_STEPS[ZOOM_STEPS.length - 1]
+  return ZOOM_STEPS[i]
+}
+
+/** 当前视口：世界坐标左上角 + 边长（正方形），与 client/ui/worldMapZoom 同一形状 */
+export interface OverlayViewport {
+  wx0: number
+  wy0: number
+  span: number
+}
+
+/** 按缩放档与焦点算视口。焦点非法落世界中心，视口永远夹在世界内 */
+export function overlayViewport(level: number, focusX: number, focusY: number): OverlayViewport {
+  const span = zoomStepAt(level).span
+  const fx = Number.isFinite(focusX) ? focusX : WORLD_CENTER.x
+  const fy = Number.isFinite(focusY) ? focusY : WORLD_CENTER.y
+  return {
+    wx0: Math.min(GREATER_W - span, Math.max(0, fx - span / 2)),
+    wy0: Math.min(GREATER_H - span, Math.max(0, fy - span / 2)),
+    span,
+  }
+}
+
+/** 世界坐标 → 视口归一化坐标 [0,1]；视口外的点仍给出越界值，由调用方裁剪 */
+export function worldToOverlay(x: number, y: number, vp: OverlayViewport): Point | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !vp
+    || !Number.isFinite(vp.wx0) || !Number.isFinite(vp.wy0)
+    || !Number.isFinite(vp.span) || vp.span <= 0) return null
+  return { x: (x - vp.wx0) / vp.span, y: (y - vp.wy0) / vp.span }
+}
+
+/** 视口归一化坐标 → 世界坐标；坏输入返回 null */
+export function overlayToWorld(nx: number, ny: number, vp: OverlayViewport): Point | null {
+  if (!Number.isFinite(nx) || !Number.isFinite(ny) || !vp
+    || !Number.isFinite(vp.wx0) || !Number.isFinite(vp.wy0)
+    || !Number.isFinite(vp.span) || vp.span <= 0) return null
+  return { x: vp.wx0 + nx * vp.span, y: vp.wy0 + ny * vp.span }
+}
+
+/** 世界点是否落在视口内（右/下开区间，贴边不重复计入下一屏） */
+export function inViewport(x: number, y: number, vp: OverlayViewport): boolean {
+  const n = worldToOverlay(x, y, vp)
+  return !!n && n.x >= 0 && n.x < 1 && n.y >= 0 && n.y < 1
+}
+
+/** 这一屏看得见的域（按边界与视口矩形相交判定，行优先顺序稳定） */
+export function visiblePolygons(vp: OverlayViewport): readonly OverlayPolygon[] {
+  if (!vp || !Number.isFinite(vp.span) || vp.span <= 0) return []
+  const x1 = vp.wx0 + vp.span
+  const y1 = vp.wy0 + vp.span
+  return POLYGONS.filter((p) => {
+    const [tl, , br] = p.corners as [Point, Point, Point, Point]
+    return tl.x < x1 && br.x > vp.wx0 && tl.y < y1 && br.y > vp.wy0
+  })
+}
+
+/** 这一屏看得见的关隘锚点（取自 borderSegments 的 12 条线段） */
+export function visibleGates(vp: OverlayViewport): readonly BorderSegment[] {
+  if (!vp || !Number.isFinite(vp.span) || vp.span <= 0) return []
+  return borderSegments().filter((s) => inViewport(s.gate.x, s.gate.y, vp))
+}
+
+/** 世界中心那一档视口，供「回到全图」按钮与初始化复用 */
+export function homeViewport(): OverlayViewport {
+  return overlayViewport(0, WORLD_CENTER.x, WORLD_CENTER.y)
+}
