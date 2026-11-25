@@ -327,6 +327,10 @@ const EPS = 1e-6
 export function applyStatus(
   list: StatusInstance[], id: StatusId, duration: number, mag?: number,
 ): void {
+  // 列表是外部进来的容器：快照/存档/坏调用方都可能塞进 null、非数组或空洞。
+  // find/push 会直接抛 TypeError，把一次挂状态变成整帧崩掉。与 moveMulOf /
+  // cloneStatuses 的坏列表口径一致：不是数组就当无事发生。
+  if (!Array.isArray(list)) return
   if (!Object.prototype.hasOwnProperty.call(STATUSES, id)) return
   if (!Number.isFinite(duration) || duration <= 0) return
   const def = STATUSES[id]
@@ -337,7 +341,8 @@ export function applyStatus(
     || def.effect === 'healTakenMul' || def.effect === 'dmgDealtMul' ? 1 : 0
   const raw = Number.isFinite(mag) ? (mag as number) : fallback
   const m = Math.max(0, raw)
-  const cur = list.find((s) => s.id === id)
+  // 空洞/null/非对象条目不参与同名匹配，但不能让它们把整批状态打断。
+  const cur = list.find((s) => s != null && typeof s === 'object' && s.id === id)
   if (cur) {
     cur.mag = m
     const curRemain = Number.isFinite(cur.remain) && cur.remain > 0 ? cur.remain : 0
