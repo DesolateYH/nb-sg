@@ -10,6 +10,9 @@ import {
   bossWindowAt,
   bossRewardFor,
   provinceBossAtWorldPos,
+  bossStatusText,
+  bossCountdownText,
+  bossLegendRows,
 } from '../shared/world/worldBosses'
 import { bossBaseReward, bossRewardShare } from '../shared/worldBossReward'
 import { MOBS } from '../shared/mobs'
@@ -117,5 +120,30 @@ describe('worldBosses R3 与既有数据集成', () => {
     const b = provinceBossAtWorldPos(tick, pos.x, pos.y)
     expect(b?.provinceId).toBe(p.id)
     expect(provinceBossAtWorldPos(NaN, pos.x, pos.y)).toBeNull()
+  })
+})
+
+describe('worldBosses R4 派生/呈现', () => {
+  it('bossStatusText 窗口内有名字与剩余秒，窗口外/坏域给可读文案', () => {
+    const tick = 10
+    const active = activeProvinceAt(tick)!
+    expect(bossStatusText(tick, active)).toContain('守关')
+    expect(bossStatusText(tick, active)).toContain('剩余')
+    expect(bossStatusText(tick, 'bogus')).toContain('无')
+    expect(bossStatusText(NaN, active)).toContain('无')
+  })
+
+  it('bossCountdownText 关闭轮报距开启秒数，开启轮报剩余', () => {
+    expect(bossCountdownText(10, activeProvinceAt(10)!)).toContain('剩余')
+    expect(bossCountdownText(TICKS_PER_BOSS_CYCLE + 10, 'beimo')).toContain('距开启')
+  })
+
+  it('bossLegendRows 九域一行，域名/首领名/类型齐全且确定性', () => {
+    const rows = bossLegendRows()
+    expect(rows).toHaveLength(9)
+    expect(rows[0].provinceId).toBe('beimo')
+    expect(rows[0].bossName).toContain('守关')
+    expect(rows.every((r) => r.mobType.length > 0)).toBe(true)
+    expect(bossLegendRows()).toEqual(rows)
   })
 })

@@ -162,3 +162,52 @@ export function provinceBossAtWorldPos(
   if (!p) return null
   return provinceBossAt(tick, p.id)
 }
+
+// ---------- 派生 / 呈现 ----------
+
+/** 一行状态读数：窗口内给首领名与剩余秒，否则给「本轮无 BOSS」。 */
+export function bossStatusText(tick: number, id: string): string {
+  const boss = provinceBossAt(tick, id)
+  if (!boss) {
+    return `${provinceOf(id)?.name ?? '未知域'}：本轮无 BOSS`
+  }
+  return `${boss.name} 剩余 ${Math.ceil(boss.remain / TICK_RATE)}s`
+}
+
+/**
+ * 夕计时：窗口内报本场剩余，关闭轮报距下一个开启轮起点的秒数。
+ * 奇数轮先等本轮结束、再等一整轮，所以补一个周期。
+ */
+export function bossCountdownText(tick: number, _id: string): string {
+  const w = bossWindowAt(tick)
+  if (w.open) return `剩余 ${Math.ceil(w.remain / TICK_RATE)}s`
+  let wait = TICKS_PER_BOSS_CYCLE - w.into
+  if (w.cycle % BOSS_EVERY_N_CYCLES !== 0) wait += TICKS_PER_BOSS_CYCLE
+  return `距开启 ${Math.ceil(wait / TICK_RATE)}s`
+}
+
+export interface BossLegendRow {
+  provinceId: ProvinceId
+  provinceName: string
+  bossName: string
+  mobType: MobType
+  hpMul: number
+  expMul: number
+  dropRolls: number
+}
+
+/** 九域 BOSS 图例：一行一域，名字/类型/倍率全从既有表与配置派生。 */
+export function bossLegendRows(): BossLegendRow[] {
+  return PROVINCES.map((p) => {
+    const cfg = bossConfigOf(p.id)!
+    return {
+      provinceId: p.id,
+      provinceName: p.name,
+      bossName: cfg.name,
+      mobType: cfg.mobType,
+      hpMul: cfg.hpMul,
+      expMul: cfg.expMul,
+      dropRolls: cfg.dropRolls,
+    }
+  })
+}
