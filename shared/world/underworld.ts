@@ -56,12 +56,14 @@ export const LAYERS: readonly UnderworldLayer[] = LAYER_SPECS.map((s, i) => ({
   returnCost: s.returnCost,
 }))
 
-/**
- * 按层序取层。这里只做数组索引；NaN / 越界的显式守门在 R2 补。
- * R1 的测试只喂合法层序，返回 undefined 即「查无此层」。
- */
-export function layerOf(index: number): UnderworldLayer | undefined {
-  return LAYERS[index]
+/** 层序守门：只有 0..8 的整数才是真的层。 */
+function validLayer(index: number): boolean {
+  return Number.isInteger(index) && index >= 0 && index < LAYERS.length
+}
+
+/** 查不到层一律 null —— undefined 会让下游 `.name` 直接抛错。 */
+export function layerOf(index: number): UnderworldLayer | null {
+  return validLayer(index) ? LAYERS[index] : null
 }
 
 export interface SealGate {
@@ -107,12 +109,20 @@ export const CORRUPTION_LIMIT = 0.5
 /** 归返护符：过载时唯一能强开归返的键（不是新 ItemId，只是字符串）。 */
 export const RETURN_TALISMAN = 'return-talisman'
 
+/** 信物列表可能来自未净化的外部状态；坏列表一律当作「没有钥匙」。 */
+function hasKey(state: ExplorerState, key: string): boolean {
+  return !!state && Array.isArray(state.keys)
+    && state.keys.some((k) => typeof k === 'string' && k === key)
+}
+
 /**
  * 过门三件套：信物、抗性、腐蚀未过载。任一条不满足都挡回，
- * 这样封印门不是「走到就自动开」的摆设。
+ * 这样封印门不是「走到就自动开」的摆设。坏门 / 坏状态也挡回，不抛错。
  */
 export function canPassGate(gate: SealGate, state: ExplorerState): boolean {
-  return state.keys.includes(gate.key)
+  if (!gate || !state || !Number.isFinite(gate.minResistance)
+    || !Number.isFinite(state.resistance) || !Number.isFinite(state.corruption)) return false
+  return hasKey(state, gate.key)
     && state.resistance >= gate.minResistance
     && state.corruption < CORRUPTION_LIMIT
 }
@@ -141,6 +151,8 @@ export const CORRUPTION_ZONES: readonly CorruptionZone[] = LAYERS.map((l, i) => 
  * 与 coastPointAt 一样是纯公式：同一点永远得到同一个值。
  */
 export function corruptionAt(x: number, y: number, layer: number): number {
+  // 坏坐标 / 坏层序不能回 0——0 会被下游当成「安全可通行」。按满载处理。
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !validLayer(layer)) return 1
   let total = 0
   for (const z of CORRUPTION_ZONES) {
     if (z.layer !== layer) continue
@@ -164,14 +176,18 @@ export interface ReturnPlan {
  * 封印与归返规则就各自说了两套话。越界层序不索引表，直接明确拒绝。
  */
 export function planReturn(state: ExplorerState): ReturnPlan {
+  if (!state || !Array.isArray(state.keys)) {
+    return { allowed: false, toLayer: 0, cost: 0, reason: '状态非法，无法归返' }
+  }
   const from = state.layer
-  if (!Number.isInteger(from) || from < 0 || from >= LAYERS.length) {
+  if (!validLayer(from)) {
     return { allowed: false, toLayer: from, cost: 0, reason: '层序越界，无法归返' }
   }
   const base = LAYERS[from].returnCost
   const up = from <= 0 ? -1 : from - 1
-  if (state.corruption >= CORRUPTION_LIMIT) {
-    if (!state.keys.includes(RETURN_TALISMAN)) {
+  // NaN 腐蚀不是「低于阈值」，而是不可判定 —— 按过载保守拒绝。
+  if (!Number.isFinite(state.corruption) || state.corruption >= CORRUPTION_LIMIT) {
+    if (!hasKey(state, RETURN_TALISMAN)) {
       return { allowed: false, toLayer: from, cost: 0, reason: '腐蚀过载，无归返护符' }
     }
     return { allowed: true, toLayer: up, cost: base * 2, reason: '护符抵消腐蚀，强制归返' }

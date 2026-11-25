@@ -119,13 +119,50 @@ describe('underworld —— 归返规则', () => {
 
   it('腐蚀过载时无护符不放行，有护符代价翻倍', () => {
     const dirty = explorer({ layer: 3, corruption: 0.9 })
-    const blocked = planReturn(dirty)
-    expect(blocked.allowed).toBe(false)
-    expect(blocked.reason).toContain('腐蚀')
+    expect(planReturn(dirty).allowed).toBe(false)
+    expect(planReturn(dirty).reason).toContain('腐蚀')
 
     const charmed = planReturn({ ...dirty, keys: ['return-talisman'] })
     expect(charmed.allowed).toBe(true)
     expect(charmed.cost).toBe(2 * LAYERS[3].returnCost)
     expect(charmed.toLayer).toBe(2)
+  })
+})
+
+describe('underworld —— 边界与坏值守门', () => {
+  it('层序非整数 / 越界取层返回 null 而不是 undefined', () => {
+    expect(layerOf(-1)).toBeNull()
+    expect(layerOf(9)).toBeNull()
+    expect(layerOf(1.5)).toBeNull()
+    expect(layerOf(NaN)).toBeNull()
+    expect(layerOf(Infinity)).toBeNull()
+  })
+
+  it('坏坐标或坏层序的腐蚀按满载处理，不把 NaN 交给判定', () => {
+    expect(corruptionAt(NaN, 0, 0)).toBe(1)
+    expect(corruptionAt(0, Infinity, 0)).toBe(1)
+    expect(corruptionAt(4800, 4800, NaN)).toBe(1)
+    expect(corruptionAt(4800, 4800, -1)).toBe(1)
+    expect(Number.isFinite(corruptionAt(0, 0, 0))).toBe(true)
+  })
+
+  it('坏门或坏 explorer 状态一律不放行，不抛 TypeError', () => {
+    const g = SEAL_GATES[0]
+    const bad = [
+      { ...explorer({ keys: [g.key] }), keys: null },
+      { ...explorer({ keys: [g.key] }), resistance: NaN },
+      { ...explorer({ keys: [g.key] }), corruption: NaN },
+    ] as unknown as ExplorerState[]
+    for (const s of bad) expect(canPassGate(g, s)).toBe(false)
+    expect(canPassGate(null as never, explorer())).toBe(false)
+  })
+
+  it('归返遇到坏腐蚀值与坏信物列表时保守拒绝，不抛错', () => {
+    const nanCorruption = planReturn({ layer: 2, resistance: 1, keys: [], corruption: NaN })
+    expect(nanCorruption.allowed).toBe(false)
+    expect(nanCorruption.reason).toContain('腐蚀')
+    const badKeys = planReturn({ layer: 2, resistance: 1, keys: null as never, corruption: 0.1 })
+    expect(badKeys.allowed).toBe(false)
+    expect(badKeys.reason).toContain('状态')
   })
 })
