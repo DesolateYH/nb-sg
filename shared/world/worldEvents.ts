@@ -192,3 +192,52 @@ export function worldEventBroadcastLines(tick: number): string[] {
   }
   return lines
 }
+
+/** 跨域事件审计结果，供启动自检与 falsifier 复用 */
+export interface WorldEventsAudit {
+  defs: number
+  uniqueIds: number
+  uniqueProvinces: number
+  provincesKnown: boolean
+  kindsValid: boolean
+  periodsValid: boolean
+  windowsWithinPeriod: boolean
+  deterministic: boolean
+  badTickSafe: boolean
+  ok: boolean
+}
+
+/** 结构不变量审计：九域表、周期窗口、坏 tick 安全、同 tick 派生一致 */
+export function auditWorldEvents(): WorldEventsAudit {
+  const keys = new Set(PROVINCES.map((p) => p.key))
+  const provincesKnown = WORLD_EVENTS.every((e) => keys.has(e.province))
+  const kindsValid = WORLD_EVENTS.every((e) => (KINDS as readonly string[]).includes(e.kind))
+  const periodsValid = WORLD_EVENTS.every((e) => Number.isFinite(e.periodS) && e.periodS >= 1)
+  const windowsWithinPeriod = WORLD_EVENTS.every((e) => Number.isFinite(e.windowS)
+    && e.windowS >= 1 && e.windowS <= e.periodS)
+  const deterministic = [0, 20, 4000].every((t) =>
+    JSON.stringify(activeWorldEvents(t)) === JSON.stringify(activeWorldEvents(t))
+    && JSON.stringify(worldEventBroadcastLines(t)) === JSON.stringify(worldEventBroadcastLines(t))
+    && JSON.stringify(worldEventCoverage(t)) === JSON.stringify(worldEventCoverage(t)))
+  const badTickSafe = [NaN, Infinity, -Infinity, -1, -1e308, 1e308].every((t) =>
+    WORLD_EVENTS.every((def) => {
+      const w = worldEventAt(t, def)
+      return !w || (Number.isSafeInteger(w.index) && Number.isFinite(w.remainS))
+    }))
+  const defs = WORLD_EVENTS.length
+  const uniqueIds = new Set(WORLD_EVENTS.map((e) => e.id)).size
+  const uniqueProvinces = new Set(WORLD_EVENTS.map((e) => e.province)).size
+  return {
+    defs,
+    uniqueIds,
+    uniqueProvinces,
+    provincesKnown,
+    kindsValid,
+    periodsValid,
+    windowsWithinPeriod,
+    deterministic,
+    badTickSafe,
+    ok: defs === 9 && uniqueIds === defs && uniqueProvinces === defs && provincesKnown
+      && kindsValid && periodsValid && windowsWithinPeriod && deterministic && badTickSafe,
+  }
+}

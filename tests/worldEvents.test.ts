@@ -3,7 +3,7 @@ import { PROVINCES } from '../shared/world/borderSegments'
 import {
   WORLD_EVENTS, worldEventById, worldEventAt, activeWorldEvents,
   worldEventInProvince, worldEventCoverage, worldEventNextAt,
-  worldEventLine, worldEventBroadcastLines,
+  worldEventLine, worldEventBroadcastLines, auditWorldEvents,
 } from '../shared/world/worldEvents'
 
 describe('WORLD_EVENTS 九域事件表', () => {
@@ -117,5 +117,25 @@ describe('worldEvents 呈现与广播文案', () => {
     expect(worldEventBroadcastLines(1)).toEqual([])
     expect(worldEventBroadcastLines(NaN)).toEqual([])
     expect(worldEventBroadcastLines(0)).toEqual(start)
+  })
+})
+
+describe('auditWorldEvents 跨域事件审计', () => {
+  it('九域表结构与时刻计算全部自洽', () => {
+    const a = auditWorldEvents()
+    expect(a.defs).toBe(9)
+    expect(a.uniqueIds).toBe(9)
+    expect(a.uniqueProvinces).toBe(9)
+    expect(a.provincesKnown).toBe(true)
+    expect(a.kindsValid).toBe(true)
+    expect(a.periodsValid).toBe(true)
+    expect(a.windowsWithinPeriod).toBe(true)
+    expect(a.deterministic).toBe(true)
+    expect(a.badTickSafe).toBe(true)
+    expect(a.ok).toBe(true)
+  })
+
+  it('审计确定：重复调用逐字段一致', () => {
+    expect(auditWorldEvents()).toEqual(auditWorldEvents())
   })
 })
