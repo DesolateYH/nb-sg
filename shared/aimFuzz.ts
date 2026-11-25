@@ -58,3 +58,53 @@ export function aimLandingInBounds(
   const m = normalizeAimMap(map)
   return point.x >= 0 && point.x <= m.width && point.y >= 0 && point.y <= m.height
 }
+
+/** 抗溢出的单位方向；零向量 / 非有限分量返回零向量，绝不产 NaN。 */
+export function aimUnit(dx: number, dy: number): { x: number; y: number } {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return { x: 0, y: 0 }
+  const s = Math.max(Math.abs(dx), Math.abs(dy))
+  if (s === 0) return { x: 0, y: 0 }
+  const ux = dx / s
+  const uy = dy / s
+  const n = Math.hypot(ux, uy)
+  if (!Number.isFinite(n) || n === 0) return { x: 0, y: 0 }
+  return { x: ux / n, y: uy / n }
+}
+
+/** 目标是否在射程内；坏坐标 / 坏射程一律关门（false）。 */
+export function aimWithinRange(dx: number, dy: number, range: number): boolean {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false
+  if (!Number.isFinite(range) || range < 0) return false
+  return aimDistance(dx, dy) <= range
+}
+
+export interface AimLandingInfo {
+  point: { x: number; y: number }
+  /** 原始目标是否在射程外（退化成沿朝向端点时按"在端点"处理） */
+  rangeLimited: boolean
+  inBounds: boolean
+}
+
+/**
+ * 落点诊断：point 仍来自权威 clampToRange，另外报告原始目标是否超程、
+ * 落点是否落在图内。判定用原始目标距离而非落点距离，避免浮点误差把
+ * 恰好贴着射程边界的目标误报成"被夹过"。
+ */
+export function aimLandingInfo(
+  map: AimMap | null | undefined,
+  px: number, py: number, facing: number, range: number,
+  tx?: number, ty?: number,
+): AimLandingInfo {
+  const point = aimLanding(map, px, py, facing, range, tx, ty)
+  const m = normalizeAimMap(map)
+  const sx = Number.isFinite(px) ? px : m.width / 2
+  const sy = Number.isFinite(py) ? py : m.height / 2
+  const has = tx !== undefined && ty !== undefined &&
+    Number.isFinite(tx) && Number.isFinite(ty)
+  const wanted = has ? aimDistance(tx! - sx, ty! - sy) : range
+  return {
+    point,
+    rangeLimited: wanted > range,
+    inBounds: aimLandingInBounds(map, point),
+  }
+}
