@@ -18,6 +18,7 @@ import {
   travelRouteRows,
   travelRouteText,
   travelGateLegendRows,
+  worldTravelAudit,
 } from '../shared/world/worldTravel'
 
 describe('stationDistance 守门', () => {
@@ -224,5 +225,34 @@ describe('worldTravel R4 派生/呈现', () => {
     expect(rows[0].fee).toBeGreaterThan(0)
     expect(rows[0].offset).toBeGreaterThan(0)
     expect(travelGateLegendRows()).toEqual(rows)
+  })
+})
+
+describe('worldTravel R5 不变量审计', () => {
+  it('默认确定性抽查通过全部跨域旅行不变量', () => {
+    const a = worldTravelAudit()
+    expect(a.ok).toBe(true)
+    expect(a.mismatch).toEqual([])
+    expect(a.samples).toBeGreaterThan(0)
+  })
+
+  it('samples 参数守门：0 / 负数 / 非整数 / 超大数 / 非数字', () => {
+    expect(worldTravelAudit(0).samples).toBe(0)
+    expect(worldTravelAudit(-3).samples).toBe(0)
+    expect(worldTravelAudit(2.5).samples).toBe(0)
+    expect(worldTravelAudit(1e9).samples).toBe(1000)
+    expect(worldTravelAudit('10' as unknown as number).samples).toBe(0)
+    expect(worldTravelAudit(NaN).samples).toBe(0)
+  })
+
+  it('确定性：两次默认审计逐字段相同', () => {
+    expect(worldTravelAudit()).toEqual(worldTravelAudit())
+  })
+
+  it('每次从同一随机种子起步，不被上一次调用带偏', () => {
+    const a = worldTravelAudit(40)
+    worldTravelAudit(200)
+    const b = worldTravelAudit(40)
+    expect(a).toEqual(b)
   })
 })

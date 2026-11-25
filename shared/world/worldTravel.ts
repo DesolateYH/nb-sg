@@ -288,3 +288,89 @@ export function travelGateLegendRows(): GateLegendRow[] {
     id: e.id, a: e.a, b: e.b, fee: e.fee, offset: e.offset,
   }))
 }
+
+// ---------- 不变量审计 ----------
+
+export interface WorldTravelAudit {
+  ok: boolean
+  samples: number
+  mismatch: string[]
+}
+
+/** 固定种子 LCG：审计可复现，调用顺序不影响结果。 */
+function auditRng(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+/**
+ * 对跨域旅行层做确定性一致性抽查：静态表（12 道关隘、无向 id、第 0 轮全开、
+ * 费用/相位有界）每次都查；随机样本检查路径端点/跳数、逐跳读数、报价与路径同源、
+ * 五行文案与报价一致、同输入两次派生完全相同。samples 非整数 / 负数按 0，上限 1000。
+ */
+export function worldTravelAudit(samples = 200): WorldTravelAudit {
+  const total = Number.isInteger(samples) ? Math.max(0, Math.min(1000, samples)) : 0
+  const mismatch: string[] = []
+
+  const graph = travelGraph()
+  if (graph.length !== 12) mismatch.push('graph length')
+  if (new Set(graph.map((e) => e.id)).size !== graph.length) mismatch.push('graph dup')
+  for (const e of graph) {
+    if (!gateOpenAt(e, 0)) mismatch.push(`gate ${e.id} cycle0`)
+    if (gateId(e.a, e.b) !== gateId(e.b, e.a)) mismatch.push(`gateId ${e.id}`)
+    if (e.fee <= 0 || e.offset <= 0 || e.offset >= GATE_PERIOD) {
+      mismatch.push(`gate fields ${e.id}`)
+    }
+  }
+  if (travelGateLegendRows().length !== graph.length) mismatch.push('legend length')
+
+  const rand = auditRng(0x77ab1e1)
+  for (let k = 0; k < total; k++) {
+    const a = PROVINCES[Math.floor(rand() * PROVINCES.length)].id
+    const b = PROVINCES[Math.floor(rand() * PROVINCES.length)].id
+    const tick = Math.floor(rand() * 8) * TICKS_PER_GATE_CYCLE +
+      Math.floor(rand() * TICKS_PER_GATE_CYCLE)
+    const route = worldRoute(a, b, tick)
+    if (!route) {
+      if (!worldRouteWithFallback(a, b, tick)) mismatch.push(`sample ${k}: unreachable`)
+      continue
+    }
+    if (route.path[0] !== a || route.path[route.path.length - 1] !== b) {
+      mismatch.push(`sample ${k}: endpoints`)
+    }
+    if (route.hops !== route.path.length - 1) mismatch.push(`sample ${k}: hops`)
+    const gates = routeGateIds(route)
+    const legs = travelLegs(route)
+    if (gates.length !== route.hops || legs.length !== route.hops) {
+      mismatch.push(`sample ${k}: leg count`)
+    }
+    if (legs.some((l) => l.fee <= 0 || l.seconds < 0 || !Number.isFinite(l.dist))) {
+      mismatch.push(`sample ${k}: leg fields`)
+    }
+    const quote = travelQuote(a, b, tick)
+    if (!quote) {
+      mismatch.push(`sample ${k}: null quote`)
+      continue
+    }
+    const seconds = legs.reduce((sum, l) => sum + l.seconds, 0)
+    if (quote.fee !== route.cost || quote.seconds !== seconds ||
+        quote.gates.length !== gates.length) {
+      mismatch.push(`sample ${k}: quote drift`)
+    }
+    const rows = travelRouteRows(quote)
+    const text = travelRouteText(quote)
+    if (rows.length !== 5 ||
+        !rows.every((r) => text.includes(`${r.name} ${r.value}`))) {
+      mismatch.push(`sample ${k}: presentation drift`)
+    }
+    if (JSON.stringify(worldRoute(a, b, tick)) !== JSON.stringify(route) ||
+        JSON.stringify(travelQuote(a, b, tick)) !== JSON.stringify(quote)) {
+      mismatch.push(`sample ${k}: non-deterministic`)
+    }
+  }
+
+  return { ok: mismatch.length === 0, samples: total, mismatch }
+}
