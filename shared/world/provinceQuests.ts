@@ -1,0 +1,204 @@
+/**
+ * 九域任务链 —— 每域两步的跨域任务纯数据层。
+ *
+ * 主线（storyQuest.ts）讲的是旧巴郡东郊的故事；九域大世界需要一条能带着玩家
+ * 走遍九域的路线。这里复用主线的整套论证：表是手写的，判据全部从外部传入的
+ * 完成集合现算，纯函数、两端同算，**不进协议、不进存档、不加新 id union**。
+ *
+ * 每一步的目标对象只能是既有 id 空间里的东西：MOBS 的 type、ITEMS 的 id、
+ * borderSegments 的关隘 id、PROVINCES 的域键。门禁 gate 同理取自既有线段，
+ * 中州是起点所以没有门禁。任务 id 是普通字符串，不动任何既有联合类型。
+ *
+ * ⚠ 任务名、目标数、奖励数值全是 demo 自创（官方没有九域任务）。
+ */
+export type ProvinceQuestId = string
+export type ProvinceObjectiveKind = 'hunt' | 'gather' | 'gate' | 'reach'
+
+export interface ProvinceObjective {
+  kind: ProvinceObjectiveKind
+  target: string
+  need: number
+}
+
+export interface ProvinceReward {
+  wuzhu: number
+  exp: number
+}
+
+export interface ProvinceQuestDef {
+  id: ProvinceQuestId
+  /** 域键，形如 r1c1；中州是 r1c1 */
+  province: string
+  title: string
+  objective: ProvinceObjective
+  /** 全部前置完成才解锁；空数组 = 链首 */
+  requires: readonly ProvinceQuestId[]
+  /** 进这一域要过的关隘 id；中州为 null */
+  gate: string | null
+  reward: ProvinceReward
+  hint: string
+}
+
+/**
+ * 九域两步，共十八步。大链顺序：
+ *   中州 → 天穹 → 北漠 → 东莱 → 西陲 → 东海 → 火山 → 幽墟 → 南疆
+ * 每域第二步依赖第一步，下一域第一步依赖上一域第二步 —— 一条不断线的长链。
+ */
+export const PROVINCE_QUESTS: readonly ProvinceQuestDef[] = [
+  {
+    id: 'pq-zhongzhou-1', province: 'r1c1', title: '中州启程',
+    objective: { kind: 'reach', target: 'r1c1', need: 1 },
+    requires: [], gate: null, reward: { wuzhu: 40, exp: 50 },
+    hint: '从中州出发，先把这片故土走一遍',
+  },
+  {
+    id: 'pq-zhongzhou-2', province: 'r1c1', title: '竹林试刃',
+    objective: { kind: 'hunt', target: 'zhuyeqing', need: 5 },
+    requires: ['pq-zhongzhou-1'], gate: null, reward: { wuzhu: 80, exp: 70 },
+    hint: '中州西侧竹林，赶走 5 条竹叶青',
+  },
+  {
+    id: 'pq-tianqiong-1', province: 'r0c1', title: '北上天穹',
+    objective: { kind: 'gate', target: 'h-r0-c1', need: 1 },
+    requires: ['pq-zhongzhou-2'], gate: 'h-r0-c1', reward: { wuzhu: 100, exp: 90 },
+    hint: '经天穹关隘北上，踏入天穹域',
+  },
+  {
+    id: 'pq-tianqiong-2', province: 'r0c1', title: '天穹采风',
+    objective: { kind: 'gather', target: 'lugen', need: 4 },
+    requires: ['pq-tianqiong-1'], gate: 'h-r0-c1', reward: { wuzhu: 120, exp: 100 },
+    hint: '天穹溪畔采 4 株芦根',
+  },
+  {
+    id: 'pq-beimo-1', province: 'r0c0', title: '西入北漠',
+    objective: { kind: 'gate', target: 'v-r0-c0', need: 1 },
+    requires: ['pq-tianqiong-2'], gate: 'v-r0-c0', reward: { wuzhu: 140, exp: 120 },
+    hint: '过北漠关隘，走进风沙里',
+  },
+  {
+    id: 'pq-beimo-2', province: 'r0c0', title: '漠中寻铁',
+    objective: { kind: 'gather', target: 'chitiekuang', need: 6 },
+    requires: ['pq-beimo-1'], gate: 'v-r0-c0', reward: { wuzhu: 160, exp: 140 },
+    hint: '北漠沙下挖 6 块赤铁矿',
+  },
+  {
+    id: 'pq-donglai-1', province: 'r0c2', title: '东赴东莱',
+    objective: { kind: 'gate', target: 'v-r0-c1', need: 1 },
+    requires: ['pq-beimo-2'], gate: 'v-r0-c1', reward: { wuzhu: 180, exp: 160 },
+    hint: '穿东莱关隘，往海风方向去',
+  },
+  {
+    id: 'pq-donglai-2', province: 'r0c2', title: '东莱猎貂',
+    objective: { kind: 'hunt', target: 'hongdiao', need: 3 },
+    requires: ['pq-donglai-1'], gate: 'v-r0-c1', reward: { wuzhu: 200, exp: 180 },
+    hint: '东莱林间赶走 3 只红貂',
+  },
+  {
+    id: 'pq-xichui-1', province: 'r1c0', title: '西陲古道',
+    objective: { kind: 'gate', target: 'v-r1-c0', need: 1 },
+    requires: ['pq-donglai-2'], gate: 'v-r1-c0', reward: { wuzhu: 220, exp: 200 },
+    hint: '从中州西侧关隘进入西陲',
+  },
+  {
+    id: 'pq-xichui-2', province: 'r1c0', title: '古道驱猴',
+    objective: { kind: 'hunt', target: 'xiaomihou', need: 8 },
+    requires: ['pq-xichui-1'], gate: 'v-r1-c0', reward: { wuzhu: 240, exp: 220 },
+    hint: '西陲古道上赶走 8 只小猕猴',
+  },
+  {
+    id: 'pq-donghai-1', province: 'r1c2', title: '东渡东海',
+    objective: { kind: 'gate', target: 'v-r1-c1', need: 1 },
+    requires: ['pq-xichui-2'], gate: 'v-r1-c1', reward: { wuzhu: 260, exp: 240 },
+    hint: '过东海关隘，沿着海路走',
+  },
+  {
+    id: 'pq-donghai-2', province: 'r1c2', title: '海滨拾玉',
+    objective: { kind: 'gather', target: 'canyu', need: 5 },
+    requires: ['pq-donghai-1'], gate: 'v-r1-c1', reward: { wuzhu: 280, exp: 260 },
+    hint: '东海滩涂拾 5 片残玉',
+  },
+  {
+    id: 'pq-huoshan-1', province: 'r2c0', title: '南下山火',
+    objective: { kind: 'gate', target: 'h-r1-c0', need: 1 },
+    requires: ['pq-donghai-2'], gate: 'h-r1-c0', reward: { wuzhu: 300, exp: 280 },
+    hint: '经火山关隘南下，注意脚下',
+  },
+  {
+    id: 'pq-huoshan-2', province: 'r2c0', title: '火山取皮',
+    objective: { kind: 'gather', target: 'dongwupi', need: 6 },
+    requires: ['pq-huoshan-1'], gate: 'h-r1-c0', reward: { wuzhu: 320, exp: 300 },
+    hint: '火山地带收 6 张动物皮',
+  },
+  {
+    id: 'pq-youxu-1', province: 'r2c1', title: '探入幽墟',
+    objective: { kind: 'gate', target: 'h-r1-c1', need: 1 },
+    requires: ['pq-huoshan-2'], gate: 'h-r1-c1', reward: { wuzhu: 340, exp: 320 },
+    hint: '从中州南面的关隘探入幽墟',
+  },
+  {
+    id: 'pq-youxu-2', province: 'r2c1', title: '幽墟驱猪',
+    objective: { kind: 'hunt', target: 'xiaohongzhu', need: 5 },
+    requires: ['pq-youxu-1'], gate: 'h-r1-c1', reward: { wuzhu: 360, exp: 340 },
+    hint: '幽墟边缘赶走 5 只小红猪',
+  },
+  {
+    id: 'pq-nanjiang-1', province: 'r2c2', title: '远赴南疆',
+    objective: { kind: 'gate', target: 'h-r1-c2', need: 1 },
+    requires: ['pq-youxu-2'], gate: 'h-r1-c2', reward: { wuzhu: 380, exp: 360 },
+    hint: '过南疆关隘，九域只剩最后一程',
+  },
+  {
+    id: 'pq-nanjiang-2', province: 'r2c2', title: '南疆献笋',
+    objective: { kind: 'gather', target: 'zhusun', need: 10 },
+    requires: ['pq-nanjiang-1'], gate: 'h-r1-c2', reward: { wuzhu: 400, exp: 400 },
+    hint: '南疆竹海采 10 支竹笋，走完九域',
+  },
+] as const
+
+const BY_ID = new Map<string, ProvinceQuestDef>(PROVINCE_QUESTS.map((q) => [q.id, q]))
+
+/** 按 id 查任务；非字符串 / 原型链键 / 未知 id 返回 null */
+export function provinceQuestOf(id: unknown): ProvinceQuestDef | null {
+  if (typeof id !== 'string') return null
+  return BY_ID.get(id) ?? null
+}
+
+/** 某域的任务（新数组，不暴露内部引用）；坏键返回空数组 */
+export function questsInProvince(province: unknown): readonly ProvinceQuestDef[] {
+  if (typeof province !== 'string') return []
+  return PROVINCE_QUESTS.filter((q) => q.province === province)
+}
+
+/** 完成集合净化：只收字符串，重复自然去重 */
+function completedSet(completed: readonly unknown[]): Set<string> {
+  return new Set(Array.isArray(completed)
+    ? completed.filter((v): v is string => typeof v === 'string') : [])
+}
+
+/** 前置任务。未知 id 返回空数组 */
+export function provincePrerequisitesOf(id: unknown): readonly ProvinceQuestId[] {
+  const def = provinceQuestOf(id)
+  return def ? [...def.requires] : []
+}
+
+/** 全部前置完成才解锁；未知任务恒加锁 */
+export function provinceUnlocked(id: unknown, completed: readonly unknown[]): boolean {
+  const def = provinceQuestOf(id)
+  if (!def) return false
+  const seen = completedSet(completed)
+  return def.requires.every((req) => seen.has(req))
+}
+
+/** 可接前沿：已解锁且未完成，按表内声明顺序 */
+export function provinceNextQuests(completed: readonly unknown[]): ProvinceQuestId[] {
+  const seen = completedSet(completed)
+  return PROVINCE_QUESTS
+    .filter((q) => !seen.has(q.id) && q.requires.every((req) => seen.has(req)))
+    .map((q) => q.id)
+}
+
+/** 全通判据 */
+export function provinceAllDone(completed: readonly unknown[]): boolean {
+  const seen = completedSet(completed)
+  return PROVINCE_QUESTS.every((q) => seen.has(q.id))
+}
