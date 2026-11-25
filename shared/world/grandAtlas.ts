@@ -11,6 +11,7 @@ import { PORTS, type Port } from './coastline'
 import { LAYERS, type UnderworldLayer } from './underworld'
 import { TRADE_ROUTES, type TradeRoute } from './tradeRoutes'
 import type { Town } from './towns'
+import { waystationOf } from '../waystation'
 
 /** 总览页的一行港口：只留玩家会读的字段，坐标与吃水原样带出。 */
 export interface AtlasPort {
@@ -138,4 +139,45 @@ export function atlasLandmarkAt(
   a: GrandAtlas | null | undefined, index: number,
 ): AtlasLandmark | null {
   return atIndex<AtlasLandmark>(a, 'landmarks', index)
+}
+
+export interface AtlasLinkRow {
+  kind: 'route' | 'landmark' | 'layer'
+  id: string
+  label: string
+  detail: string
+}
+
+/**
+ * 图志交叉引用：把商路端点、地标所属带、幽墟层级都换成玩家读得懂的真名。
+ * 名字一律从汇总表与既有驿站表取，坏引用退回 id 本身而不是 undefined。
+ */
+export function grandAtlasLinks(a: GrandAtlas | null | undefined): AtlasLinkRow[] {
+  const routes = rows<AtlasRoute>(a, 'routes')
+  const landmarks = rows<AtlasLandmark>(a, 'landmarks')
+  const layers = rows<AtlasLayer>(a, 'layers')
+  if (routes.length === 0 && landmarks.length === 0 && layers.length === 0) return []
+  const out: AtlasLinkRow[] = []
+  for (const r of routes) {
+    const sea = r.mode === 'sea'
+    const from = sea ? atlasPortOf(a, r.from)?.name ?? r.from : waystationOf(r.from)?.name ?? r.from
+    const to = sea ? atlasPortOf(a, r.to)?.name ?? r.to : waystationOf(r.to)?.name ?? r.to
+    out.push({
+      kind: 'route', id: r.id, label: `${from}→${to}`,
+      detail: `${sea ? '海路' : '陆路'} · 税${r.tariff}`,
+    })
+  }
+  for (const l of landmarks) {
+    out.push({
+      kind: 'landmark', id: l.id, label: l.name,
+      detail: `${atlasRegionOf(a, l.band)?.name ?? l.band} · ${l.x},${l.y}`,
+    })
+  }
+  for (const l of layers) {
+    out.push({
+      kind: 'layer', id: l.id, label: l.name,
+      detail: `第${l.index + 1}层 · 腐蚀${l.corruptionBase}`,
+    })
+  }
+  return out
 }

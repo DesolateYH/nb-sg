@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import {
   grandAtlas, grandAtlasCounts,
   atlasRegionOf, atlasPortOf, atlasLayerAt, atlasRouteOf, atlasLandmarkAt,
+  grandAtlasLinks,
 } from '../shared/world/grandAtlas'
 import { worldAtlas } from '../shared/world/atlas'
 import { mapCensus } from '../shared/world/census'
@@ -88,5 +89,31 @@ describe('grandAtlas —— 查询坏值守门', () => {
       expect(atlasLayerAt(bad, 0)).toBeNull()
       expect(atlasLandmarkAt(bad, 0)).toBeNull()
     }
+  })
+})
+
+describe('grandAtlas —— 与既有表交叉引用', () => {
+  const a = grandAtlas()
+
+  it('交叉行数 = 商路 + 地标 + 层级，逐行带上源表真名', () => {
+    const links = grandAtlasLinks(a)
+    expect(links).toHaveLength(a.routes.length + a.landmarks.length + a.layers.length)
+    const sea = a.routes.find((r) => r.mode === 'sea')!
+    const seaLink = links.find((l) => l.kind === 'route' && l.id === sea.id)!
+    expect(seaLink.label).toContain(atlasPortOf(a, sea.from)!.name)
+    expect(seaLink.label).toContain(atlasPortOf(a, sea.to)!.name)
+    expect(seaLink.detail).toContain(`${sea.tariff}`)
+    const lm = a.landmarks[0]
+    const lmLink = links.find((l) => l.kind === 'landmark' && l.id === lm.id)!
+    expect(lmLink.label).toBe(lm.name)
+    expect(lmLink.detail).toContain(atlasRegionOf(a, lm.band)!.name)
+    expect(links.filter((l) => l.kind === 'layer')).toHaveLength(a.layers.length)
+  })
+
+  it('坏汇总对象给空数组，重复调用逐字确定', () => {
+    expect(grandAtlasLinks(null)).toEqual([])
+    expect(grandAtlasLinks(undefined)).toEqual([])
+    expect(grandAtlasLinks({} as never)).toEqual([])
+    expect(grandAtlasLinks(a)).toEqual(grandAtlasLinks(a))
   })
 })
