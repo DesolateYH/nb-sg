@@ -1,6 +1,26 @@
 import { describe, it, expect } from 'vitest'
 import { KEY } from '../client/input/Keys'
-import { UI_ALLOWED_KEYS } from '../client/input/uiAllowedKeys'
+import { UI_ALLOWED_KEYS, isUiAllowed } from '../client/input/uiAllowedKeys'
+
+describe('isUiAllowed 坏键码守门', () => {
+  it('合法 code 与集合一致', () => {
+    expect(isUiAllowed(KEY.chat)).toBe(true)
+    expect(isUiAllowed(KEY.menu)).toBe(true)
+    expect(isUiAllowed(KEY.useMedicine)).toBe(false)
+  })
+
+  it('非字符串 / 空串 / 原型链键一律不放行', () => {
+    for (const bad of [null, undefined, 42, NaN, true, {}, [], '', 'toString', '__proto__', 'constructor']) {
+      expect(isUiAllowed(bad)).toBe(false)
+    }
+  })
+
+  it('仅大小写不同的键不算放行', () => {
+    expect(isUiAllowed('enter')).toBe(false)
+    expect(isUiAllowed('ENTER')).toBe(false)
+    expect(isUiAllowed(' enter')).toBe(false)
+  })
+})
 
 /** UI 打开时仍放行的键位集合：只含开关 UI 自己那几个，不能漏、不能多。 */
 describe('UI_ALLOWED_KEYS', () => {

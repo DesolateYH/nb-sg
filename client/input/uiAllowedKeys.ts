@@ -23,6 +23,14 @@ function readonlyDenied(): never {
   throw new Error('UI_ALLOWED_KEYS 是只读集合')
 }
 
+/**
+ * 坏键码守门：非字符串（包括原型链键、数字、对象）一律不放行。
+ * 用数组 includes 查表，不会像对象属性那样命中 Object.prototype。
+ */
+export function isUiAllowed(code: unknown): boolean {
+  return typeof code === 'string' && UI_ALLOWED_KEYS.has(code)
+}
+
 export const UI_ALLOWED_KEYS: ReadonlySet<string> = Object.freeze({
   has(code: string): boolean { return CODES.includes(code) },
   get size(): number { return CODES.length },
