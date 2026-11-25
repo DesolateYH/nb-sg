@@ -70,3 +70,77 @@ export function argErrorText(r: { ok: false; reason: OnlyReason }): string {
       return '参数错误：--only 的 mode 只能是 solo 或 party'
   }
 }
+
+/** 全矩阵默认检查点，脚本与文案共用同一份常量，避免两处写死漂移 */
+export const DEFAULT_CHECKPOINTS: readonly number[] = [12, 15, 20, 25]
+
+/** 一次 measure-route 运行的完整计划（纯数据，脚本据此驱动，不再自己重拆 --only） */
+export interface RunPlan {
+  mode: 'full' | 'only' | 'materials'
+  /** 只有 mode==='only' 时非空，且一定是 parseOnlySpec 校验过的 spec */
+  spec: OnlySpec | null
+  repeat: number
+  gears: string[]
+  checkpoints: number[]
+}
+
+export type PlanResult = { ok: true; plan: RunPlan } | { ok: false; text: string }
+
+function flagOf(argv: readonly string[], name: string, dflt: string | null): string | null {
+  const i = argv.indexOf(`--${name}`)
+  return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : dflt
+}
+
+/**
+ * 把整条 argv 解析成运行计划。这里复用 --only 的**校验结果**（而不是原始字符串），
+ * 让脚本里 `ONLY.split(':')` 那种二次解析彻底消失：等级从一开始就是数字，
+ * mode 也是收窄过的 solo|party，任何一条旗标写错都在起服务端之前报错退出。
+ */
+export function planFromArgv(argv: readonly string[]): PlanResult {
+  // 旗标名字写错（含 --key=value 形式）不能再静默走默认值跑全矩阵
+  const known = new Set(['--only', '--repeat', '--gear', '--materials'])
+  for (const a of argv) {
+    if (a.startsWith('--') && !known.has(a)) {
+      return { ok: false, text: `参数错误：不认识的旗标 ${a}` }
+    }
+  }
+  const onlyRaw = flagOf(argv, 'only', null)
+  // --only 排在最后（连值都没给）不能静默退化成全矩阵
+  if (argv.includes('--only') && !onlyRaw) {
+    return { ok: false, text: argErrorText({ ok: false, reason: 'missing-value' }) }
+  }
+  let spec: OnlySpec | null = null
+  if (onlyRaw) {
+    const parsed = parseOnlySpec(onlyRaw)
+    if (!parsed.ok) return { ok: false, text: argErrorText(parsed) }
+    spec = parsed.spec
+  }
+  const repeatRaw = flagOf(argv, 'repeat', null)
+  if (argv.includes('--repeat') && !repeatRaw) {
+    return { ok: false, text: '参数错误：--repeat 缺值，要写成 --repeat 3' }
+  }
+  const repeat = Number(repeatRaw ?? '1')
+  if (!Number.isInteger(repeat) || repeat <= 0) {
+    return { ok: false, text: '参数错误：--repeat 必须是正整数' }
+  }
+  const gearRaw = flagOf(argv, 'gear', null)
+  if (argv.includes('--gear') && !gearRaw) {
+    return { ok: false, text: '参数错误：--gear 缺值，要写成 --gear craft 或 --gear craft,shop' }
+  }
+  const gears = (gearRaw ?? 'craft,shop').split(',')
+  if (gears.some((g) => g !== 'craft' && g !== 'shop')) {
+    return { ok: false, text: `参数错误：--gear 只能是 craft 或 shop（逗号分隔），收到：${gears.join(',')}` }
+  }
+  const materials = argv.includes('--materials')
+  const mode: RunPlan['mode'] = materials ? 'materials' : (spec ? 'only' : 'full')
+  return {
+    ok: true,
+    plan: {
+      mode,
+      spec,
+      repeat,
+      gears,
+      checkpoints: [...DEFAULT_CHECKPOINTS],
+    },
+  }
+}

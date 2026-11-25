@@ -44,7 +44,7 @@ import { RECIPES } from '../shared/craft.ts'
 import { BOUNTIES } from '../shared/bounty.ts'
 import { ITEMS } from '../shared/items.ts'
 import { INVENTORY_SLOTS, TICK_DT, TICK_RATE, expToNext } from '../shared/constants.ts'
-import { parseOnlySpec, argErrorText } from '../shared/measureRouteArgs.ts'
+import { planFromArgv } from '../shared/measureRouteArgs.ts'
 
 // ── 定种子随机 ────────────────────────────────────────────────────
 const SEED = 20260918
@@ -55,35 +55,18 @@ Math.random = () => {
 }
 
 // ── 参数 ──────────────────────────────────────────────────────────
-const argv = process.argv.slice(2)
-const flag = (name, dflt = null) => {
-  const i = argv.indexOf(`--${name}`)
-  return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : dflt
-}
-const has = (name) => argv.includes(`--${name}`)
-
-const ONLY = flag('only')
-const REPEAT = Number(flag('repeat', '1'))
-// --repeat 写错会变成 NaN：for 循环一圈都不跑，最后打印「单配置 ×NaN」还报成功。
-// 参数写错先说人话退出，别把空结果当成测量完成。
-if (!Number.isInteger(REPEAT) || REPEAT <= 0) {
-  console.error('参数错误：--repeat 必须是正整数')
+// 整条运行计划由共享的纯函数解析：--only 用 parseOnlySpec 校验过的 spec，
+// level 从一开始就是数字、mode 是收窄过的 solo|party。脚本不再 `ONLY.split(':')`
+// 做二次解析，任何一条旗标写错都在起服务端之前报错退出。
+const planned = planFromArgv(process.argv.slice(2))
+if (!planned.ok) {
+  console.error(planned.text)
   process.exit(1)
 }
-// --only 写错时 Number(lv) 是 NaN，会把经验/等级运算整条链污染成 NaN 还报成功。
-// 连值都没给（--only 排在最后）不能静默跑全矩阵，那会把单人标成「组队2」还报成功。
-if (argv.includes('--only') && !ONLY) {
-  console.error(argErrorText({ ok: false, reason: 'missing-value' }))
-  process.exit(1)
-}
-if (ONLY) {
-  const parsed = parseOnlySpec(ONLY)
-  if (!parsed.ok) {
-    console.error(argErrorText(parsed))
-    process.exit(1)
-  }
-}
-const MATERIALS_ONLY = has('materials')
+const {
+  mode: RUN_MODE, spec: ONLY_SPEC, repeat: REPEAT,
+  gears: GEARS, checkpoints: CHECKPOINTS,
+} = planned.plan
 /**
  * 两套角色配置。
  *   craft = 这个职业在 12 级能凑到的最好一套（打造兵器 + 玄石护心镜 + 护玉符）
@@ -91,8 +74,6 @@ const MATERIALS_ONLY = has('materials')
  * 两套都跑，是因为打造那套要先走完采集打造那条路，
  * 而「精英还有没有威胁」这个结论不该只在最好那套下成立。
  */
-const GEARS = (flag('gear') ?? 'craft,shop').split(',')
-const CHECKPOINTS = [12, 15, 20, 25]
 /** 血低于这个比例就吃药 */
 const POTION_AT = 0.4
 /** 每趟开局在货郎那里买几瓶金创药 */
@@ -678,20 +659,20 @@ console.log(`# 开局 ${START_WUZHU} 五铢、经验清零、满血；血 < ${PO
 console.log('')
 
 try {
-  if (MATERIALS_ONLY) {
+  if (RUN_MODE === 'materials') {
     console.log('## 打造材料环线')
     for (const cls of ['jianshi', 'haojie']) {
       for (const mode of ['solo', 'party']) {
         printMat(await runMaterialLoop(cls, 12, mode, 'shop'))
       }
     }
-  } else if (ONLY) {
-    const [cls, lv, mode] = ONLY.split(':')
+  } else if (RUN_MODE === 'only') {
+    const { cls, level: lv, mode } = ONLY_SPEC
     console.log(`## 单配置 ×${REPEAT}`)
     const laps = []
     for (const gear of GEARS) {
       for (let i = 0; i < REPEAT; i++) {
-        const r = await runLap(cls, Number(lv), mode, gear)
+        const r = await runLap(cls, lv, mode, gear)
         laps.push(r)
         printLap(r)
       }
