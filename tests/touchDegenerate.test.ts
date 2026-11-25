@@ -5,7 +5,10 @@
  * 也不能把整叠推出屏幕。这里钉住「每颗可见、可点、互不重叠」。
  */
 import { describe, expect, it } from 'vitest'
-import { touchLayout, touchLayoutSafe, hitButton } from '../client/ui/touchLayout'
+import {
+  touchLayout, touchLayoutSafe, hitButton,
+  touchLayoutRows, touchOverlayText,
+} from '../client/ui/touchLayout'
 import { NO_INSETS } from '../client/ui/safeArea'
 
 const CASES: Array<[number, number]> = [[390, 40], [390, 50], [844, 36]]
@@ -92,5 +95,35 @@ describe('touchLayoutSafe —— 与调试安全区参数集成', () => {
     }
     expect(touchLayoutSafe(390, 844, 7, notch, '?insets=1,2,3,4'))
       .toEqual(touchLayoutSafe(390, 844, 7, notch, '?insets=1,2,3,4'))
+  })
+})
+
+describe('touchLayout 叠层派生数据', () => {
+  const layout = touchLayout(390, 844, 7)
+
+  it('摇杆一行 + 每颗按钮一行，坐标取自排版且命中半径更大', () => {
+    const rows = touchLayoutRows(layout)
+    expect(rows).toHaveLength(layout.buttons.length + 1)
+    expect(rows[0]).toMatchObject({ id: 'stick', x: layout.stick.x, y: layout.stick.y, r: layout.stick.r })
+    for (let i = 0; i < layout.buttons.length; i++) {
+      const b = layout.buttons[i]
+      const row = rows[i + 1]
+      expect(row).toMatchObject({ id: b.id, label: b.label, x: b.x, y: b.y, r: b.r })
+      expect(row.hitR).toBeGreaterThan(row.r)
+    }
+    expect(touchLayoutRows(layout)).not.toBe(rows)
+    rows[0].label = '改过'
+    expect(touchLayoutRows(layout)[0].label).not.toBe('改过')
+  })
+
+  it('坏布局给空数组，文案给空串；正常文案点名键数与摇杆', () => {
+    for (const bad of [null, undefined, {}, { buttons: null }, { stick: null, buttons: [] }] as never[]) {
+      expect(touchLayoutRows(bad)).toEqual([])
+      expect(touchOverlayText(bad)).toBe('')
+    }
+    const text = touchOverlayText(layout)
+    expect(text).toContain('触屏布局')
+    expect(text).toContain(`${layout.buttons.length}`)
+    expect(text).toContain('摇杆')
   })
 })

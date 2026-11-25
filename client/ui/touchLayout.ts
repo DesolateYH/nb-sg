@@ -336,3 +336,38 @@ export function touchLayoutSafe(
   const used = clampInsets(forced ?? insets, w, h)
   return { layout: touchLayout(w, h, slotCount, used), insets: used }
 }
+
+/**
+ * 调试叠层的纯数据行：摇杆 + 每颗按钮，命中圈比画出来的圆大一圈。
+ * 画法（Graphics / DOM）只消费这些行；坏布局给空数组，不把 NaN 坐标交给绘制层。
+ */
+export interface TouchOverlayRow {
+  id: string
+  label: string
+  x: number
+  y: number
+  r: number
+  hitR: number
+}
+
+export function touchLayoutRows(l: TouchLayout | null | undefined): TouchOverlayRow[] {
+  if (!l || typeof l !== 'object' || !Array.isArray(l.buttons)
+    || !l.stick || !Number.isFinite(l.stick.x) || !Number.isFinite(l.stick.y)
+    || !Number.isFinite(l.stick.r)) return []
+  const rows: TouchOverlayRow[] = [{
+    id: 'stick', label: '摇杆',
+    x: l.stick.x, y: l.stick.y, r: l.stick.r, hitR: l.stick.r + HIT_PAD,
+  }]
+  for (const b of l.buttons) {
+    if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y) || !Number.isFinite(b.r)) continue
+    rows.push({ id: b.id, label: b.label, x: b.x, y: b.y, r: b.r, hitR: b.r + HIT_PAD })
+  }
+  return rows
+}
+
+/** 布局摘要文案：键数与摇杆位置，坏布局给空串。 */
+export function touchOverlayText(l: TouchLayout | null | undefined): string {
+  const rows = touchLayoutRows(l)
+  if (rows.length === 0) return ''
+  return `触屏布局：${rows.length - 1}键 · 摇杆(${Math.round(rows[0].x)},${Math.round(rows[0].y)})`
+}
