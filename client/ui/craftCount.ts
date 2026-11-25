@@ -26,18 +26,19 @@ export function cleanCount(n: unknown): number {
 export function countOfItem(
   inv: readonly InventorySlot[] | null | undefined, itemId: string,
 ): number {
-  if (!Array.isArray(inv)) return 0
+  // itemId 非字符串时不能靠 `s.itemId !== itemId` 误命中缺 itemId 的坏格。
+  if (typeof itemId !== 'string' || !Array.isArray(inv)) return 0
   let n = 0
   for (const s of inv as readonly InventorySlot[]) {
-    if (!s || s.itemId !== itemId) continue
+    if (!s || typeof s.itemId !== 'string' || s.itemId !== itemId) continue
     n = Math.min(Number.MAX_SAFE_INTEGER, n + cleanCount(s.count))
   }
   return n
 }
 
-/** 缺口 = 需要 - 现有，恒非负；坏的需求数按 0 处理。 */
+/** 缺口 = 需要 - 现有，恒非负；两侧都走清洗，坏 have 不把缺口毒成 NaN。 */
 export function shortOf(want: number, have: number): number {
-  return Math.max(0, cleanCount(want) - have)
+  return Math.max(0, cleanCount(want) - cleanCount(have))
 }
 
 export interface RecipeCountRow {
@@ -53,9 +54,13 @@ export function recipeCounts(
   inv: readonly InventorySlot[] | null | undefined,
 ): RecipeCountRow[] {
   if (!recipe || !Array.isArray(recipe.costs)) return []
-  return recipe.costs.map((c) => {
+  const rows: RecipeCountRow[] = []
+  for (const c of recipe.costs) {
+    // 材料表是外部输入，null / 缺 itemId 的行直接跳过，不能读 c.count 抛错。
+    if (!c || typeof c.itemId !== 'string') continue
     const want = cleanCount(c.count)
     const have = countOfItem(inv, c.itemId)
-    return { itemId: c.itemId, want, have, short: Math.max(0, want - have) }
-  })
+    rows.push({ itemId: c.itemId, want, have, short: Math.max(0, want - have) })
+  }
+  return rows
 }

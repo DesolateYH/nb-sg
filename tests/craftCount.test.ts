@@ -53,3 +53,41 @@ describe('craftCount R1 核心计数清洗', () => {
     expect(rows.find((x) => x.itemId === 'chitiekuang')?.short).toBe(0)
   })
 })
+
+describe('craftCount R2 边界/极值/守门', () => {
+  it('shortOf 的 have 也走清洗，坏值不产出 NaN 缺口', () => {
+    expect(shortOf(5, NaN)).toBe(5)
+    expect(shortOf(5, Infinity)).toBe(5)
+    expect(shortOf(5, -1)).toBe(5)
+    expect(shortOf(5, 2.9)).toBe(3)
+  })
+
+  it('recipeCounts 跳过坏材料行，null 配方/坏 costs 返回空', () => {
+    const r = {
+      out: 'x', level: 1, wuzhu: 0,
+      costs: [null, { itemId: 'zhusun', count: 2 }, undefined],
+    } as unknown as Recipe
+    const rows = recipeCounts(r, [slot('zhusun', 1)])
+    expect(rows).toHaveLength(1)
+    expect(rows[0].short).toBe(1)
+    expect(recipeCounts(null, [])).toEqual([])
+    expect(recipeCounts({ costs: 'bad' } as unknown as Recipe, [])).toEqual([])
+  })
+
+  it('countOfItem 非字符串 id 与坏槽不冒充有效格', () => {
+    const inv = [
+      { itemId: undefined, count: 7 }, slot('zhusun', 1), null,
+    ] as unknown as InventorySlot[]
+    expect(countOfItem(inv, 'zhusun')).toBe(1)
+    expect(countOfItem(inv, undefined as unknown as string)).toBe(0)
+    expect(countOfItem([slot('zhusun', 5)], 123 as unknown as string)).toBe(0)
+  })
+
+  it('cleanCount 极小值/负零/对象/数组都归零', () => {
+    expect(cleanCount(Number.MIN_VALUE)).toBe(0)
+    expect(cleanCount(-0)).toBe(0)
+    expect(cleanCount({})).toBe(0)
+    expect(cleanCount([])).toBe(0)
+    expect(cleanCount(true)).toBe(0)
+  })
+})
