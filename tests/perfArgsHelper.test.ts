@@ -8,6 +8,11 @@ import {
   perfBuildEnabled,
   perfBanner,
 } from '../scripts/lib/perfArgs.mjs'
+import {
+  perfReportRows,
+  perfReportText,
+  perfFailedCount,
+} from '../scripts/lib/perfReport.mjs'
 
 describe('parsePerfArgs 参数归一化', () => {
   it('不传参数时给出与 perf.mjs 一致的默认值', () => {
@@ -152,5 +157,67 @@ describe('perf.mjs 运行参数集成', () => {
     expect(src).toContain('perfBanner(')
     expect(src).not.toContain('function numArg')
     expect(src).not.toContain('const numericArgs')
+  })
+})
+
+const metrics = {
+  tickHz: 20.1, deliveredHz: 20, cpuPct: 33, msgsPerSec: 164, kbPerSec: 8.2,
+  rawKbPerSec: 91, ratio: 11,
+  gap: { p50: 51, p95: 88, max: 140, bunched: 2 },
+  frame: { p50: 12.3, p95: 31.2, max: 55, n: 900 },
+  block: { perSec: 120, count: 24 },
+}
+
+describe('perfReport 报表派生层', () => {
+  it('达标指标 PASS、越界指标 FAIL，趋势项不参与判定', () => {
+    const rows = perfReportRows({
+      ...metrics, tickHz: 19.2, kbPerSec: 10.1,
+      frame: { ...metrics.frame, p95: 41 },
+    }, parsePerfArgs([]))
+    const byName = Object.fromEntries(rows.map((r) => [r.name, r]))
+    expect(byName['服务端 tick 频率'].ok).toBe(false)
+    expect(byName['每客户端入站（线路）'].ok).toBe(false)
+    expect(byName['浏览器帧时间 p95'].ok).toBe(false)
+    expect(byName['快照送达频率'].ok).toBe(true)
+    expect(byName['进程 CPU（含机器人）'].ok).toBe(true)
+    expect(byName['进程 CPU（含机器人）'].gate).toBe(false)
+    expect(perfFailedCount(rows)).toBe(3)
+  })
+
+  it('阈值取等号算达标；NaN 指标绝不静默 PASS', () => {
+    const eq = perfReportRows({ ...metrics, tickHz: 19.4, kbPerSec: 10 }, parsePerfArgs([]))
+    expect(perfFailedCount(eq)).toBe(0)
+    const nan = perfReportRows({ ...metrics, tickHz: NaN, block: { perSec: NaN, count: 0 } },
+      parsePerfArgs([]))
+    const byName = Object.fromEntries(nan.map((r) => [r.name, r]))
+    expect(byName['服务端 tick 频率'].ok).toBe(false)
+    expect(byName['主线程被占住'].ok).toBe(false)
+    expect(byName['服务端 tick 频率'].value).toBe('NaN Hz')
+  })
+
+  it('不开浏览器时不产出浏览器行，开了才产出四行', () => {
+    const noBrowser = perfReportRows(metrics, parsePerfArgs(['--no-browser']))
+    expect(noBrowser.some((r) => r.name.startsWith('浏览器'))).toBe(false)
+    expect(noBrowser.some((r) => r.name === '主线程被占住')).toBe(false)
+    const withBrowser = perfReportRows(metrics, parsePerfArgs([]))
+    expect(withBrowser.filter((r) => r.name.startsWith('浏览器') || r.name === '主线程被占住'))
+      .toHaveLength(4)
+  })
+
+  it('整幅报表文本含抬头、分隔线与逐行 PASS/FAIL，人数与窗口来自 meta', () => {
+    const text = perfReportText(metrics, parsePerfArgs([]), {
+      roomSize: 8, wallMs: 20000, tickRate: 20,
+    })
+    expect(text).toContain('人数 8   窗口 20.0s   帧样本 900   标称 tick 20Hz')
+    expect(text).toContain('─'.repeat(62))
+    expect(text).toContain('PASS  服务端 tick 频率')
+    expect(text.match(/^PASS|^FAIL/gm)).toHaveLength(perfReportRows(metrics, parsePerfArgs([])).length)
+  })
+
+  it('perf.mjs 报表段也走纯模块，不再内联拼行', () => {
+    const src = readFileSync('scripts/perf.mjs', 'utf8')
+    expect(src).toContain("from './lib/perfReport.mjs'")
+    expect(src).toContain('perfReportText(')
+    expect(src).not.toContain("console.log('─'.repeat(62))")
   })
 })
