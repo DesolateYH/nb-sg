@@ -3,6 +3,7 @@ import {
   PROVINCE_QUESTS, provinceQuestOf, questsInProvince,
   provincePrerequisitesOf, provinceUnlocked, provinceNextQuests, provinceAllDone,
   provinceQuestProgress, validateProvinceQuests,
+  provinceQuestObjectiveText, provinceQuestRewardText, provinceQuestJournal, provinceQuestGuide,
 } from '../shared/world/provinceQuests'
 
 describe('provinceQuests 九域任务表', () => {
@@ -97,5 +98,35 @@ describe('validateProvinceQuests 任务表与既有数据的一致性自检', ()
     expect(problems.some((p) => p.includes('门禁'))).toBe(true)
     expect(problems.some((p) => p.includes('奖励非法'))).toBe(true)
     expect(problems.some((p) => p.includes('环'))).toBe(true)
+  })
+})
+
+describe('provinceQuests 呈现文案', () => {
+  it('目标/奖励文案从既有名字表取，未知 id 不泄漏', () => {
+    expect(provinceQuestObjectiveText('pq-zhongzhou-2')).toContain('竹叶青')
+    expect(provinceQuestObjectiveText('pq-tianqiong-2')).toContain('芦根')
+    expect(provinceQuestObjectiveText('pq-tianqiong-1')).toContain('关隘')
+    expect(provinceQuestObjectiveText('pq-zhongzhou-1')).toContain('中州')
+    expect(provinceQuestObjectiveText('toString')).toBe('')
+    expect(provinceQuestRewardText('pq-zhongzhou-2')).toBe('五铢 80 · 经验 70')
+  })
+
+  it('任务日志按链序给每一步状态，坏完成集合退化成全加锁', () => {
+    const rows = provinceQuestJournal(['pq-zhongzhou-1'])
+    expect(rows).toHaveLength(18)
+    expect(rows[0].status).toBe('done')
+    expect(rows[1].status).toBe('available')
+    expect(rows[2].status).toBe('locked')
+    expect(rows[0].objective).toContain('中州')
+    expect(provinceQuestJournal(null as never).filter((r) => r.status === 'available')).toHaveLength(1)
+  })
+
+  it('引导行报下一条与当前进度，全通后给出收尾语', () => {
+    expect(provinceQuestGuide([], {})).toContain('中州启程')
+    expect(provinceQuestGuide(['pq-zhongzhou-1'], { zhuyeqing: 2 }))
+      .toContain('2/5')
+    expect(provinceQuestGuide(PROVINCE_QUESTS.map((q) => q.id), {}))
+      .toContain('九域')
+    expect(provinceQuestGuide([], NaN as never)).not.toMatch(/NaN|undefined/)
   })
 })

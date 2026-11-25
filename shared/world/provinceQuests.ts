@@ -13,7 +13,7 @@
  */
 import { ITEMS } from '../items'
 import { MOBS } from '../mobs'
-import { PROVINCES, provinceKey, segmentById } from './borderSegments'
+import { PROVINCES, gateLabel, provinceKey, segmentById } from './borderSegments'
 export type ProvinceQuestId = string
 export type ProvinceObjectiveKind = 'hunt' | 'gather' | 'gate' | 'reach'
 
@@ -309,4 +309,76 @@ export function validateProvinceQuests(
   }
   if (ids.some((id) => visit(id))) problems.push('前置依赖存在环')
   return problems
+}
+
+function objectiveTargetName(kind: string, target: string): string {
+  switch (kind) {
+    case 'hunt': return own(MOBS, target) ? MOBS[target as keyof typeof MOBS].name : '未知怪物'
+    case 'gather': return own(ITEMS, target) ? ITEMS[target as keyof typeof ITEMS].name : '未知物品'
+    case 'gate': {
+      const s = segmentById(target)
+      return s ? gateLabel(s) : '未知关隘'
+    }
+    case 'reach': return PROVINCES.find((p) => p.key === target)?.name ?? '未知域'
+    default: return '未知目标'
+  }
+}
+
+/** 一句「这一步做什么」，名字全部取自既有表；未知任务返回空串 */
+export function provinceQuestObjectiveText(id: unknown): string {
+  const def = provinceQuestOf(id)
+  if (!def) return ''
+  const { kind, target, need } = def.objective
+  const name = objectiveTargetName(kind, target)
+  switch (kind) {
+    case 'hunt': return `赶走 ${need} 只${name}`
+    case 'gather': return `采集 ${need} 份${name}`
+    case 'gate': return `穿过${name}`
+    case 'reach': return `踏勘${name}`
+    default: return ''
+  }
+}
+
+/** 奖励一行；坏读数按 0，不产出 NaN 文案 */
+export function provinceQuestRewardText(id: unknown): string {
+  const def = provinceQuestOf(id)
+  if (!def) return ''
+  const w = Number.isFinite(def.reward.wuzhu) ? def.reward.wuzhu : 0
+  const e = Number.isFinite(def.reward.exp) ? def.reward.exp : 0
+  return `五铢 ${w} · 经验 ${e}`
+}
+
+export interface ProvinceQuestRow {
+  id: ProvinceQuestId
+  title: string
+  status: 'done' | 'available' | 'locked'
+  objective: string
+  gate: string
+  reward: string
+}
+
+/** 任务日志：按链序给每一步的状态与目标文案，坏完成集合退化成链首可接 */
+export function provinceQuestJournal(completed: readonly unknown[]): ProvinceQuestRow[] {
+  const seen = completedSet(completed)
+  return PROVINCE_QUESTS.map((q) => ({
+    id: q.id,
+    title: q.title,
+    status: seen.has(q.id) ? 'done' : (q.requires.every((r) => seen.has(r)) ? 'available' : 'locked'),
+    objective: provinceQuestObjectiveText(q.id),
+    gate: q.gate
+      ? (() => { const s = segmentById(q.gate!); return s ? gateLabel(s) : '未知关隘' })()
+      : '中州起点',
+    reward: provinceQuestRewardText(q.id),
+  }))
+}
+
+/** 引导行：下一条任务 + 当前进度；全通给收尾语，坏计数不产出 NaN */
+export function provinceQuestGuide(
+  completed: readonly unknown[], counts: Record<string, unknown> | null | undefined,
+): string {
+  if (provinceAllDone(completed)) return '九域已走遍，任务链全通'
+  const next = provinceNextQuests(completed)[0]
+  if (!next) return ''
+  const p = provinceQuestProgress(next, counts)
+  return `下一站：${provinceQuestOf(next)!.title}　${provinceQuestObjectiveText(next)}（${p.done}/${p.need}）`
 }
