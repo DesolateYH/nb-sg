@@ -10,6 +10,7 @@ import { waystationOf } from '../waystation'
 import { ringAt } from '../map'
 import { REGIONS } from './regions'
 import { FERRY_ROUTES, portOf } from './coastline'
+import { STOCK, BUYBACK } from '../npc'
 
 export type TradeMode = 'land' | 'sea'
 
@@ -138,4 +139,51 @@ export function caravanQuote(
   const loss = Number.isSafeInteger(raw) ? Math.min(qty, Math.max(0, raw)) : qty
   const tariff = Number.isSafeInteger(route.tariff) && route.tariff > 0 ? route.tariff : 0
   return { tariff, loss, arrival: qty - loss }
+}
+
+/** 单次商队货量上限。限住它，下面所有金额乘法都留在安全整数范围内。 */
+export const CARGO_CAP = 100000
+
+export interface ProfitQuote {
+  itemId: string
+  /** 出发地进价（货郎收购价） */
+  buy: number
+  /** 目的地售价（货郎货架价） */
+  sell: number
+  spread: number
+  qty: number
+  /** 预计送达件数（已扣匪患折损） */
+  arrival: number
+  revenue: number
+  cost: number
+  profit: number
+  tariff: number
+}
+
+/**
+ * 一趟买卖的利润：复用货郎既有的 BUYBACK/STOCK 两张价表，不另造物价。
+ * 按 caravanQuote 的预计送达件数结算，关税与进价都算进成本。
+ * 坏货品 / 无售价 / 无价差 / 坏件数一律 null；货量封顶后金额恒为安全整数。
+ */
+export function routeProfit(
+  route: TradeRoute | null | undefined, itemId: string, qty: number,
+): ProfitQuote | null {
+  if (!route || typeof itemId !== 'string') return null
+  if (!Number.isSafeInteger(qty) || qty <= 0 || qty > CARGO_CAP) return null
+  if (!Object.prototype.hasOwnProperty.call(STOCK, itemId)
+    || !Object.prototype.hasOwnProperty.call(BUYBACK, itemId)) return null
+  const buy = BUYBACK[itemId as keyof typeof BUYBACK] as number
+  const sell = STOCK[itemId as keyof typeof STOCK] as number
+  if (!Number.isSafeInteger(buy) || !Number.isSafeInteger(sell) || sell <= buy) return null
+  const spread = sell - buy
+  const q = caravanQuote(route, qty)
+  const revenue = q.arrival * spread
+  const cost = qty * buy + q.tariff
+  const profit = revenue - cost
+  if (!Number.isSafeInteger(revenue) || !Number.isSafeInteger(cost)
+    || !Number.isSafeInteger(profit)) return null
+  return {
+    itemId, buy, sell, spread, qty, arrival: q.arrival,
+    revenue, cost, profit, tariff: q.tariff,
+  }
 }

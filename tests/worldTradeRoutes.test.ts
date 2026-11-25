@@ -7,8 +7,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   LAND_ROUTES, SEA_ROUTES, TRADE_ROUTES,
-  routeOf, routesFrom, routesBetween, caravanQuote,
+  routeOf, routesFrom, routesBetween, caravanQuote, routeProfit,
+  CARGO_CAP,
 } from '../shared/world/tradeRoutes'
+import { STOCK, BUYBACK } from '../shared/npc'
 import { travelEdges } from '../shared/travel'
 import { FERRY_ROUTES } from '../shared/world/coastline'
 import { WAYSTATIONS } from '../shared/waystation'
@@ -96,5 +98,51 @@ describe('caravanQuote —— 坏值与极值守门', () => {
     expect(q.loss).toBeLessThanOrEqual(Number.MAX_SAFE_INTEGER)
     expect(q.arrival).toBeGreaterThanOrEqual(0)
     expect(Number.isSafeInteger(q.arrival)).toBe(true)
+  })
+})
+
+describe('routeProfit —— 与既有货郎价表集成', () => {
+  const land = LAND_ROUTES[0]
+  const item = 'jinchuangyao'
+
+  it('买价取 BUYBACK、卖价取 STOCK，利润按实际送达件数结算', () => {
+    const quote = routeProfit(land, item, 10)
+    expect(quote).not.toBeNull()
+    const q = quote!
+    expect(q.itemId).toBe(item)
+    expect(q.buy).toBe(BUYBACK[item])
+    expect(q.sell).toBe(STOCK[item])
+    expect(q.spread).toBe(STOCK[item]! - BUYBACK[item]!)
+    expect(q.arrival).toBe(caravanQuote(land, 10).arrival)
+    expect(q.revenue).toBe(q.arrival * q.spread)
+    expect(q.cost).toBe(10 * q.buy + land.tariff)
+    expect(q.profit).toBe(q.revenue - q.cost)
+    expect(routeProfit(land, item, 10)).toEqual(q)
+  })
+
+  it('海路同样可结算，关税取路线自身的 tariff', () => {
+    const sea = SEA_ROUTES[0]
+    const q = routeProfit(sea, item, 20)!
+    expect(q.tariff).toBe(sea.tariff)
+    expect(q.cost).toBe(20 * q.buy + sea.tariff)
+    expect(q.arrival).toBe(caravanQuote(sea, 20).arrival)
+  })
+
+  it('坏货品 id / 无价物品 / 坏件数 / 坏路线一律 null', () => {
+    for (const id of ['toString', '__proto__', 'no-such', '', 42] as unknown as string[]) {
+      expect(routeProfit(land, id, 10)).toBeNull()
+    }
+    expect(routeProfit(land, 'diaopi', 10)).toBeNull() // 只有收购价、没有售价，算不出利润
+    expect(routeProfit(land, item, 0)).toBeNull()
+    expect(routeProfit(land, item, NaN)).toBeNull()
+    expect(routeProfit(land, item, CARGO_CAP + 1)).toBeNull()
+    expect(routeProfit(null, item, 10)).toBeNull()
+  })
+
+  it('超大合法货量仍不溢出安全整数', () => {
+    const q = routeProfit(land, item, CARGO_CAP)!
+    expect(Number.isSafeInteger(q.revenue)).toBe(true)
+    expect(Number.isSafeInteger(q.cost)).toBe(true)
+    expect(Number.isSafeInteger(q.profit)).toBe(true)
   })
 })
