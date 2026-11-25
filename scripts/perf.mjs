@@ -33,6 +33,7 @@ import {
   perfBuildEnabled,
   perfBanner,
 } from './lib/perfArgs.mjs'
+import { perfReportRows, perfReportText, perfFailedCount } from './lib/perfReport.mjs'
 
 let OPT
 try {
@@ -406,39 +407,16 @@ if (OPT.browser) {
 }
 
 // ---------- 报表 ----------
-const rows = [
-  ['服务端 tick 频率', `${tickHz.toFixed(2)} Hz`, `≥ ${OPT.tickHzMin}`, tickHz >= OPT.tickHzMin],
-  ['快照送达频率', `${deliveredHz.toFixed(2)} Hz`, `≥ ${OPT.tickHzMin}`, deliveredHz >= OPT.tickHzMin],
-  ['进程 CPU（含机器人）', `${cpuPct.toFixed(0)} %`, '仅趋势', true],
-  ['每客户端入站（线路）', `${msgsPerSec.toFixed(0)} 条/s  ${kbPerSec.toFixed(1)} KB/s`,
-    `≤ ${OPT.kbMax} KB/s`, kbPerSec <= OPT.kbMax],
-  ['解压后 / 压缩率', `${rawKbPerSec.toFixed(1)} KB/s  ${ratio.toFixed(1)}×`, '仅趋势', true],
-  ['快照到达间隔 p50/p95', `${gap.p50.toFixed(0)} / ${gap.p95.toFixed(0)} ms`,
-    `p95 ≤ ${OPT.gapP95Max}`, gap.p95 <= OPT.gapP95Max],
-  // 「挤在一起」自从插值时间轴换成服务器 tick（spec §3.1）之后**不再造成瞬移**，
-  // 所以它降级成诊断项。留着是因为它仍然说明客户端在成批地收到旧数据 ——
-  // 那会影响射程判定的新鲜度（RANGE_SLACK 就是为它留的余量）。
-  // 开压缩本身也会带来一些：zlib 走线程池，两个 tick 的快照可能被连着写出去。
-  ['到达间隔 max / 挤在一起', `${gap.max.toFixed(0)} ms / ${gap.bunched} 次`, '仅趋势', true],
-]
-if (OPT.browser) {
-  rows.push(
-    ['浏览器帧时间 p50', `${frame.p50.toFixed(1)} ms`, '仅趋势', true],
-    ['浏览器帧时间 p95', `${frame.p95.toFixed(1)} ms`, `≤ ${OPT.frameP95Max}`, frame.p95 <= OPT.frameP95Max],
-    ['浏览器帧时间 max', `${frame.max.toFixed(1)} ms`, '仅趋势', true],
-    ['主线程被占住', `${block.perSec.toFixed(0)} ms/s（${block.count} 次长任务）`,
-      `≤ ${OPT.blockMax} ms/s`, block.perSec <= OPT.blockMax],
-  )
+// 「挤在一起」在 perfReport 里是「仅趋势」诊断项：换成服务器 tick 时间轴后它
+// 不再造成瞬移，但仍说明客户端成批收到旧数据（RANGE_SLACK 就是为它留的余量）。
+const metrics = {
+  tickHz, deliveredHz, cpuPct, msgsPerSec, kbPerSec, rawKbPerSec, ratio,
+  gap, frame, block,
 }
-
-console.log('')
-console.log(`人数 ${roomSize()}   窗口 ${(wallMs / 1000).toFixed(1)}s   ` +
-  `帧样本 ${frame.n}   标称 tick ${TICK_RATE}Hz`)
-console.log('─'.repeat(62))
-for (const [name, value, limit, ok] of rows) {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(22)} ${value.padEnd(22)} ${limit}`)
-}
-console.log('─'.repeat(62))
+const rows = perfReportRows(metrics, OPT)
+console.log(perfReportText(metrics, OPT, {
+  roomSize: roomSize(), wallMs, tickRate: TICK_RATE,
+}))
 
 if (OPT.profile) {
   const r = await cdpSend('Profiler.stop')
@@ -467,7 +445,7 @@ if (pageErrors.length) {
   for (const e of [...new Set(pageErrors)].slice(0, 10)) console.log(e)
 }
 
-const failed = rows.filter(([, , , ok]) => !ok).length
+const failed = perfFailedCount(rows)
 
 // ---------- 收摊 ----------
 clearInterval(botTimer)
