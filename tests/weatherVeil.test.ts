@@ -5,7 +5,10 @@
  * 「遮蔽读数随天气单调」「坏输入不把 NaN 送进 Graphics」这类契约。
  */
 import { describe, it, expect } from 'vitest'
-import { veilCover, weatherVeil, wetVeil } from '../client/render/weather'
+import { veilCover, weatherVeil, wetVeil, screenVeil } from '../client/render/weather'
+import { weatherAt, WEATHER_SPELL_S } from '../shared/weather'
+import { TICK_RATE } from '../shared/constants'
+import { dayTimeOf, skyOf } from '../client/render/sky'
 import type { Weather } from '../shared/weather'
 
 const w = (id: Weather['id'], strength = 1): Weather => ({ id, strength })
@@ -63,5 +66,38 @@ describe('weatherVeil / veilCover —— 坏值守门', () => {
       expect(c).toBeGreaterThanOrEqual(0)
       expect(c).toBeLessThanOrEqual(1)
     }
+  })
+})
+
+describe('screenVeil —— 天色与天气同 tick 现算（集成）', () => {
+  it('坏 tick 与晴天共用正午晴罩，重复读数逐字确定', () => {
+    for (const tick of [NaN, Infinity, -Infinity, -1, 0]) {
+      const s = screenVeil(tick)
+      expect(s).toEqual(screenVeil(tick))
+      expect(Number.isFinite(s.color)).toBe(true)
+      expect(s.alpha).toBeGreaterThanOrEqual(0)
+      expect(s.alpha).toBeLessThanOrEqual(1)
+    }
+  })
+
+  it('阴雨 tick 的天气分量与 weatherVeil(weatherAt(tick)) 一致，合成浓度不低于任一层', () => {
+    const period = TICK_RATE * WEATHER_SPELL_S
+    let found = -1
+    for (let i = 0; i < period * 9; i += TICK_RATE) {
+      const at = weatherAt(i)
+      if (at.id === 'rain' && at.strength > 0.5) { found = i; break }
+    }
+    expect(found).toBeGreaterThanOrEqual(0)
+    const tick = found
+    const s = screenVeil(tick)
+    const w = weatherAt(tick)
+    const veil = weatherVeil(w)
+    const sky = skyOf(dayTimeOf(tick))
+    expect(s.skyAlpha).toBe(sky.alpha)
+    expect(s.weatherAlpha).toBe(veil.alpha)
+    expect(s.weatherCover).toBe(veilCover(w))
+    expect(s.alpha).toBeCloseTo(1 - (1 - sky.alpha) * (1 - veil.alpha), 12)
+    expect(s.alpha).toBeGreaterThanOrEqual(sky.alpha)
+    expect(s.alpha).toBeGreaterThanOrEqual(veil.alpha)
   })
 })

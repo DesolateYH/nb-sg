@@ -2,6 +2,7 @@ import type Phaser from 'phaser'
 import { weatherAt, type Weather, type WeatherId } from '../../shared/weather'
 import type { Wind } from './ambient'
 import { mix } from './light'
+import { dayTimeOf, skyOf } from './sky'
 import { Y_SCALE } from './project'
 
 /**
@@ -180,6 +181,39 @@ export function veilCover(w: Weather): number {
   const sky = weatherVeil(w).alpha
   const ground = wetVeil(w).alpha
   return Math.min(1, Math.max(0, 1 - (1 - sky) * (1 - ground)))
+}
+
+/**
+ * 整屏最终色罩：天色与天气两层从同一 tick 现算后叠成一层给调用方。
+ *
+ * 天色说「一天里的哪个时候」，天气说「镜头与地面之间那层空气」，两者互不
+ * 替代。GameScene 原本要把两层矩形各自 setFillStyle，这里把合并结果算好，
+ * 调用方仍可只用一层；分项字段留着供面板核对。不进协议 —— 两端同 tick 同值。
+ */
+export interface ScreenVeil {
+  color: number
+  alpha: number
+  /** 天气那一层自身的遮蔽读数（不含天色） */
+  weatherCover: number
+  skyColor: number
+  skyAlpha: number
+  weatherAlpha: number
+}
+
+export function screenVeil(tick: number): ScreenVeil {
+  const sky = skyOf(dayTimeOf(tick))
+  const weather = weatherAt(tick)
+  const veil = weatherVeil(weather)
+  const alpha = Math.min(1, 1 - (1 - sky.alpha) * (1 - veil.alpha))
+  const share = alpha > 0 ? veil.alpha / alpha : 0
+  return {
+    color: mix(sky.color, veil.color, share),
+    alpha,
+    weatherCover: veilCover(weather),
+    skyColor: sky.color,
+    skyAlpha: sky.alpha,
+    weatherAlpha: veil.alpha,
+  }
 }
 
 /** 这一刻的全屏色罩。与 sky 那层叠在一起 —— 两层各说一件事：天色与天气 */
