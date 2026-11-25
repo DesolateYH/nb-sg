@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { inventorySummary, inventorySlotAudit } from '../client/ui/bagInfo'
+import { inventorySummary, inventorySlotAudit, slotHealthOf } from '../client/ui/bagInfo'
 import { INVENTORY_SLOTS } from '../shared/constants'
 import type { InventorySlot, ItemId } from '../shared/types'
 
@@ -58,5 +58,31 @@ describe('inventorySlotAudit 坏槽审计', () => {
     })
     expect(inventorySlotAudit(undefined).total).toBe(0)
     expect(inventorySlotAudit(42 as unknown as InventorySlot[]).total).toBe(0)
+  })
+})
+
+describe('slotHealthOf 单格健康分类', () => {
+  it('五类坏法与正常格各自归类，id 未知优先于坏 count', () => {
+    expect(slotHealthOf(slot('jinchuangyao', 3))).toBe('ok')
+    expect(slotHealthOf(null)).toBe('phantom')
+    expect(slotHealthOf(42 as never)).toBe('phantom')
+    expect(slotHealthOf({ itemId: undefined, count: 1 } as never)).toBe('missing-id')
+    expect(slotHealthOf({ itemId: 'nope', count: NaN } as never)).toBe('unknown-id')
+    expect(slotHealthOf({ itemId: 'tiejian', count: -2 } as never)).toBe('bad-count')
+    expect(slotHealthOf({ itemId: 'tiejian', count: Infinity } as never)).toBe('bad-count')
+  })
+
+  it('审计的每一类计数都等于按单格分类筛出的条数（同一判据）', () => {
+    const inv = [
+      slot('jinchuangyao', 3), slot('tiejian', Infinity), null,
+      { itemId: 'nope', count: 1 }, { itemId: undefined, count: 1 },
+    ] as unknown as InventorySlot[]
+    const a = inventorySlotAudit(inv)
+    const of = (h: string) => inv.filter((s) => slotHealthOf(s) === h).length
+    expect(a.phantom).toBe(of('phantom'))
+    expect(a.missingId).toBe(of('missing-id'))
+    expect(a.unknownId).toBe(of('unknown-id'))
+    expect(a.badCount).toBe(of('bad-count'))
+    expect(a.used).toBe(of('ok') + of('bad-count') + of('unknown-id'))
   })
 })

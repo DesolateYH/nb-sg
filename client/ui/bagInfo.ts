@@ -61,6 +61,21 @@ export function inventorySummary(
  * 审计层把每一类坏法分开数，背包页才能给出「坏数据 N 格已忽略」这种能解释
  * 落差的读数。仍是纯函数，坏输入退化成全 0，不抛错。
  */
+export type SlotHealth = 'ok' | 'phantom' | 'missing-id' | 'unknown-id' | 'bad-count'
+
+/**
+ * 单格健康分类 —— 审计层与任何「这一格能不能用」的判断共用同一份判据。
+ * 优先级与 inventorySummary 一致：先看 id 是不是字符串，再看认不认识，
+ * 最后才看 count；原型链键（toString 等）走 hasOwnProperty，不算认识。
+ */
+export function slotHealthOf(s: InventorySlot | null | undefined): SlotHealth {
+  if (!s || typeof s !== 'object') return 'phantom'
+  if (typeof s.itemId !== 'string') return 'missing-id'
+  if (!Object.prototype.hasOwnProperty.call(ITEMS, s.itemId)) return 'unknown-id'
+  if (!Number.isFinite(s.count) || s.count < 0) return 'bad-count'
+  return 'ok'
+}
+
 export interface SlotAudit {
   /** 数组长度（含空位） */
   total: number
@@ -83,11 +98,12 @@ export function inventorySlotAudit(inv: readonly InventorySlot[] | null | undefi
   if (!Array.isArray(inv)) return out
   out.total = inv.length
   for (const s of inv) {
-    if (!s || typeof s !== 'object') { out.phantom++; continue }
-    if (typeof s.itemId !== 'string') { out.missingId++; continue }
+    const h = slotHealthOf(s)
+    if (h === 'phantom') { out.phantom++; continue }
+    if (h === 'missing-id') { out.missingId++; continue }
     out.used++
-    if (!Object.prototype.hasOwnProperty.call(ITEMS, s.itemId)) { out.unknownId++; continue }
-    if (!Number.isFinite(s.count) || s.count < 0) out.badCount++
+    if (h === 'unknown-id') out.unknownId++
+    else if (h === 'bad-count') out.badCount++
   }
   return out
 }
