@@ -10,7 +10,7 @@
  * ⚠ 默认地图尺寸与阈值都是 demo 自创；权威夹取规则仍在 shared/aim.ts。
  */
 import { clampToRange } from './aim'
-import type { MapDef } from './map'
+import { BAJUN_EAST, type MapDef } from './map'
 
 export interface AimMap {
   width: number
@@ -106,5 +106,54 @@ export function aimLandingInfo(
     point,
     rangeLimited: wanted > range,
     inBounds: aimLandingInBounds(map, point),
+  }
+}
+
+// ---------- 与既有落点数据的集成 ----------
+
+export interface AimFxInput {
+  x: number
+  y: number
+  facing: number
+  tx?: number
+  ty?: number
+}
+
+/**
+ * 直接用现成 BAJUN_EAST 地图包一层落点，形状与 client/render/Effects.ts 的
+ * groundAoeLanding 入参一致（fx.x/y/facing/tx/ty）—— 两端从同一 fx 得到同一落点。
+ */
+export function aimFxLanding(
+  fx: AimFxInput | null | undefined, range: number,
+): { x: number; y: number } {
+  if (!fx || typeof fx !== 'object') return { x: 0, y: 0 }
+  return aimLanding(BAJUN_EAST, fx.x, fx.y, fx.facing, range, fx.tx, fx.ty)
+}
+
+export interface AimFxCompare {
+  point: { x: number; y: number }
+  reference: { x: number; y: number }
+  matches: boolean
+  inRange: boolean
+}
+
+/**
+ * 把 fuzz 包装与权威 clampToRange 逐位比对，并附带"目标是否在射程内"。
+ * 没带有效目标时走退化端点，按在射程内处理。
+ */
+export function aimFxCompare(
+  fx: AimFxInput | null | undefined, range: number,
+): AimFxCompare {
+  const point = aimFxLanding(fx, range)
+  const reference = clampToRange(
+    BAJUN_EAST, fx?.x ?? 0, fx?.y ?? 0, fx?.facing ?? 0, range, fx?.tx, fx?.ty,
+  )
+  const has = !!fx && fx.tx !== undefined && fx.ty !== undefined &&
+    Number.isFinite(fx.tx) && Number.isFinite(fx.ty)
+  return {
+    point,
+    reference,
+    matches: point.x === reference.x && point.y === reference.y,
+    inRange: has ? aimWithinRange(fx!.tx! - fx!.x, fx!.ty! - fx!.y, range) : true,
   }
 }

@@ -8,8 +8,12 @@ import {
   aimUnit,
   aimWithinRange,
   aimLandingInfo,
+  aimFxLanding,
+  aimFxCompare,
 } from '../shared/aimFuzz'
 import type { MapDef } from '../shared/map'
+import { BAJUN_EAST } from '../shared/map'
+import { CENTER_X, CENTER_Y } from '../shared/constants'
 
 const MAP = { width: 9600, height: 9600 } as MapDef
 
@@ -75,5 +79,25 @@ describe('aimFuzz R2 边界/极值/守门', () => {
     const far = aimLandingInfo(MAP, 4800, 4800, 0, 200, 1e308, 1e308)
     expect(far.inBounds).toBe(true)
     expect(Number.isFinite(far.point.x)).toBe(true)
+  })
+})
+
+describe('aimFuzz R3 与既有落点数据集成', () => {
+  it('aimFxLanding 与权威 clampToRange 逐位一致', () => {
+    const fx = { x: CENTER_X, y: CENTER_Y, facing: 0, tx: CENTER_X + 1000, ty: CENTER_Y }
+    expect(aimFxLanding(fx, 200))
+      .toEqual(clampToRange(BAJUN_EAST, fx.x, fx.y, fx.facing, 200, fx.tx, fx.ty))
+    expect(aimFxLanding(fx, 200)).toEqual({ x: CENTER_X + 200, y: CENTER_Y })
+  })
+
+  it('aimFxCompare 脏输入也不漂移，报告射程内判定', () => {
+    const good = { x: CENTER_X, y: CENTER_Y, facing: 0, tx: CENTER_X + 100, ty: CENTER_Y }
+    const cmp = aimFxCompare(good, 200)
+    expect(cmp.matches).toBe(true)
+    expect(cmp.inRange).toBe(true)
+    const bad = { x: CENTER_X, y: CENTER_Y, facing: NaN, tx: NaN, ty: Infinity }
+    const badCmp = aimFxCompare(bad, 200)
+    expect(badCmp.matches).toBe(true)
+    expect(Number.isFinite(badCmp.point.x)).toBe(true)
   })
 })
