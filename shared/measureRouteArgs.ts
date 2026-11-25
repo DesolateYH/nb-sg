@@ -133,14 +133,45 @@ export function planFromArgv(argv: readonly string[]): PlanResult {
   }
   const materials = argv.includes('--materials')
   const mode: RunPlan['mode'] = materials ? 'materials' : (spec ? 'only' : 'full')
-  return {
-    ok: true,
-    plan: {
-      mode,
-      spec,
-      repeat,
-      gears,
-      checkpoints: [...DEFAULT_CHECKPOINTS],
-    },
+  const plan: RunPlan = {
+    mode,
+    // 契约：只有 mode==='only' 时 spec 非空。--materials 会吞掉 --only，
+    // 但如果那一段写错仍要走上面的校验报错，不能因为被吞掉就放过。
+    spec: materials ? null : spec,
+    repeat,
+    gears,
+    checkpoints: [...DEFAULT_CHECKPOINTS],
   }
+  // 最后一道自审：任何一条旗标组合产出的计划都必须满足文档契约。
+  // 正常解析下这里恒为空，但以后往 planFromArgv 加分支时能立刻拦住坏计划。
+  const problems = auditPlan(plan)
+  if (problems.length) return { ok: false, text: `参数错误：运行计划不合法（${problems[0]}）` }
+  return { ok: true, plan }
+}
+
+/**
+ * 运行计划的不变量审计（纯函数）。把 RunPlan 文档里写死的契约逐条落实成可读问题，
+ * 空数组代表干净。planFromArgv 在返回前会用它自审，测试也能拿它去查手工构造的坏计划。
+ */
+export function auditPlan(plan: RunPlan): string[] {
+  const problems: string[] = []
+  if (plan.mode === 'only') {
+    if (!plan.spec) problems.push('only 模式缺 spec')
+  } else if (plan.spec !== null && plan.spec !== undefined) {
+    problems.push('非 only 模式不能带 spec')
+  }
+  const spec = plan.spec
+  if (spec) {
+    if (!isClassId(spec.cls)) problems.push('spec 的职业非法')
+    if (!Number.isSafeInteger(spec.level) || spec.level < 1) problems.push('spec 的等级非法')
+    if (spec.mode !== 'solo' && spec.mode !== 'party') problems.push('spec 的模式非法')
+  }
+  if (!Number.isSafeInteger(plan.repeat) || plan.repeat < 1) problems.push('repeat 必须是正整数')
+  if (!Array.isArray(plan.gears) || plan.gears.length === 0) problems.push('gears 不能为空')
+  if (plan.gears.some((g) => g !== 'craft' && g !== 'shop')) problems.push('gears 只能是 craft/shop')
+  if (!Array.isArray(plan.checkpoints) || plan.checkpoints.length === 0
+    || plan.checkpoints.some((c) => !Number.isSafeInteger(c) || c < 1)) {
+    problems.push('checkpoints 必须是正整数数组')
+  }
+  return problems
 }

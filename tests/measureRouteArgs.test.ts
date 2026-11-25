@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseOnlySpec, argErrorText, planFromArgv } from '../shared/measureRouteArgs'
+import { parseOnlySpec, argErrorText, planFromArgv, auditPlan } from '../shared/measureRouteArgs'
 
 describe('measure-route --only 参数解析', () => {
   it('合法格式给出职业/等级/模式', () => {
@@ -97,6 +97,49 @@ describe('planFromArgv 把 --only 校验结果接入整条运行计划', () => {
       const r = planFromArgv(argv)
       expect(r.ok).toBe(false)
       if (!r.ok) expect(r.text).toMatch(/旗标/)
+    }
+  })
+})
+
+describe('measure-route 运行计划不变量审计', () => {
+  it('--materials 与 --only 同时给时，mode=materials 而 spec 必须为空', () => {
+    const r = planFromArgv(['--materials', '--only', 'jianshi:12:solo'])
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.plan.mode).toBe('materials')
+      expect(r.plan.spec).toBeNull()
+    }
+  })
+
+  it('auditPlan 对合法计划返回空，对破坏契约的计划逐条点名', () => {
+    const ok = planFromArgv(['--only', 'jianshi:12:solo'])
+    if (!ok.ok) throw new Error('前提失败')
+    expect(auditPlan(ok.plan)).toEqual([])
+    expect(auditPlan({ ...ok.plan, mode: 'only', spec: null })).toContain('only 模式缺 spec')
+    expect(auditPlan({ ...ok.plan, mode: 'materials' })).toContain('非 only 模式不能带 spec')
+    expect(auditPlan({ ...ok.plan, repeat: 0 })).toContain('repeat 必须是正整数')
+    expect(auditPlan({ ...ok.plan, gears: [] })).toContain('gears 不能为空')
+  })
+
+  it('auditPlan 拦住 level/职业/mode 非法与 checkpoints 空表的坏计划', () => {
+    const ok = planFromArgv(['--only', 'jianshi:12:solo'])
+    if (!ok.ok) throw new Error('前提失败')
+    const spec = ok.plan.spec!
+    expect(auditPlan({ ...ok.plan, spec: { ...spec, level: 0 } })).toContain('spec 的等级非法')
+    expect(auditPlan({ ...ok.plan, spec: { ...spec, cls: 'toString' } })).toContain('spec 的职业非法')
+    expect(auditPlan({ ...ok.plan, spec: { ...spec, mode: 'duo' as never } })).toContain('spec 的模式非法')
+    expect(auditPlan({ ...ok.plan, checkpoints: [] })).toContain('checkpoints 必须是正整数数组')
+  })
+
+  it('同一 argv 解析两次完全一致，且所有 ok 计划都过审计（确定性）', () => {
+    for (const argv of [
+      [], ['--only', 'jianshi:12:solo'], ['--materials'], ['--only', 'haojie:25:party'],
+      ['--repeat', '3', '--gear', 'craft'], ['--materials', '--only', 'jianshi:12:solo'],
+    ]) {
+      const a = planFromArgv(argv)
+      const b = planFromArgv(argv)
+      expect(a).toEqual(b)
+      if (a.ok) expect(auditPlan(a.plan)).toEqual([])
     }
   })
 })
