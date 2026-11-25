@@ -23,6 +23,22 @@ function readonlyDenied(): never {
   throw new Error('UI_ALLOWED_KEYS 是只读集合')
 }
 
+/** 放行键 → 动作名，文案只在这里写一份。 */
+const ACTION_OF: Readonly<Record<string, string>> = Object.freeze({
+  Enter: '打开聊天',
+  Escape: '取消 / 关闭',
+  Tab: '打开菜单',
+  F2: '打开背包',
+  KeyE: '与 NPC 交易',
+  KeyM: '打开世界地图',
+})
+
+/** 给 UI 提示用的动作名；非放行键与坏输入返回 null。 */
+export function uiKeyAction(code: unknown): string | null {
+  if (!isUiAllowed(code)) return null
+  return ACTION_OF[code as string] ?? null
+}
+
 /**
  * 坏键码守门：非字符串（包括原型链键、数字、对象）一律不放行。
  * 用数组 includes 查表，不会像对象属性那样命中 Object.prototype。
