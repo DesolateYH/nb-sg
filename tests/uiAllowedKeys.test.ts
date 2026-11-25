@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { KEY } from '../client/input/Keys'
 import {
-  UI_ALLOWED_KEYS, isUiAllowed, uiKeyAction, uiKeyHints,
+  UI_ALLOWED_KEYS, isUiAllowed, uiKeyAction, uiKeyHints, uiAllowedAudit,
+  hostileKeyVariants,
 } from '../client/input/uiAllowedKeys'
 
 describe('isUiAllowed 坏键码守门', () => {
@@ -61,6 +62,31 @@ describe('uiKeyHints 提示行', () => {
       expect(isUiAllowed(code)).toBe(true)
       expect(line).toBe(`${code} ${uiKeyAction(code)}`)
     }
+  })
+})
+
+describe('hostileKeyVariants 坏键派生', () => {
+  it('大小写与后缀变体从每个放行键现算，不再手写几个代表', () => {
+    const bad = hostileKeyVariants()
+    for (const code of UI_ALLOWED_KEYS) {
+      for (const v of [code.toLowerCase(), code.toUpperCase(), `${code}X`]) {
+        if (v !== code) expect(bad).toContain(v) // F2 之类的大小写变体就是它自己
+      }
+    }
+    expect(bad).toContain('TAB')
+    expect(bad).toContain('ENTER')
+    expect(bad).toContain('__proto__')
+    for (const code of UI_ALLOWED_KEYS) expect(bad).not.toContain(code)
+  })
+})
+
+describe('uiAllowedAudit 键表不变量', () => {
+  it('当前键表无违规', () => {
+    expect(uiAllowedAudit()).toEqual([])
+  })
+
+  it('重复调用结果一致', () => {
+    expect(uiAllowedAudit()).toEqual(uiAllowedAudit())
   })
 })
 

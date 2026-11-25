@@ -33,6 +33,39 @@ const ACTION_OF: Readonly<Record<string, string>> = Object.freeze({
   KeyM: '打开世界地图',
 })
 
+/** 从每个放行键现算大小写/后缀变体，加上常见原型链键，保证坏键不漏项。 */
+export function hostileKeyVariants(): string[] {
+  const out = new Set<string>([
+    '', 'toString', '__proto__', 'constructor', 'hasOwnProperty', 'valueOf',
+  ])
+  for (const code of CODES) {
+    for (const variant of [code.toLowerCase(), code.toUpperCase(), `${code}X`]) {
+      if (!CODES.includes(variant)) out.add(variant)
+    }
+  }
+  return [...out]
+}
+
+/** 键表一致性审计：数量、重复、动作名、提示行与坏键守门；无违规返回空数组。 */
+export function uiAllowedAudit(): string[] {
+  const out: string[] = []
+  if (CODES.length !== 6) out.push('放行键数量不是 6')
+  if (new Set(CODES).size !== CODES.length) out.push('放行键重复')
+  if (UI_ALLOWED_KEYS.size !== CODES.length) out.push('集合尺寸与键数组不符')
+  const hints = uiKeyHints()
+  if (hints.length !== CODES.length) out.push('提示行数量不符')
+  CODES.forEach((code, i) => {
+    if (!isUiAllowed(code)) out.push(`${code} 不在放行集合`)
+    const action = uiKeyAction(code)
+    if (!action) out.push(`${code} 缺动作名`)
+    if (hints[i] !== `${code} ${action}`) out.push(`提示行 ${i} 与键表不符`)
+  })
+  for (const bad of hostileKeyVariants()) {
+    if (isUiAllowed(bad)) out.push(`坏键 ${bad} 被放行`)
+  }
+  return out
+}
+
 /** UI 提示行，顺序与 CODES 一致；返回冻结数组，调用方改不动。 */
 export function uiKeyHints(): readonly string[] {
   return Object.freeze(CODES.map((code) => `${code} ${ACTION_OF[code] ?? ''}`))
