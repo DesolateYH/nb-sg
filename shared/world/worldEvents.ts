@@ -1,0 +1,112 @@
+/**
+ * 九域跨域事件时刻表 —— 从 tick 现算「哪一域正在发生什么」，纯数据层。
+ *
+ * 旧的单图事件（shared/worldEvent.ts / eventBroadcast.ts）只回答「这一刻世界上
+ * 有什么」；九域大世界还要回答「在哪一域」。这里给每一域排一张固定周期的
+ * 事件表，时刻、剩余秒数、第几轮全部由 tick 派生，两端各算各的恒同值。
+ * 不进协议、不进存档，也不新增事件 id 联合类型（id 是普通字符串）。
+ *
+ * ⚠ 事件名、周期、窗口全是 demo 自创（官方没有九域事件系统）。
+ */
+import { TICK_DT } from '../constants'
+import { PROVINCES } from './borderSegments'
+
+export type WorldEventKind = 'boss' | 'festival' | 'storm' | 'caravan'
+
+export interface WorldEventDef {
+  id: string
+  kind: WorldEventKind
+  /** 域键，取自 PROVINCES */
+  province: string
+  name: string
+  /** 一个周期多少游戏内秒 */
+  periodS: number
+  /** 事件持续多少秒 */
+  windowS: number
+  /** 周期内的起点偏移，避免九域同时开事件刷屏 */
+  offsetS: number
+}
+
+const KINDS: readonly WorldEventKind[] = ['caravan', 'storm', 'festival', 'boss']
+const NAMES: Record<WorldEventKind, string> = {
+  boss: '世界首领现世',
+  festival: '域内庆典',
+  storm: '风暴锋面过境',
+  caravan: '商队过境',
+}
+
+/** 九域各一张表：周期 360~600 秒错开，窗口 60~90 秒，偏移逐域递增 */
+export const WORLD_EVENTS: readonly WorldEventDef[] = PROVINCES.map((p, i) => {
+  const kind = KINDS[i % KINDS.length]
+  return {
+    id: `we-${p.key}-${kind}`,
+    kind,
+    province: p.key,
+    name: `${p.name}${NAMES[kind]}`,
+    periodS: 360 + (i % 5) * 60,
+    windowS: 60 + (i % 4) * 10,
+    offsetS: i * 37,
+  }
+})
+
+const BY_ID = new Map(WORLD_EVENTS.map((e) => [e.id, e]))
+
+/** 按 id 查事件表；非字符串 / 原型链键 / 未知 id 返回 null */
+export function worldEventById(id: unknown): WorldEventDef | null {
+  if (typeof id !== 'string') return null
+  return BY_ID.get(id) ?? null
+}
+
+/** 一场正在进行的事件窗口（纯读数） */
+export interface WorldEventWindow {
+  id: string
+  province: string
+  kind: WorldEventKind
+  name: string
+  /** 第几轮（非负整数，可拼进 id 不产生双负号） */
+  index: number
+  /** 这一轮已经过了多少秒 */
+  elapsedS: number
+  /** 还剩多少秒 */
+  remainS: number
+}
+
+/** 把任意 tick 折回非负秒：负 tick / 极大有限值也不产生负轮次或死循环 */
+function cycleSeconds(tick: number): number {
+  const CYCLE = 1e7
+  const raw = tick * TICK_DT
+  if (!Number.isFinite(raw)) return 0
+  return ((raw % CYCLE) + CYCLE) % CYCLE
+}
+
+/** 某域在 tick 时刻是否处在事件窗口内；不在返回 null */
+export function worldEventAt(tick: number, def: WorldEventDef): WorldEventWindow | null {
+  if (!def || typeof def !== 'object') return null
+  const t = cycleSeconds(tick)
+  const period = Number.isFinite(def.periodS) && def.periodS > 0 ? def.periodS : 360
+  const window = Number.isFinite(def.windowS) && def.windowS > 0
+    ? Math.min(def.windowS, period) : 60
+  const offset = Number.isFinite(def.offsetS) ? ((def.offsetS % period) + period) % period : 0
+  const phase = ((t - offset) % period + period) % period
+  if (phase >= window) return null
+  const index = Math.floor((t - offset) / period)
+  return {
+    id: `${def.id}-${Math.max(0, index)}`,
+    province: def.province,
+    kind: def.kind,
+    name: def.name,
+    index: Math.max(0, index),
+    elapsedS: phase,
+    remainS: window - phase,
+  }
+}
+
+/** 当前正在发生的跨域事件，按 WORLD_EVENTS 声明顺序（行优先九域） */
+export function activeWorldEvents(tick: number): WorldEventWindow[] {
+  const out: WorldEventWindow[] = []
+  for (const def of WORLD_EVENTS) {
+    const w = worldEventAt(tick, def)
+    if (w) out.push(w)
+  }
+  return out
+}
