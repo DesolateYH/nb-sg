@@ -120,3 +120,38 @@ export function worldRoute(
   }
   return { path, cost: cost.get(goal) ?? 0, hops: path.length - 1 }
 }
+
+// ---------- 边界 / 关隘关闭回退 ----------
+
+/** 逐跳列出路径经过的关隘 id；起终点相同或坏路径返回空数组。 */
+export function routeGateIds(route: WorldRoute | null | undefined): string[] {
+  if (!route || !Array.isArray(route.path)) return []
+  const ids: string[] = []
+  for (let i = 1; i < route.path.length; i++) {
+    const id = gateId(route.path[i - 1], route.path[i])
+    if (id) ids.push(id)
+  }
+  return ids
+}
+
+export interface WorldRouteFallback {
+  route: WorldRoute
+  /** 等了几个轮次才走通；0 表示当前就能走 */
+  waitedCycles: number
+}
+
+/**
+ * 关隘关闭回退：当前 tick 走不通时按轮次向后试，最多试 GATE_PERIOD 轮
+ * （相位在此周期内遍历完，仍走不通就是真断连）。坏输入 / 坏 tick 返回 null。
+ */
+export function worldRouteWithFallback(
+  from: string, to: string, tick: number,
+): WorldRouteFallback | null {
+  if (!provinceOf(from) || !provinceOf(to) || !Number.isFinite(tick)) return null
+  for (let i = 0; i < GATE_PERIOD; i++) {
+    const at = tick + i * TICKS_PER_GATE_CYCLE
+    const route = worldRoute(from, to, at)
+    if (route) return { route, waitedCycles: i }
+  }
+  return null
+}
