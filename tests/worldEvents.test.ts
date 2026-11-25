@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { PROVINCES } from '../shared/world/borderSegments'
 import {
   WORLD_EVENTS, worldEventById, worldEventAt, activeWorldEvents,
+  worldEventInProvince, worldEventCoverage, worldEventNextAt,
 } from '../shared/world/worldEvents'
 
 describe('WORLD_EVENTS 九域事件表', () => {
@@ -64,5 +65,35 @@ describe('worldEvents 畸形事件表与极值守门', () => {
     }
     expect(worldEventAt(20, null as never)).toBeNull()
     expect(worldEventAt(20, 42 as never)).toBeNull()
+  })
+})
+
+describe('worldEvents 与九域名录集成', () => {
+  it('按域查事件只认既有域键，坏键与未知域返回 null', () => {
+    const def = WORLD_EVENTS[0]
+    expect(worldEventInProvince(20, def.province)?.id).toBe(worldEventAt(20, def)!.id)
+    for (const bad of ['toString', 'nope', 42, null]) {
+      expect(worldEventInProvince(20, bad as never)).toBeNull()
+    }
+  })
+
+  it('覆盖率报告逐域给出窗口，active 与列表同源', () => {
+    const c = worldEventCoverage(20)
+    expect(Object.keys(c.byProvince)).toHaveLength(PROVINCES.length)
+    expect(c.total).toBe(PROVINCES.length)
+    expect(c.active).toBe(activeWorldEvents(20).length)
+    expect(c.text).toContain(`${c.active}`)
+    expect(worldEventCoverage(20)).toEqual(c)
+  })
+
+  it('下一次开窗时刻从周期现算，窗口内为 0，坏输入不产出 NaN', () => {
+    const def = WORLD_EVENTS[0]
+    expect(worldEventNextAt(20, def).inS).toBe(0)
+    const later = worldEventNextAt(4000, def)
+    expect(later.inS).toBeGreaterThan(0)
+    expect(later.inS).toBeLessThanOrEqual(def.periodS)
+    expect(later.id).toBe(def.id)
+    expect(Number.isFinite(worldEventNextAt(NaN, def).inS)).toBe(true)
+    expect(worldEventNextAt(20, null as never).inS).toBe(0)
   })
 })

@@ -119,3 +119,49 @@ export function activeWorldEvents(tick: number): WorldEventWindow[] {
   }
   return out
 }
+
+/** 某域此刻的事件；域键不在九域名录里返回 null */
+export function worldEventInProvince(tick: number, province: unknown): WorldEventWindow | null {
+  if (typeof province !== 'string') return null
+  const def = WORLD_EVENTS.find((e) => e.province === province)
+  return def ? worldEventAt(tick, def) : null
+}
+
+/** 全域覆盖率：每个域一行窗口（或 null），active 与 activeWorldEvents 同源 */
+export interface WorldEventCoverage {
+  /** 域键 → 当前窗口，未开窗为 null */
+  byProvince: Record<string, WorldEventWindow | null>
+  active: number
+  total: number
+  text: string
+}
+
+export function worldEventCoverage(tick: number): WorldEventCoverage {
+  const byProvince: Record<string, WorldEventWindow | null> = {}
+  let active = 0
+  for (const def of WORLD_EVENTS) {
+    const w = worldEventAt(tick, def)
+    byProvince[def.province] = w
+    if (w) active++
+  }
+  return {
+    byProvince,
+    active,
+    total: WORLD_EVENTS.length,
+    text: `九域事件 ${active}/${WORLD_EVENTS.length} 处正在进行`,
+  }
+}
+
+/** 距这张表下一次开窗还有多少游戏内秒；正在窗口内时为 0 */
+export function worldEventNextAt(tick: number, def: WorldEventDef): { inS: number; id: string } {
+  const id = def && typeof def.id === 'string' ? def.id : ''
+  if (!def || typeof def !== 'object') return { inS: 0, id }
+  const period = Number.isFinite(def.periodS) && def.periodS >= 1
+    ? Math.min(def.periodS, 1e7) : 360
+  const window = Number.isFinite(def.windowS) && def.windowS >= 1
+    ? Math.min(def.windowS, period) : 60
+  const t = cycleSeconds(tick)
+  const offset = Number.isFinite(def.offsetS) ? ((def.offsetS % period) + period) % period : 0
+  const phase = ((t - offset) % period + period) % period
+  return { inS: phase < window ? 0 : period - phase, id }
+}
