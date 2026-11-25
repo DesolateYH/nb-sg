@@ -11,7 +11,7 @@
  * 九域蓝图（WORLD_DESIGN.md）与 borderSegments.ts 的既有格栅，不另造坐标表。
  */
 import {
-  GREATER_H, GREATER_W, GRID, PROVINCE_SIZE, PROVINCES, WORLD_CENTER,
+  GREATER_H, GREATER_W, PROVINCE_SIZE, PROVINCES, WORLD_CENTER,
   borderSegments, gateLabel, localToWorld, provinceIndexAt, provinceKey,
   type BorderSegment, type Point, type ProvinceIndex,
 } from './borderSegments'
@@ -36,22 +36,24 @@ function buildPolygons(): OverlayPolygon[] {
     const y0 = row * PROVINCE_SIZE
     const x1 = x0 + PROVINCE_SIZE
     const y1 = y0 + PROVINCE_SIZE
-    return {
+    return Object.freeze({
       id: p.key,
       name: p.name,
       col,
       row,
-      corners: [
-        { x: x0, y: y0 }, { x: x1, y: y0 },
-        { x: x1, y: y1 }, { x: x0, y: y1 },
-      ],
-      center: { x: (x0 + x1) / 2, y: (y0 + y1) / 2 },
-    }
+      // 冻结要下沉到元素：只冻数组或只冻外层对象，调用方仍能改某个角点，
+      // 下次审计/投影读到的就是被篡改过的共享常量。
+      corners: Object.freeze([
+        Object.freeze({ x: x0, y: y0 }), Object.freeze({ x: x1, y: y0 }),
+        Object.freeze({ x: x1, y: y1 }), Object.freeze({ x: x0, y: y1 }),
+      ]),
+      center: Object.freeze({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }),
+    })
   })
 }
 
-/** 九块域多边形（冻结缓存，逐次调用同一批对象） */
-const POLYGONS: readonly OverlayPolygon[] = buildPolygons()
+/** 九块域多边形（深冻结缓存，逐次调用同一批对象） */
+const POLYGONS: readonly OverlayPolygon[] = Object.freeze(buildPolygons())
 export function overlayPolygons(): readonly OverlayPolygon[] {
   return POLYGONS
 }
@@ -79,12 +81,14 @@ export interface ZoomStep {
 }
 
 /**
- * 四档缩放：全图 → 三域 → 一域 → 半域（关隘级）。
+ * 四档缩放：全图 → 两域 → 一域 → 半域（关隘级）。
  * 每档 span 都整除 PROVINCE_SIZE，视口边界与域/关隘坐标对齐，不会切在半路上。
+ * 注意 PROVINCE_SIZE * GRID === GREATER_W，若拿它当第 1 档会和第 0 档同 span，
+ * 那一档等于没用 —— auditOverlay 的 zoomsDecreasing 会直接把这种重复挡下来。
  */
 const ZOOM_STEPS: readonly ZoomStep[] = [
   { level: 0, span: GREATER_W, label: '九域全图' },
-  { level: 1, span: PROVINCE_SIZE * GRID, label: '三域' },
+  { level: 1, span: PROVINCE_SIZE * 2, label: '两域' },
   { level: 2, span: PROVINCE_SIZE, label: '一域' },
   { level: 3, span: PROVINCE_SIZE / 2, label: '关隘' },
 ] as const
@@ -303,4 +307,58 @@ export function labelLayout(
     const o = LABEL_OFFSETS[slot]
     return { marker, nx, ny, dx: o.dx, dy: o.dy }
   })
+}
+
+/** 叠层结构自检结果，供启动自检与 falsifier 复用 */
+export interface OverlayAudit {
+  polygons: number
+  uniquePolygonIds: number
+  cornersInWorld: boolean
+  centersMatch: boolean
+  zoomSteps: number
+  zoomsDecreasing: boolean
+  markers: number
+  uniqueMarkerIds: number
+  markersInWorld: boolean
+  ok: boolean
+}
+
+/** 结构不变量审计：九域/四档/图元表齐全、id 唯一、几何自洽。纯读取，不改状态 */
+export function auditOverlay(): OverlayAudit {
+  const uniquePolygonIds = new Set(POLYGONS.map((p) => p.id)).size
+  let cornersInWorld = true
+  let centersMatch = true
+  for (const p of POLYGONS) {
+    if (p.corners.length !== 4) cornersInWorld = false
+    for (const c of p.corners) {
+      if (!Number.isFinite(c.x) || !Number.isFinite(c.y)
+        || c.x < 0 || c.x > GREATER_W || c.y < 0 || c.y > GREATER_H) cornersInWorld = false
+    }
+    const cx = p.corners.reduce((s, c) => s + c.x, 0) / p.corners.length
+    const cy = p.corners.reduce((s, c) => s + c.y, 0) / p.corners.length
+    if (cx !== p.center.x || cy !== p.center.y) centersMatch = false
+  }
+  const steps = zoomSteps()
+  const zoomsDecreasing = steps.length === 4 && steps.every(
+    (s, i) => Number.isFinite(s.span) && s.span > 0
+      && (i === 0 || s.span < steps[i - 1].span),
+  )
+  const uniqueMarkerIds = new Set(MARKERS.map((m) => m.id)).size
+  const markersInWorld = MARKERS.every((m) => Number.isFinite(m.x) && Number.isFinite(m.y)
+    && m.x >= 0 && m.x < GREATER_W && m.y >= 0 && m.y < GREATER_H)
+  const polygons = POLYGONS.length
+  const markers = MARKERS.length
+  return {
+    polygons,
+    uniquePolygonIds,
+    cornersInWorld,
+    centersMatch,
+    zoomSteps: steps.length,
+    zoomsDecreasing,
+    markers,
+    uniqueMarkerIds,
+    markersInWorld,
+    ok: polygons === 9 && uniquePolygonIds === polygons && cornersInWorld && centersMatch
+      && zoomsDecreasing && uniqueMarkerIds === markers && markersInWorld,
+  }
 }

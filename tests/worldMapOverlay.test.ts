@@ -8,7 +8,7 @@ import {
   overlayPolygons, polygonById, polygonAt, zoomSteps, zoomStepAt,
   overlayViewport, worldToOverlay, overlayToWorld, inViewport,
   visiblePolygons, visibleGates, homeViewport, oldToWorld, overlayMarkers,
-  scaleBar, zoomLegend, overlayLegend, labelLayout,
+  scaleBar, zoomLegend, overlayLegend, labelLayout, auditOverlay,
 } from '../shared/world/worldMapOverlay'
 
 describe('worldMapOverlay 全域多边形', () => {
@@ -42,7 +42,7 @@ describe('worldMapOverlay 全域多边形', () => {
 describe('worldMapOverlay 缩放档与视口', () => {
   it('四档 span 逐级减半，档位坏值退化全图/夹到端点', () => {
     expect(zoomSteps().map((s) => s.span)).toEqual([
-      GREATER_W, PROVINCE_SIZE * 3, PROVINCE_SIZE, PROVINCE_SIZE / 2,
+      GREATER_W, PROVINCE_SIZE * 2, PROVINCE_SIZE, PROVINCE_SIZE / 2,
     ])
     expect(zoomStepAt(NaN).level).toBe(0)
     expect(zoomStepAt(-5).level).toBe(0)
@@ -169,7 +169,7 @@ describe('worldMapOverlay 呈现层派生数据', () => {
   })
 
   it('缩放图例与图元图例直接从既有表派生', () => {
-    expect(zoomLegend().map((r) => r.label)).toEqual(['九域全图', '三域', '一域', '关隘'])
+    expect(zoomLegend().map((r) => r.label)).toEqual(['九域全图', '两域', '一域', '关隘'])
     expect(overlayLegend()).toEqual([
       { kind: 'landmark', label: '地标', count: LANDMARKS.length },
       { kind: 'waystation', label: '驿站', count: WAYSTATIONS.length },
@@ -192,5 +192,31 @@ describe('worldMapOverlay 呈现层派生数据', () => {
     expect(apart.map((p) => [p.dx, p.dy])).toEqual([[0, -14], [0, -14]])
     expect(apart[0].nx).toBeCloseTo(1000 / GREATER_W)
     expect(labelLayout([], v)).toEqual([])
+  })
+})
+
+describe('worldMapOverlay 结构不变量审计', () => {
+  it('auditOverlay 报告九域/四档/图元齐全且全部自洽', () => {
+    const a = auditOverlay()
+    expect(a.polygons).toBe(9)
+    expect(a.zoomSteps).toBe(4)
+    expect(a.markers).toBe(LANDMARKS.length + WAYSTATIONS.length + borderSegments().length)
+    expect(a.uniquePolygonIds).toBe(9)
+    expect(a.uniqueMarkerIds).toBe(a.markers)
+    expect(a.cornersInWorld).toBe(true)
+    expect(a.centersMatch).toBe(true)
+    expect(a.zoomsDecreasing).toBe(true)
+    expect(a.markersInWorld).toBe(true)
+    expect(a.ok).toBe(true)
+  })
+
+  it('审计确定：重复调用逐字段一致，多边形深冻结不可篡改', () => {
+    expect(auditOverlay()).toEqual(auditOverlay())
+    const polys = overlayPolygons()
+    const before = JSON.stringify(auditOverlay())
+    expect(Object.isFrozen(polys)).toBe(true)
+    expect(Object.isFrozen(polys[0])).toBe(true)
+    expect(Object.isFrozen(polys[0].corners)).toBe(true)
+    expect(JSON.stringify(auditOverlay())).toBe(before)
   })
 })
