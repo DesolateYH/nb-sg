@@ -8,7 +8,12 @@ import {
   activeProvinceAt,
   provinceBossAt,
   bossWindowAt,
+  bossRewardFor,
+  provinceBossAtWorldPos,
 } from '../shared/world/worldBosses'
+import { bossBaseReward, bossRewardShare } from '../shared/worldBossReward'
+import { MOBS } from '../shared/mobs'
+import { worldPosOf } from '../shared/world/provinces'
 
 describe('worldBosses R1 域 BOSS 地基', () => {
   it('周期与窗口常数与 tick 一致', () => {
@@ -82,5 +87,35 @@ describe('worldBosses R2 边界/极值/守门', () => {
       expect(w.remain).toBeLessThanOrEqual(BOSS_WINDOW_TICKS)
       if (!w.open) expect(w.remain).toBe(0)
     }
+  })
+})
+
+describe('worldBosses R3 与既有数据集成', () => {
+  it('bossRewardFor 复用既有 bossBaseReward / bossRewardShare', () => {
+    const tick = 10
+    const id = activeProvinceAt(tick)!
+    const boss = provinceBossAt(tick, id)!
+    const base = bossBaseReward({ ...boss, spawnId: '', x: 0, y: 0 }, 12)
+    const share = bossRewardShare(base, 30, 100)
+    expect(bossRewardFor(tick, id, 12, 30, 100)).toEqual(share)
+    expect(bossRewardFor(tick, id, 12, 30, 100).exp).toBeGreaterThan(0)
+    expect(bossRewardFor(NaN, id, 12, 30, 100)).toEqual({ exp: 0, wuzhu: 0, dropRolls: 0 })
+    expect(bossRewardFor(tick, id, 12, 0, 0)).toEqual({ exp: 0, wuzhu: 0, dropRolls: 0 })
+  })
+
+  it('BOSS 名字/类型与既有 MOBS 表一致，不另抄一份', () => {
+    const tick = 10
+    const b = provinceBossAt(tick, activeProvinceAt(tick)!)!
+    const p = PROVINCES.find((x) => x.id === b.provinceId)!
+    expect(b.name).toBe(`${p.name}守关·${MOBS[b.mobType].name}`)
+  })
+
+  it('provinceBossAtWorldPos 按全域坐标落域再取该域 BOSS', () => {
+    const tick = TICKS_PER_BOSS_CYCLE * 2 + 10
+    const p = PROVINCES[1]
+    const pos = worldPosOf(p.id, 100, 100)!
+    const b = provinceBossAtWorldPos(tick, pos.x, pos.y)
+    expect(b?.provinceId).toBe(p.id)
+    expect(provinceBossAtWorldPos(NaN, pos.x, pos.y)).toBeNull()
   })
 })

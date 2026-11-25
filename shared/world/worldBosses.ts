@@ -12,7 +12,8 @@
 import { TICK_RATE } from '../constants'
 import { MOBS } from '../mobs'
 import { WORLD_BOSS } from '../worldBoss'
-import { PROVINCES, provinceOf, type ProvinceId } from './provinces'
+import { bossBaseReward, bossRewardShare, type BossReward } from '../worldBossReward'
+import { PROVINCES, provinceAt, provinceOf, type ProvinceId } from './provinces'
 import type { MobType } from '../types'
 
 /** 一轮 300 秒、窗口 90 秒，与旧世界 BOSS 同节奏。 */
@@ -133,4 +134,31 @@ export function provinceBossAt(tick: number, id: string): ProvinceBoss | null {
     dropRolls: cfg.dropRolls,
     remain: w.remain,
   }
+}
+
+// ---------- 与既有数据的集成 ----------
+
+/**
+ * 该域 BOSS 的击杀分账：奖池与切分都复用既有 worldBossReward，不在本模块另算
+ * 经验/五铢。没有 BOSS、坏贡献比一律拿零份，与 bossRewardShare 的守门一致。
+ */
+export function bossRewardFor(
+  tick: number, id: string, level: number, my: number, total: number,
+): BossReward {
+  const boss = provinceBossAt(tick, id)
+  if (!boss) return { exp: 0, wuzhu: 0, dropRolls: 0 }
+  const base = bossBaseReward(
+    { ...boss, spawnId: '', x: 0, y: 0 }, level,
+  )
+  return bossRewardShare(base, my, total)
+}
+
+/** 全域坐标 → 所在域 → 该域 BOSS；域外 / 坏坐标返回 null。 */
+export function provinceBossAtWorldPos(
+  tick: number, x: number, y: number,
+): ProvinceBoss | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  const p = provinceAt(x, y)
+  if (!p) return null
+  return provinceBossAt(tick, p.id)
 }
