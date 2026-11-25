@@ -112,3 +112,49 @@ export function territoryBonusAt(id: string, tick: number): TerritoryBonus | nul
   const expPerMille = Math.min(120, 20 + claim.power)
   return { expPerMille, dmgPerMille: Math.floor(expPerMille / 2) }
 }
+
+export interface TerritoryDispute {
+  a: ProvinceId
+  b: ProvinceId
+  aHolder: ProvinceId
+  bHolder: ProvinceId
+  /** 两边势力强度差的绝对值，整数 */
+  tension: number
+  /** 这处争端还剩多少秒换旗 */
+  remainS: number
+}
+
+/**
+ * 当前所有边境争端：只取相邻域对且按格栅顺序去重，双方 holder 必须真的不同。
+ * 坏 tick 整表返回空，不给「一半算出来」的争端；每行都是新副本。
+ */
+export function territoryDisputes(tick: number): TerritoryDispute[] {
+  if (!validTick(tick)) return []
+  const claims = territoryClaims()
+  const powerOf = new Map(claims.map((c) => [c.province, c.power]))
+  const out: TerritoryDispute[] = []
+  for (const c of claims) {
+    const ha = territoryHoldAt(c.province, tick)!
+    const ia = ALL_PROVINCES.indexOf(c.province)
+    for (const n of c.neighbors) {
+      if (ALL_PROVINCES.indexOf(n) <= ia) continue
+      const hb = territoryHoldAt(n, tick)!
+      if (ha.holder === hb.holder) continue
+      out.push({
+        a: c.province,
+        b: n,
+        aHolder: ha.holder,
+        bHolder: hb.holder,
+        tension: Math.abs(c.power - powerOf.get(n)!),
+        remainS: Math.min(ha.remainS, hb.remainS),
+      })
+    }
+  }
+  return out
+}
+
+/** 某域参与的争端；未知域（含原型链键）与坏 tick 返回空 */
+export function territoryDisputeAt(id: string, tick: number): TerritoryDispute[] {
+  if (typeof id !== 'string' || !territoryFactionOf(id)) return []
+  return territoryDisputes(tick).filter((r) => r.a === id || r.b === id)
+}
