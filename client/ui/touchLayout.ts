@@ -194,10 +194,37 @@ export function touchLayout(
   // 200×150 的 slot2 y=5.5），整颗按钮点不到。放不下就压缩行距，让最上一行的
   // 中心仍留在安全区上缘以内。正常屏 room 远大于所需高度，min 取恒等值，排版不变。
   const rows = Math.ceil(slots / perRow)
-  const minY = safe.y + skillR              // 中心能到的最上位置
-  const maxY = bottom - skillR              // 中心能到的最下位置
-  const wantY = bottom - 46 * s             // 原本第 0 行的中心
-  const room = wantY - minY
+  let skillRadius = skillR
+  let minY = safe.y + skillRadius           // 中心能到的最上位置
+  let maxY = bottom - skillRadius           // 中心能到的最下位置
+  let wantY = bottom - 46 * s               // 原本第 0 行的中心
+  let room = wantY - minY
+  // room<=0 未必只是「首行略过上缘」：390×40 这类视口的高度连一颗技能直径都
+  // 不够，[minY,maxY] 的带宽为负，整叠会被推到上缘之外并叠成一点。按行数把
+  // 半径一起缩到带宽内（每行留一档余量），中心才能逐颗 distinct、可点。
+  // 正常屏 room>0，这段完全不触发，逐像素保持原样。
+  if (room <= 0 && safe.h > 0) {
+    const fit = safe.h / (2 * (rows + 1))
+    if (fit > 0 && fit < skillRadius) {
+      skillRadius = fit
+      minY = safe.y + skillRadius
+      maxY = bottom - skillRadius
+      wantY = bottom - 46 * s
+      room = wantY - minY
+    }
+  }
+  // 带宽为正但只够把行距压到两颗直径以下时，圆会互相压住。半径再让一步，
+  // 让行距至少有两个半径；正常屏 room 远大于所需高度，这里完全不触发。
+  if (rows > 1 && room > 0) {
+    const maxPitch = Math.min(pitch, room / (rows - 1))
+    if (maxPitch < 2 * skillRadius) {
+      skillRadius = maxPitch / 2
+      minY = safe.y + skillRadius
+      maxY = bottom - skillRadius
+      wantY = bottom - 46 * s
+      room = wantY - minY
+    }
+  }
   // room>0：首行本就在带内，只压缩行距把整叠塞进去（正常屏/320×180/200×150 走这条，
   // 逐像素不变）。room<=0：首行已越过上缘（如 200×59 的 wantY=19.9 < r=20.4），
   // 把行距 clamp 到 0 会让 7 颗叠成一点、只有 slot0 按得到；这时把整叠压进
@@ -224,7 +251,7 @@ export function touchLayout(
       label: String(i + 1),
       x: firstX - col * pitch,
       y: firstY - row * rowPitch,
-      r: skillR,
+      r: skillRadius,
     })
   }
 
