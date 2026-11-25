@@ -10,7 +10,7 @@
  * 避免和 Store.parse* / restoreProfile 漂移。
  */
 import { CLASS_IDS, isClassId, maxHpFor } from '../../classes'
-import { expToNext } from '../../constants'
+import { expToNext, NICKNAME_MAX } from '../../constants'
 import { EQUIP_PARTS, emptyEquipped, equipBonus, equipOf, type Equipped } from '../../equip'
 import { bountyOf, isBountyId, type BountyState } from '../../bounty'
 import { sanitizeStats, emptyStats, type Stats } from '../../stats'
@@ -54,7 +54,7 @@ function migrateBounty(raw: unknown): BountyState | null {
   const o = raw as Record<string, unknown>
   if (!isBountyId(o.id)) return null
   const def = bountyOf(o.id)
-  if (!def || !Number.isInteger(o.killed) || (o.killed as number) < 0) return null
+  if (!def || !Number.isSafeInteger(o.killed) || (o.killed as number) < 0) return null
   return { id: o.id, killed: Math.min(o.killed as number, def.need) }
 }
 
@@ -98,13 +98,21 @@ export function migrateProfile(raw: unknown): MigrationResult {
 
   const inventory = sanitizeInventory(o.inventory)
   const bounty = migrateBounty(o.bounty)
+  if (o.bounty && typeof o.bounty === 'object' && !bounty) applied.push('悬赏非法，丢弃')
   const stats: Stats = sanitizeStats(o.stats ?? emptyStats())
   const visited = sanitizeVisited(o.visited)
   if (!Array.isArray(o.visited)) applied.push('踏勘记录缺失或非法，保底中心村')
 
-  const nickname = typeof o.nickname === 'string' && o.nickname.trim().length > 0
-    ? o.nickname.trim() : '无名'
-  if (nickname === '无名') applied.push('昵称缺失，给默认名')
+  // 昵称是玩家可控的外部文本：过长会让角色页/菜单排版炸开，按既有上限截断
+  let nickname = typeof o.nickname === 'string' ? o.nickname.trim() : ''
+  if (nickname.length > NICKNAME_MAX) {
+    nickname = nickname.slice(0, NICKNAME_MAX)
+    applied.push('昵称超长，截断')
+  }
+  if (nickname.length === 0) {
+    nickname = '无名'
+    applied.push('昵称缺失，给默认名')
+  }
 
   return {
     profile: {

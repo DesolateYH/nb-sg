@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { migrateProfile } from '../shared/domain/player/profileMigration'
-import { expToNext } from '../shared/constants'
+import { expToNext, NICKNAME_MAX } from '../shared/constants'
 import { HOME_STATION } from '../shared/waystation'
 
 describe('migrateProfile 存档迁移', () => {
@@ -54,5 +54,31 @@ describe('migrateProfile 存档迁移', () => {
       expect(r.profile.level).toBe(1)
       expect(r.applied.some((s) => s.includes('不是对象'))).toBe(true)
     }
+  })
+})
+
+describe('migrateProfile 边界守门', () => {
+  it('昵称超长按 NICKNAME_MAX 截断，纯空白退回默认名', () => {
+    const long = migrateProfile({ nickname: '　　很长很长的名字'.padEnd(80, '字') })
+    expect(long.profile.nickname).toHaveLength(NICKNAME_MAX)
+    expect(long.applied.some((s) => s.includes('昵称'))).toBe(true)
+    expect(migrateProfile({ nickname: '   ' }).profile.nickname).toBe('无名')
+  })
+
+  it('悬赏进度不是安全整数就丢弃，不给离谱进度留门', () => {
+    const bad = migrateProfile({ bounty: { id: 'xiaohongzhu', killed: 1e21 } })
+    expect(bad.profile.bounty).toBeNull()
+    expect(bad.applied.some((s) => s.includes('悬赏'))).toBe(true)
+    const ok = migrateProfile({ bounty: { id: 'xiaohongzhu', killed: 2 } })
+    expect(ok.profile.bounty).toEqual({ id: 'xiaohongzhu', killed: 2 })
+  })
+
+  it('原型链键装备与负生命都退回安全值', () => {
+    const r = migrateProfile({
+      cls: 'jianshi', level: 6, hp: -1, equipped: { weapon: 'toString' },
+    })
+    expect(r.profile.equipped.weapon).toBeNull()
+    expect(r.profile.hp).toBeGreaterThan(0)
+    expect(r.applied.some((s) => s.includes('生命'))).toBe(true)
   })
 })
