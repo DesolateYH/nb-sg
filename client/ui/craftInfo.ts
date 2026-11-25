@@ -1,4 +1,5 @@
 import { RECIPES } from '../../shared/craft'
+import { countOfItem } from './craftCount'
 import type { InventorySlot, ItemId } from '../../shared/types'
 
 /**
@@ -18,14 +19,7 @@ import type { InventorySlot, ItemId } from '../../shared/types'
 export function inventoryCountOf(
   inv: readonly InventorySlot[] | null | undefined, itemId: string,
 ): number {
-  if (!Array.isArray(inv)) return 0
-  let n = 0
-  for (const s of inv as readonly InventorySlot[]) {
-    if (!s || s.itemId !== itemId) continue
-    if (!Number.isFinite(s.count)) continue
-    n += Math.max(0, Math.floor(s.count))
-  }
-  return n
+  return countOfItem(inv, itemId)
 }
 
 export interface CraftSummary {
