@@ -153,6 +153,51 @@ export function lineOfSight(
 }
 
 /**
+ * 视线经过的格序列（含首尾），供地图叠线与面板读数用。
+ * 与 lineOfSight 同一套整数 Bresenham 步进与端点规范：反向查询给出严格倒序，
+ * 所以两端各算各的也画在同一条线上。坏输入给空数组，不产出半截序列。
+ */
+export function sightLineCells(
+  g: Grid, ax: number, ay: number, bx: number, by: number,
+): Cell[] {
+  if (!g || !Number.isFinite(g.w) || !Number.isFinite(g.h) || !g.cells
+    || !Number.isInteger(ax) || !Number.isInteger(ay)
+    || !Number.isInteger(bx) || !Number.isInteger(by)
+    || !inBounds(g, ax, ay) || !inBounds(g, bx, by)) return []
+  const swapped = bx < ax || (bx === ax && by < ay)
+  if (swapped) {
+    const tx = ax; ax = bx; bx = tx
+    const ty = ay; ay = by; by = ty
+  }
+  const cells: Cell[] = []
+  let x = ax
+  let y = ay
+  const dx = Math.abs(bx - ax)
+  const dy = Math.abs(by - ay)
+  const sx = ax < bx ? 1 : -1
+  const sy = ay < by ? 1 : -1
+  let err = dx - dy
+  // dx+dy+2 步足够走完整条线；上限只是防御，正常整数端点永不会触发。
+  for (let guard = 0; guard <= dx + dy + 2; guard++) {
+    cells.push({ cx: x, cy: y })
+    if (x === bx && y === by) break
+    const e2 = 2 * err
+    if (e2 > -dy) { err -= dy; x += sx }
+    if (e2 < dx) { err += dx; y += sy }
+  }
+  return swapped ? cells.reverse() : cells
+}
+
+/** 视线面板文案：格数与通视结论。坏输入给空串，不写「undefined 格」。 */
+export function sightLineText(
+  g: Grid, ax: number, ay: number, bx: number, by: number,
+): string {
+  const cells = sightLineCells(g, ax, ay, bx, by)
+  if (cells.length === 0) return ''
+  return `${cells.length}格 · ${lineOfSight(g, ax, ay, bx, by) ? '通视' : '受阻'}`
+}
+
+/**
  * 离 (cx, cy) 最近的可通行格。玩家点在墙上时用，是 LoL 的行为。
  * BFS 的邻居顺序与 aStar 相同，所以「最近的那一格」的选取也是确定的。
  */

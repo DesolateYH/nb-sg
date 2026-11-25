@@ -6,7 +6,7 @@
  * 端点正反查询结果不同。这里穷举小图把它钉死。
  */
 import { describe, expect, it } from 'vitest'
-import { lineOfSight, type Grid } from '../shared/pathfind'
+import { lineOfSight, sightLineCells, sightLineText, type Grid } from '../shared/pathfind'
 
 function gridOf(w: number, h: number, mask: number): Grid {
   return {
@@ -102,5 +102,47 @@ describe('lineOfSight —— 坏网格与小数端点守门', () => {
     }
     expect(lineOfSight(g, 0, 0, 1, 1)).toBe(true)
     expect(lineOfSight(g, 1, 1, 0, 0)).toBe(true)
+  })
+})
+
+describe('sightLineCells —— 视线格序列与文案', () => {
+  it('序列含首尾格，相邻每步只走一格，反向查询给出严格倒序', () => {
+    const g = gridOf(4, 4, 0xffff)
+    const forward = sightLineCells(g, 0, 0, 3, 2)
+    expect(forward[0]).toEqual({ cx: 0, cy: 0 })
+    expect(forward.at(-1)).toEqual({ cx: 3, cy: 2 })
+    for (let i = 1; i < forward.length; i++) {
+      expect(Math.max(
+        Math.abs(forward[i].cx - forward[i - 1].cx),
+        Math.abs(forward[i].cy - forward[i - 1].cy),
+      )).toBe(1)
+    }
+    expect(sightLineCells(g, 3, 2, 0, 0)).toEqual([...forward].reverse())
+    for (let a = 0; a < 16; a++) {
+      for (let b = 0; b < 16; b++) {
+        const f = sightLineCells(g, a % 4, Math.floor(a / 4), b % 4, Math.floor(b / 4))
+        const r = sightLineCells(g, b % 4, Math.floor(b / 4), a % 4, Math.floor(a / 4))
+        expect(r, `${a}->${b}`).toEqual([...f].reverse())
+      }
+    }
+  })
+
+  it('同格只有一格；坏网格/小数/越界端点给空序列', () => {
+    const g = gridOf(4, 4, 0xffff)
+    expect(sightLineCells(g, 2, 2, 2, 2)).toEqual([{ cx: 2, cy: 2 }])
+    expect(sightLineCells(null as never, 0, 0, 1, 1)).toEqual([])
+    expect(sightLineCells(g, 0.5, 0, 1, 1)).toEqual([])
+    expect(sightLineCells(g, -1, 0, 1, 1)).toEqual([])
+  })
+
+  it('视线文案给出格数与通视结论，坏输入给空串', () => {
+    const g = gridOf(4, 4, 0xffff)
+    const open = sightLineText(g, 0, 0, 3, 3)
+    expect(open).toContain('通视')
+    expect(open).toContain(`${sightLineCells(g, 0, 0, 3, 3).length}`)
+    const blocked = gridOf(4, 4, 0xffff)
+    blocked.cells[5] = 0
+    expect(sightLineText(blocked, 0, 0, 3, 3)).toContain('受阻')
+    expect(sightLineText(g, -1, 0, 1, 1)).toBe('')
   })
 })
