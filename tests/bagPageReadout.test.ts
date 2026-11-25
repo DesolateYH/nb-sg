@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bagPageReadout } from '../client/ui/bagPageReadout'
+import { bagPageReadout, bagSummaryLine, bagNoticeLines } from '../client/ui/bagPageReadout'
 import { INVENTORY_SLOTS } from '../shared/constants'
 import { inventorySummary } from '../client/ui/bagInfo'
 import type { InventorySlot, ItemId } from '../shared/types'
@@ -46,5 +46,32 @@ describe('bagPageReadout 背包页一眼读数', () => {
     expect(r.note).toBe('')
     expect(r.badge).toBe(false)
     expect(bagPageReadout(42 as never, 1).audit.total).toBe(0)
+  })
+})
+
+describe('bagPageReadout 呈现文案', () => {
+  it('占用一行把分类与等级不足都写明，坏摘要不产出 NaN', () => {
+    const line = bagSummaryLine(bagPageReadout([
+      slot('jinchuangyao', 2), slot('zhusun', 5), slot('jingtiedao'),
+    ], 1))
+    expect(line).toContain(`占用 3/${INVENTORY_SLOTS}`)
+    expect(line).toContain('消耗品 1')
+    expect(line).toContain('装备 1')
+    expect(line).toContain('材料 1')
+    expect(line).toContain('等级不足 1')
+    expect(bagSummaryLine({ ...bagPageReadout([], 1), summary: { ...bagPageReadout([], 1).summary, used: NaN } }))
+      .not.toMatch(/NaN|undefined/)
+  })
+
+  it('提示行按「满包预警 → 坏数据说明」固定顺序，干净包没有提示', () => {
+    expect(bagNoticeLines(bagPageReadout([slot('zhusun')], 1))).toEqual([])
+    const full = bagPageReadout(
+      Array.from({ length: INVENTORY_SLOTS - 2 }, () => slot('zhusun'))
+        .concat(slot('nope' as never)) as InventorySlot[], 1,
+    )
+    const lines = bagNoticeLines(full)
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain('只剩 1 格')
+    expect(lines[1]).toContain('坏数据')
   })
 })

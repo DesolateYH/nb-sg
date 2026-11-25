@@ -45,3 +45,31 @@ export function bagPageReadout(
       : '',
   }
 }
+
+/** 文案里取一个安全整数，坏读数按 0 —— 绝不把 NaN/undefined 写进玩家看到的字 */
+function textCount(n: unknown): number {
+  return typeof n === 'number' && Number.isFinite(n) ? n : 0
+}
+
+/** 占用那一行：分类件数 + 等级不足，全部从同一份读数取 */
+export function bagSummaryLine(r: BagPageReadout): string {
+  const s = r?.summary
+  const used = textCount(s?.used)
+  const total = textCount(s?.total)
+  const consumables = textCount(s?.consumables)
+  const equips = textCount(s?.equips)
+  const materials = textCount(s?.materials)
+  const locked = textCount(s?.locked)
+  return `占用 ${used}/${total}：消耗品 ${consumables} · 装备 ${equips} · 材料 ${materials}`
+    + (locked > 0 ? ` · 等级不足 ${locked}` : '')
+}
+
+/** 提示行：先满包预警、再坏数据说明，固定顺序便于截图与测试比对 */
+export function bagNoticeLines(r: BagPageReadout): string[] {
+  const lines: string[] = []
+  if (!r) return lines
+  const fill = r.fill?.text
+  if (typeof fill === 'string' && fill.length > 0) lines.push(fill)
+  if (typeof r.note === 'string' && r.note.length > 0) lines.push(r.note)
+  return lines
+}
