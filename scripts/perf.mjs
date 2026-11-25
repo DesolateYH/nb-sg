@@ -22,6 +22,7 @@ import { findChromium } from './lib/chromium.mjs'
 import { waitForCdpPage } from './lib/cdp.mjs'
 import { CLASS_IDS } from '../shared/classes.ts'
 import { CENTER_X, CENTER_Y, INPUT_SEND_MS, SUBSTEPS_PER_TICK, TICK_RATE } from '../shared/constants.ts'
+import { tickHzOf, medianHz, perClientPerSec, cpuPercent, safeRatio, formatRate } from '../shared/perfRate.ts'
 
 // ---------- 参数 ----------
 // 解析 / 校验 / 派生基址都在 scripts/lib/perfArgs.mjs 里，脚本与单测共用一份出处。
@@ -358,22 +359,21 @@ for (const b of bots) {
   b.wire = Math.max(0, wireBytes(b) - b.wire0)
 }
 
-// 服务端实际 tick 频率。取所有机器人的中位数，个别机器人的调度抖动不该定结论
-const hzs = bots
-  .filter((b) => b.firstTick !== null && b.lastTick > b.firstTick)
-  .map((b) => ((b.lastTick - b.firstTick) * 1000) / (b.lastAt - b.firstAt))
-  .sort((a, b) => a - b)
-const deliveredHz = pct(hzs, 0.5)
+// 服务端实际 tick 频率。取所有机器人的中位数，个别机器人的调度抖动不该定结论。
+// 频率计算统一走 perfRate：bots=1 / 极短窗口下首末 tick 或墙钟退化时回退 0，
+// 不再把 NaN/Infinity 印进报表，也不让回归门恒假。
+const hzs = bots.map((b) => tickHzOf(b.firstTick, b.lastTick, b.firstAt, b.lastAt))
+const deliveredHz = medianHz(hzs)
 const tickHz = roomTick0 !== null && roomTick1 !== null
-  ? ((roomTick1 - roomTick0) * 1000) / wallMs
+  ? tickHzOf(roomTick0, roomTick1, 0, wallMs)
   : deliveredHz
 
 const live = bots.filter((b) => b.id !== null)
-const msgsPerSec = live.reduce((s, b) => s + b.msgs, 0) / live.length / (wallMs / 1000)
-const kbPerSec = live.reduce((s, b) => s + b.wire, 0) / live.length / (wallMs / 1000) / 1024
-const rawKbPerSec = live.reduce((s, b) => s + b.raw, 0) / live.length / (wallMs / 1000) / 1024
-const ratio = kbPerSec > 0 ? rawKbPerSec / kbPerSec : 1
-const cpuPct = ((cpu.user + cpu.system) / 1000 / wallMs) * 100
+const msgsPerSec = perClientPerSec(live.reduce((s, b) => s + b.msgs, 0), live.length, wallMs)
+const kbPerSec = perClientPerSec(live.reduce((s, b) => s + b.wire, 0), live.length, wallMs) / 1024
+const rawKbPerSec = perClientPerSec(live.reduce((s, b) => s + b.raw, 0), live.length, wallMs) / 1024
+const ratio = safeRatio(rawKbPerSec, kbPerSec)
+const cpuPct = cpuPercent(cpu.user + cpu.system, wallMs)
 
 // 快照到达间隔。标称 50ms —— 偏离得越厉害，插值越没法把运动摊平。
 // `挤` 数的是「间隔 < 5ms」的那些：两帧几乎同时到达，正是 spec §3.1 里
