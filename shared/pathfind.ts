@@ -112,6 +112,13 @@ export function lineOfSight(
   g: Grid, ax: number, ay: number, bx: number, by: number,
 ): boolean {
   if (!inBounds(g, ax, ay) || !inBounds(g, bx, by)) return false
+  // 视线是「这两格之间有没有遮挡」，与谁写在前面无关。Bresenham 的平手
+  // 规则在反向走时会挑另一条对角缝，同一对端点正反查询结果会不同
+  // （4×4 穷举能抓出上万组）。先把端点规范到左上→右下，两端就走同一条线。
+  if (bx < ax || (bx === ax && by < ay)) {
+    const tx = ax; ax = bx; bx = tx
+    const ty = ay; ay = by; by = ty
+  }
   let x = ax
   let y = ay
   const dx = Math.abs(bx - ax)
