@@ -56,9 +56,13 @@ export function bossConfigOf(id: string): BossConfig | null {
   }
 }
 
-/** 轮次（折回非负域，保证负 tick 也稳定），坏 tick 返回 null。 */
+/**
+ * 轮次（折回非负域，保证负 tick 也稳定），坏 tick 返回 null。
+ * 超出安全整数的 tick 必须拒：tick/周期 与取模都会丢精度，曾把一个超大值
+ * 算成"开启轮"从而刷出一只假 BOSS。这里先挡在入口，宁可关窗也不误开。
+ */
 function cycleOf(tick: number): number | null {
-  if (!Number.isFinite(tick)) return null
+  if (!Number.isFinite(tick) || Math.abs(tick) > Number.MAX_SAFE_INTEGER) return null
   const raw = Math.floor(tick / TICKS_PER_BOSS_CYCLE)
   return ((raw % 1e9) + 1e9) % 1e9
 }

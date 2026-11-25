@@ -7,6 +7,7 @@ import {
   bossConfigOf,
   activeProvinceAt,
   provinceBossAt,
+  bossWindowAt,
 } from '../shared/world/worldBosses'
 
 describe('worldBosses R1 域 BOSS 地基', () => {
@@ -44,5 +45,42 @@ describe('worldBosses R1 域 BOSS 地基', () => {
     // 窗口之外
     expect(provinceBossAt(BOSS_WINDOW_TICKS + 10, 'zhongzhou')).toBeNull()
     expect(activeProvinceAt(NaN)).toBeNull()
+  })
+})
+
+describe('worldBosses R2 边界/极值/守门', () => {
+  it('坏 tick 与超安全整数 tick 退成第 0 轮关闭态', () => {
+    const closed = { cycle: 0, open: false, into: 0, remain: 0 }
+    for (const bad of [NaN, Infinity, -Infinity,
+      Number.MAX_SAFE_INTEGER + 1, 1e308, '100', null]) {
+      expect(bossWindowAt(bad as number)).toEqual(closed)
+    }
+  })
+
+  it('provinceBossAt 坏 id / 原型键不冒充有效域', () => {
+    const tick = 10
+    expect(provinceBossAt(tick, 'constructor')).toBeNull()
+    expect(provinceBossAt(tick, 123 as unknown as string)).toBeNull()
+    expect(provinceBossAt(tick, '')).toBeNull()
+  })
+
+  it('窗口端点：窗口内最后一 tick 开，等于窗口长度时关；隔轮整轮关', () => {
+    expect(bossWindowAt(BOSS_WINDOW_TICKS - 1).open).toBe(true)
+    expect(bossWindowAt(BOSS_WINDOW_TICKS).open).toBe(false)
+    expect(bossWindowAt(TICKS_PER_BOSS_CYCLE + 1).open).toBe(false)
+    expect(bossWindowAt(TICKS_PER_BOSS_CYCLE * 2 - 1).open).toBe(false)
+    expect(bossWindowAt(TICKS_PER_BOSS_CYCLE * 2).open).toBe(true)
+  })
+
+  it('窗口读数有界，remain 只在窗口内为正', () => {
+    for (const tick of [0, 1, 100, BOSS_WINDOW_TICKS - 1, BOSS_WINDOW_TICKS,
+      TICKS_PER_BOSS_CYCLE + 1, TICKS_PER_BOSS_CYCLE * 2 + 1]) {
+      const w = bossWindowAt(tick)
+      expect(w.into).toBeGreaterThanOrEqual(0)
+      expect(w.into).toBeLessThan(TICKS_PER_BOSS_CYCLE)
+      expect(w.remain).toBeGreaterThanOrEqual(0)
+      expect(w.remain).toBeLessThanOrEqual(BOSS_WINDOW_TICKS)
+      if (!w.open) expect(w.remain).toBe(0)
+    }
   })
 })
