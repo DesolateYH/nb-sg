@@ -11,6 +11,10 @@
  * ⚠ 层数、门名、腐蚀数值与护符规则是 demo 自创（官方没有任何幽墟数据）。
  */
 import { MAP_W } from '../constants'
+import { ringAt } from '../map'
+import { WAYSTATIONS, type Waystation } from '../waystation'
+import { landmarkOf, landmarkPos, type Landmark } from './landmarks'
+import { REGIONS, type RegionId } from './regions'
 
 /** 幽墟坐标域：与大世界 28800² 对齐（WORLD_SCALE=3）。 */
 export const UNDERWORLD_DOMAIN = {
@@ -194,4 +198,38 @@ export function planReturn(state: ExplorerState): ReturnPlan {
   }
   if (from <= 0) return { allowed: true, toLayer: -1, cost: 0, reason: '已到最浅层，归返地面' }
   return { allowed: true, toLayer: up, cost: base, reason: '腐蚀可控，原路归返' }
+}
+
+/**
+ * 封印信物不是新造的 ItemId，而是既有的一处地标：门上写的字符串键必须能
+ * 在 landmarks 表里查到真东西，否则这扇门就是一把没有配钥匙的锁。
+ * 坏门 / 原型键 / 未知 id 一律 null。
+ */
+export function sealRelic(gate: SealGate): Landmark | null {
+  if (!gate || typeof gate.key !== 'string') return null
+  return landmarkOf(gate.key)
+}
+
+/**
+ * 地标坐标处的腐蚀值，与直接拿 landmarkPos 采样同点完全一致。
+ * 坏 id 不给 0（会被当成安全），按满载拒绝。
+ */
+export function corruptionAtLandmark(id: string, layer: number): number {
+  const lm = typeof id === 'string' ? landmarkOf(id) : null
+  if (!lm) return 1
+  const p = landmarkPos(lm)
+  return corruptionAt(p.x, p.y, layer)
+}
+
+/**
+ * 归返锚点借用既有的九座驿站：按 ringAt 的真实归带配到前四层。
+ * 乱石岗没有驿站，第五层往下更没有 —— 这些层只能靠护符归返，
+ * 不凭空造一个不存在于世界数据里的锚点。
+ */
+const BAND_ORDER: readonly RegionId[] = REGIONS.map((r) => r.id)
+
+export function returnAnchorFor(layer: number): Waystation | null {
+  if (!validLayer(layer) || layer >= BAND_ORDER.length) return null
+  const band = BAND_ORDER[layer]
+  return WAYSTATIONS.find((w) => ringAt(w.x, w.y) === band) ?? null
 }

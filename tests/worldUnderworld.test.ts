@@ -9,8 +9,13 @@ import {
   UNDERWORLD_DOMAIN, LAYERS, layerOf,
   SEAL_GATES, gateOf, gateFromTo, canPassGate,
   CORRUPTION_ZONES, corruptionAt,
-  planReturn, type ExplorerState,
+  planReturn, sealRelic, corruptionAtLandmark, returnAnchorFor,
+  type ExplorerState,
 } from '../shared/world/underworld'
+import { LANDMARKS, landmarkPos } from '../shared/world/landmarks'
+import { REGIONS } from '../shared/world/regions'
+import { WAYSTATIONS } from '../shared/waystation'
+import { ringAt } from '../shared/map'
 
 const explorer = (over: Partial<ExplorerState> = {}): ExplorerState => ({
   layer: 0, resistance: 1, keys: [], corruption: 0, ...over,
@@ -164,5 +169,40 @@ describe('underworld —— 边界与坏值守门', () => {
     const badKeys = planReturn({ layer: 2, resistance: 1, keys: null as never, corruption: 0.1 })
     expect(badKeys.allowed).toBe(false)
     expect(badKeys.reason).toContain('状态')
+  })
+})
+
+describe('underworld —— 与既有世界数据集成', () => {
+  it('每道封印的信物都解析到真地标，坏键/坏门不解析', () => {
+    for (const g of SEAL_GATES) {
+      const relic = sealRelic(g)
+      expect(relic).not.toBeNull()
+      expect(relic!.id).toBe(g.key)
+      expect(LANDMARKS).toContain(relic)
+    }
+    expect(sealRelic({ ...SEAL_GATES[0], key: '__proto__' })).toBeNull()
+    expect(sealRelic({ ...SEAL_GATES[0], key: 'lm-no-such' })).toBeNull()
+    expect(sealRelic(null as never)).toBeNull()
+  })
+
+  it('地标坐标处的腐蚀与直接采同点一致，坏 id 按满载拒绝', () => {
+    const lm = LANDMARKS[0]
+    const p = landmarkPos(lm)
+    expect(corruptionAtLandmark(lm.id, 0)).toBe(corruptionAt(p.x, p.y, 0))
+    expect(corruptionAtLandmark('__proto__', 0)).toBe(1)
+    expect(corruptionAtLandmark('lm-no-such', 0)).toBe(1)
+  })
+
+  it('有驿站的那三带给浅层提供归返锚点，乱石岗及深层无锚点', () => {
+    for (let i = 0; i < 3; i++) {
+      const a = returnAnchorFor(i)
+      expect(a).not.toBeNull()
+      expect(WAYSTATIONS).toContain(a)
+      expect(ringAt(a!.x, a!.y)).toBe(REGIONS[i].id)
+    }
+    // 乱石岗本来就没有驿站，深层更没有 —— 不能凭空造一个锚点
+    expect(returnAnchorFor(3)).toBeNull()
+    for (let i = 4; i < 9; i++) expect(returnAnchorFor(i)).toBeNull()
+    expect(returnAnchorFor(NaN)).toBeNull()
   })
 })
