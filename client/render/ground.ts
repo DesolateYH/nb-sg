@@ -4,7 +4,7 @@ import {
 } from '../../shared/map'
 import { MOB_SPAWNS } from '../../shared/mobs'
 import { CENTER_X, CENTER_Y, RING_INNER, RING_MID } from '../../shared/constants'
-import { pavingRadiusAt } from './Backdrop'
+import { pavingStones } from './pavingScatter'
 import { cellFalloff } from './noise'
 import { screenY, Y_SCALE } from './project'
 
@@ -661,19 +661,14 @@ export function drawGroundDetail(scene: Phaser.Scene, map: MapDef): Phaser.GameO
 
   // 5. 村口石铺：Backdrop 已经铺了一块石色的地，这里补上石块的接缝，
   //    读作「这儿是有人住的」。用 spawn 坐标而不是环——村子是一个点，不是一个环。
-  //    半径走 Backdrop 导出的 pavingRadiusAt：原来这里写死 205 的圆，
-  //    而底色是条不规则曲线，边上有一圈石块落到了铺石外面的草地上。
-  for (let i = 0; i < 110; i++) {
-    const a = rng() * Math.PI * 2
-    const rr = Math.sqrt(rng()) * pavingRadiusAt(a) * 0.94
-    const x = map.spawnX + Math.cos(a) * rr
-    const y = map.spawnY + Math.sin(a) * rr
-    const w = 9 + rng() * 10
-    const sy = screenY(y)
-    g.fillStyle(COBBLE, 0.3 + rng() * 0.25)
-    g.fillEllipse(x, sy, w, w * Y_SCALE + 1, 10)
+  //    撒点数据走 pavingScatter（与铺石底共用 pavingCurve 的曲线），
+  //    这里只负责画；rng 仍由本层的随机流注入，消耗顺序与旧循环一致。
+  for (const stone of pavingStones(110, rng, map.spawnX, map.spawnY)) {
+    const sy = screenY(stone.y)
+    g.fillStyle(COBBLE, stone.alpha)
+    g.fillEllipse(stone.x, sy, stone.w, stone.w * Y_SCALE + 1, 10)
     g.fillStyle(COBBLE_DARK, 0.25)
-    g.fillRect(x - w / 2, sy + w * 0.5 * Y_SCALE, w, 1)
+    g.fillRect(stone.x - stone.w / 2, sy + stone.w * 0.5 * Y_SCALE, stone.w, 1)
   }
   // 6. 障碍根部的堆积。**放在最后**：它要盖在地被物和土路之上，
   //    「墙脚堆了一堆砖」才成立，反过来砖被草盖住就没意义了
