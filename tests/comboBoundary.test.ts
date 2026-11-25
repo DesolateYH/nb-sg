@@ -5,6 +5,8 @@ import {
   comboWindowOpen,
   comboStep,
   comboEdgeDamage,
+  normalizeComboState,
+  chainBasisPoints,
 } from '../shared/comboBoundary'
 import type { ComboState } from '../shared/combo'
 
@@ -33,5 +35,38 @@ describe('comboBoundary R1 核心边界判定', () => {
     expect(comboEdgeDamage(100, { count: 1 } as ComboState, '旋风箭', '追风逐电')).toBe(115)
     expect(comboEdgeDamage(100, { count: 3 } as ComboState, '旋风箭', '追风逐电')).toBe(125)
     expect(comboEdgeDamage(NaN, { count: 3 } as ComboState, '', '')).toBe(0)
+  })
+})
+
+describe('comboBoundary R2 边界/极值/守门', () => {
+  it('comboEdgeDamage 超大结果封顶安全整数，不归零', () => {
+    expect(comboEdgeDamage(Number.MAX_SAFE_INTEGER,
+      { count: 5 } as ComboState, '旋风箭', '追风逐电')).toBe(Number.MAX_SAFE_INTEGER)
+    expect(comboEdgeDamage(Number.MAX_SAFE_INTEGER,
+      { count: 3 } as ComboState, '', '')).toBe(Number.MAX_SAFE_INTEGER)
+  })
+
+  it('comboWindowOpen 极端值与非有限差不误判开窗', () => {
+    expect(comboWindowOpen(Number.MAX_VALUE, -Number.MAX_VALUE)).toBe(false)
+    expect(comboWindowOpen(Number.MAX_SAFE_INTEGER, 0)).toBe(false)
+    expect(comboWindowOpen(-1, -1)).toBe(true)
+  })
+
+  it('normalizeComboState 各类脏 count/lastAt/lastSlot', () => {
+    expect(normalizeComboState({ count: -5, lastAt: NaN, lastSlot: 1.5 } as unknown as ComboState))
+      .toEqual({ count: 0, lastAt: 0, lastSlot: -1 })
+    expect(normalizeComboState({ count: 1.9, lastAt: 10, lastSlot: 2 } as ComboState))
+      .toEqual({ count: 1, lastAt: 10, lastSlot: 2 })
+    expect(normalizeComboState(null)).toEqual(emptyCombo())
+  })
+
+  it('comboStep 连击封顶不越界，坏时刻/槽位退化', () => {
+    expect(comboStep({ count: 5, lastAt: 10, lastSlot: 1 }, 12, 2).count).toBe(5)
+    expect(comboStep(emptyCombo(), NaN, NaN).count).toBe(1)
+  })
+
+  it('chainBasisPoints 原型键与非字符串归零', () => {
+    expect(chainBasisPoints('constructor', 'toString')).toBe(0)
+    expect(chainBasisPoints('', '')).toBe(0)
   })
 })

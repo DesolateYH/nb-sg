@@ -79,5 +79,9 @@ export function comboEdgeDamage(
   const d = Number.isSafeInteger(damage) && damage > 0 ? damage : 0
   const bp = 10000 + comboBasisPoints(state?.count ?? 0) + chainBasisPoints(from, to)
   const result = Math.floor((d * bp) / 10000)
-  return Number.isSafeInteger(result) ? Math.min(Number.MAX_SAFE_INTEGER, result) : 0
+  // 大伤害乘加成会越过安全整数：封顶而不是归零，否则满级一击反而打 0。
+  if (!Number.isFinite(result) || result > Number.MAX_SAFE_INTEGER) {
+    return Number.MAX_SAFE_INTEGER
+  }
+  return result
 }
