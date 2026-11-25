@@ -202,3 +202,41 @@ export function provinceAllDone(completed: readonly unknown[]): boolean {
   const seen = completedSet(completed)
   return PROVINCE_QUESTS.every((q) => seen.has(q.id))
 }
+
+/** 一步任务的计数进度。need 为该步目标数，done 封顶在 need */
+export interface ProvinceQuestProgress {
+  done: number
+  need: number
+  ratio: number
+  complete: boolean
+}
+
+/**
+ * 从外部传入的「目标 id → 计数」表现算进度。计数是外部输入：NaN、负数、
+ * 有限但超大的 1e308、字符串都要当坏读数丢掉；未知任务退化成全 0。
+ * 全程只做整数封顶，不抛异常，两端各算各的同值。
+ */
+export function provinceQuestProgress(
+  id: unknown, counts: Record<string, unknown> | null | undefined,
+): ProvinceQuestProgress {
+  const def = provinceQuestOf(id)
+  if (!def) return { done: 0, need: 0, ratio: 0, complete: false }
+  const need = def.objective.need
+  let raw = 0
+  if (counts && typeof counts === 'object' && !Array.isArray(counts)) {
+    const v = Object.prototype.hasOwnProperty.call(counts, def.objective.target)
+      ? counts[def.objective.target] : undefined
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+      const n = Math.floor(v)
+      // 1e308 这类「参数有限、floor 后越界」的坏读数按 0，别让它被封顶成完成
+      if (Number.isSafeInteger(n)) raw = n
+    }
+  }
+  const done = Math.min(need, raw)
+  return {
+    done,
+    need,
+    ratio: need > 0 ? done / need : 0,
+    complete: need > 0 && done >= need,
+  }
+}

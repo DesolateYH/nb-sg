@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   PROVINCE_QUESTS, provinceQuestOf, questsInProvince,
   provincePrerequisitesOf, provinceUnlocked, provinceNextQuests, provinceAllDone,
+  provinceQuestProgress,
 } from '../shared/world/provinceQuests'
 
 describe('provinceQuests 九域任务表', () => {
@@ -38,5 +39,35 @@ describe('provinceQuests 九域任务表', () => {
     expect(provinceAllDone(PROVINCE_QUESTS.map((q) => q.id))).toBe(true)
     expect(provinceAllDone([])).toBe(false)
     expect(provinceAllDone(null as never)).toBe(false)
+  })
+})
+
+describe('provinceQuestProgress 目标进度守门', () => {
+  it('正常计数封顶在 need，complete 只在够数时为真', () => {
+    const p = provinceQuestProgress('pq-zhongzhou-2', { zhuyeqing: 3 })
+    expect(p).toEqual({ done: 3, need: 5, ratio: 3 / 5, complete: false })
+    const done = provinceQuestProgress('pq-zhongzhou-2', { zhuyeqing: 99 })
+    expect(done.done).toBe(5)
+    expect(done.complete).toBe(true)
+    expect(done.ratio).toBe(1)
+  })
+
+  it('坏计数（NaN/Infinity/负数/有限大数）按 0，不产出 NaN 进度', () => {
+    for (const v of [NaN, Infinity, -Infinity, -5, 1e308, '3' as never]) {
+      const p = provinceQuestProgress('pq-zhongzhou-2', { zhuyeqing: v })
+      expect(p.done).toBe(0)
+      expect(Number.isFinite(p.ratio)).toBe(true)
+      expect(p.complete).toBe(false)
+    }
+  })
+
+  it('未知任务 / 畸形计数容器退化成空进度，不抛错', () => {
+    expect(provinceQuestProgress('toString', { zhuyeqing: 3 }))
+      .toEqual({ done: 0, need: 0, ratio: 0, complete: false })
+    for (const c of [null, undefined, 42, [], 'zhuyeqing']) {
+      const p = provinceQuestProgress('pq-zhongzhou-2', c as never)
+      expect(p.done).toBe(0)
+      expect(p.need).toBe(5)
+    }
   })
 })
