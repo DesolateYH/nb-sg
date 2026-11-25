@@ -1,0 +1,39 @@
+import { describe, it, expect } from 'vitest'
+import {
+  waypointIndices, isSubsequencePath, pathKeepsEndpoints, pathNoDuplicates, auditPathPull,
+} from '../shared/pathPullAudit'
+import type { Waypoint } from '../shared/types'
+
+const w = (x: number, y: number): Waypoint => ({ x, y })
+const PTS = [w(0, 0), w(10, 0), w(20, 0), w(30, 0)]
+
+describe('pathPullAudit 单条不变量', () => {
+  it('子序列下标严格递增，乱序/造点被拒', () => {
+    expect(waypointIndices(PTS, [w(0, 0), w(20, 0), w(30, 0)])).toEqual([0, 2, 3])
+    expect(isSubsequencePath(PTS, [w(20, 0), w(10, 0)])).toBe(false)
+    expect(isSubsequencePath(PTS, [w(0, 0), w(99, 99)])).toBe(false)
+    expect(isSubsequencePath(PTS, [w(0, 0), w(0, 0)])).toBe(false)
+  })
+
+  it('首尾必须保留，空序列互相对应', () => {
+    expect(pathKeepsEndpoints(PTS, [w(0, 0), w(30, 0)])).toBe(true)
+    expect(pathKeepsEndpoints(PTS, [w(10, 0), w(30, 0)])).toBe(false)
+    expect(pathKeepsEndpoints([], [])).toBe(true)
+    expect(pathKeepsEndpoints(PTS, [])).toBe(false)
+  })
+
+  it('相邻重复点被拒，坏输入不抛错', () => {
+    expect(pathNoDuplicates([w(0, 0), w(10, 0)])).toBe(true)
+    expect(pathNoDuplicates([w(0, 0), w(0, 0)])).toBe(false)
+    expect(pathNoDuplicates(null as never)).toBe(false)
+    expect(auditPathPull(null, null).ok).toBe(false)
+  })
+
+  it('一份审计同时给出三条判据与压缩率', () => {
+    const a = auditPathPull(PTS, [w(0, 0), w(30, 0)])
+    expect(a).toEqual({
+      subsequence: true, endpoints: true, noDuplicates: true,
+      kept: 2, dropped: 2, compression: 2 / 3, ok: true,
+    })
+  })
+})
