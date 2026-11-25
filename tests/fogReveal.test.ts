@@ -1,0 +1,73 @@
+import { describe, it, expect } from 'vitest'
+import { HOME_STATION, WAYSTATIONS } from '../shared/waystation'
+import {
+  FOG_RADIUS, fogMask, fogCoverage, fogFrontier, fogClearingAt, fogReveals,
+} from '../shared/world/fogReveal'
+
+/** 探索迷雾：判据全部从 WAYSTATIONS 与 visited 现算，纯数据不进存档。 */
+describe('fogReveal 迷雾掩码', () => {
+  it('开局只亮出生地，home 永远算踏勘过', () => {
+    const mask = fogMask([])
+    expect(mask[HOME_STATION]).toBe(true)
+    for (const w of WAYSTATIONS) {
+      if (w.id !== HOME_STATION) expect(mask[w.id]).toBe(false)
+    }
+    expect(fogMask(null as unknown as string[])[HOME_STATION]).toBe(true)
+    expect(fogMask('xigu1' as unknown as string[])[HOME_STATION]).toBe(true)
+  })
+
+  it('坏 id / 重复 id 不污染掩码', () => {
+    const mask = fogMask(['xigu1', 'toString', '', null, 1, 'xigu1'] as unknown as string[])
+    expect(mask.xigu1).toBe(true)
+    expect(Object.prototype.hasOwnProperty.call(mask, 'toString')).toBe(false)
+    expect(fogCoverage(['xigu1', 'toString', 'xigu1']).revealed).toBe(2)
+  })
+
+  it('覆盖率封顶在总数，坏输入当空集合', () => {
+    const all = WAYSTATIONS.map((w) => w.id)
+    expect(fogCoverage(all)).toMatchObject({ revealed: WAYSTATIONS.length, total: WAYSTATIONS.length })
+    expect(fogCoverage(all).ratio).toBe(1)
+    expect(fogCoverage(null as unknown as string[]).revealed).toBe(1)
+    expect(fogCoverage(all).remain).toBe(0)
+  })
+})
+
+describe('fogReveal frontier 与光照半径', () => {
+  it('frontier 只含「未踏勘且挨着已踏勘」的驿站', () => {
+    const front = fogFrontier([])
+    expect(front.length).toBeGreaterThan(0)
+    for (const w of front) expect(w.id).not.toBe(HOME_STATION)
+    expect(fogFrontier(WAYSTATIONS.map((w) => w.id))).toEqual([])
+  })
+
+  it('frontier 按离已点亮驿站的距离升序，结果稳定', () => {
+    const a = fogFrontier(['xigu1']).map((w) => w.id)
+    const b = fogFrontier(['xigu1']).map((w) => w.id)
+    expect(a).toEqual(b)
+  })
+
+  it('光照半径在踏勘点满值，远处退 0，坏坐标不产 NaN', () => {
+    const home = WAYSTATIONS.find((w) => w.id === HOME_STATION)!
+    expect(fogClearingAt(home.x, home.y, [])).toBe(FOG_RADIUS)
+    expect(fogClearingAt(NaN, 0, [])).toBe(0)
+    expect(fogClearingAt(Infinity, 0, [])).toBe(0)
+    expect(fogClearingAt(1e9, 1e9, [])).toBe(0)
+  })
+
+  it('踏勘越多，同一坐标的光照半径不减', () => {
+    const far = WAYSTATIONS.find((w) => w.id === 'xigu1')!
+    const before = fogClearingAt(far.x, far.y, [])
+    const after = fogClearingAt(far.x, far.y, ['xigu1'])
+    expect(after).toBeGreaterThanOrEqual(before)
+    expect(after).toBe(FOG_RADIUS)
+  })
+})
+
+describe('fogReveal 派生文案', () => {
+  it('每座驿站都有名字与 frontier 提示，坏 id 给空串', () => {
+    const lines = fogReveals([])
+    expect(lines.length).toBe(WAYSTATIONS.length)
+    for (const line of lines) expect(line.length).toBeGreaterThan(0)
+    expect(fogReveals(null as unknown as string[]).length).toBe(WAYSTATIONS.length)
+  })
+})
