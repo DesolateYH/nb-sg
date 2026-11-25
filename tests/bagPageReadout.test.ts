@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { bagPageReadout, bagSummaryLine, bagNoticeLines } from '../client/ui/bagPageReadout'
+import {
+  bagPageReadout, bagSummaryLine, bagNoticeLines, auditBagPage,
+} from '../client/ui/bagPageReadout'
 import { INVENTORY_SLOTS } from '../shared/constants'
 import { inventorySummary } from '../client/ui/bagInfo'
 import type { InventorySlot, ItemId } from '../shared/types'
@@ -73,5 +75,30 @@ describe('bagPageReadout 呈现文案', () => {
     expect(lines).toHaveLength(2)
     expect(lines[0]).toContain('只剩 1 格')
     expect(lines[1]).toContain('坏数据')
+  })
+})
+
+describe('bagPageReadout 跨模块不变量审计', () => {
+  it('摘要/审计/预警/角标/提示全部自洽，坏包也保持同一套判据', () => {
+    const inv = [
+      slot('jinchuangyao', 3), slot('tiejian'), slot('nope' as never), null,
+    ] as unknown as InventorySlot[]
+    const a = auditBagPage(inv, 1)
+    expect(a.usedMatchesAudit).toBe(true)
+    expect(a.slotsPartitioned).toBe(true)
+    expect(a.fillConsistent).toBe(true)
+    expect(a.badgeConsistent).toBe(true)
+    expect(a.noteConsistent).toBe(true)
+    expect(a.ok).toBe(true)
+    const full = auditBagPage(
+      Array.from({ length: INVENTORY_SLOTS }, () => slot('zhusun')), 1,
+    )
+    expect(full.ok).toBe(true)
+  })
+
+  it('审计确定：同一背包重复调用逐字段一致', () => {
+    const inv = [slot('jinchuangyao', 3), slot('tiejian')]
+    expect(auditBagPage(inv, 1)).toEqual(auditBagPage(inv, 1))
+    expect(auditBagPage(null, NaN).ok).toBe(true)
   })
 })

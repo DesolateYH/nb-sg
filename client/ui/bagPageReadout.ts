@@ -73,3 +73,41 @@ export function bagNoticeLines(r: BagPageReadout): string[] {
   if (typeof r.note === 'string' && r.note.length > 0) lines.push(r.note)
   return lines
 }
+
+/** 跨模块自检结果，供启动自检与 falsifier 复用 */
+export interface BagPageAudit {
+  usedMatchesAudit: boolean
+  slotsPartitioned: boolean
+  fillConsistent: boolean
+  badgeConsistent: boolean
+  noteConsistent: boolean
+  ok: boolean
+}
+
+/**
+ * 不变量审计：摘要、坏槽审计、满包预警、页签角标、坏数据提示五者必须同一判据。
+ * 复用 bagFillState / bagFullBadgeOf 的原始口径，改其中一处而漏掉另一处就会被抓到。
+ */
+export function auditBagPage(
+  inv: readonly InventorySlot[] | null | undefined, level: number,
+): BagPageAudit {
+  const r = bagPageReadout(inv, level)
+  const s = r.summary
+  const a = r.audit
+  const usedMatchesAudit = s.used === a.used
+  const slotsPartitioned = a.used + a.missingId + a.phantom === a.total
+  const free = s.total - s.used
+  const expectedFill = s.total <= 0 ? 'ok' : (free <= 0 ? 'full' : (free <= 2 ? 'nearly' : 'ok'))
+  const fillConsistent = r.fill.fill === expectedFill
+  const badgeConsistent = r.badge === (s.total > 0 && s.used >= s.total)
+  const bad = badSlotCount(a)
+  const noteConsistent = (bad > 0) === (r.note.length > 0)
+  return {
+    usedMatchesAudit,
+    slotsPartitioned,
+    fillConsistent,
+    badgeConsistent,
+    noteConsistent,
+    ok: usedMatchesAudit && slotsPartitioned && fillConsistent && badgeConsistent && noteConsistent,
+  }
+}
