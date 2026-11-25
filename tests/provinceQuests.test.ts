@@ -4,6 +4,7 @@ import {
   provincePrerequisitesOf, provinceUnlocked, provinceNextQuests, provinceAllDone,
   provinceQuestProgress, validateProvinceQuests,
   provinceQuestObjectiveText, provinceQuestRewardText, provinceQuestJournal, provinceQuestGuide,
+  provinceChainOrder, auditProvinceQuests,
 } from '../shared/world/provinceQuests'
 
 describe('provinceQuests 九域任务表', () => {
@@ -128,5 +129,30 @@ describe('provinceQuests 呈现文案', () => {
     expect(provinceQuestGuide(PROVINCE_QUESTS.map((q) => q.id), {}))
       .toContain('九域')
     expect(provinceQuestGuide([], NaN as never)).not.toMatch(/NaN|undefined/)
+  })
+})
+
+describe('provinceQuests 链序与审计', () => {
+  it('拓扑序从九域起点到终点，前置永远排在自己前面', () => {
+    const order = provinceChainOrder()
+    expect(order).toHaveLength(18)
+    expect(order[0]).toBe('pq-zhongzhou-1')
+    expect(order[order.length - 1]).toBe('pq-nanjiang-2')
+    for (const q of PROVINCE_QUESTS) {
+      for (const req of q.requires) expect(order.indexOf(req)).toBeLessThan(order.indexOf(q.id))
+    }
+  })
+
+  it('auditProvinceQuests 报告链与表全部自洽且调用确定', () => {
+    const a = auditProvinceQuests()
+    expect(a.quests).toBe(18)
+    expect(a.provinces).toBe(9)
+    expect(a.uniqueIds).toBe(18)
+    expect(a.chainComplete).toBe(true)
+    expect(a.requiresRespected).toBe(true)
+    expect(a.gatesValid).toBe(true)
+    expect(a.tableClean).toBe(true)
+    expect(a.ok).toBe(true)
+    expect(auditProvinceQuests()).toEqual(a)
   })
 })

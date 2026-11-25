@@ -382,3 +382,80 @@ export function provinceQuestGuide(
   const p = provinceQuestProgress(next, counts)
   return `下一站：${provinceQuestOf(next)!.title}　${provinceQuestObjectiveText(next)}（${p.done}/${p.need}）`
 }
+
+/** 全链拓扑序（Kahn），同层按声明顺序；环里的节点按声明顺序补尾，不死循环 */
+export function provinceChainOrder(): ProvinceQuestId[] {
+  const ids = PROVINCE_QUESTS.map((q) => q.id)
+  const indeg = new Map(ids.map((id) => [id, 0]))
+  for (const q of PROVINCE_QUESTS) {
+    for (const req of q.requires) {
+      if (indeg.has(req) && indeg.has(q.id)) indeg.set(q.id, (indeg.get(q.id) ?? 0) + 1)
+    }
+  }
+  const queue = ids.filter((id) => (indeg.get(id) ?? 0) === 0)
+  const out: ProvinceQuestId[] = []
+  while (queue.length > 0) {
+    const id = queue.shift()!
+    out.push(id)
+    indeg.delete(id)
+    for (const q of PROVINCE_QUESTS) {
+      if (!q.requires.includes(id)) continue
+      const left = (indeg.get(q.id) ?? 0) - 1
+      if (indeg.has(q.id)) {
+        if (left <= 0) { indeg.set(q.id, 0); queue.push(q.id) }
+        else indeg.set(q.id, left)
+      }
+    }
+  }
+  for (const id of ids) if (!out.includes(id)) out.push(id)
+  return out
+}
+
+/** 链序与任务表审计结果，供启动自检与 falsifier 复用 */
+export interface ProvinceQuestAudit {
+  quests: number
+  provinces: number
+  uniqueIds: number
+  chainComplete: boolean
+  requiresRespected: boolean
+  gatesValid: boolean
+  tableClean: boolean
+  ok: boolean
+}
+
+/** 结构不变量审计：十八步/九域、拓扑序无遗漏、前置在前、门禁连域、表引用干净 */
+export function auditProvinceQuests(): ProvinceQuestAudit {
+  const order = provinceChainOrder()
+  const quests = PROVINCE_QUESTS.length
+  const provinces = new Set(PROVINCE_QUESTS.map((q) => q.province)).size
+  const uniqueIds = new Set(PROVINCE_QUESTS.map((q) => q.id)).size
+  const chainComplete = order.length === quests && new Set(order).size === quests
+  const pos = new Map(order.map((id, i) => [id, i]))
+  let requiresRespected = true
+  for (const q of PROVINCE_QUESTS) {
+    for (const req of q.requires) {
+      if ((pos.get(req) ?? -1) >= (pos.get(q.id) ?? Infinity)) requiresRespected = false
+    }
+  }
+  let gatesValid = true
+  for (const q of PROVINCE_QUESTS) {
+    if (q.gate === null) {
+      if (q.province !== 'r1c1') gatesValid = false
+    } else {
+      const s = segmentById(q.gate)
+      if (!s || !new Set([provinceKey(s.a), provinceKey(s.b)]).has(q.province)) gatesValid = false
+    }
+  }
+  const tableClean = validateProvinceQuests().length === 0
+  return {
+    quests,
+    provinces,
+    uniqueIds,
+    chainComplete,
+    requiresRespected,
+    gatesValid,
+    tableClean,
+    ok: quests === 18 && provinces === 9 && uniqueIds === quests && chainComplete
+      && requiresRespected && gatesValid && tableClean,
+  }
+}
