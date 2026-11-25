@@ -11,7 +11,7 @@
  * 晨昏系统）；结构性部分只有"一天=DAY_TICKS"与九域 id，沿用既有常量与 provinces。
  */
 import { DAY_LENGTH_S, TICK_RATE } from '../constants'
-import { provinceOf, provinceAt, worldPosOf, type ProvinceId } from './provinces'
+import { provinceOf, provinceAt, worldPosOf, PROVINCES, type ProvinceId } from './provinces'
 import { waystationOf } from '../waystation'
 import { seasonAt, type Season } from './season'
 
@@ -251,4 +251,98 @@ export function calendarOf(tick: number): CalendarStamp {
     localHour: reading.localHour,
     text: `第 ${reading.day + 1} 日 · ${season.name} · ${reading.phase.name}`,
   }
+}
+
+// ---------- 派生 / 呈现 ----------
+
+const PHASE_COLOR: Record<ClockPhaseId, number> = {
+  dawn: 0xffcf8a, day: 0xfff3c4, dusk: 0xff9a5c, night: 0x3a4a78,
+}
+
+/** 把域时小时（0..24）拼成 HH:MM；非有限归零，跨 24 折回一天内。 */
+export function formatClockHour(localHour: number): string {
+  if (!Number.isFinite(localHour)) return '00:00'
+  const h = ((localHour % 24) + 24) % 24
+  const minutes = Math.floor(h * 60 + 1e-9)
+  const hh = Math.floor(minutes / 60) % 24
+  const mm = ((minutes % 60) + 60) % 60
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+}
+
+export interface ClockLegendRow {
+  id: ClockPhaseId
+  name: string
+  startTick: number
+  endTick: number
+  spanTicks: number
+  /** 本地钟点区间，夜相形如 19:12–04:48 */
+  hours: string
+  wraps: boolean
+  color: number
+  flavor: string
+}
+
+/** 晨昏图例：四相的界点、本地钟点区间、色号与文案，全从 CLOCK_PHASES 派生。 */
+export function clockLegendRows(): ClockLegendRow[] {
+  return CLOCK_PHASES.map((p) => {
+    const span = phaseSpanOf(p.id)
+    return {
+      id: p.id,
+      name: p.name,
+      startTick: p.startTick,
+      endTick: span.endTick,
+      spanTicks: span.spanTicks,
+      hours: `${formatClockHour((p.startTick * 24) / DAY_TICKS)}` +
+        `–${formatClockHour((span.endTick * 24) / DAY_TICKS)}`,
+      wraps: span.wraps,
+      color: PHASE_COLOR[p.id],
+      flavor: p.flavor,
+    }
+  })
+}
+
+/** 一行状态读数：域名 · 相位 · 本地钟点 · 本段剩余秒数。 */
+export function clockStatusText(tick: number, id: string): string {
+  const reading = clockPhaseAt(tick, id)
+  const name = provinceOf(id)?.name ?? '中州'
+  const prog = phaseProgressInDay(reading.inDay)
+  return `${name} · ${reading.phase.name} · ` +
+    `${formatClockHour(reading.localHour)} · 本段余 ${prog.remainS.toFixed(1)}s`
+}
+
+/** 本地钟点对应的全局 tick（时差反解 + 折回一天），与 localClockOf 互逆。 */
+export function globalTickOfLocal(id: string, localTick: number): number {
+  if (!Number.isFinite(localTick)) return 0
+  const off = provinceHourOffset(id) * TICKS_PER_HOUR
+  return ((localTick - off) % DAY_TICKS + DAY_TICKS) % DAY_TICKS
+}
+
+export interface DawnDuskRow {
+  id: ProvinceId
+  name: string
+  offsetHours: number
+  dawnTick: number
+  dayTick: number
+  duskTick: number
+  nightTick: number
+  dawnClock: string
+}
+
+/** 九域晨昏表：每域四个相位的全局 tick 由本地界点反解时差得到，本地钟点相同。 */
+export function dawnDuskTable(): DawnDuskRow[] {
+  return PROVINCES.map((p) => {
+    const offsetHours = provinceHourOffset(p.id)
+    const invert = (local: number): number =>
+      ((local - offsetHours * TICKS_PER_HOUR) % DAY_TICKS + DAY_TICKS) % DAY_TICKS
+    return {
+      id: p.id,
+      name: p.name,
+      offsetHours,
+      dawnTick: invert(CLOCK_PHASES[0].startTick),
+      dayTick: invert(CLOCK_PHASES[1].startTick),
+      duskTick: invert(CLOCK_PHASES[2].startTick),
+      nightTick: invert(CLOCK_PHASES[3].startTick),
+      dawnClock: formatClockHour((CLOCK_PHASES[0].startTick * 24) / DAY_TICKS),
+    }
+  })
 }

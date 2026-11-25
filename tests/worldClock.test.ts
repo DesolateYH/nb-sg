@@ -13,6 +13,11 @@ import {
   clockAtOldMap,
   clockAtWaystation,
   calendarOf,
+  formatClockHour,
+  clockLegendRows,
+  clockStatusText,
+  globalTickOfLocal,
+  dawnDuskTable,
 } from '../shared/world/worldClock'
 import { WORLD_CENTER } from '../shared/world/provinces'
 import { WAYSTATIONS } from '../shared/waystation'
@@ -163,5 +168,52 @@ describe('worldClock R3 与既有数据集成', () => {
     expect(cal.text).toContain(cal.season.name)
     const later = calendarOf(DAY_TICKS * 2 + 100)
     expect(later.day).toBe(2)
+  })
+})
+
+describe('worldClock R4 派生/呈现', () => {
+  it('formatClockHour 零点补齐、小数钟点换算、坏值归零', () => {
+    expect(formatClockHour(0)).toBe('00:00')
+    expect(formatClockHour(4.8)).toBe('04:48')
+    expect(formatClockHour(16.8)).toBe('16:48')
+    expect(formatClockHour(23.999)).toBe('23:59')
+    expect(formatClockHour(NaN)).toBe('00:00')
+    expect(formatClockHour(Infinity)).toBe('00:00')
+  })
+
+  it('clockLegendRows 四行含界点/钟点区间/色号/文案，与 CLOCK_PHASES 对齐', () => {
+    const rows = clockLegendRows()
+    expect(rows).toHaveLength(4)
+    expect(rows.map((r) => r.id)).toEqual(['dawn', 'day', 'dusk', 'night'])
+    expect(rows[0].hours).toBe('04:48–07:12')
+    expect(rows[3].wraps).toBe(true)
+    for (const r of rows) {
+      expect(r.color).toBeGreaterThan(0)
+      expect(r.flavor.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('clockStatusText 含域名/相位/钟点/剩余秒，未知域退中州', () => {
+    const s = clockStatusText(DAY_TICKS, 'beimo')
+    expect(s).toContain('北漠')
+    expect(s).toContain('夜')
+    expect(s).toContain('02:00')
+    expect(s).toContain('本段余')
+    expect(clockStatusText(0, 'bogus')).toContain('中州')
+  })
+
+  it('globalTickOfLocal 反解时差再折回一天，dawnDuskTable 九域各有界点', () => {
+    const g = globalTickOfLocal('donglai', 1920)
+    expect(localClockOf(g, 'donglai').inDay).toBe(1920)
+    const table = dawnDuskTable()
+    expect(table).toHaveLength(9)
+    const byId = Object.fromEntries(table.map((r) => [r.id, r]))
+    expect(byId['zhongzhou'].dawnTick).toBe(1920)
+    expect(byId['beimo'].dawnTick).not.toBe(1920)
+    for (const r of table) {
+      expect(localClockOf(r.dawnTick, r.id).inDay).toBe(1920)
+      expect(localClockOf(r.duskTick, r.id).inDay).toBe(6720)
+      expect(r.dawnClock).toBe('04:48')
+    }
   })
 })
