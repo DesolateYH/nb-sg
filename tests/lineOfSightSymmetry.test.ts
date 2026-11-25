@@ -6,7 +6,10 @@
  * 端点正反查询结果不同。这里穷举小图把它钉死。
  */
 import { describe, expect, it } from 'vitest'
-import { lineOfSight, sightLineCells, sightLineText, type Grid } from '../shared/pathfind'
+import {
+  lineOfSight, sightLineCells, sightLineText,
+  auditLineOfSight, auditSightPair, type Grid,
+} from '../shared/pathfind'
 
 function gridOf(w: number, h: number, mask: number): Grid {
   return {
@@ -144,5 +147,36 @@ describe('sightLineCells —— 视线格序列与文案', () => {
     blocked.cells[5] = 0
     expect(sightLineText(blocked, 0, 0, 3, 3)).toContain('受阻')
     expect(sightLineText(g, -1, 0, 1, 1)).toBe('')
+  })
+})
+
+describe('lineOfSight 审计 —— R5 不变量', () => {
+  it('3×3 全图审计零问题，计数完整且报告可复现', () => {
+    const report = auditLineOfSight()
+    expect(report.ok).toBe(true)
+    expect(report.problems).toEqual([])
+    expect(report.checked).toBe(9 * 9 * (1 << 9))
+    expect(report.asymmetric).toBe(0)
+    expect(report.badSequence).toBe(0)
+    expect(report.deterministic).toBe(true)
+    expect(report).toEqual(auditLineOfSight())
+  })
+
+  it('单点审计可注入敌意网格自证：读数不确定会被抓出', () => {
+    let reads = 0
+    const hostile = {
+      w: 3, h: 3,
+      get cells(): Uint8Array {
+        reads++
+        // 前 8 次读到的全通，之后全堵：同一对端点两次查询必然不同
+        return new Uint8Array(9).fill(reads <= 8 ? 1 : 0)
+      },
+    } as unknown as Grid
+    const audit = auditSightPair(hostile, 0, 0, 2, 2)
+    expect(audit.deterministic).toBe(false)
+    const good = gridOf(3, 3, 0b111111111)
+    expect(auditSightPair(good, 0, 0, 2, 2)).toEqual({
+      symmetric: true, reversible: true, deterministic: true,
+    })
   })
 })

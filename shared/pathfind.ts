@@ -336,3 +336,77 @@ export function aStar(
   }
   return []
 }
+
+/**
+ * R5 视线审计：单点可注入敌意网格自证，整域穷举 3×3 全布局。
+ * 与 gateNetwork / tradeRoutes 的审计同一口径 —— 纯读取、清单可复现。
+ */
+export interface SightPairAudit {
+  symmetric: boolean
+  reversible: boolean
+  deterministic: boolean
+}
+
+export function auditSightPair(
+  g: Grid, ax: number, ay: number, bx: number, by: number,
+): SightPairAudit {
+  const forward = lineOfSight(g, ax, ay, bx, by)
+  const reverse = lineOfSight(g, bx, by, ax, ay)
+  const cells = sightLineCells(g, ax, ay, bx, by)
+  const back = sightLineCells(g, bx, by, ax, ay)
+  return {
+    symmetric: forward === reverse,
+    reversible: JSON.stringify(cells) === JSON.stringify([...back].reverse()),
+    deterministic: forward === lineOfSight(g, ax, ay, bx, by)
+      && reverse === lineOfSight(g, bx, by, ax, ay),
+  }
+}
+
+export interface SightAudit {
+  ok: boolean
+  problems: string[]
+  checked: number
+  asymmetric: number
+  badSequence: number
+  deterministic: boolean
+}
+
+/** 整域审计：所有 3×3 布局上端点对称、格序列可倒、读数确定。 */
+export function auditLineOfSight(): SightAudit {
+  const problems: string[] = []
+  let checked = 0
+  let asymmetric = 0
+  let badSequence = 0
+  let deterministic = true
+  for (let mask = 0; mask < 1 << 9; mask++) {
+    const g: Grid = {
+      w: 3, h: 3,
+      cells: Uint8Array.from({ length: 9 }, (_, i) => (mask >> i) & 1),
+    }
+    for (let a = 0; a < 9; a++) {
+      for (let b = 0; b < 9; b++) {
+        const ax = a % 3; const ay = Math.floor(a / 3)
+        const bx = b % 3; const by = Math.floor(b / 3)
+        const one = auditSightPair(g, ax, ay, bx, by)
+        if (!one.symmetric) asymmetric++
+        if (!one.reversible) badSequence++
+        if (!one.deterministic) deterministic = false
+        const cells = sightLineCells(g, ax, ay, bx, by)
+        if (cells.length === 0 || cells[0].cx !== ax || cells[0].cy !== ay
+          || cells.at(-1)!.cx !== bx || cells.at(-1)!.cy !== by) badSequence++
+        checked++
+      }
+    }
+  }
+  if (asymmetric > 0) problems.push(`${asymmetric} 组端点正反不一致`)
+  if (badSequence > 0) problems.push(`${badSequence} 组格序列不可倒或端点不符`)
+  if (!deterministic) problems.push('读数不确定')
+  return {
+    ok: problems.length === 0,
+    problems,
+    checked,
+    asymmetric,
+    badSequence,
+    deterministic,
+  }
+}
