@@ -140,3 +140,23 @@ export function migrationIdempotent(raw: unknown): boolean {
   return JSON.stringify(first.profile) === JSON.stringify(second.profile)
     && second.applied.length === 0
 }
+
+function appliedOf(result: MigrationResult | null | undefined): string[] {
+  return result && Array.isArray(result.applied)
+    ? result.applied.filter((s): s is string => typeof s === 'string' && s.length > 0)
+    : []
+}
+
+/** 迁移结果 → 逐行文案，坏结果对象退化成「无需迁移」，不产出 undefined */
+export function migrationReportLines(result: MigrationResult | null | undefined): string[] {
+  const applied = appliedOf(result)
+  if (applied.length === 0) return ['存档完好，无需迁移']
+  return [`存档迁移完成，修复 ${applied.length} 项`, ...applied.map((s) => `- ${s}`)]
+}
+
+/** 一行摘要：条数 + 修复项，供日志与「存档需要修复」提示复用 */
+export function migrationSummaryText(result: MigrationResult | null | undefined): string {
+  const applied = appliedOf(result)
+  if (applied.length === 0) return '存档无需迁移'
+  return `存档迁移修复 ${applied.length} 项：${applied.join('、')}`
+}

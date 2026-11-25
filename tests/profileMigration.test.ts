@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   migrateProfile, restoreMigratedProfile, migrationIdempotent,
+  migrationReportLines, migrationSummaryText,
 } from '../shared/domain/player/profileMigration'
 import { Room, newPlayer } from '../server/room'
 import { profileOf, restoreProfile } from '../shared/domain/player/profile'
@@ -133,5 +134,32 @@ describe('migrateProfile 与现状存档链路集成', () => {
     const b = fresh()
     restoreProfile(b, migrated.profile)
     expect(profileOf(b)).toEqual(profileOf(a))
+  })
+})
+
+describe('migrationReport 呈现文案', () => {
+  it('无需迁移时给出一行明确说明', () => {
+    const r = migrateProfile({
+      nickname: '阿三', cls: 'jianshi', level: 1, exp: 0, hp: 100, wuzhu: 0,
+      inventory: [], equipped: { weapon: null, armor: null, accessory: null },
+      bounty: null, stats: { kills: 0, elites: 0, deaths: 0, bounties: 0 }, visited: [HOME_STATION],
+    })
+    expect(migrationReportLines(r)).toEqual(['存档完好，无需迁移'])
+    expect(migrationSummaryText(r)).toContain('无需迁移')
+  })
+
+  it('修复项逐条列出，摘要报出条数，重复调用一致', () => {
+    const r = migrateProfile({ nickname: '很长很长的名字'.padEnd(40, '字'), class: 'jianshi' })
+    const lines = migrationReportLines(r)
+    expect(lines).toHaveLength(r.applied.length + 1)
+    expect(lines[0]).toContain(`${r.applied.length} 项`)
+    expect(lines.slice(1).every((l) => l.startsWith('- '))).toBe(true)
+    expect(migrationSummaryText(r)).toContain(`${r.applied.length} 项`)
+    expect(migrationReportLines(r)).toEqual(lines)
+  })
+
+  it('畸形结果对象不抛错，不产出 undefined 文案', () => {
+    expect(migrationReportLines(null as never)).toEqual(['存档完好，无需迁移'])
+    expect(migrationSummaryText(undefined as never)).not.toMatch(/undefined|NaN/)
   })
 })
