@@ -11,6 +11,9 @@
  *
  * ⚠ 任务名、目标数、奖励数值全是 demo 自创（官方没有九域任务）。
  */
+import { ITEMS } from '../items'
+import { MOBS } from '../mobs'
+import { PROVINCES, provinceKey, segmentById } from './borderSegments'
 export type ProvinceQuestId = string
 export type ProvinceObjectiveKind = 'hunt' | 'gather' | 'gate' | 'reach'
 
@@ -239,4 +242,71 @@ export function provinceQuestProgress(
     ratio: need > 0 ? done / need : 0,
     complete: need > 0 && done >= need,
   }
+}
+
+const own = (table: object, key: string): boolean =>
+  Object.prototype.hasOwnProperty.call(table, key)
+
+function objectiveTargetExists(kind: string, target: string): boolean {
+  switch (kind) {
+    case 'hunt': return own(MOBS, target)
+    case 'gather': return own(ITEMS, target)
+    case 'gate': return segmentById(target) !== null
+    case 'reach': return PROVINCES.some((p) => p.key === target)
+    default: return false
+  }
+}
+
+/**
+ * 任务表自检：把每一处引用（域键、前置、目标 id、关隘、奖励）查一遍，
+ * 坏表返回可读问题清单而不是让某一步永远解锁不了。可传入替换表验证「抓得到」。
+ */
+export function validateProvinceQuests(
+  quests: readonly ProvinceQuestDef[] = PROVINCE_QUESTS,
+): string[] {
+  const problems: string[] = []
+  const ids = quests.map((q) => q.id)
+  const idSet = new Set(ids)
+  if (idSet.size !== ids.length) problems.push('任务 id 重复')
+  const provinceKeys = new Set(PROVINCES.map((p) => p.key))
+
+  for (const q of quests) {
+    if (!provinceKeys.has(q.province)) problems.push(`${q.id}: 域 ${q.province} 不存在`)
+    for (const req of q.requires) {
+      if (req === q.id) problems.push(`${q.id}: 前置依赖自身`)
+      else if (!idSet.has(req)) problems.push(`${q.id}: 前置 ${req} 不存在`)
+    }
+    const o = q.objective
+    if (!Number.isInteger(o.need) || o.need <= 0) problems.push(`${q.id}: need 非法`)
+    if (typeof o.target !== 'string' || !objectiveTargetExists(o.kind, o.target)) {
+      problems.push(`${q.id}: 目标 ${o.kind}/${o.target} 查不到`)
+    }
+    if (q.gate !== null) {
+      const seg = typeof q.gate === 'string' ? segmentById(q.gate) : null
+      if (!seg) problems.push(`${q.id}: 门禁 ${String(q.gate)} 不存在`)
+      else if (!new Set([provinceKey(seg.a), provinceKey(seg.b)]).has(q.province)) {
+        problems.push(`${q.id}: 门禁 ${q.gate} 不连 ${q.province}`)
+      }
+    }
+    if (!Number.isFinite(q.reward.wuzhu) || q.reward.wuzhu < 0
+      || !Number.isFinite(q.reward.exp) || q.reward.exp < 0) {
+      problems.push(`${q.id}: 奖励非法`)
+    }
+  }
+
+  // 前置环检测（三色 DFS）；有环时留灰，报一次即可，不死循环
+  const color = new Map<string, 0 | 1 | 2>()
+  const visit = (id: string): boolean => {
+    if (color.get(id) === 1) return true
+    if (color.get(id) === 2) return false
+    color.set(id, 1)
+    const q = quests.find((x) => x.id === id)
+    for (const req of q?.requires ?? []) {
+      if (idSet.has(req) && visit(req)) return true
+    }
+    color.set(id, 2)
+    return false
+  }
+  if (ids.some((id) => visit(id))) problems.push('前置依赖存在环')
+  return problems
 }

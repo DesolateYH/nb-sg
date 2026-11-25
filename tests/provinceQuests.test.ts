@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   PROVINCE_QUESTS, provinceQuestOf, questsInProvince,
   provincePrerequisitesOf, provinceUnlocked, provinceNextQuests, provinceAllDone,
-  provinceQuestProgress,
+  provinceQuestProgress, validateProvinceQuests,
 } from '../shared/world/provinceQuests'
 
 describe('provinceQuests 九域任务表', () => {
@@ -69,5 +69,33 @@ describe('provinceQuestProgress 目标进度守门', () => {
       expect(p.done).toBe(0)
       expect(p.need).toBe(5)
     }
+  })
+})
+
+describe('validateProvinceQuests 任务表与既有数据的一致性自检', () => {
+  it('当前十八步表通过自检：目标 id、门禁、前置、奖励全部对得上', () => {
+    expect(validateProvinceQuests()).toEqual([])
+  })
+
+  it('故意写坏的表被逐条点名：重复 id / 坏前置 / 环 / 坏目标 / 门禁不连域', () => {
+    const broken = [
+      { ...PROVINCE_QUESTS[0] },
+      { ...PROVINCE_QUESTS[1], id: PROVINCE_QUESTS[0].id },
+      { ...PROVINCE_QUESTS[2], requires: ['pq-tianqiong-2', 'does-not-exist'] },
+      {
+        ...PROVINCE_QUESTS[3],
+        objective: { kind: 'hunt' as const, target: 'no-such-mob', need: 2 },
+        gate: 'v-r1-c0',
+      },
+      { ...PROVINCE_QUESTS[4], requires: ['pq-beimo-1'], gate: 'v-r0-c0' },
+      { ...PROVINCE_QUESTS[5], reward: { wuzhu: -1, exp: NaN } },
+    ] as typeof PROVINCE_QUESTS[number][]
+    const problems = validateProvinceQuests(broken)
+    expect(problems.some((p) => p.includes('id 重复'))).toBe(true)
+    expect(problems.some((p) => p.includes('前置') && p.includes('不存在'))).toBe(true)
+    expect(problems.some((p) => p.includes('目标') && p.includes('查不到'))).toBe(true)
+    expect(problems.some((p) => p.includes('门禁'))).toBe(true)
+    expect(problems.some((p) => p.includes('奖励非法'))).toBe(true)
+    expect(problems.some((p) => p.includes('环'))).toBe(true)
   })
 })
