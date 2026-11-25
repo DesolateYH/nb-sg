@@ -13,6 +13,7 @@ import {
   perfReportText,
   perfFailedCount,
 } from '../scripts/lib/perfReport.mjs'
+import { perfAudit } from '../scripts/lib/perfAudit.mjs'
 
 describe('parsePerfArgs 参数归一化', () => {
   it('不传参数时给出与 perf.mjs 一致的默认值', () => {
@@ -219,5 +220,34 @@ describe('perfReport 报表派生层', () => {
     expect(src).toContain("from './lib/perfReport.mjs'")
     expect(src).toContain('perfReportText(')
     expect(src).not.toContain("console.log('─'.repeat(62))")
+  })
+})
+
+describe('perfAudit 不变量审计', () => {
+  it('默认确定性抽查通过全部 perf 不变量', () => {
+    const a = perfAudit()
+    expect(a.ok).toBe(true)
+    expect(a.mismatch).toEqual([])
+    expect(a.runs).toBeGreaterThan(0)
+  })
+
+  it('runs 参数守门：0 / 负数 / 非整数 / 超大数 / 非数字', () => {
+    expect(perfAudit(0).runs).toBe(0)
+    expect(perfAudit(-4).runs).toBe(0)
+    expect(perfAudit(2.5).runs).toBe(0)
+    expect(perfAudit(1e9).runs).toBe(1000)
+    expect(perfAudit('20' as unknown as number).runs).toBe(0)
+    expect(perfAudit(NaN).runs).toBe(0)
+  })
+
+  it('确定性：两次默认审计逐字段相同', () => {
+    expect(perfAudit()).toEqual(perfAudit())
+  })
+
+  it('每次从同一随机种子起步，不被上一次调用带偏', () => {
+    const a = perfAudit(40)
+    perfAudit(200)
+    const b = perfAudit(40)
+    expect(a).toEqual(b)
   })
 })
