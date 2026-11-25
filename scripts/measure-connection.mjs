@@ -17,7 +17,9 @@ import {
   CENTER_X, CENTER_Y, CHAT_MAX_LEN, INPUT_SEND_MS, INVENTORY_SLOTS,
   MAX_SKILL_SLOTS, NICKNAME_MAX, SUBSTEPS_PER_TICK,
 } from '../shared/constants.ts'
-import { safeDiv, rateText } from '../shared/connectionRate.ts'
+import {
+  safeDiv, rateText, NOMINAL_SNAP_HZ, rateDeviationPct, rateVerdict,
+} from '../shared/connectionRate.ts'
 
 // 服务端那一侧的 WebSocket 对象：只有它身上才有 bufferedAmount 与 bytesWritten，
 // 而 startServer 不导出 wss。按**对端端口**配对，比按 accept 顺序配对可靠。
@@ -202,7 +204,8 @@ healthy.sort((a, b) => a - b)
 // 零样本时没有分位数可报，回 undefined 让 rateText 打占位符。
 const pc = (p) => (healthy.length ? healthy[Math.max(0, Math.min(healthy.length - 1, Math.floor(p * (healthy.length - 1))))] : undefined)
 console.log(`  每客户端线路出站：平均 ${rateText(avgKb)} KB/s，最大 ${rateText(maxKb)} KB/s`)
-console.log(`  每客户端快照条数：${rateText(avgSnap)} 条/s（标称 20）`)
+console.log(`  每客户端快照条数：${rateText(avgSnap)} 条/s（标称 ${NOMINAL_SNAP_HZ}，` +
+  `偏差 ${rateText(rateDeviationPct(avgSnap), 1, '—')}%，${rateVerdict(avgSnap)}）`)
 console.log(`  一条快照的线路字节：平均 ${rateText(safeDiv(avgKb * 1024, avgSnap), 0)} 字节`)
 console.log(`  健康连接的 bufferedAmount（${healthy.length} 个样本，20ms 一采）：` +
   `p50 ${rateText(pc(0.5), 0, '—')}  p95 ${rateText(pc(0.95), 0, '—')}  p999 ${rateText(pc(0.999), 0, '—')}  最大 ${rateText(healthy.at(-1), 0, '—')} 字节`)
@@ -238,7 +241,8 @@ const othersRate = safeDiv(
   safeDiv(others.reduce((s, b) => s + (b.snaps - (before.get(b) ?? b.snaps)), 0), others.length),
   win,
 )
-console.log(`  同期其余 ${others.length} 人收到的快照：${rateText(othersRate)} 条/s（标称 20）`)
+console.log(`  同期其余 ${others.length} 人收到的快照：${rateText(othersRate)} 条/s（标称 ${NOMINAL_SNAP_HZ}，` +
+  `偏差 ${rateText(rateDeviationPct(othersRate), 1, '—')}%，${rateVerdict(othersRate)}）`)
 
 // ---------- 4. ping/pong 往返 ----------
 console.log('')

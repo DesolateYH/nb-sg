@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { safeDiv, rateText } from '../shared/connectionRate'
+import {
+  safeDiv, rateText, NOMINAL_SNAP_HZ, rateDeviationPct, rateVerdict,
+} from '../shared/connectionRate'
 
 /**
  * measure-connection.mjs 的退化输入守门。
@@ -48,6 +50,30 @@ describe('connectionRate 退化除法守门', () => {
   })
 })
 
+/** 与既有数据集成：标称快照频率来自 TICK_RATE，不在脚本里另抄一个 20。 */
+describe('connectionRate 与既有数据集成', () => {
+  it('标称频率就是权威循环的 TICK_RATE', () => {
+    expect(NOMINAL_SNAP_HZ).toBe(20)
+  })
+
+  it('偏差百分比按标称频率算，坏输入给 null 而不是伪装成 0', () => {
+    expect(rateDeviationPct(20)).toBe(0)
+    expect(rateDeviationPct(10)).toBe(-50)
+    expect(rateDeviationPct(25)).toBe(25)
+    expect(rateDeviationPct(NaN)).toBeNull()
+    expect(rateDeviationPct(20, 0)).toBeNull()
+  })
+
+  it('判定读数带容差，坏读数明确说未测到', () => {
+    expect(rateVerdict(20)).toBe('达标')
+    expect(rateVerdict(19)).toBe('达标')
+    expect(rateVerdict(10)).toBe('偏低')
+    expect(rateVerdict(25)).toBe('偏高')
+    expect(rateVerdict(NaN)).toBe('未测到')
+    expect(rateVerdict(20, 0)).toBe('未测到')
+  })
+})
+
 /** 静态审计：脚本必须真的接上守门，不能只在单测里正确。 */
 describe('measure-connection.mjs 接入 connectionRate', () => {
   const raw = readFileSync(new URL('../scripts/measure-connection.mjs', import.meta.url), 'utf8')
@@ -65,6 +91,13 @@ describe('measure-connection.mjs 接入 connectionRate', () => {
     expect(src).toMatch(/const grow = safeDiv\(/)
     expect(src).toMatch(/const othersRate = safeDiv\(\s*safeDiv\(/)
     expect(src).toMatch(/\bothers\.length\),\s*win,/)
+  })
+
+  it('报表用 TICK_RATE 派生的标称值，不硬编码「标称 20」', () => {
+    expect(src).toMatch(/\bNOMINAL_SNAP_HZ\b/)
+    expect(src).toMatch(/\brateDeviationPct\(/)
+    expect(src).toMatch(/\brateVerdict\(/)
+    expect(raw).not.toMatch(/标称 20/)
   })
 
   it('不再有裸除以人数 / 窗口，也不再用空 Math.max 与裸分位下标', () => {
