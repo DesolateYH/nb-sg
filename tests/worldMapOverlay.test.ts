@@ -8,6 +8,7 @@ import {
   overlayPolygons, polygonById, polygonAt, zoomSteps, zoomStepAt,
   overlayViewport, worldToOverlay, overlayToWorld, inViewport,
   visiblePolygons, visibleGates, homeViewport, oldToWorld, overlayMarkers,
+  scaleBar, zoomLegend, overlayLegend, labelLayout,
 } from '../shared/world/worldMapOverlay'
 
 describe('worldMapOverlay 全域多边形', () => {
@@ -151,5 +152,45 @@ describe('worldMapOverlay 接入既有世界数据', () => {
     expect(marks.some((m) => m.kind === 'landmark')).toBe(true)
     expect(marks.some((m) => m.kind === 'waystation')).toBe(true)
     expect(marks.every((m) => inViewport(m.x, m.y, v))).toBe(true)
+  })
+})
+
+describe('worldMapOverlay 呈现层派生数据', () => {
+  it('比例尺挑不超过 120px 的最大整档，放大后换更小档', () => {
+    const home = scaleBar(homeViewport(), 800)!
+    expect(home.world).toBeGreaterThan(0)
+    expect(home.px).toBeLessThanOrEqual(120)
+    expect(home.text).toContain(String(home.world))
+    const zoomed = scaleBar(overlayViewport(2, WORLD_CENTER.x, WORLD_CENTER.y), 800)!
+    expect(zoomed.world).toBeLessThan(home.world)
+    expect(zoomed.px).toBeLessThanOrEqual(120)
+    expect(scaleBar(homeViewport(), NaN)).toBeNull()
+    expect(scaleBar(null as never, 800)).toBeNull()
+  })
+
+  it('缩放图例与图元图例直接从既有表派生', () => {
+    expect(zoomLegend().map((r) => r.label)).toEqual(['九域全图', '三域', '一域', '关隘'])
+    expect(overlayLegend()).toEqual([
+      { kind: 'landmark', label: '地标', count: LANDMARKS.length },
+      { kind: 'waystation', label: '驿站', count: WAYSTATIONS.length },
+      { kind: 'gate', label: '关隘', count: borderSegments().length },
+    ])
+  })
+
+  it('标签避让：同处图元拿不同偏移，远处图元都用默认偏移', () => {
+    const v = homeViewport()
+    const mk = (id: string, x: number, y: number) => ({ id, name: id, kind: 'landmark' as const, x, y })
+    const overlap = labelLayout([
+      mk('a', WORLD_CENTER.x, WORLD_CENTER.y),
+      mk('b', WORLD_CENTER.x, WORLD_CENTER.y),
+    ], v)
+    expect(overlap).toHaveLength(2)
+    expect([overlap[0].dx, overlap[0].dy]).not.toEqual([overlap[1].dx, overlap[1].dy])
+    const apart = labelLayout([
+      mk('c', 1000, 1000), mk('d', 20000, 20000),
+    ], v)
+    expect(apart.map((p) => [p.dx, p.dy])).toEqual([[0, -14], [0, -14]])
+    expect(apart[0].nx).toBeCloseTo(1000 / GREATER_W)
+    expect(labelLayout([], v)).toEqual([])
   })
 })

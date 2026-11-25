@@ -216,3 +216,91 @@ export function overlayMarkers(vp: OverlayViewport): readonly OverlayMarker[] {
   if (!vp || !Number.isFinite(vp.span) || vp.span <= 0) return []
   return MARKERS.filter((m) => inViewport(m.x, m.y, vp))
 }
+
+/** 比例尺：挑一条不超过 120px 的整档世界距离，给画法层直接画线段与文字 */
+export interface ScaleBar {
+  world: number
+  px: number
+  text: string
+}
+
+/** 整档距离，避免比例尺标出「1371 单位」这种读不出来的数 */
+const SCALE_TICKS = [100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000] as const
+const SCALE_MAX_PX = 120
+
+export function scaleBar(vp: OverlayViewport, viewW: number): ScaleBar | null {
+  if (!vp || !Number.isFinite(vp.span) || vp.span <= 0
+    || !Number.isFinite(viewW) || viewW <= 0) return null
+  const worldPerPx = vp.span / viewW
+  if (!Number.isFinite(worldPerPx) || worldPerPx <= 0) return null
+  let world: number = SCALE_TICKS[0]
+  for (const tick of SCALE_TICKS) {
+    if (tick / worldPerPx <= SCALE_MAX_PX) world = tick
+  }
+  const px = world / worldPerPx
+  return { world, px, text: `${world} 世界单位` }
+}
+
+/** 缩放档的图例行，文案取 zoomSteps 的 label，不另写一份 */
+export function zoomLegend(): Array<{ level: number; label: string; detail: string }> {
+  return zoomSteps().map((s) => ({
+    level: s.level,
+    label: s.label,
+    detail: `视口 ${s.span} 单位`,
+  }))
+}
+
+/** 图元图例：数量从 MARKERS 现算，既有表改一行这里自动跟 */
+export function overlayLegend(): Array<{
+  kind: OverlayMarker['kind']; label: string; count: number
+}> {
+  const counts = { landmark: 0, waystation: 0, gate: 0 }
+  for (const m of MARKERS) counts[m.kind]++
+  return [
+    { kind: 'landmark', label: '地标', count: counts.landmark },
+    { kind: 'waystation', label: '驿站', count: counts.waystation },
+    { kind: 'gate', label: '关隘', count: counts.gate },
+  ]
+}
+
+/** 一个图元的标签摆放：归一化屏幕坐标 + 相对图元的像素偏移 */
+export interface LabelPlacement {
+  marker: OverlayMarker
+  nx: number
+  ny: number
+  dx: number
+  dy: number
+}
+
+/** 四个候选标签角，默认在正上方；同格碰撞时依次换角 */
+const LABEL_OFFSETS = [
+  { dx: 0, dy: -14 }, { dx: 14, dy: 0 }, { dx: 0, dy: 14 }, { dx: -14, dy: 0 },
+] as const
+/** 归一化坐标的量化格边长：同一格内视为标签会压在一起 */
+const LABEL_CELL = 0.02
+
+/**
+ * 标签避让（纯数据）：按 y、x 排序后贪心给每个图元挑一个还没被同格占用的角。
+ * 返回相对偏移让画法层摆文字，不改图元本身；坏视口返回空数组。
+ */
+export function labelLayout(
+  markers: readonly OverlayMarker[], vp: OverlayViewport,
+): LabelPlacement[] {
+  if (!vp || !Number.isFinite(vp.span) || vp.span <= 0) return []
+  const visible: Array<{ marker: OverlayMarker; nx: number; ny: number }> = []
+  for (const m of markers ?? []) {
+    if (!inViewport(m.x, m.y, vp)) continue
+    const n = worldToOverlay(m.x, m.y, vp)
+    if (n) visible.push({ marker: m, nx: n.x, ny: n.y })
+  }
+  visible.sort((a, b) => a.ny - b.ny || a.nx - b.nx || a.marker.id.localeCompare(b.marker.id))
+  const used = new Set<string>()
+  return visible.map(({ marker, nx, ny }) => {
+    const key = `${Math.floor(nx / LABEL_CELL)},${Math.floor(ny / LABEL_CELL)}`
+    let slot = 0
+    while (slot < LABEL_OFFSETS.length - 1 && used.has(`${key}:${slot}`)) slot++
+    used.add(`${key}:${slot}`)
+    const o = LABEL_OFFSETS[slot]
+    return { marker, nx, ny, dx: o.dx, dy: o.dy }
+  })
+}
