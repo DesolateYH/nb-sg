@@ -11,6 +11,7 @@ import {
   comboChainText,
   comboBoundaryRows,
   comboBoundaryText,
+  comboBoundaryAudit,
 } from '../shared/comboBoundary'
 import type { ComboState } from '../shared/combo'
 
@@ -117,5 +118,34 @@ describe('comboBoundary R4 派生/呈现', () => {
       { count: 3, lastAt: 10, lastSlot: 1 }, 20, '', '',
     )).toContain('已断')
     expect(comboBoundaryText(null, NaN, '', '')).toContain('0 连')
+  })
+})
+
+describe('comboBoundary R5 不变量审计', () => {
+  it('默认确定性抽查通过全部连招边界不变量', () => {
+    const a = comboBoundaryAudit()
+    expect(a.ok).toBe(true)
+    expect(a.mismatch).toEqual([])
+    expect(a.samples).toBeGreaterThan(0)
+  })
+
+  it('samples 参数守门：0 / 负数 / 非整数 / 超大数 / 非数字', () => {
+    expect(comboBoundaryAudit(0).samples).toBe(0)
+    expect(comboBoundaryAudit(-3).samples).toBe(0)
+    expect(comboBoundaryAudit(2.5).samples).toBe(0)
+    expect(comboBoundaryAudit(1e9).samples).toBe(1000)
+    expect(comboBoundaryAudit('10' as unknown as number).samples).toBe(0)
+    expect(comboBoundaryAudit(NaN).samples).toBe(0)
+  })
+
+  it('确定性：两次默认审计逐字段相同', () => {
+    expect(comboBoundaryAudit()).toEqual(comboBoundaryAudit())
+  })
+
+  it('每次从同一随机种子起步，不被上一次调用带偏', () => {
+    const a = comboBoundaryAudit(40)
+    comboBoundaryAudit(200)
+    const b = comboBoundaryAudit(40)
+    expect(a).toEqual(b)
   })
 })

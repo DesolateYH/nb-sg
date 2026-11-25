@@ -145,3 +145,101 @@ export function comboBoundaryText(
     .map((r) => `${r.name} ${r.value}`)
     .join(' · ')
 }
+
+// ---------- 不变量审计 ----------
+
+export interface ComboBoundaryAudit {
+  ok: boolean
+  samples: number
+  mismatch: string[]
+}
+
+/** 固定种子 LCG：审计可复现，调用顺序不影响结果。 */
+function auditRng(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+/**
+ * 对连招边界层做确定性一致性抽查：静态守则（窗口端点、基点档位、链表）
+ * 每次都查；随机样本检查窗口判据、状态归一化、连击封顶、伤害单调与封顶、
+ * 单调用等于分步、四格读数与文本同源。samples 非整数 / 负数按 0，上限 1000。
+ */
+export function comboBoundaryAudit(samples = 200): ComboBoundaryAudit {
+  const total = Number.isInteger(samples) ? Math.max(0, Math.min(1000, samples)) : 0
+  const mismatch: string[] = []
+
+  if (!comboWindowOpen(13, 10) || comboWindowOpen(13.0001, 10)) {
+    mismatch.push('window static')
+  }
+  if (comboBasisPoints(3) !== 1000 || comboBasisPoints(100) !== 2000) {
+    mismatch.push('combo bp static')
+  }
+  if (chainBasisPoints('旋风箭', '追风逐电') !== 1500 ||
+      chainBasisPoints('constructor', 'toString') !== 0) {
+    mismatch.push('chain bp static')
+  }
+  if (comboEdgeDamage(100, { count: 3 } as ComboState, '', '') !== 110) {
+    mismatch.push('damage static')
+  }
+
+  const rand = auditRng(0x51c0b0a)
+  const pairs: Array<[string, string]> = [
+    ['', ''], ...CHAIN_DEFS.map((d) => [d.from, d.to] as [string, string]),
+  ]
+  for (let k = 0; k < total; k++) {
+    const now = Math.floor(rand() * 10000)
+    // 远离 3 秒边界生成差值，避免 EPS 容差让"独立判据"与实现撞在一起。
+    const roll = rand()
+    const delta = roll < 0.45 ? rand() * 2.9
+      : roll < 0.9 ? 3.1 + rand() * 2 : -rand() * 2
+    const lastAt = now - delta
+    const state: ComboState = {
+      count: Math.floor(rand() * 8) - 1,
+      lastAt,
+      lastSlot: Math.floor(rand() * 4) - 1,
+    }
+    const slot = state.lastSlot + 1
+
+    const open = comboWindowOpen(now, lastAt)
+    const wantOpen = delta >= 0 && delta <= COMBO_WINDOW_S
+    if (open !== wantOpen) mismatch.push(`sample ${k}: window drift`)
+
+    const norm = normalizeComboState(state)
+    if (norm.count < 0 || norm.count > COMBO_MAX || !Number.isInteger(norm.lastSlot)) {
+      mismatch.push(`sample ${k}: normalize bounds`)
+    }
+    const stepped = comboStep(state, now, slot)
+    if (stepped.count < 1 || stepped.count > COMBO_MAX) {
+      mismatch.push(`sample ${k}: combo cap`)
+    }
+    if (JSON.stringify(comboStep(state, now, slot)) !== JSON.stringify(stepped)) {
+      mismatch.push(`sample ${k}: combo nondeterministic`)
+    }
+
+    const d = 1 + Math.floor(rand() * 10000)
+    const [from, to] = pairs[Math.floor(rand() * pairs.length)]
+    const dmg = comboEdgeDamage(d, stepped, from, to)
+    if (!Number.isSafeInteger(dmg) || dmg < d || dmg > Number.MAX_SAFE_INTEGER) {
+      mismatch.push(`sample ${k}: damage monotonic`)
+    }
+    if (comboCastDamage(d, state, now, slot, from, to) !== dmg) {
+      mismatch.push(`sample ${k}: step+settle drift`)
+    }
+    if (comboBasisPoints(stepped.count) > 2000 ||
+        chainBasisPoints(from, to) > 2000) {
+      mismatch.push(`sample ${k}: bp bounds`)
+    }
+
+    const rows = comboBoundaryRows(state, now, from, to)
+    const text = comboBoundaryText(state, now, from, to)
+    if (rows.length !== 4 || !rows.every((r) => text.includes(`${r.name} ${r.value}`))) {
+      mismatch.push(`sample ${k}: presentation drift`)
+    }
+  }
+
+  return { ok: mismatch.length === 0, samples: total, mismatch }
+}
