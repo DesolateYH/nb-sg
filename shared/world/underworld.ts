@@ -1,0 +1,181 @@
+/**
+ * 幽墟 —— 九域最下方的那一域：九层地府、封印门、腐蚀区与归返规则。
+ *
+ * 纯数据派生：层级、门、腐蚀区全部由确定性公式现算，不进协议、不进存档、
+ * 不新起任何 id 联合类型。旧地图「中州·巴郡」照常可玩，这里只交付数据层，
+ * 供后续地图/任务/传送接线。
+ *
+ * 设计口径：越深一层，腐蚀基数越高、封印门抗性要求越严、归返代价越大；
+ * 腐蚀过载时普通归返被拒，只有归返护符能强行开路（代价翻倍）。
+ *
+ * ⚠ 层数、门名、腐蚀数值与护符规则是 demo 自创（官方没有任何幽墟数据）。
+ */
+import { MAP_W } from '../constants'
+
+/** 幽墟坐标域：与大世界 28800² 对齐（WORLD_SCALE=3）。 */
+export const UNDERWORLD_DOMAIN = {
+  width: MAP_W * 3,
+  height: MAP_W * 3,
+} as const
+
+export interface UnderworldLayer {
+  /** 0..8，0 是最浅一层，8 是最深处 */
+  index: number
+  id: string
+  name: string
+  /** 归一化深度，最浅 1/9、最深 1 */
+  depth: number
+  /** 该层的基础腐蚀值 0..1 */
+  corruptionBase: number
+  /** 通往下一层所需信物的字符串键（不新增 ItemId，R3 会挂到既有地标） */
+  sealKey: string
+  /** 从这一层归返上层的代价 */
+  returnCost: number
+}
+
+/** 八道封印的信物暂以既有地标 id 命名；R3 起由 landmarkOf 真实解析。 */
+const LAYER_SPECS = [
+  { name: '一重·灰土', sealKey: 'lm-wangzhu', returnCost: 2 },
+  { name: '二重·骨巷', sealKey: 'lm-sundong', returnCost: 5 },
+  { name: '三重·忘川', sealKey: 'lm-tingxi', returnCost: 8 },
+  { name: '四重·镜窟', sealKey: 'lm-qiantan', returnCost: 11 },
+  { name: '五重·烬殿', sealKey: 'lm-duanque', returnCost: 14 },
+  { name: '六重·锈狱', sealKey: 'lm-canbei', returnCost: 17 },
+  { name: '七重·寒渊', sealKey: 'lm-chitie', returnCost: 20 },
+  { name: '八重·无光', sealKey: 'lm-luanshi', returnCost: 23 },
+  { name: '九重·归墟', sealKey: '', returnCost: 26 },
+] as const
+
+export const LAYERS: readonly UnderworldLayer[] = LAYER_SPECS.map((s, i) => ({
+  index: i,
+  id: `uw-${i + 1}`,
+  name: s.name,
+  depth: (i + 1) / LAYER_SPECS.length,
+  corruptionBase: 0.1 + i * 0.08,
+  sealKey: s.sealKey,
+  returnCost: s.returnCost,
+}))
+
+/**
+ * 按层序取层。这里只做数组索引；NaN / 越界的显式守门在 R2 补。
+ * R1 的测试只喂合法层序，返回 undefined 即「查无此层」。
+ */
+export function layerOf(index: number): UnderworldLayer | undefined {
+  return LAYERS[index]
+}
+
+export interface SealGate {
+  id: string
+  from: number
+  to: number
+  key: string
+  minResistance: number
+  toll: number
+}
+
+/** 八道封印门，只连相邻两层；门的信物就是上一层给出的 sealKey。 */
+export const SEAL_GATES: readonly SealGate[] = LAYERS.slice(0, -1).map((l, i) => ({
+  id: `seal-${i}-${i + 1}`,
+  from: i,
+  to: i + 1,
+  key: l.sealKey,
+  minResistance: 0.15 + i * 0.09,
+  toll: l.returnCost,
+}))
+
+export function gateOf(id: string): SealGate | null {
+  return SEAL_GATES.find((g) => g.id === id) ?? null
+}
+
+/** 只找「从 from 往下一层」的门；逆行与跨层都不算。 */
+export function gateFromTo(from: number, to: number): SealGate | null {
+  return SEAL_GATES.find((g) => g.from === from && g.to === to) ?? null
+}
+
+export interface ExplorerState {
+  layer: number
+  /** 抗腐蚀 0..1 */
+  resistance: number
+  /** 持有的信物字符串键 */
+  keys: readonly string[]
+  /** 当前腐蚀值 0..1 */
+  corruption: number
+}
+
+/** 腐蚀过载的阈值：超过它普通归返被拒。 */
+export const CORRUPTION_LIMIT = 0.5
+/** 归返护符：过载时唯一能强开归返的键（不是新 ItemId，只是字符串）。 */
+export const RETURN_TALISMAN = 'return-talisman'
+
+/**
+ * 过门三件套：信物、抗性、腐蚀未过载。任一条不满足都挡回，
+ * 这样封印门不是「走到就自动开」的摆设。
+ */
+export function canPassGate(gate: SealGate, state: ExplorerState): boolean {
+  return state.keys.includes(gate.key)
+    && state.resistance >= gate.minResistance
+    && state.corruption < CORRUPTION_LIMIT
+}
+
+export interface CorruptionZone {
+  id: string
+  layer: number
+  x: number
+  y: number
+  radius: number
+  intensity: number
+}
+
+/** 每层一处腐蚀区，按 3×3 格栅落在幽墟域内；坐标与半径全是确定性公式。 */
+export const CORRUPTION_ZONES: readonly CorruptionZone[] = LAYERS.map((l, i) => ({
+  id: `cz-${l.id}`,
+  layer: i,
+  x: 4800 + (i % 3) * 9600,
+  y: 4800 + Math.floor(i / 3) * 9600,
+  radius: 900 + i * 120,
+  intensity: 0.35 + i * 0.05,
+}))
+
+/**
+ * 该层所有腐蚀区的叠加值，线性衰减、封顶 1。
+ * 与 coastPointAt 一样是纯公式：同一点永远得到同一个值。
+ */
+export function corruptionAt(x: number, y: number, layer: number): number {
+  let total = 0
+  for (const z of CORRUPTION_ZONES) {
+    if (z.layer !== layer) continue
+    const d = Math.hypot(x - z.x, y - z.y)
+    total += z.intensity * Math.max(0, 1 - d / z.radius)
+  }
+  return Math.min(1, total)
+}
+
+export interface ReturnPlan {
+  allowed: boolean
+  /** -1 = 回到地面 */
+  toLayer: number
+  cost: number
+  reason: string
+}
+
+/**
+ * 归返：腐蚀可控就原路上层；过载时只有护符能开路，代价翻倍。
+ * 腐蚀判定在「最浅层回地面」之前 —— 否则站在第一层带着满腐蚀也能免费脱身，
+ * 封印与归返规则就各自说了两套话。越界层序不索引表，直接明确拒绝。
+ */
+export function planReturn(state: ExplorerState): ReturnPlan {
+  const from = state.layer
+  if (!Number.isInteger(from) || from < 0 || from >= LAYERS.length) {
+    return { allowed: false, toLayer: from, cost: 0, reason: '层序越界，无法归返' }
+  }
+  const base = LAYERS[from].returnCost
+  const up = from <= 0 ? -1 : from - 1
+  if (state.corruption >= CORRUPTION_LIMIT) {
+    if (!state.keys.includes(RETURN_TALISMAN)) {
+      return { allowed: false, toLayer: from, cost: 0, reason: '腐蚀过载，无归返护符' }
+    }
+    return { allowed: true, toLayer: up, cost: base * 2, reason: '护符抵消腐蚀，强制归返' }
+  }
+  if (from <= 0) return { allowed: true, toLayer: -1, cost: 0, reason: '已到最浅层，归返地面' }
+  return { allowed: true, toLayer: up, cost: base, reason: '腐蚀可控，原路归返' }
+}
