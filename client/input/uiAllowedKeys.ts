@@ -33,6 +33,11 @@ const ACTION_OF: Readonly<Record<string, string>> = Object.freeze({
   KeyM: '打开世界地图',
 })
 
+/** UI 提示行，顺序与 CODES 一致；返回冻结数组，调用方改不动。 */
+export function uiKeyHints(): readonly string[] {
+  return Object.freeze(CODES.map((code) => `${code} ${ACTION_OF[code] ?? ''}`))
+}
+
 /** 给 UI 提示用的动作名；非放行键与坏输入返回 null。 */
 export function uiKeyAction(code: unknown): string | null {
   if (!isUiAllowed(code)) return null
