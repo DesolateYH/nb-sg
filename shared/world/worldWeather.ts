@@ -82,7 +82,10 @@ export function climateOf(id: string): ProvinceClimate | null {
 }
 
 function validTick(tick: number): boolean {
-  return Number.isFinite(tick) && Number.isInteger(tick) && tick >= 0
+  // 超过 MAX_SAFE_INTEGER 后 tick+phase 会丢精度，取模落到哪个槽已经不可靠；
+  // 两端虽然都跑 JS，但「同一 tick」不再能被当作可靠输入，fail closed。
+  return Number.isFinite(tick) && Number.isInteger(tick)
+    && tick >= 0 && tick <= Number.MAX_SAFE_INTEGER
 }
 
 /**
@@ -150,4 +153,36 @@ export function weatherAtWorld(x: number, y: number, tick: number): WorldWeather
     id: front.weather,
     strength: Math.max(base.strength, front.strength),
   }
+}
+
+/** 单次窗口最多给多少槽：坏调用方塞一个巨大区间也不能让循环空转到超时 */
+export const MAX_WEATHER_WINDOW_SLOTS = 64
+
+export interface WeatherWindowRow {
+  /** 该槽的起始 tick */
+  tick: number
+  weather: WorldWeather
+}
+
+/**
+ * 一段时间内逐槽的天气读数。边界口径：坏 id / 坏 tick / 倒序 / 零长 / 超过
+ * MAX_WEATHER_WINDOW_SLOTS 一律返回空数组，不截断出一个「看着够用」的半窗口。
+ * 每行都直接走 worldWeatherAt，窗口与单点查询不会各算一套。
+ */
+export function worldWeatherWindow(
+  id: string, fromTick: number, toTick: number,
+): WeatherWindowRow[] {
+  const climate = climateOf(id)
+  if (!climate || !validTick(fromTick) || !validTick(toTick) || toTick <= fromTick) return []
+  const slotTicks = SLOT_TICKS * climate.periodMul
+  const first = Math.floor(fromTick / slotTicks) * slotTicks
+  const out: WeatherWindowRow[] = []
+  for (let t = first; t < toTick; t += slotTicks) {
+    if (out.length >= MAX_WEATHER_WINDOW_SLOTS) return []
+    if (t < fromTick) continue
+    const weather = worldWeatherAt(id, t)
+    if (!weather) return []
+    out.push({ tick: t, weather })
+  }
+  return out
 }
