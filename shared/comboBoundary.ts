@@ -1,0 +1,83 @@
+/**
+ * 连招边界层 —— 把既有 combo / skillChain 的时间窗与加成判据补齐边界覆盖。
+ *
+ * 既有 advanceCombo 已经处理了大部分脏输入，但它的窗口比较是裸浮点、状态
+ * 直接信任调用方传来的 count/lastAt；本模块在**不改既有函数**的前提下加一层：
+ *   - 时间窗用 1e-9 容差，避免 3 秒边界被浮点误差判成超窗；
+ *   - 状态先归一化（count 夹到合法区间、lastAt/lastSlot 收窄）再委托原函数；
+ *   - 连招 × 组合技加成按整数基点计算，避免 double 连乘后被 floor 吞掉 1 点。
+ *
+ * 纯数据、不进协议、不落存档；两端从同一输入各算各的。所有数值 demo 自创。
+ */
+import {
+  COMBO_MAX, COMBO_WINDOW_S, advanceCombo, emptyCombo, type ComboState,
+} from './combo'
+import { CHAIN_DEFS, chainBonus } from './skillChain'
+
+/** 窗口边界容差（秒）：只补浮点误差，不真正延长连招窗口。 */
+export const COMBO_EPS = 1e-9
+
+/**
+ * 时刻 t 是否仍在上一招的窗口内。非有限、时间倒流、无上一招都判关；
+ * `t - lastAt <= 窗口 + EPS` 把恰好落在边界的采样算作窗口内。
+ */
+export function comboWindowOpen(now: number, lastAt: number): boolean {
+  if (!Number.isFinite(now) || !Number.isFinite(lastAt)) return false
+  const delta = now - lastAt
+  if (!Number.isFinite(delta) || delta < 0) return false
+  return delta <= COMBO_WINDOW_S + COMBO_EPS
+}
+
+/**
+ * 把外部状态收窄成合法 ComboState：count 向下取整后夹到 [1, COMBO_MAX]，
+ * lastAt 非有限归 0，lastSlot 非整数归 -1（普攻哨兵）。count<=0 视为未起手。
+ */
+export function normalizeComboState(state: ComboState | null | undefined): ComboState {
+  if (!state || typeof state !== 'object') return emptyCombo()
+  const rawCount = Number.isFinite(state.count) ? Math.floor(state.count) : 0
+  const count = Math.max(0, Math.min(COMBO_MAX, rawCount))
+  const lastAt = Number.isFinite(state.lastAt) ? state.lastAt : 0
+  const lastSlot = Number.isInteger(state.lastSlot) ? state.lastSlot : -1
+  return { count, lastAt, lastSlot }
+}
+
+/**
+ * 归一化状态后委托既有 advanceCombo —— 行为口径与服务端/客户端一致，
+ * 只在入口多一层守门，不另写一份推进逻辑。坏时刻按 0、坏槽位按 -1 处理。
+ */
+export function comboStep(
+  state: ComboState | null | undefined, now: number, slot: number,
+): ComboState {
+  const t = Number.isFinite(now) ? now : 0
+  const s = Number.isInteger(slot) ? slot : -1
+  return advanceCombo(normalizeComboState(state), t, s)
+}
+
+/** 连击档位对应的整数基点（每多一连 +500bp，1 连不加成）。 */
+export function comboBasisPoints(count: number): number {
+  const n = Number.isFinite(count) ? Math.floor(count) : 0
+  const capped = Math.max(0, Math.min(COMBO_MAX, n))
+  return Math.max(0, capped - 1) * 500
+}
+
+/** 组合技的整数基点：不成链返回 0，成链按 CHAIN_DEFS 的 bonus 四舍五入。 */
+export function chainBasisPoints(from: string, to: string): number {
+  const mul = chainBonus(from, to)
+  if (mul === 1) return 0
+  const c = CHAIN_DEFS.find((d) => d.from === from && d.to === to)
+  return c ? Math.round(c.bonus * 10000) : 0
+}
+
+/**
+ * 连招 × 组合技的总伤害。先把两个倍率换成整数基点再相加，一次乘除取整，
+ * 避免 `d * 1.1 * 1.15` 在边界上比精确值小一 ULP 被 Math.floor 吞掉。
+ * 非法伤害归零，结果封顶在安全整数。
+ */
+export function comboEdgeDamage(
+  damage: number, state: ComboState | null | undefined, from: string, to: string,
+): number {
+  const d = Number.isSafeInteger(damage) && damage > 0 ? damage : 0
+  const bp = 10000 + comboBasisPoints(state?.count ?? 0) + chainBasisPoints(from, to)
+  const result = Math.floor((d * bp) / 10000)
+  return Number.isSafeInteger(result) ? Math.min(Number.MAX_SAFE_INTEGER, result) : 0
+}
