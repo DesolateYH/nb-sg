@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { KEY } from '../client/input/Keys'
-import { UI_ALLOWED_KEYS, isUiAllowed } from '../client/input/uiAllowedKeys'
+import { UI_ALLOWED_KEYS, isUiAllowed, uiKeyAction } from '../client/input/uiAllowedKeys'
 
 describe('isUiAllowed 坏键码守门', () => {
   it('合法 code 与集合一致', () => {
@@ -19,6 +19,23 @@ describe('isUiAllowed 坏键码守门', () => {
     expect(isUiAllowed('enter')).toBe(false)
     expect(isUiAllowed('ENTER')).toBe(false)
     expect(isUiAllowed(' enter')).toBe(false)
+  })
+})
+
+describe('uiKeyAction 键位动作映射', () => {
+  it('六个放行键各自映射到自己的动作名', () => {
+    expect(uiKeyAction(KEY.chat)).toBe('打开聊天')
+    expect(uiKeyAction(KEY.cancel)).toBe('取消 / 关闭')
+    expect(uiKeyAction(KEY.menu)).toBe('打开菜单')
+    expect(uiKeyAction(KEY.bag)).toBe('打开背包')
+    expect(uiKeyAction(KEY.shop)).toBe('与 NPC 交易')
+    expect(uiKeyAction(KEY.map)).toBe('打开世界地图')
+  })
+
+  it('游戏动作键与坏输入没有动作映射', () => {
+    for (const bad of [KEY.slots[0], KEY.useMedicine, KEY.stop, 'toString', null, 42]) {
+      expect(uiKeyAction(bad)).toBeNull()
+    }
   })
 })
 
