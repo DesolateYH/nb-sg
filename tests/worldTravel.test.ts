@@ -1,70 +1,54 @@
 import { describe, it, expect } from 'vitest'
-import { stationDistance, travelEdges } from '../shared/world/travel'
-import { WAYSTATIONS, waystationOf } from '../shared/waystation'
+import { PROVINCES } from '../shared/world/provinces'
+import {
+  gateId,
+  travelGraph,
+  gateOpenAt,
+  worldRoute,
+} from '../shared/world/worldTravel'
 
-describe('stationDistance 守门', () => {
-  it('两座真驿站的距离为正且有限，自己到自己为 0', () => {
-    const a = waystationOf('cun')!
-    const b = waystationOf('guji3')!
-    expect(stationDistance(a, b)).toBeGreaterThan(0)
-    expect(Number.isFinite(stationDistance(a, b))).toBe(true)
-    expect(stationDistance(a, a)).toBe(0)
+describe('worldTravel R1 跨域路网地基', () => {
+  it('gateId 无向且稳定，未知域返回 null', () => {
+    expect(gateId('beimo', 'zhongzhou')).toBe(gateId('zhongzhou', 'beimo'))
+    expect(gateId('beimo', 'bogus')).toBeNull()
+    expect(gateId('constructor', 'beimo')).toBeNull()
   })
 
-  it('坏输入回退 0，不产 NaN', () => {
-    expect(stationDistance(null as never, null as never)).toBe(0)
-    expect(stationDistance({ ...waystationOf('cun')!, x: NaN }, waystationOf('guji3')!)).toBe(0)
-  })
-})
-
-describe('travelEdges 驿站路网（最小生成树）', () => {
-  const edges = travelEdges()
-
-  it('恰好 n-1 条边，是一棵树', () => {
-    expect(edges).toHaveLength(WAYSTATIONS.length - 1)
+  it('travelGraph 是 3×3 格栅的 12 条邻接边，无自环无重复', () => {
+    const edges = travelGraph()
+    expect(edges).toHaveLength(12)
+    const ids = edges.map((e) => e.id)
+    expect(new Set(ids).size).toBe(12)
+    expect(edges.every((e) => e.a !== e.b)).toBe(true)
+    expect(edges.every((e) => e.fee > 0 && e.offset > 0)).toBe(true)
   })
 
-  it('每条边两端都是真驿站、不自环、不重复', () => {
-    const ids = new Set(WAYSTATIONS.map((w) => w.id))
-    const seen = new Set<string>()
-    for (const e of edges) {
-      expect(ids.has(e.a)).toBe(true)
-      expect(ids.has(e.b)).toBe(true)
-      expect(e.a).not.toBe(e.b)
-      const key = [e.a, e.b].sort().join('|')
-      expect(seen.has(key)).toBe(false)
-      seen.add(key)
-    }
+  it('gateOpenAt 第 0 轮全开，坏 tick 关门', () => {
+    for (const e of travelGraph()) expect(gateOpenAt(e, 0)).toBe(true)
+    expect(gateOpenAt(travelGraph()[0], NaN)).toBe(false)
   })
 
-  it('每条边长度有限且为正', () => {
-    for (const e of edges) {
-      expect(Number.isFinite(e.dist)).toBe(true)
-      expect(e.dist).toBeGreaterThan(0)
-    }
+  it('worldRoute 一步可达相邻域、对角四跳，坏域返回 null', () => {
+    const adj = worldRoute('beimo', 'tianqiong', 0)
+    expect(adj).not.toBeNull()
+    expect(adj!.hops).toBe(1)
+    expect(adj!.cost).toBeGreaterThan(0)
+    const diag = worldRoute('beimo', 'nanjiang', 0)
+    expect(diag).not.toBeNull()
+    expect(diag!.hops).toBe(4)
+    expect(diag!.path[0]).toBe('beimo')
+    expect(diag!.path[diag!.path.length - 1]).toBe('nanjiang')
+    expect(worldRoute('beimo', 'bogus', 0)).toBeNull()
+    const same = worldRoute('zhongzhou', 'zhongzhou', 0)
+    expect(same!.hops).toBe(0)
+    expect(same!.cost).toBe(0)
   })
 
-  it('整张图连通：从中心村能到每一座驿站', () => {
-    const adj = new Map<string, string[]>()
-    for (const e of edges) {
-      if (!adj.has(e.a)) adj.set(e.a, [])
-      if (!adj.has(e.b)) adj.set(e.b, [])
-      adj.get(e.a)!.push(e.b)
-      adj.get(e.b)!.push(e.a)
-    }
-    const seen = new Set<string>(['cun'])
-    const q = ['cun']
-    for (let h = 0; h < q.length; h++) {
-      for (const n of adj.get(q[h]) ?? []) {
-        if (seen.has(n)) continue
-        seen.add(n)
-        q.push(n)
+  it('九域第 0 轮两两全连通', () => {
+    for (const a of PROVINCES) {
+      for (const b of PROVINCES) {
+        expect(worldRoute(a.id, b.id, 0)).not.toBeNull()
       }
     }
-    for (const w of WAYSTATIONS) expect(seen.has(w.id)).toBe(true)
-  })
-
-  it('确定性：两次调用逐字相等', () => {
-    expect(travelEdges()).toEqual(edges)
   })
 })
