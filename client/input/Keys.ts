@@ -3,6 +3,8 @@
  * 技能是数字键 1~7（原作的快捷栏就是数字键），停手 S，其余照搬《QQ三国》原作。
  * 第 2 轮之前技能是 Q，那是「一个职业只有一招」时代的键位。
  */
+import { UI_ALLOWED_KEYS } from './uiAllowedKeys'
+
 export const KEY = {
   /**
    * 技能栏。**原作的快捷栏就是数字键**，而 1~7 在这个 demo 里完全空着
@@ -58,9 +60,7 @@ export const PREVENT = new Set<string>([
 const PREVENT_IN_INPUT = new Set<string>(['Tab', 'F2'])
 
 /** UI 挡着时仍然放行的键：开关 UI 自己的那几个 */
-const UI_ALLOWED = new Set<string>([
-  KEY.chat, KEY.cancel, KEY.menu, KEY.bag, KEY.shop, KEY.map,
-])
+const UI_ALLOWED = UI_ALLOWED_KEYS
 
 function isEditable(target: unknown): boolean {
   if (target === null || typeof target !== 'object') return false
