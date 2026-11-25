@@ -1,0 +1,132 @@
+/**
+ * 域 BOSS —— 把既有「世界 BOSS」的时间窗玩法铺到九域上。
+ *
+ * 权威时间轴仍是快照里的 tick（20Hz），两端从同一 tick 各算各的，不进协议、
+ * 不落存档。既有 shared/worldBoss.ts 只管旧图那六只常驻精英里的一只；这里按
+ * 九域各配一只，按周期轮换开哪一只，倍率沿用 WORLD_BOSS，名字/类型取自既有
+ * MOBS —— 不新增 MobType、不新增刷怪点、不碰服务端结算。
+ *
+ * ⚠ 九域 BOSS 的分配、周期（300 秒）、窗口（90 秒）、隔轮与倍率全部 demo 自创，
+ * 官方没有世界 BOSS 系统；数值量级沿用既有 WORLD_BOSS。
+ */
+import { TICK_RATE } from '../constants'
+import { MOBS } from '../mobs'
+import { WORLD_BOSS } from '../worldBoss'
+import { PROVINCES, provinceOf, type ProvinceId } from './provinces'
+import type { MobType } from '../types'
+
+/** 一轮 300 秒、窗口 90 秒，与旧世界 BOSS 同节奏。 */
+export const TICKS_PER_BOSS_CYCLE = TICK_RATE * 300
+export const BOSS_WINDOW_TICKS = TICK_RATE * 90
+/** 每隔几轮开一次（偶数轮开），与旧世界 BOSS 一致。 */
+export const BOSS_EVERY_N_CYCLES = WORLD_BOSS.everyNCycles
+
+export interface BossConfig {
+  provinceId: ProvinceId
+  name: string
+  mobType: MobType
+  hpMul: number
+  expMul: number
+  dropRolls: number
+}
+
+/**
+ * 九域 BOSS 的怪物类型分配（demo 自创）。全部来自既有 MobType，不扩充枚举；
+ * 名字由 MOBS 现取，改怪物表时自动跟随，不在本模块另抄一份。
+ */
+const MOB_OF: Record<ProvinceId, MobType> = {
+  beimo: 'hongdiao', tianqiong: 'xiaohongzhu', donglai: 'xiaohongzhu',
+  xichui: 'hongdiao', zhongzhou: 'zhuyeqing', donghai: 'xiaomihou',
+  huoshan: 'hongdiao', youxu: 'xiaomihou', nanjiang: 'zhuyeqing',
+}
+
+/** 按域 id 取 BOSS 配置；未知 id / 原型链键返回 null。 */
+export function bossConfigOf(id: string): BossConfig | null {
+  const p = provinceOf(id)
+  if (!p) return null
+  const mobType = MOB_OF[p.id]
+  const mobName = MOBS[mobType]?.name ?? ''
+  return {
+    provinceId: p.id,
+    name: `${p.name}守关·${mobName}`,
+    mobType,
+    hpMul: WORLD_BOSS.hpMul,
+    expMul: WORLD_BOSS.expMul,
+    dropRolls: WORLD_BOSS.dropRolls,
+  }
+}
+
+/** 轮次（折回非负域，保证负 tick 也稳定），坏 tick 返回 null。 */
+function cycleOf(tick: number): number | null {
+  if (!Number.isFinite(tick)) return null
+  const raw = Math.floor(tick / TICKS_PER_BOSS_CYCLE)
+  return ((raw % 1e9) + 1e9) % 1e9
+}
+
+export interface BossWindow {
+  cycle: number
+  /** 是否开启（偶数轮且落在窗口内） */
+  open: boolean
+  /** 轮内 tick，落在 [0, TICKS_PER_BOSS_CYCLE) */
+  into: number
+  /** 窗口剩余 tick，关闭轮为 0 */
+  remain: number
+}
+
+/** 当前 tick 的 BOSS 窗口读数；坏 tick 退成第 0 轮关闭态。 */
+export function bossWindowAt(tick: number): BossWindow {
+  const cycle = cycleOf(tick)
+  if (cycle === null) return { cycle: 0, open: false, into: 0, remain: 0 }
+  const t = Math.floor(tick)
+  const into = ((t % TICKS_PER_BOSS_CYCLE) + TICKS_PER_BOSS_CYCLE) % TICKS_PER_BOSS_CYCLE
+  const openCycle = cycle % BOSS_EVERY_N_CYCLES === 0
+  const open = openCycle && into < BOSS_WINDOW_TICKS
+  return {
+    cycle,
+    open,
+    into,
+    remain: open ? BOSS_WINDOW_TICKS - into : 0,
+  }
+}
+
+/** 当前轮开启时轮到哪一域；关闭轮返回 null。 */
+export function activeProvinceAt(tick: number): ProvinceId | null {
+  const w = bossWindowAt(tick)
+  if (!w.open) return null
+  const index = Math.floor(w.cycle / BOSS_EVERY_N_CYCLES) % PROVINCES.length
+  return PROVINCES[index]?.id ?? null
+}
+
+export interface ProvinceBoss {
+  id: string
+  provinceId: ProvinceId
+  name: string
+  mobType: MobType
+  hpMul: number
+  expMul: number
+  dropRolls: number
+  /** 窗口剩余 tick */
+  remain: number
+}
+
+/**
+ * 某一域此刻的 BOSS；只有开启轮、窗口内、且轮到该域时才返回实例。
+ * 任一条件不满足都返回 null（不是抛），与既有 worldBossAt 同一守门风格。
+ */
+export function provinceBossAt(tick: number, id: string): ProvinceBoss | null {
+  const active = activeProvinceAt(tick)
+  if (!active || active !== id) return null
+  const cfg = bossConfigOf(active)
+  if (!cfg) return null
+  const w = bossWindowAt(tick)
+  return {
+    id: `prov-boss-${w.cycle}-${active}`,
+    provinceId: cfg.provinceId,
+    name: cfg.name,
+    mobType: cfg.mobType,
+    hpMul: cfg.hpMul,
+    expMul: cfg.expMul,
+    dropRolls: cfg.dropRolls,
+    remain: w.remain,
+  }
+}
