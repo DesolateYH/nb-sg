@@ -5,12 +5,14 @@
  * 渡轮航线；两端从同一份静态表各算各的，不进协议、不进存档、不新起 id
  * 联合类型。关税与匪患是确定性公式，全部 demo 自创（官方无商队数据）。
  */
-import { travelEdges } from '../travel'
+import { travelEdges, caravanFleet } from '../travel'
 import { waystationOf } from '../waystation'
 import { ringAt } from '../map'
 import { REGIONS } from './regions'
 import { FERRY_ROUTES, portOf } from './coastline'
 import { STOCK, BUYBACK } from '../npc'
+import { itemName } from '../items'
+import type { ItemId } from '../types'
 
 export type TradeMode = 'land' | 'sea'
 
@@ -186,4 +188,48 @@ export function routeProfit(
     itemId, buy, sell, spread, qty, arrival: q.arrival,
     revenue, cost, profit, tariff: q.tariff,
   }
+}
+
+/** 路牌：两端真名 + 路种 + 耗时 + 关税 + 风险。坏端点给空串，不写「undefined」。 */
+export function routeSign(route: TradeRoute | null | undefined): string {
+  if (!route || typeof route.from !== 'string' || typeof route.to !== 'string') return ''
+  const sea = route.mode === 'sea'
+  const a = sea ? portOf(route.from)?.name : waystationOf(route.from)?.name
+  const b = sea ? portOf(route.to)?.name : waystationOf(route.to)?.name
+  if (!a || !b) return ''
+  return `${a}→${b} · ${sea ? '海路' : '陆路'} · ${route.minutes}分 · 税${route.tariff} · 险${Math.round(route.banditRisk * 100)}%`
+}
+
+/** 商路图例四类：陆路 / 海路 / 关税 / 匪患。每次返回新数组。 */
+export function tradeLegend(): Array<{ key: string; label: string; color: number }> {
+  return [
+    { key: 'land', label: '陆路商队', color: 0x8a6b3d },
+    { key: 'sea', label: '海路商船', color: 0x3d6b8a },
+    { key: 'tariff', label: '关税', color: 0xc9a227 },
+    { key: 'bandit', label: '匪患', color: 0x9c3b3b },
+  ]
+}
+
+export interface CaravanBoardRow {
+  id: string
+  sign: string
+  /** +1 顺行、-1 逆行，与 caravanFleet 同口径 */
+  dir: number
+}
+
+/** 商队看板：把 fleet 的每条在跑路段换成路牌，坏 tick 由 caravanFleet 兜底。 */
+export function caravanBoard(tick: number): CaravanBoardRow[] {
+  return caravanFleet(tick).map((unit) => {
+    const route = routesBetween(unit.edge.a, unit.edge.b).find((r) => r.mode === 'land')
+    return { id: unit.id, sign: route ? routeSign(route) : '', dir: unit.dir }
+  })
+}
+
+/** 利润文案：坏报价给空串，不把「undefined 五铢」写给玩家。 */
+export function profitText(
+  route: TradeRoute | null | undefined, itemId: string, qty: number,
+): string {
+  const q = routeProfit(route, itemId, qty)
+  if (!q) return ''
+  return `${itemName(q.itemId as ItemId)} ×${q.qty} · 送达${q.arrival} · 净赚${q.profit}五铢`
 }

@@ -8,8 +8,11 @@ import { describe, it, expect } from 'vitest'
 import {
   LAND_ROUTES, SEA_ROUTES, TRADE_ROUTES,
   routeOf, routesFrom, routesBetween, caravanQuote, routeProfit,
-  CARGO_CAP,
+  CARGO_CAP, routeSign, tradeLegend, caravanBoard, profitText,
 } from '../shared/world/tradeRoutes'
+import { caravanFleet } from '../shared/travel'
+import { itemName } from '../shared/items'
+import { waystationOf } from '../shared/waystation'
 import { STOCK, BUYBACK } from '../shared/npc'
 import { travelEdges } from '../shared/travel'
 import { FERRY_ROUTES } from '../shared/world/coastline'
@@ -144,5 +147,54 @@ describe('routeProfit —— 与既有货郎价表集成', () => {
     expect(Number.isSafeInteger(q.revenue)).toBe(true)
     expect(Number.isSafeInteger(q.cost)).toBe(true)
     expect(Number.isSafeInteger(q.profit)).toBe(true)
+  })
+})
+
+describe('商路文案与图例 —— 派生呈现', () => {
+  const land = LAND_ROUTES[0]
+  const sea = SEA_ROUTES[0]
+
+  it('路牌点名两端、路种、耗时、关税与风险，坏路线给空串', () => {
+    const sign = routeSign(land)
+    expect(sign).toContain(waystationOf(land.from as never)!.name)
+    expect(sign).toContain(waystationOf(land.to as never)!.name)
+    expect(sign).toContain('陆路')
+    expect(sign).toContain(`${land.minutes}`)
+    expect(sign).toContain(`${land.tariff}`)
+    expect(sign).toContain(`${Math.round(land.banditRisk * 100)}%`)
+    expect(routeSign(sea)).toContain('海路')
+    expect(routeSign(null)).toBe('')
+    expect(routeSign({ ...land, from: 'no-such' } as TradeRoute)).toBe('')
+  })
+
+  it('图例四类，每次返回新数组且改动不污染', () => {
+    const rows = tradeLegend()
+    expect(rows.map((r) => r.key)).toEqual(['land', 'sea', 'tariff', 'bandit'])
+    expect(tradeLegend()).not.toBe(rows)
+    rows[0].label = '改过'
+    expect(tradeLegend()[0].label).not.toBe('改过')
+  })
+
+  it('商队看板逐队给出真实路段路牌，坏 tick 与 0 同读法且确定', () => {
+    const tick = 1234
+    const board = caravanBoard(tick)
+    const fleet = caravanFleet(tick)
+    expect(board).toHaveLength(fleet.length)
+    for (let i = 0; i < board.length; i++) {
+      expect(board[i].id).toBe(fleet[i].id)
+      expect(board[i].sign.length).toBeGreaterThan(0)
+    }
+    expect(caravanBoard(tick)).toEqual(board)
+    expect(caravanBoard(NaN)).toEqual(caravanBoard(0))
+  })
+
+  it('利润文案点名货物与净赚，坏报价给空串', () => {
+    const text = profitText(land, 'jinchuangyao', 10)
+    const q = routeProfit(land, 'jinchuangyao', 10)!
+    expect(text).toContain(itemName('jinchuangyao'))
+    expect(text).toContain(`${q.arrival}`)
+    expect(text).toContain(`${q.profit}`)
+    expect(profitText(land, 'no-such', 10)).toBe('')
+    expect(profitText(null, 'jinchuangyao', 10)).toBe('')
   })
 })
