@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   migrateProfile, restoreMigratedProfile, migrationIdempotent,
-  migrationReportLines, migrationSummaryText,
+  migrationReportLines, migrationSummaryText, auditMigration,
 } from '../shared/domain/player/profileMigration'
 import { Room, newPlayer } from '../server/room'
 import { profileOf, restoreProfile } from '../shared/domain/player/profile'
@@ -161,5 +161,36 @@ describe('migrationReport 呈现文案', () => {
   it('畸形结果对象不抛错，不产出 undefined 文案', () => {
     expect(migrationReportLines(null as never)).toEqual(['存档完好，无需迁移'])
     expect(migrationSummaryText(undefined as never)).not.toMatch(/undefined|NaN/)
+  })
+})
+
+describe('auditMigration 迁移产物不变量审计', () => {
+  it('现役存档与恶意存档的产物都逐项自洽', () => {
+    const valid = {
+      nickname: '阿三', cls: 'jianshi', level: 2, exp: 5, hp: 100, wuzhu: 10,
+      inventory: [{ itemId: 'jinchuangyao', count: 2 }],
+      equipped: { weapon: null, armor: null, accessory: null },
+      bounty: null, stats: { kills: 1, elites: 0, deaths: 0, bounties: 0 }, visited: [HOME_STATION],
+    }
+    for (const raw of [valid, {
+      nickname: '坏档'.padEnd(40, '字'), class: 'haojie', level: NaN,
+      exp: Number.MAX_SAFE_INTEGER, wuzhu: -1, hp: Infinity,
+      equipped: { weapon: 'toString' }, bounty: { id: 'xiaohongzhu', killed: 1e21 },
+    }]) {
+      const a = auditMigration(raw)
+      expect(a.levelValid).toBe(true)
+      expect(a.expInRange).toBe(true)
+      expect(a.wuzhuValid).toBe(true)
+      expect(a.visitedHasHome).toBe(true)
+      expect(a.inventoryClean).toBe(true)
+      expect(a.statsClean).toBe(true)
+      expect(a.idempotent).toBe(true)
+      expect(a.ok).toBe(true)
+    }
+  })
+
+  it('审计确定：同一原始存档两次调用逐字段一致', () => {
+    const raw = { nickname: '老玩家', class: 'jianshi', level: 1 }
+    expect(auditMigration(raw)).toEqual(auditMigration(raw))
   })
 })

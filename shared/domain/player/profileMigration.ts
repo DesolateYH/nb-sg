@@ -11,6 +11,7 @@
  */
 import { CLASS_IDS, isClassId, maxHpFor } from '../../classes'
 import { expToNext, NICKNAME_MAX } from '../../constants'
+import { HOME_STATION } from '../../waystation'
 import { EQUIP_PARTS, emptyEquipped, equipBonus, equipOf, type Equipped } from '../../equip'
 import { bountyOf, isBountyId, type BountyState } from '../../bounty'
 import { sanitizeStats, emptyStats, type Stats } from '../../stats'
@@ -159,4 +160,39 @@ export function migrationSummaryText(result: MigrationResult | null | undefined)
   const applied = appliedOf(result)
   if (applied.length === 0) return '存档无需迁移'
   return `存档迁移修复 ${applied.length} 项：${applied.join('、')}`
+}
+
+/** 迁移产物自检结果，供启动自检与 falsifier 复用 */
+export interface MigrationAudit {
+  levelValid: boolean
+  expInRange: boolean
+  wuzhuValid: boolean
+  visitedHasHome: boolean
+  inventoryClean: boolean
+  statsClean: boolean
+  idempotent: boolean
+  ok: boolean
+}
+
+/** 逐项验证迁移产物满足「现状存档链路」的全部前提，坏输入也必须审计通过 */
+export function auditMigration(raw: unknown): MigrationAudit {
+  const p = migrateProfile(raw).profile
+  const levelValid = Number.isSafeInteger(p.level) && p.level >= 1
+  const expInRange = Number.isSafeInteger(p.exp) && p.exp >= 0 && p.exp < expToNext(p.level)
+  const wuzhuValid = Number.isSafeInteger(p.wuzhu) && p.wuzhu >= 0
+  const visitedHasHome = Array.isArray(p.visited) && p.visited.includes(HOME_STATION)
+  const inventoryClean = JSON.stringify(sanitizeInventory(p.inventory)) === JSON.stringify(p.inventory)
+  const statsClean = JSON.stringify(sanitizeStats(p.stats)) === JSON.stringify(p.stats)
+  const idempotent = migrationIdempotent(raw)
+  return {
+    levelValid,
+    expInRange,
+    wuzhuValid,
+    visitedHasHome,
+    inventoryClean,
+    statsClean,
+    idempotent,
+    ok: levelValid && expInRange && wuzhuValid && visitedHasHome
+      && inventoryClean && statsClean && idempotent,
+  }
 }
