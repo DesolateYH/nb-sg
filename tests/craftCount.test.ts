@@ -5,7 +5,8 @@ import {
   shortOf,
   recipeCounts,
 } from '../client/ui/craftCount'
-import { inventoryCountOf } from '../client/ui/craftInfo'
+import { inventoryCountOf, craftSummary } from '../client/ui/craftInfo'
+import { craftCountBoard } from '../client/ui/craftCount'
 import { RECIPES, type Recipe } from '../shared/craft'
 import type { InventorySlot, ItemId } from '../shared/types'
 
@@ -89,5 +90,32 @@ describe('craftCount R2 边界/极值/守门', () => {
     expect(cleanCount({})).toBe(0)
     expect(cleanCount([])).toBe(0)
     expect(cleanCount(true)).toBe(0)
+  })
+})
+
+describe('craftCount R3 与既有数据集成', () => {
+  it('craftCountBoard 逐方子派生门禁，汇总与 craftSummary 一致', () => {
+    const inv = [slot('chitiekuang', 6), slot('dongwupi', 3), slot('canyu', 2)]
+    for (const nearSmith of [true, false]) {
+      const board = craftCountBoard(inv, 260, 12, nearSmith)
+      const s = craftSummary(inv, 260, 12, nearSmith)
+      expect([board.craftable, board.levelLocked, board.shortMaterials, board.shortMoney])
+        .toEqual([s.craftable, s.levelLocked, s.shortMaterials, s.shortMoney])
+      expect(board.rows).toHaveLength(RECIPES.length)
+      const r0 = board.rows[0]
+      expect(r0.out).toBe(RECIPES[0].out)
+      expect(r0.materialRows).toHaveLength(RECIPES[0].costs.length)
+      expect(r0.matOk).toBe(true)
+    }
+  })
+
+  it('坏输入下 board 与 summary 仍同判，不各算一套', () => {
+    const inv = [slot('chitiekuang', NaN), slot('dongwupi', -2), slot('canyu', 1.5)]
+    for (const nearSmith of [true, false]) {
+      const board = craftCountBoard(inv, NaN, NaN, nearSmith)
+      const s = craftSummary(inv, NaN, NaN, nearSmith)
+      expect([board.craftable, board.levelLocked, board.shortMaterials, board.shortMoney])
+        .toEqual([s.craftable, s.levelLocked, s.shortMaterials, s.shortMoney])
+    }
   })
 })

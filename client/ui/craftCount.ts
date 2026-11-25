@@ -8,7 +8,7 @@
  * ⚠ 超大有限数封顶到 MAX_SAFE_INTEGER 而不是归零：宁可把它当成「料够」，
  * 也不能因为一个异常大的存档数字把玩家本来能造的东西判成缺料。
  */
-import type { Recipe } from '../../shared/craft'
+import { RECIPES, type Recipe } from '../../shared/craft'
 import type { InventorySlot, ItemId } from '../../shared/types'
 
 /**
@@ -63,4 +63,67 @@ export function recipeCounts(
     rows.push({ itemId: c.itemId, want, have, short: Math.max(0, want - have) })
   }
   return rows
+}
+
+export interface RecipeReadiness {
+  out: string
+  levelOk: boolean
+  matOk: boolean
+  moneyOk: boolean
+  craftable: boolean
+  materialRows: RecipeCountRow[]
+}
+
+/**
+ * 单张方子的门禁读数。matOk 沿用 craftSummary 的原始比较
+ * （现有件数 >= 方子上写的件数），保证页头总数与逐卡读数同一判据；
+ * materialRows 另给玩家看每样的需要/现有/缺口。
+ */
+export function recipeReadiness(
+  recipe: Recipe | null | undefined,
+  inv: readonly InventorySlot[] | null | undefined,
+  wuzhu: number, level: number, nearSmith: boolean,
+): RecipeReadiness {
+  const lv = Number.isFinite(level) ? level : 1
+  const money = Number.isFinite(wuzhu) ? Math.max(0, wuzhu) : 0
+  const levelOk = !!recipe && lv >= recipe.level
+  const matOk = !!recipe && recipe.costs.every(
+    (c) => !!c && typeof c.itemId === 'string' &&
+      countOfItem(inv, c.itemId) >= c.count,
+  )
+  const moneyOk = !!recipe && money >= recipe.wuzhu
+  return {
+    out: recipe?.out ?? '',
+    levelOk,
+    matOk,
+    moneyOk,
+    craftable: !!(nearSmith && levelOk && matOk && moneyOk),
+    materialRows: recipeCounts(recipe, inv),
+  }
+}
+
+export interface CraftCountBoard {
+  rows: RecipeReadiness[]
+  craftable: number
+  levelLocked: number
+  shortMaterials: number
+  shortMoney: number
+}
+
+/**
+ * 打造页整板读数：逐方子门禁 + 四类汇总。汇总口径与 craftSummary 逐字段一致，
+ * 因为两者共用同一份 countOfItem 清洗；差异只会在方子表本身被改坏时出现。
+ */
+export function craftCountBoard(
+  inv: readonly InventorySlot[] | null | undefined,
+  wuzhu: number, level: number, nearSmith: boolean,
+): CraftCountBoard {
+  const rows = RECIPES.map((r) => recipeReadiness(r, inv, wuzhu, level, nearSmith))
+  return {
+    rows,
+    craftable: rows.filter((r) => r.craftable).length,
+    levelLocked: rows.filter((r) => !r.levelOk).length,
+    shortMaterials: rows.filter((r) => !r.matOk).length,
+    shortMoney: rows.filter((r) => !r.moneyOk).length,
+  }
 }
