@@ -180,3 +180,52 @@ export function climbCostBetween(
   const cost = distance * (1 + sum / samples / SLOPE_MAX)
   return Number.isFinite(cost) ? cost : null
 }
+
+export interface RangeBounds {
+  minX: number; minY: number; maxX: number; maxY: number
+}
+
+/**
+ * 沿一条局部线段均匀采样海拔。采样数必须在 [2, 64]：少于两点画不出剖面，
+ * 多于 64 点既无收益又可能被坏调用方拿来做 DoS。任一点非法就整条返回 null。
+ */
+export function elevationProfile(
+  id: string, x1: number, y1: number, x2: number, y2: number, samples = 9,
+): number[] | null {
+  const range = mountainRangeOf(id)
+  if (!range || !localOk(x1, y1) || !localOk(x2, y2)) return null
+  if (!Number.isInteger(samples) || samples < 2 || samples > 64) return null
+  const out: number[] = []
+  for (let i = 0; i < samples; i++) {
+    const t = i / (samples - 1)
+    const alt = altitudeAt(id, x1 + t * (x2 - x1), y1 + t * (y2 - y1))
+    if (alt === null) return null
+    out.push(alt)
+  }
+  return out
+}
+
+/** 山脊包围盒，夹在域内。只有九域合法 id 才有读数 */
+export function rangeBounds(id: string): RangeBounds | null {
+  const range = mountainRangeOf(id)
+  if (!range) return null
+  let minX = Infinity; let minY = Infinity
+  let maxX = -Infinity; let maxY = -Infinity
+  for (const p of range.ridge) {
+    minX = Math.min(minX, p.x); minY = Math.min(minY, p.y)
+    maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y)
+  }
+  if (![minX, minY, maxX, maxY].every(Number.isFinite)) return null
+  return {
+    minX: Math.max(0, minX), minY: Math.max(0, minY),
+    maxX: Math.min(PROVINCE_SIZE, maxX), maxY: Math.min(PROVINCE_SIZE, maxY),
+  }
+}
+
+/** 按 id 取山口副本；原型链键与未知域不查 */
+export function passById(id: string, passId: string): MountainPass | null {
+  const range = mountainRangeOf(id)
+  if (!range || typeof passId !== 'string') return null
+  const found = range.passes.find((p) => p.id === passId)
+  return found ? { ...found } : null
+}

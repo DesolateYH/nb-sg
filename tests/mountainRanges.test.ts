@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { PROVINCE_SIZE, ALL_PROVINCES, worldAt } from '../shared/world/worldBounds'
 import {
   mountainRangeOf, altitudeAt, altitudeAtWorld, altitudeBandOf,
-  nearestPass, climbCostBetween,
+  nearestPass, climbCostBetween, elevationProfile, rangeBounds, passById,
 } from '../shared/world/mountainRanges'
 
 describe('mountainRanges 九域山脊核心', () => {
@@ -78,5 +78,50 @@ describe('mountainRanges 九域山脊核心', () => {
     expect(altitudeAtWorld(world.x, world.y)).toBe(altitudeAt('zhongzhou', local.x, local.y))
     expect(altitudeAtWorld(-1, -1)).toBeNull()
     expect(altitudeAtWorld(NaN, 0)).toBeNull()
+  })
+})
+
+describe('mountainRanges 边界与极值守门', () => {
+  it('elevationProfile 按采样数给出端点与中间海拔，坏采样数/坏段返回 null', () => {
+    const profile = elevationProfile('zhongzhou', 0, 0, 100, 0, 5)!
+    expect(profile).toHaveLength(5)
+    expect(profile[0]).toBe(altitudeAt('zhongzhou', 0, 0))
+    expect(profile[4]).toBe(altitudeAt('zhongzhou', 100, 0))
+    expect(profile.every(Number.isFinite)).toBe(true)
+    for (const bad of [0, 1, 2.5, 65, NaN, Infinity]) {
+      expect(elevationProfile('zhongzhou', 0, 0, 100, 0, bad)).toBeNull()
+    }
+    expect(elevationProfile('zhongzhou', NaN, 0, 100, 0)).toBeNull()
+    expect(elevationProfile('nope', 0, 0, 100, 0)).toBeNull()
+  })
+
+  it('rangeBounds 覆盖全部脊点且夹在域内，未知域返回 null', () => {
+    const range = mountainRangeOf('donglai')!
+    const bounds = rangeBounds('donglai')!
+    for (const p of range.ridge) {
+      expect(p.x).toBeGreaterThanOrEqual(bounds.minX)
+      expect(p.x).toBeLessThanOrEqual(bounds.maxX)
+      expect(p.y).toBeGreaterThanOrEqual(bounds.minY)
+      expect(p.y).toBeLessThanOrEqual(bounds.maxY)
+    }
+    expect(bounds.minX).toBeGreaterThanOrEqual(0)
+    expect(bounds.maxY).toBeLessThanOrEqual(PROVINCE_SIZE)
+    expect(rangeBounds('nope')).toBeNull()
+  })
+
+  it('passById 只读副本，原型键与未知 id 查不到', () => {
+    const pass = mountainRangeOf('zhongzhou')!.passes[0]
+    expect(passById('zhongzhou', pass.id)).toEqual(pass)
+    expect(passById('zhongzhou', 'toString')).toBeNull()
+    expect(passById('zhongzhou', '')).toBeNull()
+    expect(passById('nope', pass.id)).toBeNull()
+  })
+
+  it('边界坐标仍可读，极大与无穷读数一律拒绝', () => {
+    expect(typeof altitudeAt('zhongzhou', PROVINCE_SIZE, PROVINCE_SIZE)).toBe('number')
+    expect(altitudeAt('zhongzhou', 1e308, 0)).toBeNull()
+    expect(altitudeAt('zhongzhou', -Infinity, 0)).toBeNull()
+    expect(climbCostBetween('zhongzhou', 0, 0, 1e308, 0)).toBeNull()
+    expect(climbCostBetween('zhongzhou', 0, -Infinity, 10, 0)).toBeNull()
   })
 })
