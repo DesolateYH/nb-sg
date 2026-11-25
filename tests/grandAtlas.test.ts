@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import {
   grandAtlas, grandAtlasCounts,
   atlasRegionOf, atlasPortOf, atlasLayerAt, atlasRouteOf, atlasLandmarkAt,
-  grandAtlasLinks,
+  grandAtlasLinks, grandAtlasText, grandAtlasLegend,
 } from '../shared/world/grandAtlas'
 import { worldAtlas } from '../shared/world/atlas'
 import { mapCensus } from '../shared/world/census'
@@ -115,5 +115,35 @@ describe('grandAtlas —— 与既有表交叉引用', () => {
     expect(grandAtlasLinks(undefined)).toEqual([])
     expect(grandAtlasLinks({} as never)).toEqual([])
     expect(grandAtlasLinks(a)).toEqual(grandAtlasLinks(a))
+  })
+})
+
+describe('grandAtlas —— 图志文案与图例', () => {
+  const a = grandAtlas()
+
+  it('摘要串带六栏计数与全部分区名，坏汇总给空串', () => {
+    const text = grandAtlasText(a)
+    const c = grandAtlasCounts()
+    for (const n of [c.regions, c.towns, c.landmarks, c.ports, c.layers, c.routes]) {
+      expect(text).toContain(`${n}`)
+    }
+    for (const r of a.regions) expect(text).toContain(r.name)
+    expect(grandAtlasText(null)).toBe('')
+    expect(grandAtlasText({} as never)).toBe('')
+  })
+
+  it('图例逐带给出色号与普查计数，坏汇总空数组，每次新数组', () => {
+    const rows = grandAtlasLegend(a)
+    expect(rows).toHaveLength(a.regions.length)
+    for (const r of rows) {
+      expect(Number.isFinite(r.fill)).toBe(true)
+      expect(r.name.length).toBeGreaterThan(0)
+      expect(r.mobs + r.gather + r.waystations + r.landmarks).toBeGreaterThanOrEqual(0)
+    }
+    expect(grandAtlasLegend(null)).toEqual([])
+    const again = grandAtlasLegend(a)
+    expect(again).not.toBe(rows)
+    rows[0].name = '改过'
+    expect(grandAtlasLegend(a)[0].name).not.toBe('改过')
   })
 })

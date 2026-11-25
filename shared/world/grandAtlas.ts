@@ -5,7 +5,9 @@
  * 不新增坐标表、不进协议、不进存档：每一栏都从源表现算并逐项浅拷，
  * 源表一改这里自动跟着变。名字/数值全部沿用既有模块，不在本文件另抄常量。
  */
-import { worldAtlas, type AtlasRegion, type AtlasLandmark } from './atlas'
+import {
+  worldAtlas, atlasLegendRows, type AtlasRegion, type AtlasLandmark,
+} from './atlas'
 import { mapCensus, type Census } from './census'
 import { PORTS, type Port } from './coastline'
 import { LAYERS, type UnderworldLayer } from './underworld'
@@ -180,4 +182,53 @@ export function grandAtlasLinks(a: GrandAtlas | null | undefined): AtlasLinkRow[
     })
   }
   return out
+}
+
+/** 图志摘要：六栏计数 + 全部分区名，坏汇总给空串不写「undefined」。 */
+export function grandAtlasText(a: GrandAtlas | null | undefined): string {
+  if (!a || typeof a !== 'object' || !Array.isArray(a.regions)) return ''
+  const counts = {
+    regions: rows<AtlasRegion>(a, 'regions').length,
+    towns: rows<Town>(a, 'towns').length,
+    landmarks: rows<AtlasLandmark>(a, 'landmarks').length,
+    ports: rows<AtlasPort>(a, 'ports').length,
+    layers: rows<AtlasLayer>(a, 'layers').length,
+    routes: rows<AtlasRoute>(a, 'routes').length,
+  }
+  const names = rows<AtlasRegion>(a, 'regions').map((r) => r.name).join('、')
+  return `九域图志：${counts.regions}分区、${counts.towns}城镇、${counts.landmarks}地标、${counts.ports}港口、${counts.layers}幽墟层、${counts.routes}商路。分区：${names}。`
+}
+
+export interface GrandAtlasLegendRow {
+  band: string
+  name: string
+  fill: number
+  levelText: string
+  mobs: number
+  gather: number
+  waystations: number
+  landmarks: number
+}
+
+/** 图例逐带：色号与地名取 atlasLegendRows，内容计数取汇总里的 census。 */
+export function grandAtlasLegend(a: GrandAtlas | null | undefined): GrandAtlasLegendRow[] {
+  const regions = rows<AtlasRegion>(a, 'regions')
+  if (regions.length === 0) return []
+  const palette = atlasLegendRows()
+  const bands = a && typeof a === 'object' && a.census && Array.isArray(a.census.bands)
+    ? a.census.bands : []
+  return regions.map((r) => {
+    const base = palette.find((p) => p.band === r.id)
+    const count = bands.find((b) => b.band === r.id)
+    return {
+      band: r.id,
+      name: base?.name ?? r.name,
+      fill: base?.fill ?? 0x888888,
+      levelText: r.levelText,
+      mobs: count?.mobs ?? 0,
+      gather: count?.gather ?? 0,
+      waystations: count?.waystations ?? 0,
+      landmarks: count?.landmarks ?? 0,
+    }
+  })
 }
