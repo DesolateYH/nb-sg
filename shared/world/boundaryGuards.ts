@@ -28,13 +28,31 @@ function hasOwn(o: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(o, key)
 }
 
+/** 外部对象可能带抛错 getter；读不到就当这列不存在，不把异常带进守门层 */
+function readProp(value: object, key: string): unknown {
+  try { return (value as Record<string, unknown>)[key] } catch { return undefined }
+}
+
 /** 世界点只认自有有限坐标；原型链坐标、类型混淆、NaN 一律拒绝 */
 export function worldPointOf(value: unknown): WorldPoint | null {
   if (!value || typeof value !== 'object') return null
   if (!hasOwn(value, 'x') || !hasOwn(value, 'y')) return null
-  const p = value as WorldPoint
-  if (!finite(p.x) || !finite(p.y)) return null
-  return { x: p.x, y: p.y }
+  const x = readProp(value, 'x')
+  const y = readProp(value, 'y')
+  if (!finite(x) || !finite(y)) return null
+  return { x, y }
+}
+
+/** 两个裸数构成的世界点；非有限或界外返回 null，返回的是副本 */
+export function safeWorldPoint(x: number, y: number): WorldPoint | null {
+  if (!finite(x) || !finite(y) || !worldInBounds(x, y)) return null
+  return { x, y }
+}
+
+/** 两个裸数构成的域内局部点；非有限或越界返回 null */
+export function safeLocalPoint(lx: number, ly: number): { lx: number; ly: number } | null {
+  if (!localOk(lx, ly)) return null
+  return { lx, ly }
 }
 
 function localOk(lx: number, ly: number): boolean {
