@@ -7,6 +7,7 @@
  */
 
 import type { AttackSpec } from './classes'
+import { bestHealPick, type HealPickRank } from './healPick'
 
 /** 两个圆是否相交。恰好外切算不相交——沿用横版时代 boxesOverlap 的贴边规则 */
 export function circlesOverlap(
@@ -155,13 +156,11 @@ export function pickHealTarget(
   if (!Array.isArray(cands)) return null
   if (!Number.isFinite(px) || !Number.isFinite(py)
     || !Number.isFinite(range) || range < 0) return null
-  let best: HealCandidate | null = null
-  let bestHp = Infinity
   // 候选坐标已守成有限，比较距离用平方即可（sqrt 单调），常规路径一次不开方。
   // score/exact 双键处理平方下溢/溢出；贴着射程边界时平方比较可能差一 ULP，
   // 那种罕见输入才回退 Math.hypot，保证与旧的「一律 hypot」逐位一致。
-  let bestScore = Infinity
-  let bestExact = Infinity
+  // 四级平局裁决由 healPick 统一实现，这里只负责把每个候选归一化成 rank。
+  const ranks: HealPickRank[] = []
   const r2 = range * range
   for (const c of cands) {
     if (!c || typeof c !== 'object' || c.dead) continue
@@ -182,17 +181,9 @@ export function pickHealTarget(
       if (!Number.isFinite(d) || d > range) continue
       exact = d
     } else if (d2 > r2) continue
-    if (c.hp < bestHp
-      || (c.hp === bestHp && (score < bestScore
-        || (score === bestScore && (exact < bestExact
-          || (exact === bestExact && (best === null || c.id < best.id))))))) {
-      best = c
-      bestHp = c.hp
-      bestScore = score
-      bestExact = exact
-    }
+    ranks.push({ id: c.id, hp: c.hp, score, exact })
   }
-  return best ? best.id : null
+  return bestHealPick(ranks)
 }
 
 export function inLine(
