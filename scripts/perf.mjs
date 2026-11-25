@@ -24,70 +24,22 @@ import { CLASS_IDS } from '../shared/classes.ts'
 import { CENTER_X, CENTER_Y, INPUT_SEND_MS, SUBSTEPS_PER_TICK, TICK_RATE } from '../shared/constants.ts'
 
 // ---------- 参数 ----------
-const argv = process.argv.slice(2)
-function arg(name, fallback = null) {
-  const i = argv.indexOf(`--${name}`)
-  if (i < 0) return fallback
-  const v = argv[i + 1]
-  return v && !v.startsWith('--') ? v : true
-}
-// 布尔开关靠 arg() 返回 true 工作，但数值开关拿到 true 会被 Number(true) 悄悄变成 1。
-// 数值字段统一走这里：无值就当 NaN，交给下方校验说人话退出。
-function numArg(name, fallback) {
-  const v = arg(name, null)
-  if (v === null) return Number(fallback)
-  return v === true ? NaN : Number(v)
-}
-
-const OPT = {
-  bots: numArg('bots', 7),
-  seconds: numArg('sec', 20),
-  browser: !arg('no-browser', false),
-  build: arg('build', 'on') !== 'off',
-  // 阈值。默认值是在这台机器的基线上定的，压到更多人时用命令行放宽。
-  //
-  // tick 19.4 而不是 19.5：`setInterval(50)` 本身就不精确，空载也只有 19.5 上下，
-  // 卡到 19.4 以下才说明 runTick 真的超预算了。
-  tickHzMin: numArg('tick-min', 19.4),
-  frameP95Max: numArg('frame-p95-max', 40),
-  blockMax: numArg('block-max', 200),
-  // 每客户端线路入站上限。线上那台的公网上行实测 ~78 KB/s，8 个人分摊
-  // 就是不到 10 KB/s 一个人 —— 这一栏是**唯一直接对着线上瓶颈的闸**
-  kbMax: numArg('kb-max', 10),
-  // 快照到达间隔的 p95。标称 50ms，150 已经是「三帧才来一次」——
-  // 再高客户端手里的位置就旧得连 RANGE_SLACK 都盖不住了
-  gapP95Max: numArg('gap-p95-max', 150),
-  // 采一份 CPU profile，打印自身耗时前 20 的函数。诊断用 ——
-  // 「主线程被占住 1000ms/s」只说明堵了，不说明堵在哪，而没有这一栏就只能靠猜
-  profile: !!arg('profile', false),
-  // 用真 GPU（本机 Metal）而不是 SwiftShader 软件光栅化。
-  // SwiftShader 下 profile 里 96% 是 gl.bufferData / bufferSubData —— 软件驱动
-  // 把顶点上传做成了同步 memcpy，量到的是驱动成本而不是我们改的那些成本。
-  // 真 GPU 下这一块几乎免费，剩下的才是 JS。默认开。
-  swiftshader: !!arg('swiftshader', false),
-  // 连**已经部署好的**服务器压，而不是本机起一个。形如
-  //   --remote http://example.com/sg/
-  // 本机的读数说明不了线上：那台是小 VPS，而每客户端近 100KB/s 的入站量
-  // 乘上人数之后，上行带宽本身就可能是瓶颈 —— 带宽排队会同时造成
-  // 「卡」和「瞬移」（快照挤成一批到达）。这个开关就是用来验它的。
-  remote: arg('remote', null),
-}
+// 解析 / 校验 / 派生基址都在 scripts/lib/perfArgs.mjs 里，脚本与单测共用一份出处。
 // 数值参数写错会变成 NaN：sleep(NaN) 立即返回、for 循环一圈不跑、
-// NaN 与阈值比恒为 false —— 一整套指标和回归门全是假的。先说人话退出。
-const numericArgs = [
-  ['bots', OPT.bots, (v) => Number.isInteger(v) && v > 0],
-  ['sec', OPT.seconds, (v) => Number.isFinite(v) && v > 0],
-  ['tick-min', OPT.tickHzMin, (v) => Number.isFinite(v) && v >= 0],
-  ['frame-p95-max', OPT.frameP95Max, (v) => Number.isFinite(v) && v >= 0],
-  ['block-max', OPT.blockMax, (v) => Number.isFinite(v) && v >= 0],
-  ['kb-max', OPT.kbMax, (v) => Number.isFinite(v) && v >= 0],
-  ['gap-p95-max', OPT.gapP95Max, (v) => Number.isFinite(v) && v >= 0],
-]
-for (const [name, value, ok] of numericArgs) {
-  if (!ok(value)) {
-    console.error(`参数错误：--${name} 必须是有效数字`)
-    process.exit(1)
-  }
+// NaN 与阈值比恒为 false —— 一整套指标和回归门全是假的，坏参数直接说人话退出。
+import {
+  parsePerfArgsChecked,
+  perfUrls,
+  perfBuildEnabled,
+  perfBanner,
+} from './lib/perfArgs.mjs'
+
+let OPT
+try {
+  OPT = parsePerfArgsChecked(process.argv.slice(2))
+} catch (e) {
+  console.error(e.message)
+  process.exit(1)
 }
 
 // ---------- 小工具 ----------
@@ -112,7 +64,7 @@ function pct(sorted, p) {
 // 服务器托管的是 dist/。改了 client/ 不 build，浏览器那一栏量的就是上一版画面。
 // 这个坑 shot.mjs 踩过两次，同样堵在工具里。
 // 连远端时不构建 —— 那边跑的是它自己那一版，本机构建什么都不影响。
-if (OPT.build && !OPT.remote) {
+if (perfBuildEnabled(OPT)) {
   const t0 = Date.now()
   // --profile 时保留函数名（esbuild keepNames），否则 profile 打出来全是
   // 单字母。PERF_KEEP_NAMES 由 vite.config.ts 读
@@ -129,12 +81,8 @@ if (OPT.build && !OPT.remote) {
 
 // ---------- 服务器 ----------
 const h = OPT.remote ? null : await startServer(0, ':memory:')
-const httpBase = OPT.remote
-  ? String(OPT.remote).replace(/\/?$/, '/')
-  : `http://127.0.0.1:${h.port}/`
-const wsUrl = httpBase.replace(/^http/, 'ws')
-console.log(`服务器 ${OPT.remote ? httpBase + '（远端）' : ':' + h.port}  ` +
-  `机器人 ${OPT.bots}  浏览器 ${OPT.browser ? '开' : '关'}  窗口 ${OPT.seconds}s`)
+const { httpBase, wsUrl } = perfUrls(OPT, h?.port)
+console.log(perfBanner(OPT, { httpBase, wsUrl }, h?.port))
 
 // ---------- 机器人 ----------
 /**
