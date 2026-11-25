@@ -171,6 +171,17 @@ export function wetVeil(w: Weather): { color: number; alpha: number } {
   return { color: WET_COLOR, alpha: 0.16 * wetnessOf(w) }
 }
 
+/**
+ * 镜头前的总遮蔽读数：全屏色罩与湿地面罩是两层独立叠加的半透明膜，
+ * 按 1-(1-a)(1-b) 合成而非把 alpha 直接相加（相加会越过 1 变成全黑）。
+ * 只供表现面板/图例显示「视野几成」，不参与任何玩法判定。
+ */
+export function veilCover(w: Weather): number {
+  const sky = weatherVeil(w).alpha
+  const ground = wetVeil(w).alpha
+  return Math.min(1, Math.max(0, 1 - (1 - sky) * (1 - ground)))
+}
+
 /** 这一刻的全屏色罩。与 sky 那层叠在一起 —— 两层各说一件事：天色与天气 */
 export function weatherVeil(w: Weather): { color: number; alpha: number } {
   // 与天气名同源的守门：未知 id / 原型链键在 VEIL 上取不到配置，
