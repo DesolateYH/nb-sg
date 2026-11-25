@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { migrateProfile } from '../shared/domain/player/profileMigration'
+import {
+  migrateProfile, restoreMigratedProfile, migrationIdempotent,
+} from '../shared/domain/player/profileMigration'
+import { Room, newPlayer } from '../server/room'
+import { profileOf, restoreProfile } from '../shared/domain/player/profile'
 import { expToNext, NICKNAME_MAX } from '../shared/constants'
 import { HOME_STATION } from '../shared/waystation'
 
@@ -80,5 +84,54 @@ describe('migrateProfile 边界守门', () => {
     expect(r.profile.equipped.weapon).toBeNull()
     expect(r.profile.hp).toBeGreaterThan(0)
     expect(r.applied.some((s) => s.includes('生命'))).toBe(true)
+  })
+})
+
+describe('migrateProfile 与现状存档链路集成', () => {
+  const fresh = () => newPlayer('p1', '无名', 'jianshi', new Room().map)
+
+  it('迁移结果直接喂给 restoreProfile，活角色读到的字段与存档一致', () => {
+    const p = fresh()
+    const r = restoreMigratedProfile(p, {
+      nickname: '老玩家', class: 'jianshi', level: 3, exp: 12,
+      inventory: [{ itemId: 'jinchuangyao', count: 2 }],
+      weapon: 'tiejian', visited: [HOME_STATION, 'xigu2'],
+    })
+    expect(r.applied.length).toBeGreaterThan(0)
+    expect(p.cls).toBe('jianshi')
+    expect(p.level).toBe(3)
+    expect(p.equipped.weapon).toBe('tiejian')
+    expect(p.visited).toContain('xigu2')
+    // restoreProfile 有意不恢复昵称（入场消息才是昵称来源），其余字段全等
+    expect(profileOf(p)).toEqual({ ...r.profile, nickname: p.nickname })
+  })
+
+  it('迁移是幂等的：搬过一次再搬不再记修复，产物逐字段一致', () => {
+    const raw = {
+      nickname: '　　很长很长的名字'.padEnd(80, '字'), class: 'haojie',
+      level: NaN, exp: Number.MAX_SAFE_INTEGER, wuzhu: -1, hp: Infinity,
+      equipped: { weapon: 'jingtiedao' }, bounty: { id: 'xiaohongzhu', killed: 1e21 },
+    }
+    const first = migrateProfile(raw)
+    expect(migrationIdempotent(raw)).toBe(true)
+    const second = migrateProfile(first.profile)
+    expect(second.profile).toEqual(first.profile)
+    expect(second.applied).toEqual([])
+  })
+
+  it('现役存档 schema 原样往返：迁移不改 restoreProfile 的等价性', () => {
+    const a = fresh()
+    restoreProfile(a, {
+      nickname: '赵子龙', cls: 'jianshi', level: 3, exp: 120, hp: 190, wuzhu: 456,
+      inventory: [{ itemId: 'jinchuangyao', count: 2 }],
+      equipped: { weapon: 'tiejian', armor: 'bujia', accessory: null },
+      bounty: null, stats: { kills: 12, elites: 1, deaths: 2, bounties: 3 },
+      visited: [HOME_STATION, 'xigu2'],
+    })
+    const migrated = migrateProfile(profileOf(a))
+    expect(migrated.applied).toEqual([])
+    const b = fresh()
+    restoreProfile(b, migrated.profile)
+    expect(profileOf(b)).toEqual(profileOf(a))
   })
 })

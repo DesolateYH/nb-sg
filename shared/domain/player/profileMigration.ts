@@ -16,8 +16,8 @@ import { bountyOf, isBountyId, type BountyState } from '../../bounty'
 import { sanitizeStats, emptyStats, type Stats } from '../../stats'
 import { sanitizeInventory } from './inventorySanitize'
 import { sanitizeVisited } from './visitedSanitize'
-import type { SavedProfile } from './profile'
-import type { ClassId, ItemId } from '../../types'
+import { restoreProfile, type SavedProfile } from './profile'
+import type { ClassId, ItemId, PlayerState } from '../../types'
 
 export interface MigrationResult {
   profile: SavedProfile
@@ -121,4 +121,22 @@ export function migrateProfile(raw: unknown): MigrationResult {
     },
     applied,
   }
+}
+
+/** 把任意原始存档搬好后直接恢复到活角色身上；迁移层不改 restoreProfile 的顺序 */
+export function restoreMigratedProfile(p: PlayerState, raw: unknown): MigrationResult {
+  const result = migrateProfile(raw)
+  restoreProfile(p, result.profile)
+  return result
+}
+
+/**
+ * 迁移幂等自检：搬一次之后再搬必须不再记修复，且产物逐字段一致。
+ * 老存档常常被反复读取，非幂等的迁移会让每次重登都换一份角色。
+ */
+export function migrationIdempotent(raw: unknown): boolean {
+  const first = migrateProfile(raw)
+  const second = migrateProfile(first.profile)
+  return JSON.stringify(first.profile) === JSON.stringify(second.profile)
+    && second.applied.length === 0
 }
