@@ -281,3 +281,140 @@ export function underworldAtlasRows(): UnderworldAtlasRow[] {
   }
   return rows
 }
+
+/**
+ * R5 不变量审计 —— 层级/封印门/腐蚀区三张表的数据体检。
+ *
+ * 可注入假表以自证审计有效：真数据必须零问题，坏数据必须逐项报出。
+ * 与 gateNetwork / coastline 的审计同一口径：不写状态、纯读取、问题清单可复现。
+ */
+export interface UnderworldAuditInput {
+  layers?: readonly UnderworldLayer[]
+  gates?: readonly SealGate[]
+  zones?: readonly CorruptionZone[]
+}
+
+export function auditUnderworldData(input: UnderworldAuditInput = {}): string[] {
+  const problems: string[] = []
+  const layers = input.layers ?? LAYERS
+  const gates = input.gates ?? SEAL_GATES
+  const zones = input.zones ?? CORRUPTION_ZONES
+
+  if (!Array.isArray(layers) || layers.length === 0) {
+    problems.push('层级表为空')
+    return problems
+  }
+  const layerIds = new Set<string>()
+  const layerNames = new Set<string>()
+  for (let i = 0; i < layers.length; i++) {
+    const l = layers[i]
+    if (!l || typeof l !== 'object') { problems.push(`层级 ${i} 不是对象`); continue }
+    if (!Number.isInteger(l.index) || l.index !== i) problems.push(`层级 ${i} 层序断档`)
+    if (typeof l.id !== 'string' || !l.id) problems.push(`层级 ${i} id 非法`)
+    else if (layerIds.has(l.id)) problems.push(`层级 ${l.id} 重复`)
+    else layerIds.add(l.id)
+    if (typeof l.name !== 'string' || !l.name) problems.push(`层级 ${i} 名称非法`)
+    else if (layerNames.has(l.name)) problems.push(`层级 ${l.name} 重复`)
+    else layerNames.add(l.name)
+    if (!Number.isFinite(l.depth) || l.depth <= 0 || l.depth > 1) problems.push(`层级 ${l.id} 深度越界`)
+    else if (i > 0 && l.depth <= layers[i - 1].depth) problems.push(`层级 ${l.id} 深度不增`)
+    if (!Number.isFinite(l.corruptionBase) || l.corruptionBase < 0 || l.corruptionBase > 1) {
+      problems.push(`层级 ${l.id} 腐蚀基数越界`)
+    } else if (i > 0 && l.corruptionBase <= layers[i - 1].corruptionBase) {
+      problems.push(`层级 ${l.id} 腐蚀基数不增`)
+    }
+    if (!Number.isFinite(l.returnCost) || l.returnCost <= 0) problems.push(`层级 ${l.id} 代价非法`)
+    if (typeof l.sealKey !== 'string') problems.push(`层级 ${l.id} 信物键非法`)
+    else if (i < layers.length - 1 && !l.sealKey) problems.push(`层级 ${l.id} 缺信物键`)
+    else if (i === layers.length - 1 && l.sealKey) problems.push(`层级 ${l.id} 最深层不应有信物键`)
+  }
+
+  if (!Array.isArray(gates) || gates.length !== layers.length - 1) {
+    problems.push('封印门数量与层级不匹配')
+  }
+  const gateFroms = new Set<number>()
+  for (const g of gates) {
+    if (!g || typeof g !== 'object') { problems.push('封印门不是对象'); continue }
+    if (!Number.isInteger(g.from) || !Number.isInteger(g.to) || g.to !== g.from + 1
+      || g.from < 0 || g.from >= layers.length - 1) {
+      problems.push(`封印门 ${g.id} 端点不相邻`)
+    }
+    const key = `${g.from}|${g.to}`
+    if (typeof g.key !== 'string' || !landmarkOf(g.key)) problems.push(`封印门 ${g.id} 信物无法解析`)
+    if (!Number.isFinite(g.minResistance) || g.minResistance <= 0 || g.minResistance >= 1) {
+      problems.push(`封印门 ${g.id} 阻力越界`)
+    }
+    if (!Number.isFinite(g.toll) || g.toll <= 0) problems.push(`封印门 ${g.id} 代价非法`)
+    if (Number.isInteger(g.from)) {
+      if (gateFroms.has(g.from)) problems.push(`封印门 ${key} 重复`)
+      else gateFroms.add(g.from)
+    }
+  }
+
+  if (!Array.isArray(zones) || zones.length === 0) {
+    problems.push('腐蚀区表为空')
+    return problems
+  }
+  const zoneLayers = new Set<number>()
+  for (const z of zones) {
+    if (!z || typeof z !== 'object') { problems.push('腐蚀区不是对象'); continue }
+    if (!Number.isInteger(z.layer) || z.layer < 0 || z.layer >= layers.length) {
+      problems.push(`腐蚀区 ${z.id} 层序越界`)
+    } else if (zoneLayers.has(z.layer)) problems.push(`腐蚀区 ${z.id} 重复`)
+    else zoneLayers.add(z.layer)
+    if (!Number.isFinite(z.x) || !Number.isFinite(z.y)
+      || z.x < 0 || z.x > UNDERWORLD_DOMAIN.width
+      || z.y < 0 || z.y > UNDERWORLD_DOMAIN.height) {
+      problems.push(`腐蚀区 ${z.id} 坐标越界`)
+    }
+    if (!Number.isFinite(z.radius) || z.radius <= 0) problems.push(`腐蚀区 ${z.id} 半径非法`)
+    if (!Number.isFinite(z.intensity) || z.intensity <= 0 || z.intensity > 1) {
+      problems.push(`腐蚀区 ${z.id} 强度越界`)
+    }
+  }
+  return problems
+}
+
+export interface UnderworldAudit {
+  ok: boolean
+  problems: string[]
+  layers: number
+  gates: number
+  zones: number
+  deterministic: boolean
+  frozen: boolean
+}
+
+/** 整域不变量审计：真表数据干净、逐点派生确定、导出表冻结。 */
+export function auditUnderworld(): UnderworldAudit {
+  const problems = auditUnderworldData()
+  let deterministic = true
+  for (const z of CORRUPTION_ZONES) {
+    if (corruptionAt(z.x, z.y, z.layer) !== corruptionAt(z.x, z.y, z.layer)) {
+      deterministic = false
+    }
+  }
+  for (let i = 0; i < LAYERS.length; i++) {
+    if (layerSign(i) !== layerSign(i) || layerOf(i) !== layerOf(i)) deterministic = false
+  }
+  const frozen = Object.isFrozen(LAYERS) && LAYERS.every((l) => Object.isFrozen(l))
+    && Object.isFrozen(SEAL_GATES) && SEAL_GATES.every((g) => Object.isFrozen(g))
+    && Object.isFrozen(CORRUPTION_ZONES) && CORRUPTION_ZONES.every((z) => Object.isFrozen(z))
+  return {
+    ok: problems.length === 0 && deterministic && frozen,
+    problems,
+    layers: LAYERS.length,
+    gates: SEAL_GATES.length,
+    zones: CORRUPTION_ZONES.length,
+    deterministic,
+    frozen,
+  }
+}
+
+// 三张表是全局常量：外部误改一层腐蚀或一道门会让所有派生悄悄漂移。
+for (const l of LAYERS) Object.freeze(l)
+Object.freeze(LAYERS)
+for (const g of SEAL_GATES) Object.freeze(g)
+Object.freeze(SEAL_GATES)
+for (const z of CORRUPTION_ZONES) Object.freeze(z)
+Object.freeze(CORRUPTION_ZONES)

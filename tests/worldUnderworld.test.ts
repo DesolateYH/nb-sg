@@ -11,7 +11,8 @@ import {
   CORRUPTION_ZONES, corruptionAt,
   planReturn, sealRelic, corruptionAtLandmark, returnAnchorFor,
   layerSign, gateNotice, underworldLegend, underworldAtlasRows,
-  type ExplorerState,
+  auditUnderworldData, auditUnderworld,
+  type ExplorerState, type UnderworldLayer, type SealGate, type CorruptionZone,
 } from '../shared/world/underworld'
 import { LANDMARKS, landmarkPos } from '../shared/world/landmarks'
 import { REGIONS } from '../shared/world/regions'
@@ -254,3 +255,71 @@ describe('underworld —— 派生数据与呈现', () => {
 function landmarkOfSafe(id: string): string {
   return LANDMARKS.find((l) => l.id === id)!.name
 }
+
+describe('underworld —— R5 不变量审计', () => {
+  it('真数据零问题，报告计数正确、确定且导出表冻结', () => {
+    expect(auditUnderworldData()).toEqual([])
+    const report = auditUnderworld()
+    expect(report.ok).toBe(true)
+    expect(report.problems).toEqual([])
+    expect(report.layers).toBe(9)
+    expect(report.gates).toBe(8)
+    expect(report.zones).toBe(9)
+    expect(report.deterministic).toBe(true)
+    expect(report.frozen).toBe(true)
+    expect(report).toEqual(auditUnderworld())
+  })
+
+  it('注入坏层级：层序断档/重名/腐蚀越界/深度不增都被抓出', () => {
+    const badLayers: UnderworldLayer[] = [
+      { ...LAYERS[0] },
+      { ...LAYERS[1], index: 5 },          // 层序断档
+      { ...LAYERS[2], id: LAYERS[0].id },  // id 重复
+      { ...LAYERS[3], corruptionBase: 2 }, // 腐蚀越界
+      { ...LAYERS[4], depth: 0.01 },       // 深度不增
+    ]
+    const problems = auditUnderworldData({ layers: badLayers })
+    expect(problems.some((p) => p.includes('层序'))).toBe(true)
+    expect(problems.some((p) => p.includes('重复'))).toBe(true)
+    expect(problems.some((p) => p.includes('腐蚀'))).toBe(true)
+    expect(problems.some((p) => p.includes('深度'))).toBe(true)
+  })
+
+  it('注入坏门：跨层/坏信物/坏阻力/重复门都被抓出', () => {
+    const badGates: SealGate[] = [
+      { ...SEAL_GATES[0], to: 5 },                 // 跨层
+      { ...SEAL_GATES[1], key: 'lm-no-such' },     // 信物无法解析
+      { ...SEAL_GATES[2], minResistance: NaN },    // 坏阻力
+      { ...SEAL_GATES[0] },                        // 重复 from
+    ]
+    const problems = auditUnderworldData({ gates: badGates })
+    expect(problems.some((p) => p.includes('相邻'))).toBe(true)
+    expect(problems.some((p) => p.includes('信物'))).toBe(true)
+    expect(problems.some((p) => p.includes('阻力'))).toBe(true)
+    expect(problems.some((p) => p.includes('重复'))).toBe(true)
+  })
+
+  it('注入坏腐蚀区：非有限坐标/非正半径/重复层都被抓出', () => {
+    const badZones: CorruptionZone[] = [
+      { ...CORRUPTION_ZONES[0], x: NaN },
+      { ...CORRUPTION_ZONES[1], radius: 0 },
+      { ...CORRUPTION_ZONES[2], layer: CORRUPTION_ZONES[0].layer },
+    ]
+    const problems = auditUnderworldData({ zones: badZones })
+    expect(problems.some((p) => p.includes('坐标'))).toBe(true)
+    expect(problems.some((p) => p.includes('半径'))).toBe(true)
+    expect(problems.some((p) => p.includes('重复'))).toBe(true)
+  })
+
+  it('冻结后误改导出表会抛错，算路/腐蚀读数不漂移', () => {
+    expect(Object.isFrozen(LAYERS)).toBe(true)
+    expect(Object.isFrozen(SEAL_GATES)).toBe(true)
+    expect(Object.isFrozen(CORRUPTION_ZONES)).toBe(true)
+    const l = LAYERS[0] as { returnCost: number }
+    let threw = false
+    try { l.returnCost = 9999 } catch { threw = true }
+    expect(threw).toBe(true)
+    expect(LAYERS[0].returnCost).toBe(2)
+    expect(corruptionAt(CORRUPTION_ZONES[0].x, CORRUPTION_ZONES[0].y, 0)).toBeGreaterThan(0)
+  })
+})
