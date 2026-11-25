@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { KEY } from '../client/input/Keys'
-import { UI_ALLOWED_KEYS, isUiAllowed, uiKeyAction } from '../client/input/uiAllowedKeys'
+import {
+  UI_ALLOWED_KEYS, isUiAllowed, uiKeyAction, uiKeyHints,
+} from '../client/input/uiAllowedKeys'
 
 describe('isUiAllowed 坏键码守门', () => {
   it('合法 code 与集合一致', () => {
@@ -35,6 +37,29 @@ describe('uiKeyAction 键位动作映射', () => {
   it('游戏动作键与坏输入没有动作映射', () => {
     for (const bad of [KEY.slots[0], KEY.useMedicine, KEY.stop, 'toString', null, 42]) {
       expect(uiKeyAction(bad)).toBeNull()
+    }
+  })
+})
+
+describe('uiKeyHints 提示行', () => {
+  it('按固定顺序给出六条「键位 + 动作」提示', () => {
+    expect(uiKeyHints()).toEqual([
+      'Enter 打开聊天',
+      'Escape 取消 / 关闭',
+      'Tab 打开菜单',
+      'F2 打开背包',
+      'KeyE 与 NPC 交易',
+      'KeyM 打开世界地图',
+    ])
+  })
+
+  it('提示行与集合同源：每条的键都在放行集合里且动作名一致', () => {
+    const hints = uiKeyHints()
+    expect(Object.isFrozen(hints)).toBe(true)
+    for (const line of hints) {
+      const code = line.split(' ')[0]
+      expect(isUiAllowed(code)).toBe(true)
+      expect(line).toBe(`${code} ${uiKeyAction(code)}`)
     }
   })
 })
