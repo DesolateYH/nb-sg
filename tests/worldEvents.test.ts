@@ -39,3 +39,30 @@ describe('WORLD_EVENTS 九域事件表', () => {
     expect(activeWorldEvents(4000).every((e) => WORLD_EVENTS.some((d) => d.id.startsWith(e.id.replace(/-\d+$/, ''))))).toBe(true)
   })
 })
+
+describe('worldEvents 畸形事件表与极值守门', () => {
+  it('外部塞进来的坏 id / 域键 / 种类不会泄漏到输出 id', () => {
+    const evil = { ...WORLD_EVENTS[0], id: 'weevil\n[ADMIN]', province: '???', kind: 'nope' as never }
+    const w = worldEventAt(20, evil)!
+    expect(w.id).toMatch(/^we-r\d+c\d-(caravan|storm|festival|boss)-\d+$/)
+    expect(w.id).not.toContain('\n')
+    expect(w.province).toBe(WORLD_EVENTS[0].province)
+  })
+
+  it('极小周期不会把轮次算出安全整数之外', () => {
+    const tiny = { ...WORLD_EVENTS[0], periodS: 1e-308, windowS: 1e-308, offsetS: Infinity }
+    const w = worldEventAt(20, tiny)!
+    expect(Number.isSafeInteger(w.index)).toBe(true)
+    expect(Number.isFinite(w.remainS)).toBe(true)
+    expect(w.id).toMatch(/-\d+$/)
+  })
+
+  it('坏 tick 与非对象事件表退化成合法窗口或 null，不抛', () => {
+    for (const tick of [NaN, Infinity, -Infinity, -1, -1e308, 1e308]) {
+      const w = worldEventAt(tick, WORLD_EVENTS[0])
+      if (w) expect(Number.isSafeInteger(w.index)).toBe(true)
+    }
+    expect(worldEventAt(20, null as never)).toBeNull()
+    expect(worldEventAt(20, 42 as never)).toBeNull()
+  })
+})

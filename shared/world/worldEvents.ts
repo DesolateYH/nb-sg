@@ -83,19 +83,28 @@ function cycleSeconds(tick: number): number {
 export function worldEventAt(tick: number, def: WorldEventDef): WorldEventWindow | null {
   if (!def || typeof def !== 'object') return null
   const t = cycleSeconds(tick)
-  const period = Number.isFinite(def.periodS) && def.periodS > 0 ? def.periodS : 360
-  const window = Number.isFinite(def.windowS) && def.windowS > 0
+  // 事件表虽是内部数据，但调用方可能传入被改坏的副本：周期太小会让轮次溢出
+  // 安全整数，域键/种类/id 里的换行会污染日志与广播。这里一律收窄到自有格式。
+  const period = Number.isFinite(def.periodS) && def.periodS >= 1
+    ? Math.min(def.periodS, 1e7) : 360
+  const window = Number.isFinite(def.windowS) && def.windowS >= 1
     ? Math.min(def.windowS, period) : 60
   const offset = Number.isFinite(def.offsetS) ? ((def.offsetS % period) + period) % period : 0
   const phase = ((t - offset) % period + period) % period
   if (phase >= window) return null
-  const index = Math.floor((t - offset) / period)
+  const rawIndex = Math.floor((t - offset) / period)
+  const index = Number.isSafeInteger(rawIndex) && rawIndex >= 0 ? rawIndex : 0
+  const province = typeof def.province === 'string' && /^r[0-2]c[0-2]$/.test(def.province)
+    ? def.province : WORLD_EVENTS[0].province
+  const kind = (KINDS as readonly string[]).includes(def.kind) ? def.kind : WORLD_EVENTS[0].kind
+  const name = typeof def.name === 'string' && def.name.length > 0
+    ? def.name : `${province}${NAMES[kind]}`
   return {
-    id: `${def.id}-${Math.max(0, index)}`,
-    province: def.province,
-    kind: def.kind,
-    name: def.name,
-    index: Math.max(0, index),
+    id: `we-${province}-${kind}-${index}`,
+    province,
+    kind,
+    name,
+    index,
     elapsedS: phase,
     remainS: window - phase,
   }
