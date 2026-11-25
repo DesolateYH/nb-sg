@@ -54,6 +54,45 @@ export function inventorySummary(
 }
 
 /**
+ * 背包坏槽审计 —— 把「这一格为什么没算进摘要」拆成几类可显示的计数。
+ *
+ * inventorySummary 遇到坏槽只是一声不响地跳过，玩家看到「用了 12 格」却数不出
+ * 为什么和背包装的件数对不上（坏快照、滚动发布的新物品、旧存档缺字段）。
+ * 审计层把每一类坏法分开数，背包页才能给出「坏数据 N 格已忽略」这种能解释
+ * 落差的读数。仍是纯函数，坏输入退化成全 0，不抛错。
+ */
+export interface SlotAudit {
+  /** 数组长度（含空位） */
+  total: number
+  /** itemId 是字符串的槽位数 —— 与 inventorySummary.used 同一套判定 */
+  used: number
+  /** 槽位是对象但 itemId 不是字符串 */
+  missingId: number
+  /** itemId 是字符串但 ITEMS 里查不到（含原型链键） */
+  unknownId: number
+  /** 物品认识但 count 非有限或负数 */
+  badCount: number
+  /** 空位：null / undefined / 非对象 */
+  phantom: number
+}
+
+export function inventorySlotAudit(inv: readonly InventorySlot[] | null | undefined): SlotAudit {
+  const out: SlotAudit = {
+    total: 0, used: 0, missingId: 0, unknownId: 0, badCount: 0, phantom: 0,
+  }
+  if (!Array.isArray(inv)) return out
+  out.total = inv.length
+  for (const s of inv) {
+    if (!s || typeof s !== 'object') { out.phantom++; continue }
+    if (typeof s.itemId !== 'string') { out.missingId++; continue }
+    out.used++
+    if (!Object.prototype.hasOwnProperty.call(ITEMS, s.itemId)) { out.unknownId++; continue }
+    if (!Number.isFinite(s.count) || s.count < 0) out.badCount++
+  }
+  return out
+}
+
+/**
  * 物品 id → 它的 kind。**纯函数**，坏 id（坏快照、滚动发布的新物品、原型键）
  * 退化成 `'unknown'` 而不是让 `ITEMS[id].kind` 把整页打白。背包页靠它决定
  * 一格能不能点「使用」。
