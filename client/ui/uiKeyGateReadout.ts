@@ -13,6 +13,7 @@
  * 键名/动作名沿用 `keyHints.keyLabel` 与 `uiAllowedKeys.uiKeyAction`，不另造词。
  * demo 自创：下面的说明句与「保留/丢弃/清空」三种措辞都是自创文案。
  */
+import { KEY } from '../input/Keys'
 import { UI_ALLOWED_KEYS, isUiAllowed, uiKeyAction } from '../input/uiAllowedKeys'
 import { keyLabel } from './keyHints'
 
@@ -125,4 +126,42 @@ export function uiGateExplanation(uiActive: unknown): string {
     return `${head}。放行键 ${uiAllowedSummary()} 的边沿保留，其余游戏键边沿丢弃`
   }
   return `${head}。所有未取走的按键边沿清空`
+}
+
+/**
+ * 窄审计：只读核对本读数层的边沿判据与 `Keys.uiActive` setter 是否逐条对应。
+ * 只覆盖三类确定情形，不构造、不触碰 null / 代理 / hostile 输入：
+ *   1. 放行键：开界面时保留、关界面时清空 —— 对应 setter 的
+ *      `if (!UI_ALLOWED.has(code)) pressed.delete(code)` 与 `pressed.clear()`；
+ *   2. 一个明确的游戏键：开界面时丢弃（对应非放行边沿被删）；
+ *   3. 放行键集锚定到真实 `UI_ALLOWED_KEYS` 导出与 KEY 的六个 UI 开关键，
+ *      少一个（被移除）或多一个都会报出。
+ *
+ * `allowed` 可传入待核对的候选集合，默认就是真实导出；违规返回可读清单，
+ * 空数组表示一致。
+ */
+export function uiKeyGateAudit(
+  allowed: ReadonlySet<string> = UI_ALLOWED_KEYS,
+): string[] {
+  const out: string[] = []
+  // (1) 放行键：开→保留、关→清空
+  for (const code of allowed) {
+    if (pendingKeyFate(code, true) !== 'kept') out.push(`${code}：打开时应保留`)
+    if (pendingKeyFate(code, false) !== 'cleared') out.push(`${code}：关闭时应清空`)
+  }
+  // (2) 明确的游戏键（金创药 D）：开→丢弃
+  const gameKey = KEY.useMedicine
+  if (allowed.has(gameKey)) {
+    out.push(`${gameKey}：不应落在放行集合`)
+  } else if (pendingKeyFate(gameKey, true) !== 'discarded') {
+    out.push(`${gameKey}：打开时应丢弃`)
+  }
+  // (3) 锚定：候选集合须等于真实导出，且 KEY 的六个开关键一个都不能少
+  if (allowed.size !== UI_ALLOWED_KEYS.size || [...allowed].some((c) => !UI_ALLOWED_KEYS.has(c))) {
+    out.push('放行键集与 UI_ALLOWED_KEYS 不符')
+  }
+  for (const code of [KEY.chat, KEY.cancel, KEY.menu, KEY.bag, KEY.shop, KEY.map]) {
+    if (!allowed.has(code)) out.push(`${code}：不在放行集合`)
+  }
+  return out
 }
