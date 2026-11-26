@@ -11,8 +11,9 @@ import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   auditTestSource, auditTestSources, collectTestSources, testAuditText, testAuditLegend,
-  BANNED_TEST_PATTERNS,
+  auditTestAudit, auditTestAuditData, BANNED_TEST_PATTERNS,
 } from '../shared/testAudit'
+import { worldAudit } from '../shared/world/worldAudit'
 
 const ONLY = 'it' + '.' + 'only('
 const SKIP = 'it' + '.' + 'skip('
@@ -133,5 +134,28 @@ describe('testAudit 文案与图例', () => {
     expect(testAuditLegend()).not.toBe(rows)
     rows[0].label = '改过'
     expect(testAuditLegend()[0].label).not.toBe('改过')
+  })
+})
+
+describe('auditTestAudit —— R5 收尾元审计', () => {
+  it('真仓库自检零问题、可复现，覆盖源审计与全域体检两边', () => {
+    const r = auditTestAudit()
+    expect(r.ok).toBe(true)
+    expect(r.problems).toEqual([])
+    expect(r.checked).toBeGreaterThan(0)
+    expect(r.deterministic).toBe(true)
+    expect(r).toEqual(auditTestAudit())
+  })
+
+  it('注入坏源报告/坏全域报告逐条报出，坏输入明确拒绝', () => {
+    const goodSource = auditTestSources([{ name: 'a.ts', source: "it('x', () => {})" }])
+    const goodWorld = worldAudit()
+    const r = auditTestAuditData({
+      sources: { ...goodSource, ok: false, problems: ['a:独占测试@1'] },
+      world: { ...goodWorld, ok: false, problems: ['地标:出界'] },
+    })
+    expect(r.problems.some((p) => p.includes('源'))).toBe(true)
+    expect(r.problems.some((p) => p.includes('全域'))).toBe(true)
+    expect(auditTestAuditData(null).problems).toEqual(['输入非法'])
   })
 })

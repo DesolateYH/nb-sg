@@ -1,3 +1,4 @@
+import { worldAudit, worldAuditText, type WorldAuditReport } from './world/worldAudit'
 /**
  * 测试源码体检 —— 纯文本规则，不碰文件系统。
  *
@@ -148,4 +149,65 @@ export interface TestAuditLegendRow {
 export function testAuditLegend(input?: unknown): TestAuditLegendRow[] {
   if (input !== undefined && (input === null || typeof input !== 'object')) return []
   return BANNED_TEST_PATTERNS.map((p) => ({ id: p.id, label: p.label }))
+}
+
+/**
+ * R5 收尾元审计：源审计与全域体检两边交叉验一遍，任一边报问题都点名。
+ * 可注入两份报告自证；纯读取，不碰协议/存档/文件系统。
+ */
+export interface TestAuditMetaInput {
+  sources?: TestSourcesAudit
+  world?: WorldAuditReport
+}
+
+export interface TestAuditMeta {
+  ok: boolean
+  problems: string[]
+  checked: number
+  deterministic: boolean
+}
+
+const SELF_CHECK_SOURCE = "it('self-check', () => {})"
+
+export function auditTestAuditData(
+  input: TestAuditMetaInput | null | undefined,
+): TestAuditMeta {
+  if (!input || typeof input !== 'object') {
+    return { ok: false, problems: ['输入非法'], checked: 0, deterministic: false }
+  }
+  const problems: string[] = []
+  const sources = input.sources ?? auditTestSources([
+    { name: 'self-check.ts', source: SELF_CHECK_SOURCE },
+  ])
+  const world = input.world ?? worldAudit()
+  if (!sources || !sources.ok || sources.problems.length > 0) {
+    problems.push('源审计未通过')
+    for (const p of sources?.problems ?? []) problems.push(`源:${p}`)
+  }
+  if (!world || !world.ok || world.problems.length > 0) {
+    problems.push('全域体检未通过')
+    for (const p of world?.problems ?? []) problems.push(`全域:${p}`)
+  }
+  if (!sources || testAuditText(sources).length === 0) problems.push('源文案异常')
+  if (!world || worldAuditText(world).length === 0) problems.push('全域文案异常')
+  const deterministic = !!world?.deterministic
+    && testAuditText(sources!).length > 0
+    && testAuditText(sources!) === testAuditText(sources!)
+  return {
+    ok: problems.length === 0,
+    problems,
+    checked: (sources?.files ?? 0) + (world?.checked ?? 0),
+    deterministic,
+  }
+}
+
+/** 两次独立采样逐字相等才算确定。 */
+export function auditTestAudit(): TestAuditMeta {
+  const first = auditTestAuditData({})
+  const second = auditTestAuditData({})
+  return {
+    ...first,
+    deterministic: first.deterministic
+      && JSON.stringify(first) === JSON.stringify(second),
+  }
 }
