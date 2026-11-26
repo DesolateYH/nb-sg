@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { HOME_STATION, WAYSTATIONS } from '../shared/waystation'
 import {
   FOG_RADIUS, fogMask, fogCoverage, fogFrontier, fogClearingAt, fogReveals,
+  fogVisibleAt,
 } from '../shared/world/fogReveal'
 
 /** 探索迷雾：判据全部从 WAYSTATIONS 与 visited 现算，纯数据不进存档。 */
@@ -60,6 +61,30 @@ describe('fogReveal frontier 与光照半径', () => {
     const after = fogClearingAt(far.x, far.y, ['xigu1'])
     expect(after).toBeGreaterThanOrEqual(before)
     expect(after).toBe(FOG_RADIUS)
+  })
+})
+
+describe('fogReveal 可见性边界', () => {
+  it('阈值合法时按光照半径判定', () => {
+    const home = WAYSTATIONS.find((w) => w.id === HOME_STATION)!
+    expect(fogVisibleAt(home.x, home.y, [], 1)).toBe(true)
+    expect(fogVisibleAt(home.x + FOG_RADIUS, home.y, [], 1)).toBe(true)
+    expect(fogVisibleAt(home.x + FOG_RADIUS * 2, home.y, [], 1)).toBe(false)
+  })
+
+  it('坏坐标 / 坏阈值一律不可见，不产 NaN 判定', () => {
+    const home = WAYSTATIONS.find((w) => w.id === HOME_STATION)!
+    expect(fogVisibleAt(NaN, home.y, [], 1)).toBe(false)
+    expect(fogVisibleAt(Infinity, home.y, [], 1)).toBe(false)
+    expect(fogVisibleAt(home.x, home.y, [], NaN)).toBe(false)
+    expect(fogVisibleAt(home.x, home.y, [], Infinity)).toBe(false)
+    expect(fogVisibleAt(home.x, home.y, [], -1)).toBe(false)
+  })
+
+  it('零阈值下只要半径大于 0 就可见，边界外仍不可见', () => {
+    const home = WAYSTATIONS.find((w) => w.id === HOME_STATION)!
+    expect(fogVisibleAt(home.x + FOG_RADIUS, home.y, [], 0)).toBe(true)
+    expect(fogVisibleAt(home.x + FOG_RADIUS * 2, home.y, [], 0)).toBe(false)
   })
 })
 
