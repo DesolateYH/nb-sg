@@ -6,6 +6,7 @@
  * 不进协议、不进存档；返回值均为副本，调用方改不动内部表。
  */
 import { REGIONS, regionAt, regionOf, type RegionId } from './regions'
+import { regionDiscovery } from './explore'
 
 export interface ProvinceFlag {
   primary: string
@@ -85,6 +86,20 @@ export function provinceLoreAt(x: number, y: number): ProvinceLore | null {
     dialect: LORE[region.id].dialect,
     flag: { ...LORE[region.id].flag },
   }
+}
+
+export interface ProvinceAtlasRow extends ProvinceLore {
+  discovered: boolean
+}
+
+/** 图志逐带行：域志 + 是否踏勘过，发现判据复用 regionDiscovery（与探索进度同源）。 */
+export function provinceAtlasRows(visitedWaystations: readonly string[]): ProvinceAtlasRow[] {
+  const discovered = regionDiscovery(visitedWaystations)
+  return allProvinceLore().map((r) => ({
+    ...r,
+    flag: { ...r.flag },
+    discovered: discovered[r.id] ?? false,
+  }))
 }
 
 /** 逐带计数：id 列表是外部输入，只认真 id，原型链键与坏值忽略。 */

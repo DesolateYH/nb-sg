@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { REGIONS } from '../shared/world/regions'
 import {
   allProvinceLore, provinceLabel, provinceMyth, provinceDialect, provinceFlag,
-  provinceLoreAt, provinceTally,
+  provinceLoreAt, provinceTally, provinceAtlasRows,
 } from '../shared/world/provinceLore'
 
 describe('provinceLore 坐标与坏输入守门', () => {
@@ -21,6 +21,23 @@ describe('provinceLore 坐标与坏输入守门', () => {
     expect(tally.creek).toBe(2)
     expect(Object.prototype.hasOwnProperty.call(tally, 'toString')).toBe(false)
     expect(provinceTally(null as unknown as string[]).bamboo).toBe(0)
+  })
+})
+
+describe('provinceLore 与探索进度集成', () => {
+  it('图志逐带列出域志与「是否已踏勘」，判据来自 regionDiscovery', () => {
+    const rows = provinceAtlasRows([])
+    expect(rows.length).toBe(REGIONS.length)
+    expect(rows[0]).toMatchObject({ id: 'bamboo', discovered: false })
+    expect(rows[0].name).toBe(REGIONS[0].name)
+    expect(rows[0].myth.length).toBeGreaterThan(0)
+  })
+
+  it('踏勘过溪谷驿站后溪谷带标为已发现，坏输入按空', () => {
+    const rows = provinceAtlasRows(['xigu1'])
+    expect(rows.find((r) => r.id === 'creek')?.discovered).toBe(true)
+    expect(rows.find((r) => r.id === 'ruins')?.discovered).toBe(false)
+    expect(provinceAtlasRows(null as unknown as string[])[0].discovered).toBe(false)
   })
 })
 
