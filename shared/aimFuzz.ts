@@ -192,3 +192,98 @@ export function aimLandingText(
 ): string {
   return aimLandingRows(fx, range).map((r) => `${r.name} ${r.value}`).join(' · ')
 }
+
+// ---------- 不变量审计 ----------
+
+export interface AimOverflowAudit {
+  ok: boolean
+  samples: number
+  mismatch: string[]
+}
+
+/** 固定种子 LCG：审计可复现，调用顺序不影响结果。 */
+function auditRng(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+/**
+ * 对落点 fuzz 层做确定性一致性抽查：静态守则（距离/单位向/射程/地图）每次都查；
+ * 随机样本覆盖近点、超大坐标、半边 Na、无目标、图内点，检查包装与权威夹取逐位
+ * 一致、落点恒在图内、超程判定与射程判定互补、落点不越过射程、同输入两次相同、
+ * 四格文案与读数一致。samples 非整数 / 负数按 0，上限 1000。
+ */
+export function aimOverflowAudit(samples = 200): AimOverflowAudit {
+  const total = Number.isInteger(samples) ? Math.max(0, Math.min(1000, samples)) : 0
+  const mismatch: string[] = []
+
+  if (aimDistance(3, 4) !== 5 || aimUnit(3, 4).x !== 0.6 ||
+      aimUnit(3, 4).y !== 0.8) {
+    mismatch.push('static distance/unit')
+  }
+  if (!aimWithinRange(3, 4, 5) || aimWithinRange(NaN, 1, 5)) {
+    mismatch.push('static range')
+  }
+  if (normalizeAimMap(null).width !== 9600) mismatch.push('static map')
+
+  const rand = auditRng(0x51a17e1)
+  for (let k = 0; k < total; k++) {
+    const px = rand() * 9600
+    const py = rand() * 9600
+    const facing = rand() * Math.PI * 2
+    const roll = rand()
+    const range = roll < 0.15 ? NaN : roll < 0.3 ? -1 : rand() * 500
+    const kind = Math.floor(rand() * 5)
+    let tx: number | undefined
+    let ty: number | undefined
+    if (kind === 0) {
+      tx = px + (rand() - 0.5) * 400
+      ty = py + (rand() - 0.5) * 400
+    } else if (kind === 1) {
+      tx = (rand() < 0.5 ? 1 : -1) * 1e308
+      ty = (rand() < 0.5 ? 1 : -1) * 1e308
+    } else if (kind === 2) {
+      tx = NaN
+      ty = rand() * 9600
+    } else if (kind === 4) {
+      tx = rand() * 9600
+      ty = rand() * 9600
+    }
+    const fx: AimFxInput = { x: px, y: py, facing, tx, ty }
+
+    const cmp = aimFxCompare(fx, range)
+    if (!cmp.matches) mismatch.push(`sample ${k}: wrapper drift`)
+    if (!aimLandingInBounds(BAJUN_EAST, cmp.point)) {
+      mismatch.push(`sample ${k}: landing out of bounds`)
+    }
+    const info = aimLandingInfo(BAJUN_EAST, px, py, facing, range, tx, ty)
+    if (!info.inBounds) mismatch.push(`sample ${k}: info bounds`)
+
+    const has = tx !== undefined && ty !== undefined &&
+      Number.isFinite(tx) && Number.isFinite(ty)
+    if (has && Number.isFinite(range) && range >= 0 &&
+        info.rangeLimited === aimWithinRange(tx! - px, ty! - py, range)) {
+      mismatch.push(`sample ${k}: range verdict`)
+    }
+    if (has && Number.isFinite(range) && range > 0) {
+      const d = aimDistance(cmp.point.x - px, cmp.point.y - py)
+      if (d > range + 1e-6) mismatch.push(`sample ${k}: landing beyond range`)
+    }
+
+    const again = aimFxLanding(fx, range)
+    if (again.x !== cmp.point.x || again.y !== cmp.point.y) {
+      mismatch.push(`sample ${k}: non-deterministic`)
+    }
+    const rows = aimLandingRows(fx, range)
+    const text = aimLandingText(fx, range)
+    if (rows.length !== 4 ||
+        !rows.every((r) => text.includes(`${r.name} ${r.value}`))) {
+      mismatch.push(`sample ${k}: presentation drift`)
+    }
+  }
+
+  return { ok: mismatch.length === 0, samples: total, mismatch }
+}
