@@ -4,16 +4,18 @@ import { KEY, PREVENT, Keys } from '../client/input/Keys'
 interface FakeKeyEvent {
   code: string
   target?: unknown
+  repeat?: boolean
   prevented: number
   stopped: number
   preventDefault(): void
   stopImmediatePropagation(): void
 }
 
-function ev(code: string, target?: unknown): FakeKeyEvent {
+function ev(code: string, target?: unknown, repeat = false): FakeKeyEvent {
   const e: FakeKeyEvent = {
     code,
     target,
+    repeat,
     prevented: 0,
     stopped: 0,
     preventDefault() {
@@ -174,5 +176,24 @@ describe('Keys 的按键守卫', () => {
     fire('keydown', ev(KEY.chat))
     keys.uiActive = true
     expect(keys.consumePress(KEY.chat)).toBe(true)
+  })
+
+  it('菜单里按住的游戏键，关菜单后不能靠自动重复补出一次边沿', () => {
+    const { keys, fire } = harness()
+    keys.uiActive = true
+    // 在菜单里按下 D —— 被 UI 闸挡掉，但这一下是「物理按住」的开始。
+    fire('keydown', ev(KEY.useMedicine))
+    expect(keys.consumePress(KEY.useMedicine)).toBe(false)
+    // 仍按着，浏览器发自动重复；UI 还开着，仍然不算游戏输入。
+    fire('keydown', ev(KEY.useMedicine, undefined, true))
+    expect(keys.consumePress(KEY.useMedicine)).toBe(false)
+    // 用 Esc 关菜单时 D 还没松手；同一次按住的重复不该在关菜单那一刻变成喝药。
+    keys.uiActive = false
+    fire('keydown', ev(KEY.useMedicine, undefined, true))
+    expect(keys.consumePress(KEY.useMedicine)).toBe(false)
+    // 真松开后再按，仍要有新边沿 —— 别把守门做成永久禁键。
+    fire('keyup', ev(KEY.useMedicine))
+    fire('keydown', ev(KEY.useMedicine))
+    expect(keys.consumePress(KEY.useMedicine)).toBe(true)
   })
 })

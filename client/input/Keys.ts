@@ -127,8 +127,15 @@ export class Keys {
   private onDown = (e: KeyboardEvent): void => {
     if (!e.repeat) this.onGesture?.()
     if (!this.guard(e)) return
-    if (this.uiActive && !UI_ALLOWED.has(e.code)) return
-    if (!this.held.has(e.code)) this.pressed.add(e.code)
+    if (!this.held.has(e.code)) {
+      if (this.uiActive && !UI_ALLOWED.has(e.code)) {
+        // UI 挡着的键也要记「物理按住」。否则在菜单里按住 D，用 Esc 关菜单时
+        // 手还没松，浏览器随后的 repeat keydown 会被当成新边沿，当场喝一瓶药。
+        this.held.add(e.code)
+        return
+      }
+      this.pressed.add(e.code)
+    }
     this.held.add(e.code)
   }
 
