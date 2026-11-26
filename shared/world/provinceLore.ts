@@ -5,7 +5,7 @@
  * （官方只有「巴郡东郊」一个地名，没有这套分区传说）。全部只读纯数据，
  * 不进协议、不进存档；返回值均为副本，调用方改不动内部表。
  */
-import { REGIONS, regionOf, type RegionId } from './regions'
+import { REGIONS, regionAt, regionOf, type RegionId } from './regions'
 
 export interface ProvinceFlag {
   primary: string
@@ -72,4 +72,26 @@ export function provinceDialect(id: unknown): string {
 
 export function provinceFlag(id: unknown): ProvinceFlag | null {
   return own(id) ? { ...LORE[id].flag } : null
+}
+
+/** 世界坐标落在哪带就取哪带域志；regionAt 负责几何与守门，坏坐标给 null。 */
+export function provinceLoreAt(x: number, y: number): ProvinceLore | null {
+  const region = regionAt(x, y)
+  if (!region) return null
+  return {
+    id: region.id,
+    name: region.name,
+    myth: LORE[region.id].myth,
+    dialect: LORE[region.id].dialect,
+    flag: { ...LORE[region.id].flag },
+  }
+}
+
+/** 逐带计数：id 列表是外部输入，只认真 id，原型链键与坏值忽略。 */
+export function provinceTally(ids: readonly string[]): Record<RegionId, number> {
+  const out = {} as Record<RegionId, number>
+  for (const r of REGIONS) out[r.id] = 0
+  if (!Array.isArray(ids)) return out
+  for (const id of ids) if (own(id)) out[id]++
+  return out
 }
