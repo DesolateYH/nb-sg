@@ -1,0 +1,181 @@
+/**
+ * 世界地图标记与图例 —— 把散在各张表里的「图上该画什么」汇成一处。
+ *
+ * 为什么要有这一层：worldMap.ts 已经会给旧四带画驿站 / 精英 / 地标，但九域大世界
+ * 的域名、关隘、世界首领、渡口各有各的出处（gateNetwork / worldBoss / waystationLore /
+ * landmarks）。地图要画一张完整的九域图，不能到每个模块里各抄一遍坐标公式：那会让
+ * 「域中心在哪」「关隘锚点在哪」出现两份定义，一改就漂。这里统一从既有静态表现算，
+ * 不新增任何实体 id、不进协议、不进存档，纯数据可在 node 下直接单测。
+ *
+ * 坐标来源逐项说明：
+ * - 九域：GATE_NODES 是行优先 3×3 格栅，下标即列/行，中心 = CENTER + (index-1)*MAP，
+ *   与 gateNetwork.gateAnchor 用的是同一套坐标系，不另抄一张格表。
+ * - 关隘：gateAnchor（相邻域中心的中点）；名字/ id 直接取 GATES。
+ * - 世界首领：候选点取 MOB_SPAWNS 的 elite 刷新点；当前那一只完全交给 worldBossAt。
+ * - 渡口：本 worktree 尚无 coastline.ts，所以不新造港口实体 —— 从既有驿站碑文
+ *   （waystationLore）里带「渡 / 岸 / 筏」的节点派生，坐标仍走驿站表；
+ *   浅滩渡本就是地标，留在地标类别，不在渡口里重复一次（id 全局唯一）。
+ * - 地标：LANDMARKS + landmarkPos。
+ *
+ * ⚠ 图例分组文字（九域 / 关隘 / 世界首领 / 渡口 / 地标）与 boss 候选点的「守关精英」
+ * 前缀是 demo 自创的展示文案；所有 id 与名字都是既有表里的真值。
+ */
+import { CENTER_X, CENTER_Y, MAP_H, MAP_W } from '../constants'
+import { MOB_SPAWNS, MOBS } from '../mobs'
+import { waystationOf } from '../waystation'
+import { worldBossAt } from '../worldBoss'
+import { GATE_NODES, GATES, gateAnchor, gateNodeName } from './gateNetwork'
+import { LANDMARKS, landmarkPos } from './landmarks'
+import { allWaystationLore } from './waystationLore'
+
+export type WorldMarkerKind = 'province' | 'gate' | 'boss' | 'port' | 'landmark'
+
+export interface WorldMarker {
+  /** 既有实体的 id：GateNode / GateId / spawn id / WaystationId / 地标 id */
+  id: string
+  kind: WorldMarkerKind
+  /** 既有名字或既有碑文标题 */
+  name: string
+  x: number
+  y: number
+  /** 图例分组文字 */
+  group: string
+}
+
+export interface WorldLegendRow {
+  kind: WorldMarkerKind
+  label: string
+  count: number
+}
+
+/** 九域标记：中心按格栅下标现算，名字走 gateNodeName（坏 id 已有守门） */
+export function provinceMarkers(): WorldMarker[] {
+  return GATE_NODES.map((node, i) => ({
+    id: node,
+    kind: 'province',
+    name: gateNodeName(node),
+    x: CENTER_X + ((i % 3) - 1) * MAP_W,
+    y: CENTER_Y + (Math.floor(i / 3) - 1) * MAP_H,
+    group: '九域',
+  }))
+}
+
+/** 十二道关隘：锚点复用 gateAnchor，锚点算不出来的行直接跳过，绝不产出 NaN */
+export function gateMarkers(): WorldMarker[] {
+  const out: WorldMarker[] = []
+  for (const g of GATES) {
+    const a = gateAnchor(g.id)
+    if (!a) continue
+    out.push({ id: g.id, kind: 'gate', name: g.name, x: a.x, y: a.y, group: '关隘' })
+  }
+  return out
+}
+
+/** 世界首领候选点：六只守关精英的既有刷新点，名字拼既有怪名 */
+export function bossMarkers(): WorldMarker[] {
+  const out: WorldMarker[] = []
+  for (const s of MOB_SPAWNS) {
+    if (!s.elite) continue
+    out.push({
+      id: s.id,
+      kind: 'boss',
+      name: `守关精英·${MOBS[s.type]?.name ?? ''}`,
+      x: s.x,
+      y: s.y,
+      group: '世界首领',
+    })
+  }
+  return out
+}
+
+/** 当前世界首领：窗口/轮换/倍率全部交给 worldBossAt，这里只换一种表现形状 */
+export function activeBossMarker(tick: number): WorldMarker | null {
+  const b = worldBossAt(tick)
+  if (!b) return null
+  return { id: b.id, kind: 'boss', name: b.name, x: b.x, y: b.y, group: '世界首领' }
+}
+
+/** 碑文/名字里写明渡口、水岸或竹筏的既有节点 */
+const CROSSING_WORD = /渡|岸|筏/
+
+/**
+ * 渡口标记：从既有驿站碑文派生，id 都是真驿站，不新造港口实体。
+ * 坐标取驿站表，碑文标题比驿站名更能说明「这是个渡口」；地标另归 landmark，
+ * 同一个实体不在两类里各画一次（markerById 才有唯一解）。
+ */
+export function portMarkers(): WorldMarker[] {
+  const out: WorldMarker[] = []
+  for (const lore of allWaystationLore()) {
+    if (!CROSSING_WORD.test(lore.title) && !CROSSING_WORD.test(lore.text)) continue
+    const w = waystationOf(lore.id)
+    if (!w) continue
+    out.push({
+      id: w.id,
+      kind: 'port',
+      name: lore.title || w.name,
+      x: w.x,
+      y: w.y,
+      group: '渡口',
+    })
+  }
+  return out
+}
+
+/** 地标标记：八处既有地标，坐标由 landmarkPos 现算 */
+export function landmarkMarkers(): WorldMarker[] {
+  return LANDMARKS.map((l) => {
+    const p = landmarkPos(l)
+    return { id: l.id, kind: 'landmark', name: l.name, x: p.x, y: p.y, group: '地标' }
+  })
+}
+
+/**
+ * 一张图上要画的全部标记。顺序固定为九域 → 关隘 → 世界首领 → 渡口 → 地标：
+ * 画法按这个顺序逐层叠，后画的压在先画的上面。
+ */
+export function worldMarkers(): WorldMarker[] {
+  return [
+    ...provinceMarkers(),
+    ...gateMarkers(),
+    ...bossMarkers(),
+    ...portMarkers(),
+    ...landmarkMarkers(),
+  ]
+}
+
+const LEGEND_ORDER: readonly WorldMarkerKind[] = [
+  'province', 'gate', 'boss', 'port', 'landmark',
+]
+const LEGEND_LABEL: Record<WorldMarkerKind, string> = {
+  province: '九域',
+  gate: '关隘',
+  boss: '世界首领',
+  port: '渡口',
+  landmark: '地标',
+}
+
+/** 图例逐类计数：从当次标记现算，不写死数量；返回新对象，改一行不影响下次调用 */
+export function worldMarkerLegend(): WorldLegendRow[] {
+  const marks = worldMarkers()
+  return LEGEND_ORDER.map((kind) => ({
+    kind,
+    label: LEGEND_LABEL[kind],
+    count: marks.filter((m) => m.kind === kind).length,
+  }))
+}
+
+/** 按既有 id 取标记；外部 id 先收窄为字符串，原型链键与坏值回 null */
+export function markerById(id: unknown): WorldMarker | null {
+  if (typeof id !== 'string') return null
+  return worldMarkers().find((m) => m.id === id) ?? null
+}
+
+/** 九域标记集合的 id 列表（顺序同 GATE_NODES），供图例/自检复用 */
+export function provinceMarkerIds(): string[] {
+  return provinceMarkers().map((m) => m.id)
+}
+
+/** 图上真有这个 id 吗？坏输入回 false，不抛错 */
+export function hasWorldMarker(id: unknown): boolean {
+  return markerById(id) !== null
+}

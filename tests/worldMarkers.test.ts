@@ -1,0 +1,133 @@
+import { describe, it, expect } from 'vitest'
+import {
+  provinceMarkers, gateMarkers, bossMarkers, activeBossMarker,
+  portMarkers, landmarkMarkers, worldMarkers, worldMarkerLegend, markerById,
+  type WorldMarkerKind,
+} from '../shared/world/worldMarkers'
+import { CENTER_X, CENTER_Y, MAP_W, MAP_H, TICK_RATE } from '../shared/constants'
+import { GATE_NODES, GATES, GATE_NODE_NAMES, gateAnchor } from '../shared/world/gateNetwork'
+import { MOB_SPAWNS, MOBS } from '../shared/mobs'
+import { WAYSTATIONS, waystationOf } from '../shared/waystation'
+import { LANDMARKS, landmarkPos } from '../shared/world/landmarks'
+
+describe('世界地图标记 worldMarkers', () => {
+  it('九域标记：id/名字取 GATE_NODES 与 GATE_NODE_NAMES，坐标按 3×3 格栅现算', () => {
+    const marks = provinceMarkers()
+    expect(marks).toHaveLength(9)
+    expect(marks.map((m) => m.id)).toEqual([...GATE_NODES])
+    expect(marks.map((m) => m.name)).toEqual(GATE_NODES.map((n) => GATE_NODE_NAMES[n]))
+    // GATE_NODES 是行优先：下标直接给出列/行，不另抄一份格表
+    marks.forEach((m, i) => {
+      expect(m.kind).toBe('province' as WorldMarkerKind)
+      expect(m.group).toBe('九域')
+      expect(m.x).toBe(CENTER_X + ((i % 3) - 1) * MAP_W)
+      expect(m.y).toBe(CENTER_Y + (Math.floor(i / 3) - 1) * MAP_H)
+    })
+    // 中州在格栅正中，正好是旧地图中心
+    expect(marks[4]).toMatchObject({ id: 'zhongzhou', x: CENTER_X, y: CENTER_Y })
+  })
+
+  it('关隘标记：十二道关全部有真 id、名字与 gateAnchor 锚点', () => {
+    const marks = gateMarkers()
+    expect(marks).toHaveLength(12)
+    expect(marks.map((m) => m.id)).toEqual(GATES.map((g) => g.id))
+    marks.forEach((m) => {
+      expect(m.kind).toBe('gate' as WorldMarkerKind)
+      expect(m.group).toBe('关隘')
+      expect(m.name).toBe(GATES.find((g) => g.id === m.id)!.name)
+      expect(m).toMatchObject(gateAnchor(m.id)!)
+    })
+  })
+
+  it('守关精英标记来自既有 elite 刷新点，不新增实体', () => {
+    const marks = bossMarkers()
+    const elites = MOB_SPAWNS.filter((s) => s.elite)
+    expect(marks).toHaveLength(elites.length)
+    marks.forEach((m, i) => {
+      expect(m.kind).toBe('boss' as WorldMarkerKind)
+      expect(m.group).toBe('世界首领')
+      expect(m.id).toBe(elites[i].id)
+      expect(m.name).toContain(MOBS[elites[i].type].name)
+      expect(m).toMatchObject({ x: elites[i].x, y: elites[i].y })
+    })
+  })
+
+  it('当前世界首领标记复用 worldBossAt 的窗口与数据；窗口外/坏 tick 为 null', () => {
+    const b = activeBossMarker(0)!
+    expect(b.id).toBe('boss-0-e1')
+    expect(b.name).toBe('世界首领·红貂')
+    expect(b).toMatchObject({ x: 210, y: 2359, kind: 'boss', group: '世界首领' })
+    // 第二轮不开窗口
+    expect(activeBossMarker(TICK_RATE * 300)).toBeNull()
+    expect(activeBossMarker(NaN)).toBeNull()
+    expect(activeBossMarker(Infinity)).toBeNull()
+  })
+
+  it('渡口标记从既有驿站碑文派生，id 全部是真驿站，不与地标类别重复', () => {
+    const marks = portMarkers()
+    const realIds = new Set<string>(WAYSTATIONS.map((w) => w.id))
+    expect(marks.map((m) => m.id)).toEqual(['xigu1', 'xigu3', 'xigu4'])
+    marks.forEach((m) => {
+      expect(m.kind).toBe('port' as WorldMarkerKind)
+      expect(m.group).toBe('渡口')
+      expect(realIds.has(m.id)).toBe(true)
+      expect(Number.isFinite(m.x) && Number.isFinite(m.y)).toBe(true)
+    })
+    // 溪谷东南渡驿的坐标走驿站表，渡口名走碑文标题
+    const w3 = waystationOf('xigu3')!
+    expect(marks.find((m) => m.id === 'xigu3')).toMatchObject({
+      x: w3.x, y: w3.y, name: '东南渡驿',
+    })
+    // 浅滩渡是地标，留在地标类别里，不重复算作渡口
+    expect(marks.map((m) => m.id)).not.toContain('lm-qiantan')
+  })
+
+  it('地标标记：八处既有地标的 id、名字与 landmarkPos 坐标', () => {
+    const marks = landmarkMarkers()
+    expect(marks).toHaveLength(LANDMARKS.length)
+    marks.forEach((m, i) => {
+      expect(m.kind).toBe('landmark' as WorldMarkerKind)
+      expect(m.group).toBe('地标')
+      expect(m.id).toBe(LANDMARKS[i].id)
+      expect(m.name).toBe(LANDMARKS[i].name)
+      expect(m).toMatchObject(landmarkPos(LANDMARKS[i]))
+    })
+  })
+
+  it('汇总标记：38 个、按九域→关隘→首领→渡口→地标排序、id 唯一、确定可复现', () => {
+    const marks = worldMarkers()
+    expect(marks).toHaveLength(38)
+    expect(marks.map((m) => m.kind)).toEqual([
+      ...Array(9).fill('province'), ...Array(12).fill('gate'),
+      ...Array(6).fill('boss'), ...Array(3).fill('port'), ...Array(8).fill('landmark'),
+    ])
+    expect(new Set(marks.map((m) => m.id)).size).toBe(marks.length)
+    for (const m of marks) {
+      expect(Number.isFinite(m.x) && Number.isFinite(m.y)).toBe(true)
+    }
+    expect(worldMarkers()).toEqual(marks)
+  })
+
+  it('图例逐类计数从标记现算，返回行是副本', () => {
+    const rows = worldMarkerLegend()
+    expect(rows).toEqual([
+      { kind: 'province', label: '九域', count: 9 },
+      { kind: 'gate', label: '关隘', count: 12 },
+      { kind: 'boss', label: '世界首领', count: 6 },
+      { kind: 'port', label: '渡口', count: 3 },
+      { kind: 'landmark', label: '地标', count: 8 },
+    ])
+    expect(rows.reduce((s, r) => s + r.count, 0)).toBe(worldMarkers().length)
+    rows[0].count = 999
+    expect(worldMarkerLegend()[0].count).toBe(9)
+  })
+
+  it('markerById 只认真 id，坏输入/原型键回 null', () => {
+    expect(markerById('g-zhongzhou-donghai')?.group).toBe('关隘')
+    expect(markerById('lm-wangzhu')?.group).toBe('地标')
+    expect(markerById('boss-nope')).toBeNull()
+    expect(markerById('toString')).toBeNull()
+    expect(markerById(42 as unknown as string)).toBeNull()
+    expect(markerById(null)).toBeNull()
+  })
+})
