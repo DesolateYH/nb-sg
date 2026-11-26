@@ -245,3 +245,61 @@ export function worldAuditLegend(
     }
   })
 }
+
+/**
+ * R5 元审计：把全域报告与连通图再交叉验一遍，确保「报告说通过」与
+ * 「图确实连通、文案确实可读」彼此不打架。可注入坏报告/坏图自证。
+ */
+export interface WorldSelfAuditInput {
+  report?: WorldAuditReport
+  graph?: WorldConnectivity
+}
+
+export interface WorldSelfAudit {
+  ok: boolean
+  problems: string[]
+  checked: number
+  deterministic: boolean
+}
+
+export function worldSelfAuditData(
+  input: WorldSelfAuditInput | null | undefined,
+): WorldSelfAudit {
+  if (!input || typeof input !== 'object') {
+    return { ok: false, problems: ['输入非法'], checked: 0, deterministic: false }
+  }
+  const problems: string[] = []
+  const report = input.report ?? worldAudit()
+  const graph = input.graph ?? worldConnectivity()
+  if (!report || !report.ok || !report.deterministic || report.problems.length > 0) {
+    problems.push('体检报告未通过')
+  }
+  if (report) {
+    for (const p of report.problems) problems.push(`体检:${p}`)
+    if (!Number.isFinite(report.checked) || report.checked <= 0) problems.push('体检计数非法')
+    if (worldAuditText(report).length === 0) problems.push('文案异常')
+  } else {
+    problems.push('体检报告缺失')
+  }
+  if (!graph || !graph.deterministic || graph.components !== 3 || graph.isolated.length > 0) {
+    problems.push('连通图异常')
+  }
+  if (graph) for (const id of graph.isolated) problems.push(`图:${id} 孤立`)
+  return {
+    ok: problems.length === 0,
+    problems,
+    checked: (report?.checked ?? 0) + (graph?.nodes ?? 0),
+    deterministic: !!report?.deterministic && !!graph?.deterministic,
+  }
+}
+
+/** 两次独立自检逐字相等才算确定。 */
+export function worldSelfAudit(): WorldSelfAudit {
+  const first = worldSelfAuditData({ report: worldAudit(), graph: worldConnectivity() })
+  const second = worldSelfAuditData({ report: worldAudit(), graph: worldConnectivity() })
+  return {
+    ...first,
+    deterministic: first.deterministic
+      && JSON.stringify(first) === JSON.stringify(second),
+  }
+}

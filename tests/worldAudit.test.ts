@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   worldAudit, auditWorldParts, worldConnectivity, worldAuditText, worldAuditLegend,
+  worldSelfAudit, worldSelfAuditData,
 } from '../shared/world/worldAudit'
 import { TRADE_ROUTES } from '../shared/world/tradeRoutes'
 import { LAYERS, SEAL_GATES } from '../shared/world/underworld'
@@ -117,5 +118,28 @@ describe('worldAudit 文案与图例', () => {
     rows[0].label = '改过'
     expect(worldAuditLegend(report)[0].label).not.toBe('改过')
     expect(worldAuditLegend(null)).toEqual([])
+  })
+})
+
+describe('worldSelfAudit —— R5 元审计', () => {
+  it('真世界自检零问题，报告可复现', () => {
+    const r = worldSelfAudit()
+    expect(r.ok).toBe(true)
+    expect(r.problems).toEqual([])
+    expect(r.checked).toBeGreaterThan(0)
+    expect(r.deterministic).toBe(true)
+    expect(r).toEqual(worldSelfAudit())
+  })
+
+  it('坏报告 / 坏连通图被抓出，坏输入明确拒绝', () => {
+    const goodReport = worldAudit()
+    const goodGraph = worldConnectivity()
+    const r = worldSelfAuditData({
+      report: { ...goodReport, ok: false, problems: ['地标:出界'] },
+      graph: { ...goodGraph, isolated: ['cun'], components: 4 },
+    })
+    expect(r.problems.some((p) => p.includes('体检'))).toBe(true)
+    expect(r.problems.some((p) => p.includes('图'))).toBe(true)
+    expect(worldSelfAuditData(null).problems).toEqual(['输入非法'])
   })
 })
