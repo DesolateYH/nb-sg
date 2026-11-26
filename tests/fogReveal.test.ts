@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { HOME_STATION, WAYSTATIONS } from '../shared/waystation'
 import {
   FOG_RADIUS, fogMask, fogCoverage, fogFrontier, fogClearingAt, fogReveals,
-  fogVisibleAt,
+  fogVisibleAt, fogRegionStatus, fogNextTarget,
 } from '../shared/world/fogReveal'
+import { REGIONS } from '../shared/world/regions'
 
 /** 探索迷雾：判据全部从 WAYSTATIONS 与 visited 现算，纯数据不进存档。 */
 describe('fogReveal 迷雾掩码', () => {
@@ -85,6 +86,29 @@ describe('fogReveal 可见性边界', () => {
     const home = WAYSTATIONS.find((w) => w.id === HOME_STATION)!
     expect(fogVisibleAt(home.x + FOG_RADIUS, home.y, [], 0)).toBe(true)
     expect(fogVisibleAt(home.x + FOG_RADIUS * 2, home.y, [], 0)).toBe(false)
+  })
+})
+
+describe('fogReveal 与既有分区/探索数据集成', () => {
+  it('每带状态由该带驿站与 visited 现算，四带齐全', () => {
+    const status = fogRegionStatus([])
+    expect(Object.keys(status).sort()).toEqual(REGIONS.map((r) => r.id).sort())
+    expect(status.bamboo).toMatchObject({ lit: 1, total: 1, revealed: true })
+    expect(status.ruins.lit).toBe(0)
+    expect(status.ruins.revealed).toBe(false)
+  })
+
+  it('踏勘溪谷四驿后溪谷带点亮，坏输入不改变其他带', () => {
+    const status = fogRegionStatus(['xigu1', 'xigu2', 'xigu3', 'xigu4'])
+    expect(status.creek).toMatchObject({ lit: 4, total: 4, revealed: true })
+    expect(status.scree.revealed).toBe(false)
+    expect(fogRegionStatus(null as unknown as string[]).creek.lit).toBe(0)
+  })
+
+  it('下一目标取最近的未踏勘前沿，全踏勘完给 null', () => {
+    expect(fogNextTarget([])?.id).toBe('xigu3') // 离中心村最近的未踏勘前沿
+    expect(fogNextTarget(WAYSTATIONS.map((w) => w.id))).toBeNull()
+    expect(fogNextTarget(null as unknown as string[])?.id).toBe('xigu3')
   })
 })
 

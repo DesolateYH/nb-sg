@@ -8,6 +8,7 @@
  * ⚠ FOG_RADIUS / FRONTIER_DIST 与文案都是 demo 自创（官方无迷雾系统）。
  */
 import { HOME_STATION, WAYSTATIONS, type Waystation, type WaystationId } from '../waystation'
+import { REGIONS, regionAt, type RegionId } from './regions'
 
 /** 踏勘点亮的光照半径；离驿站 2 倍半径外完全黑暗。demo 自创。 */
 export const FOG_RADIUS = 420
@@ -98,6 +99,33 @@ export function fogVisibleAt(
   if (!Number.isFinite(threshold) || threshold < 0) return false
   const clearing = fogClearingAt(x, y, visited)
   return clearing > 0 && clearing >= threshold
+}
+
+export interface FogRegionStatus {
+  lit: number
+  total: number
+  revealed: boolean
+}
+
+/** 每带点亮了几座驿站、是否算发现：驿站归属用 regionAt，与地图判定同源。 */
+export function fogRegionStatus(visited: readonly string[]): Record<RegionId, FogRegionStatus> {
+  const mask = fogMask(visited)
+  const out = {} as Record<RegionId, FogRegionStatus>
+  for (const r of REGIONS) out[r.id] = { lit: 0, total: 0, revealed: false }
+  for (const w of WAYSTATIONS) {
+    const region = regionAt(w.x, w.y)
+    if (!region) continue
+    const s = out[region.id]
+    s.total++
+    if (mask[w.id]) s.lit++
+  }
+  for (const r of REGIONS) out[r.id].revealed = out[r.id].lit > 0
+  return out
+}
+
+/** 最该去点亮的下一座驿站：前沿里离已踏勘网络最近的一个；全亮了返回 null。 */
+export function fogNextTarget(visited: readonly string[]): Waystation | null {
+  return fogFrontier(visited)[0] ?? null
 }
 
 /** 每座驿站的迷雾图例文案；数量恒等于 WAYSTATIONS，坏输入也不缺行。 */
