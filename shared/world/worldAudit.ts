@@ -79,3 +79,66 @@ export function worldAudit(): WorldAuditReport {
  * 可注入的分项体检：用来自证「前缀汇总 + 静默失败也不漏」这两条契约。
  * 未提供的分项视为跳过；提供了但 ok=false 的必须报出，哪怕问题清单是空的。
  */
+export interface WorldPartReport {
+  ok: boolean
+  problems?: readonly string[]
+  mismatch?: readonly string[]
+  checked?: number
+  bandCount?: number
+}
+
+export interface WorldPartInput {
+  landmarks?: WorldPartReport
+  census?: WorldPartReport
+  coastline?: WorldPartReport
+  underworld?: WorldPartReport
+  trade?: WorldPartReport
+  atlas?: WorldPartReport
+}
+
+export interface WorldPartAudit {
+  ok: boolean
+  problems: string[]
+  parts: WorldAuditParts
+}
+
+export function auditWorldParts(input: WorldPartInput | null | undefined): WorldPartAudit {
+  if (!input || typeof input !== 'object') {
+    return {
+      ok: false,
+      problems: ['输入非法'],
+      parts: {
+        landmarks: 0, census: false, coastline: false,
+        underworld: false, trade: false, atlas: false,
+      },
+    }
+  }
+  const problems: string[] = []
+  const note = (prefix: string, part: WorldPartReport | undefined): boolean => {
+    if (!part) return true
+    if (part.ok === false && (!part.problems || part.problems.length === 0)
+      && (!part.mismatch || part.mismatch.length === 0)) problems.push(`${prefix}:未通过`)
+    for (const p of part.problems ?? []) problems.push(`${prefix}:${p}`)
+    for (const p of part.mismatch ?? []) problems.push(`${prefix}:${p}`)
+    return part.ok !== false
+  }
+  const landmarks = note('地标', input.landmarks)
+  const census = note('普查', input.census)
+  const coastline = note('海岸', input.coastline)
+  const underworld = note('幽墟', input.underworld)
+  const trade = note('商路', input.trade)
+  const atlas = note('图志', input.atlas)
+  return {
+    ok: problems.length === 0,
+    problems,
+    parts: {
+      landmarks: input.landmarks?.checked ?? 0,
+      census, coastline, underworld, trade, atlas,
+    },
+  }
+}
+
+/**
+ * 跨域连通图：陆路驿站、海路港口、幽墟层级各成一张图，端点与边全部取自
+ * 既有表。不合并命名空间（幽墟层加 uw: 前缀），避免同名 id 误连。
+ */

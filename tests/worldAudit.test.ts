@@ -26,3 +26,42 @@ describe('worldAudit —— 全域体检核心', () => {
   })
 })
 
+describe('auditWorldParts —— 可注入分项体检', () => {
+  it('坏分项逐条带前缀报出，ok 随之失败', () => {
+    const r = auditWorldParts({
+      landmarks: { ok: false, checked: 2, problems: ['坐标出图'] },
+      census: { ok: false, mismatch: ['mobs: 1 != 2'], bandCount: 4 },
+      coastline: { ok: false, problems: ['港口漂离海岸'] },
+      underworld: { ok: false, problems: ['层序越界'] },
+      trade: { ok: false, problems: ['关税非法'] },
+      atlas: { ok: false, problems: ['重复 id'] },
+    })
+    expect(r.ok).toBe(false)
+    expect(r.problems).toContain('地标:坐标出图')
+    expect(r.problems).toContain('普查:mobs: 1 != 2')
+    expect(r.problems).toContain('海岸:港口漂离海岸')
+    expect(r.problems).toContain('幽墟:层序越界')
+    expect(r.problems).toContain('商路:关税非法')
+    expect(r.problems).toContain('图志:重复 id')
+    expect(r.parts.landmarks).toBe(2)
+    expect(r.parts.census).toBe(false)
+  })
+
+  it('分项 ok=false 但空问题清单也要报出来，不让静默失败漏网', () => {
+    const r = auditWorldParts({ coastline: { ok: false, problems: [] } })
+    expect(r.problems).toContain('海岸:未通过')
+    expect(r.parts.coastline).toBe(false)
+  })
+
+  it('全绿分项零问题；坏输入明确拒绝', () => {
+    const good = auditWorldParts({
+      landmarks: { ok: true, checked: 10, problems: [] },
+      census: { ok: true, mismatch: [], bandCount: 4 },
+    })
+    expect(good.ok).toBe(true)
+    expect(good.problems).toEqual([])
+    expect(good.parts.landmarks).toBe(10)
+    expect(auditWorldParts(null).problems).toEqual(['输入非法'])
+  })
+})
+
