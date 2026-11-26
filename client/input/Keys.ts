@@ -90,7 +90,13 @@ export class Keys {
   set uiActive(v: boolean) {
     if (this._uiActive === v) return
     this._uiActive = v
-    if (!v) return
+    if (!v) {
+      // UI 里按下却没被 consumePress 取走的开关键边沿（例如菜单是被右上角
+      // 关闭按钮点掉的，Esc 的边沿没人消费）会留到下一次打开 UI，当场把
+      // 新 UI 关掉。关闭这一刻就地丢弃；held 不动，自动重复仍被挡住。
+      this.pressed.clear()
+      return
+    }
     for (const code of [...this.pressed]) {
       if (!UI_ALLOWED.has(code)) this.pressed.delete(code)
     }

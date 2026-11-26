@@ -196,4 +196,16 @@ describe('Keys 的按键守卫', () => {
     fire('keydown', ev(KEY.useMedicine))
     expect(keys.consumePress(KEY.useMedicine)).toBe(true)
   })
+
+  it('UI 关掉后，上一轮 UI 里按下却没被消费的开关键边沿不能留到下一次打开', () => {
+    const { keys, fire } = harness()
+    keys.uiActive = true
+    // 菜单里按 Esc；菜单是被右上角关闭按钮点掉的，这条边沿没走 consumePress。
+    fire('keydown', ev(KEY.cancel))
+    fire('keyup', ev(KEY.cancel))
+    keys.uiActive = false
+    // 下一次打开菜单时，上一轮那个 Esc 还在的话会当场把新菜单关掉。
+    keys.uiActive = true
+    expect(keys.consumePress(KEY.cancel)).toBe(false)
+  })
 })
