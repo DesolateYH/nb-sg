@@ -69,6 +69,19 @@ describe('protocolFuzzGen — 畸形报文确定性生成 + 解析器行为检�
     }
   })
 
+  it('集成检查器：真实解析产物的深层命令夹带函数/符号时必须判脏', () => {
+    // 用真实 parseClientMsg 产出 input 帧（它确实会产出嵌套的 inputs[].cmd 对象），
+    // 再往深层命令里塞一个函数/符号 —— 顶层扫描看不见，必须递归才拦得住。
+    const parsed = parseClientMsg(JSON.stringify({ t: 'input', inputs: [{ seq: 1, cmd: { type: 'moveTo', x: 1, y: 2 } }] }))
+    expect(parsed).not.toBeNull()
+    const msg = parsed as unknown as { inputs: { cmd: Record<string, unknown> }[] }
+    msg.inputs[0]!.cmd.evil = () => 1
+    expect(isSafeParseResult(parsed)).toBe(false)
+    delete msg.inputs[0]!.cmd.evil
+    msg.inputs[0]!.cmd.evil = Symbol('x')
+    expect(isSafeParseResult(parsed)).toBe(false)
+  })
+
   it('整批 fuzz：解析不抛、结果安全、期望拒帧不被意外接受', () => {
     const summary = runFuzzSuite(314159, 400)
     expect(summary.seed >>> 0).toBe(314159)

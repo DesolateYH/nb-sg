@@ -102,19 +102,42 @@ export function isKnownClientType(t: unknown): boolean {
 }
 
 /**
+ * 递归查一个值（含数组/嵌套对象）里有没有函数/符号。
+ *
+ * 接上真实 parseClientMsg 后要对齐它实际产出的形状：input 帧的 `inputs[].cmd`
+ * 是嵌套对象，只扫顶层会漏掉埋在命令里的脏值。用 WeakSet 记访问过的对象，
+ * 环引用不会无限递归；取值就抛（Proxy/getter）本身也说明结果不干净。
+ */
+function containsForbiddenValue(v: unknown, seen: WeakSet<object>): boolean {
+  if (typeof v === 'function' || typeof v === 'symbol') return true
+  if (v === null || typeof v !== 'object') return false
+  const obj = v as object
+  if (seen.has(obj)) return false
+  seen.add(obj)
+  try {
+    const values = Array.isArray(v)
+      ? (v as unknown[])
+      : Object.values(v as Record<string, unknown>)
+    for (const child of values) {
+      if (containsForbiddenValue(child, seen)) return true
+    }
+  } catch {
+    return true
+  }
+  return false
+}
+
+/**
  * 一个 parse 结果是否「形状干净」。null 表示合法拒绝，也算安全。
  * 只查协议层本该保证的不变量：非空结果必须是已知 t 的普通对象，
- * 且不能夹带函数/符号这类会污染渲染与存档的值。
+ * 且不能夹带函数/符号这类会污染渲染与存档的值（含嵌套命令深处）。
  */
 export function isSafeParseResult(msg: unknown): boolean {
   if (msg === null) return true
   if (typeof msg !== 'object' || msg === null || Array.isArray(msg)) return false
   const o = msg as Record<string, unknown>
   if (!isKnownClientType(o.t)) return false
-  for (const v of Object.values(o)) {
-    if (typeof v === 'function' || typeof v === 'symbol') return false
-  }
-  return true
+  return !containsForbiddenValue(o, new WeakSet<object>())
 }
 
 // ---------- 五类畸形帧生成器（全部产出 expectNull 的帧） ----------
