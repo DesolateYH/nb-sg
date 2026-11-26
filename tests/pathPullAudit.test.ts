@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   waypointIndices, isSubsequencePath, pathKeepsEndpoints, pathNoDuplicates, auditPathPull,
+  pathPointsFinite,
 } from '../shared/pathPullAudit'
 import type { Waypoint } from '../shared/types'
 
@@ -32,8 +33,25 @@ describe('pathPullAudit 单条不变量', () => {
   it('一份审计同时给出三条判据与压缩率', () => {
     const a = auditPathPull(PTS, [w(0, 0), w(30, 0)])
     expect(a).toEqual({
-      subsequence: true, endpoints: true, noDuplicates: true,
+      subsequence: true, endpoints: true, noDuplicates: true, finite: true,
       kept: 2, dropped: 2, compression: 2 / 3, ok: true,
     })
+  })
+})
+
+describe('pathPullAudit 非有限坐标守门', () => {
+  it('非有限点不能靠「不相等」蒙混成没有重复点', () => {
+    expect(pathNoDuplicates([w(NaN, 0), w(NaN, 0)])).toBe(false)
+    expect(pathNoDuplicates([w(0, 0), w(Infinity, 0)])).toBe(false)
+    expect(pathNoDuplicates([w(0, 0), w(10, 0)])).toBe(true)
+  })
+
+  it('有限判据单独可读，审计里作为一条独立旗标', () => {
+    expect(pathPointsFinite(PTS)).toBe(true)
+    expect(pathPointsFinite([w(0, 0), w(NaN, 1)])).toBe(false)
+    expect(pathPointsFinite(null as never)).toBe(false)
+    const a = auditPathPull([w(NaN, 0), w(10, 0)], [w(NaN, 0), w(10, 0)])
+    expect(a.finite).toBe(false)
+    expect(a.ok).toBe(false)
   })
 })

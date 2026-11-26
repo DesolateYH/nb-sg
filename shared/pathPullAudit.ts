@@ -16,6 +16,8 @@ export interface PathPullAudit {
   endpoints: boolean
   /** 没有相邻重复点 */
   noDuplicates: boolean
+  /** 两侧路径的点坐标全部有限 */
+  finite: boolean
   kept: number
   dropped: number
   /** dropped / max(1, pts.length-1)，0..1 */
@@ -70,9 +72,16 @@ export function pathKeepsEndpoints(
   return samePoint(pts[0], pulled[0]) && samePoint(pts[pts.length - 1], pulled[pulled.length - 1])
 }
 
+/** 两侧路径的点坐标必须全部有限；NaN 不能靠「彼此不相等」蒙混过关 */
+export function pathPointsFinite(pts: readonly Waypoint[] | null | undefined): boolean {
+  if (!Array.isArray(pts)) return false
+  return pts.every((p) => !!p && Number.isFinite(p.x) && Number.isFinite(p.y))
+}
+
 /** 相邻点不能重复：sim.advance 对近距 waypoint 会直接吃掉，重复点等于空转 */
 export function pathNoDuplicates(pulled: readonly Waypoint[] | null | undefined): boolean {
-  if (!Array.isArray(pulled)) return false
+  // 两个 NaN 用 === 比是 false，若不先守有限就会把坏路径判成「没有重复点」
+  if (!pathPointsFinite(pulled) || !Array.isArray(pulled)) return false
   for (let i = 1; i < pulled.length; i++) {
     if (samePoint(pulled[i - 1], pulled[i])) return false
   }
@@ -87,6 +96,7 @@ export function auditPathPull(
   const subsequence = isSubsequencePath(pts, pulled)
   const endpoints = pathKeepsEndpoints(pts, pulled)
   const noDuplicates = pathNoDuplicates(pulled)
+  const finite = pathPointsFinite(pts) && pathPointsFinite(pulled)
   const n = Array.isArray(pts) ? pts.length : 0
   const kept = Array.isArray(pulled) ? pulled.length : 0
   const dropped = Math.max(0, n - kept)
@@ -95,9 +105,10 @@ export function auditPathPull(
     subsequence,
     endpoints,
     noDuplicates,
+    finite,
     kept,
     dropped,
     compression,
-    ok: subsequence && endpoints && noDuplicates,
+    ok: subsequence && endpoints && noDuplicates && finite,
   }
 }
