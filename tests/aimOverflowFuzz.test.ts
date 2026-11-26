@@ -10,6 +10,8 @@ import {
   aimLandingInfo,
   aimFxLanding,
   aimFxCompare,
+  aimLandingRows,
+  aimLandingText,
 } from '../shared/aimFuzz'
 import type { MapDef } from '../shared/map'
 import { BAJUN_EAST } from '../shared/map'
@@ -99,5 +101,25 @@ describe('aimFuzz R3 与既有落点数据集成', () => {
     const badCmp = aimFxCompare(bad, 200)
     expect(badCmp.matches).toBe(true)
     expect(Number.isFinite(badCmp.point.x)).toBe(true)
+  })
+})
+
+describe('aimFuzz R4 派生/呈现', () => {
+  const fx = { x: CENTER_X, y: CENTER_Y, facing: 0, tx: CENTER_X + 1000, ty: CENTER_Y }
+
+  it('aimLandingRows 四行读数与诊断同源', () => {
+    const rows = aimLandingRows(fx, 200)
+    expect(rows.map((r) => r.name)).toEqual(['落点', '超程', '射程内', '图内'])
+    expect(rows[0].value).toBe('5000, 4800')
+    expect(rows[1].value).toBe('是')
+    expect(rows[2].value).toBe('否')
+    expect(rows[3].value).toBe('是')
+    expect(aimLandingRows(null, 200)).toEqual([])
+  })
+
+  it('aimLandingText 串联四行', () => {
+    const text = aimLandingText(fx, 200)
+    expect(text).toContain('落点')
+    expect(text).toContain('超程 是')
   })
 })

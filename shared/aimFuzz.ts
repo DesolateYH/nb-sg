@@ -157,3 +157,38 @@ export function aimFxCompare(
     inRange: has ? aimWithinRange(fx!.tx! - fx!.x, fx!.ty! - fx!.y, range) : true,
   }
 }
+
+// ---------- 派生 / 呈现 ----------
+
+export interface AimLandingRow {
+  name: string
+  value: string
+  tone: 'good' | 'warn' | 'bad' | 'muted'
+}
+
+/** 落点四格读数：落点坐标 / 是否超程 / 目标是否在射程内 / 落点是否在图内。 */
+export function aimLandingRows(
+  fx: AimFxInput | null | undefined, range: number,
+): AimLandingRow[] {
+  if (!fx || typeof fx !== 'object') return []
+  const info = aimLandingInfo(
+    BAJUN_EAST, fx.x, fx.y, fx.facing, range, fx.tx, fx.ty,
+  )
+  const cmp = aimFxCompare(fx, range)
+  return [
+    { name: '落点', value: `${info.point.x}, ${info.point.y}`, tone: 'good' },
+    { name: '超程', value: info.rangeLimited ? '是' : '否',
+      tone: info.rangeLimited ? 'warn' : 'muted' },
+    { name: '射程内', value: cmp.inRange ? '是' : '否',
+      tone: cmp.inRange ? 'good' : 'bad' },
+    { name: '图内', value: info.inBounds ? '是' : '否',
+      tone: info.inBounds ? 'good' : 'bad' },
+  ]
+}
+
+/** 一行落点概览文案。 */
+export function aimLandingText(
+  fx: AimFxInput | null | undefined, range: number,
+): string {
+  return aimLandingRows(fx, range).map((r) => `${r.name} ${r.value}`).join(' · ')
+}
