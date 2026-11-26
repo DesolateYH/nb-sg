@@ -1,0 +1,75 @@
+/**
+ * 域志 —— 四带的神话、方言与旗色。
+ *
+ * 名字与 id 直接取 REGIONS（与地图判定同源），风物/方言/旗色为 demo 自创
+ * （官方只有「巴郡东郊」一个地名，没有这套分区传说）。全部只读纯数据，
+ * 不进协议、不进存档；返回值均为副本，调用方改不动内部表。
+ */
+import { REGIONS, regionOf, type RegionId } from './regions'
+
+export interface ProvinceFlag {
+  primary: string
+  accent: string
+}
+
+export interface ProvinceLore {
+  id: RegionId
+  name: string
+  myth: string
+  dialect: string
+  flag: ProvinceFlag
+}
+
+const LORE: Record<RegionId, Omit<ProvinceLore, 'id' | 'name'>> = {
+  bamboo: {
+    myth: '竹海深处住着一位以叶为笛的仙人，风过成曲，蛇猕猴皆静听。',
+    dialect: '「莫慌，前头有竹。」',
+    flag: { primary: '#3e8e41', accent: '#d8f0c0' },
+  },
+  creek: {
+    myth: '潏水湾的浅滩下压着一条睡蛟，涨水时它翻身，浪头就漫过芦苇。',
+    dialect: '「水响得凶，绕着走。」',
+    flag: { primary: '#2f7f9e', accent: '#c8ecf5' },
+  },
+  ruins: {
+    myth: '旧垣墟的汉阙是前人留下的界碑，碑文漫漶处藏着一条通往旧都的路。',
+    dialect: '「碑别乱摸，手会发凉。」',
+    flag: { primary: '#8c6d3f', accent: '#e8d6a8' },
+  },
+  scree: {
+    myth: '崩石原的赤铁矿是山神凝血，守关精英世代替他看着这片红土。',
+    dialect: '「石头咬人，绕大点。」',
+    flag: { primary: '#9c3c2f', accent: '#f0cfc8' },
+  },
+}
+
+const own = (id: unknown): id is RegionId =>
+  typeof id === 'string' && Object.prototype.hasOwnProperty.call(LORE, id)
+
+/** 全部四带的域志副本，顺序与 REGIONS 一致。 */
+export function allProvinceLore(): ProvinceLore[] {
+  return REGIONS.map((r) => ({
+    id: r.id,
+    name: r.name,
+    myth: LORE[r.id].myth,
+    dialect: LORE[r.id].dialect,
+    flag: { ...LORE[r.id].flag },
+  }))
+}
+
+/** 单项查询：名字走 regionOf，风物走自有键查表；坏 id 给空。 */
+export function provinceLabel(id: unknown): string {
+  return regionOf(id as string)?.name ?? ''
+}
+
+export function provinceMyth(id: unknown): string {
+  return own(id) ? LORE[id].myth : ''
+}
+
+export function provinceDialect(id: unknown): string {
+  return own(id) ? LORE[id].dialect : ''
+}
+
+export function provinceFlag(id: unknown): ProvinceFlag | null {
+  return own(id) ? { ...LORE[id].flag } : null
+}
