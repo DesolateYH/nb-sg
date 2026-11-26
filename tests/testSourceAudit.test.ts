@@ -10,7 +10,8 @@
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  auditTestSource, auditTestSources, collectTestSources, BANNED_TEST_PATTERNS,
+  auditTestSource, auditTestSources, collectTestSources, testAuditText, testAuditLegend,
+  BANNED_TEST_PATTERNS,
 } from '../shared/testAudit'
 
 const ONLY = 'it' + '.' + 'only('
@@ -109,5 +110,28 @@ describe('collectTestSources —— 读真文件接入审计', () => {
     expect(collectTestSources(null, fs.readFileSync).errors).toEqual(['路径表非法'])
     expect(collectTestSources([], fs.readFileSync).errors).toEqual(['路径表为空'])
     expect(collectTestSources(['a.ts'], null as never).errors).toEqual(['读取器非法'])
+  })
+})
+
+describe('testAudit 文案与图例', () => {
+  it('摘要串点名状态、文件数与问题数，坏报告给空串', () => {
+    const good = auditTestSources([{ name: 'a.test.ts', source: "it('x', () => {})" }])
+    const text = testAuditText(good)
+    expect(text).toContain('测试源体检')
+    expect(text).toContain('通过')
+    expect(text).toContain('1 文件')
+    expect(testAuditText(null)).toBe('')
+    expect(testAuditText({ ...good, ok: false, problems: ['a:独占测试@1'] }))
+      .toContain('独占测试')
+  })
+
+  it('图例按禁用模式逐条列出，每次新数组，坏输入空数组', () => {
+    const rows = testAuditLegend()
+    expect(rows).toHaveLength(BANNED_TEST_PATTERNS.length)
+    expect(rows.map((r) => r.id)).toEqual(BANNED_TEST_PATTERNS.map((p) => p.id))
+    for (const r of rows) expect(r.label.length).toBeGreaterThan(0)
+    expect(testAuditLegend()).not.toBe(rows)
+    rows[0].label = '改过'
+    expect(testAuditLegend()[0].label).not.toBe('改过')
   })
 })

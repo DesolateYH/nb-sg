@@ -130,3 +130,22 @@ export function collectTestSources(
   }
   return { sources, errors }
 }
+
+/** 审计摘要文案：状态 / 文件数 / 干净数 / 问题数，最多列一条问题。 */
+export function testAuditText(report: TestSourcesAudit | null | undefined): string {
+  if (!report || typeof report !== 'object' || !Array.isArray(report.problems)) return ''
+  const status = report.ok && report.problems.length === 0 ? '通过' : '未通过'
+  const detail = report.problems.length > 0 ? `（${report.problems[0]}）` : ''
+  return `测试源体检：${status} · ${report.files} 文件 · 干净 ${report.clean} · 问题 ${report.problems.length} 条${detail}`
+}
+
+export interface TestAuditLegendRow {
+  id: string
+  label: string
+}
+
+/** 图例按禁用模式逐条列出，每次返回新数组。 */
+export function testAuditLegend(input?: unknown): TestAuditLegendRow[] {
+  if (input !== undefined && (input === null || typeof input !== 'object')) return []
+  return BANNED_TEST_PATTERNS.map((p) => ({ id: p.id, label: p.label }))
+}
