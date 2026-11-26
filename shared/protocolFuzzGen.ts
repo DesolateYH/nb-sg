@@ -25,17 +25,17 @@ export type FuzzCategory =
   | 'truncated'
   | 'wrong-shape'
 
-export const FUZZ_CATEGORIES: readonly FuzzCategory[] = [
+export const FUZZ_CATEGORIES: readonly FuzzCategory[] = Object.freeze([
   'bad-type', 'proto-key', 'oversize', 'truncated', 'wrong-shape',
-]
+])
 
 /** ClientMsg 的全部合法 t 值。只做「形状是否干净」的只读检查，不是新的协议联合。 */
-export const CLIENT_MSG_TYPES: readonly string[] = [
+export const CLIENT_MSG_TYPES: readonly string[] = Object.freeze([
   'join', 'input', 'chat', 'pickup', 'useItem', 'shopBuy', 'shopSell',
   'equip', 'unequip', 'bountyTake', 'bountyClaim', 'travel', 'gather', 'craft',
   'partyInvite', 'partyAccept', 'partyLeave', 'partyDecline',
   'duelRequest', 'duelAccept', 'duelDecline', 'duelLeave',
-]
+])
 
 const PROTO_KEYS = ['__proto__', 'toString', 'constructor', 'hasOwnProperty'] as const
 const MAX_CASES = 2000

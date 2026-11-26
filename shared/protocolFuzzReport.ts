@@ -84,8 +84,10 @@ export function fuzzCheckVerdict(res: CheckResult): string {
 export function fuzzSummaryVerdict(summary: FuzzSummary): string {
   if (!summary || typeof summary !== 'object') return ''
   const v = summary.violations
-  const n = Array.isArray(v) ? v.length : 0
-  const t = isCount(summary.throws) ? summary.throws : 0
+  // 坏 throws / 非数组 violations 不能退化成「零违例」——那会把脏报表印成「干净」。
+  if (!Array.isArray(v) || !isCount(summary.throws)) return '异常：报表计数无效，无法判定'
+  const n = v.length
+  const t = summary.throws
   if (n === 0 && t === 0) return '干净：全帧拒收、无异常、无脏结果'
   return `异常：${n} 个违例（其中抛异常 ${t}）`
 }
