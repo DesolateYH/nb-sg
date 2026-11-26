@@ -54,3 +54,42 @@ export function auditTestSource(name: string, source: string): SourceAudit {
   }
 }
 
+export interface TestSourceInput {
+  name: string
+  source: string
+}
+
+export interface TestSourcesAudit {
+  ok: boolean
+  problems: string[]
+  files: number
+  clean: number
+}
+
+/** 多文件聚合：逐份调用单文件审计，重复文件名与坏项也各自报出。 */
+export function auditTestSources(
+  sources: readonly TestSourceInput[] | null | undefined,
+): TestSourcesAudit {
+  if (!Array.isArray(sources)) {
+    return { ok: false, problems: ['输入非法'], files: 0, clean: 0 }
+  }
+  if (sources.length === 0) {
+    return { ok: false, problems: ['源文件表为空'], files: 0, clean: 0 }
+  }
+  const problems: string[] = []
+  const names = new Set<string>()
+  let clean = 0
+  for (const item of sources) {
+    if (!item || typeof item !== 'object'
+      || typeof item.name !== 'string' || typeof item.source !== 'string') {
+      problems.push('源文件项非法')
+      continue
+    }
+    if (names.has(item.name)) problems.push(`重复文件名:${item.name}`)
+    names.add(item.name)
+    const one = auditTestSource(item.name, item.source)
+    problems.push(...one.problems)
+    if (one.ok) clean++
+  }
+  return { ok: problems.length === 0, problems, files: sources.length, clean }
+}

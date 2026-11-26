@@ -51,3 +51,33 @@ describe('auditTestSource —— 禁用模式体检', () => {
   })
 })
 
+describe('auditTestSources —— 多文件聚合与坏值守门', () => {
+  it('逐文件汇总问题，干净文件不拖累，重复文件名单独报出', () => {
+    const dirty = `${ONLY}'x', () => {})`
+    const r = auditTestSources([
+      { name: 'clean.test.ts', source: "it('ok', () => {})" },
+      { name: 'dirty.test.ts', source: dirty },
+      { name: 'dirty.test.ts', source: "it('again', () => {})" },
+    ])
+    expect(r.ok).toBe(false)
+    expect(r.files).toBe(3)
+    expect(r.problems.some((p) => p.includes('dirty.test.ts') && p.includes('独占'))).toBe(true)
+    expect(r.problems.some((p) => p.includes('重复文件名'))).toBe(true)
+    expect(r.clean).toBe(2)
+  })
+
+  it('全干净时 ok，空表/坏表明确拒绝', () => {
+    const good = auditTestSources([{ name: 'a.test.ts', source: "it('x', () => {})" }])
+    expect(good.ok).toBe(true)
+    expect(good.problems).toEqual([])
+    expect(good.clean).toBe(1)
+    for (const bad of [null, undefined] as const) {
+      expect(auditTestSources(bad).problems).toEqual(['输入非法'])
+    }
+    expect(auditTestSources(42 as never).problems).toEqual(['输入非法'])
+    expect(auditTestSources('x' as never).problems).toEqual(['输入非法'])
+    expect(auditTestSources([]).problems).toEqual(['源文件表为空'])
+    const badRow = auditTestSources([{ name: null as never, source: 'x' }])
+    expect(badRow.problems).toContain('源文件项非法')
+  })
+})
