@@ -22,6 +22,11 @@ export interface StackTrace {
   applied: number
 }
 
+/** 坏操作可能来自外部或带抛错 getter；读不到就当这列不存在 */
+function readProp(value: object, key: string): unknown {
+  try { return (value as Record<string, unknown>)[key] } catch { return undefined }
+}
+
 /** 按序执行一批操作；坏操作跳过，不抛错也不打断后续合法操作 */
 export function runStatusOps(ops: readonly StackOp[]): StackTrace {
   const list: StatusInstance[] = []
@@ -30,12 +35,14 @@ export function runStatusOps(ops: readonly StackOp[]): StackTrace {
   if (!Array.isArray(ops)) return { statuses: [], ticks: 0, applied: 0 }
   for (const op of ops) {
     if (!op || typeof op !== 'object') continue
-    if (op.kind === 'apply') {
-      if (typeof op.id !== 'string') continue
-      applyStatus(list, op.id as StatusId, op.duration, op.mag)
+    const kind = readProp(op, 'kind')
+    if (kind === 'apply') {
+      const id = readProp(op, 'id')
+      if (typeof id !== 'string') continue
+      applyStatus(list, id as StatusId, readProp(op, 'duration') as number, readProp(op, 'mag') as number)
       applied++
-    } else if (op.kind === 'tick') {
-      ticks += tickStatuses(list, op.dt).length
+    } else if (kind === 'tick') {
+      ticks += tickStatuses(list, readProp(op, 'dt') as number).length
     }
   }
   return { statuses: list.map((s) => ({ ...s })), ticks, applied }
@@ -86,4 +93,18 @@ export function statusFuzz(seed: number, count: number): StatusFuzzReport {
     deterministic: JSON.stringify(a) === JSON.stringify(b),
     allFinite: a.statuses.every((s) => [s.remain, s.mag, s.acc, s.stacks].every(Number.isFinite)),
   }
+}
+
+export interface StatusFuzzSweepRow {
+  seed: number
+  report: StatusFuzzReport
+}
+
+/** 多种子批量对照；种子表必须非空且全为有限数，否则返回空 */
+export function statusFuzzSweep(
+  seeds: readonly number[], count: number,
+): StatusFuzzSweepRow[] {
+  if (!Array.isArray(seeds) || seeds.length === 0
+    || seeds.some((s) => !Number.isFinite(s))) return []
+  return seeds.map((seed) => ({ seed, report: statusFuzz(seed, count) }))
 }
