@@ -121,3 +121,107 @@ export function provinceTally(ids: readonly string[]): Record<RegionId, number> 
   for (const id of ids) if (own(id)) out[id]++
   return out
 }
+
+const HEX = /^#[0-9a-f]{6}$/
+const validHex = (v: unknown): v is string => typeof v === 'string' && HEX.test(v)
+
+/** 外部行的字段可能是抛错 getter，读一次就吞掉异常，按坏值处理，审计不中断。 */
+const read = (obj: unknown, key: string): unknown => {
+  try {
+    return obj == null ? undefined : (obj as Record<string, unknown>)[key]
+  } catch {
+    return undefined
+  }
+}
+/** 绝不对任意对象做 String()：Object.create(null) / 抛错 toString 会再次抛异常。 */
+const label = (v: unknown): string => {
+  if (typeof v === 'string') return v
+  if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'bigint') return String(v)
+  return '<坏 id>'
+}
+
+/**
+ * 不变量审计：校验一组域志行与 REGIONS 一一对应、文案非空、旗色合法且主色互异。
+ * 入参是外部可注入的候选行（坏数据也能喂进来），返回可读的问题清单，健康时为空。
+ * 逐字段安全读取：坏 getter / 坏下标只当坏值，不抛错、不依赖 DOM，纯数据，
+ * 可在启动自检或图志汇总处直接调用。
+ */
+export function auditProvinceRows(rows: readonly ProvinceLore[]): string[] {
+  const problems: string[] = []
+  let isArray: boolean
+  try {
+    isArray = Array.isArray(rows)
+  } catch {
+    return ['域志行不是数组']
+  }
+  if (!isArray) return ['域志行不是数组']
+  const expected = REGIONS.map((r) => r.id)
+  let count: number
+  try {
+    count = rows.length
+  } catch {
+    return ['域志行无法读取长度']
+  }
+  // 恶意 Proxy 可把 length 报成 Infinity 让下面循环永不结束；先夹到安全上界
+  if (!Number.isSafeInteger(count) || count < 0 || count > 10000) {
+    return ['域志行数异常']
+  }
+  if (count !== expected.length) {
+    problems.push(`域志行数应为 ${expected.length}，实际 ${count}`)
+  }
+  const rowAt = (i: number): unknown => {
+    try {
+      return rows[i]
+    } catch {
+      return undefined
+    }
+  }
+  const ids: unknown[] = []
+  for (let i = 0; i < count; i++) ids.push(read(rowAt(i), 'id'))
+  for (const id of expected) {
+    const n = ids.filter((x) => x === id).length
+    if (n === 0) problems.push(`域志缺带：${id}`)
+    else if (n > 1) problems.push(`域志重复带：${id}`)
+  }
+  for (const id of ids) {
+    if (!expected.includes(id as RegionId)) problems.push(`域志多余带：${label(id)}`)
+  }
+  const primaries: unknown[] = []
+  for (let i = 0; i < count; i++) {
+    const r = rowAt(i)
+    if (r === null || typeof r !== 'object') {
+      problems.push(`第 ${i} 行不是对象`)
+      continue
+    }
+    const name = label(read(r, 'id'))
+    const myth = read(r, 'myth')
+    const dialect = read(r, 'dialect')
+    if (typeof myth !== 'string' || myth.trim() === '') problems.push(`${name} 神话为空`)
+    if (typeof dialect !== 'string' || dialect.trim() === '') problems.push(`${name} 方言为空`)
+    const flag = read(r, 'flag')
+    if (flag === null || typeof flag !== 'object') {
+      problems.push(`${name} 旗色缺失`)
+      continue
+    }
+    const primary = read(flag, 'primary')
+    const accent = read(flag, 'accent')
+    if (!validHex(primary)) problems.push(`${name} 主旗色非法`)
+    if (!validHex(accent)) problems.push(`${name} 辅旗色非法`)
+    primaries.push(primary)
+  }
+  const hexPrimaries = primaries.filter(validHex)
+  if (new Set(hexPrimaries).size !== hexPrimaries.length) problems.push('主旗色有重复')
+  return problems
+}
+
+/**
+ * 审计内部 LORE 表：行级不变量 + LORE 的键必须与 REGIONS 一一对应（无多余键）。
+ * 当前数据下返回空数组；表被改坏时给出可读清单，供启动自检 / W20 图志汇总复用。
+ */
+export function auditProvinceLore(): string[] {
+  const problems = auditProvinceRows(allProvinceLore())
+  for (const id of Object.keys(LORE)) {
+    if (!regionOf(id)) problems.push(`域志表多余键：${id}`)
+  }
+  return problems
+}
