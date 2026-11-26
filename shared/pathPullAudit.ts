@@ -8,6 +8,11 @@
  * 做回归审计；不改 map.ts 的寻路逻辑，不进协议、不进存档。
  */
 import type { Waypoint } from './types'
+import {
+  BAJUN_EAST, cellCenter, cellOf, pathTo, walkGrid,
+  type MapDef,
+} from './map'
+import { aStar, nearestWalkable, walkable } from './pathfind'
 
 export interface PathPullAudit {
   /** pulled 每个点都能按原顺序在 pts 里找到 */
@@ -78,6 +83,19 @@ export function pathPointsFinite(pts: readonly Waypoint[] | null | undefined): b
   return pts.every((p) => !!p && Number.isFinite(p.x) && Number.isFinite(p.y))
 }
 
+/**
+ * 末点必须是 goal。stringPull 从真实起点出发、会跳过前面几个格心，
+ * 所以真实平滑结果只保证「末点保留」，不保证 pulled[0]===pts[0]。
+ */
+export function pathKeepsGoal(
+  pts: readonly Waypoint[] | null | undefined,
+  pulled: readonly Waypoint[] | null | undefined,
+): boolean {
+  if (!Array.isArray(pts) || !Array.isArray(pulled)
+    || pts.length === 0 || pulled.length === 0) return false
+  return samePoint(pts[pts.length - 1], pulled[pulled.length - 1])
+}
+
 /** 相邻点不能重复：sim.advance 对近距 waypoint 会直接吃掉，重复点等于空转 */
 export function pathNoDuplicates(pulled: readonly Waypoint[] | null | undefined): boolean {
   // 两个 NaN 用 === 比是 false，若不先守有限就会把坏路径判成「没有重复点」
@@ -86,6 +104,50 @@ export function pathNoDuplicates(pulled: readonly Waypoint[] | null | undefined)
     if (samePoint(pulled[i - 1], pulled[i])) return false
   }
   return true
+}
+
+/**
+ * 用既有导出函数重建 pathTo 的 A* 输入序列，配上它平滑后的输出。
+ * 只重建真正走过 string-pull 的情况（多格 A*、非直连、起点可走）；
+ * 落点/起点在障碍里或视线直连这些短路分支返回 null，不冒充平滑结果。
+ * 纯读取，不改 map.ts 的寻路逻辑。
+ */
+export function pathPullTrace(
+  map: MapDef | null | undefined,
+  fromX: number, fromY: number, toX: number, toY: number,
+): { pts: Waypoint[]; pulled: Waypoint[] } | null {
+  if (!map || !Number.isFinite(fromX) || !Number.isFinite(fromY)
+    || !Number.isFinite(toX) || !Number.isFinite(toY)) return null
+  const pulled = pathTo(map, fromX, fromY, toX, toY)
+  const g = walkGrid(map)
+  const from = cellOf(fromX, fromY)
+  const tx = Math.max(0, Math.min(map.width - 1, toX))
+  const ty = Math.max(0, Math.min(map.height - 1, toY))
+  let to = cellOf(tx, ty)
+  let goal: Waypoint = { x: tx, y: ty }
+  if (!walkable(g, to.cx, to.cy)) {
+    const n = nearestWalkable(g, to.cx, to.cy)
+    if (!n) return null
+    to = n
+    goal = cellCenter(n)
+  }
+  if (!walkable(g, from.cx, from.cy)) return null
+  if (from.cx === to.cx && from.cy === to.cy) return null
+  // 视线直连的短路只吐精确落点，没有平滑过程可审
+  if (pulled.length === 1 && samePoint(pulled[0], goal)) return null
+  const cells = aStar(g, from.cx, from.cy, to.cx, to.cy)
+  if (cells.length === 0) return null
+  return {
+    pts: [cellCenter(from), ...cells.map(cellCenter), goal],
+    pulled,
+  }
+}
+
+/** 默认地图上的便捷 trace，省去每次传 BAJUN_EAST */
+export function defaultPathPullTrace(
+  fromX: number, fromY: number, toX: number, toY: number,
+): { pts: Waypoint[]; pulled: Waypoint[] } | null {
+  return pathPullTrace(BAJUN_EAST, fromX, fromY, toX, toY)
 }
 
 /** 把三条判据收成一份可读审计，坏输入退化为全 false 而不是抛错 */

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   waypointIndices, isSubsequencePath, pathKeepsEndpoints, pathNoDuplicates, auditPathPull,
-  pathPointsFinite,
+  pathPointsFinite, defaultPathPullTrace, pathPullTrace, pathKeepsGoal,
 } from '../shared/pathPullAudit'
 import type { Waypoint } from '../shared/types'
 
@@ -53,5 +53,33 @@ describe('pathPullAudit 非有限坐标守门', () => {
     const a = auditPathPull([w(NaN, 0), w(10, 0)], [w(NaN, 0), w(10, 0)])
     expect(a.finite).toBe(false)
     expect(a.ok).toBe(false)
+  })
+})
+
+describe('pathPullAudit 接入真实 pathTo', () => {
+  it('真实多格路线的平滑输出是 A* 序列的子序列，首尾保留且有压缩', () => {
+    for (const to of [[200, 200], [9400, 9400], [4800, 200], [7000, 1200]]) {
+      const t = defaultPathPullTrace(4800, 4800, to[0], to[1])!
+      expect(t).not.toBeNull()
+      expect(t.pts.length).toBeGreaterThan(1)
+      expect(t.pulled.length).toBeGreaterThan(1)
+      expect(t.pulled.length).toBeLessThanOrEqual(t.pts.length)
+      // stringPull 从真实起点而不是首格心出发，会跳过前面几个格心：
+      // 真实路径只保证「末点 = goal」+ 子序列 + 无重复，不保证 pulled[0]===pts[0]
+      const a = auditPathPull(t.pts, t.pulled)
+      expect(a.subsequence).toBe(true)
+      expect(a.noDuplicates).toBe(true)
+      expect(a.finite).toBe(true)
+      expect(pathKeepsGoal(t.pts, t.pulled)).toBe(true)
+      expect(a.compression).toBeGreaterThan(0)
+      expect(defaultPathPullTrace(4800, 4800, to[0], to[1])).toEqual(t)
+    }
+  })
+
+  it('短路与坏输入不冒充平滑结果', () => {
+    expect(pathPullTrace(null, 4800, 4800, 200, 200)).toBeNull()
+    expect(pathPullTrace(undefined, 0, 0, 1, 1)).toBeNull()
+    expect(defaultPathPullTrace(NaN, 4800, 200, 200)).toBeNull()
+    expect(defaultPathPullTrace(4800, 4800, Infinity, 200)).toBeNull()
   })
 })
