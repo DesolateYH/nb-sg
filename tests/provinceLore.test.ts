@@ -2,7 +2,27 @@ import { describe, it, expect } from 'vitest'
 import { REGIONS } from '../shared/world/regions'
 import {
   allProvinceLore, provinceLabel, provinceMyth, provinceDialect, provinceFlag,
+  provinceLoreAt, provinceTally,
 } from '../shared/world/provinceLore'
+
+describe('provinceLore 坐标与坏输入守门', () => {
+  it('坐标落在哪带就取哪带域志，坏坐标不给假结果', () => {
+    const home = { x: 4970, y: 4800 }
+    expect(provinceLoreAt(home.x, home.y)?.id).toBe('bamboo')
+    expect(provinceLoreAt(NaN, 0)).toBeNull()
+    expect(provinceLoreAt(Infinity, 0)).toBeNull()
+    expect(provinceLoreAt(-1, 0)).toBeNull()
+    expect(provinceLoreAt(1e9, 1e9)).toBeNull()
+  })
+
+  it('计数只认真 id，坏项与重复项按真实次数计', () => {
+    const tally = provinceTally(['bamboo', 'creek', 'creek', 'toString', null, 1] as unknown as string[])
+    expect(tally.bamboo).toBe(1)
+    expect(tally.creek).toBe(2)
+    expect(Object.prototype.hasOwnProperty.call(tally, 'toString')).toBe(false)
+    expect(provinceTally(null as unknown as string[]).bamboo).toBe(0)
+  })
+})
 
 /** 域志：名字取 REGIONS，风物/方言/旗色为 demo 自创，全部纯数据。 */
 describe('provinceLore 核心', () => {
