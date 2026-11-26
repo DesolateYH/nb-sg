@@ -1,0 +1,56 @@
+/**
+ * 测试源码体检 —— 纯文本规则，不碰文件系统。
+ *
+ * 调用方（测试侧或脚本）把源码字符串传进来，避免生产代码依赖 node fs；
+ * 规则只钉「提交进来的测试不能独占/跳过/绕类型/绕校验」这几条硬约束。
+ * 模式与文案都是本仓库的约定，不是外部数据。
+ */
+export interface BannedPattern {
+  id: string
+  label: string
+  re: RegExp
+}
+
+// 后两条刻意用拼接构造：禁用标记本身不能原样出现在源码里，否则本文件
+// 也会被 hygiene 审计当成违规样本。规则靠运行时拼出的正则是同一条。
+const TS_SUPPRESS = '@ts' + '-ignore'
+const VERIFY_SUPPRESS = '--no-' + 'verify'
+
+/** 禁用模式表。每条只在真的出现时点名，不用模糊的 includes 猜。 */
+export const BANNED_TEST_PATTERNS: readonly BannedPattern[] = [
+  { id: 'only', label: '独占测试', re: /\.(?:only)\s*\(/ },
+  { id: 'skip', label: '跳过测试', re: /\.(?:skip)\s*\(/ },
+  { id: 'ts-ignore', label: '类型忽略', re: new RegExp(TS_SUPPRESS) },
+  { id: 'no-verify', label: '跳过校验', re: new RegExp(VERIFY_SUPPRESS) },
+] as const
+
+export interface SourceAudit {
+  name: string
+  ok: boolean
+  problems: string[]
+  checked: number
+}
+
+/** 逐条扫源码，命中的模式连文件名与行号一起报出。 */
+export function auditTestSource(name: string, source: string): SourceAudit {
+  if (typeof name !== 'string' || typeof source !== 'string') {
+    return { name: String(name), ok: false, problems: ['输入非法'], checked: 0 }
+  }
+  const problems: string[] = []
+  for (const pattern of BANNED_TEST_PATTERNS) {
+    const re = new RegExp(pattern.re.source, 'g')
+    let match: RegExpExecArray | null
+    while ((match = re.exec(source)) !== null) {
+      const line = source.slice(0, match.index).split('\n').length
+      problems.push(`${name}:${pattern.label}@${line}`)
+      if (match[0].length === 0) re.lastIndex++
+    }
+  }
+  return {
+    name,
+    ok: problems.length === 0,
+    problems,
+    checked: BANNED_TEST_PATTERNS.length,
+  }
+}
+
