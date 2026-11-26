@@ -1282,6 +1282,13 @@ export class GameScene extends Phaser.Scene {
     // 「和面前这个东西打交道」。分流的顺序就是三者的排他性 ——
     // 布局保证了同一个位置不会既在木牌前又在驿站碑前
     if (this.keys.consumePress(KEY.shop)) this.interactHere()
+    // uiActive 是 Menu/ChatBox 共写的一个布尔位：聊天开着时从任务栏开菜单，
+    // 再按 Enter 收聊天，会把它清成 false 而菜单还开着。单靠它判会漏战场键，
+    // 这里按覆盖层自己的状态再挡一道；F2/E 两条开页面键已在上面消费，不受影响。
+    if (this.menu.isOpen || this.chat.isOpen) {
+      this.keys.clearPresses()
+      return
+    }
     if (this.keys.consumePress(KEY.pickup)) this.tryPickup()
     if (this.keys.consumePress(KEY.useMedicine)) this.useMedicine()
     // 技能栏：数字键 1~7，下标就是槽位
