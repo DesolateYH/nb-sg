@@ -3,6 +3,7 @@ import { REGIONS } from '../shared/world/regions'
 import {
   allProvinceLore, provinceLabel, provinceMyth, provinceDialect, provinceFlag,
   provinceLoreAt, provinceTally, provinceAtlasRows, provinceBanner,
+  auditProvinceRows, auditProvinceLore, type ProvinceLore,
 } from '../shared/world/provinceLore'
 
 describe('provinceLore 坐标与坏输入守门', () => {
@@ -95,5 +96,78 @@ describe('provinceLore 核心', () => {
       expect(f.accent).toMatch(/^#[0-9a-f]{6}$/)
     }
     expect(new Set(flags.map((f) => f.primary)).size).toBe(flags.length)
+  })
+})
+
+/** 不变量审计：健康数据无问题，坏数据能被逐条抓出。 */
+describe('provinceLore 不变量审计', () => {
+  it('当前内部表与 REGIONS 一一对应，审计为空', () => {
+    expect(auditProvinceLore()).toEqual([])
+  })
+
+  it('缺带、多余带、重复带都能被 auditProvinceRows 抓出', () => {
+    const rows = allProvinceLore()
+    expect(auditProvinceRows(rows)).toEqual([])
+    const missing = auditProvinceRows(rows.slice(1))
+    expect(missing.some((s) => s.includes('缺带'))).toBe(true)
+    const extra = auditProvinceRows([
+      ...rows,
+      { ...rows[0], id: 'nope' as never, flag: { ...rows[0].flag, primary: '#111111' } },
+    ])
+    expect(extra.some((s) => s.includes('多余'))).toBe(true)
+    const dup = auditProvinceRows([...rows, { ...rows[0] }])
+    expect(dup.some((s) => s.includes('重复带'))).toBe(true)
+  })
+
+  it('空神话/方言、非法旗色、重复主色都能被抓出', () => {
+    const rows = allProvinceLore()
+    const blank = rows.map((r, i) => (i === 0 ? { ...r, myth: '  ', dialect: '' } : { ...r }))
+    const blankIssues = auditProvinceRows(blank)
+    expect(blankIssues.some((s) => s.includes('神话为空'))).toBe(true)
+    expect(blankIssues.some((s) => s.includes('方言为空'))).toBe(true)
+    const badHex = rows.map((r, i) =>
+      i === 0 ? { ...r, flag: { primary: '#xyz', accent: 'red' } } : { ...r },
+    )
+    const hexIssues = auditProvinceRows(badHex)
+    expect(hexIssues.some((s) => s.includes('主旗色非法'))).toBe(true)
+    expect(hexIssues.some((s) => s.includes('辅旗色非法'))).toBe(true)
+    const dupFlag = rows.map((r, i) =>
+      i === 1 ? { ...r, flag: { ...r.flag, primary: rows[0].flag.primary } } : { ...r },
+    )
+    expect(auditProvinceRows(dupFlag).some((s) => s.includes('重复'))).toBe(true)
+  })
+
+  it('非数组输入不抛错，给出可读问题', () => {
+    expect(auditProvinceRows(null as unknown as ProvinceLore[]).length).toBeGreaterThan(0)
+  })
+
+  it('坏行带抛错 getter 时不抛异常，仍返回问题清单', () => {
+    const base = allProvinceLore()
+    const hostileId = [...base] as ProvinceLore[]
+    Object.defineProperty(hostileId[0], 'id', { get() { throw new Error('boom') } })
+    expect(() => auditProvinceRows(hostileId)).not.toThrow()
+    expect(auditProvinceRows(hostileId).length).toBeGreaterThan(0)
+
+    const hostileFlag = [...base] as ProvinceLore[]
+    Object.defineProperty(hostileFlag[1], 'flag', { get() { throw new Error('boom') } })
+    expect(() => auditProvinceRows(hostileFlag)).not.toThrow()
+
+    const hostilePrimary = [...base] as ProvinceLore[]
+    Object.defineProperty(hostilePrimary[2].flag, 'primary', { get() { throw new Error('boom') } })
+    expect(() => auditProvinceRows(hostilePrimary)).not.toThrow()
+  })
+
+  it('不可转字符串的坏 id 不抛错，按多余带计入', () => {
+    const rows = allProvinceLore().map((r) => ({ ...r, flag: { ...r.flag } }))
+    ;(rows[0] as unknown as Record<string, unknown>).id = Object.create(null)
+    expect(() => auditProvinceRows(rows)).not.toThrow()
+    expect(auditProvinceRows(rows).some((s) => s.includes('多余'))).toBe(true)
+  })
+
+  it('撤销的 Proxy 入参不抛错，给出可读问题', () => {
+    const revocable = Proxy.revocable([] as ProvinceLore[], {})
+    revocable.revoke()
+    expect(() => auditProvinceRows(revocable.proxy)).not.toThrow()
+    expect(auditProvinceRows(revocable.proxy).length).toBeGreaterThan(0)
   })
 })
