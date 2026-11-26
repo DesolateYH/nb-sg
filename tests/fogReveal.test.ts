@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { HOME_STATION, WAYSTATIONS } from '../shared/waystation'
 import {
   FOG_RADIUS, fogMask, fogCoverage, fogFrontier, fogClearingAt, fogReveals,
-  fogVisibleAt, fogRegionStatus, fogNextTarget,
+  fogVisibleAt, fogRegionStatus, fogNextTarget, fogStatusLine, fogMapLegend,
+  fogStatusDecision,
 } from '../shared/world/fogReveal'
 import { REGIONS } from '../shared/world/regions'
 
@@ -118,5 +119,29 @@ describe('fogReveal 派生文案', () => {
     expect(lines.length).toBe(WAYSTATIONS.length)
     for (const line of lines) expect(line.length).toBeGreaterThan(0)
     expect(fogReveals(null as unknown as string[]).length).toBe(WAYSTATIONS.length)
+  })
+
+  it('完成判定只认覆盖率，前沿为空但没探完不能报完成', () => {
+    expect(fogStatusDecision(9, 9, false)).toBe('done')
+    expect(fogStatusDecision(5, 9, true)).toBe('next')
+    expect(fogStatusDecision(5, 9, false)).toBe('unknown')
+    expect(fogStatusDecision(NaN, 9, true)).toBe('unknown')
+    expect(fogStatusDecision(9, -1, true)).toBe('unknown')
+    expect(fogStatusDecision(-1, 9, true)).toBe('unknown')
+    expect(fogStatusDecision(10, 9, false)).toBe('unknown')
+  })
+
+  it('状态行给出覆盖率与下一目标，全踏勘完给完成文案', () => {
+    expect(fogStatusLine([])).toBe('迷雾 1 / 9 · 下一站 溪谷东南驿')
+    expect(fogStatusLine(WAYSTATIONS.map((w) => w.id))).toBe('迷雾 9 / 9 · 已全部踏勘')
+    expect(fogStatusLine(null as unknown as string[])).toBe('迷雾 1 / 9 · 下一站 溪谷东南驿')
+  })
+
+  it('图例行逐带列出点亮数，四带顺序固定', () => {
+    const legend = fogMapLegend([])
+    expect(legend.length).toBe(REGIONS.length)
+    expect(legend[0]).toBe('竹林 1/1')
+    expect(legend[1]).toBe('溪谷 0/4')
+    expect(legend[3]).toBe('乱石岗 0/0')
   })
 })

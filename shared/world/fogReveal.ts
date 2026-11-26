@@ -128,6 +128,34 @@ export function fogNextTarget(visited: readonly string[]): Waystation | null {
   return fogFrontier(visited)[0] ?? null
 }
 
+export type FogStatusDecision = 'done' | 'next' | 'unknown'
+
+/** 完成判定只认覆盖率；前沿为空但没探完是 unknown，不谎报完成。 */
+export function fogStatusDecision(
+  revealed: number, total: number, hasNext: boolean,
+): FogStatusDecision {
+  if (!Number.isFinite(revealed) || !Number.isFinite(total)
+    || revealed < 0 || total < 0 || revealed > total) return 'unknown'
+  if (revealed >= total) return 'done'
+  return hasNext ? 'next' : 'unknown'
+}
+
+/** 一行状态：覆盖率 + 下一站 / 完成 / 前沿未明。 */
+export function fogStatusLine(visited: readonly string[]): string {
+  const coverage = fogCoverage(visited)
+  const next = fogNextTarget(visited)
+  const decision = fogStatusDecision(coverage.revealed, coverage.total, next !== null)
+  if (decision === 'done') return `迷雾 ${coverage.text} · 已全部踏勘`
+  if (decision === 'next' && next) return `迷雾 ${coverage.text} · 下一站 ${next.name}`
+  return `迷雾 ${coverage.text} · 前沿未明`
+}
+
+/** 逐带图例：顺序与 REGIONS 一致，坏输入也给出四带完整行。 */
+export function fogMapLegend(visited: readonly string[]): string[] {
+  const status = fogRegionStatus(visited)
+  return REGIONS.map((r) => `${r.name} ${status[r.id].lit}/${status[r.id].total}`)
+}
+
 /** 每座驿站的迷雾图例文案；数量恒等于 WAYSTATIONS，坏输入也不缺行。 */
 export function fogReveals(visited: readonly string[]): string[] {
   const mask = fogMask(visited)
