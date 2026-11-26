@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   waypointIndices, isSubsequencePath, pathKeepsEndpoints, pathNoDuplicates, auditPathPull,
   pathPointsFinite, defaultPathPullTrace, pathPullTrace, pathKeepsGoal,
-  pathPullReportLines, pathPullSummaryText,
+  pathPullReportLines, pathPullSummaryText, auditPathPullSuite,
 } from '../shared/pathPullAudit'
 import type { Waypoint } from '../shared/types'
 
@@ -102,5 +102,33 @@ describe('pathPullAudit 呈现文案', () => {
     expect(pathPullSummaryText(undefined as never)).not.toMatch(/undefined|NaN/)
     const bad = auditPathPull(null, null)
     expect(pathPullSummaryText(bad)).toContain('异常')
+  })
+})
+
+describe('auditPathPullSuite 批量路线审计', () => {
+  it('多条真实路线全部守住子序列/末点/无重复/有限，报告平均压缩率', () => {
+    const routes = [[200, 200], [9400, 9400], [4800, 200], [7000, 1200]]
+      .map(([x, y]) => ({ fromX: 4800, fromY: 4800, toX: x, toY: y }))
+    const a = auditPathPullSuite(routes)
+    expect(a.routes).toBe(4)
+    expect(a.traced).toBe(4)
+    expect(a.allSubsequence).toBe(true)
+    expect(a.allGoal).toBe(true)
+    expect(a.allNoDuplicates).toBe(true)
+    expect(a.allFinite).toBe(true)
+    expect(a.avgCompression).toBeGreaterThan(0)
+    expect(a.avgCompression).toBeLessThanOrEqual(1)
+    expect(a.ok).toBe(true)
+  })
+
+  it('坏路线被跳过，审计确定且坏输入不抛错', () => {
+    const good = { fromX: 4800, fromY: 4800, toX: 200, toY: 200 }
+    const bad = { fromX: NaN, fromY: 4800, toX: 200, toY: 200 }
+    const a = auditPathPullSuite([good, bad, null as never])
+    expect(a.routes).toBe(3)
+    expect(a.traced).toBe(1)
+    expect(a.ok).toBe(true)
+    expect(auditPathPullSuite([good])).toEqual(auditPathPullSuite([good]))
+    expect(auditPathPullSuite(null as never).ok).toBe(true)
   })
 })

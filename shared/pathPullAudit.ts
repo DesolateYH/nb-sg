@@ -200,3 +200,63 @@ export function pathPullSummaryText(a: PathPullAudit | null | undefined): string
   const pct = Math.round(textNum(a?.compression) * 100)
   return `路径平滑 ${kept}/${total} 点，压缩 ${pct}%${a && a.ok ? '，不变量通过' : '，存在异常'}`
 }
+
+/** 一条待审的真实路线（默认地图坐标） */
+export interface PathPullRoute {
+  fromX: number
+  fromY: number
+  toX: number
+  toY: number
+}
+
+/** 批量路线审计结果，供启动自检与 falsifier 复用 */
+export interface PathPullSuiteAudit {
+  routes: number
+  traced: number
+  allSubsequence: boolean
+  allGoal: boolean
+  allNoDuplicates: boolean
+  allFinite: boolean
+  avgCompression: number
+  ok: boolean
+}
+
+/**
+ * 审计一批真实路线：短路/坏坐标不算平滑结果，直接跳过；
+ * 其余逐条验证子序列、末点保留、无重复、有限，并给平均压缩率。
+ */
+export function auditPathPullSuite(
+  routes: readonly PathPullRoute[] | null | undefined,
+): PathPullSuiteAudit {
+  const list = Array.isArray(routes) ? routes : []
+  let traced = 0
+  let allSubsequence = true
+  let allGoal = true
+  let allNoDuplicates = true
+  let allFinite = true
+  let sum = 0
+  for (const r of list) {
+    if (!r || typeof r !== 'object') continue
+    const t = defaultPathPullTrace(r.fromX, r.fromY, r.toX, r.toY)
+    if (!t) continue
+    traced++
+    const a = auditPathPull(t.pts, t.pulled)
+    if (!a.subsequence) allSubsequence = false
+    if (!pathKeepsGoal(t.pts, t.pulled)) allGoal = false
+    if (!a.noDuplicates) allNoDuplicates = false
+    if (!a.finite) allFinite = false
+    sum += a.compression
+  }
+  const avgCompression = traced > 0 ? sum / traced : 0
+  return {
+    routes: list.length,
+    traced,
+    allSubsequence,
+    allGoal,
+    allNoDuplicates,
+    allFinite,
+    avgCompression,
+    ok: Number.isFinite(avgCompression) && allSubsequence && allGoal
+      && allNoDuplicates && allFinite,
+  }
+}
