@@ -10,6 +10,9 @@ import { GATE_NODES, GATES, GATE_NODE_NAMES, gateAnchor } from '../shared/world/
 import { MOB_SPAWNS, MOBS } from '../shared/mobs'
 import { WAYSTATIONS, waystationOf } from '../shared/waystation'
 import { LANDMARKS, landmarkPos } from '../shared/world/landmarks'
+import { worldMarkerPoints } from '../client/ui/worldMarkerOverlay'
+import { toMap, worldMapLayout } from '../client/ui/worldMap'
+import { worldBossAt } from '../shared/worldBoss'
 
 describe('世界地图标记 worldMarkers', () => {
   it('九域标记：id/名字取 GATE_NODES 与 GATE_NODE_NAMES，坐标按 3×3 格栅现算', () => {
@@ -174,5 +177,34 @@ describe('世界地图标记 worldMarkers', () => {
     const all = worldMarkers().map(raw)
     expect(all).toHaveLength(38)
     expect(sanitizeWorldMarkers([...all, raw(p0)])).toEqual([])
+  })
+
+  it('集成：标记投影走全屏地图 toMap，中州落在图心，活跃首领与 worldBossAt 对齐', () => {
+    const l = worldMapLayout(1280, 720)
+    const marks = worldMarkers()
+    const pts = worldMarkerPoints(l, 0)
+
+    // 桥接不新造标记：数量/顺序/名字/分组与标记表逐项一致
+    expect(pts).toHaveLength(marks.length)
+    pts.forEach((p, i) => {
+      expect(p.id).toBe(marks[i].id)
+      expect(p.kind).toBe(marks[i].kind)
+      expect(p.name).toBe(marks[i].name)
+      expect(p.group).toBe(marks[i].group)
+      // 屏幕像素完全交给既有投影函数，桥接层不另抄一份公式
+      expect(p.sx).toBe(toMap(marks[i].x, marks[i].y, l).x)
+      expect(p.sy).toBe(toMap(marks[i].x, marks[i].y, l).y)
+      expect(Number.isFinite(p.sx) && Number.isFinite(p.sy)).toBe(true)
+    })
+
+    // 中州在 3×3 格栅正中，投影应落在地图正方形正中
+    const zhongzhou = pts.find((p) => p.id === 'zhongzhou')!
+    expect(zhongzhou.sx).toBeCloseTo(l.x + l.size / 2, 6)
+    expect(zhongzhou.sy).toBeCloseTo(l.y + l.size / 2, 6)
+
+    // 当前首领那一座标记点亮，窗口外全灭；判据与 worldBossAt 的 spawnId 同源
+    const boss = worldBossAt(0)!
+    expect(pts.filter((p) => p.active).map((p) => p.id)).toEqual([boss.spawnId])
+    expect(worldMarkerPoints(l, TICK_RATE * 300).every((p) => !p.active)).toBe(true)
   })
 })
