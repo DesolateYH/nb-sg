@@ -93,3 +93,40 @@ export function auditTestSources(
   }
   return { ok: problems.length === 0, problems, files: sources.length, clean }
 }
+
+export interface CollectedTestSources {
+  sources: TestSourceInput[]
+  errors: string[]
+}
+
+/**
+ * 把路径表交给注入的读取器，转成审计可用的源文件表。
+ * 生产模块不 import fs —— 测试侧可传真 fs，脚本可传内存读取器。
+ */
+export function collectTestSources(
+  paths: readonly string[] | null | undefined,
+  read: unknown,
+): CollectedTestSources {
+  if (!Array.isArray(paths)) return { sources: [], errors: ['路径表非法'] }
+  if (paths.length === 0) return { sources: [], errors: ['路径表为空'] }
+  if (typeof read !== 'function') return { sources: [], errors: ['读取器非法'] }
+  const sources: TestSourceInput[] = []
+  const errors: string[] = []
+  for (const path of paths) {
+    if (typeof path !== 'string' || !path) {
+      errors.push(`路径非法:${String(path)}`)
+      continue
+    }
+    try {
+      const text = (read as (p: string) => unknown)(path)
+      if (typeof text !== 'string') {
+        errors.push(`读取结果非法:${path}`)
+        continue
+      }
+      sources.push({ name: path, source: text })
+    } catch {
+      errors.push(`读取失败:${path}`)
+    }
+  }
+  return { sources, errors }
+}

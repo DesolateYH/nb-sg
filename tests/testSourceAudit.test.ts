@@ -7,9 +7,10 @@
  * ⚠ 下面所有禁用标记都用拼接构造：字面量一旦出现在源码里，
  * 本文件自己就会被 hygiene 审计当成违规样本。
  */
+import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  auditTestSource, auditTestSources, BANNED_TEST_PATTERNS,
+  auditTestSource, auditTestSources, collectTestSources, BANNED_TEST_PATTERNS,
 } from '../shared/testAudit'
 
 const ONLY = 'it' + '.' + 'only('
@@ -79,5 +80,34 @@ describe('auditTestSources —— 多文件聚合与坏值守门', () => {
     expect(auditTestSources([]).problems).toEqual(['源文件表为空'])
     const badRow = auditTestSources([{ name: null as never, source: 'x' }])
     expect(badRow.problems).toContain('源文件项非法')
+  })
+})
+
+describe('collectTestSources —— 读真文件接入审计', () => {
+  it('注入 fs 读手头四个文件，聚合审计零问题', () => {
+    const paths = [
+      'tests/testSourceAudit.test.ts',
+      'tests/worldAudit.test.ts',
+      'tests/touchDegenerate.test.ts',
+      'shared/testAudit.ts',
+    ]
+    const collected = collectTestSources(paths, (p: string) => fs.readFileSync(p, 'utf8'))
+    expect(collected.errors).toEqual([])
+    expect(collected.sources).toHaveLength(paths.length)
+    const report = auditTestSources(collected.sources)
+    expect(report.ok, report.problems.join(';')).toBe(true)
+    expect(report.clean).toBe(paths.length)
+  })
+
+  it('读失败的路径单独报出，不混进源文件表；坏输入明确拒绝', () => {
+    const collected = collectTestSources(['ok.ts', 'bad.ts'], (p: string) => {
+      if (p === 'bad.ts') throw new Error('boom')
+      return "it('x', () => {})"
+    })
+    expect(collected.sources).toHaveLength(1)
+    expect(collected.errors.some((e) => e.includes('bad.ts'))).toBe(true)
+    expect(collectTestSources(null, fs.readFileSync).errors).toEqual(['路径表非法'])
+    expect(collectTestSources([], fs.readFileSync).errors).toEqual(['路径表为空'])
+    expect(collectTestSources(['a.ts'], null as never).errors).toEqual(['读取器非法'])
   })
 })
