@@ -142,3 +142,65 @@ export function auditWorldParts(input: WorldPartInput | null | undefined): World
  * 跨域连通图：陆路驿站、海路港口、幽墟层级各成一张图，端点与边全部取自
  * 既有表。不合并命名空间（幽墟层加 uw: 前缀），避免同名 id 误连。
  */
+interface GraphFacts {
+  nodes: number
+  edges: number
+  components: number
+  largest: number
+  isolated: string[]
+}
+
+function collectGraph(): GraphFacts {
+  const parent = new Map<string, string>()
+  const find = (x: string): string => {
+    let root = x
+    while (parent.get(root) !== undefined && parent.get(root) !== root) {
+      root = parent.get(root)!
+    }
+    let cur = x
+    while (parent.get(cur) !== undefined && parent.get(cur) !== root) {
+      const next = parent.get(cur)!
+      parent.set(cur, root)
+      cur = next
+    }
+    if (!parent.has(root)) parent.set(root, root)
+    return root
+  }
+  const union = (a: string, b: string): void => {
+    const ra = find(a)
+    const rb = find(b)
+    if (ra !== rb) parent.set(ra, rb)
+  }
+  for (const r of TRADE_ROUTES) union(r.from, r.to)
+  for (const g of SEAL_GATES) union(`uw:${g.from}`, `uw:${g.to}`)
+  for (const l of LAYERS) find(`uw:${l.index}`)
+  const groups = new Map<string, string[]>()
+  for (const node of parent.keys()) {
+    const root = find(node)
+    const group = groups.get(root) ?? []
+    group.push(node)
+    groups.set(root, group)
+  }
+  const sizes = [...groups.values()].map((g) => g.length)
+  return {
+    nodes: parent.size,
+    edges: TRADE_ROUTES.length + SEAL_GATES.length,
+    components: groups.size,
+    largest: sizes.length > 0 ? Math.max(...sizes) : 0,
+    isolated: [...groups.values()].filter((g) => g.length === 1).map((g) => g[0]),
+  }
+}
+
+export interface WorldConnectivity extends GraphFacts {
+  deterministic: boolean
+}
+
+/** 两次独立建图逐字相等才算确定。 */
+export function worldConnectivity(): WorldConnectivity {
+  const first = collectGraph()
+  const second = collectGraph()
+  return {
+    ...first,
+    deterministic: JSON.stringify(first) === JSON.stringify(second),
+  }
+}

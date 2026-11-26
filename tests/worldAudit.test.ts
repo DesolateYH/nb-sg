@@ -65,3 +65,24 @@ describe('auditWorldParts —— 可注入分项体检', () => {
   })
 })
 
+describe('worldConnectivity —— 跨域图连通', () => {
+  it('陆路/海路/幽墟三张图都连通，无孤立节点，报告确定', () => {
+    const g = worldConnectivity()
+    expect(g.nodes).toBeGreaterThan(0)
+    expect(g.edges).toBeGreaterThan(0)
+    expect(g.components).toBe(3)
+    expect(g.isolated).toEqual([])
+    expect(g.deterministic).toBe(true)
+    expect(g).toEqual(worldConnectivity())
+  })
+
+  it('节点与边计数取自既有表，不另抄常量', () => {
+    const g = worldConnectivity()
+    const endpoints = new Set(TRADE_ROUTES.flatMap((r) => [r.from, r.to]))
+    for (const l of LAYERS) endpoints.add(`uw:${l.index}`)
+    expect(g.nodes).toBe(endpoints.size)
+    expect(g.edges).toBe(TRADE_ROUTES.length + SEAL_GATES.length)
+    expect(g.largest).toBeLessThanOrEqual(g.nodes)
+    expect(g.largest).toBeGreaterThan(0)
+  })
+})
