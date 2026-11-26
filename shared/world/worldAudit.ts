@@ -204,3 +204,44 @@ export function worldConnectivity(): WorldConnectivity {
     deterministic: JSON.stringify(first) === JSON.stringify(second),
   }
 }
+
+/** 体检摘要文案：状态、检查项数、问题条数（最多列三条），坏报告给空串。 */
+export function worldAuditText(report: WorldAuditReport | null | undefined): string {
+  if (!report || typeof report !== 'object' || !report.parts
+    || !Array.isArray(report.problems)) return ''
+  const status = report.ok && report.problems.length === 0 ? '通过' : '未通过'
+  const detail = report.problems.length > 0
+    ? `（${report.problems.slice(0, 3).join('；')}）` : ''
+  return `全域体检：${status} · 检查 ${report.checked} 项 · 问题 ${report.problems.length} 条${detail}`
+}
+
+export interface WorldAuditLegendRow {
+  key: keyof WorldAuditParts | string
+  label: string
+  ok: boolean
+  color: number
+}
+
+const WORLD_AUDIT_LEGEND = [
+  { key: 'landmarks', label: '地标几何', color: 0x4a7c3f },
+  { key: 'census', label: '人口普查', color: 0x3f7c86 },
+  { key: 'coastline', label: '海岸港口', color: 0x6b9ac4 },
+  { key: 'underworld', label: '幽墟层级', color: 0x7d3b8c },
+  { key: 'trade', label: '商队路网', color: 0xc9a227 },
+  { key: 'atlas', label: '图志汇总', color: 0x9c3b3b },
+] as const
+
+/** 图例六项，状态取报告的分项字段；每次返回新数组。 */
+export function worldAuditLegend(
+  report: WorldAuditReport | null | undefined,
+): WorldAuditLegendRow[] {
+  if (!report || typeof report !== 'object' || !report.parts) return []
+  return WORLD_AUDIT_LEGEND.map((row) => {
+    const value = report.parts[row.key as keyof WorldAuditParts]
+    return {
+      ...row,
+      // 地标那一项是计数（>0 算通过），其余是布尔标记
+      ok: typeof value === 'number' ? value > 0 : value === true,
+    }
+  })
+}

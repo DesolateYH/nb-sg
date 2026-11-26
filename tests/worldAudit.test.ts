@@ -5,7 +5,9 @@
  * 幽墟层级、商队路网、图志汇总。全部现算、纯读取、不进协议。
  */
 import { describe, expect, it } from 'vitest'
-import { worldAudit, auditWorldParts, worldConnectivity } from '../shared/world/worldAudit'
+import {
+  worldAudit, auditWorldParts, worldConnectivity, worldAuditText, worldAuditLegend,
+} from '../shared/world/worldAudit'
 import { TRADE_ROUTES } from '../shared/world/tradeRoutes'
 import { LAYERS, SEAL_GATES } from '../shared/world/underworld'
 
@@ -84,5 +86,36 @@ describe('worldConnectivity —— 跨域图连通', () => {
     expect(g.edges).toBe(TRADE_ROUTES.length + SEAL_GATES.length)
     expect(g.largest).toBeLessThanOrEqual(g.nodes)
     expect(g.largest).toBeGreaterThan(0)
+  })
+})
+
+describe('worldAudit 文案与图例', () => {
+  const report = worldAudit()
+
+  it('摘要串点名通过状态、检查项数与问题数，坏报告给空串', () => {
+    const text = worldAuditText(report)
+    expect(text).toContain('全域体检')
+    expect(text).toContain('通过')
+    expect(text).toContain(`${report.checked}`)
+    expect(text).toContain('0 条')
+    const bad = { ...report, ok: false, problems: ['地标:坐标出图'] }
+    expect(worldAuditText(bad)).toContain('地标:坐标出图')
+    expect(worldAuditText(null)).toBe('')
+  })
+
+  it('图例六项、色号有限、每次新数组，坏报告空数组', () => {
+    const rows = worldAuditLegend(report)
+    expect(rows).toHaveLength(6)
+    expect(rows.map((r) => r.key)).toEqual([
+      'landmarks', 'census', 'coastline', 'underworld', 'trade', 'atlas',
+    ])
+    for (const r of rows) {
+      expect(Number.isFinite(r.color)).toBe(true)
+      expect(r.ok).toBe(true)
+    }
+    expect(worldAuditLegend(report)).not.toBe(rows)
+    rows[0].label = '改过'
+    expect(worldAuditLegend(report)[0].label).not.toBe('改过')
+    expect(worldAuditLegend(null)).toEqual([])
   })
 })
