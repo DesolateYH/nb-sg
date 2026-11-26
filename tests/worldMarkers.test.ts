@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   provinceMarkers, gateMarkers, bossMarkers, activeBossMarker,
   portMarkers, landmarkMarkers, worldMarkers, worldMarkerLegend, markerById,
-  sanitizeWorldMarkers,
+  sanitizeWorldMarkers, markerCaption, worldMarkerLegendRows, worldMarkerBadgeLine,
   type WorldMarker, type WorldMarkerKind,
 } from '../shared/world/worldMarkers'
 import { CENTER_X, CENTER_Y, MAP_W, MAP_H, TICK_RATE } from '../shared/constants'
@@ -10,7 +10,7 @@ import { GATE_NODES, GATES, GATE_NODE_NAMES, gateAnchor } from '../shared/world/
 import { MOB_SPAWNS, MOBS } from '../shared/mobs'
 import { WAYSTATIONS, waystationOf } from '../shared/waystation'
 import { LANDMARKS, landmarkPos } from '../shared/world/landmarks'
-import { worldMarkerPoints } from '../client/ui/worldMarkerOverlay'
+import { worldMarkerPoints, markerCaptionPoint } from '../client/ui/worldMarkerOverlay'
 import { toMap, worldMapLayout } from '../client/ui/worldMap'
 import { worldBossAt } from '../shared/worldBoss'
 
@@ -206,5 +206,44 @@ describe('世界地图标记 worldMarkers', () => {
     const boss = worldBossAt(0)!
     expect(pts.filter((p) => p.active).map((p) => p.id)).toEqual([boss.spawnId])
     expect(worldMarkerPoints(l, TICK_RATE * 300).every((p) => !p.active)).toBe(true)
+  })
+
+  it('派生：标记说明行取分组/名字/脚下带名，当前首领额外标注且判据同源', () => {
+    // 中州在图心，脚下是竹林带（provinceLoreAt 现算，不另抄带名）
+    expect(markerCaption('zhongzhou', 0)).toBe('九域 · 中州（竹林）')
+    // e1 是当前首领的刷新点：窗口内标「此刻首领」，窗口外只报身份
+    expect(markerCaption('e1', 0)).toBe('世界首领 · 守关精英·红貂（乱石岗） · 此刻首领')
+    expect(markerCaption('e1', TICK_RATE * 300)).toBe('世界首领 · 守关精英·红貂（乱石岗）')
+    // 非当前首领的守关精英不带标注
+    expect(markerCaption('e4', 0)).toBe('世界首领 · 守关精英·红貂（乱石岗）')
+    expect(markerCaption('nope', 0)).toBe('')
+  })
+
+  it('派生：图例行按 kind 上色并带现算计数，文案不另抄常量', () => {
+    const rows = worldMarkerLegendRows()
+    expect(rows.map((r) => r.text)).toEqual(['九域 9', '关隘 12', '世界首领 6', '渡口 3', '地标 8'])
+    expect(rows.map((r) => r.kind)).toEqual(worldMarkerLegend().map((r) => r.kind))
+    expect(rows.every((r) => Number.isInteger(r.color) && r.color > 0)).toBe(true)
+    expect(new Set(rows.map((r) => r.color)).size).toBe(rows.length)
+    rows[0].count = 999
+    expect(worldMarkerLegendRows()[0].count).toBe(9)
+  })
+
+  it('派生：角标一行汇总各类计数与当前首领名/倍率，窗口外说暂无', () => {
+    const tally = '九域 9 · 关隘 12 · 世界首领 6 · 渡口 3 · 地标 8'
+    expect(worldMarkerBadgeLine(0)).toBe(`${tally} · 首领 世界首领·红貂 血×3 经×5 掉×3`)
+    expect(worldMarkerBadgeLine(TICK_RATE * 300)).toBe(`${tally} · 暂无首领`)
+  })
+
+  it('派生：带屏幕位置的说明点复用 toMap 投影与说明文案', () => {
+    const l = worldMapLayout(1280, 720)
+    const p = markerCaptionPoint(l, 0, 'zhongzhou')!
+    expect(p.sx).toBe(toMap(4800, 4800, l).x)
+    expect(p.sy).toBe(toMap(4800, 4800, l).y)
+    expect(p.text).toBe('九域 · 中州（竹林）')
+    const b = markerCaptionPoint(l, 0, 'e1')!
+    expect(b.sx).toBe(toMap(210, 2359, l).x)
+    expect(b.text).toBe('世界首领 · 守关精英·红貂（乱石岗） · 此刻首领')
+    expect(markerCaptionPoint(l, 0, 'nope')).toBeNull()
   })
 })

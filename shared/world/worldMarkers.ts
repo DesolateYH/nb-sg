@@ -27,6 +27,7 @@ import { worldBossAt } from '../worldBoss'
 import { GATE_NODES, GATES, gateAnchor, gateNodeName } from './gateNetwork'
 import { LANDMARKS, landmarkPos } from './landmarks'
 import { allWaystationLore } from './waystationLore'
+import { provinceLoreAt } from './provinceLore'
 
 export type WorldMarkerKind = 'province' | 'gate' | 'boss' | 'port' | 'landmark'
 
@@ -236,4 +237,57 @@ export function provinceMarkerIds(): string[] {
 /** 图上真有这个 id 吗？坏输入回 false，不抛错 */
 export function hasWorldMarker(id: unknown): boolean {
   return markerById(id) !== null
+}
+
+/**
+ * 派生文案 —— 下面三件都只把既有数据换成给玩家读的形状，不新造名字、不另抄常量：
+ * 分组/名字走 WorldMarker，脚下带名走 provinceLoreAt，当前首领与倍率走 worldBossAt。
+ * 色号是 demo 自创的图例配色（同 worldMap 的 NPC_COLOR / NODE_COLOR 口径）。
+ */
+
+/** 每类标记的图例色。demo 自创，只用于上色；分组与计数仍取真值 */
+export const MARKER_KIND_COLOR: Readonly<Record<WorldMarkerKind, number>> = {
+  province: 0x8fd3f4,
+  gate: 0xe0a53c,
+  boss: 0xd94f4f,
+  port: 0x2f7f9e,
+  landmark: 0xc8d47a,
+}
+Object.freeze(MARKER_KIND_COLOR)
+
+export interface WorldMarkerLegendRow extends WorldLegendRow {
+  color: number
+  /** 图例一行：分组名 + 现算计数 */
+  text: string
+}
+
+/** 图例行：逐类带色号与一句话；计数从当次标记现算，返回行是副本 */
+export function worldMarkerLegendRows(): WorldMarkerLegendRow[] {
+  return worldMarkerLegend().map((r) => ({
+    ...r,
+    color: MARKER_KIND_COLOR[r.kind],
+    text: `${r.label} ${r.count}`,
+  }))
+}
+
+/**
+ * 标记说明行：`分组 · 名字`，图内的再附脚下带名，当前首领额外标注。
+ * id 与 tick 的守门分别交给 markerById / worldBossAt / provinceLoreAt，这里不重复。
+ */
+export function markerCaption(id: unknown, tick: number): string {
+  const m = markerById(id)
+  if (!m) return ''
+  const band = provinceLoreAt(m.x, m.y)
+  let text = `${m.group} · ${m.name}${band ? `（${band.name}）` : ''}`
+  const boss = worldBossAt(tick)
+  if (m.kind === 'boss' && boss && boss.spawnId === m.id) text += ' · 此刻首领'
+  return text
+}
+
+/** 角标一行：各类计数 + 当前首领名与倍率；不在窗口里说暂无。全部现算 */
+export function worldMarkerBadgeLine(tick: number): string {
+  const tally = worldMarkerLegend().map((r) => `${r.label} ${r.count}`).join(' · ')
+  const boss = worldBossAt(tick)
+  if (!boss) return `${tally} · 暂无首领`
+  return `${tally} · 首领 ${boss.name} 血×${boss.hpMul} 经×${boss.expMul} 掉×${boss.dropRolls}`
 }

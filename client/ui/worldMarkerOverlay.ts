@@ -12,7 +12,7 @@
  */
 import { toMap, type MapLayout } from './worldMap'
 import { worldBossAt } from '../../shared/worldBoss'
-import { worldMarkers, type WorldMarker } from '../../shared/world/worldMarkers'
+import { worldMarkers, markerCaption, type WorldMarker } from '../../shared/world/worldMarkers'
 
 export interface WorldMarkerPoint extends WorldMarker {
   /** 投影到全屏地图上的屏幕像素 */
@@ -34,4 +34,20 @@ export function worldMarkerPoints(l: MapLayout, tick: number): WorldMarkerPoint[
       active: boss !== null && m.kind === 'boss' && m.id === boss.spawnId,
     }
   })
+}
+
+/** 带屏幕位置的说明：坐标走 worldMarkerPoints（即 toMap），文案走 markerCaption */
+export interface MarkerCaptionPoint {
+  sx: number
+  sy: number
+  text: string
+}
+
+/** 某个标记的图上说明点；图上没有这个 id 返回 null */
+export function markerCaptionPoint(
+  l: MapLayout, tick: number, id: string,
+): MarkerCaptionPoint | null {
+  const p = worldMarkerPoints(l, tick).find((x) => x.id === id)
+  if (!p) return null
+  return { sx: p.sx, sy: p.sy, text: markerCaption(id, tick) }
 }
