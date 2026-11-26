@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { REGIONS } from '../shared/world/regions'
 import {
   allProvinceLore, provinceLabel, provinceMyth, provinceDialect, provinceFlag,
-  provinceLoreAt, provinceTally, provinceAtlasRows,
+  provinceLoreAt, provinceTally, provinceAtlasRows, provinceBanner,
 } from '../shared/world/provinceLore'
 
 describe('provinceLore 坐标与坏输入守门', () => {
@@ -38,6 +38,23 @@ describe('provinceLore 与探索进度集成', () => {
     expect(rows.find((r) => r.id === 'creek')?.discovered).toBe(true)
     expect(rows.find((r) => r.id === 'ruins')?.discovered).toBe(false)
     expect(provinceAtlasRows(null as unknown as string[])[0].discovered).toBe(false)
+  })
+})
+
+describe('provinceBanner 展示文案', () => {
+  it('首次发现给完整神话，重游给短招呼', () => {
+    const first = provinceBanner('bamboo', false)
+    expect(first).toContain(REGIONS[0].name)
+    expect(first).toContain(provinceMyth('bamboo'))
+    expect(first).toContain('初至')
+    const again = provinceBanner('bamboo', true)
+    expect(again).toContain(provinceDialect('bamboo'))
+    expect(again).not.toContain(provinceMyth('bamboo'))
+  })
+
+  it('坏 id 不产半截文案，discovered 坏值按重游处理', () => {
+    for (const bad of [null, 42, 'toString', 'nope']) expect(provinceBanner(bad, false)).toBe('')
+    expect(provinceBanner('bamboo', null as unknown as boolean)).toContain('重游')
   })
 })
 

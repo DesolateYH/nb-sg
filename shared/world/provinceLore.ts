@@ -88,6 +88,17 @@ export function provinceLoreAt(x: number, y: number): ProvinceLore | null {
   }
 }
 
+/**
+ * 域志横幅：首次给神话，重游给一句方言；坏 id 返回空串，
+ * discovered 非布尔按重游（保守，不重复灌一大段神话）。
+ */
+export function provinceBanner(id: unknown, discovered: unknown): string {
+  if (!own(id)) return ''
+  const name = provinceLabel(id)
+  if (discovered === false) return `${name} · 初至\n${LORE[id].myth}`
+  return `${name} · 重游\n${LORE[id].dialect}`
+}
+
 export interface ProvinceAtlasRow extends ProvinceLore {
   discovered: boolean
 }
