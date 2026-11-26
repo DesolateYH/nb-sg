@@ -2,11 +2,20 @@ import { describe, it, expect } from 'vitest'
 import {
   CLIENT_MSG_TYPES,
   FUZZ_CATEGORIES,
+  MAX_BOUNDARY_NEST_DEPTH,
+  MAX_BOUNDARY_RAW_CHARS,
   checkFrame,
+  deepNestFrame,
+  emptyBatchFrame,
+  generateBoundaryCases,
   generateFuzzCases,
+  hugeFrameFrame,
   isKnownClientType,
   isSafeParseResult,
+  nonFiniteFrame,
+  normalizeFuzzSeed,
   prototypePollutionProbe,
+  runBoundarySuite,
   runFuzzSuite,
   type FuzzCase,
 } from '../shared/protocolFuzzGen'
@@ -113,5 +122,77 @@ describe('protocolFuzzGen — 畸形报文确定性生成 + 解析器行为检�
     const arb = (r: ReturnType<typeof mulberry32>) => typeConfusion(r)
     const res = forAll(arb, (v) => typeof isSafeParseResult(v) === 'boolean', { seed: 17, runs: 300 })
     expect(res.ok, JSON.stringify(res.error)).toBe(true)
+  })
+
+  it('极端 seed 归一化：NaN/Infinity/超大/负数都折进 uint32，生成器不崩', () => {
+    expect(normalizeFuzzSeed(7)).toBe(7)
+    expect(normalizeFuzzSeed(-1)).toBe(4294967295)
+    for (const s of [NaN, Infinity, -Infinity]) expect(normalizeFuzzSeed(s)).toBe(0)
+    for (const s of [1e308, -1e308, 2 ** 32 + 5, -(2 ** 31)]) {
+      const n = normalizeFuzzSeed(s)
+      expect(Number.isInteger(n)).toBe(true)
+      expect(n).toBeGreaterThanOrEqual(0)
+      expect(n).toBeLessThan(2 ** 32)
+    }
+  })
+
+  it('深嵌套与超大帧被夹到上限：不再因 JSON.stringify 栈溢出或内存爆炸', () => {
+    for (const d of [1e6, 1e308, NaN, Infinity, -5, 0]) {
+      const raw = deepNestFrame(d)
+      expect(raw.length).toBeLessThanOrEqual(MAX_BOUNDARY_RAW_CHARS)
+      expect(() => JSON.parse(raw)).not.toThrow()
+    }
+    for (const n of [1e9, 1e308, NaN, Infinity, -5]) {
+      const raw = hugeFrameFrame(n)
+      expect(raw.length).toBeLessThanOrEqual(MAX_BOUNDARY_RAW_CHARS)
+      expect(() => JSON.parse(raw)).not.toThrow()
+    }
+    expect(deepNestFrame(1e6)).toEqual(deepNestFrame(MAX_BOUNDARY_NEST_DEPTH))
+    expect(hugeFrameFrame(1e9)).toEqual(hugeFrameFrame(MAX_BOUNDARY_RAW_CHARS))
+  })
+
+  it('四类边界帧逐条判非法，喂给检查器不抛也不放错', () => {
+    const raws = [
+      deepNestFrame(999), hugeFrameFrame(9999), emptyBatchFrame(),
+      nonFiniteFrame(0), nonFiniteFrame(1), nonFiniteFrame(2),
+      nonFiniteFrame(3), nonFiniteFrame(4),
+    ]
+    for (const raw of raws) {
+      expect(parseClientMsg(raw), raw).toBeNull()
+      const r = checkFrame({ id: 'boundary', category: 'oversize', raw, expectNull: true })
+      expect(r.threw, raw).toBe(false)
+      expect(r.safe, raw).toBe(true)
+      expect(r.accepted, raw).toBe(false)
+      expect(r.unexpectedAccept, raw).toBe(false)
+    }
+  })
+
+  it('超大帧生成器对短/坏请求也保持脏帧，绝不退化成合法 pickup', () => {
+    for (const n of [1, 0, -5, NaN, Infinity, 64]) {
+      const raw = hugeFrameFrame(n)
+      expect(parseClientMsg(raw), raw).toBeNull()
+      const r = checkFrame({ id: 'boundary-huge-short', category: 'oversize', raw, expectNull: true })
+      expect(r.unexpectedAccept, raw).toBe(false)
+      expect(r.accepted, raw).toBe(false)
+    }
+  })
+
+  it('边界批次：极端 seed 下全拒、不抛、帧长受控，同 seed 逐帧可重放', () => {
+    const seeds = [0, -1, 1e308, NaN, Infinity, -Infinity, 2 ** 32 + 5]
+    for (const seed of seeds) {
+      const sum = runBoundarySuite(seed)
+      expect(sum.violations, String(seed)).toEqual([])
+      expect(sum.throws, String(seed)).toBe(0)
+      expect(sum.total, String(seed)).toBeGreaterThan(0)
+      expect(sum.rejected, String(seed)).toBe(sum.total)
+      expect(sum.accepted, String(seed)).toBe(0)
+    }
+    const cases = generateBoundaryCases(20261126)
+    expect(generateBoundaryCases(20261126)).toEqual(cases)
+    expect(new Set(cases.map((c) => c.id)).size).toBe(cases.length)
+    for (const c of cases) {
+      expect(c.raw.length).toBeLessThanOrEqual(MAX_BOUNDARY_RAW_CHARS)
+      expect(c.expectNull).toBe(true)
+    }
   })
 })

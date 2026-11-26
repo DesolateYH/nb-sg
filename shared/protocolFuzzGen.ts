@@ -255,6 +255,109 @@ export function runFuzzSuite(seed: number, count: number): FuzzSummary {
   return { seed: seed >>> 0, total: rejected + accepted, categories, rejected, accepted, throws, violations }
 }
 
+// ---------- 边界 / 极值帧（R2：seed、帧长、非有限数值、超长串、深嵌套、空批次） ----------
+
+/**
+ * 生成器自身的护栏。没有这两条上限，一个 seed 就能让
+ * `'x'.repeat(1e9)` 把内存吃光，或让上万层的 `JSON.stringify` 直接 RangeError
+ * 把整批 fuzz 跑崩 —— 那不是被测协议的问题，是生成器先死了。
+ */
+export const MAX_BOUNDARY_RAW_CHARS = 4096
+export const MAX_BOUNDARY_NEST_DEPTH = 24
+
+/** 极端 seed（NaN / Infinity / 1e308 / 负数）统一折进 uint32，与 makeRng 同一口径。 */
+export function normalizeFuzzSeed(seed: number): number {
+  return Number.isFinite(seed) ? seed >>> 0 : 0
+}
+
+/** 深层嵌套的 chat 帧：text 是嵌套对象，协议层按「非字符串」拒掉。 */
+export function deepNestFrame(depth: number): string {
+  const d = Number.isFinite(depth)
+    ? Math.max(1, Math.min(MAX_BOUNDARY_NEST_DEPTH, Math.floor(depth)))
+    : 1
+  let node: unknown = { t: 'leaf' }
+  for (let i = 0; i < d; i++) node = { a: node }
+  return JSON.stringify({ t: 'chat', text: node })
+}
+
+/**
+ * 超长 dropId 帧：请求多少都夹进上限内，pickup 的 64 字上界会把整帧拒掉。
+ * 下限也必须是 65 —— 短/坏请求若退化成合法 pickup，就会被检查器记成
+ * 「期望拒帧却放行」的违例，反而把护栏自己弄脏。
+ */
+export function hugeFrameFrame(requested: number): string {
+  const n = Number.isFinite(requested)
+    ? Math.max(65, Math.min(MAX_BOUNDARY_RAW_CHARS - 64, Math.floor(requested)))
+    : 65
+  return JSON.stringify({ t: 'pickup', dropId: 'x'.repeat(n) })
+}
+
+/** 非有限数字字面量帧：JSON 里塞 1e309 / NaN / Infinity，全部应被协议层拒掉。 */
+export function nonFiniteFrame(index: number): string {
+  const forms = [
+    '{"t":"input","inputs":[{"seq":1e309,"cmd":null}]}',
+    '{"t":"input","inputs":[{"seq":-1e309,"cmd":null}]}',
+    '{"t":"useItem","slot":NaN}',
+    '{"t":"shopSell","slot":0,"count":Infinity}',
+    '{"t":"input","inputs":[{"seq":1,"cmd":{"type":"cast","slot":-Infinity}}]}',
+  ]
+  const i = Number.isFinite(index) ? Math.abs(Math.floor(index)) % forms.length : 0
+  return forms[i] as string
+}
+
+/** 空批次帧：inputs 为空数组，协议层明确拒绝。 */
+export function emptyBatchFrame(): string {
+  return '{"t":"input","inputs":[]}'
+}
+
+const BOUNDARY_BUILDERS: readonly ((seed: number) => string)[] = [
+  (s) => deepNestFrame(s),
+  (s) => hugeFrameFrame(s),
+  (s) => nonFiniteFrame(s),
+  () => emptyBatchFrame(),
+]
+
+/** 给定极端 seed 生成一批边界帧。顺序稳定、条数固定，全部 expectNull。 */
+export function generateBoundaryCases(seed: number): FuzzCase[] {
+  const r = makeRng(normalizeFuzzSeed(seed))
+  const cases: FuzzCase[] = []
+  for (let i = 0; i < BOUNDARY_BUILDERS.length * 3; i++) {
+    const build = BOUNDARY_BUILDERS[i % BOUNDARY_BUILDERS.length] as (s: number) => string
+    cases.push({
+      id: `boundary-${i}`,
+      category: 'oversize',
+      raw: build(Math.floor(r() * 1e9)),
+      expectNull: true,
+    })
+  }
+  return cases
+}
+
+/** 跑边界批次：抛异常 / 结果脏 / 拒帧被接受都会记进 violations。 */
+export function runBoundarySuite(seed: number): FuzzSummary {
+  const cases = generateBoundaryCases(seed)
+  const categories: Record<FuzzCategory, number> = {
+    'bad-type': 0, 'proto-key': 0, oversize: 0, truncated: 0, 'wrong-shape': 0,
+  }
+  let rejected = 0
+  let accepted = 0
+  let throws = 0
+  const violations: CheckResult[] = []
+  for (const c of cases) {
+    const res = checkFrame(c)
+    categories[c.category]++
+    if (res.accepted) accepted++
+    else rejected++
+    if (res.threw) throws++
+    if (res.threw || !res.safe || res.unexpectedAccept) violations.push(res)
+  }
+  return {
+    seed: normalizeFuzzSeed(seed),
+    total: rejected + accepted,
+    categories, rejected, accepted, throws, violations,
+  }
+}
+
 /**
  * 原型污染探针：一条带自有 `__proto__` 属性的 chat 帧。
  * parseClientMsg 必须构造干净的新对象而不是把脏属性挂到原型链上。
