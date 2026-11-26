@@ -170,6 +170,64 @@ export function markerById(id: unknown): WorldMarker | null {
   return worldMarkers().find((m) => m.id === id) ?? null
 }
 
+/**
+ * 外部传入的标记候选（普通对象）：只认这五个字段，坐标与 id 一律当作未知值先收窄。
+ * 这是给调用方叠加自定义图元用的窄守门，产出仍是既有实体的 id，不新造实体。
+ */
+export interface WorldMarkerInput {
+  id: unknown
+  kind: unknown
+  name: unknown
+  x: unknown
+  y: unknown
+}
+
+/** 内建标记共 38 个；超过这个数的批量输入视为异常，整体拒绝 */
+export const MAX_MARKER_INPUT = 38
+
+/** 每种 kind 的真 id 集合，从既有标记现算，不另抄一份表 */
+function knownMarkerIds(): Map<WorldMarkerKind, Set<string>> {
+  const map = new Map<WorldMarkerKind, Set<string>>()
+  for (const m of worldMarkers()) {
+    let ids = map.get(m.kind)
+    if (!ids) {
+      ids = new Set<string>()
+      map.set(m.kind, ids)
+    }
+    ids.add(m.id)
+  }
+  return map
+}
+
+/**
+ * 窄守门：只处理普通对象数组。字段各读一次后收窄；非有限坐标、陌生 id 直接丢；
+ * 重复 id 只留首条；空数组与超过 MAX_MARKER_INPUT 的批量输入返回空表。
+ */
+export function sanitizeWorldMarkers(input: readonly WorldMarkerInput[]): WorldMarker[] {
+  if (!Array.isArray(input) || input.length === 0 || input.length > MAX_MARKER_INPUT) return []
+  const known = knownMarkerIds()
+  const seen = new Set<string>()
+  const out: WorldMarker[] = []
+  for (const raw of input) {
+    if (raw === null || typeof raw !== 'object') continue
+    const id: unknown = raw.id
+    const kind: unknown = raw.kind
+    const name: unknown = raw.name
+    const x: unknown = raw.x
+    const y: unknown = raw.y
+    if (typeof id !== 'string' || typeof kind !== 'string' || typeof name !== 'string') continue
+    if (typeof x !== 'number' || typeof y !== 'number') continue
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue
+    const k = kind as WorldMarkerKind
+    const ids = known.get(k)
+    if (!ids || !ids.has(id)) continue
+    if (seen.has(id)) continue
+    seen.add(id)
+    out.push({ id, kind: k, name, x, y, group: LEGEND_LABEL[k] })
+  }
+  return out
+}
+
 /** 九域标记集合的 id 列表（顺序同 GATE_NODES），供图例/自检复用 */
 export function provinceMarkerIds(): string[] {
   return provinceMarkers().map((m) => m.id)

@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   provinceMarkers, gateMarkers, bossMarkers, activeBossMarker,
   portMarkers, landmarkMarkers, worldMarkers, worldMarkerLegend, markerById,
-  type WorldMarkerKind,
+  sanitizeWorldMarkers,
+  type WorldMarker, type WorldMarkerKind,
 } from '../shared/world/worldMarkers'
 import { CENTER_X, CENTER_Y, MAP_W, MAP_H, TICK_RATE } from '../shared/constants'
 import { GATE_NODES, GATES, GATE_NODE_NAMES, gateAnchor } from '../shared/world/gateNetwork'
@@ -129,5 +130,49 @@ describe('世界地图标记 worldMarkers', () => {
     expect(markerById('toString')).toBeNull()
     expect(markerById(42 as unknown as string)).toBeNull()
     expect(markerById(null)).toBeNull()
+  })
+
+  it('外部标记输入的窄守门：空/超长数组、非有限坐标、陌生 id、重复 id', () => {
+    const p0 = provinceMarkers()[0]
+    const g0 = gateMarkers()[0]
+    const b0 = bossMarkers()[0]
+    const raw = (m: WorldMarker) => ({
+      id: m.id, kind: m.kind, name: m.name, x: m.x, y: m.y,
+    })
+
+    // 空数组直接返回空表
+    expect(sanitizeWorldMarkers([])).toEqual([])
+
+    // 非有限 x/y 的条目被丢掉，有限的那条留下
+    expect(sanitizeWorldMarkers([
+      { ...raw(p0), x: NaN },
+      { ...raw(p0), x: Infinity },
+      { ...raw(p0), y: -Infinity },
+      { ...raw(g0), y: NaN },
+      raw(b0),
+    ]).map((m) => m.id)).toEqual([b0.id])
+
+    // 陌生的 province/gate/boss id 被丢掉，真 id 留下
+    expect(sanitizeWorldMarkers([
+      { ...raw(p0), id: 'province-nope' },
+      { ...raw(g0), id: 'gate-nope' },
+      { ...raw(b0), id: 'boss-nope' },
+      raw(p0),
+    ]).map((m) => m.id)).toEqual([p0.id])
+
+    // 重复 id 只保留第一条
+    expect(sanitizeWorldMarkers([
+      { ...raw(p0), name: '首条' },
+      { ...raw(p0), name: '次条' },
+      raw(g0),
+    ])).toMatchObject([
+      { id: p0.id, name: '首条' },
+      { id: g0.id },
+    ])
+
+    // 超过内建标记总数的批量输入整体拒绝
+    const all = worldMarkers().map(raw)
+    expect(all).toHaveLength(38)
+    expect(sanitizeWorldMarkers([...all, raw(p0)])).toEqual([])
   })
 })
