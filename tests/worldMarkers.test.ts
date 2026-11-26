@@ -3,6 +3,7 @@ import {
   provinceMarkers, gateMarkers, bossMarkers, activeBossMarker,
   portMarkers, landmarkMarkers, worldMarkers, worldMarkerLegend, markerById,
   sanitizeWorldMarkers, markerCaption, worldMarkerLegendRows, worldMarkerBadgeLine,
+  auditWorldMarkers, auditMarkerTable, auditMarkerCaptions, WORLD_MARKER_KINDS,
   type WorldMarker, type WorldMarkerKind,
 } from '../shared/world/worldMarkers'
 import { CENTER_X, CENTER_Y, MAP_W, MAP_H, TICK_RATE } from '../shared/constants'
@@ -10,7 +11,7 @@ import { GATE_NODES, GATES, GATE_NODE_NAMES, gateAnchor } from '../shared/world/
 import { MOB_SPAWNS, MOBS } from '../shared/mobs'
 import { WAYSTATIONS, waystationOf } from '../shared/waystation'
 import { LANDMARKS, landmarkPos } from '../shared/world/landmarks'
-import { worldMarkerPoints, markerCaptionPoint } from '../client/ui/worldMarkerOverlay'
+import { worldMarkerPoints, markerCaptionPoint, auditWorldMarkerPoints } from '../client/ui/worldMarkerOverlay'
 import { toMap, worldMapLayout } from '../client/ui/worldMap'
 import { worldBossAt } from '../shared/worldBoss'
 
@@ -245,5 +246,53 @@ describe('世界地图标记 worldMarkers', () => {
     expect(b.sx).toBe(toMap(210, 2359, l).x)
     expect(b.text).toBe('世界首领 · 守关精英·红貂（乱石岗） · 此刻首领')
     expect(markerCaptionPoint(l, 0, 'nope')).toBeNull()
+  })
+
+  it('审计：内建标记表各项不变量成立时返回空清单，kind 顺序冻结共享', () => {
+    expect(auditWorldMarkers()).toEqual([])
+    expect(WORLD_MARKER_KINDS).toEqual(['province', 'gate', 'boss', 'port', 'landmark'])
+    expect(Object.isFrozen(WORLD_MARKER_KINDS)).toBe(true)
+  })
+
+  it('审计：坏表被逐项抓出（重复 id / 缺图例 / 缺标记 / 陌生类 / 计数不符 / 分组不符）', () => {
+    const marks = worldMarkers()
+    const rows = worldMarkerLegend()
+    const issuesOf = (ms: WorldMarker[], rs: typeof rows) => auditMarkerTable(ms, rs)
+
+    expect(issuesOf([...marks, marks[0]], rows).some((s) => s.includes('重复 id'))).toBe(true)
+    expect(issuesOf(marks, rows.filter((r) => r.kind !== 'port')).some((s) => s.includes('缺图例行'))).toBe(true)
+    expect(issuesOf(marks.filter((m) => m.kind !== 'port'), rows).some((s) => s.includes('缺标记'))).toBe(true)
+    const extra = [...rows, { kind: 'nope', label: '错类', count: 0 }] as unknown as typeof rows
+    expect(issuesOf(marks, extra).some((s) => s.includes('陌生图例类'))).toBe(true)
+    expect(issuesOf(marks, rows.map((r, i) => i === 0 ? { ...r, count: 99 } : r)).some((s) => s.includes('计数不符'))).toBe(true)
+    expect(issuesOf(marks.map((m, i) => i === 0 ? { ...m, group: '错分组' } : m), rows).some((s) => s.includes('分组不符'))).toBe(true)
+    // 正常表不报任何问题
+    expect(issuesOf(marks, rows)).toEqual([])
+  })
+
+  it('审计：同种多条图例行时每一条的 label 都要与标记分组一致', () => {
+    const marks = worldMarkers()
+    const rows = [
+      ...worldMarkerLegend(),
+      { kind: 'province' as const, label: '错分组', count: 9 },
+    ]
+    expect(auditMarkerTable(marks, rows).some((s) => s.includes('分组不符'))).toBe(true)
+  })
+
+  it('审计：说明行必须引用标记自身的分组与名字，坏的解析函数被抓出', () => {
+    const marks = worldMarkers()
+    expect(auditMarkerCaptions(marks, (id) => markerCaption(id, 0))).toEqual([])
+    expect(auditMarkerCaptions([marks[0]], () => '随便写').some((s) => s.includes('说明未引用真名'))).toBe(true)
+  })
+
+  it('审计：投影图元有限且 id 唯一，坏点被抓出', () => {
+    const pts = worldMarkerPoints(worldMapLayout(1280, 720), 0)
+    expect(auditWorldMarkerPoints(pts)).toEqual([])
+    expect(auditWorldMarkerPoints([
+      { ...pts[0], sx: NaN }, { ...pts[0], sy: Infinity }, pts[1], pts[1],
+    ]).some((s) => s.includes('投影非有限'))).toBe(true)
+    expect(auditWorldMarkerPoints([
+      { ...pts[0], sx: NaN }, pts[1], pts[1],
+    ]).some((s) => s.includes('重复 id'))).toBe(true)
   })
 })

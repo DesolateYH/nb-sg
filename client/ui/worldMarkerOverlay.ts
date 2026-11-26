@@ -51,3 +51,15 @@ export function markerCaptionPoint(
   if (!p) return null
   return { sx: p.sx, sy: p.sy, text: markerCaption(id, tick) }
 }
+
+/** 图元不变量审计（纯）：屏幕点必须有限、id 必须唯一；返回可读问题清单，空 = 全绿 */
+export function auditWorldMarkerPoints(points: readonly WorldMarkerPoint[]): string[] {
+  const issues: string[] = []
+  const seen = new Set<string>()
+  for (const p of points) {
+    if (!Number.isFinite(p.sx) || !Number.isFinite(p.sy)) issues.push(`${p.id} 投影非有限`)
+    if (seen.has(p.id)) issues.push(`${p.id} 重复 id`)
+    seen.add(p.id)
+  }
+  return issues
+}

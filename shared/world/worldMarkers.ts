@@ -144,9 +144,10 @@ export function worldMarkers(): WorldMarker[] {
   ]
 }
 
-const LEGEND_ORDER: readonly WorldMarkerKind[] = [
+/** 五种标记类别的固定顺序，冻结共享；图例行与审计都按这份顺序 */
+export const WORLD_MARKER_KINDS: readonly WorldMarkerKind[] = Object.freeze([
   'province', 'gate', 'boss', 'port', 'landmark',
-]
+])
 const LEGEND_LABEL: Record<WorldMarkerKind, string> = {
   province: '九域',
   gate: '关隘',
@@ -158,7 +159,7 @@ const LEGEND_LABEL: Record<WorldMarkerKind, string> = {
 /** 图例逐类计数：从当次标记现算，不写死数量；返回新对象，改一行不影响下次调用 */
 export function worldMarkerLegend(): WorldLegendRow[] {
   const marks = worldMarkers()
-  return LEGEND_ORDER.map((kind) => ({
+  return WORLD_MARKER_KINDS.map((kind) => ({
     kind,
     label: LEGEND_LABEL[kind],
     count: marks.filter((m) => m.kind === kind).length,
@@ -290,4 +291,73 @@ export function worldMarkerBadgeLine(tick: number): string {
   const boss = worldBossAt(tick)
   if (!boss) return `${tally} · 暂无首领`
   return `${tally} · 首领 ${boss.name} 血×${boss.hpMul} 经×${boss.expMul} 掉×${boss.dropRolls}`
+}
+
+/**
+ * 不变量审计（纯）：对给定标记表与图例行逐项核对，返回可读问题清单，空 = 全绿。
+ * 只吃现成的表，不碰宿主对象/原型链，也不做输入净化；坏数据由调用方构造，
+ * 这里仅负责判定，便于在 node 下把每种破坏方式变成一条失败断言。
+ */
+export function auditMarkerTable(
+  marks: readonly WorldMarker[],
+  rows: readonly WorldLegendRow[],
+): string[] {
+  const issues: string[] = []
+  // 1. id 全局唯一
+  const seen = new Set<string>()
+  for (const m of marks) {
+    if (seen.has(m.id)) issues.push(`重复 id: ${m.id}`)
+    seen.add(m.id)
+  }
+  // 2. 图例覆盖：五种 kind 都要有图例行，且至少有一个标记；陌生 kind 也要抓出
+  for (const k of WORLD_MARKER_KINDS) {
+    if (!rows.some((r) => r.kind === k)) issues.push(`缺图例行: ${k}`)
+    if (!marks.some((m) => m.kind === k)) issues.push(`缺标记: ${k}`)
+  }
+  for (const r of rows) {
+    if (!(WORLD_MARKER_KINDS as readonly string[]).includes(r.kind)) {
+      issues.push(`陌生图例类: ${r.kind}`)
+    }
+  }
+  // 3. 图例计数与标记表逐类相等
+  for (const r of rows) {
+    const actual = marks.filter((m) => m.kind === r.kind).length
+    if (actual !== r.count) issues.push(`${r.kind} 计数不符: 图例 ${r.count} / 标记 ${actual}`)
+  }
+  // 4. 每条图例行的 label 都要与同类标记的分组同源（同种多行时逐行核，不能只看第一条）
+  for (const r of rows) {
+    for (const m of marks) {
+      if (m.kind === r.kind && m.group !== r.label) {
+        issues.push(`${m.id} 分组不符: ${m.group} / ${r.label}`)
+      }
+    }
+  }
+  return issues
+}
+
+/**
+ * 说明行审计（纯）：每个标记的说明必须引用自身的分组与名字。
+ * captionOf 由调用方注入（内建表走 markerCaption），便于单独喂坏文案。
+ */
+export function auditMarkerCaptions(
+  marks: readonly WorldMarker[],
+  captionOf: (id: string) => string,
+): string[] {
+  const issues: string[] = []
+  for (const m of marks) {
+    const cap = captionOf(m.id)
+    if (!cap.startsWith(`${m.group} · ${m.name}`)) {
+      issues.push(`${m.id} 说明未引用真名: ${cap}`)
+    }
+  }
+  return issues
+}
+
+/** 对内建标记表跑全部不变量审计；当前数据应返回空清单 */
+export function auditWorldMarkers(): string[] {
+  const marks = worldMarkers()
+  return [
+    ...auditMarkerTable(marks, worldMarkerLegend()),
+    ...auditMarkerCaptions(marks, (id) => markerCaption(id, 0)),
+  ]
 }
