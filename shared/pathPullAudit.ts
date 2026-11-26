@@ -174,3 +174,29 @@ export function auditPathPull(
     ok: subsequence && endpoints && noDuplicates && finite,
   }
 }
+
+/** 文案里取安全数，坏读数按 0，绝不把 NaN/undefined 写进玩家看到的字 */
+function textNum(n: unknown): number {
+  return typeof n === 'number' && Number.isFinite(n) ? n : 0
+}
+
+/** 审计结果 → 四行报告：占用/压缩 + 三条判据 */
+export function pathPullReportLines(a: PathPullAudit | null | undefined): string[] {
+  const kept = textNum(a?.kept)
+  const total = kept + textNum(a?.dropped)
+  const pct = Math.round(textNum(a?.compression) * 100)
+  return [
+    `路径平滑：保留 ${kept}/${total} 点，压缩 ${pct}%`,
+    `子序列：${a?.subsequence ? '正常' : '异常'}`,
+    `首尾：${a?.endpoints ? '保留' : '丢失'}`,
+    `相邻点：${a?.noDuplicates ? '不重复' : '重复'}`,
+  ]
+}
+
+/** 一行摘要；坏审计对象退化为「存在异常」，不产出 NaN 文案 */
+export function pathPullSummaryText(a: PathPullAudit | null | undefined): string {
+  const kept = textNum(a?.kept)
+  const total = kept + textNum(a?.dropped)
+  const pct = Math.round(textNum(a?.compression) * 100)
+  return `路径平滑 ${kept}/${total} 点，压缩 ${pct}%${a && a.ok ? '，不变量通过' : '，存在异常'}`
+}

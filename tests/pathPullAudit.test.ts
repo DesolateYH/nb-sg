@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   waypointIndices, isSubsequencePath, pathKeepsEndpoints, pathNoDuplicates, auditPathPull,
   pathPointsFinite, defaultPathPullTrace, pathPullTrace, pathKeepsGoal,
+  pathPullReportLines, pathPullSummaryText,
 } from '../shared/pathPullAudit'
 import type { Waypoint } from '../shared/types'
 
@@ -81,5 +82,25 @@ describe('pathPullAudit 接入真实 pathTo', () => {
     expect(pathPullTrace(undefined, 0, 0, 1, 1)).toBeNull()
     expect(defaultPathPullTrace(NaN, 4800, 200, 200)).toBeNull()
     expect(defaultPathPullTrace(4800, 4800, Infinity, 200)).toBeNull()
+  })
+})
+
+describe('pathPullAudit 呈现文案', () => {
+  it('审计行报出保留点数与压缩率，三条判据逐行可读', () => {
+    const a = auditPathPull(PTS, [w(0, 0), w(30, 0)])
+    const lines = pathPullReportLines(a)
+    expect(lines).toHaveLength(4)
+    expect(lines[0]).toContain(`${a.kept}/${PTS.length}`)
+    expect(lines[0]).toContain(`${Math.round(a.compression * 100)}%`)
+    expect(lines.slice(1)).toEqual(['子序列：正常', '首尾：保留', '相邻点：不重复'])
+    expect(pathPullSummaryText(a)).toContain(`${a.kept}/${PTS.length}`)
+    expect(pathPullReportLines(a)).toEqual(lines)
+  })
+
+  it('坏审计对象不抛错，不产出 NaN/undefined 文案', () => {
+    expect(pathPullReportLines(null as never).length).toBeGreaterThan(0)
+    expect(pathPullSummaryText(undefined as never)).not.toMatch(/undefined|NaN/)
+    const bad = auditPathPull(null, null)
+    expect(pathPullSummaryText(bad)).toContain('异常')
   })
 })
