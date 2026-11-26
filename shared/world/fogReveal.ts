@@ -88,6 +88,18 @@ export function fogClearingAt(x: number, y: number, visited: readonly string[]):
   return FOG_RADIUS * (1 - nearest / (FOG_RADIUS * 2))
 }
 
+/**
+ * 可见性判定：光照半径必须严格大于 0，且不小于阈值。
+ * 坏坐标 / 坏阈值（非有限、负数）一律不可见，不让 NaN 混进判定。
+ */
+export function fogVisibleAt(
+  x: number, y: number, visited: readonly string[], threshold = 1,
+): boolean {
+  if (!Number.isFinite(threshold) || threshold < 0) return false
+  const clearing = fogClearingAt(x, y, visited)
+  return clearing > 0 && clearing >= threshold
+}
+
 /** 每座驿站的迷雾图例文案；数量恒等于 WAYSTATIONS，坏输入也不缺行。 */
 export function fogReveals(visited: readonly string[]): string[] {
   const mask = fogMask(visited)
