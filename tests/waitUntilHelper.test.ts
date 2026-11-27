@@ -34,4 +34,26 @@ describe('waitUntil（可注入的轮询等待）', () => {
     await expect(waitUntil(async () => { throw new Error('probe boom') }, () => true, 400, async () => {}))
       .rejects.toThrow('probe boom')
   })
+
+  it('intervalMs=0 不会死循环：探针有限次后返回最后值', async () => {
+    let calls = 0
+    const probe = async () => {
+      if (++calls > 50) throw new Error('intervalMs=0 陷入死循环')
+      return calls
+    }
+    const v = await waitUntil(probe, () => false, 1000, async () => {}, 0)
+    expect(calls).toBe(5)
+    expect(v).toBe(5)
+  })
+
+  it('intervalMs 为负数不会死循环：探针有限次后返回最后值', async () => {
+    let calls = 0
+    const probe = async () => {
+      if (++calls > 50) throw new Error('intervalMs<0 陷入死循环')
+      return calls
+    }
+    const v = await waitUntil(probe, () => false, 1000, async () => {}, -5)
+    expect(calls).toBe(5)
+    expect(v).toBe(5)
+  })
 })
