@@ -51,3 +51,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 101-110 done
 - 10 个纯数据 NPC 关系深化模块（羁绊/师承/竞争/誓词/引荐/举荐/姻缘/朋友圈/靠山/敌人）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 审 rounds 101-110：首轮 REJECT（npcRivalry 的 BASE 键未按排序序导致查表恒 miss、返回未规范化两序不等），按 failure_scenario 补回归并把键改为 key() 生成、返回排序对后，同会话复审 PASS。
+
+## round 111-120 done
+- 10 个纯数据对话表现模块（气泡/手势/目光/距离/音量/语速曲线/重音/沉默/笑声/收尾）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 审 rounds 111-120：首轮 REJECT（distanceText/volumeText 裸读原型链键），按 failure_scenario 补回归并加 hasOwnProperty 守门后，同会话复审 PASS。
