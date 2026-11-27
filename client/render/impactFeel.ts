@@ -167,6 +167,27 @@ function hash01Safe(seed: number): number {
   return Number.isFinite(h) && h >= 0 && h < 1 ? h : 0.5
 }
 
+/** 飘字种子里伤害的放大倍率（Effects.popDamage 的历史口径） */
+const DRIFT_SEED_MUL = 131
+/** 溢出时把伤害折回的量级：小到连击序号仍能改变散列（1 的增量不会淹进 ULP） */
+const DRIFT_SEED_FOLD = 1e6
+
+/**
+ * popDamage 的飘字种子。
+ *
+ * 正常伤害逐值沿用 `amount*131 + seq`；极大伤害的 `amount*131` 会溢出成
+ * Infinity，种子一塌，damagePopDrift 就只能回 0，连击数字全叠在一个点上。
+ * 溢出时把 amount 折回安全量级再乘，保留不同伤害 / 不同连击序号的散列差异。
+ */
+export function safeDriftSeed(amount: number, seq: number): number {
+  const s = Number.isFinite(seq) ? seq : 0
+  if (!Number.isFinite(amount)) return s
+  const scaled = amount * DRIFT_SEED_MUL
+  if (Number.isFinite(scaled)) return scaled + s
+  const folded = amount % DRIFT_SEED_FOLD
+  return folded * DRIFT_SEED_MUL + s
+}
+
 /**
  * 飘字横向偏移（屏幕 px）。
  *

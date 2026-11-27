@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { damagePopDrift, DRIFT_SPAN } from '../client/render/impactFeel'
+import { damagePopDrift, DRIFT_SPAN, safeDriftSeed } from '../client/render/impactFeel'
 
 /**
  * 飘字横向散开。原来用 Math.random()：同一场战斗在两台机器上散得不一样，
@@ -48,5 +48,22 @@ describe('damagePopDrift', () => {
     const seed = 1.383e307
     const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453
     expect(damagePopDrift(seed)).toBe((s - Math.floor(s) - 0.5) * DRIFT_SPAN)
+  })
+})
+
+describe('safeDriftSeed', () => {
+  it('正常伤害沿用 amount*131 + seq，逐值不变', () => {
+    expect(safeDriftSeed(7, 3)).toBe(7 * 131 + 3)
+    expect(safeDriftSeed(1234.5, 999)).toBe(1234.5 * 131 + 999)
+  })
+
+  it('乘法溢出时给出有限种子，且连击序号仍能改变散列', () => {
+    for (const amount of [1e308, Number.MAX_VALUE]) {
+      const a = safeDriftSeed(amount, 0)
+      const b = safeDriftSeed(amount, 1)
+      expect(Number.isFinite(a)).toBe(true)
+      expect(Number.isFinite(b)).toBe(true)
+      expect(a).not.toBe(b)
+    }
   })
 })

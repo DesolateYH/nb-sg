@@ -9,7 +9,8 @@ import { depthOf, screenY, Y_SCALE } from './project'
 import { CHARGE_R0, chargeMotes } from './castCharge'
 import {
   canBorrowFx, damagePopDrift, damagePopFontSize, deathPuffDust, DEATH_PUFF_DUST,
-  hitSparkAngles, levelUpRing, LEVEL_UP_RINGS, slamChunks, SLAM_CHUNKS, sparkScatter,
+  hitSparkAngles, levelUpRing, LEVEL_UP_RINGS, safeDriftSeed, slamChunks, SLAM_CHUNKS,
+  sparkScatter,
 } from './impactFeel'
 
 /**
@@ -1428,7 +1429,7 @@ export function popDamage(
   const sy = screenY(y) - 44
   // 往两侧撒开：连击时数字叠在一条竖线上会互相盖住，看不清打了几下。
   // 用「伤害 + 连击序号」当种子，同一个输入散成同样的形状（见 impactFeel）
-  const drift = damagePopDrift(amount * 131 + (damageSeq++ % 1000))
+  const drift = damagePopDrift(safeDriftSeed(amount, damageSeq++ % 1000))
   const size = damagePopFontSize(amount, heavy)
   t.setText(`${amount}`)
     .setStyle({
