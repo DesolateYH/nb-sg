@@ -36,6 +36,11 @@ describe('NPC 回访台词', () => {
     }
   })
 
+  it('恰好 250 tick 仍属最短档（short 上界含端点）', () => {
+    expect(returnByAbsence('huolang', 250)).toBe(RETURN_LINES.huolang.short)
+    expect(returnByAbsence('huolang', 2500)).toBe(RETURN_LINES.huolang.mid)
+  })
+
   it('isLongAbsence 只认最长档，坏输入为假', () => {
     expect(isLongAbsence(5000)).toBe(true)
     expect(isLongAbsence(0)).toBe(false)

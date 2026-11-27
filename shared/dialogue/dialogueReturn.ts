@@ -40,7 +40,7 @@ const isBand = (v: unknown): v is ReturnBand =>
 /** 离开时长落在哪档；非有限 / 负 / 小数退到最短档 */
 export function bandOfAbsence(ticks: number): ReturnBand {
   if (!Number.isFinite(ticks) || ticks < 0 || !Number.isInteger(ticks)) return 'short'
-  for (const p of returnPeriods) if (ticks < p.max) return p.band
+  for (const p of returnPeriods) if (ticks <= p.max) return p.band
   return 'long'
 }
 
