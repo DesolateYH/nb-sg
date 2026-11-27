@@ -59,3 +59,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 121-130 done
 - 10 个纯数据 NPC 表现/物件模块（画像/气场/声望评语/徽记/衣着/兵器/坐骑/伙伴/居所/收藏）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 121-130：PASS，issues=[]。
+
+## round 131-140 done
+- 10 个纯数据 NPC 叙事/关系模块（传承/传闻出处/说书人/季节招呼/节庆祝愿/字号/心情缘由/信任门槛/羁绊衰减/重逢）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 131-140：PASS，issues=[]。
