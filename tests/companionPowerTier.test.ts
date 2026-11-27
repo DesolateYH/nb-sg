@@ -16,4 +16,8 @@ describe('powerTier', () => {
     expect(powerCompare(100, 100)).toContain('相当')
     expect(powerCompare(NaN, 100)).toBe('')
   })
+  it('finite operands whose difference overflows return empty text', () => {
+    expect(powerCompare(1e308, -1e308)).toBe('')
+    expect(powerCompare(-1e308, 1e308)).toBe('')
+  })
 })

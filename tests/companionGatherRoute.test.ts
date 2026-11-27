@@ -14,4 +14,9 @@ describe('gatherRoute', () => {
     expect(gatherRoute(0, 0, 0)).toEqual([])
   })
   it('text', () => { expect(gatherRouteText(0, 0, 1)).toContain('采') })
+  it('extreme finite coords skip overflowed distances', () => {
+    const rows = gatherRoute(1.5e308, 1.5e308, 3)
+    expect(rows).toEqual([])
+    expect(rows.every((r) => Number.isFinite(r.dist))).toBe(true)
+  })
 })

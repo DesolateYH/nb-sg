@@ -9,4 +9,10 @@ describe('travelChoice', () => {
   it('bad coords give zero distance', () => {
     expect(travelChoice(NaN, 0).dist).toBe(0)
   })
+  it('extreme finite coords do not leak Infinity distance', () => {
+    const r = travelChoice(1.5e308, 1.5e308)
+    expect(Number.isFinite(r.dist)).toBe(true)
+    expect(r.dist).toBeGreaterThanOrEqual(0)
+    expect(r.scrollBetter).toBe(false)
+  })
 })
