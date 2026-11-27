@@ -15,3 +15,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 11-20 done
 - 10 个纯数据对话模块（招呼/告别/回访/话题/选项/条件/分支/情绪/忌讳/闲聊）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 审 rounds 11-20：首轮 REJECT（dialogueReturn 的 250 tick 边界，claim 写 <=250 而实现用 <），按 failure_scenario 补回归测试并改判据为 <= 后，同会话复审 PASS。
+
+## round 21-30 done
+- 10 个纯数据江湖生态模块（门派声望/悬赏委托/拜师/结义/仇怨/声望段位/声望态度/酒馆打听/情报网/暗号链）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 审 rounds 21-30：首轮 REJECT（jianghuStanding 声望低于 -100 时回落到中立），按 failure_scenario 补回归并把初值改为最低档后，同会话复审 PASS。
