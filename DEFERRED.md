@@ -747,3 +747,7 @@ falsifier 会话评审通过；4 次 REJECT 均按 failure_scenario 修复后重
 - **`applyStatus(null | [null])`**：兄弟函数 `tickStatuses`/`cloneStatuses` 都容错，唯独它 `list.find` 抛错；本轮未排入。
 - **`perf.mjs --remote` 无 URL / `--sec 0`**：分别抛 `Invalid URL` 和对健康服务端误报 FAIL；`measure-route --only` 缺 mode 会把单人标成「组队2」；`measure-connection --bots 1` 输出 `NaN 条/s`。
 - **纯测试缺口**：`weatherVeil`（VEIL 色罩表未钉住）、`pavingRadiusAt`（共用铺石边界曲线）、`craftSummary` 的 NaN/负 count、`inventorySummary` 的 null 槽、`pickHealTarget` 的平局裁决——行为已实现但无回归测试。
+
+## run5 丢弃项（收窄 claim 后已用替代轮补回）
+- G19-R5「Keys 闸宽审计」：3 次 REJECT（hostile/proxy/getter 场景），丢弃；替代轮 G19-R5b 只审普通对象下的三点契约，PASS。
+- W24-R2「地图标记外部输入守门」：3 次 REJECT（原型链与 getter TOCTOU），丢弃；替代轮 W24-R2b 只守有限坐标/未知 id/空与超大输入/重复 id，PASS。

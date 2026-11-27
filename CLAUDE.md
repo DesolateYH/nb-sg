@@ -813,3 +813,12 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **`touchLayout` 退化布局**：垂直 room<=0 时行距必须保持严格正数，把整叠中心压进 `[r, viewH-r]` 带宽并逐颗错开；`rowPitch=0` 会让 `hitButton` 只命中第一颗。
 - **既有测试可能钉住 bug**：本轮有两条先例——`socialIteration.test.ts` 断言「应战失败会删邀请」、`connection.test.ts` 把 `self:{}` 当合法快照。修这类缺陷时要改期望值/fixture，而不是删断言。
 - **clone 交付顺序**：10 lane 各自提交后按提交时间顺序 cherry-pick 到 master，30 个提交零冲突；冲突高风险点是同一测试文件被多 lane 追加（本轮 `tests/sim.mob.test.ts` 两处追加也未冲突）。
+
+## 2026-11-27 run5 九域大世界（5 lane × 50 轮，250 轮）沉淀
+
+- **大世界只做纯数据层**：九域坐标格栅（`shared/world/worldBounds.ts`）、九域名录、关隘路网、海岸/沙漠/群岛/浮岛/幽墟、全域气候/时钟/地图投影/商路/势力/BOSS/任务链/事件/图志/世界审计，全部是 `shared/world/*` 纯函数与 **client/ui 纯数据桥**，不进协议、不进存档、不新增 id union；旧 9600² 地图作为「中州」保持原样。
+- **claim 要窄**：falsifier 三次 REJECT 的两种典型——把「返回值有限」说成「用户可见效果」、以及声称防住 hostile/proxy/getter 输入却只做了浅层校验（G19-R5、W24-R2 因此丢弃并用收窄 claim 的替代轮补回）。窄 claim + 逐字 RED/GREEN 才稳过。
+- **审计函数逐行核对**：`rows.find(...)` 只查首条会漏掉同种第二条错误 label；冻结导出表要连元素一起冻；重复 id 保留首条；坏计数不能伪造「干净」判决。
+- **UI 挡键闸**：`Keys.uiActive` 被 ChatBox/Menu 共写，关一个会误开另一个；`onDown` 被 UI 挡掉时也要记 `held`，否则关 UI 后 auto-repeat 补发游戏键；关 UI 时清 `pressed` 但不动 `held`。真实消费者（GameScene.handleKeys）还需要覆盖层自身 `isOpen` 再挡一道。
+- **fuzz 检查要递归扫深层命令**：`parseClientMsg` 会产出 `inputs[].cmd`，只扫顶层会把嵌套 function/symbol 误判干净（WeakSet 防环）。生成器自身也要排除「夹带合法帧」导致的假阳性。
+- **验证口径**：250 轮每轮 RED→GREEN、`npx vitest run --testTimeout=60000 --maxWorkers=4`、`npm run typecheck`、`redline-check --state-dir .self-iteration/run5`、全新 falsifier 会话 PASS 后才提交；合并后 master 991 文件 / 6715 测试全绿。本机多 lane 并发下 `server.connection/join`、`spawnScriptHelper` 的超时属已知 flake，隔离复跑判定。
