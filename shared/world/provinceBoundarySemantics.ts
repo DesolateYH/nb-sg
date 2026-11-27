@@ -18,9 +18,13 @@
  */
 import {
   GREATER_W, GREATER_H, PROVINCE_SIZE, provinceAt as boundsProvinceAt, worldInBounds,
+  worldLandmarks, worldWaystations,
 } from './worldBounds'
 import { provinceAt as dataProvinceAt } from './provinces'
 import { provinceAt as segmentProvinceAt } from './borderSegments'
+import { weatherAtWorld } from './worldWeather'
+import { clockAtPosition } from './worldClock'
+import { safeProvinceAt } from './boundaryGuards'
 
 export type BoundarySemantics = 'inclusive' | 'half-open'
 
@@ -159,4 +163,91 @@ export function boundaryExtremes(): ExtremeProbe[] {
     data: hit(dataProvinceAt(x, y)),
     segments: hit(segmentProvinceAt(x, y)),
   }))
+}
+
+// ---- R3：与真实消费者 / 既有锚点集成 ----
+
+export interface ConsumerSemanticsRow {
+  consumer: string
+  name: string
+  declared: BoundarySemantics
+  observed: BoundarySemantics | null
+  matches: boolean
+}
+
+/**
+ * 消费者 → 它实际调用的 provinceAt 所属口径。declared 来自各模块的 import 来源
+ * （天气/守门接 worldBounds，时钟接 provinces，关隘接 borderSegments），observed
+ * 则由下面对真实函数的调用现场测得 —— 有人换了实现来源，matches 立刻变 false。
+ */
+const CONSUMER_DECLARATIONS: ReadonlyArray<Readonly<{
+  consumer: string; name: string; declared: BoundarySemantics
+}>> = Object.freeze([
+  Object.freeze({ consumer: 'weather', name: '气候', declared: 'inclusive' as const }),
+  Object.freeze({ consumer: 'clock', name: '时钟', declared: 'half-open' as const }),
+  Object.freeze({ consumer: 'boundary-guard', name: '边界守门', declared: 'inclusive' as const }),
+  Object.freeze({ consumer: 'border-gate', name: '关隘', declared: 'half-open' as const }),
+])
+
+/** 审计用的固定合法 tick；边界归属与 tick 无关，取 0 让各消费者都走正常分支 */
+const AUDIT_TICK = 0
+
+/** 在东缘 (GREATER_W, PROVINCE_SIZE/2) 现场调用真实消费者，反推它用的口径 */
+export function consumerObservedAt(consumer: string): BoundarySemantics | null {
+  if (typeof consumer !== 'string') return null
+  const probe = BOUNDARY_PROBES[0]
+  const belongs = (): boolean => {
+    switch (consumer) {
+      case 'weather': return weatherAtWorld(probe.x, probe.y, AUDIT_TICK) !== null
+      case 'clock': return clockAtPosition(probe.x, probe.y, AUDIT_TICK).positionValid
+      case 'boundary-guard': return safeProvinceAt(probe.x, probe.y) !== null
+      case 'border-gate': return hit(segmentProvinceAt(probe.x, probe.y))
+      default: return false
+    }
+  }
+  // 未知消费者一律 null：不能让它借 default 的 false 伪装成 half-open
+  if (!CONSUMER_DECLARATIONS.some((d) => d.consumer === consumer)) return null
+  return belongs() ? 'inclusive' : 'half-open'
+}
+
+/** 逐个消费者的声明/实测对照；返回全新行，调用方改动不污染下次调用 */
+export function boundaryConsumerSemantics(): ConsumerSemanticsRow[] {
+  return CONSUMER_DECLARATIONS.map((d) => {
+    const observed = consumerObservedAt(d.consumer)
+    return {
+      consumer: d.consumer,
+      name: d.name,
+      declared: d.declared,
+      observed,
+      matches: observed === d.declared,
+    }
+  })
+}
+
+export interface AnchorAgreement {
+  anchors: number
+  disagree: string[]
+  onUpperEdge: string[]
+}
+
+/**
+ * 既有地标 / 驿站是真实数据：它们都来自旧图（local < PROVINCE_SIZE），本不该
+ * 落在争议上界。逐点核对两份 provinceAt 的归属结论，顺手点名任何踩上界的锚点。
+ */
+export function boundaryAnchorAgreement(): AnchorAgreement {
+  const disagree: string[] = []
+  const onUpperEdge: string[] = []
+  let anchors = 0
+  const anchorsOf = [
+    ...worldLandmarks().map((a) => ({ id: `landmark:${a.id}`, x: a.x, y: a.y })),
+    ...worldWaystations().map((a) => ({ id: `waystation:${a.id}`, x: a.x, y: a.y })),
+  ]
+  for (const a of anchorsOf) {
+    anchors++
+    if (a.x === GREATER_W || a.y === GREATER_H) onUpperEdge.push(a.id)
+    if (hit(boundsProvinceAt(a.x, a.y)) !== hit(dataProvinceAt(a.x, a.y))) {
+      disagree.push(a.id)
+    }
+  }
+  return { anchors, disagree, onUpperEdge }
 }

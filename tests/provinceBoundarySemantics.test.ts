@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   BOUNDARY_PROBES, semanticsOfLookup, boundaryLookupSemantics,
   boundaryProbeTable, boundaryAgreement, boundaryExtremes,
+  boundaryConsumerSemantics, consumerObservedAt, boundaryAnchorAgreement,
 } from '../shared/world/provinceBoundarySemantics'
 import { provinceAt as boundsProvinceAt } from '../shared/world/worldBounds'
 import { provinceAt as dataProvinceAt } from '../shared/world/provinces'
@@ -73,5 +74,34 @@ describe('P04-R2 四条边界的口径差异与极值守门', () => {
     expect(semanticsOfLookup(() => undefined)).toBe('half-open')
     expect(semanticsOfLookup(() => { throw new Error('boom') })).toBe('half-open')
     expect(semanticsOfLookup(() => ({ id: 'zhongzhou' }))).toBe('inclusive')
+  })
+})
+
+describe('P04-R3 与真实消费者 / 既有锚点集成', () => {
+  it('天气与边界守门用 inclusive，时钟与关隘用 half-open，实测与声明一致', () => {
+    const rows = boundaryConsumerSemantics()
+    expect(rows.map((r) => [r.consumer, r.declared, r.observed, r.matches])).toEqual([
+      ['weather', 'inclusive', 'inclusive', true],
+      ['clock', 'half-open', 'half-open', true],
+      ['boundary-guard', 'inclusive', 'inclusive', true],
+      ['border-gate', 'half-open', 'half-open', true],
+    ])
+    expect(rows.every((r) => r.matches)).toBe(true)
+  })
+
+  it('consumerObservedAt 实测东缘，未知消费者/原型链键返回 null', () => {
+    expect(consumerObservedAt('weather')).toBe('inclusive')
+    expect(consumerObservedAt('clock')).toBe('half-open')
+    expect(consumerObservedAt('boundary-guard')).toBe('inclusive')
+    expect(consumerObservedAt('border-gate')).toBe('half-open')
+    expect(consumerObservedAt('nope')).toBeNull()
+    expect(consumerObservedAt('toString')).toBeNull()
+  })
+
+  it('既有地标与驿站都不落在争议上界，两份 provinceAt 对它们结论一致', () => {
+    const report = boundaryAnchorAgreement()
+    expect(report.anchors).toBeGreaterThan(0)
+    expect(report.disagree).toEqual([])
+    expect(report.onUpperEdge).toEqual([])
   })
 })
