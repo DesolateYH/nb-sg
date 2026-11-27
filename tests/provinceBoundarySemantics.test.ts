@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   BOUNDARY_PROBES, semanticsOfLookup, boundaryLookupSemantics,
+  boundaryProbeTable, boundaryAgreement, boundaryExtremes,
 } from '../shared/world/provinceBoundarySemantics'
 import { provinceAt as boundsProvinceAt } from '../shared/world/worldBounds'
 import { provinceAt as dataProvinceAt } from '../shared/world/provinces'
@@ -25,5 +26,52 @@ describe('P04-R1 两套边界归属口径的核心声明', () => {
       { lookup: 'provinces.provinceAt', semantics: 'half-open' },
       { lookup: 'borderSegments.provinceAt', semantics: 'half-open' },
     ])
+  })
+})
+
+describe('P04-R2 四条边界的口径差异与极值守门', () => {
+  it('东/南上界两缘三份判定分歧，北/西下界两缘三份一致', () => {
+    const rows = boundaryProbeTable()
+    expect(rows.map((r) => [r.probe, r.agreement])).toEqual([
+      ['east', 'diverge'], ['north', 'agree'], ['west', 'agree'], ['south', 'diverge'],
+    ])
+    expect(rows[0]).toMatchObject({
+      coordinate: '(28800,4800)', worldBounds: true, provinces: false, segments: false,
+    })
+    expect(rows[3]).toMatchObject({
+      worldBounds: true, provinces: false, segments: false,
+    })
+    expect(rows[1]).toMatchObject({
+      worldBounds: true, provinces: true, segments: true,
+    })
+    expect(rows[2]).toMatchObject({
+      worldBounds: true, provinces: true, segments: true,
+    })
+  })
+
+  it('boundaryAgreement 按探针 id 给出分歧，未知 id 返回 null', () => {
+    expect(boundaryAgreement('east')).toBe('diverge')
+    expect(boundaryAgreement('north')).toBe('agree')
+    expect(boundaryAgreement('nope')).toBeNull()
+  })
+
+  it('极值：紧贴内侧都归属，上界角点只有 inclusive 归属，界外/非有限全拒', () => {
+    expect(boundaryExtremes().map((e) => [
+      e.name, e.inBounds, e.bounds, e.data, e.segments,
+    ])).toEqual([
+      ['justInsideEast', true, true, true, true],
+      ['justInsideSouth', true, true, true, true],
+      ['corner', true, true, false, false],
+      ['outside', false, false, false, false],
+      ['nan', false, false, false, false],
+      ['infinity', false, false, false, false],
+    ])
+  })
+
+  it('semanticsOfLookup 对拿不到域的 lookup（null/undefined/抛错）一律判 half-open', () => {
+    expect(semanticsOfLookup(() => null)).toBe('half-open')
+    expect(semanticsOfLookup(() => undefined)).toBe('half-open')
+    expect(semanticsOfLookup(() => { throw new Error('boom') })).toBe('half-open')
+    expect(semanticsOfLookup(() => ({ id: 'zhongzhou' }))).toBe('inclusive')
   })
 })

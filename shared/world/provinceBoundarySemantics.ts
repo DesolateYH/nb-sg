@@ -17,7 +17,7 @@
  *   口径结论本身完全来自下面对真实函数的调用，不抄结论。
  */
 import {
-  GREATER_W, GREATER_H, PROVINCE_SIZE, provinceAt as boundsProvinceAt,
+  GREATER_W, GREATER_H, PROVINCE_SIZE, provinceAt as boundsProvinceAt, worldInBounds,
 } from './worldBounds'
 import { provinceAt as dataProvinceAt } from './provinces'
 import { provinceAt as segmentProvinceAt } from './borderSegments'
@@ -81,4 +81,82 @@ export function boundaryLookupSemantics(): Array<{
     { lookup: 'provinces.provinceAt', semantics: semanticsOfLookup(dataProvinceAt) },
     { lookup: 'borderSegments.provinceAt', semantics: semanticsOfLookup(segmentProvinceAt) },
   ]
+}
+
+// ---- R2：四条边界的口径差异与极值守门 ----
+
+export interface BoundaryProbeRow {
+  probe: string
+  coordinate: string
+  worldBounds: boolean
+  provinces: boolean
+  segments: boolean
+  agreement: 'agree' | 'diverge'
+}
+
+/** 只关心「归不归得到域」：三份 provinceAt 的返回值形状不同（id / 对象 / 元数据），
+ *  但上界口径的差异恰好全部体现在 null 与非 null 上，不强行跨模块比 id。 */
+function hit(hitValue: unknown): boolean {
+  return hitValue !== null && hitValue !== undefined
+}
+
+/**
+ * 四条外缘逐点实测三份判定的归属与否。agreement 表示三份结论是否一致：
+ * 东/南是上界（两派分歧），北/西是下界（三份都归属）。
+ * 坐标文本由探针现算，每次返回全新行。
+ */
+export function boundaryProbeTable(): BoundaryProbeRow[] {
+  return BOUNDARY_PROBES.map((p) => {
+    const worldBounds = hit(boundsProvinceAt(p.x, p.y))
+    const provinces = hit(dataProvinceAt(p.x, p.y))
+    const segments = hit(segmentProvinceAt(p.x, p.y))
+    return {
+      probe: p.id,
+      coordinate: `(${p.x},${p.y})`,
+      worldBounds,
+      provinces,
+      segments,
+      agreement: worldBounds === provinces && provinces === segments ? 'agree' : 'diverge',
+    }
+  })
+}
+
+/** 按探针 id 查分歧结论。未知 id（含原型链键）返回 null，不给「看起来干净」的 agree */
+export function boundaryAgreement(probeId: string): 'agree' | 'diverge' | null {
+  if (typeof probeId !== 'string') return null
+  const probe = BOUNDARY_PROBES.find((p) => p.id === probeId)
+  return probe ? boundaryProbeTable()[BOUNDARY_PROBES.indexOf(probe)].agreement : null
+}
+
+export interface ExtremeProbe {
+  name: string
+  x: number
+  y: number
+  inBounds: boolean
+  bounds: boolean
+  data: boolean
+  segments: boolean
+}
+
+/**
+ * 六组极值样本：紧贴上界内侧三份都归属；上界角点只有 inclusive 归属；
+ * 界外与非有限坐标三份全拒。inBounds 来自 worldInBounds，可用它复核
+ * 「边界本身算界内」这一条 inclusive 口径。
+ */
+export function boundaryExtremes(): ExtremeProbe[] {
+  const samples: ReadonlyArray<readonly [string, number, number]> = [
+    ['justInsideEast', GREATER_W - 1, PROVINCE_SIZE / 2],
+    ['justInsideSouth', GREATER_W / 2, GREATER_H - 1],
+    ['corner', GREATER_W, GREATER_H],
+    ['outside', GREATER_W + 1, GREATER_H / 2],
+    ['nan', NaN, 0],
+    ['infinity', Infinity, 0],
+  ]
+  return samples.map(([name, x, y]) => ({
+    name, x, y,
+    inBounds: worldInBounds(x, y),
+    bounds: hit(boundsProvinceAt(x, y)),
+    data: hit(dataProvinceAt(x, y)),
+    segments: hit(segmentProvinceAt(x, y)),
+  }))
 }
