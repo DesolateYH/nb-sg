@@ -144,21 +144,15 @@ export function damagePopFontSize(amount: number, heavy: boolean): number {
   return Math.min(DAMAGE_FONT_MAX, DAMAGE_FONT_MIN + Math.floor(amount / 12))
 }
 
-/** 确定式伪随机 0..1，和 castCharge / statusAura / eliteAura 同一套 */
-function hash01(seed: number): number {
-  const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453
-  return s - Math.floor(s)
-}
-
 /**
- * 带有限乘积守门的 hash01。
+ * 确定式伪随机 0..1，和 castCharge / statusAura / eliteAura 同一套。
  *
- * 关键：守的是「乘完的结果」而不是「入参大小」。种子只要让 `seed*12.9898`
- * 仍是有限数，就走和原 hash01 逐位相同的计算，既有手感一个字节不改；
- * 只有真的溢出（1e308 这类有限种子）才退回中性 0.5。
+ * 这是本模块散列的**唯一入口**，守的是「乘完的结果」而不是「入参大小」：
+ * 种子只要让 `seed*12.9898` 仍是有限数，就走和原实现逐位相同的计算；只有
+ * 真的溢出（1e308 这类有限种子）才退回中性 0.5（飘字偏移 0、抖动居中）。
  * sin 放大与 s-floor(s) 两段也各复核一次，不让 NaN 流到画法里。
  */
-function hash01Safe(seed: number): number {
+export function hash01(seed: number): number {
   const x = seed * 12.9898 + 78.233
   if (!Number.isFinite(x)) return 0.5
   const s = Math.sin(x) * 43758.5453
@@ -199,7 +193,7 @@ export function safeDriftSeed(amount: number, seq: number): number {
  */
 export function damagePopDrift(seed: number): number {
   if (!Number.isFinite(seed)) return 0
-  return (hash01Safe(seed) - 0.5) * DRIFT_SPAN
+  return (hash01(seed) - 0.5) * DRIFT_SPAN
 }
 
 /**
@@ -242,7 +236,7 @@ export function hitSparkAngles(count: number, seed: number): number[] {
   const n = Math.ceil(count)
   const out: number[] = []
   for (let i = 0; i < n; i++) {
-    out.push((i / count) * Math.PI * 2 + hash01Safe(seed + i * 7.13) * HIT_SPARK_JITTER)
+    out.push((i / count) * Math.PI * 2 + hash01(seed + i * 7.13) * HIT_SPARK_JITTER)
   }
   return out
 }
@@ -313,7 +307,7 @@ export function slamChunks(count: number, radius: number, seed: number): SparkPo
   const out: SparkPoint[] = []
   for (let i = 0; i < n; i++) {
     const base = ((Math.PI * 2 * i) / count) + 0.2
-    const a = base + (hash01Safe(seed + i * 3.7) - 0.5) * 2 * SLAM_CHUNK_ANGLE_JITTER
+    const a = base + (hash01(seed + i * 3.7) - 0.5) * 2 * SLAM_CHUNK_ANGLE_JITTER
     const r = radius * 0.95
     out.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * Y_SCALE })
   }
