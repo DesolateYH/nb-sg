@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   edgeKey, gateCoherence, coherenceOf, gateCoherenceRows, gateCoherenceText,
+  auditGateCoherence,
 } from '../shared/world/gateCoherence'
 import { GATES, gateBetween, gateOf, type Gate } from '../shared/world/gateNetwork'
 import { travelGraph, gateId, gateOpenAt, type TravelEdge } from '../shared/world/worldTravel'
@@ -236,5 +237,69 @@ describe('gateCoherence R4 派生 / 呈现 / 文案', () => {
     )
     expect(gateCoherenceText(null)).toBe('关隘一致性：无报告')
     expect(gateCoherenceText(undefined)).toBe('关隘一致性：无报告')
+  })
+})
+
+describe('gateCoherence R5 不变量审计', () => {
+  it('真数据审计干净：12 对同源、9 对价费分歧、2 对开放分歧，确定且不改表', () => {
+    const a = auditGateCoherence()
+    expect(a.ok).toBe(true)
+    expect(a.problems).toEqual([])
+    expect(a.tick).toBe(0)
+    expect(a.pairs).toBe(12)
+    expect(a.matched).toBe(12)
+    expect(a.gateOnly).toBe(0)
+    expect(a.travelOnly).toBe(0)
+    expect(a.priceDivergences).toBe(9)
+    expect(a.openDivergences).toBe(2)
+    expect(a.divergentRows).toBe(9)
+    expect(a.deterministic).toBe(true)
+    expect(a.readOnly).toBe(true)
+    expect(auditGateCoherence()).toEqual(a)
+  })
+
+  it('单边边在报告里点名具体键与缺失的一侧，ok 变 false', () => {
+    const a = auditGateCoherence(0,
+      GATES.filter((g) => g.id !== 'g-beimo-xichui'),
+      travelGraph().filter((e) => e.id !== gateId('huoshan', 'youxu')))
+    expect(a.ok).toBe(false)
+    expect(a.matched).toBe(10)
+    expect(a.gateOnly).toBe(1)
+    expect(a.travelOnly).toBe(1)
+    expect(a.problems).toContain('单边 beimo|xichui：仅旅行图')
+    expect(a.problems).toContain('单边 huoshan|youxu：仅关隘图')
+  })
+
+  it('价费/开放不可比的边被点名，坏 tick 不污染审计', () => {
+    const badGates = [
+      { ...GATES[0], toll: NaN },
+      { ...GATES[1], openAt: Infinity },
+      ...GATES.slice(2),
+    ] as Gate[]
+    const a = auditGateCoherence(NaN, badGates, travelGraph())
+    expect(a.tick).toBe(0)
+    expect(a.ok).toBe(false)
+    expect(a.problems).toContain('价费不可比 beimo|tianqiong')
+    expect(a.problems).toContain('开放不可比 donglai|tianqiong')
+    expect(a.readOnly).toBe(true)
+  })
+
+  it('空表与脏表给明确失败而不是伪干净，文案缺陷也能被抓出', () => {
+    const empty = auditGateCoherence(0, null as never, null as never)
+    expect(empty.ok).toBe(false)
+    expect(empty.problems).toContain('空报告')
+    const scalar = auditGateCoherence(0, 42 as never, 42 as never)
+    expect(scalar.ok).toBe(false)
+    expect(scalar.problems).toContain('空报告')
+    for (const tick of [0, 20, 100, 6000]) {
+      const a = auditGateCoherence(tick)
+      expect(a.ok, String(tick)).toBe(true)
+      const r = gateCoherence(tick)
+      const divergent = r.pairs.filter(
+        (p) => (p.priceDelta !== null && p.priceDelta !== 0) || p.openDiff === true,
+      ).length
+      expect(a.divergentRows, String(tick)).toBe(divergent)
+      expect(a.openDivergences, String(tick)).toBe(r.openDivergences)
+    }
   })
 })

@@ -215,3 +215,70 @@ export function gateCoherenceText(report: GateCoherenceReport | null | undefined
   if (!report || !Array.isArray(report.pairs)) return '关隘一致性：无报告'
   return `关隘一致性：同源 ${report.matched} 对 · 价费分歧 ${report.priceDivergences} 对 · 开放分歧 ${report.openDivergences} 对`
 }
+
+// ---------- 不变量审计 ----------
+
+export interface GateCoherenceAudit {
+  ok: boolean
+  tick: number
+  pairs: number
+  matched: number
+  gateOnly: number
+  travelOnly: number
+  priceDivergences: number
+  openDivergences: number
+  /** 呈现层判为分歧的行数，必须与报告的分歧边数一致 */
+  divergentRows: number
+  deterministic: boolean
+  readOnly: boolean
+  problems: string[]
+}
+
+function snapshot(value: unknown): string {
+  try { return JSON.stringify(value) } catch { return '<unserializable>' }
+}
+
+/**
+ * 体检报告自身：单边、不可比的价费/开放、文案与报告脱节、不确定、改表都会点名。
+ * 只读取两张表，前后快照一致才算 readOnly；坏 tick / 坏表收窄口径与 gateCoherence 一致。
+ */
+export function auditGateCoherence(
+  tick = 0,
+  gates: readonly Gate[] = GATES,
+  edges: readonly TravelEdge[] = travelGraph(),
+): GateCoherenceAudit {
+  const t = Number.isFinite(tick) ? tick : 0
+  const gateList = Array.isArray(gates) ? gates : []
+  const edgeList = Array.isArray(edges) ? edges : []
+  const beforeG = snapshot(gateList)
+  const beforeE = snapshot(edgeList)
+  const report = gateCoherence(t, gateList, edgeList)
+  const again = gateCoherence(t, gateList, edgeList)
+  const deterministic = snapshot(again) === snapshot(report)
+    && gateCoherenceText(report) === gateCoherenceText(again)
+  const readOnly = snapshot(gateList) === beforeG && snapshot(edgeList) === beforeE
+
+  const problems: string[] = []
+  if (report.pairs.length === 0) problems.push('空报告')
+  for (const p of report.pairs) {
+    if (!p.both) problems.push(`单边 ${p.key}：仅${p.gateId !== null ? '关隘图' : '旅行图'}`)
+    if (p.both && p.priceDelta === null) problems.push(`价费不可比 ${p.key}`)
+    if (p.both && p.openDiff === null) problems.push(`开放不可比 ${p.key}`)
+  }
+  const rows = gateCoherenceRows(report)
+  if (rows.length !== report.pairs.length) problems.push('行数不符')
+  const divergent = report.pairs.filter(
+    (p) => (p.priceDelta !== null && p.priceDelta !== 0) || p.openDiff === true,
+  ).length
+  if (rows.filter((r) => r.divergent).length !== divergent) problems.push('分歧行计数不符')
+  if (!deterministic) problems.push('报告不确定')
+  if (!readOnly) problems.push('真表被改动')
+
+  return {
+    ok: problems.length === 0, tick: t,
+    pairs: report.pairs.length,
+    matched: report.matched, gateOnly: report.gateOnly, travelOnly: report.travelOnly,
+    priceDivergences: report.priceDivergences, openDivergences: report.openDivergences,
+    divergentRows: divergent, deterministic, readOnly, problems,
+  }
+}
