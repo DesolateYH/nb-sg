@@ -202,4 +202,26 @@ describe('grandAtlas 审计 —— R5 不变量', () => {
     expect(problems.some((p) => p.includes('坐标非法'))).toBe(true)
     expect(problems.some((p) => p.includes('错带'))).toBe(false)
   })
+
+  it('海路端点不在港口表里被抓出，陆路端点不按港口查', () => {
+    const a = grandAtlas()
+    const sea = a.routes.find((r) => r.mode === 'sea')!
+    const land = a.routes.find((r) => r.mode === 'land')!
+    const bad = {
+      ...a,
+      routes: [{ ...sea, to: 'no-such-port' }, { ...land, to: 'no-such-station' }],
+    } as unknown as GrandAtlas
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('端点') && p.includes(sea.id))).toBe(true)
+    expect(problems.some((p) => p.includes(land.id))).toBe(false)
+  })
+
+  it('海路端点为坏类型也不抛错，仍报端点问题', () => {
+    const a = grandAtlas()
+    const sea = a.routes.find((r) => r.mode === 'sea')!
+    const bad = { ...a, routes: [{ ...sea, to: Symbol('bad') }] } as unknown as GrandAtlas
+    expect(() => auditGrandAtlasData(bad)).not.toThrow()
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('端点'))).toBe(true)
+  })
 })

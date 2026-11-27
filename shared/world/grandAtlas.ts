@@ -283,6 +283,14 @@ export function auditGrandAtlasData(
   }
   for (const r of rows<AtlasRoute>(a, 'routes')) {
     if (!Number.isSafeInteger(r.tariff) || r.tariff <= 0) problems.push(`商路 ${r.id} 关税非法`)
+    // grandAtlasLinks 对海路端点走的是 atlasPortOf 取真名；端点查不到港口时
+    // 它会静默退回裸 id。这里按同一条查表口径把这种坏引用抓出来。
+    // 陆路端点走驿站表，不使用港口，故不做此检查。
+    if (r.mode === 'sea') {
+      // 端点来自汇总对象，可能是非字符串；String() 保证 Symbol 等值也能安全写进提示。
+      if (!atlasPortOf(a, r.from)) problems.push(`海路 ${String(r.id)} 端点起点港口不存在：${String(r.from)}`)
+      if (!atlasPortOf(a, r.to)) problems.push(`海路 ${String(r.id)} 端点终点港口不存在：${String(r.to)}`)
+    }
   }
 
   const census = a.census
