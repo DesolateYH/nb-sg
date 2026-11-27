@@ -13,4 +13,14 @@ describe('targetPriority', () => {
     expect(targetPriority(null, 0, 0)).toEqual([])
     expect(targetPriority([{ id: 'a', x: NaN, y: 0, level: 1, exp: 1 }], 0, 0)).toEqual([])
   })
+  it('huge finite exp does not leak Infinity into rounded score', () => {
+    expect(targetPriority([{ id: 'x', x: 0, y: 0, level: 1, exp: 1e308 }], 0, 0)).toEqual([])
+    const rows = targetPriority([
+      { id: 'ok', x: 0, y: 0, level: 1, exp: 100 },
+      { id: 'huge', x: 0, y: 0, level: 1, exp: 1e308 },
+    ], 0, 0)
+    expect(rows.length).toBe(1)
+    expect(rows[0].id).toBe('ok')
+    expect(Number.isFinite(rows[0].score)).toBe(true)
+  })
 })

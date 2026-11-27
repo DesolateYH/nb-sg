@@ -11,4 +11,9 @@ describe('comboAdvice', () => {
     expect(comboAdvice(3, NaN).total).toBe(0)
   })
   it('text', () => { expect(comboAdviceText(5)).toContain('连') })
+  it('huge finite damage keeps total finite', () => {
+    const r = comboAdvice(5, 1e308)
+    expect(r.bonus).toBe(1.2)
+    expect(Number.isFinite(r.total)).toBe(true)
+  })
 })
