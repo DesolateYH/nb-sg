@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CROSS_KEYS, CROSS_PREFIX, worldCrossAudit, worldCrossAuditData,
-  worldCrossText, worldCrossLegend,
+  worldCrossText, worldCrossLegend, worldCrossSelfAudit, worldCrossSelfAuditData,
 } from '../shared/world/worldCrossAudit'
 import { worldBoundsAudit } from '../shared/world/worldBoundsAudit'
 import { provinceAudit } from '../shared/world/provinces'
@@ -165,5 +165,72 @@ describe('worldCrossAudit —— 摘要文案与图例', () => {
       parts: { ...report.parts, gates: { ok: false, checked: 0 } },
     }
     expect(worldCrossLegend(bad).find((r) => r.key === 'gates')?.ok).toBe(false)
+  })
+})
+
+describe('worldCrossSelfAudit —— 元审计', () => {
+  it('真世界自检零问题，报告可复现且确定', () => {
+    const r = worldCrossSelfAudit()
+    expect(r.ok).toBe(true)
+    expect(r.problems).toEqual([])
+    expect(r.checked).toBeGreaterThan(0)
+    expect(r.deterministic).toBe(true)
+    expect(r).toEqual(worldCrossSelfAudit())
+  })
+
+  it('坏报告、坏来源与缺项被逐条抓出，坏输入明确拒绝', () => {
+    const good = worldCrossAudit()
+    const bad = worldCrossSelfAuditData({
+      report: {
+        ...good,
+        ok: false,
+        problems: ['域界:出界'],
+        sources: good.sources.map((s, i) =>
+          i === 0 ? { ...s, checked: s.checked + 1 } : s),
+      },
+    })
+    expect(bad.ok).toBe(false)
+    expect(bad.problems.some((p) => p.includes('体检'))).toBe(true)
+    expect(bad.problems.some((p) => p.includes('来源'))).toBe(true)
+
+    const missing = worldCrossSelfAuditData({
+      report: { ...good, sources: good.sources.slice(0, 6) },
+    })
+    expect(missing.problems.some((p) => p.includes('来源表'))).toBe(true)
+
+    const dup = worldCrossSelfAuditData({
+      report: { ...good, sources: [...good.sources.slice(0, 6), good.sources[0]] },
+    })
+    expect(dup.problems.some((p) => p.includes('来源'))).toBe(true)
+
+    expect(worldCrossSelfAuditData(null).problems).toEqual(['输入非法'])
+  })
+
+  it('坏报告的计数非法时自检 checked 仍为安全整数', () => {
+    const good = worldCrossAudit()
+    for (const badChecked of [NaN, -Infinity, Infinity, -1]) {
+      const r = worldCrossSelfAuditData({
+        report: { ...good, checked: badChecked },
+      })
+      expect(r.problems.some((p) => p.includes('计数非法'))).toBe(true)
+      expect(Number.isSafeInteger(r.checked)).toBe(true)
+    }
+    for (const oddChecked of [
+      1.5, 0.1, Number.MAX_SAFE_INTEGER + 4, Number.MAX_SAFE_INTEGER - 3,
+    ]) {
+      const r = worldCrossSelfAuditData({
+        report: { ...good, checked: oddChecked },
+      })
+      expect(Number.isSafeInteger(r.checked)).toBe(true)
+    }
+  })
+
+  it('报告分项缺 key 时自检点名缺失', () => {
+    const good = worldCrossAudit()
+    const parts = Object.fromEntries(
+      Object.entries(good.parts).filter(([k]) => k !== 'gates'),
+    ) as typeof good.parts
+    const r = worldCrossSelfAuditData({ report: { ...good, parts } })
+    expect(r.problems.some((p) => p.includes('分项缺失'))).toBe(true)
   })
 })

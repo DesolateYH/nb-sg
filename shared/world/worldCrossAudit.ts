@@ -238,3 +238,89 @@ export function worldCrossLegend(
     }
   })
 }
+
+/**
+ * R5 元审计：报告、来源表、图例、文案之间交叉核对，确保「说通过」与
+ * 「七行来源一致、图例状态与分项一致、文案可读」彼此不打架。可注入坏报告
+ * 自证；不重写任何子系统的判据，纯读取。
+ */
+export interface WorldCrossSelfInput {
+  report?: WorldCrossReport | null
+}
+
+export interface WorldCrossSelfAudit {
+  ok: boolean
+  problems: string[]
+  checked: number
+  deterministic: boolean
+}
+
+export function worldCrossSelfAuditData(
+  input: WorldCrossSelfInput | null | undefined,
+): WorldCrossSelfAudit {
+  if (!input || typeof input !== 'object') {
+    return { ok: false, problems: ['输入非法'], checked: 0, deterministic: false }
+  }
+  const report = input.report ?? worldCrossAudit()
+  if (!report || typeof report !== 'object' || !report.parts
+    || typeof report.parts !== 'object' || !Array.isArray(report.problems)) {
+    return { ok: false, problems: ['跨表报告缺失'], checked: 0, deterministic: false }
+  }
+  const problems: string[] = []
+  if (!report.ok || !report.deterministic || report.problems.length > 0) {
+    problems.push('跨表报告未通过')
+  }
+  for (const p of report.problems) problems.push(`体检:${p}`)
+  if (!Number.isFinite(report.checked) || report.checked <= 0) problems.push('体检计数非法')
+  if (worldCrossText(report).length === 0) problems.push('文案异常')
+
+  for (const key of CROSS_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(report.parts, key)) {
+      problems.push(`分项缺失:${key}`)
+    }
+  }
+  const legend = worldCrossLegend(report)
+  if (legend.length !== CROSS_KEYS.length) problems.push('图例异常')
+  for (const row of legend) {
+    if (Object.prototype.hasOwnProperty.call(report.parts, row.key)
+      && row.ok !== report.parts[row.key].ok) {
+      problems.push(`图例:${row.key} 状态不符`)
+    }
+  }
+
+  const sources = report.sources
+  if (!Array.isArray(sources) || sources.length !== CROSS_KEYS.length) {
+    problems.push('来源表异常')
+  } else {
+    const seen = new Set<CrossKey>()
+    for (const s of sources) {
+      if (!s || typeof s !== 'object' || !CROSS_KEYS.includes(s.key as CrossKey)) {
+        problems.push('来源:未知项')
+        continue
+      }
+      seen.add(s.key)
+      const part = report.parts[s.key]
+      if (part && s.checked !== part.checked) problems.push(`来源:${s.key} 计数不符`)
+      if (part && s.ok !== part.ok) problems.push(`来源:${s.key} 状态不符`)
+    }
+    for (const key of CROSS_KEYS) if (!seen.has(key)) problems.push(`来源:缺 ${key}`)
+  }
+
+  const base = Number.isFinite(report.checked) && report.checked > 0
+    ? Math.floor(report.checked) : 0
+  return {
+    ok: problems.length === 0,
+    problems,
+    checked: Math.min(base + legend.length, Number.MAX_SAFE_INTEGER),
+    deterministic: !!report.deterministic,
+  }
+}
+
+/** 两次独立自检逐字相等才算确定；不确定时报告不得判通过。 */
+export function worldCrossSelfAudit(): WorldCrossSelfAudit {
+  const first = worldCrossSelfAuditData({ report: worldCrossAudit() })
+  const second = worldCrossSelfAuditData({ report: worldCrossAudit() })
+  const deterministic = first.deterministic
+    && JSON.stringify(first) === JSON.stringify(second)
+  return { ...first, ok: first.ok && deterministic, deterministic }
+}
