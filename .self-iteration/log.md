@@ -103,3 +103,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 231-240 done
 - 10 个纯数据对话细节模块（回答风格/追问链/话题权重/话题禁忌/打听传闻/招呼层次/告别誓言/回访礼/打断回应/打破沉默）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 231-240：PASS，issues=[]。
+
+## round 241-250 done
+- 10 个纯数据社交/对话/世界模块（酒水/食物/常去之地/旅伴/跑腿/书信/耳语/回应延迟/目光时长/在场提示）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 241-250：PASS，issues=[]。
