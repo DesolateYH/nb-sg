@@ -43,3 +43,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 81-90 done
 - 10 个纯数据 NPC 驻点/路线模块（驿站驻点/巡逻路线/会面地点/籍贯地域/出行计划/商队随行/节庆聚集/藏身处/势力范围/季节路线）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 81-90：PASS，issues=[]。
+
+## round 91-100 done
+- 10 个纯数据传闻/情报模块（传闻扩散/可信度/追问链/情报行情/江湖暗账/切口暗语/耳语网络/酒馆说书/江湖快报/传奇）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 91-100：PASS，issues=[]。
