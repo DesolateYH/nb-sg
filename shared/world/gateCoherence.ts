@@ -1,0 +1,139 @@
+/**
+ * 关隘图 ↔ 旅行图一致性报告 —— 把两套九域关隘数据归一到同一组无向边键上，
+ * 逐边报告价费与开放口径的分歧；**只报告，不强行对齐数值**。
+ *
+ * 为什么要做：gateNetwork 与 worldTravel 各自维护一张 3×3 九域的相邻边表
+ * （各 12 条），但费用字段一个叫 toll、一个叫 fee，开放一个用固定开启时刻
+ * openAt、一个用周期轮换的 gateOpenAt。两边都是 demo 自创、本就不要求相等，
+ * 因此把差异显式列出来给策划/审计看，而不是偷偷改一边的数字去「修平」。
+ *
+ * 全部纯数据派生：键取两端 id 的字典序，名字/费用/开放全部现取两张真表，
+ * 不进协议、不进存档、不新增任何 id union。
+ */
+import { GATES, gateOf, isGateNode } from './gateNetwork'
+import { travelGraph, gateOpenAt } from './worldTravel'
+
+/** 无向边键：两端字典序排序后用 | 连接；端点必须是合法九域 id 且互不相同。 */
+export function edgeKey(a: unknown, b: unknown): string | null {
+  if (!isGateNode(a) || !isGateNode(b) || a === b) return null
+  return a < b ? `${a}|${b}` : `${b}|${a}`
+}
+
+export interface CoherencePair {
+  /** 归一后的无向键 a|b（a < b） */
+  key: string
+  a: string
+  b: string
+  /** gateNetwork 的关隘 id；只在关隘图出现时为 null */
+  gateId: string | null
+  /** worldTravel 的无向关隘 id；只在旅行图出现时为 null */
+  travelId: string | null
+  /** gateNetwork 的展示名；无对应关隘为空串 */
+  gateName: string
+  /** 两张图的价费；缺边或非有限为 null */
+  toll: number | null
+  fee: number | null
+  /** fee - toll；仅两边都有有效价费时才有值 */
+  priceDelta: number | null
+  /** gateNetwork 的开启时刻（刻）与 worldTravel 的相位偏移 */
+  gateOpenAt: number | null
+  travelOffset: number | null
+  /** 参考 tick 上两张图各自判定的开放状态；缺边为 null */
+  gateOpen: boolean | null
+  travelOpen: boolean | null
+  /** 同一参考 tick 上开放判定是否不同；缺边为 null */
+  openDiff: boolean | null
+  /** 该边是否两张图都有 */
+  both: boolean
+}
+
+export interface GateCoherenceReport {
+  /** 用于开放判定的参考 tick（已收窄为有限值） */
+  tick: number
+  /** 所有边，按 key 字典序排列，确定可复现 */
+  pairs: CoherencePair[]
+  matched: number
+  gateOnly: number
+  travelOnly: number
+  /** 价费不同的边数（只数两张图都有的边） */
+  priceDivergences: number
+  /** 开放判定不同的边数（只数两张图都有的边） */
+  openDivergences: number
+}
+
+/**
+ * 核心报告：从两张真表现算 12 条边的归一对照。
+ * gateNetwork.openAt 是以「刻」为单位的固定开启时刻，worldTravel 是周期轮换，
+ * 这里统一回答「参考 tick 上这道关是否开放」这一可比对的问题；单位不同本身就
+ * 是分歧的一部分，报告如实列出而不换算。
+ */
+export function gateCoherence(tick = 0): GateCoherenceReport {
+  const t = Number.isFinite(tick) ? tick : 0
+  const byKey = new Map<string, CoherencePair>()
+
+  const ensure = (key: string): CoherencePair => {
+    let row = byKey.get(key)
+    if (!row) {
+      const [a, b] = key.split('|')
+      row = {
+        key, a, b,
+        gateId: null, travelId: null, gateName: '',
+        toll: null, fee: null, priceDelta: null,
+        gateOpenAt: null, travelOffset: null,
+        gateOpen: null, travelOpen: null, openDiff: null,
+        both: false,
+      }
+      byKey.set(key, row)
+    }
+    return row
+  }
+
+  for (const g of GATES) {
+    const key = edgeKey(g.from, g.to)
+    if (!key) continue
+    const row = ensure(key)
+    row.gateId = g.id
+    row.gateName = gateOf(g.id)?.name ?? ''
+    row.toll = typeof g.toll === 'number' && Number.isFinite(g.toll) ? g.toll : null
+    row.gateOpenAt = typeof g.openAt === 'number' && Number.isFinite(g.openAt) ? g.openAt : null
+    row.gateOpen = row.gateOpenAt === null ? null : t >= row.gateOpenAt
+  }
+
+  for (const e of travelGraph()) {
+    const key = edgeKey(e.a, e.b)
+    if (!key) continue
+    const row = ensure(key)
+    row.travelId = e.id
+    row.fee = typeof e.fee === 'number' && Number.isFinite(e.fee) ? e.fee : null
+    row.travelOffset = typeof e.offset === 'number' && Number.isFinite(e.offset) ? e.offset : null
+    row.travelOpen = gateOpenAt(e, t)
+  }
+
+  let matched = 0
+  let gateOnly = 0
+  let travelOnly = 0
+  let priceDivergences = 0
+  let openDivergences = 0
+  const pairs = [...byKey.values()].sort((x, y) => x.key < y.key ? -1 : x.key > y.key ? 1 : 0)
+  for (const row of pairs) {
+    row.both = row.gateId !== null && row.travelId !== null
+    if (row.both) matched++
+    else if (row.gateId !== null) gateOnly++
+    else travelOnly++
+    if (row.toll !== null && row.fee !== null) {
+      row.priceDelta = row.fee - row.toll
+      if (row.priceDelta !== 0) priceDivergences++
+    }
+    if (row.gateOpen !== null && row.travelOpen !== null) {
+      row.openDiff = row.gateOpen !== row.travelOpen
+      if (row.openDiff) openDivergences++
+    }
+  }
+
+  return {
+    tick: t,
+    pairs,
+    matched, gateOnly, travelOnly,
+    priceDivergences, openDivergences,
+  }
+}
