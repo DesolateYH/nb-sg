@@ -19,3 +19,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 21-30 done
 - 10 个纯数据江湖生态模块（门派声望/悬赏委托/拜师/结义/仇怨/声望段位/声望态度/酒馆打听/情报网/暗号链）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 审 rounds 21-30：首轮 REJECT（jianghuStanding 声望低于 -100 时回落到中立），按 failure_scenario 补回归并把初值改为最低档后，同会话复审 PASS。
+
+## round 31-40 done
+- 10 个纯数据行为模块（昼夜作息/季节迁徙/事件反应/在场离场/忙碌/心情时钟/天气反应/节庆行为/地点偏好/热闹程度）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 31-40：PASS，issues=[]。
