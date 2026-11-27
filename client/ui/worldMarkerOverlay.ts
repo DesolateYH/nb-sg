@@ -72,6 +72,21 @@ export function markerCaptionPoint(
   return { sx: p.sx, sy: p.sy, text: markerCaption(id, tick) }
 }
 
+/**
+ * 外部候选 → 图上说明点：坐标走 sanitizedWorldMarkerPoints（真表投影），
+ * 文案走 markerCaption（真表名字/分组/脚下带名/当前首领标注）。伪名与伪坐标
+ * 只会被守门丢掉，不会出现在任何一行的像素或文案里。
+ */
+export function sanitizedMarkerCaptionPoints(
+  l: MapLayout, tick: number, input: readonly WorldMarkerInput[],
+): MarkerCaptionPoint[] {
+  return sanitizedWorldMarkerPoints(l, tick, input).map((p) => ({
+    sx: p.sx,
+    sy: p.sy,
+    text: markerCaption(p.id, tick),
+  }))
+}
+
 /** 图元不变量审计（纯）：屏幕点必须有限、id 必须唯一；返回可读问题清单，空 = 全绿 */
 export function auditWorldMarkerPoints(points: readonly WorldMarkerPoint[]): string[] {
   const issues: string[] = []

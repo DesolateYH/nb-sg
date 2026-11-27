@@ -301,6 +301,28 @@ describe('世界地图标记 worldMarkers', () => {
     expect(markerCaptionPoint(l, 0, 'nope')).toBeNull()
   })
 
+  it('派生：外部候选的图上说明点只引用真名真坐标，伪名不进文案', () => {
+    const l = worldMapLayout(1280, 720)
+    const input = worldMarkers().map((m) => ({
+      id: m.id, kind: m.kind, name: `伪名${m.id}`, x: Number.MAX_VALUE, y: -Number.MAX_VALUE,
+    }))
+    const pts = overlayApi.sanitizedMarkerCaptionPoints(l, 0, input)
+    // 说明点逐项等于内建表的说明点：坐标走真表投影，文案走真表名字
+    expect(pts).toEqual(worldMarkers().map((m) => markerCaptionPoint(l, 0, m.id)!))
+    expect(pts.some((p) => p.text.includes('伪名'))).toBe(false)
+    const zhongzhou = pts.find((p) => p.text === '九域 · 中州（竹林）')!
+    expect(zhongzhou.sx).toBe(toMap(4800, 4800, l).x)
+    expect(zhongzhou.sy).toBe(toMap(4800, 4800, l).y)
+    const bossText = (t: number) => overlayApi.sanitizedMarkerCaptionPoints(l, t, input)
+      .find((p) => p.text.includes('守关精英·红貂'))!.text
+    expect(bossText(0)).toBe('世界首领 · 守关精英·红貂（乱石岗） · 此刻首领')
+    expect(bossText(TICK_RATE * 300)).toBe('世界首领 · 守关精英·红貂（乱石岗）')
+    // 陌生 id 不产出说明点
+    expect(overlayApi.sanitizedMarkerCaptionPoints(l, 0, [
+      { id: 'nope', kind: 'province', name: '伪名', x: 0, y: 0 },
+    ])).toEqual([])
+  })
+
   it('审计：内建标记表各项不变量成立时返回空清单，kind 顺序冻结共享', () => {
     expect(auditWorldMarkers()).toEqual([])
     expect(WORLD_MARKER_KINDS).toEqual(['province', 'gate', 'boss', 'port', 'landmark'])
