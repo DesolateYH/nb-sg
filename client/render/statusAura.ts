@@ -90,6 +90,9 @@ const PRIORITY: Record<AuraKind, number> = { block: 0, shield: 1, dot: 1, slow: 
 const BASE_INTENSITY = 0.55
 
 export function auraFor(list: StatusNet[], max = AURA_MAX): Aura[] {
+  // 快照里状态字段可能缺失（undefined）或被显式置成 null；裸读 list.length
+  // 会抛 TypeError，把整层状态光效带崩。先当空列表挡掉。
+  if (list == null) return []
   // 同屏绝大多数实体没有状态，而 auraFor 每帧每个实体都调一次。
   // 空列表时建 Map + 展开 + 排序 + 切片全是白干，直接返回空结果。
   if (list.length === 0) return []

@@ -12,6 +12,18 @@ describe('auraFor', () => {
     expect(auraFor([])).toEqual([])
   })
 
+  /**
+   * 快照里状态字段可能整个缺失（undefined）或被显式置成 null。
+   * 现在第一行就裸读 list.length，这两种值都会抛 TypeError，
+   * 让整层状态光效跟着一起消失 —— 和 iconRow 的「空元素不抛错」是同一类问题。
+   */
+  it('null / undefined 列表不抛错，当作空列表', () => {
+    expect(() => auraFor(null as never)).not.toThrow()
+    expect(() => auraFor(undefined as never)).not.toThrow()
+    expect(auraFor(null as never)).toEqual([])
+    expect(auraFor(undefined as never)).toEqual([])
+  })
+
   it('颜色取自状态目录，不在这儿写第二份', () => {
     expect(auraFor([st('zhongdu')])[0].color).toBe(STATUSES.zhongdu.color)
     expect(auraFor([st('zaisheng')])[0].color).toBe(STATUSES.zaisheng.color)
