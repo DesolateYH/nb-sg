@@ -35,4 +35,17 @@ describe('hitSparkAngles', () => {
     expect(hitSparkAngles(6, Number.NaN)).toEqual([])
     expect(hitSparkAngles(Number.POSITIVE_INFINITY, 1)).toEqual([])
   })
+
+  it('极大有限种子不会让射线角变成 NaN，仍落在抖动区间', () => {
+    for (const seed of [1e308, -1e308, Number.MAX_VALUE]) {
+      const angles = hitSparkAngles(9, seed)
+      expect(angles).toHaveLength(9)
+      for (let i = 0; i < 9; i++) {
+        expect(Number.isFinite(angles[i])).toBe(true)
+        const base = (i / 9) * Math.PI * 2
+        expect(angles[i]).toBeGreaterThanOrEqual(base)
+        expect(angles[i]).toBeLessThan(base + HIT_SPARK_JITTER)
+      }
+    }
+  })
 })

@@ -221,7 +221,7 @@ export function hitSparkAngles(count: number, seed: number): number[] {
   const n = Math.ceil(count)
   const out: number[] = []
   for (let i = 0; i < n; i++) {
-    out.push((i / count) * Math.PI * 2 + hash01(seed + i * 7.13) * HIT_SPARK_JITTER)
+    out.push((i / count) * Math.PI * 2 + hash01Safe(seed + i * 7.13) * HIT_SPARK_JITTER)
   }
   return out
 }
