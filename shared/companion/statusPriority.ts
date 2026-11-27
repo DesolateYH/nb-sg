@@ -12,7 +12,7 @@ export function statusPriority(ids: unknown): string[] {
     seen.add(id)
     out.push(id)
   }
-  out.sort((a, b) => Number(STATUSES[b].harmful) - Number(STATUSES[a].harmful) || a.localeCompare(b))
+  out.sort((a, b) => Number((STATUSES as Record<string, { harmful: boolean }>)[b].harmful) - Number((STATUSES as Record<string, { harmful: boolean }>)[a].harmful) || a.localeCompare(b))
   return out
 }
 
