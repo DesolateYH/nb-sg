@@ -10,7 +10,7 @@
  * 全部纯数据派生：键取两端 id 的字典序，名字/费用/开放全部现取两张真表，
  * 不进协议、不进存档、不新增任何 id union。
  */
-import { GATES, gateOf, isGateNode, type Gate } from './gateNetwork'
+import { GATES, gateOf, gateNodeName, isGateNode, type Gate } from './gateNetwork'
 import { travelGraph, gateOpenAt, type TravelEdge } from './worldTravel'
 
 /** 无向边键：两端字典序排序后用 | 连接；端点必须是合法九域 id 且互不相同。 */
@@ -156,4 +156,62 @@ export function coherenceOf(a: unknown, b: unknown, tick = 0): CoherencePair | n
   const key = edgeKey(a, b)
   if (!key) return null
   return gateCoherence(tick).pairs.find((p) => p.key === key) ?? null
+}
+
+// ---------- 派生 / 呈现 ----------
+
+export interface CoherenceRow {
+  key: string
+  /** 两端展示名，取自 gateNetwork 的真名表 */
+  title: string
+  priceText: string
+  openText: string
+  tone: 'same' | 'price' | 'open' | 'both'
+  divergent: boolean
+}
+
+/** 逐边可读行。坏报告 / 坏行整条跳过；名字与数值都只从报告现取，不补造。 */
+export function gateCoherenceRows(
+  report: GateCoherenceReport | null | undefined,
+): CoherenceRow[] {
+  if (!report || !Array.isArray(report.pairs)) return []
+  const rows: CoherenceRow[] = []
+  for (const p of report.pairs) {
+    if (!p || typeof p !== 'object') continue
+    const priceDiv = p.priceDelta !== null && p.priceDelta !== 0
+    const openDiv = p.openDiff === true
+    let priceText: string
+    if (p.toll !== null && p.fee !== null) {
+      priceText = priceDiv
+        ? `关隘 ${p.toll} / 旅行 ${p.fee} 五铢 · 差 ${p.priceDelta! > 0 ? '+' : ''}${p.priceDelta}`
+        : `价费一致 ${p.toll} 五铢`
+    } else if (p.toll !== null) priceText = `仅关隘图有价 ${p.toll} 五铢`
+    else if (p.fee !== null) priceText = `仅旅行图有价 ${p.fee} 五铢`
+    else priceText = '价费缺失'
+
+    let openText: string
+    const gateWord = p.gateOpen ? '开' : '关'
+    const travelWord = p.travelOpen ? '开' : '关'
+    if (p.gateOpen !== null && p.travelOpen !== null) {
+      openText = `关隘${gateWord} · 旅行${travelWord}${openDiv ? '（分歧）' : ''}`
+    } else if (p.gateOpen !== null) openText = `仅关隘图判定${gateWord}`
+    else if (p.travelOpen !== null) openText = `仅旅行图判定${travelWord}`
+    else openText = '开放判定缺失'
+
+    rows.push({
+      key: p.key,
+      title: `${gateNodeName(p.a) || p.a} ↔ ${gateNodeName(p.b) || p.b}`,
+      priceText,
+      openText,
+      tone: priceDiv && openDiv ? 'both' : priceDiv ? 'price' : openDiv ? 'open' : 'same',
+      divergent: priceDiv || openDiv,
+    })
+  }
+  return rows
+}
+
+/** 一句话摘要：同源边数、价费分歧数、开放分歧数；坏报告有明确说法。 */
+export function gateCoherenceText(report: GateCoherenceReport | null | undefined): string {
+  if (!report || !Array.isArray(report.pairs)) return '关隘一致性：无报告'
+  return `关隘一致性：同源 ${report.matched} 对 · 价费分歧 ${report.priceDivergences} 对 · 开放分歧 ${report.openDivergences} 对`
 }

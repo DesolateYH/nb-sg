@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { edgeKey, gateCoherence, coherenceOf } from '../shared/world/gateCoherence'
+import {
+  edgeKey, gateCoherence, coherenceOf, gateCoherenceRows, gateCoherenceText,
+} from '../shared/world/gateCoherence'
 import { GATES, gateBetween, gateOf, type Gate } from '../shared/world/gateNetwork'
 import { travelGraph, gateId, gateOpenAt, type TravelEdge } from '../shared/world/worldTravel'
 import { provinceNeighbors } from '../shared/world/provinces'
@@ -186,5 +188,53 @@ describe('gateCoherence R3 与既有数据集成', () => {
     expect(JSON.stringify(travelGraph())).toBe(snapshotE)
     expect(Object.isFrozen(GATES) && GATES.every((g) => Object.isFrozen(g))).toBe(frozenG)
     expect(gateCoherence(0)).toEqual(gateCoherence(0))
+  })
+})
+
+describe('gateCoherence R4 派生 / 呈现 / 文案', () => {
+  it('逐边可读性行：域名用真表展示名，价费与开放分歧都落到同一行', () => {
+    const rows = gateCoherenceRows(gateCoherence(0))
+    expect(rows).toHaveLength(12)
+    expect(rows).toEqual(gateCoherenceRows(gateCoherence(0)))
+    expect(rows[0].title).toContain('↔')
+    expect(rows.every((r) => r.title.length > 2)).toBe(true)
+
+    const tian = rows.find((r) => r.key === 'tianqiong|zhongzhou')!
+    expect(tian.title).toBe('天穹 ↔ 中州')
+    expect(tian.priceText).toBe('关隘 30 / 旅行 50 五铢 · 差 +20')
+    expect(tian.openText).toBe('关隘关 · 旅行开（分歧）')
+    expect(tian.tone).toBe('both')
+    expect(tian.divergent).toBe(true)
+
+    const same = rows.find((r) => r.key === 'xichui|zhongzhou')!
+    expect(same.priceText).toBe('价费一致 30 五铢')
+    expect(same.openText).toBe('关隘开 · 旅行开')
+    expect(same.tone).toBe('same')
+    expect(same.divergent).toBe(false)
+    expect(rows.filter((r) => r.divergent)).toHaveLength(9)
+  })
+
+  it('缺边与坏输入的行文案只说已有的一侧，不编造数值', () => {
+    const r = gateCoherence(0, GATES.filter((g) => g.id !== 'g-beimo-xichui'), travelGraph())
+    const row = gateCoherenceRows(r).find((x) => x.key === 'beimo|xichui')!
+    expect(row.priceText).toBe('仅旅行图有价 50 五铢')
+    expect(row.openText).toBe('仅旅行图判定开')
+    expect(row.tone).toBe('same')
+    expect(row.divergent).toBe(false)
+    expect(gateCoherenceRows(null)).toEqual([])
+    expect(gateCoherenceRows(undefined)).toEqual([])
+    expect(gateCoherenceRows({} as never)).toEqual([])
+  })
+
+  it('一句话摘要给出同源/价费分歧/开放分歧计数，随 tick 与报告变化', () => {
+    const r0 = gateCoherence(0)
+    const text = gateCoherenceText(r0)
+    expect(text).toBe('关隘一致性：同源 12 对 · 价费分歧 9 对 · 开放分歧 2 对')
+    expect(gateCoherenceText(r0)).toBe(text)
+    expect(gateCoherenceText(gateCoherence(100))).toBe(
+      '关隘一致性：同源 12 对 · 价费分歧 9 对 · 开放分歧 0 对',
+    )
+    expect(gateCoherenceText(null)).toBe('关隘一致性：无报告')
+    expect(gateCoherenceText(undefined)).toBe('关隘一致性：无报告')
   })
 })
