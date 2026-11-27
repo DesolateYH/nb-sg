@@ -13,6 +13,7 @@ import { MOB_SPAWNS, MOBS } from '../shared/mobs'
 import { WAYSTATIONS, waystationOf } from '../shared/waystation'
 import { LANDMARKS, landmarkPos } from '../shared/world/landmarks'
 import { worldMarkerPoints, markerCaptionPoint, auditWorldMarkerPoints } from '../client/ui/worldMarkerOverlay'
+import * as overlayApi from '../client/ui/worldMarkerOverlay'
 import { toMap, worldMapLayout } from '../client/ui/worldMap'
 import { worldBossAt } from '../shared/worldBoss'
 
@@ -239,6 +240,26 @@ describe('世界地图标记 worldMarkers', () => {
     const boss = worldBossAt(0)!
     expect(pts.filter((p) => p.active).map((p) => p.id)).toEqual([boss.spawnId])
     expect(worldMarkerPoints(l, TICK_RATE * 300).every((p) => !p.active)).toBe(true)
+  })
+
+  it('集成：外部候选先过 canonical 守门再投影，伪坐标不进 toMap，active 同源', () => {
+    const l = worldMapLayout(1280, 720)
+    const input = worldMarkers().map((m) => ({
+      id: m.id, kind: m.kind, name: '伪名', x: Number.MAX_VALUE, y: -Number.MAX_VALUE,
+    }))
+    // 38 条候选的伪名与伪坐标全被真表覆盖，投影结果应与内建标记逐项一致
+    const pts = overlayApi.sanitizedWorldMarkerPoints(l, 0, input)
+    expect(pts).toEqual(worldMarkerPoints(l, 0))
+    expect(pts.map((p) => p.name)).toEqual(worldMarkers().map((m) => m.name))
+    expect(pts.every((p) => Number.isFinite(p.sx) && Number.isFinite(p.sy))).toBe(true)
+    expect(auditWorldMarkerPoints(pts)).toEqual([])
+    // 活跃首领判据仍只用 worldBossAt.spawnId，不受外部候选影响
+    expect(pts.filter((p) => p.active).map((p) => p.id)).toEqual([worldBossAt(0)!.spawnId])
+    expect(overlayApi.sanitizedWorldMarkerPoints(l, TICK_RATE * 300, input).every((p) => !p.active)).toBe(true)
+    // 陌生 id 在守门处被丢掉，不产生任何图元
+    expect(overlayApi.sanitizedWorldMarkerPoints(l, 0, [
+      ...input.slice(0, 2), { id: 'nope', kind: 'province', name: '伪', x: 0, y: 0 },
+    ])).toHaveLength(2)
   })
 
   it('派生：标记说明行取分组/名字/脚下带名，当前首领额外标注且判据同源', () => {

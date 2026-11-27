@@ -12,7 +12,10 @@
  */
 import { toMap, type MapLayout } from './worldMap'
 import { worldBossAt } from '../../shared/worldBoss'
-import { worldMarkers, markerCaption, type WorldMarker } from '../../shared/world/worldMarkers'
+import {
+  worldMarkers, markerCaption, sanitizeWorldMarkers,
+  type WorldMarker, type WorldMarkerInput,
+} from '../../shared/world/worldMarkers'
 
 export interface WorldMarkerPoint extends WorldMarker {
   /** 投影到全屏地图上的屏幕像素 */
@@ -22,10 +25,12 @@ export interface WorldMarkerPoint extends WorldMarker {
   active: boolean
 }
 
-/** 全部标记按地图排版投影成屏幕点；活跃首领用 worldBossAt 的 spawnId 对齐。 */
-export function worldMarkerPoints(l: MapLayout, tick: number): WorldMarkerPoint[] {
+/** 投影公式只写一份：内建标记与外部候选都走这里，绝不另算一套坐标。 */
+function projectMarkers(
+  l: MapLayout, tick: number, marks: readonly WorldMarker[],
+): WorldMarkerPoint[] {
   const boss = worldBossAt(tick)
-  return worldMarkers().map((m) => {
+  return marks.map((m) => {
     const p = toMap(m.x, m.y, l)
     return {
       ...m,
@@ -34,6 +39,21 @@ export function worldMarkerPoints(l: MapLayout, tick: number): WorldMarkerPoint[
       active: boss !== null && m.kind === 'boss' && m.id === boss.spawnId,
     }
   })
+}
+
+/** 全部标记按地图排版投影成屏幕点；活跃首领用 worldBossAt 的 spawnId 对齐。 */
+export function worldMarkerPoints(l: MapLayout, tick: number): WorldMarkerPoint[] {
+  return projectMarkers(l, tick, worldMarkers())
+}
+
+/**
+ * 外部候选 → 图元：先过 canonicalMarkerOf/sanitizeWorldMarkers 真表守门再投影。
+ * 调用方塞进来的伪名与伪坐标只会被丢弃，图上仍落在真表位置，active 同源 worldBossAt。
+ */
+export function sanitizedWorldMarkerPoints(
+  l: MapLayout, tick: number, input: readonly WorldMarkerInput[],
+): WorldMarkerPoint[] {
+  return projectMarkers(l, tick, sanitizeWorldMarkers(input))
 }
 
 /** 带屏幕位置的说明：坐标走 worldMarkerPoints（即 toMap），文案走 markerCaption */
