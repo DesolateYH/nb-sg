@@ -10,6 +10,11 @@ import {
   nameSourcesOf,
   divergentNamesOf,
   nameDivergenceReport,
+  gridConsistencyText,
+  gridCellText,
+  provinceDisplayName,
+  nameDivergenceText,
+  nameLegendRows,
 } from '../shared/world/worldGridConsistency'
 import { climateOf } from '../shared/world/worldWeather'
 import { territoryFactionOf } from '../shared/world/factionTerritory'
@@ -166,5 +171,53 @@ describe('worldGridConsistency R3 — 与既有数据集成：展示名分歧报
     expect(climateOf('tianqiong')!.name).toBe('凌霄')
     expect(territoryFactionOf('tianqiong')!.name).toBe('凌霄宗')
     expect(mountainRangeOf('tianqiong')!.name).toBe('凌霄脊')
+  })
+})
+
+describe('worldGridConsistency R4 — 派生数据/呈现/文案', () => {
+  it('gridConsistencyText 对真表给出九格全一致的读数', () => {
+    expect(gridConsistencyText(gridConsistency())).toBe('九域格栅四表一致：9/9 格')
+  })
+
+  it('gridConsistencyText 对被改坏的报表报出分歧数，不谎报干净', () => {
+    const cells = realGridCells()
+    cells[1] = { ...cells[1], borderSegments: '凌霄' }
+    cells[4] = { ...cells[4], gateNetwork: 'donglai' }
+    const text = gridConsistencyText(auditGridCells(cells))
+    expect(text).toContain('不一致')
+    expect(text).toContain('2 处分歧')
+    expect(gridConsistencyText(auditGridCells([]))).toBe('九域格栅四表一致：0/0 格')
+  })
+
+  it('gridCellText 一格一行：一致格与分歧格各有说法', () => {
+    const cell = gridCellSources(0, 1)!
+    expect(gridCellText(auditGridCells([cell]).cells[0])).toBe('r0c1 · 天穹 · 四表一致')
+    const bad = auditGridCells([{ ...cell, borderSegments: '凌霄' }]).cells[0]
+    expect(gridCellText(bad)).toContain('expected 天穹 got 凌霄')
+  })
+
+  it('provinceDisplayName 用规范名，别名与未知各有落点', () => {
+    expect(provinceDisplayName('tianqiong')).toBe('天穹')
+    expect(provinceDisplayName('凌霄宗')).toBe('天穹')
+    expect(provinceDisplayName('nope')).toBe('未知域')
+  })
+
+  it('nameDivergenceText 点出歧义写法与规范名', () => {
+    expect(nameDivergenceText(nameDivergenceReport()))
+      .toBe('域名分歧：天穹 ← 凌霄、凌霄宗、凌霄脊')
+    expect(nameDivergenceText({
+      ok: true, rows: [], divergentProvinces: [],
+    })).toBe('九域展示名一致')
+  })
+
+  it('nameLegendRows 给九域各一行，只有 tianqiong 带异名标注', () => {
+    const rows = nameLegendRows(nameDivergenceReport())
+    expect(rows).toHaveLength(9)
+    const tianqiong = rows.find((r) => r.province === 'tianqiong')!
+    expect(tianqiong.name).toBe('天穹')
+    expect(tianqiong.divergent).toBe(true)
+    expect(tianqiong.text).toBe('天穹（另有 凌霄、凌霄宗、凌霄脊）')
+    expect(rows.filter((r) => r.divergent)).toHaveLength(1)
+    expect(rows.find((r) => r.province === 'beimo')!.text).toBe('北漠')
   })
 })

@@ -241,3 +241,50 @@ export function nameDivergenceReport(): NameDivergenceReport {
   const divergentProvinces = rows.filter((r) => r.divergent).map((r) => r.province)
   return { ok: divergentProvinces.length === 0, rows, divergentProvinces }
 }
+
+// ---------- 派生 / 呈现 ----------
+
+/** 一行审计摘要：一致报格数，不一致报分歧处数，都不谎报干净。 */
+export function gridConsistencyText(report: GridConsistencyReport): string {
+  const clean = report.cells.filter((c) => c.consistent).length
+  return report.ok
+    ? `九域格栅四表一致：${clean}/${report.cells.length} 格`
+    : `九域格栅四表不一致：${report.mismatch.length} 处分歧，${clean}/${report.cells.length} 格干净`
+}
+
+/** 单格文案：一致给一句结论，分歧把逐条差异拼进去供日志定位。 */
+export function gridCellText(cell: GridConsistencyCell): string {
+  const head = `r${cell.row}c${cell.col} · ${cell.canonical || '未知域'}`
+  return cell.consistent ? `${head} · 四表一致` : `${head} · ${cell.mismatch.join('；')}`
+}
+
+/** 玩家侧域名：别名收敛到规范名，认不出给「未知域」而不是半截空串。 */
+export function provinceDisplayName(raw: unknown): string {
+  return canonicalProvinceName(raw) || '未知域'
+}
+
+/** 分歧摘要：规范名在左、异名在右；无分歧给一句明确的话。 */
+export function nameDivergenceText(report: NameDivergenceReport): string {
+  if (report.ok) return '九域展示名一致'
+  const parts = report.rows
+    .filter((r) => r.divergent)
+    .map((r) => `${r.canonical} ← ${r.divergentNames.join('、')}`)
+  return `域名分歧：${parts.join('；')}`
+}
+
+export interface NameLegendRow {
+  province: ProvinceId
+  name: string
+  divergent: boolean
+  text: string
+}
+
+/** 九域图例行：正常域只写规范名，分歧域在括号里列出异名。 */
+export function nameLegendRows(report: NameDivergenceReport): NameLegendRow[] {
+  return report.rows.map((r) => ({
+    province: r.province,
+    name: r.canonical,
+    divergent: r.divergent,
+    text: r.divergent ? `${r.canonical}（另有 ${r.divergentNames.join('、')}）` : r.canonical,
+  }))
+}
