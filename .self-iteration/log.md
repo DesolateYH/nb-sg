@@ -195,3 +195,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 461-470 done
 - 10 个纯数据 NPC 性格读数模块（刚毅/畏缩/自信/自卑/积极/消极/实干/空谈/大胆/谨慎小心）+ 10 测试，gen-emotion.sh 生成，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 461-470：PASS，issues=[]。
+
+## round 471-480 done
+- 10 个纯数据 NPC 性格读数模块（怅惘/欢欣/沉思/心不在焉/恭敬/无礼/尽职/玩忽职守/敏锐/迟钝）+ 10 测试，gen-emotion.sh 生成，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 471-480：PASS，issues=[]。
