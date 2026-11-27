@@ -24,6 +24,23 @@ describe('auraFor', () => {
     expect(auraFor(undefined as never)).toEqual([])
   })
 
+  /**
+   * 兄弟函数 iconRow 用 !Array.isArray 挡住一切非数组。
+   * 状态字段可能来自坏包/旧存档：数字、字符串、类数组、Set、布尔。
+   * 数字/类数组/布尔会在 for..of 抛错；Set 虽然能迭代却会把「不是快照列表」的
+   * 东西当状态画出来 —— 两者都该按空列表处理。
+   */
+  it('非数组输入不抛错也不画出东西，与 iconRow 的守门一致', () => {
+    const bads: unknown[] = [
+      42, 'zhongdu', true, { length: 1, 0: st('zhongdu') },
+      new Set([st('zhongdu')]),
+    ]
+    for (const bad of bads) {
+      expect(() => auraFor(bad as never), String(bad)).not.toThrow()
+      expect(auraFor(bad as never), String(bad)).toEqual([])
+    }
+  })
+
   it('颜色取自状态目录，不在这儿写第二份', () => {
     expect(auraFor([st('zhongdu')])[0].color).toBe(STATUSES.zhongdu.color)
     expect(auraFor([st('zaisheng')])[0].color).toBe(STATUSES.zaisheng.color)
