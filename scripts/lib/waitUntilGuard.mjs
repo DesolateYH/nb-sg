@@ -21,3 +21,27 @@ export function safeIntervalMs(value, fallback = DEFAULT_INTERVAL_MS) {
   if (!Number.isFinite(value) || value < MIN_INTERVAL_MS) return safeFallback
   return value
 }
+
+/**
+ * 派生一次等待计划：守门后的 interval、按 `i * interval < ms` 口径的探针次数，
+ * 以及输入是否被守门修正过。非有限或 <=0 的 ms 视为不发起轮询（probes=0）。
+ */
+export function waitPlan(ms, intervalMs) {
+  const interval = safeIntervalMs(intervalMs)
+  const guarded = !Object.is(interval, intervalMs)
+  let probes = 0
+  if (Number.isFinite(ms) && ms > 0) {
+    const n = Math.ceil(ms / interval)
+    if (Number.isFinite(n) && n > 0) probes = n
+  }
+  return { interval, probes, guarded }
+}
+
+/** 把 waitPlan 的结果拼成稳定中文文案；坏计划返回空串。 */
+export function waitPlanText(plan) {
+  if (!plan || typeof plan !== 'object') return ''
+  const { interval, probes, guarded } = plan
+  if (!Number.isFinite(interval) || interval <= 0 || !Number.isFinite(probes) || probes < 0) return ''
+  const base = `每 ${interval}ms 探一次，最多 ${probes} 次`
+  return guarded === true ? `${base}（非法间隔已修正）` : base
+}

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { safeIntervalMs, DEFAULT_INTERVAL_MS, MIN_INTERVAL_MS } from '../scripts/lib/waitUntilGuard.mjs'
+import { safeIntervalMs, DEFAULT_INTERVAL_MS, MIN_INTERVAL_MS, waitPlan, waitPlanText } from '../scripts/lib/waitUntilGuard.mjs'
+import { waitUntil } from '../scripts/lib/waitUntil.mjs'
 
 describe('waitUntil interval 守门（边界 / 极值）', () => {
   it('合法间隔原样保留', () => {
@@ -38,5 +39,40 @@ describe('waitUntil interval 守门（边界 / 极值）', () => {
     const v = await H.waitUntil(async () => 1, () => false, 500, async (ms) => { sleeps.push(ms) }, 0)
     expect(sleeps).toEqual([H.DEFAULT_INTERVAL_MS, H.DEFAULT_INTERVAL_MS, H.DEFAULT_INTERVAL_MS])
     expect(v).toBe(1)
+  })
+})
+
+describe('waitUntil 派生数据与呈现', () => {
+  it('waitPlan 按 i*interval<ms 的循环口径算出探针次数', () => {
+    expect(waitPlan(600, 200)).toEqual({ interval: 200, probes: 3, guarded: false })
+    expect(waitPlan(500, 200)).toEqual({ interval: 200, probes: 3, guarded: false })
+    expect(waitPlan(0, 200)).toEqual({ interval: 200, probes: 0, guarded: false })
+    expect(waitPlan(-10, 200)).toEqual({ interval: 200, probes: 0, guarded: false })
+  })
+
+  it('非法 interval 标为 guarded，探针数按守门后的默认步长算', () => {
+    for (const bad of [0, -5, NaN, Infinity, Number.MIN_VALUE, 'x']) {
+      const plan = waitPlan(1000, bad)
+      expect(plan.interval, `bad interval ${String(bad)}`).toBe(DEFAULT_INTERVAL_MS)
+      expect(plan.probes).toBe(5)
+      expect(plan.guarded).toBe(true)
+    }
+  })
+
+  it('非有限 ms 视为不发起轮询', () => {
+    expect(waitPlan(Infinity, 200).probes).toBe(0)
+    expect(waitPlan(NaN, 200).probes).toBe(0)
+  })
+
+  it('waitPlanText 产出稳定中文文案并标注修正', () => {
+    expect(waitPlanText(waitPlan(600, 200))).toBe('每 200ms 探一次，最多 3 次')
+    expect(waitPlanText(waitPlan(1000, 0))).toBe('每 200ms 探一次，最多 5 次（非法间隔已修正）')
+  })
+
+  it('plan.probes 与 waitUntil 实际探针次数一致', async () => {
+    const plan = waitPlan(500, 0)
+    let calls = 0
+    await waitUntil(async () => { calls++; return calls }, () => false, 500, async () => {}, 0)
+    expect(calls).toBe(plan.probes)
   })
 })
