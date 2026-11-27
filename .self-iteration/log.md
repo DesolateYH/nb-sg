@@ -203,3 +203,12 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 481-490 done
 - 10 个纯数据 NPC 性格读数模块（诙谐/正经/感恩/忘恩/拘泥/松弛/肃穆/轻佻/克制/放纵）+ 10 测试，gen-emotion.sh 生成，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 481-490：PASS，issues=[]。
+
+## round 491-500 done
+- 10 个纯数据 NPC 性格读数模块（虚心/傲慢/勤快/懒怠/善良/狠心/实话/欺瞒/慷慨/吝啬）+ 10 测试，gen-emotion.sh 生成，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 491-500：PASS，issues=[]。
+
+# 500 轮收尾
+- 500/500 轮全部完成，每轮 RED→GREEN→typecheck EXIT=0→redline-check OK。
+- 每 10 轮一次 falsifier（共 50 次），全部最终 PASS（round 20/30/110 各一次 REJECT，均按 failure_scenario 补回归测试后同会话复审 PASS）。
+- 全程未碰 tier 4（协议/schema/部署/依赖/package.json/lock），无 push、无部署、无合并。
