@@ -79,3 +79,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 171-180 done
 - 10 个纯数据传闻/社交模块（传闻影响/情报价值/传闻时机/听众/回响/守密/道歉/威胁/贿赂/传闻总览）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 171-180：PASS，issues=[]。
+
+## round 181-190 done
+- 10 个纯数据社交/赠礼模块（赠礼记忆/价值/婉拒/时机/回礼/赠礼链/声望礼遇/称号传承/关系修复/缘分）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 181-190：PASS，issues=[]。
