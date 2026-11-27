@@ -18,14 +18,12 @@ import { join } from 'node:path'
 import { findChromium } from './lib/chromium.mjs'
 import { validateShotOpts } from './lib/shotArgs.mjs'
 import { waitForCdpPage } from './lib/cdp.mjs'
+import { argValue } from './lib/cliArg.mjs'
 
 // ---------- 参数 ----------
 const argv = process.argv.slice(2)
 function arg(name, fallback = null) {
-  const i = argv.indexOf(`--${name}`)
-  if (i < 0) return fallback
-  const v = argv[i + 1]
-  return v && !v.startsWith('--') ? v : true
+  return argValue(argv, name, fallback)
 }
 const OPT = {
   cls: arg('cls', 'jianshi'),

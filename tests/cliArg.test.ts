@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { argValue } from '../scripts/lib/cliArg.mjs'
+import { parsePerfArgs } from '../scripts/lib/perfArgs.mjs'
 
 describe('argValue 核心取值', () => {
   it('--flag=value 与 --flag value 两种写法取到同一个值', () => {
@@ -35,5 +37,34 @@ describe('argValue 边界与坏输入守门', () => {
     expect(argValue(['--bo', '--botsy=1'], 'bots', 20)).toBe(20)
     expect(argValue(null, 'bots', 20)).toBe(20)
     expect(argValue('x' as unknown as string[], 'bots', 20)).toBe(20)
+  })
+})
+
+describe('三处脚本共用同一份 argValue', () => {
+  it('perf 的 --flag=value 与空格写法解析出完全相同的 OPT', () => {
+    const eq = parsePerfArgs([
+      '--bots=15', '--sec=30', '--build=off', '--no-browser', '--remote=http://x/sg',
+    ])
+    const sp = parsePerfArgs([
+      '--bots', '15', '--sec', '30', '--build', 'off', '--no-browser', '--remote', 'http://x/sg',
+    ])
+    expect(eq).toEqual(sp)
+    expect(eq.bots).toBe(15)
+    expect(eq.seconds).toBe(30)
+    expect(eq.build).toBe(false)
+    expect(eq.browser).toBe(false)
+    expect(eq.remote).toBe('http://x/sg')
+  })
+
+  it('perf/shot/measure-connection 都从 cliArg 取 argValue，不再各自内联 argv 查找', () => {
+    const perf = readFileSync('scripts/lib/perfArgs.mjs', 'utf8')
+    expect(perf).toMatch(/from '\.\/cliArg\.mjs'/)
+    expect(perf).not.toMatch(/function arg\(/)
+    for (const file of ['scripts/shot.mjs', 'scripts/measure-connection.mjs']) {
+      const src = readFileSync(file, 'utf8')
+      expect(src, file).toMatch(/from '\.\/lib\/cliArg\.mjs'/)
+      expect(src, file).toMatch(/argValue\(argv/)
+      expect(src, file).not.toMatch(/argv\.indexOf\(/)
+    }
   })
 })

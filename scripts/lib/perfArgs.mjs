@@ -7,6 +7,9 @@
  * 把 argv 变成原脚本同形状的 OPT，不替调用方决定是否合法。
  */
 
+// 取值与 shot.mjs / measure-connection.mjs 共用同一份，--flag=value 也认。
+import { argValue as arg } from './cliArg.mjs'
+
 /** 与 perf.mjs 顶部 OPT 的默认值逐字段一致。 */
 export const PERF_DEFAULTS = Object.freeze({
   bots: 7,
@@ -22,15 +25,6 @@ export const PERF_DEFAULTS = Object.freeze({
   swiftshader: false,
   remote: null,
 })
-
-/** 取 flag 的值：无下一个值或下一个又是 flag 时返回 true（布尔开关用法）。 */
-function arg(argv, name, fallback = null) {
-  const flag = `--${name}`
-  const i = argv.indexOf(flag)
-  if (i < 0) return fallback
-  const v = argv[i + 1]
-  return v && !v.startsWith('--') ? v : true
-}
 
 /** 数值位：不给值时返回 NaN，交给校验层说人话，绝不悄悄变成 1。 */
 function numArg(argv, name, fallback) {

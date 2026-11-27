@@ -21,6 +21,7 @@ import {
   safeDiv, rateText, NOMINAL_SNAP_HZ, rateDeviationPct, rateVerdict,
 } from '../shared/connectionRate.ts'
 import { snapRow, renderSnapRow, connectionSectionTitle } from '../shared/connectionReport.ts'
+import { argValue } from './lib/cliArg.mjs'
 
 // 服务端那一侧的 WebSocket 对象：只有它身上才有 bufferedAmount 与 bytesWritten，
 // 而 startServer 不导出 wss。按**对端端口**配对，比按 accept 顺序配对可靠。
@@ -35,9 +36,10 @@ WebSocketServer.prototype.emit = function patched(ev, ...args) {
 }
 
 const argv = process.argv.slice(2)
+// 本脚本原来"给了 flag 但没给值"回退 d（不是 true）；保留这一语义，只新增 = 写法。
 const arg = (n, d) => {
-  const i = argv.indexOf(`--${n}`)
-  return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d
+  const v = argValue(argv, n, d)
+  return v === true ? d : v
 }
 const BOTS = Number(arg('bots', 20))
 const SEC = Number(arg('sec', 10))
