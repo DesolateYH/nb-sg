@@ -151,6 +151,23 @@ function hash01(seed: number): number {
 }
 
 /**
+ * 带有限乘积守门的 hash01。
+ *
+ * 关键：守的是「乘完的结果」而不是「入参大小」。种子只要让 `seed*12.9898`
+ * 仍是有限数，就走和原 hash01 逐位相同的计算，既有手感一个字节不改；
+ * 只有真的溢出（1e308 这类有限种子）才退回中性 0.5。
+ * sin 放大与 s-floor(s) 两段也各复核一次，不让 NaN 流到画法里。
+ */
+function hash01Safe(seed: number): number {
+  const x = seed * 12.9898 + 78.233
+  if (!Number.isFinite(x)) return 0.5
+  const s = Math.sin(x) * 43758.5453
+  if (!Number.isFinite(s)) return 0.5
+  const h = s - Math.floor(s)
+  return Number.isFinite(h) && h >= 0 && h < 1 ? h : 0.5
+}
+
+/**
  * 飘字横向偏移（屏幕 px）。
  *
  * 原来是 `Math.random()`：散开看着随机，但同一场战斗两端不一致，而且连击时
@@ -161,7 +178,7 @@ function hash01(seed: number): number {
  */
 export function damagePopDrift(seed: number): number {
   if (!Number.isFinite(seed)) return 0
-  return (hash01(seed) - 0.5) * DRIFT_SPAN
+  return (hash01Safe(seed) - 0.5) * DRIFT_SPAN
 }
 
 /**

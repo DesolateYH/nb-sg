@@ -30,4 +30,23 @@ describe('damagePopDrift', () => {
     expect(damagePopDrift(Number.NaN)).toBe(0)
     expect(damagePopDrift(Number.POSITIVE_INFINITY)).toBe(0)
   })
+
+  it('极大有限种子不因乘积溢出毒化飘字偏移', () => {
+    // hash01 里 seed*12.9898 对 1e308 会溢出成 Infinity → sin=NaN → 偏移 NaN。
+    // 这类种子仍是有限数，现有的 Number.isFinite(seed) 守门拦不住。
+    for (const seed of [1e308, 9.9e307, Number.MAX_VALUE]) {
+      const d = damagePopDrift(seed)
+      expect(Number.isFinite(d)).toBe(true)
+      expect(d).toBeGreaterThanOrEqual(-DRIFT_SPAN / 2)
+      expect(d).toBeLessThanOrEqual(DRIFT_SPAN / 2)
+    }
+  })
+
+  it('乘积仍有限的极端种子逐值保持旧散列，不被误夹', () => {
+    // 1.383e307 * 12.9898 < Number.MAX_VALUE：属于正常种子。
+    // 若按入参大小夹到保守上界，这里会漂移；守乘积才不会误伤。
+    const seed = 1.383e307
+    const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453
+    expect(damagePopDrift(seed)).toBe((s - Math.floor(s) - 0.5) * DRIFT_SPAN)
+  })
 })
