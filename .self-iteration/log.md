@@ -139,3 +139,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 321-330 done
 - 10 个纯数据 NPC 性格读数模块（共情深度/反感/魅力/笨拙/威严/谦卑/顽皮/庄重/轻信/多疑）+ 10 测试，gen-emotion.sh 生成，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 321-330：PASS，issues=[]。
+
+## round 331-340 done
+- 10 个纯数据 NPC 性格读数模块（怀旧/喜新/韧性/脆弱/独立/依赖/坚忍/情绪化/果断/犹豫）+ 10 测试，gen-emotion.sh 生成，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 331-340：PASS，issues=[]。
