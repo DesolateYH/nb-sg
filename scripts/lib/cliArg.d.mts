@@ -7,3 +7,9 @@ export function argValue<T = null>(
   name: string,
   fallback?: T,
 ): string | boolean | T
+
+/** 按 names 顺序回显实际给出的 flag，统一渲染成 `--flag=value`。 */
+export function argEcho(
+  argv: readonly unknown[] | null | undefined,
+  names: readonly unknown[] | null | undefined,
+): string

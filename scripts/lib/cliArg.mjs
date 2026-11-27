@@ -24,3 +24,19 @@ export function argValue(argv, name, fallback = null) {
   }
   return fallback
 }
+
+/**
+ * 把实际给出的 flag 回显成统一的 `--flag=value` 文本（按 names 顺序，只列给出的）。
+ * 布尔开关渲染成 `--flag=true`；脚本启动日志用它证明参数没被静默吞掉。
+ */
+export function argEcho(argv, names) {
+  const list = Array.isArray(names) ? names : []
+  const rows = []
+  for (const name of list) {
+    if (typeof name !== 'string') continue
+    const v = argValue(argv, name, null)
+    if (v === null) continue
+    rows.push(`--${name}=${v === true ? 'true' : v}`)
+  }
+  return rows.join(' ')
+}

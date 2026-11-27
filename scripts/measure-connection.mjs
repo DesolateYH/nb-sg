@@ -21,7 +21,7 @@ import {
   safeDiv, rateText, NOMINAL_SNAP_HZ, rateDeviationPct, rateVerdict,
 } from '../shared/connectionRate.ts'
 import { snapRow, renderSnapRow, connectionSectionTitle } from '../shared/connectionReport.ts'
-import { argValue } from './lib/cliArg.mjs'
+import { argEcho, argValue } from './lib/cliArg.mjs'
 
 // 服务端那一侧的 WebSocket 对象：只有它身上才有 bufferedAmount 与 bytesWritten，
 // 而 startServer 不导出 wss。按**对端端口**配对，比按 accept 顺序配对可靠。
@@ -52,6 +52,8 @@ for (const [name, value] of [['bots', BOTS], ['sec', SEC], ['stall', STALL]]) {
     process.exit(1)
   }
 }
+// 启动就把有效参数按统一写法回显：静默吞掉的 --flag=value 从这里一眼看得出来。
+console.log(`参数 ${argEcho(argv, ['bots', 'sec', 'stall'])}`)
 const { startServer } = await import('../server/index.ts')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const bytes = (s) => Buffer.byteLength(s, 'utf8')

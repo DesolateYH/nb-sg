@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { argValue } from '../scripts/lib/cliArg.mjs'
+import { argValue, argEcho } from '../scripts/lib/cliArg.mjs'
 import { parsePerfArgs } from '../scripts/lib/perfArgs.mjs'
 
 describe('argValue 核心取值', () => {
@@ -66,5 +66,30 @@ describe('三处脚本共用同一份 argValue', () => {
       expect(src, file).toMatch(/argValue\(argv/)
       expect(src, file).not.toMatch(/argv\.indexOf\(/)
     }
+  })
+})
+
+describe('argEcho 参数回显', () => {
+  it('只回显实际给出的 flag，统一渲染成 --flag=value；布尔开关显示 true', () => {
+    expect(argEcho(['--bots=8', '--stall'], ['bots', 'sec', 'stall']))
+      .toBe('--bots=8 --stall=true')
+    expect(argEcho(['--bots', '8'], ['bots', 'sec'])).toBe('--bots=8')
+    expect(argEcho(['--sec=1'], [])).toBe('')
+  })
+
+  it('两种写法回显同一串，乱入的非字符串 flag 名与非数组入参不抛错', () => {
+    const eq = argEcho(['--bots=8', '--sec=1'], ['bots', 'sec'])
+    const sp = argEcho(['--bots', '8', '--sec', '1'], ['bots', 'sec'])
+    expect(eq).toBe(sp)
+    expect(eq).toBe('--bots=8 --sec=1')
+    expect(argEcho(['--bots=8'], [1, null, 'bots'] as unknown as string[]))
+      .toBe('--bots=8')
+    expect(argEcho(null, ['bots'])).toBe('')
+  })
+
+  it('measure-connection 启动时打印有效参数回显，便于确认参数没被静默吞掉', () => {
+    const src = readFileSync('scripts/measure-connection.mjs', 'utf8')
+    expect(src).toMatch(/argEcho\(argv, \['bots', 'sec', 'stall'\]\)/)
+    expect(src).toMatch(/参数 \$\{argEcho/)
   })
 })

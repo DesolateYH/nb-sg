@@ -33,5 +33,6 @@ describe('measure-connection.mjs 的参数边界', () => {
     const { status, out } = await runScript(SCRIPT, ['--sec=1', '--bots=1', '--stall=1'])
     expect(status, out).toBe(0)
     expect(out, out).toMatch(/1 人在房、窗口 1s/)
+    expect(out, out).toMatch(/参数 --bots=1 --sec=1 --stall=1/)
   }, TEST_MS)
 })
