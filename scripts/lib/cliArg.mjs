@@ -1,0 +1,25 @@
+/**
+ * perf / shot / measure-connection 三个脚本共用的命令行取值（纯函数，不碰进程/网络）。
+ *
+ * 旧版三份 arg() 只认 `--bots 8` 这种空格写法。写成 `--bots=8` 时找不到 flag，
+ * 静默回退默认值：脚本跑起来了、参数却"改了没生效"，是最难查的一类失误。
+ * 这里把取值收敛成唯一出处，同时兼容两种写法。
+ */
+
+/**
+ * 取 flag 的值。两种写法都认：`--bots 8` 与 `--bots=8`；按出现顺序取第一个。
+ * 无下一个值或下一个又是 flag 时返回 true（布尔开关用法）。
+ */
+export function argValue(argv, name, fallback = null) {
+  const args = Array.isArray(argv) ? argv : []
+  const flag = `--${name}`
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a === flag) {
+      const v = args[i + 1]
+      return v && !v.startsWith('--') ? v : true
+    }
+    if (a.startsWith(`${flag}=`)) return a.slice(flag.length + 1)
+  }
+  return fallback
+}
