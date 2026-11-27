@@ -326,3 +326,122 @@ export function boundarySemanticsText(): string {
     `分歧上界 ${edges}；含上界用于 ${inclusiveNames.join('、')}，` +
     `half-open 用于 ${halfOpenNames.join('、')}。`
 }
+
+// ---- R5：不变量审计 / falsifier 加固 ----
+
+export interface ConsumerDeclarationInput {
+  consumer: string
+  name: string
+  declared: BoundarySemantics
+}
+
+export interface BoundaryAuditRow { name: string; ok: boolean; detail: string }
+export interface ProvinceBoundaryAudit {
+  ok: boolean
+  rows: BoundaryAuditRow[]
+  failures: string[]
+}
+
+/** 默认声明的只读别名：供注入审计自检构造「改坏一份声明」的副本 */
+export const BOUNDARY_CONSUMER_DECLARATIONS: readonly ConsumerDeclarationInput[] =
+  CONSUMER_DECLARATIONS
+
+/** 所有报表拼成的确定性快照；JSON 序列化让 NaN / Infinity 也有稳定表示 */
+export function boundarySemanticsSnapshot(): string {
+  return JSON.stringify({
+    probes: BOUNDARY_PROBES,
+    lookups: boundaryLookupSemantics(),
+    probeTable: boundaryProbeTable(),
+    consumers: boundaryConsumerSemantics(),
+    legend: boundaryLegendRows(),
+    consumerRows: boundaryConsumerRows(),
+    extremes: boundaryExtremes(),
+    anchors: boundaryAnchorAgreement(),
+    text: boundarySemanticsText(),
+  })
+}
+
+/**
+ * 边界口径不变量审计：探针形状/坐标、三份 provinceAt 的口径、上界分歧/下界一致、
+ * 消费者声明的形状与真实行为、极值守门、既有锚点、报表确定性。
+ *
+ * declarations 可注入用于自检：把某一方声明改反，审计必须点名它。纯函数，
+ * 只读既有判定，不改任何状态，也不进协议 / 存档。
+ */
+export function provinceBoundaryAudit(
+  declarations: readonly ConsumerDeclarationInput[] = BOUNDARY_CONSUMER_DECLARATIONS,
+): ProvinceBoundaryAudit {
+  const rows: BoundaryAuditRow[] = []
+  const add = (name: string, ok: boolean, detail: string) => rows.push({ name, ok, detail })
+
+  const ids = BOUNDARY_PROBES.map((p) => p.id)
+  add('probe-shape', BOUNDARY_PROBES.length === 4 && new Set(ids).size === 4,
+    `probes=${BOUNDARY_PROBES.length} unique=${new Set(ids).size}`)
+
+  const expected: ReadonlyArray<readonly [number, number]> = [
+    [GREATER_W, PROVINCE_SIZE / 2],
+    [GREATER_W / 2, 0],
+    [0, PROVINCE_SIZE / 2],
+    [GREATER_W / 2, GREATER_H],
+  ]
+  const coordsOk = BOUNDARY_PROBES.length === expected.length
+    && BOUNDARY_PROBES.every((p, i) => p.x === expected[i][0] && p.y === expected[i][1])
+  add('probe-coordinates', coordsOk,
+    coordsOk ? 'derived from world constants' : 'probe coordinate drift')
+
+  const lookups = boundaryLookupSemantics()
+  const expectedLookups = [
+    { lookup: 'worldBounds.provinceAt', semantics: 'inclusive' },
+    { lookup: 'provinces.provinceAt', semantics: 'half-open' },
+    { lookup: 'borderSegments.provinceAt', semantics: 'half-open' },
+  ]
+  const lookupsOk = JSON.stringify(lookups) === JSON.stringify(expectedLookups)
+  add('lookup-semantics', lookupsOk,
+    lookupsOk ? 'inclusive / half-open / half-open' : JSON.stringify(lookups))
+
+  const legend = boundaryLegendRows()
+  const upper = legend.filter((r) => r.upperEdge)
+  const lower = legend.filter((r) => !r.upperEdge)
+  const upperOk = upper.length === 2 && upper.every((r) => r.agreement === 'diverge')
+  const lowerOk = lower.length === 2 && lower.every((r) => r.agreement === 'agree')
+  add('upper-edges-diverge', upperOk, `upper=${upper.map((r) => r.probe).join(',')}`)
+  add('lower-edges-agree', lowerOk, `lower=${lower.map((r) => r.probe).join(',')}`)
+
+  const shapeBad = !Array.isArray(declarations) || declarations.some((d) =>
+    !d || typeof d !== 'object'
+    || typeof d.consumer !== 'string' || d.consumer.length === 0
+    || !CONSUMER_DECLARATIONS.some((c) => c.consumer === d.consumer)
+    || typeof d.name !== 'string' || d.name.length === 0
+    || (d.declared !== 'inclusive' && d.declared !== 'half-open'))
+  add('declaration-shape', !shapeBad, shapeBad ? 'invalid declaration entry' : 'all shaped')
+
+  const behaviorBad = shapeBad ? declarations
+    : declarations.filter((d) => consumerObservedAt(d.consumer) !== d.declared)
+  add('declaration-behavior', !shapeBad && behaviorBad.length === 0,
+    behaviorBad.length ? behaviorBad.map((d) => d?.consumer ?? '?').join(',') : 'all match')
+
+  const ex = boundaryExtremes()
+  const byName = new Map(ex.map((e) => [e.name, e]))
+  const insideOk = ex.filter((e) => e.name.startsWith('justInside'))
+    .every((e) => e.inBounds && e.bounds && e.data && e.segments)
+  const corner = byName.get('corner')
+  const cornerOk = !!corner && corner.inBounds && corner.bounds && !corner.data && !corner.segments
+  const outOk = ['outside', 'nan', 'infinity'].every((name) => {
+    const e = byName.get(name)
+    return !!e && !e.inBounds && !e.bounds && !e.data && !e.segments
+  })
+  add('extremes', insideOk && cornerOk && outOk,
+    `inside=${insideOk} corner=${cornerOk} out=${outOk}`)
+
+  const anchors = boundaryAnchorAgreement()
+  add('anchors', anchors.anchors > 0 && anchors.disagree.length === 0
+    && anchors.onUpperEdge.length === 0,
+  `anchors=${anchors.anchors} disagree=${anchors.disagree.length} edge=${anchors.onUpperEdge.length}`)
+
+  const snap = boundarySemanticsSnapshot()
+  add('deterministic', snap === boundarySemanticsSnapshot(),
+    snap === boundarySemanticsSnapshot() ? 'stable' : 'unstable snapshot')
+
+  const failures = rows.filter((r) => !r.ok).map((r) => `${r.name}: ${r.detail}`)
+  return { ok: failures.length === 0, rows, failures }
+}

@@ -4,7 +4,9 @@ import {
   boundaryProbeTable, boundaryAgreement, boundaryExtremes,
   boundaryConsumerSemantics, consumerObservedAt, boundaryAnchorAgreement,
   boundaryLegendRows, boundaryConsumerRows, boundarySemanticsText,
+  provinceBoundaryAudit, boundarySemanticsSnapshot, BOUNDARY_CONSUMER_DECLARATIONS,
 } from '../shared/world/provinceBoundarySemantics'
+import type { ConsumerDeclarationInput } from '../shared/world/provinceBoundarySemantics'
 import { provinceAt as boundsProvinceAt } from '../shared/world/worldBounds'
 import { provinceAt as dataProvinceAt } from '../shared/world/provinces'
 import { provinceAt as segmentProvinceAt } from '../shared/world/borderSegments'
@@ -138,5 +140,58 @@ describe('P04-R4 派生呈现与语义文案', () => {
     expect(text).toContain('时钟')
     expect(text).toContain('half-open')
     expect(boundarySemanticsText()).toBe(text)
+  })
+})
+
+describe('P04-R5 不变量审计与 falsifier 加固', () => {
+  it('真实数据审计全绿，十项逐行核对口径/边界/消费者/极值/锚点/确定性', () => {
+    const report = provinceBoundaryAudit()
+    expect(report.ok).toBe(true)
+    expect(report.failures).toEqual([])
+    expect(report.rows.map((r) => [r.name, r.ok])).toEqual([
+      ['probe-shape', true],
+      ['probe-coordinates', true],
+      ['lookup-semantics', true],
+      ['upper-edges-diverge', true],
+      ['lower-edges-agree', true],
+      ['declaration-shape', true],
+      ['declaration-behavior', true],
+      ['extremes', true],
+      ['anchors', true],
+      ['deterministic', true],
+    ])
+  })
+
+  it('注入被改坏的声明会被点名，审计不再 ok', () => {
+    const tampered = BOUNDARY_CONSUMER_DECLARATIONS.map((d) =>
+      d.consumer === 'clock' ? { ...d, declared: 'inclusive' as const } : d)
+    const report = provinceBoundaryAudit(tampered)
+    expect(report.ok).toBe(false)
+    expect(report.rows.find((r) => r.name === 'declaration-behavior')?.ok).toBe(false)
+    expect(report.failures.join(' ')).toContain('clock')
+  })
+
+  it('声明形状非法（原型链键/未知口径/空值）先被形状闸拦下', () => {
+    const bad = [
+      { consumer: 'toString', name: 'toString', declared: 'inclusive' as const },
+      { consumer: 'weather', name: '坏口径', declared: 'sideways' as never },
+      null as unknown as ConsumerDeclarationInput,
+    ]
+    const report = provinceBoundaryAudit(bad)
+    expect(report.ok).toBe(false)
+    expect(report.rows.find((r) => r.name === 'declaration-shape')?.ok).toBe(false)
+  })
+
+  it('单独注入原型链键声明时形状闸就拦下，不等到行为闸', () => {
+    const bad = [{ consumer: 'toString', name: '原型链键', declared: 'inclusive' as const }]
+    const report = provinceBoundaryAudit(bad)
+    expect(report.rows.find((r) => r.name === 'declaration-shape')?.ok).toBe(false)
+  })
+
+  it('确定性快照两次调用逐字相同，且含两套口径与四方声明', () => {
+    const snap = boundarySemanticsSnapshot()
+    expect(snap).toBe(boundarySemanticsSnapshot())
+    expect(snap).toContain('worldBounds.provinceAt')
+    expect(snap).toContain('boundary-guard')
   })
 })
