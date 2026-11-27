@@ -47,3 +47,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 91-100 done
 - 10 个纯数据传闻/情报模块（传闻扩散/可信度/追问链/情报行情/江湖暗账/切口暗语/耳语网络/酒馆说书/江湖快报/传奇）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 91-100：PASS，issues=[]。
+
+## round 101-110 done
+- 10 个纯数据 NPC 关系深化模块（羁绊/师承/竞争/誓词/引荐/举荐/姻缘/朋友圈/靠山/敌人）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 审 rounds 101-110：首轮 REJECT（npcRivalry 的 BASE 键未按排序序导致查表恒 miss、返回未规范化两序不等），按 failure_scenario 补回归并把键改为 key() 生成、返回排序对后，同会话复审 PASS。
