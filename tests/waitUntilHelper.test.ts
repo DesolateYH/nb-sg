@@ -56,4 +56,28 @@ describe('waitUntil（可注入的轮询等待）', () => {
     expect(calls).toBe(5)
     expect(v).toBe(5)
   })
+
+  it('极小的正 intervalMs 不会让轮询实际上无限', async () => {
+    let calls = 0
+    const probe = async () => {
+      if (++calls > 50) throw new Error('intervalMs=Number.MIN_VALUE 陷入死循环')
+      return calls
+    }
+    const v = await waitUntil(probe, () => false, 1000, async () => {}, Number.MIN_VALUE)
+    expect(calls).toBe(5)
+    expect(v).toBe(5)
+  })
+
+  it('intervalMs=Infinity 不会把非有限步长传给 sleep', async () => {
+    const sleeps: number[] = []
+    let calls = 0
+    const probe = async () => {
+      if (++calls > 50) throw new Error('intervalMs=Infinity 陷入死循环')
+      return calls
+    }
+    const v = await waitUntil(probe, () => false, 1000, async (ms) => { sleeps.push(ms) }, Infinity)
+    expect(calls).toBe(5)
+    expect(sleeps).toEqual([200, 200, 200, 200, 200])
+    expect(v).toBe(5)
+  })
 })
