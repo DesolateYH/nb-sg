@@ -29,7 +29,8 @@ const clean = (rep: number): number =>
 export function standingOf(sectId: unknown, rep: number): string {
   if (!isSect(sectId)) return ''
   const r = clean(rep)
-  let tier = STANDING_TIERS[2]
+  // 初值取最低档：低于所有门槛时归敌对，不回落到中立
+  let tier = STANDING_TIERS[0]
   for (const t of STANDING_TIERS) if (r >= t.min) tier = t
   return tier.id
 }

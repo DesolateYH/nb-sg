@@ -35,6 +35,13 @@ describe('门派声望立场', () => {
     }
   })
 
+  it('声望低于最低门槛时仍归最低档（不回落到中立）', () => {
+    for (const s of SECTS) {
+      expect(standingOf(s.id, -101)).toBe(STANDING_TIERS[0].id)
+      expect(standingOf(s.id, -1000)).toBe(STANDING_TIERS[0].id)
+    }
+  })
+
   it('repForTier 给出该档起点声望', () => {
     for (const t of STANDING_TIERS) expect(repForTier(t.id)).toBe(t.min)
     expect(repForTier('nope')).toBe(0)
