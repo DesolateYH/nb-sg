@@ -1,0 +1,6 @@
+{
+  "base_head": "96412d534733a6b2dbe077ef897b693698192ad3",
+  "test_count_static": 6375,
+  "test_files": 991,
+  "note": "run6 single-thread 100 rounds; count is static it()/test() declarations"
+}
