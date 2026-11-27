@@ -91,3 +91,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 201-210 done
 - 10 个纯数据门派生态模块（势力消长/同盟/教义/戒律/仪式/使者/纪年/中立/排名/兄弟）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 201-210：PASS，issues=[]。
+
+## round 211-220 done
+- 10 个纯数据社交/命格/赠礼模块（生肖/相合/命格/预兆/禁忌礼物/稀有度/赠礼说法/赠礼场合/称呼后缀/社交心情）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 211-220：PASS，issues=[]。
