@@ -164,20 +164,30 @@ describe('世界地图标记 worldMarkers', () => {
       raw(p0),
     ]).map((m) => m.id)).toEqual([p0.id])
 
-    // 重复 id 只保留第一条
+    // 重复 id 只保留第一条；两条的伪名都被 canonical 覆盖，保留首条等价
     expect(sanitizeWorldMarkers([
       { ...raw(p0), name: '首条' },
       { ...raw(p0), name: '次条' },
       raw(g0),
-    ])).toMatchObject([
-      { id: p0.id, name: '首条' },
-      { id: g0.id },
-    ])
+    ])).toEqual([markerById(p0.id), markerById(g0.id)])
 
     // 超过内建标记总数的批量输入整体拒绝
     const all = worldMarkers().map(raw)
     expect(all).toHaveLength(38)
     expect(sanitizeWorldMarkers([...all, raw(p0)])).toEqual([])
+  })
+
+  it('核心：真 id 的伪 name / 伪坐标按 markerById 的 canonical 值覆盖', () => {
+    const p0 = provinceMarkers()[0]
+    const g0 = gateMarkers()[0]
+    const out = sanitizeWorldMarkers([
+      { id: p0.id, kind: p0.kind, name: '伪名·中州', x: 12345, y: -6789 },
+      { id: g0.id, kind: g0.kind, name: '伪关隘', x: 1e6, y: -1e6 },
+    ])
+    expect(out).toEqual([markerById(p0.id), markerById(g0.id)])
+    expect(out[0]).toMatchObject({ name: p0.name, x: p0.x, y: p0.y, group: '九域' })
+    expect(out[1]).toMatchObject({ name: g0.name, x: g0.x, y: g0.y, group: '关隘' })
+    expect(out.some((m) => m.name.includes('伪'))).toBe(false)
   })
 
   it('集成：标记投影走全屏地图 toMap，中州落在图心，活跃首领与 worldBossAt 对齐', () => {

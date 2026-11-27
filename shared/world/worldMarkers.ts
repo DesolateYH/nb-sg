@@ -223,9 +223,13 @@ export function sanitizeWorldMarkers(input: readonly WorldMarkerInput[]): WorldM
     const k = kind as WorldMarkerKind
     const ids = known.get(k)
     if (!ids || !ids.has(id)) continue
+    // 真 id 的 name/x/y/group 一律以 markerById 的真表为准：外部只提供 id/kind 作索引，
+    // 伪名与伪坐标不得进投影与说明行。这是「普通对象 + 真 id」的窄守门，不碰宿主对象。
+    const canonical = markerById(id)
+    if (!canonical) continue
     if (seen.has(id)) continue
     seen.add(id)
-    out.push({ id, kind: k, name, x, y, group: LEGEND_LABEL[k] })
+    out.push({ ...canonical })
   }
   return out
 }
