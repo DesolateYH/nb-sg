@@ -72,6 +72,22 @@ describe('chargeMotes', () => {
       }
     }
   })
+
+  /**
+   * timeMs 走的是网络快照 / 本地计时，progress 来自 chargeProgress；
+   * 任一侧读到坏数值时都不能把 NaN 传给 Graphics 的 fillCircle。
+   */
+  it('坏时钟或坏进度退化成安全光点，不产出 NaN', () => {
+    for (const motes of [chargeMotes(NaN, 0.5), chargeMotes(777, NaN)]) {
+      expect(motes).toHaveLength(7)
+      for (const m of motes) {
+        expect(Number.isFinite(m.dx)).toBe(true)
+        expect(Number.isFinite(m.dy)).toBe(true)
+        expect(Number.isFinite(m.r)).toBe(true)
+        expect(Number.isFinite(m.alpha)).toBe(true)
+      }
+    }
+  })
 })
 
 describe('和招式表对得上', () => {
