@@ -1,6 +1,5 @@
 {
-  "base_head": "96412d534733a6b2dbe077ef897b693698192ad3",
-  "test_count_static": 6375,
-  "test_files": 991,
-  "note": "run6 single-thread 100 rounds; count is static it()/test() declarations"
+  "base_head": "6cc4113f895aeeb64211518d351210ea197ec06b",
+  "test_count_static": 6731,
+  "note": "run7 lane B (NPC/dialogue) baseline"
 }
