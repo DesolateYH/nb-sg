@@ -44,12 +44,21 @@ export interface CrossPartStatus {
 
 export type WorldCrossParts = Record<CrossKey, CrossPartStatus>
 
+/** 来源表一行：哪个子系统、什么前缀、多少检查项、是否通过。 */
+export interface CrossSourceRow {
+  key: CrossKey
+  label: string
+  checked: number
+  ok: boolean
+}
+
 export interface WorldCrossReport {
   ok: boolean
   problems: string[]
   checked: number
   deterministic: boolean
   parts: WorldCrossParts
+  sources: CrossSourceRow[]
 }
 
 function emptyParts(): WorldCrossParts {
@@ -64,6 +73,7 @@ type Collected = Omit<WorldCrossReport, 'deterministic'>
 function collect(input: WorldCrossInput): Collected {
   const problems: string[] = []
   const parts = emptyParts()
+  const sources: CrossSourceRow[] = []
   let checked = 0
   for (const key of CROSS_KEYS) {
     const part = input[key]
@@ -93,9 +103,11 @@ function collect(input: WorldCrossInput): Collected {
     const n = typeof raw === 'number' && Number.isFinite(raw) && raw > 0
       ? Math.min(Math.floor(raw), Number.MAX_SAFE_INTEGER) : 0
     checked = Math.min(checked + n, Number.MAX_SAFE_INTEGER)
-    parts[key] = { ok: lines.length === 0 ? ok : false, checked: n }
+    const status = { ok: lines.length === 0 ? ok : false, checked: n }
+    parts[key] = status
+    sources.push({ key, label: CROSS_PREFIX[key], ...status })
   }
-  return { ok: problems.length === 0, problems, checked, parts }
+  return { ok: problems.length === 0, problems, checked, parts, sources }
 }
 
 /**
@@ -106,7 +118,7 @@ export function worldCrossAuditData(input: WorldCrossInput | null | undefined): 
   if (!input || typeof input !== 'object') {
     return {
       ok: false, problems: ['输入非法'], checked: 0,
-      deterministic: false, parts: emptyParts(),
+      deterministic: false, parts: emptyParts(), sources: [],
     }
   }
   const first = collect(input)
