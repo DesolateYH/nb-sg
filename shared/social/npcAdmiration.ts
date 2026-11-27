@@ -32,4 +32,4 @@ export function admirationLevel(id: unknown): number { const v = find(id); retur
 /** 是否达标（>=7） */
 export function isAdmiring(id: unknown): boolean { return admirationLevel(id) >= 7 }
 /** 全部 NPC id */
-export function admirationIds(): string[] { return Object.keys() }
+export function admirationIds(): string[] { return Object.keys(ADMIRATIONS) }

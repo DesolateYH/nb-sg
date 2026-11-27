@@ -85,5 +85,5 @@ export function ${Fn}Level(id: unknown): number { const v = find(id); return v ?
 /** 是否达标（>=${Th}） */
 export function ${Pred}(id: unknown): boolean { return ${Fn}Level(id) >= ${Th} }
 /** 全部 NPC id */
-export function ${Fn}Ids(): string[] { return Object.keys() }
+export function ${Fn}Ids(): string[] { return Object.keys(${FU}) }
 EOF

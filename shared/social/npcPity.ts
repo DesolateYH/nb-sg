@@ -32,4 +32,4 @@ export function pityLevel(id: unknown): number { const v = find(id); return v ? 
 /** 是否达标（>=6） */
 export function isPitying(id: unknown): boolean { return pityLevel(id) >= 6 }
 /** 全部 NPC id */
-export function pityIds(): string[] { return Object.keys() }
+export function pityIds(): string[] { return Object.keys(PITIES) }
