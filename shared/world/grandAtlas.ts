@@ -263,10 +263,12 @@ export function auditGrandAtlasData(
 
   for (const l of rows<AtlasLandmark>(a, 'landmarks')) {
     if (!regionIds.has(l.band)) problems.push(`地标 ${l.id} 所属带不存在`)
-    if (!Number.isFinite(l.x) || !Number.isFinite(l.y)) problems.push(`地标 ${l.id} 坐标非法`)
+    const finite = Number.isFinite(l.x) && Number.isFinite(l.y)
+    if (!finite) problems.push(`地标 ${l.id} 坐标非法`)
     // 复用 landmarks.ts/auditLandmarks 的判据：坐标的 ringAt 才是带归属的唯一标准，
     // 自称的 band 只是展示字段。伪造 band 或挪动坐标都能在这里被抓出来。
-    if (ringAt(l.x, l.y) !== l.band) {
+    // 非有限坐标下 ringAt 恒回竹林，判带没有意义，只报"坐标非法"避免误导。
+    if (finite && ringAt(l.x, l.y) !== l.band) {
       problems.push(`地标 ${l.id} 错带：ringAt=${ringAt(l.x, l.y)} 自称 ${l.band}`)
     }
   }

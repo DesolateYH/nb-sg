@@ -191,4 +191,15 @@ describe('grandAtlas 审计 —— R5 不变量', () => {
     const problems = auditGrandAtlasData(bad)
     expect(problems.some((p) => p.includes('错带'))).toBe(true)
   })
+
+  it('非有限坐标只报坐标非法，不误报成错带', () => {
+    const a = grandAtlas()
+    const bad = {
+      ...a,
+      landmarks: [{ ...a.landmarks[0], band: 'scree', x: NaN }],
+    } as unknown as GrandAtlas
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('坐标非法'))).toBe(true)
+    expect(problems.some((p) => p.includes('错带'))).toBe(false)
+  })
 })
