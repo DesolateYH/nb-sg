@@ -75,15 +75,25 @@ function collect(input: WorldCrossInput): Collected {
     }
     const ok = part.ok !== false
     const lines: string[] = []
-    for (const p of part.problems ?? []) lines.push(typeof p === 'string' ? p : String(p))
-    for (const p of part.mismatch ?? []) lines.push(typeof p === 'string' ? p : String(p))
+    const addLines = (list: readonly string[] | undefined): void => {
+      if (list === undefined) return
+      if (!Array.isArray(list)) { lines.push('问题清单非法'); return }
+      for (const p of list) {
+        if (p === null || p === undefined) continue
+        let text: string
+        try { text = typeof p === 'string' ? p : String(p) } catch { continue }
+        if (text.trim().length > 0) lines.push(text)
+      }
+    }
+    addLines(part.problems)
+    addLines(part.mismatch)
     if (!ok && lines.length === 0) lines.push('未通过')
     for (const line of lines) problems.push(`${prefix}:${line}`)
     const raw = part.checked
     const n = typeof raw === 'number' && Number.isFinite(raw) && raw > 0
-      ? Math.floor(raw) : 0
-    checked += n
-    parts[key] = { ok, checked: n }
+      ? Math.min(Math.floor(raw), Number.MAX_SAFE_INTEGER) : 0
+    checked = Math.min(checked + n, Number.MAX_SAFE_INTEGER)
+    parts[key] = { ok: lines.length === 0 ? ok : false, checked: n }
   }
   return { ok: problems.length === 0, problems, checked, parts }
 }
