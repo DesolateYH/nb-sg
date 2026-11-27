@@ -3,6 +3,7 @@ import {
   BOUNDARY_PROBES, semanticsOfLookup, boundaryLookupSemantics,
   boundaryProbeTable, boundaryAgreement, boundaryExtremes,
   boundaryConsumerSemantics, consumerObservedAt, boundaryAnchorAgreement,
+  boundaryLegendRows, boundaryConsumerRows, boundarySemanticsText,
 } from '../shared/world/provinceBoundarySemantics'
 import { provinceAt as boundsProvinceAt } from '../shared/world/worldBounds'
 import { provinceAt as dataProvinceAt } from '../shared/world/provinces'
@@ -103,5 +104,39 @@ describe('P04-R3 与真实消费者 / 既有锚点集成', () => {
     expect(report.anchors).toBeGreaterThan(0)
     expect(report.disagree).toEqual([])
     expect(report.onUpperEdge).toEqual([])
+  })
+})
+
+describe('P04-R4 派生呈现与语义文案', () => {
+  it('边界图例四条，上界标记由坐标现算，分歧/一致文案来自实测', () => {
+    const rows = boundaryLegendRows()
+    expect(rows.map((r) => [r.probe, r.upperEdge, r.agreement, r.note])).toEqual([
+      ['east', true, 'diverge', '边界归属分歧：含上界口径归域，half-open 口径归界外'],
+      ['north', false, 'agree', '边界归属一致：三份判定都归域'],
+      ['west', false, 'agree', '边界归属一致：三份判定都归域'],
+      ['south', true, 'diverge', '边界归属分歧：含上界口径归域，half-open 口径归界外'],
+    ])
+    expect(rows[0]).toMatchObject({
+      name: '东缘', coordinate: '(28800,4800)', inclusiveHit: true, halfOpenHit: false,
+    })
+  })
+
+  it('消费者文案行逐方给出口径与实测一致性', () => {
+    expect(boundaryConsumerRows().map((r) => r.line)).toEqual([
+      '天气（weather）用含上界口径；实测与声明一致',
+      '时钟（clock）用 half-open 口径；实测与声明一致',
+      '边界守门（boundary-guard）用含上界口径；实测与声明一致',
+      '关隘（border-gate）用 half-open 口径；实测与声明一致',
+    ])
+  })
+
+  it('语义总览点名两条分歧上界与四方口径，重复调用结果相同', () => {
+    const text = boundarySemanticsText()
+    expect(text).toContain('(28800,4800)')
+    expect(text).toContain('(14400,28800)')
+    expect(text).toContain('天气')
+    expect(text).toContain('时钟')
+    expect(text).toContain('half-open')
+    expect(boundarySemanticsText()).toBe(text)
   })
 })

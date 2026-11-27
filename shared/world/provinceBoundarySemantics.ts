@@ -183,7 +183,7 @@ export interface ConsumerSemanticsRow {
 const CONSUMER_DECLARATIONS: ReadonlyArray<Readonly<{
   consumer: string; name: string; declared: BoundarySemantics
 }>> = Object.freeze([
-  Object.freeze({ consumer: 'weather', name: '气候', declared: 'inclusive' as const }),
+  Object.freeze({ consumer: 'weather', name: '天气', declared: 'inclusive' as const }),
   Object.freeze({ consumer: 'clock', name: '时钟', declared: 'half-open' as const }),
   Object.freeze({ consumer: 'boundary-guard', name: '边界守门', declared: 'inclusive' as const }),
   Object.freeze({ consumer: 'border-gate', name: '关隘', declared: 'half-open' as const }),
@@ -250,4 +250,79 @@ export function boundaryAnchorAgreement(): AnchorAgreement {
     }
   }
   return { anchors, disagree, onUpperEdge }
+}
+
+// ---- R4：派生数据 / 呈现 / 文案 ----
+
+export interface BoundaryLegendRow {
+  probe: string
+  name: string
+  coordinate: string
+  upperEdge: boolean
+  inclusiveHit: boolean
+  halfOpenHit: boolean
+  agreement: 'agree' | 'diverge'
+  note: string
+}
+
+/**
+ * 边界图例：坐标、上界与否、两派归属、说明全部从探针实测派生。
+ * 上界标记由坐标现算，不写死「东/南」；note 取实测的 agreement，不照抄结论。
+ */
+export function boundaryLegendRows(): BoundaryLegendRow[] {
+  const table = boundaryProbeTable()
+  return table.map((row, i) => {
+    const probe = BOUNDARY_PROBES[i]
+    const upperEdge = probe.x === GREATER_W || probe.y === GREATER_H
+    const allMiss = !row.worldBounds && !row.provinces && !row.segments
+    const note = row.agreement === 'diverge'
+      ? '边界归属分歧：含上界口径归域，half-open 口径归界外'
+      : allMiss
+        ? '边界归属一致：三份判定都归界外'
+        : '边界归属一致：三份判定都归域'
+    return {
+      probe: row.probe,
+      name: probe.name,
+      coordinate: row.coordinate,
+      upperEdge,
+      inclusiveHit: row.worldBounds,
+      halfOpenHit: row.provinces,
+      agreement: row.agreement,
+      note,
+    }
+  })
+}
+
+export interface BoundaryConsumerRow {
+  consumer: string
+  name: string
+  semantics: BoundarySemantics | null
+  line: string
+}
+
+/** 消费者文案行：口径取声明，一致性取实测，两部分各自现算 */
+export function boundaryConsumerRows(): BoundaryConsumerRow[] {
+  return boundaryConsumerSemantics().map((r) => ({
+    consumer: r.consumer,
+    name: r.name,
+    semantics: r.observed,
+    line: `${r.name}（${r.consumer}）用` +
+      `${r.declared === 'inclusive' ? '含上界' : ' half-open '}口径；` +
+      `实测${r.matches ? '与声明一致' : '与声明不一致'}`,
+  }))
+}
+
+/**
+ * 一行语义总览：两套口径的区间 + 分歧上界 + 两派消费者名单，全部现算。
+ * 不进协议、不进存档，只给图志 / 设置页之类做说明性文案。
+ */
+export function boundarySemanticsText(): string {
+  const diverge = boundaryLegendRows().filter((r) => r.agreement === 'diverge')
+  const rows = boundaryConsumerRows()
+  const inclusiveNames = rows.filter((r) => r.semantics === 'inclusive').map((r) => r.name)
+  const halfOpenNames = rows.filter((r) => r.semantics === 'half-open').map((r) => r.name)
+  const edges = diverge.map((r) => `${r.name}${r.coordinate}`).join('、')
+  return `九域边界口径：含上界 [0,${GREATER_W}]、half-open [0,${GREATER_W})；` +
+    `分歧上界 ${edges}；含上界用于 ${inclusiveNames.join('、')}，` +
+    `half-open 用于 ${halfOpenNames.join('、')}。`
 }
