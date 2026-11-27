@@ -235,4 +235,19 @@ describe('grandAtlas 审计 —— R5 不变量', () => {
     expect(problems.some((p) => p.includes('出图'))).toBe(true)
     expect(auditGrandAtlasData()).toEqual([])
   })
+
+  it('海路端点港口存在但没有真名被抓出，真汇总干净且不改写输入', () => {
+    const a = grandAtlas()
+    const sea = a.routes.find((r) => r.mode === 'sea')!
+    const bad = {
+      ...a,
+      ports: a.ports.map((p) => (p.id === sea.from ? { ...p, name: '' } : p)),
+    } as unknown as GrandAtlas
+    const snapshot = JSON.stringify(bad)
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('真名') && p.includes(sea.id))).toBe(true)
+    expect(auditGrandAtlasData(bad)).toEqual(problems)
+    expect(JSON.stringify(bad)).toBe(snapshot)
+    expect(auditGrandAtlasData()).toEqual([])
+  })
 })

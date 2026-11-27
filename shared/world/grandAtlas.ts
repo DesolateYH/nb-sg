@@ -294,8 +294,18 @@ export function auditGrandAtlasData(
     // 陆路端点走驿站表，不使用港口，故不做此检查。
     if (r.mode === 'sea') {
       // 端点来自汇总对象，可能是非字符串；String() 保证 Symbol 等值也能安全写进提示。
-      if (!atlasPortOf(a, r.from)) problems.push(`海路 ${String(r.id)} 端点起点港口不存在：${String(r.from)}`)
-      if (!atlasPortOf(a, r.to)) problems.push(`海路 ${String(r.id)} 端点终点港口不存在：${String(r.to)}`)
+      // grandAtlasLinks 取的是港口真名；只有 id 命中、name 却是空/坏值的端口同样
+      // 会让交叉引用退化成裸 id，所以这里按同一口径一并核掉。
+      const fromPort = atlasPortOf(a, r.from)
+      if (!fromPort) problems.push(`海路 ${String(r.id)} 端点起点港口不存在：${String(r.from)}`)
+      else if (typeof fromPort.name !== 'string' || fromPort.name.trim() === '') {
+        problems.push(`海路 ${String(r.id)} 端点起点无真名：${String(r.from)}`)
+      }
+      const toPort = atlasPortOf(a, r.to)
+      if (!toPort) problems.push(`海路 ${String(r.id)} 端点终点港口不存在：${String(r.to)}`)
+      else if (typeof toPort.name !== 'string' || toPort.name.trim() === '') {
+        problems.push(`海路 ${String(r.id)} 端点终点无真名：${String(r.to)}`)
+      }
     }
   }
 
