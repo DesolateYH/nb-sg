@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import * as worldMarkerApi from '../shared/world/worldMarkers'
 import {
   provinceMarkers, gateMarkers, bossMarkers, activeBossMarker,
   portMarkers, landmarkMarkers, worldMarkers, worldMarkerLegend, markerById,
@@ -188,6 +189,27 @@ describe('世界地图标记 worldMarkers', () => {
     expect(out[0]).toMatchObject({ name: p0.name, x: p0.x, y: p0.y, group: '九域' })
     expect(out[1]).toMatchObject({ name: g0.name, x: g0.x, y: g0.y, group: '关隘' })
     expect(out.some((m) => m.name.includes('伪'))).toBe(false)
+  })
+
+  it('边界：单条 canonicalMarkerOf 取真表，坏类型 / 非有限 / 错 kind / 原型键回 null', () => {
+    const p0 = provinceMarkers()[0]
+    const g0 = gateMarkers()[0]
+
+    // 有限极值的伪坐标与伪名同样被真表覆盖
+    expect(worldMarkerApi.canonicalMarkerOf({
+      id: p0.id, kind: p0.kind, name: '伪', x: Number.MAX_VALUE, y: -Number.MAX_VALUE,
+    })).toEqual(markerById(p0.id))
+    expect(worldMarkerApi.canonicalMarkerOf({
+      id: g0.id, kind: g0.kind, name: '', x: Number.MIN_VALUE, y: -0,
+    })).toEqual(markerById(g0.id))
+
+    // 单条守门与批量守门同口径：非对象 / 原型键 id / 错 kind / 非有限坐标 / 坏 name 全部回 null
+    expect(worldMarkerApi.canonicalMarkerOf(null)).toBeNull()
+    expect(worldMarkerApi.canonicalMarkerOf(42)).toBeNull()
+    expect(worldMarkerApi.canonicalMarkerOf({ id: 'toString', kind: p0.kind, name: 'x', x: 0, y: 0 })).toBeNull()
+    expect(worldMarkerApi.canonicalMarkerOf({ id: p0.id, kind: g0.kind, name: p0.name, x: p0.x, y: p0.y })).toBeNull()
+    expect(worldMarkerApi.canonicalMarkerOf({ id: p0.id, kind: p0.kind, name: p0.name, x: Infinity, y: p0.y })).toBeNull()
+    expect(worldMarkerApi.canonicalMarkerOf({ id: p0.id, kind: p0.kind, name: 7, x: p0.x, y: p0.y })).toBeNull()
   })
 
   it('集成：标记投影走全屏地图 toMap，中州落在图心，活跃首领与 worldBossAt 对齐', () => {
