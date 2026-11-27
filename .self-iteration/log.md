@@ -55,3 +55,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 111-120 done
 - 10 个纯数据对话表现模块（气泡/手势/目光/距离/音量/语速曲线/重音/沉默/笑声/收尾）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 审 rounds 111-120：首轮 REJECT（distanceText/volumeText 裸读原型链键），按 failure_scenario 补回归并加 hasOwnProperty 守门后，同会话复审 PASS。
+
+## round 121-130 done
+- 10 个纯数据 NPC 表现/物件模块（画像/气场/声望评语/徽记/衣着/兵器/坐骑/伙伴/居所/收藏）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 121-130：PASS，issues=[]。
