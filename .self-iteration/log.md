@@ -75,3 +75,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 161-170 done
 - 10 个纯数据 NPC 表现/社交模块（告别动作/气息/姿态/手势节奏/行走风格/歇脚处/年龄称谓/亲昵称呼/关系里程碑/信任衰减）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 161-170：PASS，issues=[]。
+
+## round 171-180 done
+- 10 个纯数据传闻/社交模块（传闻影响/情报价值/传闻时机/听众/回响/守密/道歉/威胁/贿赂/传闻总览）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 171-180：PASS，issues=[]。
