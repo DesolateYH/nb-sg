@@ -17,7 +17,9 @@
  * ProvinceId 与 gateNetwork 的 GateNode，二者字面量集合相同）。
  */
 import {
+  ALL_PROVINCES,
   provinceAtCell,
+  provinceCell,
   type ProvinceId,
 } from './worldBounds'
 import {
@@ -32,6 +34,9 @@ import {
 import {
   PROVINCES as BORDER_PROVINCES,
 } from './borderSegments'
+import { climateOf } from './worldWeather'
+import { territoryFactionOf } from './factionTerritory'
+import { mountainRangeOf } from './mountainRanges'
 
 /**
  * 已知展示名别名 → 规范域 id。只登记「同一处域被叫了不同的名字」的分歧，
@@ -156,4 +161,83 @@ export function auditGridCells(cells: readonly GridCellSources[]): GridConsisten
 /** 真表的一致性报告：九格全对才 ok。 */
 export function gridConsistency(): GridConsistencyReport {
   return auditGridCells(realGridCells())
+}
+
+// ---------- 与既有数据集成：展示名分歧报告 ----------
+
+/** 一处真表读数：来源名 + 原文 + 是否等于规范名。 */
+export interface NameVariant {
+  source: string
+  name: string
+  canonical: boolean
+}
+
+/** 从七处真表现取一个域的所有名字，顺序固定便于逐字比对。坏 id 返回空数组。 */
+export function nameSourcesOf(id: unknown): NameVariant[] {
+  const pid = typeof id === 'string' ? resolveProvinceId(id) : null
+  if (!pid) return []
+  const cell = provinceCell(pid)
+  if (!cell) return []
+  const i = cell.row * 3 + cell.col
+  const canonical = canonicalProvinceName(pid)
+  const pairs: ReadonlyArray<readonly [string, string]> = [
+    ['worldBounds', canonicalProvinceName(provinceAtCell(cell.col, cell.row))],
+    ['provinces', canonicalProvinceName(provinceOf(pid)?.id)],
+    ['gateNetwork', gateNodeName(GATE_NODES[i])],
+    ['borderSegments', BORDER_PROVINCES[i]?.name ?? ''],
+    ['worldWeather', climateOf(pid)?.name ?? ''],
+    ['factionTerritory', territoryFactionOf(pid)?.name ?? ''],
+    ['mountainRanges', mountainRangeOf(pid)?.name ?? ''],
+  ]
+  return pairs.map(([source, name]) => ({ source, name, canonical: name !== '' && name === canonical }))
+}
+
+/**
+ * 只列出「能收敛回本域、但写法不是规范名」的别名。地貌/势力/山脉那种本来就是
+ * 另一个概念的名字不会被误报；真正分叉的 tianqiong 三处凌霄才会被点出来。
+ */
+export function divergentNamesOf(id: unknown): string[] {
+  const pid = typeof id === 'string' ? resolveProvinceId(id) : null
+  if (!pid) return []
+  const canonical = canonicalProvinceName(pid)
+  const out: string[] = []
+  for (const v of nameSourcesOf(pid)) {
+    if (v.name === '' || v.name === canonical) continue
+    if (resolveProvinceId(v.name) !== pid) continue
+    if (!out.includes(v.name)) out.push(v.name)
+  }
+  return out
+}
+
+export interface NameDivergenceRow {
+  province: ProvinceId
+  canonical: string
+  variants: NameVariant[]
+  divergentNames: string[]
+  divergent: boolean
+}
+
+export interface NameDivergenceReport {
+  ok: boolean
+  rows: NameDivergenceRow[]
+  divergentProvinces: ProvinceId[]
+}
+
+/**
+ * 九域展示名分歧报告：逐域现取七处读数，只把能收敛回本域的异名记为分歧。
+ * 报告只读、不改任何源表；规范名单独由 canonicalProvinceName 产出。
+ */
+export function nameDivergenceReport(): NameDivergenceReport {
+  const rows: NameDivergenceRow[] = ALL_PROVINCES.map((pid) => {
+    const divergentNames = divergentNamesOf(pid)
+    return {
+      province: pid,
+      canonical: canonicalProvinceName(pid),
+      variants: nameSourcesOf(pid),
+      divergentNames,
+      divergent: divergentNames.length > 0,
+    }
+  })
+  const divergentProvinces = rows.filter((r) => r.divergent).map((r) => r.province)
+  return { ok: divergentProvinces.length === 0, rows, divergentProvinces }
 }

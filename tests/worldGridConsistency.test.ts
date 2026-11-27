@@ -7,7 +7,13 @@ import {
   auditGridCells,
   gridConsistency,
   PROVINCE_NAME_ALIASES,
+  nameSourcesOf,
+  divergentNamesOf,
+  nameDivergenceReport,
 } from '../shared/world/worldGridConsistency'
+import { climateOf } from '../shared/world/worldWeather'
+import { territoryFactionOf } from '../shared/world/factionTerritory'
+import { mountainRangeOf } from '../shared/world/mountainRanges'
 
 describe('worldGridConsistency R1 — 核心：四表逐格核对与规范域名', () => {
   it('canonicalProvinceName 以 provinces 表为准，tianqiong 规范名是「天穹」', () => {
@@ -121,5 +127,44 @@ describe('worldGridConsistency R2 — 边界/极值/守门', () => {
       expect(cell.gateNetwork).not.toBeNull()
       expect(cell.borderSegments).not.toBeNull()
     })
+  })
+})
+
+describe('worldGridConsistency R3 — 与既有数据集成：展示名分歧报告', () => {
+  it('nameSourcesOf 从七处真表取 tianqiong 的名字，含三处凌霄变体', () => {
+    const variants = nameSourcesOf('tianqiong')
+    expect(variants).toHaveLength(7)
+    expect(variants.map((v) => v.source)).toEqual([
+      'worldBounds', 'provinces', 'gateNetwork', 'borderSegments',
+      'worldWeather', 'factionTerritory', 'mountainRanges',
+    ])
+    expect(variants.find((v) => v.source === 'worldWeather')!.name).toBe('凌霄')
+    expect(variants.find((v) => v.source === 'factionTerritory')!.name).toBe('凌霄宗')
+    expect(variants.find((v) => v.source === 'mountainRanges')!.name).toBe('凌霄脊')
+  })
+
+  it('divergentNamesOf 只列出收敛到本域但写法不同的别名，不误报地貌名', () => {
+    expect(divergentNamesOf('tianqiong')).toEqual(['凌霄', '凌霄宗', '凌霄脊'])
+    expect(divergentNamesOf('beimo')).toEqual([])
+    expect(divergentNamesOf('zhongzhou')).toEqual([])
+    expect(divergentNamesOf('nope')).toEqual([])
+  })
+
+  it('nameDivergenceReport 从真数据里找出唯一分歧域 tianqiong', () => {
+    const report = nameDivergenceReport()
+    expect(report.rows).toHaveLength(9)
+    expect(report.ok).toBe(false)
+    expect(report.divergentProvinces).toEqual(['tianqiong'])
+    const row = report.rows.find((r) => r.province === 'tianqiong')!
+    expect(row.canonical).toBe('天穹')
+    expect(row.divergent).toBe(true)
+    expect(report.rows.filter((r) => r.divergent)).toHaveLength(1)
+  })
+
+  it('报告只是读数，不改源表：真表里 climate / 势力 / 山脊名仍是凌霄', () => {
+    nameDivergenceReport()
+    expect(climateOf('tianqiong')!.name).toBe('凌霄')
+    expect(territoryFactionOf('tianqiong')!.name).toBe('凌霄宗')
+    expect(mountainRangeOf('tianqiong')!.name).toBe('凌霄脊')
   })
 })
