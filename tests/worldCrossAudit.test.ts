@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CROSS_KEYS, CROSS_PREFIX, worldCrossAudit, worldCrossAuditData,
+  worldCrossText, worldCrossLegend,
 } from '../shared/world/worldCrossAudit'
 import { worldBoundsAudit } from '../shared/world/worldBoundsAudit'
 import { provinceAudit } from '../shared/world/provinces'
@@ -122,5 +123,47 @@ describe('worldCrossAudit —— 与七个既有审计的集成', () => {
     expect(r.sources.reduce((sum, s) => sum + s.checked, 0)).toBe(
       2 * Number.MAX_SAFE_INTEGER,
     )
+  })
+})
+
+describe('worldCrossAudit —— 摘要文案与图例', () => {
+  const report = worldCrossAudit()
+
+  it('摘要串点名状态、覆盖表数、检查项数与问题数，坏报告给空串', () => {
+    const text = worldCrossText(report)
+    expect(text).toContain('九域跨表体检')
+    expect(text).toContain('通过')
+    expect(text).toContain('覆盖 7 表')
+    expect(text).toContain(`${report.checked} 项`)
+    expect(text).toContain('0 条')
+    const bad = { ...report, ok: false, problems: ['域界:格子错'] }
+    expect(worldCrossText(bad)).toContain('未通过')
+    expect(worldCrossText(bad)).toContain('域界:格子错')
+    const many = { ...report, problems: ['第一', '第二', '第三', '第四'] }
+    const clipped = worldCrossText(many)
+    expect(clipped).toContain('第一')
+    expect(clipped).not.toContain('第四')
+    expect(worldCrossText(null)).toBe('')
+  })
+
+  it('图例七项、色号有限、状态取自分项、每次新数组', () => {
+    const rows = worldCrossLegend(report)
+    expect(rows).toHaveLength(7)
+    expect(rows.map((r) => r.key)).toEqual([...CROSS_KEYS])
+    expect(rows.map((r) => r.label)).toEqual(CROSS_KEYS.map((k) => CROSS_PREFIX[k]))
+    for (const r of rows) {
+      expect(Number.isFinite(r.color)).toBe(true)
+      expect(r.ok).toBe(true)
+      expect(r.checked).toBe(report.parts[r.key].checked)
+    }
+    expect(worldCrossLegend(report)).not.toBe(rows)
+    rows[0].label = '改过'
+    expect(worldCrossLegend(report)[0].label).not.toBe('改过')
+    expect(worldCrossLegend(null)).toEqual([])
+    const bad = {
+      ...report,
+      parts: { ...report.parts, gates: { ok: false, checked: 0 } },
+    }
+    expect(worldCrossLegend(bad).find((r) => r.key === 'gates')?.ok).toBe(false)
   })
 })

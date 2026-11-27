@@ -195,3 +195,46 @@ export function worldCrossAudit(): WorldCrossReport {
     && JSON.stringify(first) === JSON.stringify(second)
   return { ...first, ok: first.ok && deterministic, deterministic }
 }
+
+/** 体检摘要文案：状态、覆盖表数、检查项数、问题条数（最多列三条）。 */
+export function worldCrossText(report: WorldCrossReport | null | undefined): string {
+  if (!report || typeof report !== 'object' || !report.parts
+    || !Array.isArray(report.problems)) return ''
+  const status = report.ok && report.problems.length === 0 ? '通过' : '未通过'
+  const detail = report.problems.length > 0
+    ? `（${report.problems.slice(0, 3).join('；')}）` : ''
+  const covered = Array.isArray(report.sources) ? report.sources.length : 0
+  return `九域跨表体检：${status} · 覆盖 ${covered} 表 · 检查 ${report.checked} 项 · 问题 ${report.problems.length} 条${detail}`
+}
+
+export interface WorldCrossLegendRow {
+  key: CrossKey
+  label: string
+  ok: boolean
+  checked: number
+  color: number
+}
+
+/** 图例色号是表现层标记、demo 自创，不参与任何判据。 */
+const CROSS_LEGEND_COLORS: Readonly<Record<CrossKey, number>> = {
+  bounds: 0x4a6f9c, province: 0x6b8e4e, gates: 0xc08a2e,
+  borders: 0x8e5a8e, travel: 0x3f8c86, markers: 0xa85a4a, events: 0x5a6fa8,
+}
+
+/** 图例七行，状态与计数取自报告分项；每次返回新数组，坏报告空数组。 */
+export function worldCrossLegend(
+  report: WorldCrossReport | null | undefined,
+): WorldCrossLegendRow[] {
+  if (!report || typeof report !== 'object' || !report.parts
+    || typeof report.parts !== 'object') return []
+  return CROSS_KEYS.map((key) => {
+    const part = report.parts[key]
+    return {
+      key,
+      label: CROSS_PREFIX[key],
+      ok: !!part && part.ok === true,
+      checked: part && Number.isFinite(part.checked) ? part.checked : 0,
+      color: CROSS_LEGEND_COLORS[key],
+    }
+  })
+}
