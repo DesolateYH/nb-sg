@@ -66,14 +66,18 @@ function hash(i: number): number {
  * 对手读得出「他在蓄气」，读不出「还差多少」。
  */
 export function chargeMotes(timeMs: number, progress: number | null): ChargeMote[] {
+  // 坏时钟退化成 t=0 的定格；坏进度退化成「拿不到进度」的时间循环。
+  // 两者都只落在表现层，不碰协议与权威状态。
+  const t = Number.isFinite(timeMs) ? timeMs : 0
+  const p = progress !== null && !Number.isFinite(progress) ? null : progress
   const out: ChargeMote[] = []
   for (let i = 0; i < CHARGE_N; i++) {
     const seed = hash(i + 1)
     // 每个点自带相位，不然七个点会像一个圆环整体在缩
-    const k = progress === null
-      ? 1 - (((timeMs / 900) + seed) % 1)
-      : Math.max(0, Math.min(1, 1 - progress + (seed - 0.5) * 0.18))
-    const a = (Math.PI * 2 * i) / CHARGE_N + timeMs / 500 + seed
+    const k = p === null
+      ? 1 - (((t / 900) + seed) % 1)
+      : Math.max(0, Math.min(1, 1 - p + (seed - 0.5) * 0.18))
+    const a = (Math.PI * 2 * i) / CHARGE_N + t / 500 + seed
     const rr = CHARGE_R0 * k
     out.push({
       dx: Math.cos(a) * rr,

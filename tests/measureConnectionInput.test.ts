@@ -28,4 +28,11 @@ describe('measure-connection.mjs 的参数边界', () => {
     // bots=1 时「其余人」为 0 人：旧代码 0/0 在这里印 NaN 却仍 exit 0。
     expect(out, out).not.toMatch(/NaN|Infinity|undefined/i)
   }, TEST_MS)
+
+  it('--flag=value 写法的 --bots=1 真的生效，不是静默回退默认 20', async () => {
+    const { status, out } = await runScript(SCRIPT, ['--sec=1', '--bots=1', '--stall=1'])
+    expect(status, out).toBe(0)
+    expect(out, out).toMatch(/1 人在房、窗口 1s/)
+    expect(out, out).toMatch(/参数 --bots=1 --sec=1 --stall=1/)
+  }, TEST_MS)
 })

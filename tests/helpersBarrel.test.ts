@@ -9,6 +9,7 @@ describe('tests/helpers 统一出口', () => {
       'protoKey', 'typeConfusion', 'makeGrid', 'openGrid', 'gridFrom',
       'makeInventory', 'makeInputSeq', 'makePlayer', 'withTempDir', 'makeTempDir',
       'runScript', 'KILL_MS', 'TEST_MS', 'expectCleanFailure', 'waitUntil',
+      'safeIntervalMs', 'DEFAULT_INTERVAL_MS', 'MIN_INTERVAL_MS',
     ]) expect(H, `helpers 缺少 ${name}`).toHaveProperty(name)
   })
 

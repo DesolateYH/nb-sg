@@ -43,4 +43,16 @@ describe('slamChunks', () => {
     expect(slamChunks(14, Number.NaN, 1)).toEqual([])
     expect(slamChunks(14, 130, Number.NaN)).toEqual([])
   })
+
+  it('极大有限种子下土块坐标仍是有限数，落点仍在同一圈上', () => {
+    for (const seed of [1e308, -1e308, Number.MAX_VALUE]) {
+      const pts = slamChunks(14, 130, seed)
+      expect(pts).toHaveLength(14)
+      for (const p of pts) {
+        expect(Number.isFinite(p.dx)).toBe(true)
+        expect(Number.isFinite(p.dy)).toBe(true)
+        expect(Math.hypot(p.dx, p.dy / Y_SCALE)).toBeCloseTo(130 * 0.95, 6)
+      }
+    }
+  })
 })

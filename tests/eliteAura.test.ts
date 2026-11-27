@@ -39,4 +39,13 @@ describe('eliteEmbers', () => {
     const lowest = es.reduce((a, b) => (b.dy > a.dy ? b : a))
     expect(highest.alpha).toBeLessThan(lowest.alpha)
   })
+
+  it('坏时钟不产出 NaN 火星：时钟非有限时当作相位 0 处理', () => {
+    const es = eliteEmbers(NaN, 3)
+    for (const [i, e] of es.entries()) {
+      expect(Number.isFinite(e.dy), `ember ${i} dy 必须有限`).toBe(true)
+      expect(Number.isFinite(e.alpha), `ember ${i} alpha 必须有限`).toBe(true)
+      expect(Number.isFinite(e.dx) && Number.isFinite(e.r), `ember ${i} dx/r 必须有限`).toBe(true)
+    }
+  })
 })

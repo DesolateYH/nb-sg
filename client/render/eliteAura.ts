@@ -44,11 +44,14 @@ function hash(i: number): number {
  * 所以每只精英的火星各自错开相位，而同一只在两台机器上长得一样。
  */
 export function eliteEmbers(timeMs: number, seed = 0): Ember[] {
+  // 坏时钟（断线/回放/未初始化的 time.now）会把相位算成 NaN，进而让 dy/alpha
+  // 全部变 NaN —— Phaser 静默画不出火星，精英又变回一只普通怪。按相位 0 处理。
+  const clock = Number.isFinite(timeMs) ? timeMs : 0
   const out: Ember[] = []
   for (let i = 0; i < EMBERS; i++) {
     const h = hash(i + 1 + seed * 7)
     // 一个周期 1.4 秒，从脚边升到头顶
-    const t = ((timeMs / 1400) + h) % 1
+    const t = ((clock / 1400) + h) % 1
     out.push({
       dx: (h - 0.5) * 30,
       dy: -4 - t * 52,

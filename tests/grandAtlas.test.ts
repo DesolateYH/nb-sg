@@ -182,4 +182,72 @@ describe('grandAtlas 审计 —— R5 不变量', () => {
     expect(problems.some((p) => p.includes('普查'))).toBe(true)
     expect(auditGrandAtlasData(null)).toEqual(['汇总对象非法'])
   })
+
+  it('地标带与坐标不符：ringAt 判带和自称带不一致被抓出', () => {
+    const a = grandAtlas()
+    const lm = a.landmarks[0]
+    const wrongBand = a.landmarks.find((l) => l.band !== lm.band)!.band
+    const bad = { ...a, landmarks: [{ ...lm, band: wrongBand }] } as unknown as GrandAtlas
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('错带'))).toBe(true)
+  })
+
+  it('非有限坐标只报坐标非法，不误报成错带', () => {
+    const a = grandAtlas()
+    const bad = {
+      ...a,
+      landmarks: [{ ...a.landmarks[0], band: 'scree', x: NaN }],
+    } as unknown as GrandAtlas
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('坐标非法'))).toBe(true)
+    expect(problems.some((p) => p.includes('错带'))).toBe(false)
+  })
+
+  it('海路端点不在港口表里被抓出，陆路端点不按港口查', () => {
+    const a = grandAtlas()
+    const sea = a.routes.find((r) => r.mode === 'sea')!
+    const land = a.routes.find((r) => r.mode === 'land')!
+    const bad = {
+      ...a,
+      routes: [{ ...sea, to: 'no-such-port' }, { ...land, to: 'no-such-station' }],
+    } as unknown as GrandAtlas
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('端点') && p.includes(sea.id))).toBe(true)
+    expect(problems.some((p) => p.includes(land.id))).toBe(false)
+  })
+
+  it('海路端点为坏类型也不抛错，仍报端点问题', () => {
+    const a = grandAtlas()
+    const sea = a.routes.find((r) => r.mode === 'sea')!
+    const bad = { ...a, routes: [{ ...sea, to: Symbol('bad') }] } as unknown as GrandAtlas
+    expect(() => auditGrandAtlasData(bad)).not.toThrow()
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('端点'))).toBe(true)
+  })
+
+  it('地标坐标在图外被抓出，复用 auditLandmarks 的在图内判据', () => {
+    const a = grandAtlas()
+    const bad = {
+      ...a,
+      landmarks: [{ ...a.landmarks[0], band: 'scree', x: 9600 * 2, y: 4800 }],
+    } as unknown as GrandAtlas
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('出图'))).toBe(true)
+    expect(auditGrandAtlasData()).toEqual([])
+  })
+
+  it('海路端点港口存在但没有真名被抓出，真汇总干净且不改写输入', () => {
+    const a = grandAtlas()
+    const sea = a.routes.find((r) => r.mode === 'sea')!
+    const bad = {
+      ...a,
+      ports: a.ports.map((p) => (p.id === sea.from ? { ...p, name: '' } : p)),
+    } as unknown as GrandAtlas
+    const snapshot = JSON.stringify(bad)
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('真名') && p.includes(sea.id))).toBe(true)
+    expect(auditGrandAtlasData(bad)).toEqual(problems)
+    expect(JSON.stringify(bad)).toBe(snapshot)
+    expect(auditGrandAtlasData()).toEqual([])
+  })
 })

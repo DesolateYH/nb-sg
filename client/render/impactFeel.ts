@@ -144,10 +144,42 @@ export function damagePopFontSize(amount: number, heavy: boolean): number {
   return Math.min(DAMAGE_FONT_MAX, DAMAGE_FONT_MIN + Math.floor(amount / 12))
 }
 
-/** 确定式伪随机 0..1，和 castCharge / statusAura / eliteAura 同一套 */
-function hash01(seed: number): number {
-  const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453
-  return s - Math.floor(s)
+/**
+ * 确定式伪随机 0..1，和 castCharge / statusAura / eliteAura 同一套。
+ *
+ * 这是本模块散列的**唯一入口**，守的是「乘完的结果」而不是「入参大小」：
+ * 种子只要让 `seed*12.9898` 仍是有限数，就走和原实现逐位相同的计算；只有
+ * 真的溢出（1e308 这类有限种子）才退回中性 0.5（飘字偏移 0、抖动居中）。
+ * sin 放大与 s-floor(s) 两段也各复核一次，不让 NaN 流到画法里。
+ */
+export function hash01(seed: number): number {
+  const x = seed * 12.9898 + 78.233
+  if (!Number.isFinite(x)) return 0.5
+  const s = Math.sin(x) * 43758.5453
+  if (!Number.isFinite(s)) return 0.5
+  const h = s - Math.floor(s)
+  return Number.isFinite(h) && h >= 0 && h < 1 ? h : 0.5
+}
+
+/** 飘字种子里伤害的放大倍率（Effects.popDamage 的历史口径） */
+const DRIFT_SEED_MUL = 131
+/** 溢出时把伤害折回的量级：小到连击序号仍能改变散列（1 的增量不会淹进 ULP） */
+const DRIFT_SEED_FOLD = 1e6
+
+/**
+ * popDamage 的飘字种子。
+ *
+ * 正常伤害逐值沿用 `amount*131 + seq`；极大伤害的 `amount*131` 会溢出成
+ * Infinity，种子一塌，damagePopDrift 就只能回 0，连击数字全叠在一个点上。
+ * 溢出时把 amount 折回安全量级再乘，保留不同伤害 / 不同连击序号的散列差异。
+ */
+export function safeDriftSeed(amount: number, seq: number): number {
+  const s = Number.isFinite(seq) ? seq : 0
+  if (!Number.isFinite(amount)) return s
+  const scaled = amount * DRIFT_SEED_MUL
+  if (Number.isFinite(scaled)) return scaled + s
+  const folded = amount % DRIFT_SEED_FOLD
+  return folded * DRIFT_SEED_MUL + s
 }
 
 /**

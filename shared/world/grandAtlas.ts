@@ -14,6 +14,8 @@ import { LAYERS, type UnderworldLayer } from './underworld'
 import { TRADE_ROUTES, type TradeRoute } from './tradeRoutes'
 import type { Town } from './towns'
 import { waystationOf } from '../waystation'
+import { ringAt } from '../map'
+import { MAP_H, MAP_W } from '../constants'
 
 /** 总览页的一行港口：只留玩家会读的字段，坐标与吃水原样带出。 */
 export interface AtlasPort {
@@ -262,7 +264,19 @@ export function auditGrandAtlasData(
 
   for (const l of rows<AtlasLandmark>(a, 'landmarks')) {
     if (!regionIds.has(l.band)) problems.push(`地标 ${l.id} 所属带不存在`)
-    if (!Number.isFinite(l.x) || !Number.isFinite(l.y)) problems.push(`地标 ${l.id} 坐标非法`)
+    const finite = Number.isFinite(l.x) && Number.isFinite(l.y)
+    if (!finite) problems.push(`地标 ${l.id} 坐标非法`)
+    // 复用 landmarks.ts/auditLandmarks 的在图内判据；越远坐标 ringAt 恒回最外带，
+    // 光靠判带抓不到「挪出地图还给乱石岗」这种伪造。
+    else if (l.x < 0 || l.x > MAP_W || l.y < 0 || l.y > MAP_H) {
+      problems.push(`地标 ${l.id} 坐标出图 (${l.x},${l.y})`)
+    }
+    // 复用 landmarks.ts/auditLandmarks 的判据：坐标的 ringAt 才是带归属的唯一标准，
+    // 自称的 band 只是展示字段。伪造 band 或挪动坐标都能在这里被抓出来。
+    // 非有限坐标下 ringAt 恒回竹林，判带没有意义，只报"坐标非法"避免误导。
+    if (finite && ringAt(l.x, l.y) !== l.band) {
+      problems.push(`地标 ${l.id} 错带：ringAt=${ringAt(l.x, l.y)} 自称 ${l.band}`)
+    }
   }
   for (const p of rows<AtlasPort>(a, 'ports')) {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) problems.push(`港口 ${p.id} 坐标非法`)
@@ -275,6 +289,24 @@ export function auditGrandAtlasData(
   }
   for (const r of rows<AtlasRoute>(a, 'routes')) {
     if (!Number.isSafeInteger(r.tariff) || r.tariff <= 0) problems.push(`商路 ${r.id} 关税非法`)
+    // grandAtlasLinks 对海路端点走的是 atlasPortOf 取真名；端点查不到港口时
+    // 它会静默退回裸 id。这里按同一条查表口径把这种坏引用抓出来。
+    // 陆路端点走驿站表，不使用港口，故不做此检查。
+    if (r.mode === 'sea') {
+      // 端点来自汇总对象，可能是非字符串；String() 保证 Symbol 等值也能安全写进提示。
+      // grandAtlasLinks 取的是港口真名；只有 id 命中、name 却是空/坏值的端口同样
+      // 会让交叉引用退化成裸 id，所以这里按同一口径一并核掉。
+      const fromPort = atlasPortOf(a, r.from)
+      if (!fromPort) problems.push(`海路 ${String(r.id)} 端点起点港口不存在：${String(r.from)}`)
+      else if (typeof fromPort.name !== 'string' || fromPort.name.trim() === '') {
+        problems.push(`海路 ${String(r.id)} 端点起点无真名：${String(r.from)}`)
+      }
+      const toPort = atlasPortOf(a, r.to)
+      if (!toPort) problems.push(`海路 ${String(r.id)} 端点终点港口不存在：${String(r.to)}`)
+      else if (typeof toPort.name !== 'string' || toPort.name.trim() === '') {
+        problems.push(`海路 ${String(r.id)} 端点终点无真名：${String(r.to)}`)
+      }
+    }
   }
 
   const census = a.census

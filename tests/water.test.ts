@@ -199,4 +199,10 @@ describe('insetOutline', () => {
       expect(waterOutline(0, 0, w as number, h as number, makeRng(1))).toEqual([])
     }
   })
+
+  it('非有限的原点 x/y 退化为空数组，不产出 NaN 点', () => {
+    expect(waterOutline(NaN, 0, 300, 40, makeRng(1)), 'x=NaN 应返回空轮廓').toEqual([])
+    expect(waterOutline(0, Infinity, 300, 40, makeRng(1)), 'y=Infinity 应返回空轮廓').toEqual([])
+    expect(waterOutline(-Infinity, 0, 300, 40, makeRng(1)), 'x=-Infinity 应返回空轮廓').toEqual([])
+  })
 })

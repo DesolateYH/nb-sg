@@ -187,45 +187,40 @@ export interface WorldMarkerInput {
 /** 内建标记共 38 个；超过这个数的批量输入视为异常，整体拒绝 */
 export const MAX_MARKER_INPUT = 38
 
-/** 每种 kind 的真 id 集合，从既有标记现算，不另抄一份表 */
-function knownMarkerIds(): Map<WorldMarkerKind, Set<string>> {
-  const map = new Map<WorldMarkerKind, Set<string>>()
-  for (const m of worldMarkers()) {
-    let ids = map.get(m.kind)
-    if (!ids) {
-      ids = new Set<string>()
-      map.set(m.kind, ids)
-    }
-    ids.add(m.id)
-  }
-  return map
+/**
+ * 单条候选 → canonical 标记（可独立复用）：只处理普通对象；字段各读一次后收窄，
+ * 真 id 且 id 属于给定 kind 才继续；输出全部字段来自 markerById 真表，外部的
+ * name/x/y 只用于判定候选形状，不进入结果。坏输入回 null，不抛错、不碰宿主对象。
+ */
+export function canonicalMarkerOf(input: unknown): WorldMarker | null {
+  if (input === null || typeof input !== 'object') return null
+  const raw = input as WorldMarkerInput
+  const id: unknown = raw.id
+  const kind: unknown = raw.kind
+  const name: unknown = raw.name
+  const x: unknown = raw.x
+  const y: unknown = raw.y
+  if (typeof id !== 'string' || typeof kind !== 'string' || typeof name !== 'string') return null
+  if (typeof x !== 'number' || typeof y !== 'number') return null
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  const canonical = markerById(id)
+  if (!canonical || canonical.kind !== kind) return null
+  return { ...canonical }
 }
 
 /**
- * 窄守门：只处理普通对象数组。字段各读一次后收窄；非有限坐标、陌生 id 直接丢；
- * 重复 id 只留首条；空数组与超过 MAX_MARKER_INPUT 的批量输入返回空表。
+ * 窄守门：只处理普通对象数组，逐条交给 canonicalMarkerOf；重复 id 只留首条；
+ * 空数组与超过 MAX_MARKER_INPUT 的批量输入返回空表。
  */
 export function sanitizeWorldMarkers(input: readonly WorldMarkerInput[]): WorldMarker[] {
   if (!Array.isArray(input) || input.length === 0 || input.length > MAX_MARKER_INPUT) return []
-  const known = knownMarkerIds()
   const seen = new Set<string>()
   const out: WorldMarker[] = []
   for (const raw of input) {
-    if (raw === null || typeof raw !== 'object') continue
-    const id: unknown = raw.id
-    const kind: unknown = raw.kind
-    const name: unknown = raw.name
-    const x: unknown = raw.x
-    const y: unknown = raw.y
-    if (typeof id !== 'string' || typeof kind !== 'string' || typeof name !== 'string') continue
-    if (typeof x !== 'number' || typeof y !== 'number') continue
-    if (!Number.isFinite(x) || !Number.isFinite(y)) continue
-    const k = kind as WorldMarkerKind
-    const ids = known.get(k)
-    if (!ids || !ids.has(id)) continue
-    if (seen.has(id)) continue
-    seen.add(id)
-    out.push({ id, kind: k, name, x, y, group: LEGEND_LABEL[k] })
+    const m = canonicalMarkerOf(raw)
+    if (!m || seen.has(m.id)) continue
+    seen.add(m.id)
+    out.push(m)
   }
   return out
 }
@@ -353,11 +348,33 @@ export function auditMarkerCaptions(
   return issues
 }
 
+/**
+ * canonical 漂移审计（纯）：逐条把标记与 markerById(id) 真表比对，返回可读清单。
+ * 只吃现成的表，不做输入净化；伪名、伪坐标、伪分组、错 kind 与非真 id 都会被抓出。
+ */
+export function auditMarkerCanonical(marks: readonly WorldMarker[]): string[] {
+  const issues: string[] = []
+  for (const m of marks) {
+    const canonical = markerById(m.id)
+    if (!canonical) {
+      issues.push(`${m.id} 非真 id`)
+      continue
+    }
+    if (m.name !== canonical.name) issues.push(`${m.id} 名字漂移: ${m.name} / ${canonical.name}`)
+    if (m.x !== canonical.x) issues.push(`${m.id} x 漂移: ${m.x} / ${canonical.x}`)
+    if (m.y !== canonical.y) issues.push(`${m.id} y 漂移: ${m.y} / ${canonical.y}`)
+    if (m.group !== canonical.group) issues.push(`${m.id} 分组漂移: ${m.group} / ${canonical.group}`)
+    if (m.kind !== canonical.kind) issues.push(`${m.id} kind 漂移: ${m.kind} / ${canonical.kind}`)
+  }
+  return issues
+}
+
 /** 对内建标记表跑全部不变量审计；当前数据应返回空清单 */
 export function auditWorldMarkers(): string[] {
   const marks = worldMarkers()
   return [
     ...auditMarkerTable(marks, worldMarkerLegend()),
     ...auditMarkerCaptions(marks, (id) => markerCaption(id, 0)),
+    ...auditMarkerCanonical(marks),
   ]
 }

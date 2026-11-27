@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import * as worldMarkerApi from '../shared/world/worldMarkers'
 import {
   provinceMarkers, gateMarkers, bossMarkers, activeBossMarker,
   portMarkers, landmarkMarkers, worldMarkers, worldMarkerLegend, markerById,
@@ -12,6 +13,7 @@ import { MOB_SPAWNS, MOBS } from '../shared/mobs'
 import { WAYSTATIONS, waystationOf } from '../shared/waystation'
 import { LANDMARKS, landmarkPos } from '../shared/world/landmarks'
 import { worldMarkerPoints, markerCaptionPoint, auditWorldMarkerPoints } from '../client/ui/worldMarkerOverlay'
+import * as overlayApi from '../client/ui/worldMarkerOverlay'
 import { toMap, worldMapLayout } from '../client/ui/worldMap'
 import { worldBossAt } from '../shared/worldBoss'
 
@@ -164,20 +166,51 @@ describe('世界地图标记 worldMarkers', () => {
       raw(p0),
     ]).map((m) => m.id)).toEqual([p0.id])
 
-    // 重复 id 只保留第一条
+    // 重复 id 只保留第一条；两条的伪名都被 canonical 覆盖，保留首条等价
     expect(sanitizeWorldMarkers([
       { ...raw(p0), name: '首条' },
       { ...raw(p0), name: '次条' },
       raw(g0),
-    ])).toMatchObject([
-      { id: p0.id, name: '首条' },
-      { id: g0.id },
-    ])
+    ])).toEqual([markerById(p0.id), markerById(g0.id)])
 
     // 超过内建标记总数的批量输入整体拒绝
     const all = worldMarkers().map(raw)
     expect(all).toHaveLength(38)
     expect(sanitizeWorldMarkers([...all, raw(p0)])).toEqual([])
+  })
+
+  it('核心：真 id 的伪 name / 伪坐标按 markerById 的 canonical 值覆盖', () => {
+    const p0 = provinceMarkers()[0]
+    const g0 = gateMarkers()[0]
+    const out = sanitizeWorldMarkers([
+      { id: p0.id, kind: p0.kind, name: '伪名·中州', x: 12345, y: -6789 },
+      { id: g0.id, kind: g0.kind, name: '伪关隘', x: 1e6, y: -1e6 },
+    ])
+    expect(out).toEqual([markerById(p0.id), markerById(g0.id)])
+    expect(out[0]).toMatchObject({ name: p0.name, x: p0.x, y: p0.y, group: '九域' })
+    expect(out[1]).toMatchObject({ name: g0.name, x: g0.x, y: g0.y, group: '关隘' })
+    expect(out.some((m) => m.name.includes('伪'))).toBe(false)
+  })
+
+  it('边界：单条 canonicalMarkerOf 取真表，坏类型 / 非有限 / 错 kind / 原型键回 null', () => {
+    const p0 = provinceMarkers()[0]
+    const g0 = gateMarkers()[0]
+
+    // 有限极值的伪坐标与伪名同样被真表覆盖
+    expect(worldMarkerApi.canonicalMarkerOf({
+      id: p0.id, kind: p0.kind, name: '伪', x: Number.MAX_VALUE, y: -Number.MAX_VALUE,
+    })).toEqual(markerById(p0.id))
+    expect(worldMarkerApi.canonicalMarkerOf({
+      id: g0.id, kind: g0.kind, name: '', x: Number.MIN_VALUE, y: -0,
+    })).toEqual(markerById(g0.id))
+
+    // 单条守门与批量守门同口径：非对象 / 原型键 id / 错 kind / 非有限坐标 / 坏 name 全部回 null
+    expect(worldMarkerApi.canonicalMarkerOf(null)).toBeNull()
+    expect(worldMarkerApi.canonicalMarkerOf(42)).toBeNull()
+    expect(worldMarkerApi.canonicalMarkerOf({ id: 'toString', kind: p0.kind, name: 'x', x: 0, y: 0 })).toBeNull()
+    expect(worldMarkerApi.canonicalMarkerOf({ id: p0.id, kind: g0.kind, name: p0.name, x: p0.x, y: p0.y })).toBeNull()
+    expect(worldMarkerApi.canonicalMarkerOf({ id: p0.id, kind: p0.kind, name: p0.name, x: Infinity, y: p0.y })).toBeNull()
+    expect(worldMarkerApi.canonicalMarkerOf({ id: p0.id, kind: p0.kind, name: 7, x: p0.x, y: p0.y })).toBeNull()
   })
 
   it('集成：标记投影走全屏地图 toMap，中州落在图心，活跃首领与 worldBossAt 对齐', () => {
@@ -207,6 +240,26 @@ describe('世界地图标记 worldMarkers', () => {
     const boss = worldBossAt(0)!
     expect(pts.filter((p) => p.active).map((p) => p.id)).toEqual([boss.spawnId])
     expect(worldMarkerPoints(l, TICK_RATE * 300).every((p) => !p.active)).toBe(true)
+  })
+
+  it('集成：外部候选先过 canonical 守门再投影，伪坐标不进 toMap，active 同源', () => {
+    const l = worldMapLayout(1280, 720)
+    const input = worldMarkers().map((m) => ({
+      id: m.id, kind: m.kind, name: '伪名', x: Number.MAX_VALUE, y: -Number.MAX_VALUE,
+    }))
+    // 38 条候选的伪名与伪坐标全被真表覆盖，投影结果应与内建标记逐项一致
+    const pts = overlayApi.sanitizedWorldMarkerPoints(l, 0, input)
+    expect(pts).toEqual(worldMarkerPoints(l, 0))
+    expect(pts.map((p) => p.name)).toEqual(worldMarkers().map((m) => m.name))
+    expect(pts.every((p) => Number.isFinite(p.sx) && Number.isFinite(p.sy))).toBe(true)
+    expect(auditWorldMarkerPoints(pts)).toEqual([])
+    // 活跃首领判据仍只用 worldBossAt.spawnId，不受外部候选影响
+    expect(pts.filter((p) => p.active).map((p) => p.id)).toEqual([worldBossAt(0)!.spawnId])
+    expect(overlayApi.sanitizedWorldMarkerPoints(l, TICK_RATE * 300, input).every((p) => !p.active)).toBe(true)
+    // 陌生 id 在守门处被丢掉，不产生任何图元
+    expect(overlayApi.sanitizedWorldMarkerPoints(l, 0, [
+      ...input.slice(0, 2), { id: 'nope', kind: 'province', name: '伪', x: 0, y: 0 },
+    ])).toHaveLength(2)
   })
 
   it('派生：标记说明行取分组/名字/脚下带名，当前首领额外标注且判据同源', () => {
@@ -248,6 +301,28 @@ describe('世界地图标记 worldMarkers', () => {
     expect(markerCaptionPoint(l, 0, 'nope')).toBeNull()
   })
 
+  it('派生：外部候选的图上说明点只引用真名真坐标，伪名不进文案', () => {
+    const l = worldMapLayout(1280, 720)
+    const input = worldMarkers().map((m) => ({
+      id: m.id, kind: m.kind, name: `伪名${m.id}`, x: Number.MAX_VALUE, y: -Number.MAX_VALUE,
+    }))
+    const pts = overlayApi.sanitizedMarkerCaptionPoints(l, 0, input)
+    // 说明点逐项等于内建表的说明点：坐标走真表投影，文案走真表名字
+    expect(pts).toEqual(worldMarkers().map((m) => markerCaptionPoint(l, 0, m.id)!))
+    expect(pts.some((p) => p.text.includes('伪名'))).toBe(false)
+    const zhongzhou = pts.find((p) => p.text === '九域 · 中州（竹林）')!
+    expect(zhongzhou.sx).toBe(toMap(4800, 4800, l).x)
+    expect(zhongzhou.sy).toBe(toMap(4800, 4800, l).y)
+    const bossText = (t: number) => overlayApi.sanitizedMarkerCaptionPoints(l, t, input)
+      .find((p) => p.text.includes('守关精英·红貂'))!.text
+    expect(bossText(0)).toBe('世界首领 · 守关精英·红貂（乱石岗） · 此刻首领')
+    expect(bossText(TICK_RATE * 300)).toBe('世界首领 · 守关精英·红貂（乱石岗）')
+    // 陌生 id 不产出说明点
+    expect(overlayApi.sanitizedMarkerCaptionPoints(l, 0, [
+      { id: 'nope', kind: 'province', name: '伪名', x: 0, y: 0 },
+    ])).toEqual([])
+  })
+
   it('审计：内建标记表各项不变量成立时返回空清单，kind 顺序冻结共享', () => {
     expect(auditWorldMarkers()).toEqual([])
     expect(WORLD_MARKER_KINDS).toEqual(['province', 'gate', 'boss', 'port', 'landmark'])
@@ -277,6 +352,30 @@ describe('世界地图标记 worldMarkers', () => {
       { kind: 'province' as const, label: '错分组', count: 9 },
     ]
     expect(auditMarkerTable(marks, rows).some((s) => s.includes('分组不符'))).toBe(true)
+  })
+
+  it('审计：canonical 漂移审计抓出伪名/伪坐标/伪分组，sanitize 后的表无漂移', () => {
+    const marks = worldMarkers()
+    expect(worldMarkerApi.auditMarkerCanonical(marks)).toEqual([])
+
+    const fake = {
+      ...marks[0], name: '伪名', x: Number.MAX_VALUE, y: -Number.MAX_VALUE,
+      group: '伪分组', kind: 'port' as WorldMarkerKind,
+    }
+    const issues = worldMarkerApi.auditMarkerCanonical([fake])
+    expect(issues.some((s) => s.includes('名字漂移'))).toBe(true)
+    expect(issues.some((s) => s.includes('x 漂移'))).toBe(true)
+    expect(issues.some((s) => s.includes('y 漂移'))).toBe(true)
+    expect(issues.some((s) => s.includes('分组漂移'))).toBe(true)
+    expect(issues.some((s) => s.includes('kind 漂移'))).toBe(true)
+    expect(worldMarkerApi.auditMarkerCanonical([{ ...marks[0], id: 'nope' }])).toEqual(['nope 非真 id'])
+
+    const input = marks.map((m) => ({
+      id: m.id, kind: m.kind, name: '伪名', x: Number.MAX_VALUE, y: -Number.MAX_VALUE,
+    }))
+    expect(worldMarkerApi.auditMarkerCanonical(sanitizeWorldMarkers(input))).toEqual([])
+    // 总审计也把这个维度纳入；内建表仍全绿
+    expect(auditWorldMarkers()).toEqual([])
   })
 
   it('审计：说明行必须引用标记自身的分组与名字，坏的解析函数被抓出', () => {

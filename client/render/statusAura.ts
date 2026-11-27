@@ -90,9 +90,10 @@ const PRIORITY: Record<AuraKind, number> = { block: 0, shield: 1, dot: 1, slow: 
 const BASE_INTENSITY = 0.55
 
 export function auraFor(list: StatusNet[], max = AURA_MAX): Aura[] {
-  // 同屏绝大多数实体没有状态，而 auraFor 每帧每个实体都调一次。
-  // 空列表时建 Map + 展开 + 排序 + 切片全是白干，直接返回空结果。
-  if (list.length === 0) return []
+  // 快照里状态字段可能缺失/被置成 null，或被坏包塞进非数组的形状。
+  // 与 iconRow 同一条守门：不是数组就当空列表，别让裸读 length / for..of 抛错。
+  // 同屏绝大多数实体没有状态，空列表时建 Map + 排序 + 切片全是白干。
+  if (!Array.isArray(list) || list.length === 0) return []
   // 上限归一到 0 时一个都不画：直接早退，省掉建 Map 与排序。
   const limit = Number.isFinite(max) ? Math.max(0, Math.floor(max)) : 0
   if (limit === 0) return []
