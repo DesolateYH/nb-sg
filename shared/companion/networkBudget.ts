@@ -8,5 +8,7 @@ export function networkBudget(seconds: unknown) {
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) return { packets: 0, bytes: 0 }
   const packets = Math.floor(seconds * 1000 / INPUT_SEND_MS)
   if (!Number.isSafeInteger(packets)) return { packets: 0, bytes: 0 }
-  return { packets, bytes: packets * 64 }
+  const bytes = packets * 64
+  // packets 是安全整数不代表乘完仍是：逼近 MAX_SAFE 时字节数丢精度。
+  return Number.isSafeInteger(bytes) ? { packets, bytes } : { packets: 0, bytes: 0 }
 }

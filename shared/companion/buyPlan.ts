@@ -18,7 +18,10 @@ export function buyPlan(recipe: unknown, owned: unknown): BuyRow[] {
     if (need <= 0) continue
     const price = STOCK[c.itemId as keyof typeof STOCK]
     if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) continue
-    rows.push({ itemId: c.itemId, need, cost: need * price })
+    const cost = need * price
+    // 五铢按安全整数口径：乘积丢精度就丢这一行，别把错的报价给玩家。
+    if (!Number.isSafeInteger(cost)) continue
+    rows.push({ itemId: c.itemId, need, cost })
   }
   rows.sort((a, b) => b.cost - a.cost || a.itemId.localeCompare(b.itemId))
   return rows
@@ -27,5 +30,7 @@ export function buyPlan(recipe: unknown, owned: unknown): BuyRow[] {
 export function buyPlanText(recipe: unknown, owned: unknown): string {
   const rows = buyPlan(recipe, owned)
   const cost = rows.reduce((a, r) => a + r.cost, 0)
-  return rows.length ? `还需 ${rows.length} 种材料，共 ${cost} 五铢` : '材料已齐'
+  // 每行安全不代表合计安全：全部丢弃或展示 0，不显示丢精度的总数。
+  const shown = Number.isSafeInteger(cost) ? cost : 0
+  return rows.length ? `还需 ${rows.length} 种材料，共 ${shown} 五铢` : '材料已齐'
 }

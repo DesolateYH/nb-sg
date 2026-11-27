@@ -12,4 +12,11 @@ describe('buyPlan', () => {
     expect(buyPlan({ costs: [] }, null)).toEqual([])
   })
   it('text', () => { expect(buyPlanText({ costs: [{ itemId: 'jinchuangyao', count: 1 }] }, {})).toContain('需') })
+  it('unsafe-integer cost rows are skipped', () => {
+    expect(buyPlan({ costs: [{ itemId: 'jinchuangyao', count: Number.MAX_SAFE_INTEGER }] }, {})).toEqual([])
+  })
+  it('text total stays a safe integer when many safe rows overflow the sum', () => {
+    const costs = Array.from({ length: 100 }, () => ({ itemId: 'jinchuangyao', count: 1e14 }))
+    expect(buyPlanText({ costs }, {})).toContain('共 0 五铢')
+  })
 })

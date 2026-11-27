@@ -15,7 +15,10 @@ export function sellPlan(inventory: unknown): SellRow[] {
     if (!Number.isSafeInteger(o.count) || (o.count as number) <= 0) continue
     const each = BUYBACK[o.itemId as keyof typeof BUYBACK]
     if (typeof each !== 'number' || !Number.isFinite(each) || each <= 0) continue
-    rows.push({ itemId: o.itemId, count: o.count as number, each, total: each * (o.count as number) })
+    const total = each * (o.count as number)
+    // 五铢按安全整数口径：总价丢精度就丢这一行。
+    if (!Number.isSafeInteger(total)) continue
+    rows.push({ itemId: o.itemId, count: o.count as number, each, total })
   }
   rows.sort((a, b) => b.total - a.total || a.itemId.localeCompare(b.itemId))
   return rows.slice(0, 100)

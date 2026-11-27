@@ -12,4 +12,7 @@ describe('sellPlan', () => {
     expect(sellPlan([{ itemId: 'zhusun', count: NaN }])).toEqual([])
   })
   it('text', () => { expect(sellPlanText([{ itemId: 'zhusun', count: 2 }])).toContain('卖') })
+  it('unsafe-integer total rows are skipped', () => {
+    expect(sellPlan([{ itemId: 'zhusun', count: Number.MAX_SAFE_INTEGER }])).toEqual([])
+  })
 })
