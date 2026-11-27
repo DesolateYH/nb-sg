@@ -99,3 +99,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 221-230 done
 - 10 个纯数据 NPC 外观细节模块（眼色/发式/身高/胡须/伤疤/刺青/胎记/声纹/剪影/招牌姿势）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 221-230：PASS，issues=[]。
+
+## round 231-240 done
+- 10 个纯数据对话细节模块（回答风格/追问链/话题权重/话题禁忌/打听传闻/招呼层次/告别誓言/回访礼/打断回应/打破沉默）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 231-240：PASS，issues=[]。
