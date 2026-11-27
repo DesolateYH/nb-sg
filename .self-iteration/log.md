@@ -35,3 +35,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 61-70 done
 - 10 个纯数据对话深化模块（敬语/插话/打断/回应节奏/追问/抉择/后果/记忆/重复抑制/语气切换）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 61-70：PASS，issues=[]。
+
+## round 71-80 done
+- 10 个纯数据江湖委托/经济模块（护送/议价/易物/黑市/走私路/摊派/刺杀/悬赏榜/领赏/江湖债）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 71-80：PASS，issues=[]。
