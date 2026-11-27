@@ -288,3 +288,78 @@ export function nameLegendRows(report: NameDivergenceReport): NameLegendRow[] {
     text: r.divergent ? `${r.canonical}（另有 ${r.divergentNames.join('、')}）` : r.canonical,
   }))
 }
+
+// ---------- 不变量审计 / falsifier 加固 ----------
+
+/**
+ * 别名表体检：每个别名都要非空、指向真域、且确实与规范名写法不同。
+ * 只遍历自有键，传给它的外部对象即使带原型链也不会被算进别名数量。
+ */
+export function aliasAudit(aliases: Readonly<Record<string, string>>): string[] {
+  if (!aliases || typeof aliases !== 'object') return ['alias table: not an object']
+  const problems: string[] = []
+  // 任何域的规范名 / 域 id 都不能当别名键：alias 判定跑在 id 判定之前，
+  // 一个「东莱 → tianqiong」的键会把东莱这个名字整体劫持到天穹域。
+  const reserved = new Set<string>()
+  for (const p of DEFINED_PROVINCES) {
+    reserved.add(p.id)
+    reserved.add(p.name)
+  }
+  for (const key of Object.keys(aliases)) {
+    if (!key) { problems.push('alias: empty key'); continue }
+    if (reserved.has(key)) { problems.push(`alias: ${key} equals canonical`); continue }
+    const target = aliases[key]
+    if (typeof target !== 'string' || !provinceOf(target)) {
+      problems.push(`alias: ${key} -> ${String(target)} unknown target`)
+      continue
+    }
+    const canonical = provinceOf(target)!.name
+    if (!canonical) problems.push(`alias: ${key} empty canonical`)
+    if (key === canonical) problems.push(`alias: ${key} equals canonical`)
+  }
+  return problems
+}
+
+export interface WorldGridAudit {
+  ok: boolean
+  cells: number
+  gridOk: boolean
+  canonicalCount: number
+  aliasCount: number
+  aliasProblems: string[]
+  /** 已知且已收敛的分歧域数量：如实报告，不算审计失败 */
+  divergenceCount: number
+  divergentProvinces: ProvinceId[]
+  deterministic: boolean
+}
+
+/**
+ * 整个一致性子系统的体检：格栅四表、规范名覆盖、别名表完整性、确定性。
+ * 分歧域是「已处理的事实」而不是失败 —— 失败只在结构本身坏了（表被改坏、
+ * 别名指向假域、结果不可复现）时才置位。纯读取，不改任何源表。
+ */
+export function auditWorldGridConsistency(
+  snapshot: () => string = () => JSON.stringify({
+    grid: gridConsistency(), divergence: nameDivergenceReport(),
+  }),
+): WorldGridAudit {
+  const grid = gridConsistency()
+  const divergence = nameDivergenceReport()
+  const aliasProblems = aliasAudit(PROVINCE_NAME_ALIASES)
+  const canonicalCount = ALL_PROVINCES.filter((id) => canonicalProvinceName(id) !== '').length
+  // 必须真算两次：拿同一份已算好的对象跟自己比是恒真的，点不出结果漂移。
+  const deterministic = snapshot() === snapshot()
+  return {
+    ok: grid.ok && canonicalCount === ALL_PROVINCES.length
+      && aliasProblems.length === 0 && deterministic
+      && Object.isFrozen(PROVINCE_NAME_ALIASES),
+    cells: grid.cells.length,
+    gridOk: grid.ok,
+    canonicalCount,
+    aliasCount: Object.keys(PROVINCE_NAME_ALIASES).length,
+    aliasProblems,
+    divergenceCount: divergence.divergentProvinces.length,
+    divergentProvinces: divergence.divergentProvinces,
+    deterministic,
+  }
+}

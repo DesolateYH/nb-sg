@@ -15,6 +15,8 @@ import {
   provinceDisplayName,
   nameDivergenceText,
   nameLegendRows,
+  aliasAudit,
+  auditWorldGridConsistency,
 } from '../shared/world/worldGridConsistency'
 import { climateOf } from '../shared/world/worldWeather'
 import { territoryFactionOf } from '../shared/world/factionTerritory'
@@ -219,5 +221,66 @@ describe('worldGridConsistency R4 — 派生数据/呈现/文案', () => {
     expect(tianqiong.text).toBe('天穹（另有 凌霄、凌霄宗、凌霄脊）')
     expect(rows.filter((r) => r.divergent)).toHaveLength(1)
     expect(rows.find((r) => r.province === 'beimo')!.text).toBe('北漠')
+  })
+})
+
+describe('worldGridConsistency R5 — 不变量审计 / falsifier 加固', () => {
+  it('auditWorldGridConsistency 真表全绿，同时如实报出一个已知分歧域', () => {
+    const audit = auditWorldGridConsistency()
+    expect(audit.ok).toBe(true)
+    expect(audit.cells).toBe(9)
+    expect(audit.gridOk).toBe(true)
+    expect(audit.canonicalCount).toBe(9)
+    expect(audit.aliasCount).toBe(3)
+    expect(audit.aliasProblems).toEqual([])
+    expect(audit.divergenceCount).toBe(1)
+    expect(audit.divergentProvinces).toEqual(['tianqiong'])
+    expect(audit.deterministic).toBe(true)
+  })
+
+  it('aliasAudit 点名未知目标 / 空键 / 与规范名同写的假别名', () => {
+    expect(aliasAudit({ '凌霄': 'tianqiong' })).toEqual([])
+    expect(aliasAudit({ '凌霄': 'nope' })[0]).toContain('unknown target')
+    expect(aliasAudit({ '': 'tianqiong' })[0]).toContain('empty key')
+    expect(aliasAudit({ '天穹': 'tianqiong' })[0]).toContain('equals canonical')
+    expect(aliasAudit(null as unknown as Record<string, string>)).toEqual(['alias table: not an object'])
+  })
+
+  it('两次审计逐字相等，且审计过程不改任何源表', () => {
+    const a = JSON.stringify(auditWorldGridConsistency())
+    const b = JSON.stringify(auditWorldGridConsistency())
+    expect(a).toBe(b)
+    expect(climateOf('tianqiong')!.name).toBe('凌霄')
+    expect(gridConsistency().ok).toBe(true)
+  })
+
+  it('别名都能收敛到真域且规范名非空，原型链键不混进别名计数', () => {
+    const audit = auditWorldGridConsistency()
+    expect(audit.aliasCount).toBe(Object.keys(PROVINCE_NAME_ALIASES).length)
+    for (const key of Object.keys(PROVINCE_NAME_ALIASES)) {
+      expect(resolveProvinceId(key)).not.toBeNull()
+      expect(canonicalProvinceName(key).length).toBeGreaterThan(0)
+    }
+    expect(Object.keys(PROVINCE_NAME_ALIASES)).not.toContain('__proto__')
+  })
+})
+
+describe('worldGridConsistency R5 — REJECT 修复：确定性真复算与跨域名假别名', () => {
+  it('deterministic 真复算两次：两次读数不同就不报确定', () => {
+    let n = 0
+    const alternating = () => (n++ % 2 === 0 ? 'A' : 'B')
+    const audit = auditWorldGridConsistency(alternating)
+    expect(audit.deterministic).toBe(false)
+    expect(audit.ok).toBe(false)
+    const stable = auditWorldGridConsistency(() => 'SAME')
+    expect(stable.deterministic).toBe(true)
+    expect(auditWorldGridConsistency().deterministic).toBe(true)
+  })
+
+  it('aliasAudit 点名跨域规范名/域 id 写成的假别名，不只查目标自己的名字', () => {
+    expect(aliasAudit({ '东莱': 'tianqiong' })[0]).toContain('equals canonical')
+    expect(aliasAudit({ '天穹': 'zhongzhou' })[0]).toContain('equals canonical')
+    expect(aliasAudit({ 'tianqiong': 'tianqiong' })[0]).toContain('equals canonical')
+    expect(aliasAudit(PROVINCE_NAME_ALIASES)).toEqual([])
   })
 })
