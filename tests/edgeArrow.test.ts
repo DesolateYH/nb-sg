@@ -57,4 +57,13 @@ describe('edgeArrow', () => {
       view: { x: 0, y: 0, w: NaN, h: 390 }, tx: 900, ty: 100, sx: 0, sy: 0,
     })).toBeNull()
   })
+
+  it('坐标本身有限但相减溢出时，距离文案不能是 Infinity', () => {
+    const a = edgeArrow({
+      view, tx: 1e308, ty: 1e308, sx: -1e308, sy: -1e308,
+    })
+    expect(a, '极大有限坐标仍应画得出箭头').not.toBeNull()
+    expect(a!.distance, '距离文案不能溢出成 Infinity').not.toBe('Infinity')
+    expect(Number.isFinite(Number(a!.distance)), '距离文案必须能被解析为有限数').toBe(true)
+  })
 })

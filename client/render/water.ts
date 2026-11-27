@@ -49,9 +49,10 @@ export function waterOutline(
   x: number, y: number, w: number, h: number,
   rng: () => number, wobble = 9,
 ): Pt[] {
-  // 非有限或非正的尺寸无法构成轮廓；继续算下去 step 会变成 Infinity/NaN，
-  // 采样点坐标也会被毒化。直接返回空数组，下游 insetOutline/drawCreek 对空数组安全。
-  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return []
+  // 非有限的原点或尺寸无法构成轮廓；继续算下去采样点坐标会被毒成 NaN/Infinity，
+  // 水面整层静默消失。直接返回空数组，下游 insetOutline/drawCreek 对空数组安全。
+  if (!Number.isFinite(x) || !Number.isFinite(y)
+    || !Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return []
   const long = Math.max(w, h)
   const step = Math.max(12, long / 14)
   const out: Pt[] = []

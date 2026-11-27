@@ -76,7 +76,11 @@ export function edgeArrow(a: EdgeArrowView): EdgeArrow | null {
   else if (dy < 0) scale = Math.min(scale, (minY - cy) / dy)
   if (!Number.isFinite(scale) || scale < 0) return null
 
-  const distance = Math.round(Math.hypot(a.tx - a.sx, a.ty - a.sy))
+  // 坐标各自有限，但相减可能溢出（1e308 - (-1e308) = Infinity），
+  // 再 hypot 得到的距离就是 Infinity，文案直接显示 "Infinity"。
+  // 距离只是给玩家读的量，夹到安全整数上界即可，箭头朝向不受影响。
+  const raw = Math.hypot(a.tx - a.sx, a.ty - a.sy)
+  const distance = Number.isFinite(raw) ? Math.round(raw) : Number.MAX_SAFE_INTEGER
   return {
     x: cx + dx * scale - v.x,
     y: cy + dy * scale - v.y,
