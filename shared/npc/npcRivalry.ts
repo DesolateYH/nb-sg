@@ -16,12 +16,13 @@ export const RIVALRIES: readonly (readonly [string, string])[] = PAIRS.filter(
   (p) => SECT_IDS.has(p[0]) && SECT_IDS.has(p[1]) && p[0] !== p[1],
 )
 
-const BASE: Record<string, number> = {
-  '行商|守陵人之后': 5,
-  '铸剑一脉|守陵人之后': 3,
-}
-
 const key = (a: string, b: string): string => [a, b].sort().join('|')
+
+// 键必须与 key(a,b) 同为排序序（守 < 行 < 铸），否则查表恒不命中
+const BASE: Record<string, number> = {
+  [key('行商', '守陵人之后')]: 5,
+  [key('铸剑一脉', '守陵人之后')]: 3,
+}
 const isSect = (v: unknown): v is string => typeof v === 'string' && SECT_IDS.has(v)
 const safe = (t: number): number =>
   Number.isFinite(t) && t >= 0 && Number.isInteger(t) ? t : 0
@@ -29,9 +30,10 @@ const safe = (t: number): number =>
 /** 竞争关系（两序同值），未知给 null */
 export function rivalryOf(a: unknown, b: unknown): { a: string; b: string; base: number } | null {
   if (!isSect(a) || !isSect(b) || a === b) return null
-  const k = key(a, b)
+  const pair = [a as string, b as string].sort()
+  const k = pair.join('|')
   if (!Object.prototype.hasOwnProperty.call(BASE, k)) return null
-  return { a, b, base: BASE[k] }
+  return { a: pair[0], b: pair[1], base: BASE[k] }
 }
 
 /** 某派当前的最大竞争烈度，未知给 0 */
