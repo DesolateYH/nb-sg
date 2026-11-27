@@ -354,6 +354,30 @@ describe('世界地图标记 worldMarkers', () => {
     expect(auditMarkerTable(marks, rows).some((s) => s.includes('分组不符'))).toBe(true)
   })
 
+  it('审计：canonical 漂移审计抓出伪名/伪坐标/伪分组，sanitize 后的表无漂移', () => {
+    const marks = worldMarkers()
+    expect(worldMarkerApi.auditMarkerCanonical(marks)).toEqual([])
+
+    const fake = {
+      ...marks[0], name: '伪名', x: Number.MAX_VALUE, y: -Number.MAX_VALUE,
+      group: '伪分组', kind: 'port' as WorldMarkerKind,
+    }
+    const issues = worldMarkerApi.auditMarkerCanonical([fake])
+    expect(issues.some((s) => s.includes('名字漂移'))).toBe(true)
+    expect(issues.some((s) => s.includes('x 漂移'))).toBe(true)
+    expect(issues.some((s) => s.includes('y 漂移'))).toBe(true)
+    expect(issues.some((s) => s.includes('分组漂移'))).toBe(true)
+    expect(issues.some((s) => s.includes('kind 漂移'))).toBe(true)
+    expect(worldMarkerApi.auditMarkerCanonical([{ ...marks[0], id: 'nope' }])).toEqual(['nope 非真 id'])
+
+    const input = marks.map((m) => ({
+      id: m.id, kind: m.kind, name: '伪名', x: Number.MAX_VALUE, y: -Number.MAX_VALUE,
+    }))
+    expect(worldMarkerApi.auditMarkerCanonical(sanitizeWorldMarkers(input))).toEqual([])
+    // 总审计也把这个维度纳入；内建表仍全绿
+    expect(auditWorldMarkers()).toEqual([])
+  })
+
   it('审计：说明行必须引用标记自身的分组与名字，坏的解析函数被抓出', () => {
     const marks = worldMarkers()
     expect(auditMarkerCaptions(marks, (id) => markerCaption(id, 0))).toEqual([])

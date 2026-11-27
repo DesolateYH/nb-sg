@@ -348,11 +348,33 @@ export function auditMarkerCaptions(
   return issues
 }
 
+/**
+ * canonical 漂移审计（纯）：逐条把标记与 markerById(id) 真表比对，返回可读清单。
+ * 只吃现成的表，不做输入净化；伪名、伪坐标、伪分组、错 kind 与非真 id 都会被抓出。
+ */
+export function auditMarkerCanonical(marks: readonly WorldMarker[]): string[] {
+  const issues: string[] = []
+  for (const m of marks) {
+    const canonical = markerById(m.id)
+    if (!canonical) {
+      issues.push(`${m.id} 非真 id`)
+      continue
+    }
+    if (m.name !== canonical.name) issues.push(`${m.id} 名字漂移: ${m.name} / ${canonical.name}`)
+    if (m.x !== canonical.x) issues.push(`${m.id} x 漂移: ${m.x} / ${canonical.x}`)
+    if (m.y !== canonical.y) issues.push(`${m.id} y 漂移: ${m.y} / ${canonical.y}`)
+    if (m.group !== canonical.group) issues.push(`${m.id} 分组漂移: ${m.group} / ${canonical.group}`)
+    if (m.kind !== canonical.kind) issues.push(`${m.id} kind 漂移: ${m.kind} / ${canonical.kind}`)
+  }
+  return issues
+}
+
 /** 对内建标记表跑全部不变量审计；当前数据应返回空清单 */
 export function auditWorldMarkers(): string[] {
   const marks = worldMarkers()
   return [
     ...auditMarkerTable(marks, worldMarkerLegend()),
     ...auditMarkerCaptions(marks, (id) => markerCaption(id, 0)),
+    ...auditMarkerCanonical(marks),
   ]
 }
