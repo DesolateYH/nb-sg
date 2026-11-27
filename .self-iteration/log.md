@@ -31,3 +31,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 51-60 done
 - 10 个纯数据 NPC 深化模块（门派武学/家人/爱好/习惯/软肋/心愿/憾事/隐秘过往/信条/弟子）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 51-60：PASS，issues=[]。
+
+## round 61-70 done
+- 10 个纯数据对话深化模块（敬语/插话/打断/回应节奏/追问/抉择/后果/记忆/重复抑制/语气切换）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 61-70：PASS，issues=[]。
