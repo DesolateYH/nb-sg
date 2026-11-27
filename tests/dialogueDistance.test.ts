@@ -42,6 +42,12 @@ describe('对话距离感', () => {
     }
   })
 
+  it('原型链键作为关系时不泄漏继承成员', () => {
+    for (const key of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+      expect(distanceText('huolang', key)).toBe('')
+    }
+  })
+
   it('distanceText / distanceLine 非空', () => {
     expect(distanceText('huolang', 'stranger').length).toBeGreaterThan(0)
     expect(distanceLine('huolang', 'trusted').length).toBeGreaterThan(0)

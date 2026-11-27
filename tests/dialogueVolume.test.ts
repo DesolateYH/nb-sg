@@ -38,6 +38,12 @@ describe('对话音量', () => {
     expect(isShout('huolang', 'quiet')).toBe(false)
   })
 
+  it('原型链键作为心情时不泄漏继承成员', () => {
+    for (const key of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+      expect(volumeText('huolang', key)).toBe('')
+    }
+  })
+
   it('volumeText / volumeMoods 守门', () => {
     expect(volumeText('huolang', 'angry').length).toBeGreaterThan(0)
     expect(volumeMoods('huolang')).toContain('quiet')

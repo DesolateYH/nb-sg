@@ -39,7 +39,7 @@ export function volumeLevel(id: unknown, mood: unknown): number {
 /** 音量说明，未知给空串 */
 export function volumeText(id: unknown, mood: unknown): string {
   if (!isNpc(id) || typeof mood !== 'string') return ''
-  return TEXT[mood] ?? ''
+  return Object.prototype.hasOwnProperty.call(TEXT, mood) ? TEXT[mood] : ''
 }
 
 /** 是否在喊 */

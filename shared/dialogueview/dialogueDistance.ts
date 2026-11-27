@@ -34,7 +34,7 @@ export function distanceOf(id: unknown, rel: unknown): number {
 /** 距离说明，未知给空串 */
 export function distanceText(id: unknown, rel: unknown): string {
   if (!isNpc(id) || typeof rel !== 'string') return ''
-  return TEXT[rel] ?? ''
+  return Object.prototype.hasOwnProperty.call(TEXT, rel) ? TEXT[rel] : ''
 }
 
 /** 实际距离是否过近 */
