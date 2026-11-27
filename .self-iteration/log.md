@@ -23,3 +23,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 31-40 done
 - 10 个纯数据行为模块（昼夜作息/季节迁徙/事件反应/在场离场/忙碌/心情时钟/天气反应/节庆行为/地点偏好/热闹程度）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 31-40：PASS，issues=[]。
+
+## round 41-50 done
+- 10 个纯数据关系推进模块（好感阶段/信任阶段/赠礼偏好/礼物组合/关系串联/八卦网/小传补遗/相识图谱/仇怨图谱/人情往来）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 41-50：PASS，issues=[]。
