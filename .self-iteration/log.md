@@ -83,3 +83,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 181-190 done
 - 10 个纯数据社交/赠礼模块（赠礼记忆/价值/婉拒/时机/回礼/赠礼链/声望礼遇/称号传承/关系修复/缘分）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 181-190：PASS，issues=[]。
+
+## round 191-200 done
+- 10 个纯数据对话表现/情绪模块（锚点/焦点/间距/滚动/停顿/表情/呼吸/害羞/嫉妒/自豪）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 191-200：PASS，issues=[]。
