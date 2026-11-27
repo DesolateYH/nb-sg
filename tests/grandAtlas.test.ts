@@ -182,4 +182,13 @@ describe('grandAtlas 审计 —— R5 不变量', () => {
     expect(problems.some((p) => p.includes('普查'))).toBe(true)
     expect(auditGrandAtlasData(null)).toEqual(['汇总对象非法'])
   })
+
+  it('地标带与坐标不符：ringAt 判带和自称带不一致被抓出', () => {
+    const a = grandAtlas()
+    const lm = a.landmarks[0]
+    const wrongBand = a.landmarks.find((l) => l.band !== lm.band)!.band
+    const bad = { ...a, landmarks: [{ ...lm, band: wrongBand }] } as unknown as GrandAtlas
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('错带'))).toBe(true)
+  })
 })

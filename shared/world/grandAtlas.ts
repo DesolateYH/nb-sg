@@ -14,6 +14,7 @@ import { LAYERS, type UnderworldLayer } from './underworld'
 import { TRADE_ROUTES, type TradeRoute } from './tradeRoutes'
 import type { Town } from './towns'
 import { waystationOf } from '../waystation'
+import { ringAt } from '../map'
 
 /** 总览页的一行港口：只留玩家会读的字段，坐标与吃水原样带出。 */
 export interface AtlasPort {
@@ -263,6 +264,11 @@ export function auditGrandAtlasData(
   for (const l of rows<AtlasLandmark>(a, 'landmarks')) {
     if (!regionIds.has(l.band)) problems.push(`地标 ${l.id} 所属带不存在`)
     if (!Number.isFinite(l.x) || !Number.isFinite(l.y)) problems.push(`地标 ${l.id} 坐标非法`)
+    // 复用 landmarks.ts/auditLandmarks 的判据：坐标的 ringAt 才是带归属的唯一标准，
+    // 自称的 band 只是展示字段。伪造 band 或挪动坐标都能在这里被抓出来。
+    if (ringAt(l.x, l.y) !== l.band) {
+      problems.push(`地标 ${l.id} 错带：ringAt=${ringAt(l.x, l.y)} 自称 ${l.band}`)
+    }
   }
   for (const p of rows<AtlasPort>(a, 'ports')) {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) problems.push(`港口 ${p.id} 坐标非法`)
