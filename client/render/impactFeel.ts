@@ -292,7 +292,7 @@ export function slamChunks(count: number, radius: number, seed: number): SparkPo
   const out: SparkPoint[] = []
   for (let i = 0; i < n; i++) {
     const base = ((Math.PI * 2 * i) / count) + 0.2
-    const a = base + (hash01(seed + i * 3.7) - 0.5) * 2 * SLAM_CHUNK_ANGLE_JITTER
+    const a = base + (hash01Safe(seed + i * 3.7) - 0.5) * 2 * SLAM_CHUNK_ANGLE_JITTER
     const r = radius * 0.95
     out.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * Y_SCALE })
   }
