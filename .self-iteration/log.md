@@ -11,3 +11,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 1-10 done
 - 10 个纯数据模块（身份/势力/籍贯/年龄/特质/称号/外貌/声线/方言/口头禅）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 1-10：PASS，issues=[]。
+
+## round 11-20 done
+- 10 个纯数据对话模块（招呼/告别/回访/话题/选项/条件/分支/情绪/忌讳/闲聊）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 审 rounds 11-20：首轮 REJECT（dialogueReturn 的 250 tick 边界，claim 写 <=250 而实现用 <），按 failure_scenario 补回归测试并改判据为 <= 后，同会话复审 PASS。
