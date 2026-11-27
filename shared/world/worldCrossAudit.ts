@@ -1,0 +1,175 @@
+/**
+ * 九域跨表体检 —— 把九域层的既有审计汇成一份报告，逐条带前缀、查确定性。
+ *
+ * worldAudit() 汇总的是旧六项（地标 / 普查 / 海岸 / 幽墟 / 商路 / 图志），
+ * 九域格栅这一层（域界 / 九域 / 关隘 / 边界 / 跨域旅行 / 标记 / 事件）
+ * 完全在它之外。这里不重写任何判据，也不碰旧报告的 six-key 形状：
+ * 只调各子系统现成的审计，归一成同一份带前缀的问题清单，再独立采集两次
+ * 验确定性。纯读取，不进协议、不进存档。
+ */
+import { worldBoundsAudit } from './worldBoundsAudit'
+import { provinceAudit } from './provinces'
+import { auditGateNetwork } from './gateNetwork'
+import { auditBorders } from './borderSegments'
+import { worldTravelAudit } from './worldTravel'
+import { auditWorldMarkers, worldMarkers } from './worldMarkers'
+import { auditWorldEvents } from './worldEvents'
+
+/** 汇总顺序固定：前缀、报告、图例都按这个顺序，平手规则稳定。 */
+export const CROSS_KEYS = [
+  'bounds', 'province', 'gates', 'borders', 'travel', 'markers', 'events',
+] as const
+export type CrossKey = typeof CROSS_KEYS[number]
+
+/** 中文前缀，问题清单里逐条带着，定位到具体子系统。 */
+export const CROSS_PREFIX: Readonly<Record<CrossKey, string>> = {
+  bounds: '域界', province: '九域', gates: '关隘', borders: '边界',
+  travel: '跨域行', markers: '标记', events: '事件',
+}
+
+/** 可注入的分项：各子系统审计形状不一，先归一成这一种。 */
+export interface CrossPartInput {
+  ok?: boolean
+  problems?: readonly string[]
+  mismatch?: readonly string[]
+  checked?: number
+}
+
+export type WorldCrossInput = Partial<Record<CrossKey, CrossPartInput>>
+
+export interface CrossPartStatus {
+  ok: boolean
+  checked: number
+}
+
+export type WorldCrossParts = Record<CrossKey, CrossPartStatus>
+
+export interface WorldCrossReport {
+  ok: boolean
+  problems: string[]
+  checked: number
+  deterministic: boolean
+  parts: WorldCrossParts
+}
+
+function emptyParts(): WorldCrossParts {
+  const parts = {} as WorldCrossParts
+  for (const key of CROSS_KEYS) parts[key] = { ok: false, checked: 0 }
+  return parts
+}
+
+type Collected = Omit<WorldCrossReport, 'deterministic'>
+
+/** 归一：逐项带前缀收集问题，汇总计数与分项状态。未提供的分项视为跳过。 */
+function collect(input: WorldCrossInput): Collected {
+  const problems: string[] = []
+  const parts = emptyParts()
+  let checked = 0
+  for (const key of CROSS_KEYS) {
+    const part = input[key]
+    if (part === undefined) continue
+    const prefix = CROSS_PREFIX[key]
+    if (!part || typeof part !== 'object') {
+      problems.push(`${prefix}:输入非法`)
+      continue
+    }
+    const ok = part.ok !== false
+    const lines: string[] = []
+    for (const p of part.problems ?? []) lines.push(typeof p === 'string' ? p : String(p))
+    for (const p of part.mismatch ?? []) lines.push(typeof p === 'string' ? p : String(p))
+    if (!ok && lines.length === 0) lines.push('未通过')
+    for (const line of lines) problems.push(`${prefix}:${line}`)
+    const raw = part.checked
+    const n = typeof raw === 'number' && Number.isFinite(raw) && raw > 0
+      ? Math.floor(raw) : 0
+    checked += n
+    parts[key] = { ok, checked: n }
+  }
+  return { ok: problems.length === 0, problems, checked, parts }
+}
+
+/**
+ * 可注入的跨表体检：用来自证「前缀汇总 + 静默失败也不漏 + 确定性」三条契约。
+ * 同一份输入独立收集两次，逐字相等才算确定。
+ */
+export function worldCrossAuditData(input: WorldCrossInput | null | undefined): WorldCrossReport {
+  if (!input || typeof input !== 'object') {
+    return {
+      ok: false, problems: ['输入非法'], checked: 0,
+      deterministic: false, parts: emptyParts(),
+    }
+  }
+  const first = collect(input)
+  const second = collect(input)
+  return { ...first, deterministic: JSON.stringify(first) === JSON.stringify(second) }
+}
+
+/** 从七个真实审计现取一份归一输入，不另抄任何计数常量。 */
+function realInput(): WorldCrossInput {
+  const bounds = worldBoundsAudit()
+  const province = provinceAudit()
+  const gates = auditGateNetwork()
+  const borders = auditBorders()
+  const travel = worldTravelAudit()
+  const markers = auditWorldMarkers()
+  const events = auditWorldEvents()
+  const gateProblems: string[] = []
+  if (!gates.connected) gateProblems.push('关隘图不连通')
+  for (const id of gates.isolated) gateProblems.push(`孤立:${id}`)
+  for (const pair of gates.duplicatePairs) gateProblems.push(`重复边:${pair}`)
+  for (const id of gates.badGates) gateProblems.push(`坏关隘:${id}`)
+  if (!gates.frozen) gateProblems.push('导出表未冻结')
+  if (!gates.deterministic) gateProblems.push('算路不确定')
+  const borderProblems: string[] = []
+  if (borders.gates !== borders.segments) borderProblems.push('锚点反查不全')
+  if (borders.uniqueIds !== borders.segments) borderProblems.push('边界 id 重复')
+  if (!borders.allOnSegment) borderProblems.push('锚点不在段上')
+  if (!borders.adjacentSides) borderProblems.push('两侧不相邻')
+  const eventProblems: string[] = []
+  if (!events.provincesKnown) eventProblems.push('域 key 未知')
+  if (!events.kindsValid) eventProblems.push('事件类型非法')
+  if (!events.periodsValid) eventProblems.push('周期非法')
+  if (!events.windowsWithinPeriod) eventProblems.push('窗口越界')
+  if (!events.deterministic) eventProblems.push('派生不确定')
+  if (!events.badTickSafe) eventProblems.push('坏 tick 不安全')
+  if (events.defs !== events.uniqueIds || events.defs !== events.uniqueProvinces) {
+    eventProblems.push('事件 id 重复')
+  }
+  // 子审计自己的 ok 是最终判据：上面逐条展开可能漏掉它独有的失败条件
+  // （例如 defs != 9），静默失败也必须报出，不能靠空问题清单蒙混过关。
+  if (!events.ok && eventProblems.length === 0) eventProblems.push('未通过')
+  return {
+    bounds: {
+      ok: bounds.ok, problems: bounds.failures, checked: bounds.rows.length,
+    },
+    province: {
+      ok: province.ok, mismatch: province.mismatch, checked: province.count,
+    },
+    gates: {
+      ok: gateProblems.length === 0, problems: gateProblems,
+      checked: gates.nodes + gates.gates,
+    },
+    borders: {
+      ok: borders.ok, problems: borderProblems, checked: borders.segments,
+    },
+    travel: {
+      ok: travel.ok, mismatch: travel.mismatch, checked: travel.samples,
+    },
+    markers: {
+      ok: markers.length === 0, problems: markers, checked: worldMarkers().length,
+    },
+    events: {
+      ok: events.ok && eventProblems.length === 0,
+      problems: eventProblems, checked: events.defs,
+    },
+  }
+}
+
+/** 真实九域报告：两次现取输入、逐字相等才算确定。 */
+export function worldCrossAudit(): WorldCrossReport {
+  const first = worldCrossAuditData(realInput())
+  const second = worldCrossAuditData(realInput())
+  const deterministic = first.deterministic
+    && JSON.stringify(first) === JSON.stringify(second)
+  return { ...first, ok: first.ok && deterministic, deterministic }
+}
