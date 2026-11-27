@@ -17,9 +17,10 @@ export function argValue(argv, name, fallback = null) {
     const a = args[i]
     if (a === flag) {
       const v = args[i + 1]
-      return v && !v.startsWith('--') ? v : true
+      // 空格形式的值必须也是字符串：数字/对象/null 当没给值，不调用它的 startsWith。
+      return typeof v === 'string' && v !== '' && !v.startsWith('--') ? v : true
     }
-    if (a.startsWith(`${flag}=`)) return a.slice(flag.length + 1)
+    if (typeof a === 'string' && a.startsWith(`${flag}=`)) return a.slice(flag.length + 1)
   }
   return fallback
 }
