@@ -126,6 +126,13 @@ export function auditGridCells(cells: readonly GridCellSources[]): GridConsisten
   const mismatch: string[] = []
   const out: GridConsistencyCell[] = []
   for (const cell of cells) {
+    // 坏格（null / 非对象 / 坐标非法）不能让整次审计抛错中断；点名后跳过。
+    if (!cell || typeof cell !== 'object'
+      || !Number.isInteger(cell.row) || !Number.isInteger(cell.col)
+      || cell.row < 0 || cell.row > 2 || cell.col < 0 || cell.col > 2) {
+      mismatch.push('cell: invalid grid coordinates')
+      continue
+    }
     const anchor = provinceAtGrid(cell.row, cell.col)
     const canonical = anchor ? (provinceOf(anchor.id)?.name ?? '') : ''
     const names = {
