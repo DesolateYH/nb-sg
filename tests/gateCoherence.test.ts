@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { edgeKey, gateCoherence } from '../shared/world/gateCoherence'
-import { GATES, type Gate } from '../shared/world/gateNetwork'
-import { travelGraph, gateId } from '../shared/world/worldTravel'
+import { edgeKey, gateCoherence, coherenceOf } from '../shared/world/gateCoherence'
+import { GATES, gateBetween, gateOf, type Gate } from '../shared/world/gateNetwork'
+import { travelGraph, gateId, gateOpenAt, type TravelEdge } from '../shared/world/worldTravel'
+import { provinceNeighbors } from '../shared/world/provinces'
 
 describe('gateCoherence R1 核心：无向归一与分歧报告', () => {
   it('edgeKey 把两端排序成无向键，交换一致；坏端点返回 null', () => {
@@ -122,5 +123,68 @@ describe('gateCoherence R2 边界/极值/守门', () => {
       expect(r.matched).toBe(0)
       expect(r.priceDivergences).toBe(0)
     }
+  })
+})
+
+describe('gateCoherence R3 与既有数据集成', () => {
+  it('报告的键集合与两张真表逐边一致，端点互为九域四邻，id 取 gateBetween/gateId', () => {
+    const r = gateCoherence(0)
+    const gateKeys = new Set(GATES.map((g) => [g.from, g.to].sort().join('|')))
+    const travelKeys = new Set(travelGraph().map((e) => [e.a, e.b].sort().join('|')))
+    expect(new Set(r.pairs.map((p) => p.key))).toEqual(gateKeys)
+    expect(new Set(r.pairs.map((p) => p.key))).toEqual(travelKeys)
+    for (const p of r.pairs) {
+      expect(gateBetween(p.a, p.b)?.id, p.key).toBe(p.gateId)
+      expect(gateOf(p.gateId)?.name, p.key).toBe(p.gateName)
+      expect(gateId(p.a, p.b), p.key).toBe(p.travelId)
+      const neighbors = provinceNeighbors(p.a)!
+      expect([neighbors.north, neighbors.south, neighbors.west, neighbors.east], p.key)
+        .toContain(p.b)
+    }
+  })
+
+  it('每条边的价费与开放差都逐字等于两张真表现算的值（多 tick）', () => {
+    const gates = new Map<string, Gate>(GATES.map((g) => [g.id, g]))
+    const edges = new Map<string, TravelEdge>(travelGraph().map((e) => [e.id, e]))
+    for (const tick of [0, 20, 100, 6000, 12000]) {
+      const r = gateCoherence(tick)
+      for (const p of r.pairs) {
+        const g = gates.get(p.gateId!)!
+        const e = edges.get(p.travelId!)!
+        expect(p.priceDelta, `${p.key}@${tick}`).toBe(e.fee - g.toll)
+        expect(p.gateOpen, `${p.key}@${tick}`).toBe(tick >= g.openAt)
+        expect(p.travelOpen, `${p.key}@${tick}`).toBe(gateOpenAt(e, tick))
+        expect(p.openDiff, `${p.key}@${tick}`).toBe(p.gateOpen !== p.travelOpen)
+      }
+      expect(r.priceDivergences).toBe(9)
+      expect(r.openDivergences).toBe(r.pairs.filter((p) => p.openDiff).length)
+    }
+    expect(gateCoherence(0).openDivergences).toBe(2)
+    expect(gateCoherence(100).openDivergences).toBe(0)
+  })
+
+  it('coherenceOf 按无向键从真表取一行：交换同义、坏端点/不相邻返回 null、tick 透传', () => {
+    const row = coherenceOf('donghai', 'zhongzhou', 0)
+    expect(row).toEqual(gateCoherence(0).pairs.find((p) => p.key === 'donghai|zhongzhou'))
+    expect(coherenceOf('zhongzhou', 'donghai', 0)).toEqual(row)
+    expect(coherenceOf('beimo', 'nanjiang')).toBeNull()
+    expect(coherenceOf('toString', 'beimo')).toBeNull()
+    expect(coherenceOf('zhongzhou', 'zhongzhou')).toBeNull()
+    expect(coherenceOf('tianqiong', 'zhongzhou', 0)!.gateOpen).toBe(false)
+    expect(coherenceOf('tianqiong', 'zhongzhou', 100)!.gateOpen).toBe(true)
+  })
+
+  it('只报告不对齐：反复生成报告后两张真表逐字不变，冻结状态不变', () => {
+    const snapshotG = JSON.stringify(GATES)
+    const snapshotE = JSON.stringify(travelGraph())
+    const frozenG = Object.isFrozen(GATES) && GATES.every((g) => Object.isFrozen(g))
+    for (const tick of [0, 20, 100]) {
+      gateCoherence(tick)
+      coherenceOf('tianqiong', 'zhongzhou', tick)
+    }
+    expect(JSON.stringify(GATES)).toBe(snapshotG)
+    expect(JSON.stringify(travelGraph())).toBe(snapshotE)
+    expect(Object.isFrozen(GATES) && GATES.every((g) => Object.isFrozen(g))).toBe(frozenG)
+    expect(gateCoherence(0)).toEqual(gateCoherence(0))
   })
 })

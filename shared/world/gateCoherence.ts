@@ -147,3 +147,13 @@ export function gateCoherence(
     priceDivergences, openDivergences,
   }
 }
+
+/**
+ * 指定两域的一行对照，走的是同一份归一报告：交换两端同义，坏端点 / 不相邻的
+ * 两域（两张真表都没有这条边）返回 null。tick 原样透传给 gateCoherence。
+ */
+export function coherenceOf(a: unknown, b: unknown, tick = 0): CoherencePair | null {
+  const key = edgeKey(a, b)
+  if (!key) return null
+  return gateCoherence(tick).pairs.find((p) => p.key === key) ?? null
+}
