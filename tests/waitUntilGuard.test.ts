@@ -26,4 +26,17 @@ describe('waitUntil interval 守门（边界 / 极值）', () => {
     expect(DEFAULT_INTERVAL_MS).toBeGreaterThanOrEqual(MIN_INTERVAL_MS)
     expect(safeIntervalMs(DEFAULT_INTERVAL_MS)).toBe(DEFAULT_INTERVAL_MS)
   })
+
+  it('统一出口暴露守门，且与 waitUntil 实际步长同源', async () => {
+    const H = await import('./helpers/index')
+    expect(H, 'helpers 缺少 safeIntervalMs').toHaveProperty('safeIntervalMs')
+    expect(H.safeIntervalMs).toBe(safeIntervalMs)
+    expect(H.DEFAULT_INTERVAL_MS).toBe(DEFAULT_INTERVAL_MS)
+    expect(H.MIN_INTERVAL_MS).toBe(MIN_INTERVAL_MS)
+
+    const sleeps: number[] = []
+    const v = await H.waitUntil(async () => 1, () => false, 500, async (ms) => { sleeps.push(ms) }, 0)
+    expect(sleeps).toEqual([H.DEFAULT_INTERVAL_MS, H.DEFAULT_INTERVAL_MS, H.DEFAULT_INTERVAL_MS])
+    expect(v).toBe(1)
+  })
 })
