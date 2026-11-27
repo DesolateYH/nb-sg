@@ -10,8 +10,8 @@
  * 全部纯数据派生：键取两端 id 的字典序，名字/费用/开放全部现取两张真表，
  * 不进协议、不进存档、不新增任何 id union。
  */
-import { GATES, gateOf, isGateNode } from './gateNetwork'
-import { travelGraph, gateOpenAt } from './worldTravel'
+import { GATES, gateOf, isGateNode, type Gate } from './gateNetwork'
+import { travelGraph, gateOpenAt, type TravelEdge } from './worldTravel'
 
 /** 无向边键：两端字典序排序后用 | 连接；端点必须是合法九域 id 且互不相同。 */
 export function edgeKey(a: unknown, b: unknown): string | null {
@@ -67,8 +67,16 @@ export interface GateCoherenceReport {
  * 这里统一回答「参考 tick 上这道关是否开放」这一可比对的问题；单位不同本身就
  * 是分歧的一部分，报告如实列出而不换算。
  */
-export function gateCoherence(tick = 0): GateCoherenceReport {
+export function gateCoherence(
+  tick = 0,
+  gates: readonly Gate[] = GATES,
+  edges: readonly TravelEdge[] = travelGraph(),
+): GateCoherenceReport {
   const t = Number.isFinite(tick) ? tick : 0
+  // 两张表也允许外部传入（体检/测试）。null、标量等坏形状按空表处理，
+  // 避免把「做一份报告」变成一次 TypeError。
+  const gateList = Array.isArray(gates) ? gates : []
+  const edgeList = Array.isArray(edges) ? edges : []
   const byKey = new Map<string, CoherencePair>()
 
   const ensure = (key: string): CoherencePair => {
@@ -88,7 +96,8 @@ export function gateCoherence(tick = 0): GateCoherenceReport {
     return row
   }
 
-  for (const g of GATES) {
+  for (const g of gateList) {
+    if (!g || typeof g !== 'object') continue
     const key = edgeKey(g.from, g.to)
     if (!key) continue
     const row = ensure(key)
@@ -99,7 +108,8 @@ export function gateCoherence(tick = 0): GateCoherenceReport {
     row.gateOpen = row.gateOpenAt === null ? null : t >= row.gateOpenAt
   }
 
-  for (const e of travelGraph()) {
+  for (const e of edgeList) {
+    if (!e || typeof e !== 'object') continue
     const key = edgeKey(e.a, e.b)
     if (!key) continue
     const row = ensure(key)
