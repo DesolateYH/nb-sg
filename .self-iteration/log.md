@@ -95,3 +95,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 ## round 211-220 done
 - 10 个纯数据社交/命格/赠礼模块（生肖/相合/命格/预兆/禁忌礼物/稀有度/赠礼说法/赠礼场合/称呼后缀/社交心情）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
 - falsifier 会话 ses-falsify-si-r7b 审 rounds 211-220：PASS，issues=[]。
+
+## round 221-230 done
+- 10 个纯数据 NPC 外观细节模块（眼色/发式/身高/胡须/伤疤/刺青/胎记/声纹/剪影/招牌姿势）+ 10 测试，全 RED→GREEN→typecheck EXIT=0→redline OK。
+- falsifier 会话 ses-falsify-si-r7b 审 rounds 221-230：PASS，issues=[]。
