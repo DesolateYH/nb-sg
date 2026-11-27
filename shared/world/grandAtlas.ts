@@ -15,6 +15,7 @@ import { TRADE_ROUTES, type TradeRoute } from './tradeRoutes'
 import type { Town } from './towns'
 import { waystationOf } from '../waystation'
 import { ringAt } from '../map'
+import { MAP_H, MAP_W } from '../constants'
 
 /** 总览页的一行港口：只留玩家会读的字段，坐标与吃水原样带出。 */
 export interface AtlasPort {
@@ -265,6 +266,11 @@ export function auditGrandAtlasData(
     if (!regionIds.has(l.band)) problems.push(`地标 ${l.id} 所属带不存在`)
     const finite = Number.isFinite(l.x) && Number.isFinite(l.y)
     if (!finite) problems.push(`地标 ${l.id} 坐标非法`)
+    // 复用 landmarks.ts/auditLandmarks 的在图内判据；越远坐标 ringAt 恒回最外带，
+    // 光靠判带抓不到「挪出地图还给乱石岗」这种伪造。
+    else if (l.x < 0 || l.x > MAP_W || l.y < 0 || l.y > MAP_H) {
+      problems.push(`地标 ${l.id} 坐标出图 (${l.x},${l.y})`)
+    }
     // 复用 landmarks.ts/auditLandmarks 的判据：坐标的 ringAt 才是带归属的唯一标准，
     // 自称的 band 只是展示字段。伪造 band 或挪动坐标都能在这里被抓出来。
     // 非有限坐标下 ringAt 恒回竹林，判带没有意义，只报"坐标非法"避免误导。

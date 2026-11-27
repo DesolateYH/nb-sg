@@ -224,4 +224,15 @@ describe('grandAtlas 审计 —— R5 不变量', () => {
     const problems = auditGrandAtlasData(bad)
     expect(problems.some((p) => p.includes('端点'))).toBe(true)
   })
+
+  it('地标坐标在图外被抓出，复用 auditLandmarks 的在图内判据', () => {
+    const a = grandAtlas()
+    const bad = {
+      ...a,
+      landmarks: [{ ...a.landmarks[0], band: 'scree', x: 9600 * 2, y: 4800 }],
+    } as unknown as GrandAtlas
+    const problems = auditGrandAtlasData(bad)
+    expect(problems.some((p) => p.includes('出图'))).toBe(true)
+    expect(auditGrandAtlasData()).toEqual([])
+  })
 })
