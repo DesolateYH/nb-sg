@@ -1,5 +1,5 @@
 {
-  "base_head": "6cc4113f895aeeb64211518d351210ea197ec06b",
-  "test_count_static": 6731,
-  "note": "run7 dual-lane baseline (A world/cities + B npc/dialogue)"
+  "base_head": "0b94e7382e621a748225715c33b5b1a16128d24f",
+  "test_count_static": 11603,
+  "note": "run8 lane r8 baseline (NPC 江湖读数 1000 轮)"
 }
