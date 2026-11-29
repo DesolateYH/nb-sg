@@ -751,3 +751,8 @@ falsifier 会话评审通过；4 次 REJECT 均按 failure_scenario 修复后重
 ## run5 丢弃项（收窄 claim 后已用替代轮补回）
 - G19-R5「Keys 闸宽审计」：3 次 REJECT（hostile/proxy/getter 场景），丢弃；替代轮 G19-R5b 只审普通对象下的三点契约，PASS。
 - W24-R2「地图标记外部输入守门」：3 次 REJECT（原型链与 getter TOCTOU），丢弃；替代轮 W24-R2b 只守有限坐标/未知 id/空与超大输入/重复 id，PASS。
+
+## LANE r8 延后项（1000 轮 NPC 读数）
+- **把 NPC 读数接进可见 UI**：本批 1000 个模块全为 `shared/social/` 纯数据层，玩家在游戏内看不到。要在 NPC 头顶/HUD/对话面板显示，需要改 `client/render/*` 的画法与 `GameScene` 接线，属于另一个可独立验收的窄切片；本批按「菜谱不是资产」只交付派生数据，未顺手改渲染层。
+- **跨会话持久化读数**：这些读数按当前身份档案现算，没有独立存档字段。若要记住「玩家上次看到货郎的聪慧度」需要改 `SelfNet` / `server/persistence.ts` 存档 schema（tier 4），本批不做。
+- **每轮 typecheck 降级为每 jam 一次**：为在合理时间内跑完 1000 轮，逐轮门禁只跑目标测试 + 静态红线，`npm run typecheck` 每 10 轮跑一次（100 次全 EXIT=0）。若要求逐轮 typecheck，预计再增加约 5.5 小时机器时间。
