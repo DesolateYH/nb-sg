@@ -51,7 +51,9 @@ export function dayWindow(id: ProvinceId | string): DayWindow | null {
  * 坏 tick / 未知 id 返回 null —— 不产出一个看起来合理的假时钟。
  */
 export function localHourAt(tick: number, id: ProvinceId | string): number | null {
-  if (!Number.isFinite(tick) || tick < 0 || !Number.isInteger(tick)) return null
+  // 超过 MAX_SAFE_INTEGER 的 tick 已经丢精度，取模出来的钟点是假的；
+  // Number.isInteger 对 1e308 仍返回 true，必须用 isSafeInteger 才挡得住。
+  if (!Number.isSafeInteger(tick) || tick < 0) return null
   const offset = provinceOf(id) ? PROVINCE_TZ[id as ProvinceId] : undefined
   if (offset === undefined) return null
   const globalHour = ((tick % DAY_TICKS) / DAY_TICKS) * 24

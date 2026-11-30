@@ -60,5 +60,53 @@ describe('worldClock — 九域时差与晨昏地基', () => {
     expect(localHourAt(NaN, 'zhongzhou')).toBeNull()
     expect(localHourAt(-1, 'zhongzhou')).toBeNull()
     expect(dayPhaseAt(Infinity, 'zhongzhou')).toBeNull()
+    expect(localHourAt(0, null as never)).toBeNull()
+    expect(localHourAt(0, 7 as never)).toBeNull()
+  })
+})
+
+describe('worldClock — 极值与边界守门', () => {
+  it('超出安全整数的 tick 不读出假时钟（取模已丢精度）', () => {
+    expect(localHourAt(Number.MAX_SAFE_INTEGER, 'zhongzhou')).not.toBeNull()
+    expect(localHourAt(Number.MAX_SAFE_INTEGER + 1, 'zhongzhou')).toBeNull()
+    expect(localHourAt(1e308, 'zhongzhou')).toBeNull()
+    expect(dayPhaseAt(1e308, 'zhongzhou')).toBeNull()
+  })
+
+  it('-0 归一为 00:00，不产生负零小时', () => {
+    const h = localHourAt(-0, 'zhongzhou')
+    expect(h).toBe(0)
+    expect(Object.is(h, -0)).toBe(false)
+  })
+
+  it('日出/日落整点归 dawn/dusk，过了日落立刻转 night', () => {
+    // 北漠比中州晚 2 小时：本地 07:00 / 17:00 对应全域 09:00 / 19:00
+    const sunriseTick = (9 / 24) * DAY_TICKS
+    const sunsetTick = (19 / 24) * DAY_TICKS
+    expect(dayPhaseAt(sunriseTick, 'beimo')).toMatchObject({ phase: 'dawn', isDay: true })
+    expect(dayPhaseAt(sunsetTick, 'beimo')).toMatchObject({ phase: 'dusk', isDay: true })
+    expect(dayPhaseAt(sunsetTick + 1, 'beimo')).toMatchObject({ phase: 'night', isDay: false })
+  })
+
+  it('九域的时差都在 [-2,2]，晨昏窗口恒正且日出早于日落', () => {
+    for (const id of Object.keys(PROVINCE_TZ)) {
+      expect(PROVINCE_TZ[id as keyof typeof PROVINCE_TZ]).toBeGreaterThanOrEqual(-2)
+      expect(PROVINCE_TZ[id as keyof typeof PROVINCE_TZ]).toBeLessThanOrEqual(2)
+      const w = dayWindow(id)
+      expect(w).not.toBeNull()
+      expect(w!.dayHours).toBeGreaterThan(0)
+      expect(w!.sunrise).toBeLessThan(w!.sunset)
+    }
+  })
+
+  it('任意合法 tick 的本地小时都落在 [0,24)', () => {
+    for (const tick of [0, 1, Math.floor(DAY_TICKS / 7), DAY_TICKS - 1, DAY_TICKS * 1000 + 7]) {
+      for (const id of Object.keys(PROVINCE_TZ)) {
+        const h = localHourAt(tick, id)
+        expect(h).not.toBeNull()
+        expect(h!).toBeGreaterThanOrEqual(0)
+        expect(h!).toBeLessThan(24)
+      }
+    }
   })
 })
