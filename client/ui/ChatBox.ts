@@ -37,14 +37,15 @@ export class ChatBox {
     this.el.hidden = false
     this.el.value = ''
     this.el.focus()
-    this.keys.uiActive = true
+    // 按持有者登记：菜单可能还开着，关聊天不能替它撤掉挡键闸。
+    this.keys.uiGate('chat', true)
   }
 
   close(): void {
     this.el.hidden = true
     this.el.value = ''
     this.el.blur()
-    this.keys.uiActive = false
+    this.keys.uiGate('chat', false)
   }
 
   /** 输入框属于页面，场景结束时只关闭并摘掉本实例的监听。 */

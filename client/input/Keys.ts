@@ -76,7 +76,13 @@ function isEditable(target: unknown): boolean {
 export class Keys {
   private held = new Set<string>()
   private pressed = new Set<string>()
-  private _uiActive = false
+  /**
+   * UI 挡键闸的持有者。Menu 与 ChatBox 可能同时开着，谁关掉都只能撤掉
+   * 自己那一份，不能替另一块 UI 放行游戏键。
+   */
+  private uiOwners = new Set<string>()
+  /** 兼容直接写 uiActive 的调用方：当作一个单独的持有者。 */
+  private static readonly LEGACY_UI_OWNER = 'uiActive'
 
   /**
    * 有 UI 挡在前面（聊天输入 或 菜单）时，除 UI_ALLOWED 那几个外所有游戏按键失效。
@@ -86,11 +92,20 @@ export class Keys {
    * 还没被 consumePress 取走的边沿丢掉。否则按 D 的那一帧接着打开菜单，
    * 下一帧菜单里的逻辑照旧 consumePress 到那个 D，药就在开菜单那一帧喝掉了。
    */
-  get uiActive(): boolean { return this._uiActive }
-  set uiActive(v: boolean) {
-    if (this._uiActive === v) return
-    this._uiActive = v
-    if (!v) {
+  get uiActive(): boolean { return this.uiOwners.size > 0 }
+  set uiActive(v: boolean) { this.uiGate(Keys.LEGACY_UI_OWNER, v) }
+
+  /**
+   * 按持有者开关 UI 挡键闸。只有第一位进入 / 最后一位离开时才做边沿清理，
+   * 免得关掉一块 UI 就把另一块 UI 里未消费的边沿也冲掉。
+   */
+  uiGate(owner: string, active: boolean): void {
+    const before = this.uiOwners.size > 0
+    if (active) this.uiOwners.add(owner)
+    else this.uiOwners.delete(owner)
+    const after = this.uiOwners.size > 0
+    if (before === after) return
+    if (!after) {
       // UI 里按下却没被 consumePress 取走的开关键边沿（例如菜单是被右上角
       // 关闭按钮点掉的，Esc 的边沿没人消费）会留到下一次打开 UI，当场把
       // 新 UI 关掉。关闭这一刻就地丢弃；held 不动，自动重复仍被挡住。

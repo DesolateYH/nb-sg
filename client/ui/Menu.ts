@@ -387,8 +387,9 @@ export class Menu {
     const token = tabMotionToken(this.body.getAttribute?.('data-tab-motion'), motion.direction)
     this.tab = next
     this.root.hidden = false
-    // 菜单期间屏蔽游戏按键，否则在菜单里按 D 会喝掉一瓶金创药
-    this.keys.uiActive = true
+    // 菜单期间屏蔽游戏按键，否则在菜单里按 D 会喝掉一瓶金创药。
+    // 按持有者登记：聊天框可能还开着，关菜单不能替它撤掉挡键闸。
+    this.keys.uiGate('menu', true)
     this.markActive()
     this.render()
     this.body.setAttribute('data-tab-motion', token)
@@ -398,7 +399,7 @@ export class Menu {
 
   close(): void {
     this.root.hidden = true
-    this.keys.uiActive = false
+    this.keys.uiGate('menu', false)
     this.markActive()
   }
 
