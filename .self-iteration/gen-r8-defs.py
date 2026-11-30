@@ -20,10 +20,14 @@ for w in WORDS:
 assert len(words) >= 100, len(words)
 words = words[:100]
 
-SUFFIXES = ['度', '感', '性', '心', '气', '神', '韵', '骨', '胆', '锋']
+SUFFIXES = [
+    '度', '感', '性', '心', '气', '神', '韵', '骨', '胆', '锋',
+    '志', '情', '意', '念', '思', '见', '识', '品', '格', '怀',
+    '风', '姿', '态', '魂', '魄', '锐', '韧', '朗', '肃', '穆',
+]
 
 lines = []
-for i in range(1000):
+for i in range(3000):
     word = words[i % 100]
     suffix = SUFFIXES[i // 100]
     cn = word + suffix

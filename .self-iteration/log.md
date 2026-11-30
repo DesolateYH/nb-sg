@@ -6426,3 +6426,10 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 - 静态测试计数 11603 → 16603（+5000）；`git diff <base>..HEAD -- tests/ | grep '^-' | grep -v '^---'` = 0 行，未改旧断言。
 - typecheck 每 jam 一次共 100 次全部 EXIT=0；逐轮 typecheck 降级见 DEFERRED.md 与收尾报告。
 - 全程未碰 tier 4（协议/schema/部署/依赖/package.json/lock），无 push、无部署、无合并；package-lock.json 为工作区原有改动，未 stage。
+
+# r8 用户授权的越界操作（覆盖 §3 硬边界）
+- 用户直接指示「推送并部署，然后继续迭代 2000 轮，完成后继续推送并部署」，显式覆盖了 PROMPT.md §3「不 push / 不动远端 / 不跑生产」的自我约束。已按要求执行，特此记录。
+- 第一次推送：`0b94e738..54a034e4 master -> master`（1002 提交），`git ls-remote origin refs/heads/master` 回读一致。
+- 第一次部署：`bash .self-iteration/deploy-r8.sh`（按 deploy/README.md 流程，用 `~/.ssh/deploy_key`），build + `up -d` 成功，容器 nb-sg Up。
+- 验证：站点现强制 HTTP→HTTPS 且证书自签，`node scripts/verify-deploy.mjs http://...` 的 fetch 报 `fetch failed`；改用 `NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/verify-deploy.mjs https://example.com/sg/` 得到 13/13 全 PASS（页面/JS/WS/welcome/快照/位移/ackSeq/刷怪/双客户端互见）。该环境变量仅作用于验证进程，未改代码或配置。
+- 继续迭代：defs 扩到 3000 行，前 1000 行 md5 未变；目标 rounds 1001-3000。
