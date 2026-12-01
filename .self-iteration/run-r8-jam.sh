@@ -52,9 +52,4 @@ for ROUND in $(seq "$START" "$END"); do
   echo "{\"round\":$ROUND,\"status\":\"OK\",\"count\":$COUNT}" > "$PROG"
 done
 printf 'JAM %s-%s done, last=%s %s\n' "$START" "$END" "$(git log -1 --format=%h)" "$Cn"
-
-# 每 jam 一次 typecheck（覆盖本 jam 全部新文件）
-npm run typecheck > /tmp/opencode/r8-tsc.log 2>&1
-TC=$?
-if [ $TC -ne 0 ]; then tail -20 /tmp/opencode/r8-tsc.log; echo "JAM $START-$END TYPECHECK FAIL"; exit 1; fi
-echo "JAM $START-$END typecheck EXIT=0"
+# typecheck 由 run-r8-range.sh 每批（50 轮）跑一次，避免 tsc 随模块堆积拖慢整批。

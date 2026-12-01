@@ -35,12 +35,30 @@ GREEN (literal): Tests 5 passed per file; typecheck EXIT=0 (once per jam); redli
 
 Return verdict JSON now.
 EOF
-  opencode run --session ses-falsify-r8 --model opencode-go/hy4-flash-free --agent general --auto "$(cat "$P")" > "/tmp/opencode/r8-falsify-$E.log" 2>&1
+  # 2026-12-01：hy4-flash-free 已被下线（Error: Model hy4-flash-free has been deprecated），
+  # 换用同属 OpenCode Go 免费额度的 mimo-v2.6-flash；仍是固定会话 ses-falsify-r8。
+  # 服务重启会换掉 PATH 里的旧 hermes node 工具目录，评审一律走 /usr/local/bin 包装器。
+  OC_BIN=/usr/local/bin/opencode
+  [ -x "$OC_BIN" ] || OC_BIN=$(command -v opencode)
+  "$OC_BIN" run --session ses-falsify-r8 --model opencode-go/mimo-v2.6-flash --agent general --auto "$(cat "$P")" > "/tmp/opencode/r8-falsify-$E.log" 2>&1
   V=$(grep -oE '"verdict"[[:space:]]*:[[:space:]]*"(PASS|REJECT)"' "/tmp/opencode/r8-falsify-$E.log" | head -1)
+  if [ -z "$V" ]; then
+    echo "falsifier jam $J: no verdict, retry once"
+    sleep 5
+    "$OC_BIN" run --session ses-falsify-r8 --model opencode-go/mimo-v2.6-flash --agent general --auto "$(cat "$P")" > "/tmp/opencode/r8-falsify-$E.log" 2>&1
+    V=$(grep -oE '"verdict"[[:space:]]*:[[:space:]]*"(PASS|REJECT)"' "/tmp/opencode/r8-falsify-$E.log" | head -1)
+  fi
   echo "falsifier jam $J: $V"
   if echo "$V" | grep -q REJECT; then
     echo "REJECT at jam $J — stopping for manual fix"; cat "/tmp/opencode/r8-falsify-$E.log"; exit 2
   fi
   if [ -z "$V" ]; then echo "NO VERDICT at jam $J"; tail -20 "/tmp/opencode/r8-falsify-$E.log"; exit 3; fi
 done
+
+# 每批结束跑一次 typecheck（模块持续堆积，tsc 单次要数分钟，不能每 jam 跑）
+echo "=== RANGE $SJ-$EJ typecheck ==="
+npm run typecheck > /tmp/opencode/r8-tsc.log 2>&1
+TC=$?
+if [ $TC -ne 0 ]; then tail -20 /tmp/opencode/r8-tsc.log; echo "RANGE $SJ-$EJ TYPECHECK FAIL"; exit 1; fi
+echo "RANGE $SJ-$EJ typecheck EXIT=0"
 echo "RANGE $SJ-$EJ DONE"

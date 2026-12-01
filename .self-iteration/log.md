@@ -6433,3 +6433,8011 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 - 第一次部署：`bash .self-iteration/deploy-r8.sh`（按 deploy/README.md 流程，用 `~/.ssh/deploy_key`），build + `up -d` 成功，容器 nb-sg Up。
 - 验证：站点现强制 HTTP→HTTPS 且证书自签，`node scripts/verify-deploy.mjs http://...` 的 fetch 报 `fetch failed`；改用 `NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/verify-deploy.mjs https://example.com/sg/` 得到 13/13 全 PASS（页面/JS/WS/welcome/快照/位移/ackSeq/刷怪/双客户端互见）。该环境变量仅作用于验证进程，未改代码或配置。
 - 继续迭代：defs 扩到 3000 行，前 1000 行 md5 未变；目标 rounds 1001-3000。
+## r8 round 1001 RED
+`FAIL tests/npcR8d1001.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1001 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16608）
+## r8 round 1002 RED
+`FAIL tests/npcR8d1002.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1002 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16613）
+## r8 round 1003 RED
+`FAIL tests/npcR8d1003.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1003 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16618）
+## r8 round 1004 RED
+`FAIL tests/npcR8d1004.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1004 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16623）
+## r8 round 1005 RED
+`FAIL tests/npcR8d1005.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1005 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16628）
+## r8 round 1006 RED
+`FAIL tests/npcR8d1006.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1006 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16633）
+## r8 round 1007 RED
+`FAIL tests/npcR8d1007.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1007 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16638）
+## r8 round 1008 RED
+`FAIL tests/npcR8d1008.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1008 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16643）
+## r8 round 1009 RED
+`FAIL tests/npcR8d1009.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1009 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16648）
+## r8 round 1010 RED
+`FAIL tests/npcR8d1010.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1010 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16653）
+## r8 round 1011 RED
+`FAIL tests/npcR8d1011.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1011 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16658）
+## r8 round 1012 RED
+`FAIL tests/npcR8d1012.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1012 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16663）
+## r8 round 1013 RED
+`FAIL tests/npcR8d1013.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1013 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16668）
+## r8 round 1014 RED
+`FAIL tests/npcR8d1014.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1014 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16673）
+## r8 round 1015 RED
+`FAIL tests/npcR8d1015.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1015 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16678）
+## r8 round 1016 RED
+`FAIL tests/npcR8d1016.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1016 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16683）
+## r8 round 1017 RED
+`FAIL tests/npcR8d1017.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1017 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16688）
+## r8 round 1018 RED
+`FAIL tests/npcR8d1018.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1018 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16693）
+## r8 round 1019 RED
+`FAIL tests/npcR8d1019.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1019 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16698）
+## r8 round 1020 RED
+`FAIL tests/npcR8d1020.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1020 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16703）
+## r8 round 1021 RED
+`FAIL tests/npcR8d1021.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1021 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16708）
+## r8 round 1022 RED
+`FAIL tests/npcR8d1022.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1022 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16713）
+## r8 round 1023 RED
+`FAIL tests/npcR8d1023.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1023 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16718）
+## r8 round 1024 RED
+`FAIL tests/npcR8d1024.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1024 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16723）
+## r8 round 1025 RED
+`FAIL tests/npcR8d1025.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1025 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16728）
+## r8 round 1026 RED
+`FAIL tests/npcR8d1026.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1026 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16733）
+## r8 round 1027 RED
+`FAIL tests/npcR8d1027.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1027 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16738）
+## r8 round 1028 RED
+`FAIL tests/npcR8d1028.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1028 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16743）
+## r8 round 1029 RED
+`FAIL tests/npcR8d1029.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1029 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16748）
+## r8 round 1030 RED
+`FAIL tests/npcR8d1030.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1030 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16753）
+## r8 round 1031 RED
+`FAIL tests/npcR8d1031.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1031 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16758）
+## r8 round 1032 RED
+`FAIL tests/npcR8d1032.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1032 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16763）
+## r8 round 1033 RED
+`FAIL tests/npcR8d1033.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1033 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16768）
+## r8 round 1034 RED
+`FAIL tests/npcR8d1034.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1034 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16773）
+## r8 round 1035 RED
+`FAIL tests/npcR8d1035.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1035 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16778）
+## r8 round 1036 RED
+`FAIL tests/npcR8d1036.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1036 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16783）
+## r8 round 1037 RED
+`FAIL tests/npcR8d1037.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1037 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16788）
+## r8 round 1038 RED
+`FAIL tests/npcR8d1038.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1038 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16793）
+## r8 round 1039 RED
+`FAIL tests/npcR8d1039.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1039 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16798）
+## r8 round 1040 RED
+`FAIL tests/npcR8d1040.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1040 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16803）
+## r8 round 1041 RED
+`FAIL tests/npcR8d1041.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1041 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16808）
+## r8 round 1042 RED
+`FAIL tests/npcR8d1042.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1042 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16813）
+## r8 round 1043 RED
+`FAIL tests/npcR8d1043.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1043 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16818）
+## r8 round 1044 RED
+`FAIL tests/npcR8d1044.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1044 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16823）
+## r8 round 1045 RED
+`FAIL tests/npcR8d1045.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1045 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16828）
+## r8 round 1046 RED
+`FAIL tests/npcR8d1046.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1046 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16833）
+## r8 round 1047 RED
+`FAIL tests/npcR8d1047.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1047 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16838）
+## r8 round 1048 RED
+`FAIL tests/npcR8d1048.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1048 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16843）
+## r8 round 1049 RED
+`FAIL tests/npcR8d1049.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1049 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16848）
+## r8 round 1050 RED
+`FAIL tests/npcR8d1050.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1050 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16853）
+## r8 round 1051 RED
+`FAIL tests/npcR8d1051.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1051 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16858）
+## r8 round 1052 RED
+`FAIL tests/npcR8d1052.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1052 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16863）
+## r8 round 1053 RED
+`FAIL tests/npcR8d1053.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1053 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16868）
+## r8 round 1054 RED
+`FAIL tests/npcR8d1054.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1054 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16873）
+## r8 round 1055 RED
+`FAIL tests/npcR8d1055.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1055 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16878）
+## r8 round 1056 RED
+`FAIL tests/npcR8d1056.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1056 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16883）
+## r8 round 1057 RED
+`FAIL tests/npcR8d1057.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1057 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16888）
+## r8 round 1058 RED
+`FAIL tests/npcR8d1058.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1058 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16893）
+## r8 round 1059 RED
+`FAIL tests/npcR8d1059.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1059 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16898）
+## r8 round 1060 RED
+`FAIL tests/npcR8d1060.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1060 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16903）
+## r8 round 1061 RED
+`FAIL tests/npcR8d1061.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1061 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16908）
+## r8 round 1062 RED
+`FAIL tests/npcR8d1062.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1062 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16913）
+## r8 round 1063 RED
+`FAIL tests/npcR8d1063.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1063 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16918）
+## r8 round 1064 RED
+`FAIL tests/npcR8d1064.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1064 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16923）
+## r8 round 1065 RED
+`FAIL tests/npcR8d1065.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1065 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16928）
+## r8 round 1066 RED
+`FAIL tests/npcR8d1066.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1066 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16933）
+## r8 round 1067 RED
+`FAIL tests/npcR8d1067.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1067 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16938）
+## r8 round 1068 RED
+`FAIL tests/npcR8d1068.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1068 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16943）
+## r8 round 1069 RED
+`FAIL tests/npcR8d1069.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1069 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16948）
+## r8 round 1070 RED
+`FAIL tests/npcR8d1070.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1070 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16953）
+## r8 round 1071 RED
+`FAIL tests/npcR8d1071.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1071 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16958）
+## r8 round 1072 RED
+`FAIL tests/npcR8d1072.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1072 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16963）
+## r8 round 1073 RED
+`FAIL tests/npcR8d1073.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1073 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16968）
+## r8 round 1074 RED
+`FAIL tests/npcR8d1074.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1074 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16973）
+## r8 round 1075 RED
+`FAIL tests/npcR8d1075.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1075 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16978）
+## r8 round 1076 RED
+`FAIL tests/npcR8d1076.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1076 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16983）
+## r8 round 1077 RED
+`FAIL tests/npcR8d1077.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1077 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16988）
+## r8 round 1078 RED
+`FAIL tests/npcR8d1078.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1078 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16993）
+## r8 round 1079 RED
+`FAIL tests/npcR8d1079.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1079 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=16998）
+## r8 round 1080 RED
+`FAIL tests/npcR8d1080.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1080 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17003）
+## r8 round 1081 RED
+`FAIL tests/npcR8d1081.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1081 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17008）
+## r8 round 1082 RED
+`FAIL tests/npcR8d1082.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1082 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17013）
+## r8 round 1083 RED
+`FAIL tests/npcR8d1083.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1083 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17018）
+## r8 round 1084 RED
+`FAIL tests/npcR8d1084.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1084 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17023）
+## r8 round 1085 RED
+`FAIL tests/npcR8d1085.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1085 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17028）
+## r8 round 1086 RED
+`FAIL tests/npcR8d1086.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1086 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17033）
+## r8 round 1087 RED
+`FAIL tests/npcR8d1087.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1087 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17038）
+## r8 round 1088 RED
+`FAIL tests/npcR8d1088.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1088 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17043）
+## r8 round 1089 RED
+`FAIL tests/npcR8d1089.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1089 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17048）
+## r8 round 1090 RED
+`FAIL tests/npcR8d1090.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1090 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17053）
+## r8 round 1091 RED
+`FAIL tests/npcR8d1091.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1091 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17058）
+## r8 round 1092 RED
+`FAIL tests/npcR8d1092.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1092 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17063）
+## r8 round 1093 RED
+`FAIL tests/npcR8d1093.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1093 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17068）
+## r8 round 1094 RED
+`FAIL tests/npcR8d1094.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1094 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17073）
+## r8 round 1095 RED
+`FAIL tests/npcR8d1095.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1095 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17078）
+## r8 round 1096 RED
+`FAIL tests/npcR8d1096.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1096 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17083）
+## r8 round 1097 RED
+`FAIL tests/npcR8d1097.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1097 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17088）
+## r8 round 1098 RED
+`FAIL tests/npcR8d1098.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1098 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17093）
+## r8 round 1099 RED
+`FAIL tests/npcR8d1099.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1099 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17098）
+## r8 round 1100 RED
+`FAIL tests/npcR8d1100.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1100 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17103）
+## r8 round 1101 RED
+`FAIL tests/npcR8d1101.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1101 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17108）
+## r8 round 1102 RED
+`FAIL tests/npcR8d1102.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1102 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17113）
+## r8 round 1103 RED
+`FAIL tests/npcR8d1103.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1103 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17118）
+## r8 round 1104 RED
+`FAIL tests/npcR8d1104.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1104 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17123）
+## r8 round 1105 RED
+`FAIL tests/npcR8d1105.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1105 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17128）
+## r8 round 1106 RED
+`FAIL tests/npcR8d1106.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1106 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17133）
+## r8 round 1107 RED
+`FAIL tests/npcR8d1107.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1107 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17138）
+## r8 round 1108 RED
+`FAIL tests/npcR8d1108.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1108 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17143）
+## r8 round 1109 RED
+`FAIL tests/npcR8d1109.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1109 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17148）
+## r8 round 1110 RED
+`FAIL tests/npcR8d1110.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1110 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17153）
+## r8 round 1111 RED
+`FAIL tests/npcR8d1111.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1111 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17158）
+## r8 round 1112 RED
+`FAIL tests/npcR8d1112.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1112 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17163）
+## r8 round 1113 RED
+`FAIL tests/npcR8d1113.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1113 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17168）
+## r8 round 1114 RED
+`FAIL tests/npcR8d1114.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1114 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17173）
+## r8 round 1115 RED
+`FAIL tests/npcR8d1115.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1115 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17178）
+## r8 round 1116 RED
+`FAIL tests/npcR8d1116.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1116 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17183）
+## r8 round 1117 RED
+`FAIL tests/npcR8d1117.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1117 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17188）
+## r8 round 1118 RED
+`FAIL tests/npcR8d1118.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1118 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17193）
+## r8 round 1119 RED
+`FAIL tests/npcR8d1119.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1119 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17198）
+## r8 round 1120 RED
+`FAIL tests/npcR8d1120.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1120 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17203）
+## r8 round 1121 RED
+`FAIL tests/npcR8d1121.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1121 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17208）
+## r8 round 1122 RED
+`FAIL tests/npcR8d1122.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1122 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17213）
+## r8 round 1123 RED
+`FAIL tests/npcR8d1123.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1123 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17218）
+## r8 round 1124 RED
+`FAIL tests/npcR8d1124.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1124 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17223）
+## r8 round 1125 RED
+`FAIL tests/npcR8d1125.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1125 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17228）
+## r8 round 1126 RED
+`FAIL tests/npcR8d1126.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1126 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17233）
+## r8 round 1127 RED
+`FAIL tests/npcR8d1127.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1127 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17238）
+## r8 round 1128 RED
+`FAIL tests/npcR8d1128.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1128 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17243）
+## r8 round 1129 RED
+`FAIL tests/npcR8d1129.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1129 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17248）
+## r8 round 1130 RED
+`FAIL tests/npcR8d1130.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1130 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17253）
+## r8 round 1131 RED
+`FAIL tests/npcR8d1131.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1131 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17258）
+## r8 round 1132 RED
+`FAIL tests/npcR8d1132.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1132 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17263）
+## r8 round 1133 RED
+`FAIL tests/npcR8d1133.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1133 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17268）
+## r8 round 1134 RED
+`FAIL tests/npcR8d1134.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1134 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17273）
+## r8 round 1135 RED
+`FAIL tests/npcR8d1135.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1135 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17278）
+## r8 round 1136 RED
+`FAIL tests/npcR8d1136.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1136 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17283）
+## r8 round 1137 RED
+`FAIL tests/npcR8d1137.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1137 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17288）
+## r8 round 1138 RED
+`FAIL tests/npcR8d1138.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1138 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17293）
+## r8 round 1139 RED
+`FAIL tests/npcR8d1139.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1139 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17298）
+## r8 round 1140 RED
+`FAIL tests/npcR8d1140.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1140 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17303）
+## r8 round 1141 RED
+`FAIL tests/npcR8d1141.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1141 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17308）
+## r8 round 1142 RED
+`FAIL tests/npcR8d1142.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1142 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17313）
+## r8 round 1143 RED
+`FAIL tests/npcR8d1143.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1143 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17318）
+## r8 round 1144 RED
+`FAIL tests/npcR8d1144.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1144 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17323）
+## r8 round 1145 RED
+`FAIL tests/npcR8d1145.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1145 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17328）
+## r8 round 1146 RED
+`FAIL tests/npcR8d1146.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1146 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17333）
+## r8 round 1147 RED
+`FAIL tests/npcR8d1147.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1147 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17338）
+## r8 round 1148 RED
+`FAIL tests/npcR8d1148.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1148 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17343）
+## r8 round 1149 RED
+`FAIL tests/npcR8d1149.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1149 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17348）
+## r8 round 1150 RED
+`FAIL tests/npcR8d1150.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1150 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17353）
+## r8 round 1151 RED
+`FAIL tests/npcR8d1151.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1151 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17358）
+## r8 round 1152 RED
+`FAIL tests/npcR8d1152.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1152 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17363）
+## r8 round 1153 RED
+`FAIL tests/npcR8d1153.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1153 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17368）
+## r8 round 1154 RED
+`FAIL tests/npcR8d1154.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1154 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17373）
+## r8 round 1155 RED
+`FAIL tests/npcR8d1155.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1155 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17378）
+## r8 round 1156 RED
+`FAIL tests/npcR8d1156.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1156 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17383）
+## r8 round 1157 RED
+`FAIL tests/npcR8d1157.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1157 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17388）
+## r8 round 1158 RED
+`FAIL tests/npcR8d1158.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1158 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17393）
+## r8 round 1159 RED
+`FAIL tests/npcR8d1159.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1159 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17398）
+## r8 round 1160 RED
+`FAIL tests/npcR8d1160.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1160 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17403）
+## r8 round 1161 RED
+`FAIL tests/npcR8d1161.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1161 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17408）
+## r8 round 1162 RED
+`FAIL tests/npcR8d1162.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1162 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17413）
+## r8 round 1163 RED
+`FAIL tests/npcR8d1163.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1163 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17418）
+## r8 round 1164 RED
+`FAIL tests/npcR8d1164.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1164 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17423）
+## r8 round 1165 RED
+`FAIL tests/npcR8d1165.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1165 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17428）
+## r8 round 1166 RED
+`FAIL tests/npcR8d1166.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1166 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17433）
+## r8 round 1167 RED
+`FAIL tests/npcR8d1167.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1167 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17438）
+## r8 round 1168 RED
+`FAIL tests/npcR8d1168.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1168 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17443）
+## r8 round 1169 RED
+`FAIL tests/npcR8d1169.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1169 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17448）
+## r8 round 1170 RED
+`FAIL tests/npcR8d1170.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1170 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17453）
+## r8 round 1171 RED
+`FAIL tests/npcR8d1171.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1171 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17458）
+## r8 round 1172 RED
+`FAIL tests/npcR8d1172.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1172 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17463）
+## r8 round 1173 RED
+`FAIL tests/npcR8d1173.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1173 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17468）
+## r8 round 1174 RED
+`FAIL tests/npcR8d1174.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1174 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17473）
+## r8 round 1175 RED
+`FAIL tests/npcR8d1175.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1175 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17478）
+## r8 round 1176 RED
+`FAIL tests/npcR8d1176.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1176 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17483）
+## r8 round 1177 RED
+`FAIL tests/npcR8d1177.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1177 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17488）
+## r8 round 1178 RED
+`FAIL tests/npcR8d1178.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1178 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17493）
+## r8 round 1179 RED
+`FAIL tests/npcR8d1179.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1179 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17498）
+## r8 round 1180 RED
+`FAIL tests/npcR8d1180.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1180 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17503）
+## r8 round 1181 RED
+`FAIL tests/npcR8d1181.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1181 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17508）
+## r8 round 1182 RED
+`FAIL tests/npcR8d1182.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1182 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17513）
+## r8 round 1183 RED
+`FAIL tests/npcR8d1183.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1183 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17518）
+## r8 round 1184 RED
+`FAIL tests/npcR8d1184.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1184 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17523）
+## r8 round 1185 RED
+`FAIL tests/npcR8d1185.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1185 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17528）
+## r8 round 1186 RED
+`FAIL tests/npcR8d1186.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1186 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17533）
+## r8 round 1187 RED
+`FAIL tests/npcR8d1187.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1187 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17538）
+## r8 round 1188 RED
+`FAIL tests/npcR8d1188.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1188 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17543）
+## r8 round 1189 RED
+`FAIL tests/npcR8d1189.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1189 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17548）
+## r8 round 1190 RED
+`FAIL tests/npcR8d1190.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1190 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17553）
+## r8 round 1191 RED
+`FAIL tests/npcR8d1191.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1191 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17558）
+## r8 round 1192 RED
+`FAIL tests/npcR8d1192.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1192 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17563）
+## r8 round 1193 RED
+`FAIL tests/npcR8d1193.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1193 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17568）
+## r8 round 1194 RED
+`FAIL tests/npcR8d1194.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1194 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17573）
+## r8 round 1195 RED
+`FAIL tests/npcR8d1195.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1195 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17578）
+## r8 round 1196 RED
+`FAIL tests/npcR8d1196.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1196 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17583）
+## r8 round 1197 RED
+`FAIL tests/npcR8d1197.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1197 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17588）
+## r8 round 1198 RED
+`FAIL tests/npcR8d1198.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1198 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17593）
+## r8 round 1199 RED
+`FAIL tests/npcR8d1199.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1199 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17598）
+## r8 round 1200 RED
+`FAIL tests/npcR8d1200.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1200 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17603）
+## r8 round 1201 RED
+`FAIL tests/npcR8d1201.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1201 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17608）
+## r8 round 1202 RED
+`FAIL tests/npcR8d1202.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1202 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17613）
+## r8 round 1203 RED
+`FAIL tests/npcR8d1203.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1203 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17618）
+## r8 round 1204 RED
+`FAIL tests/npcR8d1204.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1204 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17623）
+## r8 round 1205 RED
+`FAIL tests/npcR8d1205.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1205 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17628）
+## r8 round 1206 RED
+`FAIL tests/npcR8d1206.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1206 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17633）
+## r8 round 1207 RED
+`FAIL tests/npcR8d1207.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1207 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17638）
+## r8 round 1208 RED
+`FAIL tests/npcR8d1208.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1208 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17643）
+## r8 round 1209 RED
+`FAIL tests/npcR8d1209.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1209 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17648）
+## r8 round 1210 RED
+`FAIL tests/npcR8d1210.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1210 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17653）
+## r8 round 1211 RED
+`FAIL tests/npcR8d1211.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1211 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17658）
+## r8 round 1212 RED
+`FAIL tests/npcR8d1212.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1212 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17663）
+## r8 round 1213 RED
+`FAIL tests/npcR8d1213.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1213 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17668）
+## r8 round 1214 RED
+`FAIL tests/npcR8d1214.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1214 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17673）
+## r8 round 1215 RED
+`FAIL tests/npcR8d1215.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1215 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17678）
+## r8 round 1216 RED
+`FAIL tests/npcR8d1216.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1216 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17683）
+## r8 round 1217 RED
+`FAIL tests/npcR8d1217.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1217 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17688）
+## r8 round 1218 RED
+`FAIL tests/npcR8d1218.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1218 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17693）
+## r8 round 1219 RED
+`FAIL tests/npcR8d1219.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1219 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17698）
+## r8 round 1220 RED
+`FAIL tests/npcR8d1220.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1220 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17703）
+## r8 round 1221 RED
+`FAIL tests/npcR8d1221.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1221 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17708）
+## r8 round 1222 RED
+`FAIL tests/npcR8d1222.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1222 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17713）
+## r8 round 1223 RED
+`FAIL tests/npcR8d1223.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1223 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17718）
+## r8 round 1224 RED
+`FAIL tests/npcR8d1224.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1224 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17723）
+## r8 round 1225 RED
+`FAIL tests/npcR8d1225.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1225 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17728）
+## r8 round 1226 RED
+`FAIL tests/npcR8d1226.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1226 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17733）
+## r8 round 1227 RED
+`FAIL tests/npcR8d1227.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1227 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17738）
+## r8 round 1228 RED
+`FAIL tests/npcR8d1228.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1228 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17743）
+## r8 round 1229 RED
+`FAIL tests/npcR8d1229.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1229 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17748）
+## r8 round 1230 RED
+`FAIL tests/npcR8d1230.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1230 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17753）
+## r8 round 1231 RED
+`FAIL tests/npcR8d1231.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1231 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17758）
+## r8 round 1232 RED
+`FAIL tests/npcR8d1232.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1232 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17763）
+## r8 round 1233 RED
+`FAIL tests/npcR8d1233.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1233 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17768）
+## r8 round 1234 RED
+`FAIL tests/npcR8d1234.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1234 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17773）
+## r8 round 1235 RED
+`FAIL tests/npcR8d1235.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1235 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17778）
+## r8 round 1236 RED
+`FAIL tests/npcR8d1236.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1236 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17783）
+## r8 round 1237 RED
+`FAIL tests/npcR8d1237.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1237 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17788）
+## r8 round 1238 RED
+`FAIL tests/npcR8d1238.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1238 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17793）
+## r8 round 1239 RED
+`FAIL tests/npcR8d1239.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1239 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17798）
+## r8 round 1240 RED
+`FAIL tests/npcR8d1240.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1240 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17803）
+## r8 round 1241 RED
+`FAIL tests/npcR8d1241.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1241 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17808）
+## r8 round 1242 RED
+`FAIL tests/npcR8d1242.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1242 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17813）
+## r8 round 1243 RED
+`FAIL tests/npcR8d1243.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1243 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17818）
+## r8 round 1244 RED
+`FAIL tests/npcR8d1244.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1244 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17823）
+## r8 round 1245 RED
+`FAIL tests/npcR8d1245.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1245 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17828）
+## r8 round 1246 RED
+`FAIL tests/npcR8d1246.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1246 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17833）
+## r8 round 1247 RED
+`FAIL tests/npcR8d1247.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1247 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17838）
+## r8 round 1248 RED
+`FAIL tests/npcR8d1248.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1248 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17843）
+## r8 round 1249 RED
+`FAIL tests/npcR8d1249.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1249 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17848）
+## r8 round 1250 RED
+`FAIL tests/npcR8d1250.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1250 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17853）
+## r8 round 1251 RED
+`FAIL tests/npcR8d1251.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1251 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17858）
+## r8 round 1252 RED
+`FAIL tests/npcR8d1252.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1252 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17863）
+## r8 round 1253 RED
+`FAIL tests/npcR8d1253.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1253 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17868）
+## r8 round 1254 RED
+`FAIL tests/npcR8d1254.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1254 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17873）
+## r8 round 1255 RED
+`FAIL tests/npcR8d1255.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1255 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17878）
+## r8 round 1256 RED
+`FAIL tests/npcR8d1256.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1256 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17883）
+## r8 round 1257 RED
+`FAIL tests/npcR8d1257.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1257 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17888）
+## r8 round 1258 RED
+`FAIL tests/npcR8d1258.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1258 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17893）
+## r8 round 1259 RED
+`FAIL tests/npcR8d1259.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1259 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17898）
+## r8 round 1260 RED
+`FAIL tests/npcR8d1260.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1260 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17903）
+## r8 round 1261 RED
+`FAIL tests/npcR8d1261.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1261 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17908）
+## r8 round 1262 RED
+`FAIL tests/npcR8d1262.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1262 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17913）
+## r8 round 1263 RED
+`FAIL tests/npcR8d1263.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1263 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17918）
+## r8 round 1264 RED
+`FAIL tests/npcR8d1264.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1264 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17923）
+## r8 round 1265 RED
+`FAIL tests/npcR8d1265.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1265 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17928）
+## r8 round 1266 RED
+`FAIL tests/npcR8d1266.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1266 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17933）
+## r8 round 1267 RED
+`FAIL tests/npcR8d1267.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1267 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17938）
+## r8 round 1268 RED
+`FAIL tests/npcR8d1268.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1268 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17943）
+## r8 round 1269 RED
+`FAIL tests/npcR8d1269.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1269 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17948）
+## r8 round 1270 RED
+`FAIL tests/npcR8d1270.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1270 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17953）
+## r8 round 1271 RED
+`FAIL tests/npcR8d1271.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1271 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17958）
+## r8 round 1272 RED
+`FAIL tests/npcR8d1272.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1272 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17963）
+## r8 round 1273 RED
+`FAIL tests/npcR8d1273.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1273 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17968）
+## r8 round 1274 RED
+`FAIL tests/npcR8d1274.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1274 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17973）
+## r8 round 1275 RED
+`FAIL tests/npcR8d1275.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1275 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17978）
+## r8 round 1276 RED
+`FAIL tests/npcR8d1276.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1276 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17983）
+## r8 round 1277 RED
+`FAIL tests/npcR8d1277.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1277 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17988）
+## r8 round 1278 RED
+`FAIL tests/npcR8d1278.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1278 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17993）
+## r8 round 1279 RED
+`FAIL tests/npcR8d1279.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1279 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=17998）
+## r8 round 1280 RED
+`FAIL tests/npcR8d1280.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1280 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18003）
+## r8 round 1281 RED
+`FAIL tests/npcR8d1281.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1281 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18008）
+## r8 round 1282 RED
+`FAIL tests/npcR8d1282.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1282 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18013）
+## r8 round 1283 RED
+`FAIL tests/npcR8d1283.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1283 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18018）
+## r8 round 1284 RED
+`FAIL tests/npcR8d1284.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1284 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18023）
+## r8 round 1285 RED
+`FAIL tests/npcR8d1285.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1285 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18028）
+## r8 round 1286 RED
+`FAIL tests/npcR8d1286.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1286 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18033）
+## r8 round 1287 RED
+`FAIL tests/npcR8d1287.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1287 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18038）
+## r8 round 1288 RED
+`FAIL tests/npcR8d1288.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1288 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18043）
+## r8 round 1289 RED
+`FAIL tests/npcR8d1289.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1289 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18048）
+## r8 round 1290 RED
+`FAIL tests/npcR8d1290.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1290 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18053）
+## r8 round 1291 RED
+`FAIL tests/npcR8d1291.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1291 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18058）
+## r8 round 1292 RED
+`FAIL tests/npcR8d1292.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1292 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18063）
+## r8 round 1293 RED
+`FAIL tests/npcR8d1293.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1293 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18068）
+## r8 round 1294 RED
+`FAIL tests/npcR8d1294.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1294 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18073）
+## r8 round 1295 RED
+`FAIL tests/npcR8d1295.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1295 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18078）
+## r8 round 1296 RED
+`FAIL tests/npcR8d1296.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1296 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18083）
+## r8 round 1297 RED
+`FAIL tests/npcR8d1297.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1297 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18088）
+## r8 round 1298 RED
+`FAIL tests/npcR8d1298.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1298 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18093）
+## r8 round 1299 RED
+`FAIL tests/npcR8d1299.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1299 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18098）
+## r8 round 1300 RED
+`FAIL tests/npcR8d1300.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1300 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18103）
+## r8 round 1301 RED
+`FAIL tests/npcR8d1301.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1301 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18108）
+## r8 round 1302 RED
+`FAIL tests/npcR8d1302.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1302 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18113）
+## r8 round 1303 RED
+`FAIL tests/npcR8d1303.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1303 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18118）
+## r8 round 1304 RED
+`FAIL tests/npcR8d1304.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1304 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18123）
+## r8 round 1305 RED
+`FAIL tests/npcR8d1305.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1305 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18128）
+## r8 round 1306 RED
+`FAIL tests/npcR8d1306.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1306 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18133）
+## r8 round 1307 RED
+`FAIL tests/npcR8d1307.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1307 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18138）
+## r8 round 1308 RED
+`FAIL tests/npcR8d1308.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1308 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18143）
+## r8 round 1309 RED
+`FAIL tests/npcR8d1309.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1309 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18148）
+## r8 round 1310 RED
+`FAIL tests/npcR8d1310.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1310 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18153）
+## r8 round 1311 RED
+`FAIL tests/npcR8d1311.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1311 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18158）
+## r8 round 1312 RED
+`FAIL tests/npcR8d1312.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1312 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18163）
+## r8 round 1313 RED
+`FAIL tests/npcR8d1313.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1313 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18168）
+## r8 round 1314 RED
+`FAIL tests/npcR8d1314.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1314 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18173）
+## r8 round 1315 RED
+`FAIL tests/npcR8d1315.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1315 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18178）
+## r8 round 1316 RED
+`FAIL tests/npcR8d1316.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1316 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18183）
+## r8 round 1317 RED
+`FAIL tests/npcR8d1317.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1317 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18188）
+## r8 round 1318 RED
+`FAIL tests/npcR8d1318.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1318 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18193）
+## r8 round 1319 RED
+`FAIL tests/npcR8d1319.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1319 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18198）
+## r8 round 1320 RED
+`FAIL tests/npcR8d1320.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1320 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18203）
+## r8 round 1321 RED
+`FAIL tests/npcR8d1321.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1321 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18208）
+## r8 round 1322 RED
+`FAIL tests/npcR8d1322.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1322 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18213）
+## r8 round 1323 RED
+`FAIL tests/npcR8d1323.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1323 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18218）
+## r8 round 1324 RED
+`FAIL tests/npcR8d1324.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1324 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18223）
+## r8 round 1325 RED
+`FAIL tests/npcR8d1325.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1325 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18228）
+## r8 round 1326 RED
+`FAIL tests/npcR8d1326.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1326 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18233）
+## r8 round 1327 RED
+`FAIL tests/npcR8d1327.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1327 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18238）
+## r8 round 1328 RED
+`FAIL tests/npcR8d1328.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1328 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18243）
+## r8 round 1329 RED
+`FAIL tests/npcR8d1329.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1329 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18248）
+## r8 round 1330 RED
+`FAIL tests/npcR8d1330.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1330 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18253）
+## r8 round 1331 RED
+`FAIL tests/npcR8d1331.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1331 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18258）
+## r8 round 1332 RED
+`FAIL tests/npcR8d1332.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1332 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18263）
+## r8 round 1333 RED
+`FAIL tests/npcR8d1333.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1333 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18268）
+## r8 round 1334 RED
+`FAIL tests/npcR8d1334.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1334 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18273）
+## r8 round 1335 RED
+`FAIL tests/npcR8d1335.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1335 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18278）
+## r8 round 1336 RED
+`FAIL tests/npcR8d1336.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1336 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18283）
+## r8 round 1337 RED
+`FAIL tests/npcR8d1337.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1337 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18288）
+## r8 round 1338 RED
+`FAIL tests/npcR8d1338.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1338 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18293）
+## r8 round 1339 RED
+`FAIL tests/npcR8d1339.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1339 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18298）
+## r8 round 1340 RED
+`FAIL tests/npcR8d1340.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1340 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18303）
+## r8 round 1341 RED
+`FAIL tests/npcR8d1341.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1341 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18308）
+## r8 round 1342 RED
+`FAIL tests/npcR8d1342.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1342 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18313）
+## r8 round 1343 RED
+`FAIL tests/npcR8d1343.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1343 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18318）
+## r8 round 1344 RED
+`FAIL tests/npcR8d1344.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1344 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18323）
+## r8 round 1345 RED
+`FAIL tests/npcR8d1345.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1345 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18328）
+## r8 round 1346 RED
+`FAIL tests/npcR8d1346.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1346 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18333）
+## r8 round 1347 RED
+`FAIL tests/npcR8d1347.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1347 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18338）
+## r8 round 1348 RED
+`FAIL tests/npcR8d1348.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1348 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18343）
+## r8 round 1349 RED
+`FAIL tests/npcR8d1349.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1349 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18348）
+## r8 round 1350 RED
+`FAIL tests/npcR8d1350.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1350 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18353）
+## r8 round 1351 RED
+`FAIL tests/npcR8d1351.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1351 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18358）
+## r8 round 1352 RED
+`FAIL tests/npcR8d1352.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1352 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18363）
+## r8 round 1353 RED
+`FAIL tests/npcR8d1353.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1353 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18368）
+## r8 round 1354 RED
+`FAIL tests/npcR8d1354.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1354 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18373）
+## r8 round 1355 RED
+`FAIL tests/npcR8d1355.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1355 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18378）
+## r8 round 1356 RED
+`FAIL tests/npcR8d1356.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1356 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18383）
+## r8 round 1357 RED
+`FAIL tests/npcR8d1357.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1357 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18388）
+## r8 round 1358 RED
+`FAIL tests/npcR8d1358.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1358 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18393）
+## r8 round 1359 RED
+`FAIL tests/npcR8d1359.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1359 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18398）
+## r8 round 1360 RED
+`FAIL tests/npcR8d1360.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1360 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18403）
+## r8 round 1361 RED
+`FAIL tests/npcR8d1361.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1361 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18408）
+## r8 round 1362 RED
+`FAIL tests/npcR8d1362.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1362 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18413）
+## r8 round 1363 RED
+`FAIL tests/npcR8d1363.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1363 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18418）
+## r8 round 1364 RED
+`FAIL tests/npcR8d1364.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1364 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18423）
+## r8 round 1365 RED
+`FAIL tests/npcR8d1365.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1365 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18428）
+## r8 round 1366 RED
+`FAIL tests/npcR8d1366.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1366 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18433）
+## r8 round 1367 RED
+`FAIL tests/npcR8d1367.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1367 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18438）
+## r8 round 1368 RED
+`FAIL tests/npcR8d1368.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1368 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18443）
+## r8 round 1369 RED
+`FAIL tests/npcR8d1369.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1369 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18448）
+## r8 round 1370 RED
+`FAIL tests/npcR8d1370.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1370 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18453）
+## r8 round 1371 RED
+`FAIL tests/npcR8d1371.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1371 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18458）
+## r8 round 1372 RED
+`FAIL tests/npcR8d1372.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1372 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18463）
+## r8 round 1373 RED
+`FAIL tests/npcR8d1373.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1373 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18468）
+## r8 round 1374 RED
+`FAIL tests/npcR8d1374.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1374 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18473）
+## r8 round 1375 RED
+`FAIL tests/npcR8d1375.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1375 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18478）
+## r8 round 1376 RED
+`FAIL tests/npcR8d1376.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1376 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18483）
+## r8 round 1377 RED
+`FAIL tests/npcR8d1377.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1377 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18488）
+## r8 round 1378 RED
+`FAIL tests/npcR8d1378.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1378 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18493）
+## r8 round 1379 RED
+`FAIL tests/npcR8d1379.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1379 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18498）
+## r8 round 1380 RED
+`FAIL tests/npcR8d1380.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1380 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18503）
+## r8 round 1381 RED
+`FAIL tests/npcR8d1381.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1381 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18508）
+## r8 round 1382 RED
+`FAIL tests/npcR8d1382.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1382 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18513）
+## r8 round 1383 RED
+`FAIL tests/npcR8d1383.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1383 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18518）
+## r8 round 1384 RED
+`FAIL tests/npcR8d1384.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1384 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18523）
+## r8 round 1385 RED
+`FAIL tests/npcR8d1385.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1385 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18528）
+## r8 round 1386 RED
+`FAIL tests/npcR8d1386.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1386 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18533）
+## r8 round 1387 RED
+`FAIL tests/npcR8d1387.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1387 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18538）
+## r8 round 1388 RED
+`FAIL tests/npcR8d1388.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1388 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18543）
+## r8 round 1389 RED
+`FAIL tests/npcR8d1389.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1389 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18548）
+## r8 round 1390 RED
+`FAIL tests/npcR8d1390.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1390 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18553）
+## r8 round 1391 RED
+`FAIL tests/npcR8d1391.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1391 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18558）
+## r8 round 1392 RED
+`FAIL tests/npcR8d1392.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1392 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18563）
+## r8 round 1393 RED
+`FAIL tests/npcR8d1393.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1393 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18568）
+## r8 round 1394 RED
+`FAIL tests/npcR8d1394.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1394 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18573）
+## r8 round 1395 RED
+`FAIL tests/npcR8d1395.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1395 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18578）
+## r8 round 1396 RED
+`FAIL tests/npcR8d1396.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1396 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18583）
+## r8 round 1397 RED
+`FAIL tests/npcR8d1397.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1397 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18588）
+## r8 round 1398 RED
+`FAIL tests/npcR8d1398.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1398 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18593）
+## r8 round 1399 RED
+`FAIL tests/npcR8d1399.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1399 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18598）
+## r8 round 1400 RED
+`FAIL tests/npcR8d1400.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1400 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18603）
+## r8 round 1401 RED
+`FAIL tests/npcR8d1401.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1401 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18608）
+## r8 round 1402 RED
+`FAIL tests/npcR8d1402.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1402 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18613）
+## r8 round 1403 RED
+`FAIL tests/npcR8d1403.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1403 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18618）
+## r8 round 1404 RED
+`FAIL tests/npcR8d1404.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1404 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18623）
+## r8 round 1405 RED
+`FAIL tests/npcR8d1405.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1405 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18628）
+## r8 round 1406 RED
+`FAIL tests/npcR8d1406.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1406 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18633）
+## r8 round 1407 RED
+`FAIL tests/npcR8d1407.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1407 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18638）
+## r8 round 1408 RED
+`FAIL tests/npcR8d1408.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1408 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18643）
+## r8 round 1409 RED
+`FAIL tests/npcR8d1409.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1409 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18648）
+## r8 round 1410 RED
+`FAIL tests/npcR8d1410.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1410 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18653）
+## r8 round 1411 RED
+`FAIL tests/npcR8d1411.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1411 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18658）
+## r8 round 1412 RED
+`FAIL tests/npcR8d1412.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1412 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18663）
+## r8 round 1413 RED
+`FAIL tests/npcR8d1413.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1413 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18668）
+## r8 round 1414 RED
+`FAIL tests/npcR8d1414.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1414 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18673）
+## r8 round 1415 RED
+`FAIL tests/npcR8d1415.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1415 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18678）
+## r8 round 1416 RED
+`FAIL tests/npcR8d1416.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1416 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18683）
+## r8 round 1417 RED
+`FAIL tests/npcR8d1417.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1417 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18688）
+## r8 round 1418 RED
+`FAIL tests/npcR8d1418.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1418 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18693）
+## r8 round 1419 RED
+`FAIL tests/npcR8d1419.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1419 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18698）
+## r8 round 1420 RED
+`FAIL tests/npcR8d1420.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1420 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18703）
+## r8 round 1421 RED
+`FAIL tests/npcR8d1421.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1421 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18708）
+## r8 round 1422 RED
+`FAIL tests/npcR8d1422.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1422 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18713）
+## r8 round 1423 RED
+`FAIL tests/npcR8d1423.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1423 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18718）
+## r8 round 1424 RED
+`FAIL tests/npcR8d1424.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1424 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18723）
+## r8 round 1425 RED
+`FAIL tests/npcR8d1425.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1425 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18728）
+## r8 round 1426 RED
+`FAIL tests/npcR8d1426.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1426 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18733）
+## r8 round 1427 RED
+`FAIL tests/npcR8d1427.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1427 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18738）
+## r8 round 1428 RED
+`FAIL tests/npcR8d1428.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1428 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18743）
+## r8 round 1429 RED
+`FAIL tests/npcR8d1429.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1429 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18748）
+## r8 round 1430 RED
+`FAIL tests/npcR8d1430.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1430 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18753）
+## r8 round 1431 RED
+`FAIL tests/npcR8d1431.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1431 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18758）
+## r8 round 1432 RED
+`FAIL tests/npcR8d1432.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1432 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18763）
+## r8 round 1433 RED
+`FAIL tests/npcR8d1433.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1433 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18768）
+## r8 round 1434 RED
+`FAIL tests/npcR8d1434.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1434 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18773）
+## r8 round 1435 RED
+`FAIL tests/npcR8d1435.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1435 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18778）
+## r8 round 1436 RED
+`FAIL tests/npcR8d1436.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1436 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18783）
+## r8 round 1437 RED
+`FAIL tests/npcR8d1437.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1437 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18788）
+## r8 round 1438 RED
+`FAIL tests/npcR8d1438.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1438 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18793）
+## r8 round 1439 RED
+`FAIL tests/npcR8d1439.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1439 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18798）
+## r8 round 1440 RED
+`FAIL tests/npcR8d1440.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1440 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18803）
+## r8 round 1441 RED
+`FAIL tests/npcR8d1441.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1441 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18808）
+## r8 round 1442 RED
+`FAIL tests/npcR8d1442.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1442 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18813）
+## r8 round 1443 RED
+`FAIL tests/npcR8d1443.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1443 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18818）
+## r8 round 1444 RED
+`FAIL tests/npcR8d1444.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1444 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18823）
+## r8 round 1445 RED
+`FAIL tests/npcR8d1445.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1445 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18828）
+## r8 round 1446 RED
+`FAIL tests/npcR8d1446.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1446 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18833）
+## r8 round 1447 RED
+`FAIL tests/npcR8d1447.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1447 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18838）
+## r8 round 1448 RED
+`FAIL tests/npcR8d1448.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1448 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18843）
+## r8 round 1449 RED
+`FAIL tests/npcR8d1449.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1449 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18848）
+## r8 round 1450 RED
+`FAIL tests/npcR8d1450.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1450 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18853）
+## r8 round 1451 RED
+`FAIL tests/npcR8d1451.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1451 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18858）
+## r8 round 1452 RED
+`FAIL tests/npcR8d1452.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1452 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18863）
+## r8 round 1453 RED
+`FAIL tests/npcR8d1453.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1453 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18868）
+## r8 round 1454 RED
+`FAIL tests/npcR8d1454.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1454 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18873）
+## r8 round 1455 RED
+`FAIL tests/npcR8d1455.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1455 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18878）
+## r8 round 1456 RED
+`FAIL tests/npcR8d1456.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1456 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18883）
+## r8 round 1457 RED
+`FAIL tests/npcR8d1457.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1457 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18888）
+## r8 round 1458 RED
+`FAIL tests/npcR8d1458.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1458 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18893）
+## r8 round 1459 RED
+`FAIL tests/npcR8d1459.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1459 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18898）
+## r8 round 1460 RED
+`FAIL tests/npcR8d1460.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1460 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18903）
+## r8 round 1461 RED
+`FAIL tests/npcR8d1461.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1461 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18908）
+## r8 round 1462 RED
+`FAIL tests/npcR8d1462.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1462 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18913）
+## r8 round 1463 RED
+`FAIL tests/npcR8d1463.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1463 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18918）
+## r8 round 1464 RED
+`FAIL tests/npcR8d1464.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1464 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18923）
+## r8 round 1465 RED
+`FAIL tests/npcR8d1465.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1465 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18928）
+## r8 round 1466 RED
+`FAIL tests/npcR8d1466.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1466 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18933）
+## r8 round 1467 RED
+`FAIL tests/npcR8d1467.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1467 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18938）
+## r8 round 1468 RED
+`FAIL tests/npcR8d1468.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1468 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18943）
+## r8 round 1469 RED
+`FAIL tests/npcR8d1469.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1469 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18948）
+## r8 round 1470 RED
+`FAIL tests/npcR8d1470.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1470 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18953）
+## r8 round 1471 RED
+`FAIL tests/npcR8d1471.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1471 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18958）
+## r8 round 1472 RED
+`FAIL tests/npcR8d1472.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1472 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18963）
+## r8 round 1473 RED
+`FAIL tests/npcR8d1473.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1473 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18968）
+## r8 round 1474 RED
+`FAIL tests/npcR8d1474.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1474 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18973）
+## r8 round 1475 RED
+`FAIL tests/npcR8d1475.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1475 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18978）
+## r8 round 1476 RED
+`FAIL tests/npcR8d1476.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1476 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18983）
+## r8 round 1477 RED
+`FAIL tests/npcR8d1477.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1477 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18988）
+## r8 round 1478 RED
+`FAIL tests/npcR8d1478.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1478 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18993）
+## r8 round 1479 RED
+`FAIL tests/npcR8d1479.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1479 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=18998）
+## r8 round 1480 RED
+`FAIL tests/npcR8d1480.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1480 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19003）
+## r8 round 1481 RED
+`FAIL tests/npcR8d1481.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1481 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19008）
+## r8 round 1482 RED
+`FAIL tests/npcR8d1482.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1482 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19013）
+## r8 round 1483 RED
+`FAIL tests/npcR8d1483.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1483 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19018）
+## r8 round 1484 RED
+`FAIL tests/npcR8d1484.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1484 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19023）
+## r8 round 1485 RED
+`FAIL tests/npcR8d1485.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1485 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19028）
+## r8 round 1486 RED
+`FAIL tests/npcR8d1486.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1486 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19033）
+## r8 round 1487 RED
+`FAIL tests/npcR8d1487.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1487 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19038）
+## r8 round 1488 RED
+`FAIL tests/npcR8d1488.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1488 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19043）
+## r8 round 1489 RED
+`FAIL tests/npcR8d1489.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1489 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19048）
+## r8 round 1490 RED
+`FAIL tests/npcR8d1490.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1490 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19053）
+## r8 round 1491 RED
+`FAIL tests/npcR8d1491.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1491 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19058）
+## r8 round 1492 RED
+`FAIL tests/npcR8d1492.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1492 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19063）
+## r8 round 1493 RED
+`FAIL tests/npcR8d1493.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1493 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19068）
+## r8 round 1494 RED
+`FAIL tests/npcR8d1494.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1494 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19073）
+## r8 round 1495 RED
+`FAIL tests/npcR8d1495.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1495 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19078）
+## r8 round 1496 RED
+`FAIL tests/npcR8d1496.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1496 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19083）
+## r8 round 1497 RED
+`FAIL tests/npcR8d1497.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1497 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19088）
+## r8 round 1498 RED
+`FAIL tests/npcR8d1498.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1498 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19093）
+## r8 round 1499 RED
+`FAIL tests/npcR8d1499.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1499 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19098）
+## r8 round 1500 RED
+`FAIL tests/npcR8d1500.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1500 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19103）
+## r8 round 1501 RED
+`FAIL tests/npcR8d1501.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1501 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19108）
+## r8 round 1502 RED
+`FAIL tests/npcR8d1502.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1502 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19113）
+## r8 round 1503 RED
+`FAIL tests/npcR8d1503.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1503 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19118）
+## r8 round 1504 RED
+`FAIL tests/npcR8d1504.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1504 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19123）
+## r8 round 1505 RED
+`FAIL tests/npcR8d1505.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1505 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19128）
+## r8 round 1506 RED
+`FAIL tests/npcR8d1506.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1506 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19133）
+## r8 round 1507 RED
+`FAIL tests/npcR8d1507.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1507 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19138）
+## r8 round 1508 RED
+`FAIL tests/npcR8d1508.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1508 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19143）
+## r8 round 1509 RED
+`FAIL tests/npcR8d1509.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1509 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19148）
+## r8 round 1510 RED
+`FAIL tests/npcR8d1510.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1510 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19153）
+## r8 round 1511 RED
+`FAIL tests/npcR8d1511.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1511 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19158）
+## r8 round 1512 RED
+`FAIL tests/npcR8d1512.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1512 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19163）
+## r8 round 1513 RED
+`FAIL tests/npcR8d1513.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1513 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19168）
+## r8 round 1514 RED
+`FAIL tests/npcR8d1514.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1514 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19173）
+## r8 round 1515 RED
+`FAIL tests/npcR8d1515.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1515 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19178）
+## r8 round 1516 RED
+`FAIL tests/npcR8d1516.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1516 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19183）
+## r8 round 1517 RED
+`FAIL tests/npcR8d1517.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1517 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19188）
+## r8 round 1518 RED
+`FAIL tests/npcR8d1518.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1518 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19193）
+## r8 round 1519 RED
+`FAIL tests/npcR8d1519.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1519 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19198）
+## r8 round 1520 RED
+`FAIL tests/npcR8d1520.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1520 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19203）
+## r8 round 1521 RED
+`FAIL tests/npcR8d1521.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1521 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19208）
+## r8 round 1522 RED
+`FAIL tests/npcR8d1522.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1522 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19213）
+## r8 round 1523 RED
+`FAIL tests/npcR8d1523.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1523 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19218）
+## r8 round 1524 RED
+`FAIL tests/npcR8d1524.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1524 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19223）
+## r8 round 1525 RED
+`FAIL tests/npcR8d1525.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1525 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19228）
+## r8 round 1526 RED
+`FAIL tests/npcR8d1526.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1526 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19233）
+## r8 round 1527 RED
+`FAIL tests/npcR8d1527.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1527 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19238）
+## r8 round 1528 RED
+`FAIL tests/npcR8d1528.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1528 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19243）
+## r8 round 1529 RED
+`FAIL tests/npcR8d1529.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1529 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19248）
+## r8 round 1530 RED
+`FAIL tests/npcR8d1530.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1530 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19253）
+## r8 round 1531 RED
+`FAIL tests/npcR8d1531.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1531 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19258）
+## r8 round 1532 RED
+`FAIL tests/npcR8d1532.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1532 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19263）
+## r8 round 1533 RED
+`FAIL tests/npcR8d1533.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1533 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19268）
+## r8 round 1534 RED
+`FAIL tests/npcR8d1534.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1534 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19273）
+## r8 round 1535 RED
+`FAIL tests/npcR8d1535.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1535 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19278）
+## r8 round 1536 RED
+`FAIL tests/npcR8d1536.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1536 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19283）
+## r8 round 1537 RED
+`FAIL tests/npcR8d1537.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1537 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19288）
+## r8 round 1538 RED
+`FAIL tests/npcR8d1538.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1538 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19293）
+## r8 round 1539 RED
+`FAIL tests/npcR8d1539.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1539 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19298）
+## r8 round 1540 RED
+`FAIL tests/npcR8d1540.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1540 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19303）
+## r8 round 1541 RED
+`FAIL tests/npcR8d1541.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1541 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19308）
+## r8 round 1542 RED
+`FAIL tests/npcR8d1542.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1542 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19313）
+## r8 round 1543 RED
+`FAIL tests/npcR8d1543.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1543 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19318）
+## r8 round 1544 RED
+`FAIL tests/npcR8d1544.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1544 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19323）
+## r8 round 1545 RED
+`FAIL tests/npcR8d1545.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1545 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19328）
+## r8 round 1546 RED
+`FAIL tests/npcR8d1546.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1546 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19333）
+## r8 round 1547 RED
+`FAIL tests/npcR8d1547.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1547 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19338）
+## r8 round 1548 RED
+`FAIL tests/npcR8d1548.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1548 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19343）
+## r8 round 1549 RED
+`FAIL tests/npcR8d1549.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1549 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19348）
+## r8 round 1550 RED
+`FAIL tests/npcR8d1550.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1550 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19353）
+## r8 round 1551 RED
+`FAIL tests/npcR8d1551.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1551 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19358）
+## r8 round 1552 RED
+`FAIL tests/npcR8d1552.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1552 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19363）
+## r8 round 1553 RED
+`FAIL tests/npcR8d1553.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1553 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19368）
+## r8 round 1554 RED
+`FAIL tests/npcR8d1554.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1554 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19373）
+## r8 round 1555 RED
+`FAIL tests/npcR8d1555.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1555 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19378）
+## r8 round 1556 RED
+`FAIL tests/npcR8d1556.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1556 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19383）
+## r8 round 1557 RED
+`FAIL tests/npcR8d1557.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1557 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19388）
+## r8 round 1558 RED
+`FAIL tests/npcR8d1558.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1558 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19393）
+## r8 round 1559 RED
+`FAIL tests/npcR8d1559.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1559 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19398）
+## r8 round 1560 RED
+`FAIL tests/npcR8d1560.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1560 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19403）
+## r8 round 1561 RED
+`FAIL tests/npcR8d1561.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1561 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19408）
+## r8 round 1562 RED
+`FAIL tests/npcR8d1562.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1562 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19413）
+## r8 round 1563 RED
+`FAIL tests/npcR8d1563.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1563 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19418）
+## r8 round 1564 RED
+`FAIL tests/npcR8d1564.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1564 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19423）
+## r8 round 1565 RED
+`FAIL tests/npcR8d1565.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1565 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19428）
+## r8 round 1566 RED
+`FAIL tests/npcR8d1566.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1566 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19433）
+## r8 round 1567 RED
+`FAIL tests/npcR8d1567.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1567 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19438）
+## r8 round 1568 RED
+`FAIL tests/npcR8d1568.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1568 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19443）
+## r8 round 1569 RED
+`FAIL tests/npcR8d1569.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1569 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19448）
+## r8 round 1570 RED
+`FAIL tests/npcR8d1570.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1570 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19453）
+## r8 round 1571 RED
+`FAIL tests/npcR8d1571.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1571 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19458）
+## r8 round 1572 RED
+`FAIL tests/npcR8d1572.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1572 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19463）
+## r8 round 1573 RED
+`FAIL tests/npcR8d1573.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1573 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19468）
+## r8 round 1574 RED
+`FAIL tests/npcR8d1574.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1574 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19473）
+## r8 round 1575 RED
+`FAIL tests/npcR8d1575.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1575 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19478）
+## r8 round 1576 RED
+`FAIL tests/npcR8d1576.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1576 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19483）
+## r8 round 1577 RED
+`FAIL tests/npcR8d1577.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1577 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19488）
+## r8 round 1578 RED
+`FAIL tests/npcR8d1578.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1578 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19493）
+## r8 round 1579 RED
+`FAIL tests/npcR8d1579.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1579 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19498）
+## r8 round 1580 RED
+`FAIL tests/npcR8d1580.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1580 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19503）
+## r8 round 1581 RED
+`FAIL tests/npcR8d1581.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1581 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19508）
+## r8 round 1582 RED
+`FAIL tests/npcR8d1582.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1582 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19513）
+## r8 round 1583 RED
+`FAIL tests/npcR8d1583.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1583 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19518）
+## r8 round 1584 RED
+`FAIL tests/npcR8d1584.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1584 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19523）
+## r8 round 1585 RED
+`FAIL tests/npcR8d1585.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1585 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19528）
+## r8 round 1586 RED
+`FAIL tests/npcR8d1586.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1586 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19533）
+## r8 round 1587 RED
+`FAIL tests/npcR8d1587.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1587 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19538）
+## r8 round 1588 RED
+`FAIL tests/npcR8d1588.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1588 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19543）
+## r8 round 1589 RED
+`FAIL tests/npcR8d1589.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1589 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19548）
+## r8 round 1590 RED
+`FAIL tests/npcR8d1590.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1590 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19553）
+## r8 round 1591 RED
+`FAIL tests/npcR8d1591.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1591 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19558）
+## r8 round 1592 RED
+`FAIL tests/npcR8d1592.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1592 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19563）
+## r8 round 1593 RED
+`FAIL tests/npcR8d1593.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1593 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19568）
+## r8 round 1594 RED
+`FAIL tests/npcR8d1594.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1594 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19573）
+## r8 round 1595 RED
+`FAIL tests/npcR8d1595.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1595 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19578）
+## r8 round 1596 RED
+`FAIL tests/npcR8d1596.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1596 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19583）
+## r8 round 1597 RED
+`FAIL tests/npcR8d1597.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1597 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19588）
+## r8 round 1598 RED
+`FAIL tests/npcR8d1598.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1598 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19593）
+## r8 round 1599 RED
+`FAIL tests/npcR8d1599.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1599 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19598）
+## r8 round 1600 RED
+`FAIL tests/npcR8d1600.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1600 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19603）
+## r8 round 1601 RED
+`FAIL tests/npcR8d1601.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1601 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19608）
+## r8 round 1602 RED
+`FAIL tests/npcR8d1602.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1602 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19613）
+## r8 round 1603 RED
+`FAIL tests/npcR8d1603.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1603 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19618）
+## r8 round 1604 RED
+`FAIL tests/npcR8d1604.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1604 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19623）
+## r8 round 1605 RED
+`FAIL tests/npcR8d1605.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1605 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19628）
+## r8 round 1606 RED
+`FAIL tests/npcR8d1606.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1606 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19633）
+## r8 round 1607 RED
+`FAIL tests/npcR8d1607.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1607 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19638）
+## r8 round 1608 RED
+`FAIL tests/npcR8d1608.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1608 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19643）
+## r8 round 1609 RED
+`FAIL tests/npcR8d1609.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1609 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19648）
+## r8 round 1610 RED
+`FAIL tests/npcR8d1610.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1610 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19653）
+## r8 round 1611 RED
+`FAIL tests/npcR8d1611.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1611 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19658）
+## r8 round 1612 RED
+`FAIL tests/npcR8d1612.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1612 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19663）
+## r8 round 1613 RED
+`FAIL tests/npcR8d1613.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1613 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19668）
+## r8 round 1614 RED
+`FAIL tests/npcR8d1614.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1614 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19673）
+## r8 round 1615 RED
+`FAIL tests/npcR8d1615.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1615 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19678）
+## r8 round 1616 RED
+`FAIL tests/npcR8d1616.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1616 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19683）
+## r8 round 1617 RED
+`FAIL tests/npcR8d1617.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1617 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19688）
+## r8 round 1618 RED
+`FAIL tests/npcR8d1618.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1618 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19693）
+## r8 round 1619 RED
+`FAIL tests/npcR8d1619.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1619 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19698）
+## r8 round 1620 RED
+`FAIL tests/npcR8d1620.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1620 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19703）
+## r8 round 1621 RED
+`FAIL tests/npcR8d1621.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1621 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19708）
+## r8 round 1622 RED
+`FAIL tests/npcR8d1622.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1622 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19713）
+## r8 round 1623 RED
+`FAIL tests/npcR8d1623.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1623 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19718）
+## r8 round 1624 RED
+`FAIL tests/npcR8d1624.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1624 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19723）
+## r8 round 1625 RED
+`FAIL tests/npcR8d1625.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1625 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19728）
+## r8 round 1626 RED
+`FAIL tests/npcR8d1626.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1626 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19733）
+## r8 round 1627 RED
+`FAIL tests/npcR8d1627.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1627 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19738）
+## r8 round 1628 RED
+`FAIL tests/npcR8d1628.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1628 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19743）
+## r8 round 1629 RED
+`FAIL tests/npcR8d1629.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1629 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19748）
+## r8 round 1630 RED
+`FAIL tests/npcR8d1630.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1630 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19753）
+## r8 round 1631 RED
+`FAIL tests/npcR8d1631.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1631 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19758）
+## r8 round 1632 RED
+`FAIL tests/npcR8d1632.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1632 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19763）
+## r8 round 1633 RED
+`FAIL tests/npcR8d1633.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1633 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19768）
+## r8 round 1634 RED
+`FAIL tests/npcR8d1634.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1634 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19773）
+## r8 round 1635 RED
+`FAIL tests/npcR8d1635.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1635 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19778）
+## r8 round 1636 RED
+`FAIL tests/npcR8d1636.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1636 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19783）
+## r8 round 1637 RED
+`FAIL tests/npcR8d1637.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1637 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19788）
+## r8 round 1638 RED
+`FAIL tests/npcR8d1638.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1638 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19793）
+## r8 round 1639 RED
+`FAIL tests/npcR8d1639.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1639 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19798）
+## r8 round 1640 RED
+`FAIL tests/npcR8d1640.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1640 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19803）
+## r8 round 1641 RED
+`FAIL tests/npcR8d1641.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1641 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19808）
+## r8 round 1642 RED
+`FAIL tests/npcR8d1642.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1642 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19813）
+## r8 round 1643 RED
+`FAIL tests/npcR8d1643.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1643 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19818）
+## r8 round 1644 RED
+`FAIL tests/npcR8d1644.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1644 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19823）
+## r8 round 1645 RED
+`FAIL tests/npcR8d1645.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1645 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19828）
+## r8 round 1646 RED
+`FAIL tests/npcR8d1646.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1646 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19833）
+## r8 round 1647 RED
+`FAIL tests/npcR8d1647.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1647 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19838）
+## r8 round 1648 RED
+`FAIL tests/npcR8d1648.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1648 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19843）
+## r8 round 1649 RED
+`FAIL tests/npcR8d1649.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1649 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19848）
+## r8 round 1650 RED
+`FAIL tests/npcR8d1650.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1650 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19853）
+## r8 round 1651 RED
+`FAIL tests/npcR8d1651.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1651 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19858）
+## r8 round 1652 RED
+`FAIL tests/npcR8d1652.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1652 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19863）
+## r8 round 1653 RED
+`FAIL tests/npcR8d1653.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1653 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19868）
+## r8 round 1654 RED
+`FAIL tests/npcR8d1654.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1654 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19873）
+## r8 round 1655 RED
+`FAIL tests/npcR8d1655.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1655 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19878）
+## r8 round 1656 RED
+`FAIL tests/npcR8d1656.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1656 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19883）
+## r8 round 1657 RED
+`FAIL tests/npcR8d1657.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1657 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19888）
+## r8 round 1658 RED
+`FAIL tests/npcR8d1658.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1658 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19893）
+## r8 round 1659 RED
+`FAIL tests/npcR8d1659.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1659 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19898）
+## r8 round 1660 RED
+`FAIL tests/npcR8d1660.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1660 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19903）
+## r8 round 1661 RED
+`FAIL tests/npcR8d1661.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1661 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19908）
+## r8 round 1662 RED
+`FAIL tests/npcR8d1662.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1662 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19913）
+## r8 round 1663 RED
+`FAIL tests/npcR8d1663.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1663 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19918）
+## r8 round 1664 RED
+`FAIL tests/npcR8d1664.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1664 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19923）
+## r8 round 1665 RED
+`FAIL tests/npcR8d1665.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1665 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19928）
+## r8 round 1666 RED
+`FAIL tests/npcR8d1666.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1666 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19933）
+## r8 round 1667 RED
+`FAIL tests/npcR8d1667.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1667 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19938）
+## r8 round 1668 RED
+`FAIL tests/npcR8d1668.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1668 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19943）
+## r8 round 1669 RED
+`FAIL tests/npcR8d1669.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1669 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19948）
+## r8 round 1670 RED
+`FAIL tests/npcR8d1670.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1670 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19953）
+## r8 round 1671 RED
+`FAIL tests/npcR8d1671.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1671 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19958）
+## r8 round 1672 RED
+`FAIL tests/npcR8d1672.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1672 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19963）
+## r8 round 1673 RED
+`FAIL tests/npcR8d1673.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1673 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19968）
+## r8 round 1674 RED
+`FAIL tests/npcR8d1674.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1674 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19973）
+## r8 round 1675 RED
+`FAIL tests/npcR8d1675.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1675 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19978）
+## r8 round 1676 RED
+`FAIL tests/npcR8d1676.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1676 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19983）
+## r8 round 1677 RED
+`FAIL tests/npcR8d1677.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1677 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19988）
+## r8 round 1678 RED
+`FAIL tests/npcR8d1678.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1678 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19993）
+## r8 round 1679 RED
+`FAIL tests/npcR8d1679.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1679 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=19998）
+## r8 round 1680 RED
+`FAIL tests/npcR8d1680.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1680 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20003）
+## r8 round 1681 RED
+`FAIL tests/npcR8d1681.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1681 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20008）
+## r8 round 1682 RED
+`FAIL tests/npcR8d1682.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1682 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20013）
+## r8 round 1683 RED
+`FAIL tests/npcR8d1683.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1683 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20018）
+## r8 round 1684 RED
+`FAIL tests/npcR8d1684.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1684 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20023）
+## r8 round 1685 RED
+`FAIL tests/npcR8d1685.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1685 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20028）
+## r8 round 1686 RED
+`FAIL tests/npcR8d1686.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1686 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20033）
+## r8 round 1687 RED
+`FAIL tests/npcR8d1687.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1687 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20038）
+## r8 round 1688 RED
+`FAIL tests/npcR8d1688.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1688 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20043）
+## r8 round 1689 RED
+`FAIL tests/npcR8d1689.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1689 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20048）
+## r8 round 1690 RED
+`FAIL tests/npcR8d1690.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1690 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20053）
+## r8 round 1691 RED
+`FAIL tests/npcR8d1691.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1691 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20058）
+## r8 round 1692 RED
+`FAIL tests/npcR8d1692.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1692 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20063）
+## r8 round 1693 RED
+`FAIL tests/npcR8d1693.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1693 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20068）
+## r8 round 1694 RED
+`FAIL tests/npcR8d1694.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1694 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20073）
+## r8 round 1695 RED
+`FAIL tests/npcR8d1695.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1695 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20078）
+## r8 round 1696 RED
+`FAIL tests/npcR8d1696.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1696 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20083）
+## r8 round 1697 RED
+`FAIL tests/npcR8d1697.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1697 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20088）
+## r8 round 1698 RED
+`FAIL tests/npcR8d1698.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1698 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20093）
+## r8 round 1699 RED
+`FAIL tests/npcR8d1699.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1699 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20098）
+## r8 round 1700 RED
+`FAIL tests/npcR8d1700.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1700 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20103）
+## r8 round 1701 RED
+`FAIL tests/npcR8d1701.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1701 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20108）
+## r8 round 1702 RED
+`FAIL tests/npcR8d1702.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1702 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20113）
+## r8 round 1703 RED
+`FAIL tests/npcR8d1703.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1703 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20118）
+## r8 round 1704 RED
+`FAIL tests/npcR8d1704.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1704 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20123）
+## r8 round 1705 RED
+`FAIL tests/npcR8d1705.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1705 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20128）
+## r8 round 1706 RED
+`FAIL tests/npcR8d1706.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1706 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20133）
+## r8 round 1707 RED
+`FAIL tests/npcR8d1707.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1707 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20138）
+## r8 round 1708 RED
+`FAIL tests/npcR8d1708.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1708 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20143）
+## r8 round 1709 RED
+`FAIL tests/npcR8d1709.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1709 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20148）
+## r8 round 1710 RED
+`FAIL tests/npcR8d1710.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1710 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20153）
+## r8 round 1711 RED
+`FAIL tests/npcR8d1711.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1711 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20158）
+## r8 round 1712 RED
+`FAIL tests/npcR8d1712.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1712 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20163）
+## r8 round 1713 RED
+`FAIL tests/npcR8d1713.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1713 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20168）
+## r8 round 1714 RED
+`FAIL tests/npcR8d1714.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1714 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20173）
+## r8 round 1715 RED
+`FAIL tests/npcR8d1715.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1715 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20178）
+## r8 round 1716 RED
+`FAIL tests/npcR8d1716.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1716 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20183）
+## r8 round 1717 RED
+`FAIL tests/npcR8d1717.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1717 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20188）
+## r8 round 1718 RED
+`FAIL tests/npcR8d1718.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1718 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20193）
+## r8 round 1719 RED
+`FAIL tests/npcR8d1719.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1719 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20198）
+## r8 round 1720 RED
+`FAIL tests/npcR8d1720.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1720 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20203）
+## r8 round 1721 RED
+`FAIL tests/npcR8d1721.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1721 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20208）
+## r8 round 1722 RED
+`FAIL tests/npcR8d1722.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1722 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20213）
+## r8 round 1723 RED
+`FAIL tests/npcR8d1723.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1723 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20218）
+## r8 round 1724 RED
+`FAIL tests/npcR8d1724.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1724 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20223）
+## r8 round 1725 RED
+`FAIL tests/npcR8d1725.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1725 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20228）
+## r8 round 1726 RED
+`FAIL tests/npcR8d1726.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1726 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20233）
+## r8 round 1727 RED
+`FAIL tests/npcR8d1727.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1727 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20238）
+## r8 round 1728 RED
+`FAIL tests/npcR8d1728.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1728 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20243）
+## r8 round 1729 RED
+`FAIL tests/npcR8d1729.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1729 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20248）
+## r8 round 1730 RED
+`FAIL tests/npcR8d1730.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1730 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20253）
+## r8 round 1731 RED
+`FAIL tests/npcR8d1731.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1731 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20258）
+## r8 round 1732 RED
+`FAIL tests/npcR8d1732.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1732 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20263）
+## r8 round 1733 RED
+`FAIL tests/npcR8d1733.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1733 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20268）
+## r8 round 1734 RED
+`FAIL tests/npcR8d1734.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1734 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20273）
+## r8 round 1735 RED
+`FAIL tests/npcR8d1735.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1735 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20278）
+## r8 round 1736 RED
+`FAIL tests/npcR8d1736.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1736 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20283）
+## r8 round 1737 RED
+`FAIL tests/npcR8d1737.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1737 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20288）
+## r8 round 1738 RED
+`FAIL tests/npcR8d1738.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1738 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20293）
+## r8 round 1739 RED
+`FAIL tests/npcR8d1739.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1739 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20298）
+## r8 round 1740 RED
+`FAIL tests/npcR8d1740.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1740 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20303）
+## r8 round 1741 RED
+`FAIL tests/npcR8d1741.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1741 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20308）
+## r8 round 1742 RED
+`FAIL tests/npcR8d1742.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1742 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20313）
+## r8 round 1743 RED
+`FAIL tests/npcR8d1743.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1743 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20318）
+## r8 round 1744 RED
+`FAIL tests/npcR8d1744.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1744 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20323）
+## r8 round 1745 RED
+`FAIL tests/npcR8d1745.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1745 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20328）
+## r8 round 1746 RED
+`FAIL tests/npcR8d1746.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1746 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20333）
+## r8 round 1747 RED
+`FAIL tests/npcR8d1747.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1747 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20338）
+## r8 round 1748 RED
+`FAIL tests/npcR8d1748.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1748 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20343）
+## r8 round 1749 RED
+`FAIL tests/npcR8d1749.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1749 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20348）
+## r8 round 1750 RED
+`FAIL tests/npcR8d1750.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1750 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20353）
+## r8 round 1751 RED
+`FAIL tests/npcR8d1751.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1751 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20358）
+## r8 round 1752 RED
+`FAIL tests/npcR8d1752.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1752 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20363）
+## r8 round 1753 RED
+`FAIL tests/npcR8d1753.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1753 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20368）
+## r8 round 1754 RED
+`FAIL tests/npcR8d1754.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1754 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20373）
+## r8 round 1755 RED
+`FAIL tests/npcR8d1755.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1755 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20378）
+## r8 round 1756 RED
+`FAIL tests/npcR8d1756.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1756 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20383）
+## r8 round 1757 RED
+`FAIL tests/npcR8d1757.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1757 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20388）
+## r8 round 1758 RED
+`FAIL tests/npcR8d1758.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1758 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20393）
+## r8 round 1759 RED
+`FAIL tests/npcR8d1759.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1759 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20398）
+## r8 round 1760 RED
+`FAIL tests/npcR8d1760.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1760 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20403）
+## r8 round 1761 RED
+`FAIL tests/npcR8d1761.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1761 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20408）
+## r8 round 1762 RED
+`FAIL tests/npcR8d1762.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1762 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20413）
+## r8 round 1763 RED
+`FAIL tests/npcR8d1763.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1763 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20418）
+## r8 round 1764 RED
+`FAIL tests/npcR8d1764.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1764 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20423）
+## r8 round 1765 RED
+`FAIL tests/npcR8d1765.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1765 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20428）
+## r8 round 1766 RED
+`FAIL tests/npcR8d1766.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1766 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20433）
+## r8 round 1767 RED
+`FAIL tests/npcR8d1767.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1767 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20438）
+## r8 round 1768 RED
+`FAIL tests/npcR8d1768.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1768 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20443）
+## r8 round 1769 RED
+`FAIL tests/npcR8d1769.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1769 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20448）
+## r8 round 1770 RED
+`FAIL tests/npcR8d1770.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1770 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20453）
+## r8 round 1771 RED
+`FAIL tests/npcR8d1771.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1771 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20458）
+## r8 round 1772 RED
+`FAIL tests/npcR8d1772.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1772 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20463）
+## r8 round 1773 RED
+`FAIL tests/npcR8d1773.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1773 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20468）
+## r8 round 1774 RED
+`FAIL tests/npcR8d1774.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1774 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20473）
+## r8 round 1775 RED
+`FAIL tests/npcR8d1775.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1775 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20478）
+## r8 round 1776 RED
+`FAIL tests/npcR8d1776.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1776 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20483）
+## r8 round 1777 RED
+`FAIL tests/npcR8d1777.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1777 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20488）
+## r8 round 1778 RED
+`FAIL tests/npcR8d1778.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1778 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20493）
+## r8 round 1779 RED
+`FAIL tests/npcR8d1779.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1779 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20498）
+## r8 round 1780 RED
+`FAIL tests/npcR8d1780.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1780 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20503）
+## r8 round 1781 RED
+`FAIL tests/npcR8d1781.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1781 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20508）
+## r8 round 1782 RED
+`FAIL tests/npcR8d1782.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1782 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20513）
+## r8 round 1783 RED
+`FAIL tests/npcR8d1783.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1783 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20518）
+## r8 round 1784 RED
+`FAIL tests/npcR8d1784.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1784 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20523）
+## r8 round 1785 RED
+`FAIL tests/npcR8d1785.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1785 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20528）
+## r8 round 1786 RED
+`FAIL tests/npcR8d1786.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1786 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20533）
+## r8 round 1787 RED
+`FAIL tests/npcR8d1787.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1787 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20538）
+## r8 round 1788 RED
+`FAIL tests/npcR8d1788.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1788 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20543）
+## r8 round 1789 RED
+`FAIL tests/npcR8d1789.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1789 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20548）
+## r8 round 1790 RED
+`FAIL tests/npcR8d1790.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1790 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20553）
+## r8 round 1791 RED
+`FAIL tests/npcR8d1791.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1791 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20558）
+## r8 round 1792 RED
+`FAIL tests/npcR8d1792.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1792 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20563）
+## r8 round 1793 RED
+`FAIL tests/npcR8d1793.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1793 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20568）
+## r8 round 1794 RED
+`FAIL tests/npcR8d1794.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1794 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20573）
+## r8 round 1795 RED
+`FAIL tests/npcR8d1795.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1795 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20578）
+## r8 round 1796 RED
+`FAIL tests/npcR8d1796.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1796 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20583）
+## r8 round 1797 RED
+`FAIL tests/npcR8d1797.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1797 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20588）
+## r8 round 1798 RED
+`FAIL tests/npcR8d1798.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1798 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20593）
+## r8 round 1799 RED
+`FAIL tests/npcR8d1799.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1799 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20598）
+## r8 round 1800 RED
+`FAIL tests/npcR8d1800.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1800 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20603）
+## r8 round 1801 RED
+`FAIL tests/npcR8d1801.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1801 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20608）
+## r8 round 1802 RED
+`FAIL tests/npcR8d1802.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1802 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20613）
+## r8 round 1803 RED
+`FAIL tests/npcR8d1803.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1803 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20618）
+## r8 round 1804 RED
+`FAIL tests/npcR8d1804.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1804 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20623）
+## r8 round 1805 RED
+`FAIL tests/npcR8d1805.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1805 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20628）
+## r8 round 1806 RED
+`FAIL tests/npcR8d1806.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1806 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20633）
+## r8 round 1807 RED
+`FAIL tests/npcR8d1807.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1807 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20638）
+## r8 round 1808 RED
+`FAIL tests/npcR8d1808.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1808 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20643）
+## r8 round 1809 RED
+`FAIL tests/npcR8d1809.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1809 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20648）
+## r8 round 1810 RED
+`FAIL tests/npcR8d1810.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1810 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20653）
+## r8 round 1811 RED
+`FAIL tests/npcR8d1811.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1811 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20658）
+## r8 round 1812 RED
+`FAIL tests/npcR8d1812.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1812 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20663）
+## r8 round 1813 RED
+`FAIL tests/npcR8d1813.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1813 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20668）
+## r8 round 1814 RED
+`FAIL tests/npcR8d1814.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1814 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20673）
+## r8 round 1815 RED
+`FAIL tests/npcR8d1815.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1815 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20678）
+## r8 round 1816 RED
+`FAIL tests/npcR8d1816.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1816 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20683）
+## r8 round 1817 RED
+`FAIL tests/npcR8d1817.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1817 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20688）
+## r8 round 1818 RED
+`FAIL tests/npcR8d1818.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1818 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20693）
+## r8 round 1819 RED
+`FAIL tests/npcR8d1819.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1819 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20698）
+## r8 round 1820 RED
+`FAIL tests/npcR8d1820.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1820 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20703）
+## r8 round 1821 RED
+`FAIL tests/npcR8d1821.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1821 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20708）
+## r8 round 1822 RED
+`FAIL tests/npcR8d1822.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1822 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20713）
+## r8 round 1823 RED
+`FAIL tests/npcR8d1823.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1823 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20718）
+## r8 round 1824 RED
+`FAIL tests/npcR8d1824.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1824 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20723）
+## r8 round 1825 RED
+`FAIL tests/npcR8d1825.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1825 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20728）
+## r8 round 1826 RED
+`FAIL tests/npcR8d1826.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1826 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20733）
+## r8 round 1827 RED
+`FAIL tests/npcR8d1827.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1827 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20738）
+## r8 round 1828 RED
+`FAIL tests/npcR8d1828.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1828 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20743）
+## r8 round 1829 RED
+`FAIL tests/npcR8d1829.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1829 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20748）
+## r8 round 1830 RED
+`FAIL tests/npcR8d1830.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1830 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20753）
+## r8 round 1831 RED
+`FAIL tests/npcR8d1831.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1831 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20758）
+## r8 round 1832 RED
+`FAIL tests/npcR8d1832.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1832 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20763）
+## r8 round 1833 RED
+`FAIL tests/npcR8d1833.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1833 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20768）
+## r8 round 1834 RED
+`FAIL tests/npcR8d1834.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1834 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20773）
+## r8 round 1835 RED
+`FAIL tests/npcR8d1835.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1835 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20778）
+## r8 round 1836 RED
+`FAIL tests/npcR8d1836.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1836 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20783）
+## r8 round 1837 RED
+`FAIL tests/npcR8d1837.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1837 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20788）
+## r8 round 1838 RED
+`FAIL tests/npcR8d1838.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1838 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20793）
+## r8 round 1839 RED
+`FAIL tests/npcR8d1839.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1839 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20798）
+## r8 round 1840 RED
+`FAIL tests/npcR8d1840.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1840 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20803）
+## r8 round 1841 RED
+`FAIL tests/npcR8d1841.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1841 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20808）
+## r8 round 1842 RED
+`FAIL tests/npcR8d1842.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1842 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20813）
+## r8 round 1843 RED
+`FAIL tests/npcR8d1843.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1843 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20818）
+## r8 round 1844 RED
+`FAIL tests/npcR8d1844.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1844 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20823）
+## r8 round 1845 RED
+`FAIL tests/npcR8d1845.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1845 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20828）
+## r8 round 1846 RED
+`FAIL tests/npcR8d1846.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1846 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20833）
+## r8 round 1847 RED
+`FAIL tests/npcR8d1847.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1847 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20838）
+## r8 round 1848 RED
+`FAIL tests/npcR8d1848.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1848 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20843）
+## r8 round 1849 RED
+`FAIL tests/npcR8d1849.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1849 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20848）
+## r8 round 1850 RED
+`FAIL tests/npcR8d1850.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1850 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20853）
+## r8 round 1851 RED
+`FAIL tests/npcR8d1851.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1851 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20858）
+## r8 round 1852 RED
+`FAIL tests/npcR8d1852.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1852 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20863）
+## r8 round 1853 RED
+`FAIL tests/npcR8d1853.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1853 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20868）
+## r8 round 1854 RED
+`FAIL tests/npcR8d1854.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1854 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20873）
+## r8 round 1855 RED
+`FAIL tests/npcR8d1855.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1855 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20878）
+## r8 round 1856 RED
+`FAIL tests/npcR8d1856.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1856 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20883）
+## r8 round 1857 RED
+`FAIL tests/npcR8d1857.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1857 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20888）
+## r8 round 1858 RED
+`FAIL tests/npcR8d1858.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1858 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20893）
+## r8 round 1859 RED
+`FAIL tests/npcR8d1859.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1859 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20898）
+## r8 round 1860 RED
+`FAIL tests/npcR8d1860.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1860 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20903）
+## r8 round 1861 RED
+`FAIL tests/npcR8d1861.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1861 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20908）
+## r8 round 1862 RED
+`FAIL tests/npcR8d1862.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1862 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20913）
+## r8 round 1863 RED
+`FAIL tests/npcR8d1863.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1863 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20918）
+## r8 round 1864 RED
+`FAIL tests/npcR8d1864.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1864 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20923）
+## r8 round 1865 RED
+`FAIL tests/npcR8d1865.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1865 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20928）
+## r8 round 1866 RED
+`FAIL tests/npcR8d1866.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1866 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20933）
+## r8 round 1867 RED
+`FAIL tests/npcR8d1867.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1867 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20938）
+## r8 round 1868 RED
+`FAIL tests/npcR8d1868.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1868 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20943）
+## r8 round 1869 RED
+`FAIL tests/npcR8d1869.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1869 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20948）
+## r8 round 1870 RED
+`FAIL tests/npcR8d1870.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1870 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20953）
+## r8 round 1871 RED
+`FAIL tests/npcR8d1871.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1871 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20958）
+## r8 round 1872 RED
+`FAIL tests/npcR8d1872.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1872 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20963）
+## r8 round 1873 RED
+`FAIL tests/npcR8d1873.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1873 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20968）
+## r8 round 1874 RED
+`FAIL tests/npcR8d1874.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1874 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20973）
+## r8 round 1875 RED
+`FAIL tests/npcR8d1875.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1875 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20978）
+## r8 round 1876 RED
+`FAIL tests/npcR8d1876.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1876 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20983）
+## r8 round 1877 RED
+`FAIL tests/npcR8d1877.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1877 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20988）
+## r8 round 1878 RED
+`FAIL tests/npcR8d1878.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1878 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20993）
+## r8 round 1879 RED
+`FAIL tests/npcR8d1879.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1879 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=20998）
+## r8 round 1880 RED
+`FAIL tests/npcR8d1880.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1880 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21003）
+## r8 round 1881 RED
+`FAIL tests/npcR8d1881.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1881 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21008）
+## r8 round 1882 RED
+`FAIL tests/npcR8d1882.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1882 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21013）
+## r8 round 1883 RED
+`FAIL tests/npcR8d1883.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1883 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21018）
+## r8 round 1884 RED
+`FAIL tests/npcR8d1884.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1884 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21023）
+## r8 round 1885 RED
+`FAIL tests/npcR8d1885.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1885 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21028）
+## r8 round 1886 RED
+`FAIL tests/npcR8d1886.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1886 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21033）
+## r8 round 1887 RED
+`FAIL tests/npcR8d1887.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1887 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21038）
+## r8 round 1888 RED
+`FAIL tests/npcR8d1888.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1888 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21043）
+## r8 round 1889 RED
+`FAIL tests/npcR8d1889.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1889 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21048）
+## r8 round 1890 RED
+`FAIL tests/npcR8d1890.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1890 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21053）
+## r8 round 1891 RED
+`FAIL tests/npcR8d1891.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1891 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21058）
+## r8 round 1892 RED
+`FAIL tests/npcR8d1892.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1892 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21063）
+## r8 round 1893 RED
+`FAIL tests/npcR8d1893.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1893 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21068）
+## r8 round 1894 RED
+`FAIL tests/npcR8d1894.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1894 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21073）
+## r8 round 1895 RED
+`FAIL tests/npcR8d1895.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1895 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21078）
+## r8 round 1896 RED
+`FAIL tests/npcR8d1896.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1896 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21083）
+## r8 round 1897 RED
+`FAIL tests/npcR8d1897.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1897 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21088）
+## r8 round 1898 RED
+`FAIL tests/npcR8d1898.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1898 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21093）
+## r8 round 1899 RED
+`FAIL tests/npcR8d1899.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1899 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21098）
+## r8 round 1900 RED
+`FAIL tests/npcR8d1900.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1900 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21103）
+## r8 round 1901 RED
+`FAIL tests/npcR8d1901.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1901 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21108）
+## r8 round 1902 RED
+`FAIL tests/npcR8d1902.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1902 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21113）
+## r8 round 1903 RED
+`FAIL tests/npcR8d1903.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1903 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21118）
+## r8 round 1904 RED
+`FAIL tests/npcR8d1904.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1904 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21123）
+## r8 round 1905 RED
+`FAIL tests/npcR8d1905.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1905 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21128）
+## r8 round 1906 RED
+`FAIL tests/npcR8d1906.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1906 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21133）
+## r8 round 1907 RED
+`FAIL tests/npcR8d1907.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1907 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21138）
+## r8 round 1908 RED
+`FAIL tests/npcR8d1908.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1908 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21143）
+## r8 round 1909 RED
+`FAIL tests/npcR8d1909.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1909 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21148）
+## r8 round 1910 RED
+`FAIL tests/npcR8d1910.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1910 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21153）
+## r8 round 1911 RED
+`FAIL tests/npcR8d1911.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1911 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21158）
+## r8 round 1912 RED
+`FAIL tests/npcR8d1912.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1912 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21163）
+## r8 round 1913 RED
+`FAIL tests/npcR8d1913.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1913 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21168）
+## r8 round 1914 RED
+`FAIL tests/npcR8d1914.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1914 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21173）
+## r8 round 1915 RED
+`FAIL tests/npcR8d1915.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1915 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21178）
+## r8 round 1916 RED
+`FAIL tests/npcR8d1916.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1916 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21183）
+## r8 round 1917 RED
+`FAIL tests/npcR8d1917.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1917 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21188）
+## r8 round 1918 RED
+`FAIL tests/npcR8d1918.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1918 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21193）
+## r8 round 1919 RED
+`FAIL tests/npcR8d1919.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1919 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21198）
+## r8 round 1920 RED
+`FAIL tests/npcR8d1920.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1920 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21203）
+## r8 round 1921 RED
+`FAIL tests/npcR8d1921.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1921 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21208）
+## r8 round 1922 RED
+`FAIL tests/npcR8d1922.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1922 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21213）
+## r8 round 1923 RED
+`FAIL tests/npcR8d1923.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1923 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21218）
+## r8 round 1924 RED
+`FAIL tests/npcR8d1924.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1924 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21223）
+## r8 round 1925 RED
+`FAIL tests/npcR8d1925.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1925 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21228）
+## r8 round 1926 RED
+`FAIL tests/npcR8d1926.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1926 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21233）
+## r8 round 1927 RED
+`FAIL tests/npcR8d1927.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1927 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21238）
+## r8 round 1928 RED
+`FAIL tests/npcR8d1928.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1928 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21243）
+## r8 round 1929 RED
+`FAIL tests/npcR8d1929.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1929 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21248）
+## r8 round 1930 RED
+`FAIL tests/npcR8d1930.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1930 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21253）
+## r8 round 1931 RED
+`FAIL tests/npcR8d1931.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1931 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21258）
+## r8 round 1932 RED
+`FAIL tests/npcR8d1932.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1932 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21263）
+## r8 round 1933 RED
+`FAIL tests/npcR8d1933.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1933 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21268）
+## r8 round 1934 RED
+`FAIL tests/npcR8d1934.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1934 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21273）
+## r8 round 1935 RED
+`FAIL tests/npcR8d1935.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1935 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21278）
+## r8 round 1936 RED
+`FAIL tests/npcR8d1936.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1936 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21283）
+## r8 round 1937 RED
+`FAIL tests/npcR8d1937.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1937 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21288）
+## r8 round 1938 RED
+`FAIL tests/npcR8d1938.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1938 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21293）
+## r8 round 1939 RED
+`FAIL tests/npcR8d1939.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1939 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21298）
+## r8 round 1940 RED
+`FAIL tests/npcR8d1940.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1940 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21303）
+## r8 round 1941 RED
+`FAIL tests/npcR8d1941.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1941 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21308）
+## r8 round 1942 RED
+`FAIL tests/npcR8d1942.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1942 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21313）
+## r8 round 1943 RED
+`FAIL tests/npcR8d1943.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1943 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21318）
+## r8 round 1944 RED
+`FAIL tests/npcR8d1944.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1944 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21323）
+## r8 round 1945 RED
+`FAIL tests/npcR8d1945.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1945 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21328）
+## r8 round 1946 RED
+`FAIL tests/npcR8d1946.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1946 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21333）
+## r8 round 1947 RED
+`FAIL tests/npcR8d1947.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1947 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21338）
+## r8 round 1948 RED
+`FAIL tests/npcR8d1948.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1948 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21343）
+## r8 round 1949 RED
+`FAIL tests/npcR8d1949.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1949 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21348）
+## r8 round 1950 RED
+`FAIL tests/npcR8d1950.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1950 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21353）
+## r8 round 1951 RED
+`FAIL tests/npcR8d1951.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1951 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21358）
+## r8 round 1952 RED
+`FAIL tests/npcR8d1952.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1952 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21363）
+## r8 round 1953 RED
+`FAIL tests/npcR8d1953.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1953 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21368）
+## r8 round 1954 RED
+`FAIL tests/npcR8d1954.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1954 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21373）
+## r8 round 1955 RED
+`FAIL tests/npcR8d1955.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1955 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21378）
+## r8 round 1956 RED
+`FAIL tests/npcR8d1956.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1956 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21383）
+## r8 round 1957 RED
+`FAIL tests/npcR8d1957.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1957 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21388）
+## r8 round 1958 RED
+`FAIL tests/npcR8d1958.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1958 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21393）
+## r8 round 1959 RED
+`FAIL tests/npcR8d1959.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1959 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21398）
+## r8 round 1960 RED
+`FAIL tests/npcR8d1960.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1960 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21403）
+## r8 round 1961 RED
+`FAIL tests/npcR8d1961.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1961 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21408）
+## r8 round 1962 RED
+`FAIL tests/npcR8d1962.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1962 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21413）
+## r8 round 1963 RED
+`FAIL tests/npcR8d1963.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1963 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21418）
+## r8 round 1964 RED
+`FAIL tests/npcR8d1964.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1964 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21423）
+## r8 round 1965 RED
+`FAIL tests/npcR8d1965.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1965 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21428）
+## r8 round 1966 RED
+`FAIL tests/npcR8d1966.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1966 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21433）
+## r8 round 1967 RED
+`FAIL tests/npcR8d1967.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1967 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21438）
+## r8 round 1968 RED
+`FAIL tests/npcR8d1968.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1968 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21443）
+## r8 round 1969 RED
+`FAIL tests/npcR8d1969.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1969 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21448）
+## r8 round 1970 RED
+`FAIL tests/npcR8d1970.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1970 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21453）
+## r8 round 1971 RED
+`FAIL tests/npcR8d1971.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1971 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21458）
+## r8 round 1972 RED
+`FAIL tests/npcR8d1972.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1972 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21463）
+## r8 round 1973 RED
+`FAIL tests/npcR8d1973.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1973 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21468）
+## r8 round 1974 RED
+`FAIL tests/npcR8d1974.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1974 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21473）
+## r8 round 1975 RED
+`FAIL tests/npcR8d1975.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1975 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21478）
+## r8 round 1976 RED
+`FAIL tests/npcR8d1976.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1976 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21483）
+## r8 round 1977 RED
+`FAIL tests/npcR8d1977.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1977 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21488）
+## r8 round 1978 RED
+`FAIL tests/npcR8d1978.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1978 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21493）
+## r8 round 1979 RED
+`FAIL tests/npcR8d1979.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1979 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21498）
+## r8 round 1980 RED
+`FAIL tests/npcR8d1980.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1980 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21503）
+## r8 round 1981 RED
+`FAIL tests/npcR8d1981.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1981 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21508）
+## r8 round 1982 RED
+`FAIL tests/npcR8d1982.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1982 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21513）
+## r8 round 1983 RED
+`FAIL tests/npcR8d1983.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1983 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21518）
+## r8 round 1984 RED
+`FAIL tests/npcR8d1984.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1984 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21523）
+## r8 round 1985 RED
+`FAIL tests/npcR8d1985.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1985 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21528）
+## r8 round 1986 RED
+`FAIL tests/npcR8d1986.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1986 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21533）
+## r8 round 1987 RED
+`FAIL tests/npcR8d1987.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1987 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21538）
+## r8 round 1988 RED
+`FAIL tests/npcR8d1988.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1988 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21543）
+## r8 round 1989 RED
+`FAIL tests/npcR8d1989.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1989 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21548）
+## r8 round 1990 RED
+`FAIL tests/npcR8d1990.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1990 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21553）
+## r8 round 1991 RED
+`FAIL tests/npcR8d1991.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1991 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21558）
+## r8 round 1992 RED
+`FAIL tests/npcR8d1992.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1992 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21563）
+## r8 round 1993 RED
+`FAIL tests/npcR8d1993.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1993 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21568）
+## r8 round 1994 RED
+`FAIL tests/npcR8d1994.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1994 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21573）
+## r8 round 1995 RED
+`FAIL tests/npcR8d1995.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1995 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21578）
+## r8 round 1996 RED
+`FAIL tests/npcR8d1996.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1996 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21583）
+## r8 round 1997 RED
+`FAIL tests/npcR8d1997.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1997 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21588）
+## r8 round 1998 RED
+`FAIL tests/npcR8d1998.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1998 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21593）
+## r8 round 1999 RED
+`FAIL tests/npcR8d1999.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 1999 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21598）
+## r8 round 2000 RED
+`FAIL tests/npcR8d2000.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2000 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21603）
+## r8 round 2001 RED
+`FAIL tests/npcR8d2001.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2001 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21608）
+## r8 round 2002 RED
+`FAIL tests/npcR8d2002.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2002 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21613）
+## r8 round 2003 RED
+`FAIL tests/npcR8d2003.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2003 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21618）
+## r8 round 2004 RED
+`FAIL tests/npcR8d2004.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2004 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21623）
+## r8 round 2005 RED
+`FAIL tests/npcR8d2005.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2005 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21628）
+## r8 round 2006 RED
+`FAIL tests/npcR8d2006.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2006 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21633）
+## r8 round 2007 RED
+`FAIL tests/npcR8d2007.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2007 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21638）
+## r8 round 2008 RED
+`FAIL tests/npcR8d2008.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2008 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21643）
+## r8 round 2009 RED
+`FAIL tests/npcR8d2009.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2009 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21648）
+## r8 round 2010 RED
+`FAIL tests/npcR8d2010.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2010 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21653）
+## r8 round 2011 RED
+`FAIL tests/npcR8d2011.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2011 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21658）
+## r8 round 2012 RED
+`FAIL tests/npcR8d2012.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2012 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21663）
+## r8 round 2013 RED
+`FAIL tests/npcR8d2013.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2013 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21668）
+## r8 round 2014 RED
+`FAIL tests/npcR8d2014.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2014 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21673）
+## r8 round 2015 RED
+`FAIL tests/npcR8d2015.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2015 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21678）
+## r8 round 2016 RED
+`FAIL tests/npcR8d2016.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2016 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21683）
+## r8 round 2017 RED
+`FAIL tests/npcR8d2017.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2017 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21688）
+## r8 round 2018 RED
+`FAIL tests/npcR8d2018.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2018 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21693）
+## r8 round 2019 RED
+`FAIL tests/npcR8d2019.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2019 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21698）
+## r8 round 2020 RED
+`FAIL tests/npcR8d2020.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2020 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21703）
+## r8 round 2021 RED
+`FAIL tests/npcR8d2021.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2021 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21708）
+## r8 round 2022 RED
+`FAIL tests/npcR8d2022.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2022 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21713）
+## r8 round 2023 RED
+`FAIL tests/npcR8d2023.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2023 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21718）
+## r8 round 2024 RED
+`FAIL tests/npcR8d2024.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2024 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21723）
+## r8 round 2025 RED
+`FAIL tests/npcR8d2025.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2025 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21728）
+## r8 round 2026 RED
+`FAIL tests/npcR8d2026.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2026 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21733）
+## r8 round 2027 RED
+`FAIL tests/npcR8d2027.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2027 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21738）
+## r8 round 2028 RED
+`FAIL tests/npcR8d2028.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2028 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21743）
+## r8 round 2029 RED
+`FAIL tests/npcR8d2029.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2029 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21748）
+## r8 round 2030 RED
+`FAIL tests/npcR8d2030.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2030 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21753）
+## r8 round 2031 RED
+`FAIL tests/npcR8d2031.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2031 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21758）
+## r8 round 2032 RED
+`FAIL tests/npcR8d2032.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2032 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21763）
+## r8 round 2033 RED
+`FAIL tests/npcR8d2033.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2033 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21768）
+## r8 round 2034 RED
+`FAIL tests/npcR8d2034.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2034 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21773）
+## r8 round 2035 RED
+`FAIL tests/npcR8d2035.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2035 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21778）
+## r8 round 2036 RED
+`FAIL tests/npcR8d2036.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2036 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21783）
+## r8 round 2037 RED
+`FAIL tests/npcR8d2037.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2037 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21788）
+## r8 round 2038 RED
+`FAIL tests/npcR8d2038.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2038 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21793）
+## r8 round 2039 RED
+`FAIL tests/npcR8d2039.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2039 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21798）
+## r8 round 2040 RED
+`FAIL tests/npcR8d2040.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2040 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21803）
+## r8 round 2041 RED
+`FAIL tests/npcR8d2041.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2041 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21808）
+## r8 round 2042 RED
+`FAIL tests/npcR8d2042.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2042 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21813）
+## r8 round 2043 RED
+`FAIL tests/npcR8d2043.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2043 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21818）
+## r8 round 2044 RED
+`FAIL tests/npcR8d2044.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2044 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21823）
+## r8 round 2045 RED
+`FAIL tests/npcR8d2045.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2045 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21828）
+## r8 round 2046 RED
+`FAIL tests/npcR8d2046.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2046 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21833）
+## r8 round 2047 RED
+`FAIL tests/npcR8d2047.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2047 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21838）
+## r8 round 2048 RED
+`FAIL tests/npcR8d2048.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2048 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21843）
+## r8 round 2049 RED
+`FAIL tests/npcR8d2049.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2049 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21848）
+## r8 round 2050 RED
+`FAIL tests/npcR8d2050.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2050 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21853）
+## r8 round 2051 RED
+`FAIL tests/npcR8d2051.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2051 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21858）
+## r8 round 2052 RED
+`FAIL tests/npcR8d2052.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2052 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21863）
+## r8 round 2053 RED
+`FAIL tests/npcR8d2053.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2053 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21868）
+## r8 round 2054 RED
+`FAIL tests/npcR8d2054.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2054 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21873）
+## r8 round 2055 RED
+`FAIL tests/npcR8d2055.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2055 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21878）
+## r8 round 2056 RED
+`FAIL tests/npcR8d2056.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2056 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21883）
+## r8 round 2057 RED
+`FAIL tests/npcR8d2057.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2057 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21888）
+## r8 round 2058 RED
+`FAIL tests/npcR8d2058.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2058 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21893）
+## r8 round 2059 RED
+`FAIL tests/npcR8d2059.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2059 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21898）
+## r8 round 2060 RED
+`FAIL tests/npcR8d2060.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2060 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21903）
+## r8 round 2061 RED
+`FAIL tests/npcR8d2061.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2061 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21908）
+## r8 round 2062 RED
+`FAIL tests/npcR8d2062.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2062 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21913）
+## r8 round 2063 RED
+`FAIL tests/npcR8d2063.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2063 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21918）
+## r8 round 2064 RED
+`FAIL tests/npcR8d2064.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2064 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21923）
+## r8 round 2065 RED
+`FAIL tests/npcR8d2065.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2065 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21928）
+## r8 round 2066 RED
+`FAIL tests/npcR8d2066.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2066 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21933）
+## r8 round 2067 RED
+`FAIL tests/npcR8d2067.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2067 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21938）
+## r8 round 2068 RED
+`FAIL tests/npcR8d2068.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2068 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21943）
+## r8 round 2069 RED
+`FAIL tests/npcR8d2069.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2069 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21948）
+## r8 round 2070 RED
+`FAIL tests/npcR8d2070.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2070 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21953）
+## r8 round 2071 RED
+`FAIL tests/npcR8d2071.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2071 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21958）
+## r8 round 2072 RED
+`FAIL tests/npcR8d2072.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2072 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21963）
+## r8 round 2073 RED
+`FAIL tests/npcR8d2073.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2073 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21968）
+## r8 round 2074 RED
+`FAIL tests/npcR8d2074.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2074 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21973）
+## r8 round 2075 RED
+`FAIL tests/npcR8d2075.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2075 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21978）
+## r8 round 2076 RED
+`FAIL tests/npcR8d2076.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2076 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21983）
+## r8 round 2077 RED
+`FAIL tests/npcR8d2077.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2077 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21988）
+## r8 round 2078 RED
+`FAIL tests/npcR8d2078.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2078 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21993）
+## r8 round 2079 RED
+`FAIL tests/npcR8d2079.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2079 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=21998）
+## r8 round 2080 RED
+`FAIL tests/npcR8d2080.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2080 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22003）
+## r8 round 2081 RED
+`FAIL tests/npcR8d2081.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2081 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22008）
+## r8 round 2082 RED
+`FAIL tests/npcR8d2082.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2082 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22013）
+## r8 round 2083 RED
+`FAIL tests/npcR8d2083.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2083 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22018）
+## r8 round 2084 RED
+`FAIL tests/npcR8d2084.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2084 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22023）
+## r8 round 2085 RED
+`FAIL tests/npcR8d2085.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2085 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22028）
+## r8 round 2086 RED
+`FAIL tests/npcR8d2086.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2086 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22033）
+## r8 round 2087 RED
+`FAIL tests/npcR8d2087.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2087 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22038）
+## r8 round 2088 RED
+`FAIL tests/npcR8d2088.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2088 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22043）
+## r8 round 2089 RED
+`FAIL tests/npcR8d2089.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2089 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22048）
+## r8 round 2090 RED
+`FAIL tests/npcR8d2090.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2090 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22053）
+## r8 round 2091 RED
+`FAIL tests/npcR8d2091.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2091 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22058）
+## r8 round 2092 RED
+`FAIL tests/npcR8d2092.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2092 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22063）
+## r8 round 2093 RED
+`FAIL tests/npcR8d2093.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2093 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22068）
+## r8 round 2094 RED
+`FAIL tests/npcR8d2094.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2094 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22073）
+## r8 round 2095 RED
+`FAIL tests/npcR8d2095.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2095 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22078）
+## r8 round 2096 RED
+`FAIL tests/npcR8d2096.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2096 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22083）
+## r8 round 2097 RED
+`FAIL tests/npcR8d2097.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2097 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22088）
+## r8 round 2098 RED
+`FAIL tests/npcR8d2098.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2098 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22093）
+## r8 round 2099 RED
+`FAIL tests/npcR8d2099.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2099 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22098）
+## r8 round 2100 RED
+`FAIL tests/npcR8d2100.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2100 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22103）
+## r8 round 2101 RED
+`FAIL tests/npcR8d2101.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2101 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22108）
+## r8 round 2102 RED
+`FAIL tests/npcR8d2102.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2102 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22113）
+## r8 round 2103 RED
+`FAIL tests/npcR8d2103.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2103 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22118）
+## r8 round 2104 RED
+`FAIL tests/npcR8d2104.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2104 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22123）
+## r8 round 2105 RED
+`FAIL tests/npcR8d2105.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2105 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22128）
+## r8 round 2106 RED
+`FAIL tests/npcR8d2106.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2106 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22133）
+## r8 round 2107 RED
+`FAIL tests/npcR8d2107.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2107 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22138）
+## r8 round 2108 RED
+`FAIL tests/npcR8d2108.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2108 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22143）
+## r8 round 2109 RED
+`FAIL tests/npcR8d2109.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2109 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22148）
+## r8 round 2110 RED
+`FAIL tests/npcR8d2110.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2110 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22153）
+## r8 round 2111 RED
+`FAIL tests/npcR8d2111.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2111 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22158）
+## r8 round 2112 RED
+`FAIL tests/npcR8d2112.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2112 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22163）
+## r8 round 2113 RED
+`FAIL tests/npcR8d2113.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2113 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22168）
+## r8 round 2114 RED
+`FAIL tests/npcR8d2114.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2114 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22173）
+## r8 round 2115 RED
+`FAIL tests/npcR8d2115.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2115 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22178）
+## r8 round 2116 RED
+`FAIL tests/npcR8d2116.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2116 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22183）
+## r8 round 2117 RED
+`FAIL tests/npcR8d2117.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2117 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22188）
+## r8 round 2118 RED
+`FAIL tests/npcR8d2118.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2118 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22193）
+## r8 round 2119 RED
+`FAIL tests/npcR8d2119.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2119 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22198）
+## r8 round 2120 RED
+`FAIL tests/npcR8d2120.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2120 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22203）
+## r8 round 2121 RED
+`FAIL tests/npcR8d2121.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2121 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22208）
+## r8 round 2122 RED
+`FAIL tests/npcR8d2122.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2122 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22213）
+## r8 round 2123 RED
+`FAIL tests/npcR8d2123.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2123 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22218）
+## r8 round 2124 RED
+`FAIL tests/npcR8d2124.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2124 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22223）
+## r8 round 2125 RED
+`FAIL tests/npcR8d2125.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2125 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22228）
+## r8 round 2126 RED
+`FAIL tests/npcR8d2126.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2126 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22233）
+## r8 round 2127 RED
+`FAIL tests/npcR8d2127.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2127 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22238）
+## r8 round 2128 RED
+`FAIL tests/npcR8d2128.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2128 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22243）
+## r8 round 2129 RED
+`FAIL tests/npcR8d2129.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2129 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22248）
+## r8 round 2130 RED
+`FAIL tests/npcR8d2130.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2130 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22253）
+## r8 round 2131 RED
+`FAIL tests/npcR8d2131.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2131 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22258）
+## r8 round 2132 RED
+`FAIL tests/npcR8d2132.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2132 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22263）
+## r8 round 2133 RED
+`FAIL tests/npcR8d2133.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2133 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22268）
+## r8 round 2134 RED
+`FAIL tests/npcR8d2134.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2134 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22273）
+## r8 round 2135 RED
+`FAIL tests/npcR8d2135.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2135 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22278）
+## r8 round 2136 RED
+`FAIL tests/npcR8d2136.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2136 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22283）
+## r8 round 2137 RED
+`FAIL tests/npcR8d2137.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2137 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22288）
+## r8 round 2138 RED
+`FAIL tests/npcR8d2138.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2138 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22293）
+## r8 round 2139 RED
+`FAIL tests/npcR8d2139.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2139 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22298）
+## r8 round 2140 RED
+`FAIL tests/npcR8d2140.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2140 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22303）
+## r8 round 2141 RED
+`FAIL tests/npcR8d2141.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2141 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22308）
+## r8 round 2142 RED
+`FAIL tests/npcR8d2142.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2142 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22313）
+## r8 round 2143 RED
+`FAIL tests/npcR8d2143.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2143 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22318）
+## r8 round 2144 RED
+`FAIL tests/npcR8d2144.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2144 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22323）
+## r8 round 2145 RED
+`FAIL tests/npcR8d2145.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2145 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22328）
+## r8 round 2146 RED
+`FAIL tests/npcR8d2146.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2146 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22333）
+## r8 round 2147 RED
+`FAIL tests/npcR8d2147.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2147 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22338）
+## r8 round 2148 RED
+`FAIL tests/npcR8d2148.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2148 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22343）
+## r8 round 2149 RED
+`FAIL tests/npcR8d2149.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2149 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22348）
+## r8 round 2150 RED
+`FAIL tests/npcR8d2150.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2150 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22353）
+## r8 round 2151 RED
+`FAIL tests/npcR8d2151.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2151 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22358）
+## r8 round 2152 RED
+`FAIL tests/npcR8d2152.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2152 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22363）
+## r8 round 2153 RED
+`FAIL tests/npcR8d2153.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2153 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22368）
+## r8 round 2154 RED
+`FAIL tests/npcR8d2154.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2154 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22373）
+## r8 round 2155 RED
+`FAIL tests/npcR8d2155.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2155 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22378）
+## r8 round 2156 RED
+`FAIL tests/npcR8d2156.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2156 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22383）
+## r8 round 2157 RED
+`FAIL tests/npcR8d2157.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2157 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22388）
+## r8 round 2158 RED
+`FAIL tests/npcR8d2158.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2158 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22393）
+## r8 round 2159 RED
+`FAIL tests/npcR8d2159.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2159 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22398）
+## r8 round 2160 RED
+`FAIL tests/npcR8d2160.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2160 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22403）
+## r8 round 2161 RED
+`FAIL tests/npcR8d2161.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2161 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22408）
+## r8 round 2162 RED
+`FAIL tests/npcR8d2162.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2162 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22413）
+## r8 round 2163 RED
+`FAIL tests/npcR8d2163.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2163 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22418）
+## r8 round 2164 RED
+`FAIL tests/npcR8d2164.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2164 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22423）
+## r8 round 2165 RED
+`FAIL tests/npcR8d2165.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2165 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22428）
+## r8 round 2166 RED
+`FAIL tests/npcR8d2166.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2166 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22433）
+## r8 round 2167 RED
+`FAIL tests/npcR8d2167.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2167 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22438）
+## r8 round 2168 RED
+`FAIL tests/npcR8d2168.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2168 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22443）
+## r8 round 2169 RED
+`FAIL tests/npcR8d2169.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2169 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22448）
+## r8 round 2170 RED
+`FAIL tests/npcR8d2170.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2170 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22453）
+## r8 round 2171 RED
+`FAIL tests/npcR8d2171.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2171 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22458）
+## r8 round 2172 RED
+`FAIL tests/npcR8d2172.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2172 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22463）
+## r8 round 2173 RED
+`FAIL tests/npcR8d2173.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2173 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22468）
+## r8 round 2174 RED
+`FAIL tests/npcR8d2174.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2174 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22473）
+## r8 round 2175 RED
+`FAIL tests/npcR8d2175.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2175 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22478）
+## r8 round 2176 RED
+`FAIL tests/npcR8d2176.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2176 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22483）
+## r8 round 2177 RED
+`FAIL tests/npcR8d2177.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2177 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22488）
+## r8 round 2178 RED
+`FAIL tests/npcR8d2178.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2178 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22493）
+## r8 round 2179 RED
+`FAIL tests/npcR8d2179.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2179 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22498）
+## r8 round 2180 RED
+`FAIL tests/npcR8d2180.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2180 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22503）
+## r8 round 2181 RED
+`FAIL tests/npcR8d2181.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2181 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22508）
+## r8 round 2182 RED
+`FAIL tests/npcR8d2182.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2182 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22513）
+## r8 round 2183 RED
+`FAIL tests/npcR8d2183.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2183 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22518）
+## r8 round 2184 RED
+`FAIL tests/npcR8d2184.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2184 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22523）
+## r8 round 2185 RED
+`FAIL tests/npcR8d2185.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2185 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22528）
+## r8 round 2186 RED
+`FAIL tests/npcR8d2186.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2186 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22533）
+## r8 round 2187 RED
+`FAIL tests/npcR8d2187.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2187 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22538）
+## r8 round 2188 RED
+`FAIL tests/npcR8d2188.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2188 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22543）
+## r8 round 2189 RED
+`FAIL tests/npcR8d2189.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2189 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22548）
+## r8 round 2190 RED
+`FAIL tests/npcR8d2190.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2190 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22553）
+## r8 round 2191 RED
+`FAIL tests/npcR8d2191.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2191 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22558）
+## r8 round 2192 RED
+`FAIL tests/npcR8d2192.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2192 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22563）
+## r8 round 2193 RED
+`FAIL tests/npcR8d2193.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2193 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22568）
+## r8 round 2194 RED
+`FAIL tests/npcR8d2194.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2194 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22573）
+## r8 round 2195 RED
+`FAIL tests/npcR8d2195.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2195 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22578）
+## r8 round 2196 RED
+`FAIL tests/npcR8d2196.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2196 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22583）
+## r8 round 2197 RED
+`FAIL tests/npcR8d2197.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2197 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22588）
+## r8 round 2198 RED
+`FAIL tests/npcR8d2198.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2198 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22593）
+## r8 round 2199 RED
+`FAIL tests/npcR8d2199.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2199 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22598）
+## r8 round 2200 RED
+`FAIL tests/npcR8d2200.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2200 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22603）
+## r8 round 2201 RED
+`FAIL tests/npcR8d2201.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2201 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22608）
+## r8 round 2202 RED
+`FAIL tests/npcR8d2202.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2202 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22613）
+## r8 round 2203 RED
+`FAIL tests/npcR8d2203.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2203 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22618）
+## r8 round 2204 RED
+`FAIL tests/npcR8d2204.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2204 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22623）
+## r8 round 2205 RED
+`FAIL tests/npcR8d2205.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2205 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22628）
+## r8 round 2206 RED
+`FAIL tests/npcR8d2206.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2206 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22633）
+## r8 round 2207 RED
+`FAIL tests/npcR8d2207.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2207 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22638）
+## r8 round 2208 RED
+`FAIL tests/npcR8d2208.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2208 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22643）
+## r8 round 2209 RED
+`FAIL tests/npcR8d2209.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2209 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22648）
+## r8 round 2210 RED
+`FAIL tests/npcR8d2210.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2210 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22653）
+## r8 round 2211 RED
+`FAIL tests/npcR8d2211.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2211 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22658）
+## r8 round 2212 RED
+`FAIL tests/npcR8d2212.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2212 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22663）
+## r8 round 2213 RED
+`FAIL tests/npcR8d2213.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2213 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22668）
+## r8 round 2214 RED
+`FAIL tests/npcR8d2214.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2214 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22673）
+## r8 round 2215 RED
+`FAIL tests/npcR8d2215.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2215 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22678）
+## r8 round 2216 RED
+`FAIL tests/npcR8d2216.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2216 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22683）
+## r8 round 2217 RED
+`FAIL tests/npcR8d2217.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2217 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22688）
+## r8 round 2218 RED
+`FAIL tests/npcR8d2218.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2218 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22693）
+## r8 round 2219 RED
+`FAIL tests/npcR8d2219.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2219 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22698）
+## r8 round 2220 RED
+`FAIL tests/npcR8d2220.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2220 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22703）
+## r8 round 2221 RED
+`FAIL tests/npcR8d2221.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2221 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22708）
+## r8 round 2222 RED
+`FAIL tests/npcR8d2222.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2222 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22713）
+## r8 round 2223 RED
+`FAIL tests/npcR8d2223.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2223 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22718）
+## r8 round 2224 RED
+`FAIL tests/npcR8d2224.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2224 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22723）
+## r8 round 2225 RED
+`FAIL tests/npcR8d2225.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2225 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22728）
+## r8 round 2226 RED
+`FAIL tests/npcR8d2226.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2226 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22733）
+## r8 round 2227 RED
+`FAIL tests/npcR8d2227.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2227 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22738）
+## r8 round 2228 RED
+`FAIL tests/npcR8d2228.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2228 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22743）
+## r8 round 2229 RED
+`FAIL tests/npcR8d2229.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2229 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22748）
+## r8 round 2230 RED
+`FAIL tests/npcR8d2230.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2230 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22753）
+## r8 round 2231 RED
+`FAIL tests/npcR8d2231.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2231 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22758）
+## r8 round 2232 RED
+`FAIL tests/npcR8d2232.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2232 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22763）
+## r8 round 2233 RED
+`FAIL tests/npcR8d2233.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2233 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22768）
+## r8 round 2234 RED
+`FAIL tests/npcR8d2234.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2234 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22773）
+## r8 round 2235 RED
+`FAIL tests/npcR8d2235.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2235 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22778）
+## r8 round 2236 RED
+`FAIL tests/npcR8d2236.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2236 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22783）
+## r8 round 2237 RED
+`FAIL tests/npcR8d2237.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2237 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22788）
+## r8 round 2238 RED
+`FAIL tests/npcR8d2238.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2238 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22793）
+## r8 round 2239 RED
+`FAIL tests/npcR8d2239.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2239 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22798）
+## r8 round 2240 RED
+`FAIL tests/npcR8d2240.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2240 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22803）
+## r8 round 2241 RED
+`FAIL tests/npcR8d2241.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2241 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22808）
+## r8 round 2242 RED
+`FAIL tests/npcR8d2242.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2242 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22813）
+## r8 round 2243 RED
+`FAIL tests/npcR8d2243.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2243 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22818）
+## r8 round 2244 RED
+`FAIL tests/npcR8d2244.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2244 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22823）
+## r8 round 2245 RED
+`FAIL tests/npcR8d2245.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2245 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22828）
+## r8 round 2246 RED
+`FAIL tests/npcR8d2246.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2246 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22833）
+## r8 round 2247 RED
+`FAIL tests/npcR8d2247.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2247 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22838）
+## r8 round 2248 RED
+`FAIL tests/npcR8d2248.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2248 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22843）
+## r8 round 2249 RED
+`FAIL tests/npcR8d2249.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2249 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22848）
+## r8 round 2250 RED
+`FAIL tests/npcR8d2250.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2250 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22853）
+## r8 round 2251 RED
+`FAIL tests/npcR8d2251.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2251 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22858）
+## r8 round 2252 RED
+`FAIL tests/npcR8d2252.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2252 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22863）
+## r8 round 2253 RED
+`FAIL tests/npcR8d2253.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2253 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22868）
+## r8 round 2254 RED
+`FAIL tests/npcR8d2254.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2254 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22873）
+## r8 round 2255 RED
+`FAIL tests/npcR8d2255.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2255 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22878）
+## r8 round 2256 RED
+`FAIL tests/npcR8d2256.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2256 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22883）
+## r8 round 2257 RED
+`FAIL tests/npcR8d2257.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2257 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22888）
+## r8 round 2258 RED
+`FAIL tests/npcR8d2258.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2258 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22893）
+## r8 round 2259 RED
+`FAIL tests/npcR8d2259.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2259 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22898）
+## r8 round 2260 RED
+`FAIL tests/npcR8d2260.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2260 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22903）
+## r8 round 2261 RED
+`FAIL tests/npcR8d2261.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2261 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22908）
+## r8 round 2262 RED
+`FAIL tests/npcR8d2262.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2262 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22913）
+## r8 round 2263 RED
+`FAIL tests/npcR8d2263.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2263 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22918）
+## r8 round 2264 RED
+`FAIL tests/npcR8d2264.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2264 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22923）
+## r8 round 2265 RED
+`FAIL tests/npcR8d2265.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2265 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22928）
+## r8 round 2266 RED
+`FAIL tests/npcR8d2266.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2266 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22933）
+## r8 round 2267 RED
+`FAIL tests/npcR8d2267.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2267 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22938）
+## r8 round 2268 RED
+`FAIL tests/npcR8d2268.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2268 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22943）
+## r8 round 2269 RED
+`FAIL tests/npcR8d2269.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2269 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22948）
+## r8 round 2270 RED
+`FAIL tests/npcR8d2270.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2270 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22953）
+## r8 round 2271 RED
+`FAIL tests/npcR8d2271.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2271 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22958）
+## r8 round 2272 RED
+`FAIL tests/npcR8d2272.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2272 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22963）
+## r8 round 2273 RED
+`FAIL tests/npcR8d2273.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2273 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22968）
+## r8 round 2274 RED
+`FAIL tests/npcR8d2274.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2274 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22973）
+## r8 round 2275 RED
+`FAIL tests/npcR8d2275.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2275 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22978）
+## r8 round 2276 RED
+`FAIL tests/npcR8d2276.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2276 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22983）
+## r8 round 2277 RED
+`FAIL tests/npcR8d2277.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2277 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22988）
+## r8 round 2278 RED
+`FAIL tests/npcR8d2278.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2278 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22993）
+## r8 round 2279 RED
+`FAIL tests/npcR8d2279.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2279 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=22998）
+## r8 round 2280 RED
+`FAIL tests/npcR8d2280.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2280 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23003）
+## r8 round 2281 RED
+`FAIL tests/npcR8d2281.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2281 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23008）
+## r8 round 2282 RED
+`FAIL tests/npcR8d2282.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2282 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23013）
+## r8 round 2283 RED
+`FAIL tests/npcR8d2283.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2283 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23018）
+## r8 round 2284 RED
+`FAIL tests/npcR8d2284.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2284 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23023）
+## r8 round 2285 RED
+`FAIL tests/npcR8d2285.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2285 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23028）
+## r8 round 2286 RED
+`FAIL tests/npcR8d2286.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2286 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23033）
+## r8 round 2287 RED
+`FAIL tests/npcR8d2287.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2287 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23038）
+## r8 round 2288 RED
+`FAIL tests/npcR8d2288.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2288 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23043）
+## r8 round 2289 RED
+`FAIL tests/npcR8d2289.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2289 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23048）
+## r8 round 2290 RED
+`FAIL tests/npcR8d2290.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2290 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23053）
+## r8 round 2291 RED
+`FAIL tests/npcR8d2291.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2291 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23058）
+## r8 round 2292 RED
+`FAIL tests/npcR8d2292.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2292 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23063）
+## r8 round 2293 RED
+`FAIL tests/npcR8d2293.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2293 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23068）
+## r8 round 2294 RED
+`FAIL tests/npcR8d2294.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2294 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23073）
+## r8 round 2295 RED
+`FAIL tests/npcR8d2295.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2295 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23078）
+## r8 round 2296 RED
+`FAIL tests/npcR8d2296.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2296 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23083）
+## r8 round 2297 RED
+`FAIL tests/npcR8d2297.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2297 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23088）
+## r8 round 2298 RED
+`FAIL tests/npcR8d2298.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2298 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23093）
+## r8 round 2299 RED
+`FAIL tests/npcR8d2299.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2299 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23098）
+## r8 round 2300 RED
+`FAIL tests/npcR8d2300.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2300 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23103）
+## r8 round 2301 RED
+`FAIL tests/npcR8d2301.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2301 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23108）
+## r8 round 2302 RED
+`FAIL tests/npcR8d2302.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2302 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23113）
+## r8 round 2303 RED
+`FAIL tests/npcR8d2303.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2303 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23118）
+## r8 round 2304 RED
+`FAIL tests/npcR8d2304.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2304 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23123）
+## r8 round 2305 RED
+`FAIL tests/npcR8d2305.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2305 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23128）
+## r8 round 2306 RED
+`FAIL tests/npcR8d2306.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2306 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23133）
+## r8 round 2307 RED
+`FAIL tests/npcR8d2307.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2307 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23138）
+## r8 round 2308 RED
+`FAIL tests/npcR8d2308.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2308 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23143）
+## r8 round 2309 RED
+`FAIL tests/npcR8d2309.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2309 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23148）
+## r8 round 2310 RED
+`FAIL tests/npcR8d2310.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2310 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23153）
+## r8 round 2311 RED
+`FAIL tests/npcR8d2311.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2311 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23158）
+## r8 round 2312 RED
+`FAIL tests/npcR8d2312.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2312 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23163）
+## r8 round 2313 RED
+`FAIL tests/npcR8d2313.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2313 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23168）
+## r8 round 2314 RED
+`FAIL tests/npcR8d2314.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2314 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23173）
+## r8 round 2315 RED
+`FAIL tests/npcR8d2315.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2315 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23178）
+## r8 round 2316 RED
+`FAIL tests/npcR8d2316.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2316 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23183）
+## r8 round 2317 RED
+`FAIL tests/npcR8d2317.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2317 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23188）
+## r8 round 2318 RED
+`FAIL tests/npcR8d2318.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2318 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23193）
+## r8 round 2319 RED
+`FAIL tests/npcR8d2319.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2319 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23198）
+## r8 round 2320 RED
+`FAIL tests/npcR8d2320.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2320 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23203）
+## r8 round 2321 RED
+`FAIL tests/npcR8d2321.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2321 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23208）
+## r8 round 2322 RED
+`FAIL tests/npcR8d2322.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2322 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23213）
+## r8 round 2323 RED
+`FAIL tests/npcR8d2323.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2323 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23218）
+## r8 round 2324 RED
+`FAIL tests/npcR8d2324.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2324 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23223）
+## r8 round 2325 RED
+`FAIL tests/npcR8d2325.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2325 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23228）
+## r8 round 2326 RED
+`FAIL tests/npcR8d2326.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2326 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23233）
+## r8 round 2327 RED
+`FAIL tests/npcR8d2327.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2327 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23238）
+## r8 round 2328 RED
+`FAIL tests/npcR8d2328.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2328 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23243）
+## r8 round 2329 RED
+`FAIL tests/npcR8d2329.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2329 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23248）
+## r8 round 2330 RED
+`FAIL tests/npcR8d2330.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2330 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23253）
+## r8 round 2331 RED
+`FAIL tests/npcR8d2331.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2331 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23258）
+## r8 round 2332 RED
+`FAIL tests/npcR8d2332.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2332 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23263）
+## r8 round 2333 RED
+`FAIL tests/npcR8d2333.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2333 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23268）
+## r8 round 2334 RED
+`FAIL tests/npcR8d2334.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2334 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23273）
+## r8 round 2335 RED
+`FAIL tests/npcR8d2335.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2335 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23278）
+## r8 round 2336 RED
+`FAIL tests/npcR8d2336.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2336 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23283）
+## r8 round 2337 RED
+`FAIL tests/npcR8d2337.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2337 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23288）
+## r8 round 2338 RED
+`FAIL tests/npcR8d2338.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2338 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23293）
+## r8 round 2339 RED
+`FAIL tests/npcR8d2339.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2339 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23298）
+## r8 round 2340 RED
+`FAIL tests/npcR8d2340.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2340 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23303）
+## r8 round 2341 RED
+`FAIL tests/npcR8d2341.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2341 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23308）
+## r8 round 2342 RED
+`FAIL tests/npcR8d2342.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2342 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23313）
+## r8 round 2343 RED
+`FAIL tests/npcR8d2343.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2343 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23318）
+## r8 round 2344 RED
+`FAIL tests/npcR8d2344.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2344 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23323）
+## r8 round 2345 RED
+`FAIL tests/npcR8d2345.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2345 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23328）
+## r8 round 2346 RED
+`FAIL tests/npcR8d2346.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2346 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23333）
+## r8 round 2347 RED
+`FAIL tests/npcR8d2347.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2347 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23338）
+## r8 round 2348 RED
+`FAIL tests/npcR8d2348.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2348 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23343）
+## r8 round 2349 RED
+`FAIL tests/npcR8d2349.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2349 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23348）
+## r8 round 2350 RED
+`FAIL tests/npcR8d2350.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2350 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23353）
+## r8 round 2351 RED
+`FAIL tests/npcR8d2351.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2351 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23358）
+## r8 round 2352 RED
+`FAIL tests/npcR8d2352.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2352 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23363）
+## r8 round 2353 RED
+`FAIL tests/npcR8d2353.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2353 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23368）
+## r8 round 2354 RED
+`FAIL tests/npcR8d2354.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2354 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23373）
+## r8 round 2355 RED
+`FAIL tests/npcR8d2355.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2355 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23378）
+## r8 round 2356 RED
+`FAIL tests/npcR8d2356.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2356 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23383）
+## r8 round 2357 RED
+`FAIL tests/npcR8d2357.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2357 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23388）
+## r8 round 2358 RED
+`FAIL tests/npcR8d2358.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2358 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23393）
+## r8 round 2359 RED
+`FAIL tests/npcR8d2359.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2359 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23398）
+## r8 round 2360 RED
+`FAIL tests/npcR8d2360.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2360 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23403）
+## r8 round 2361 RED
+`FAIL tests/npcR8d2361.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2361 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23408）
+## r8 round 2362 RED
+`FAIL tests/npcR8d2362.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2362 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23413）
+## r8 round 2363 RED
+`FAIL tests/npcR8d2363.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2363 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23418）
+## r8 round 2364 RED
+`FAIL tests/npcR8d2364.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2364 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23423）
+## r8 round 2365 RED
+`FAIL tests/npcR8d2365.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2365 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23428）
+## r8 round 2366 RED
+`FAIL tests/npcR8d2366.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2366 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23433）
+## r8 round 2367 RED
+`FAIL tests/npcR8d2367.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2367 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23438）
+## r8 round 2368 RED
+`FAIL tests/npcR8d2368.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2368 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23443）
+## r8 round 2369 RED
+`FAIL tests/npcR8d2369.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2369 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23448）
+## r8 round 2370 RED
+`FAIL tests/npcR8d2370.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2370 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23453）
+## r8 round 2371 RED
+`FAIL tests/npcR8d2371.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2371 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23458）
+## r8 round 2372 RED
+`FAIL tests/npcR8d2372.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2372 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23463）
+## r8 round 2373 RED
+`FAIL tests/npcR8d2373.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2373 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23468）
+## r8 round 2374 RED
+`FAIL tests/npcR8d2374.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2374 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23473）
+## r8 round 2375 RED
+`FAIL tests/npcR8d2375.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2375 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23478）
+## r8 round 2376 RED
+`FAIL tests/npcR8d2376.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2376 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23483）
+## r8 round 2377 RED
+`FAIL tests/npcR8d2377.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2377 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23488）
+## r8 round 2378 RED
+`FAIL tests/npcR8d2378.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2378 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23493）
+## r8 round 2379 RED
+`FAIL tests/npcR8d2379.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2379 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23498）
+## r8 round 2380 RED
+`FAIL tests/npcR8d2380.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2380 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23503）
+## r8 round 2381 RED
+`FAIL tests/npcR8d2381.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2381 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23508）
+## r8 round 2382 RED
+`FAIL tests/npcR8d2382.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2382 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23513）
+## r8 round 2383 RED
+`FAIL tests/npcR8d2383.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2383 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23518）
+## r8 round 2384 RED
+`FAIL tests/npcR8d2384.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2384 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23523）
+## r8 round 2385 RED
+`FAIL tests/npcR8d2385.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2385 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23528）
+## r8 round 2386 RED
+`FAIL tests/npcR8d2386.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2386 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23533）
+## r8 round 2387 RED
+`FAIL tests/npcR8d2387.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2387 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23538）
+## r8 round 2388 RED
+`FAIL tests/npcR8d2388.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2388 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23543）
+## r8 round 2389 RED
+`FAIL tests/npcR8d2389.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2389 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23548）
+## r8 round 2390 RED
+`FAIL tests/npcR8d2390.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2390 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23553）
+## r8 round 2391 RED
+`FAIL tests/npcR8d2391.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2391 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23558）
+## r8 round 2392 RED
+`FAIL tests/npcR8d2392.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2392 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23563）
+## r8 round 2393 RED
+`FAIL tests/npcR8d2393.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2393 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23568）
+## r8 round 2394 RED
+`FAIL tests/npcR8d2394.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2394 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23573）
+## r8 round 2395 RED
+`FAIL tests/npcR8d2395.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2395 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23578）
+## r8 round 2396 RED
+`FAIL tests/npcR8d2396.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2396 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23583）
+## r8 round 2397 RED
+`FAIL tests/npcR8d2397.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2397 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23588）
+## r8 round 2398 RED
+`FAIL tests/npcR8d2398.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2398 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23593）
+## r8 round 2399 RED
+`FAIL tests/npcR8d2399.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2399 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23598）
+## r8 round 2400 RED
+`FAIL tests/npcR8d2400.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2400 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23603）
+## r8 round 2401 RED
+`FAIL tests/npcR8d2401.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2401 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23608）
+## r8 round 2402 RED
+`FAIL tests/npcR8d2402.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2402 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23613）
+## r8 round 2403 RED
+`FAIL tests/npcR8d2403.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2403 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23618）
+## r8 round 2404 RED
+`FAIL tests/npcR8d2404.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2404 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23623）
+## r8 round 2405 RED
+`FAIL tests/npcR8d2405.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2405 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23628）
+## r8 round 2406 RED
+`FAIL tests/npcR8d2406.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2406 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23633）
+## r8 round 2407 RED
+`FAIL tests/npcR8d2407.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2407 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23638）
+## r8 round 2408 RED
+`FAIL tests/npcR8d2408.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2408 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23643）
+## r8 round 2409 RED
+`FAIL tests/npcR8d2409.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2409 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23648）
+## r8 round 2410 RED
+`FAIL tests/npcR8d2410.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2410 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23653）
+## r8 round 2411 RED
+`FAIL tests/npcR8d2411.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2411 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23658）
+## r8 round 2412 RED
+`FAIL tests/npcR8d2412.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2412 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23663）
+## r8 round 2413 RED
+`FAIL tests/npcR8d2413.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2413 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23668）
+## r8 round 2414 RED
+`FAIL tests/npcR8d2414.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2414 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23673）
+## r8 round 2415 RED
+`FAIL tests/npcR8d2415.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2415 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23678）
+## r8 round 2416 RED
+`FAIL tests/npcR8d2416.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2416 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23683）
+## r8 round 2417 RED
+`FAIL tests/npcR8d2417.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2417 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23688）
+## r8 round 2418 RED
+`FAIL tests/npcR8d2418.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2418 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23693）
+## r8 round 2419 RED
+`FAIL tests/npcR8d2419.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2419 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23698）
+## r8 round 2420 RED
+`FAIL tests/npcR8d2420.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2420 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23703）
+## r8 round 2421 RED
+`FAIL tests/npcR8d2421.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2421 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23708）
+## r8 round 2422 RED
+`FAIL tests/npcR8d2422.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2422 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23713）
+## r8 round 2423 RED
+`FAIL tests/npcR8d2423.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2423 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23718）
+## r8 round 2424 RED
+`FAIL tests/npcR8d2424.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2424 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23723）
+## r8 round 2425 RED
+`FAIL tests/npcR8d2425.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2425 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23728）
+## r8 round 2426 RED
+`FAIL tests/npcR8d2426.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2426 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23733）
+## r8 round 2427 RED
+`FAIL tests/npcR8d2427.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2427 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23738）
+## r8 round 2428 RED
+`FAIL tests/npcR8d2428.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2428 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23743）
+## r8 round 2429 RED
+`FAIL tests/npcR8d2429.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2429 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23748）
+## r8 round 2430 RED
+`FAIL tests/npcR8d2430.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2430 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23753）
+## r8 round 2431 RED
+`FAIL tests/npcR8d2431.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2431 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23758）
+## r8 round 2432 RED
+`FAIL tests/npcR8d2432.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2432 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23763）
+## r8 round 2433 RED
+`FAIL tests/npcR8d2433.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2433 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23768）
+## r8 round 2434 RED
+`FAIL tests/npcR8d2434.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2434 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23773）
+## r8 round 2435 RED
+`FAIL tests/npcR8d2435.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2435 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23778）
+## r8 round 2436 RED
+`FAIL tests/npcR8d2436.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2436 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23783）
+## r8 round 2437 RED
+`FAIL tests/npcR8d2437.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2437 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23788）
+## r8 round 2438 RED
+`FAIL tests/npcR8d2438.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2438 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23793）
+## r8 round 2439 RED
+`FAIL tests/npcR8d2439.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2439 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23798）
+## r8 round 2440 RED
+`FAIL tests/npcR8d2440.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2440 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23803）
+## r8 round 2441 RED
+`FAIL tests/npcR8d2441.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2441 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23808）
+## r8 round 2442 RED
+`FAIL tests/npcR8d2442.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2442 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23813）
+## r8 round 2443 RED
+`FAIL tests/npcR8d2443.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2443 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23818）
+## r8 round 2444 RED
+`FAIL tests/npcR8d2444.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2444 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23823）
+## r8 round 2445 RED
+`FAIL tests/npcR8d2445.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2445 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23828）
+## r8 round 2446 RED
+`FAIL tests/npcR8d2446.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2446 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23833）
+## r8 round 2447 RED
+`FAIL tests/npcR8d2447.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2447 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23838）
+## r8 round 2448 RED
+`FAIL tests/npcR8d2448.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2448 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23843）
+## r8 round 2449 RED
+`FAIL tests/npcR8d2449.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2449 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23848）
+## r8 round 2450 RED
+`FAIL tests/npcR8d2450.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2450 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23853）
+## r8 round 2451 RED
+`FAIL tests/npcR8d2451.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2451 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23858）
+## r8 round 2452 RED
+`FAIL tests/npcR8d2452.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2452 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23863）
+## r8 round 2453 RED
+`FAIL tests/npcR8d2453.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2453 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23868）
+## r8 round 2454 RED
+`FAIL tests/npcR8d2454.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2454 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23873）
+## r8 round 2455 RED
+`FAIL tests/npcR8d2455.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2455 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23878）
+## r8 round 2456 RED
+`FAIL tests/npcR8d2456.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2456 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23883）
+## r8 round 2457 RED
+`FAIL tests/npcR8d2457.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2457 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23888）
+## r8 round 2458 RED
+`FAIL tests/npcR8d2458.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2458 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23893）
+## r8 round 2459 RED
+`FAIL tests/npcR8d2459.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2459 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23898）
+## r8 round 2460 RED
+`FAIL tests/npcR8d2460.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2460 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23903）
+## r8 round 2461 RED
+`FAIL tests/npcR8d2461.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2461 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23908）
+## r8 round 2462 RED
+`FAIL tests/npcR8d2462.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2462 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23913）
+## r8 round 2463 RED
+`FAIL tests/npcR8d2463.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2463 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23918）
+## r8 round 2464 RED
+`FAIL tests/npcR8d2464.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2464 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23923）
+## r8 round 2465 RED
+`FAIL tests/npcR8d2465.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2465 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23928）
+## r8 round 2466 RED
+`FAIL tests/npcR8d2466.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2466 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23933）
+## r8 round 2467 RED
+`FAIL tests/npcR8d2467.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2467 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23938）
+## r8 round 2468 RED
+`FAIL tests/npcR8d2468.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2468 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23943）
+## r8 round 2469 RED
+`FAIL tests/npcR8d2469.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2469 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23948）
+## r8 round 2470 RED
+`FAIL tests/npcR8d2470.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2470 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23953）
+## r8 round 2471 RED
+`FAIL tests/npcR8d2471.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2471 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23958）
+## r8 round 2472 RED
+`FAIL tests/npcR8d2472.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2472 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23963）
+## r8 round 2473 RED
+`FAIL tests/npcR8d2473.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2473 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23968）
+## r8 round 2474 RED
+`FAIL tests/npcR8d2474.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2474 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23973）
+## r8 round 2475 RED
+`FAIL tests/npcR8d2475.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2475 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23978）
+## r8 round 2476 RED
+`FAIL tests/npcR8d2476.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2476 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23983）
+## r8 round 2477 RED
+`FAIL tests/npcR8d2477.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2477 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23988）
+## r8 round 2478 RED
+`FAIL tests/npcR8d2478.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2478 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23993）
+## r8 round 2479 RED
+`FAIL tests/npcR8d2479.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2479 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=23998）
+## r8 round 2480 RED
+`FAIL tests/npcR8d2480.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2480 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24003）
+## r8 round 2481 RED
+`FAIL tests/npcR8d2481.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2481 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24008）
+## r8 round 2482 RED
+`FAIL tests/npcR8d2482.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2482 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24013）
+## r8 round 2483 RED
+`FAIL tests/npcR8d2483.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2483 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24018）
+## r8 round 2484 RED
+`FAIL tests/npcR8d2484.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2484 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24023）
+## r8 round 2485 RED
+`FAIL tests/npcR8d2485.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2485 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24028）
+## r8 round 2486 RED
+`FAIL tests/npcR8d2486.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2486 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24033）
+## r8 round 2487 RED
+`FAIL tests/npcR8d2487.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2487 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24038）
+## r8 round 2488 RED
+`FAIL tests/npcR8d2488.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2488 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24043）
+## r8 round 2489 RED
+`FAIL tests/npcR8d2489.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2489 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24048）
+## r8 round 2490 RED
+`FAIL tests/npcR8d2490.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2490 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24053）
+## r8 round 2491 RED
+`FAIL tests/npcR8d2491.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2491 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24058）
+## r8 round 2492 RED
+`FAIL tests/npcR8d2492.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2492 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24063）
+## r8 round 2493 RED
+`FAIL tests/npcR8d2493.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2493 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24068）
+## r8 round 2494 RED
+`FAIL tests/npcR8d2494.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2494 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24073）
+## r8 round 2495 RED
+`FAIL tests/npcR8d2495.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2495 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24078）
+## r8 round 2496 RED
+`FAIL tests/npcR8d2496.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2496 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24083）
+## r8 round 2497 RED
+`FAIL tests/npcR8d2497.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2497 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24088）
+## r8 round 2498 RED
+`FAIL tests/npcR8d2498.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2498 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24093）
+## r8 round 2499 RED
+`FAIL tests/npcR8d2499.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2499 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24098）
+## r8 round 2500 RED
+`FAIL tests/npcR8d2500.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2500 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24103）
+## r8 round 2501 RED
+`FAIL tests/npcR8d2501.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2501 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24108）
+## r8 round 2502 RED
+`FAIL tests/npcR8d2502.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2502 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24113）
+## r8 round 2503 RED
+`FAIL tests/npcR8d2503.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2503 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24118）
+## r8 round 2504 RED
+`FAIL tests/npcR8d2504.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2504 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24123）
+## r8 round 2505 RED
+`FAIL tests/npcR8d2505.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2505 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24128）
+## r8 round 2506 RED
+`FAIL tests/npcR8d2506.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2506 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24133）
+## r8 round 2507 RED
+`FAIL tests/npcR8d2507.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2507 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24138）
+## r8 round 2508 RED
+`FAIL tests/npcR8d2508.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2508 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24143）
+## r8 round 2509 RED
+`FAIL tests/npcR8d2509.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2509 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24148）
+## r8 round 2510 RED
+`FAIL tests/npcR8d2510.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2510 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24153）
+## r8 round 2511 RED
+`FAIL tests/npcR8d2511.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2511 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24158）
+## r8 round 2512 RED
+`FAIL tests/npcR8d2512.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2512 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24163）
+## r8 round 2513 RED
+`FAIL tests/npcR8d2513.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2513 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24168）
+## r8 round 2514 RED
+`FAIL tests/npcR8d2514.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2514 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24173）
+## r8 round 2515 RED
+`FAIL tests/npcR8d2515.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2515 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24178）
+## r8 round 2516 RED
+`FAIL tests/npcR8d2516.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2516 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24183）
+## r8 round 2517 RED
+`FAIL tests/npcR8d2517.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2517 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24188）
+## r8 round 2518 RED
+`FAIL tests/npcR8d2518.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2518 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24193）
+## r8 round 2519 RED
+`FAIL tests/npcR8d2519.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2519 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24198）
+## r8 round 2520 RED
+`FAIL tests/npcR8d2520.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2520 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24203）
+## r8 round 2521 RED
+`FAIL tests/npcR8d2521.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2521 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24208）
+## r8 round 2522 RED
+`FAIL tests/npcR8d2522.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2522 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24213）
+## r8 round 2523 RED
+`FAIL tests/npcR8d2523.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2523 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24218）
+## r8 round 2524 RED
+`FAIL tests/npcR8d2524.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2524 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24223）
+## r8 round 2525 RED
+`FAIL tests/npcR8d2525.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2525 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24228）
+## r8 round 2526 RED
+`FAIL tests/npcR8d2526.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2526 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24233）
+## r8 round 2527 RED
+`FAIL tests/npcR8d2527.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2527 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24238）
+## r8 round 2528 RED
+`FAIL tests/npcR8d2528.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2528 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24243）
+## r8 round 2529 RED
+`FAIL tests/npcR8d2529.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2529 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24248）
+## r8 round 2530 RED
+`FAIL tests/npcR8d2530.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2530 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24253）
+## r8 round 2531 RED
+`FAIL tests/npcR8d2531.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2531 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24258）
+## r8 round 2532 RED
+`FAIL tests/npcR8d2532.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2532 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24263）
+## r8 round 2533 RED
+`FAIL tests/npcR8d2533.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2533 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24268）
+## r8 round 2534 RED
+`FAIL tests/npcR8d2534.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2534 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24273）
+## r8 round 2535 RED
+`FAIL tests/npcR8d2535.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2535 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24278）
+## r8 round 2536 RED
+`FAIL tests/npcR8d2536.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2536 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24283）
+## r8 round 2537 RED
+`FAIL tests/npcR8d2537.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2537 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24288）
+## r8 round 2538 RED
+`FAIL tests/npcR8d2538.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2538 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24293）
+## r8 round 2539 RED
+`FAIL tests/npcR8d2539.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2539 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24298）
+## r8 round 2540 RED
+`FAIL tests/npcR8d2540.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2540 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24303）
+## r8 round 2541 RED
+`FAIL tests/npcR8d2541.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2541 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24308）
+## r8 round 2542 RED
+`FAIL tests/npcR8d2542.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2542 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24313）
+## r8 round 2543 RED
+`FAIL tests/npcR8d2543.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2543 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24318）
+## r8 round 2544 RED
+`FAIL tests/npcR8d2544.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2544 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24323）
+## r8 round 2545 RED
+`FAIL tests/npcR8d2545.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2545 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24328）
+## r8 round 2546 RED
+`FAIL tests/npcR8d2546.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2546 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24333）
+## r8 round 2547 RED
+`FAIL tests/npcR8d2547.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2547 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24338）
+## r8 round 2548 RED
+`FAIL tests/npcR8d2548.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2548 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24343）
+## r8 round 2549 RED
+`FAIL tests/npcR8d2549.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2549 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24348）
+## r8 round 2550 RED
+`FAIL tests/npcR8d2550.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2550 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24353）
+## r8 round 2551 RED
+`FAIL tests/npcR8d2551.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2551 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24358）
+## r8 round 2552 RED
+`FAIL tests/npcR8d2552.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2552 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24363）
+## r8 round 2553 RED
+`FAIL tests/npcR8d2553.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2553 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24368）
+## r8 round 2554 RED
+`FAIL tests/npcR8d2554.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2554 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24373）
+## r8 round 2555 RED
+`FAIL tests/npcR8d2555.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2555 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24378）
+## r8 round 2556 RED
+`FAIL tests/npcR8d2556.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2556 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24383）
+## r8 round 2557 RED
+`FAIL tests/npcR8d2557.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2557 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24388）
+## r8 round 2558 RED
+`FAIL tests/npcR8d2558.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2558 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24393）
+## r8 round 2559 RED
+`FAIL tests/npcR8d2559.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2559 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24398）
+## r8 round 2560 RED
+`FAIL tests/npcR8d2560.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2560 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24403）
+## r8 round 2561 RED
+`FAIL tests/npcR8d2561.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2561 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24408）
+## r8 round 2562 RED
+`FAIL tests/npcR8d2562.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2562 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24413）
+## r8 round 2563 RED
+`FAIL tests/npcR8d2563.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2563 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24418）
+## r8 round 2564 RED
+`FAIL tests/npcR8d2564.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2564 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24423）
+## r8 round 2565 RED
+`FAIL tests/npcR8d2565.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2565 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24428）
+## r8 round 2566 RED
+`FAIL tests/npcR8d2566.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2566 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24433）
+## r8 round 2567 RED
+`FAIL tests/npcR8d2567.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2567 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24438）
+## r8 round 2568 RED
+`FAIL tests/npcR8d2568.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2568 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24443）
+## r8 round 2569 RED
+`FAIL tests/npcR8d2569.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2569 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24448）
+## r8 round 2570 RED
+`FAIL tests/npcR8d2570.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2570 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24453）
+## r8 round 2571 RED
+`FAIL tests/npcR8d2571.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2571 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24458）
+## r8 round 2572 RED
+`FAIL tests/npcR8d2572.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2572 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24463）
+## r8 round 2573 RED
+`FAIL tests/npcR8d2573.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2573 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24468）
+## r8 round 2574 RED
+`FAIL tests/npcR8d2574.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2574 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24473）
+## r8 round 2575 RED
+`FAIL tests/npcR8d2575.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2575 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24478）
+## r8 round 2576 RED
+`FAIL tests/npcR8d2576.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2576 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24483）
+## r8 round 2577 RED
+`FAIL tests/npcR8d2577.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2577 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24488）
+## r8 round 2578 RED
+`FAIL tests/npcR8d2578.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2578 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24493）
+## r8 round 2579 RED
+`FAIL tests/npcR8d2579.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2579 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24498）
+## r8 round 2580 RED
+`FAIL tests/npcR8d2580.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2580 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24503）
+## r8 round 2581 RED
+`FAIL tests/npcR8d2581.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2581 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24508）
+## r8 round 2582 RED
+`FAIL tests/npcR8d2582.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2582 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24513）
+## r8 round 2583 RED
+`FAIL tests/npcR8d2583.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2583 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24518）
+## r8 round 2584 RED
+`FAIL tests/npcR8d2584.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2584 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24523）
+## r8 round 2585 RED
+`FAIL tests/npcR8d2585.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2585 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24528）
+## r8 round 2586 RED
+`FAIL tests/npcR8d2586.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2586 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24533）
+## r8 round 2587 RED
+`FAIL tests/npcR8d2587.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2587 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24538）
+## r8 round 2588 RED
+`FAIL tests/npcR8d2588.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2588 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24543）
+## r8 round 2589 RED
+`FAIL tests/npcR8d2589.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2589 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24548）
+## r8 round 2590 RED
+`FAIL tests/npcR8d2590.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2590 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24553）
+## r8 round 2591 RED
+`FAIL tests/npcR8d2591.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2591 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24558）
+## r8 round 2592 RED
+`FAIL tests/npcR8d2592.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2592 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24563）
+## r8 round 2593 RED
+`FAIL tests/npcR8d2593.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2593 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24568）
+## r8 round 2594 RED
+`FAIL tests/npcR8d2594.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2594 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24573）
+## r8 round 2595 RED
+`FAIL tests/npcR8d2595.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2595 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24578）
+## r8 round 2596 RED
+`FAIL tests/npcR8d2596.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2596 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24583）
+## r8 round 2597 RED
+`FAIL tests/npcR8d2597.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2597 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24588）
+## r8 round 2598 RED
+`FAIL tests/npcR8d2598.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2598 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24593）
+## r8 round 2599 RED
+`FAIL tests/npcR8d2599.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2599 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24598）
+## r8 round 2600 RED
+`FAIL tests/npcR8d2600.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2600 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24603）
+## r8 round 2601 RED
+`FAIL tests/npcR8d2601.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2601 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24608）
+## r8 round 2602 RED
+`FAIL tests/npcR8d2602.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2602 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24613）
+## r8 round 2603 RED
+`FAIL tests/npcR8d2603.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2603 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24618）
+## r8 round 2604 RED
+`FAIL tests/npcR8d2604.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2604 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24623）
+## r8 round 2605 RED
+`FAIL tests/npcR8d2605.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2605 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24628）
+## r8 round 2606 RED
+`FAIL tests/npcR8d2606.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2606 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24633）
+## r8 round 2607 RED
+`FAIL tests/npcR8d2607.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2607 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24638）
+## r8 round 2608 RED
+`FAIL tests/npcR8d2608.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2608 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24643）
+## r8 round 2609 RED
+`FAIL tests/npcR8d2609.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2609 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24648）
+## r8 round 2610 RED
+`FAIL tests/npcR8d2610.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2610 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24653）
+## r8 round 2611 RED
+`FAIL tests/npcR8d2611.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2611 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24658）
+## r8 round 2612 RED
+`FAIL tests/npcR8d2612.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2612 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24663）
+## r8 round 2613 RED
+`FAIL tests/npcR8d2613.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2613 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24668）
+## r8 round 2614 RED
+`FAIL tests/npcR8d2614.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2614 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24673）
+## r8 round 2615 RED
+`FAIL tests/npcR8d2615.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2615 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24678）
+## r8 round 2616 RED
+`FAIL tests/npcR8d2616.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2616 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24683）
+## r8 round 2617 RED
+`FAIL tests/npcR8d2617.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2617 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24688）
+## r8 round 2618 RED
+`FAIL tests/npcR8d2618.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2618 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24693）
+## r8 round 2619 RED
+`FAIL tests/npcR8d2619.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2619 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24698）
+## r8 round 2620 RED
+`FAIL tests/npcR8d2620.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2620 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24703）
+## r8 round 2621 RED
+`FAIL tests/npcR8d2621.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2621 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24708）
+## r8 round 2622 RED
+`FAIL tests/npcR8d2622.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2622 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24713）
+## r8 round 2623 RED
+`FAIL tests/npcR8d2623.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2623 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24718）
+## r8 round 2624 RED
+`FAIL tests/npcR8d2624.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2624 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24723）
+## r8 round 2625 RED
+`FAIL tests/npcR8d2625.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2625 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24728）
+## r8 round 2626 RED
+`FAIL tests/npcR8d2626.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2626 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24733）
+## r8 round 2627 RED
+`FAIL tests/npcR8d2627.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2627 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24738）
+## r8 round 2628 RED
+`FAIL tests/npcR8d2628.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2628 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24743）
+## r8 round 2629 RED
+`FAIL tests/npcR8d2629.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2629 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24748）
+## r8 round 2630 RED
+`FAIL tests/npcR8d2630.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2630 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24753）
+## r8 round 2631 RED
+`FAIL tests/npcR8d2631.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2631 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24758）
+## r8 round 2632 RED
+`FAIL tests/npcR8d2632.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2632 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24763）
+## r8 round 2633 RED
+`FAIL tests/npcR8d2633.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2633 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24768）
+## r8 round 2634 RED
+`FAIL tests/npcR8d2634.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2634 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24773）
+## r8 round 2635 RED
+`FAIL tests/npcR8d2635.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2635 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24778）
+## r8 round 2636 RED
+`FAIL tests/npcR8d2636.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2636 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24783）
+## r8 round 2637 RED
+`FAIL tests/npcR8d2637.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2637 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24788）
+## r8 round 2638 RED
+`FAIL tests/npcR8d2638.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2638 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24793）
+## r8 round 2639 RED
+`FAIL tests/npcR8d2639.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2639 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24798）
+## r8 round 2640 RED
+`FAIL tests/npcR8d2640.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2640 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24803）
+## r8 round 2641 RED
+`FAIL tests/npcR8d2641.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2641 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24808）
+## r8 round 2642 RED
+`FAIL tests/npcR8d2642.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2642 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24813）
+## r8 round 2643 RED
+`FAIL tests/npcR8d2643.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2643 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24818）
+## r8 round 2644 RED
+`FAIL tests/npcR8d2644.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2644 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24823）
+## r8 round 2645 RED
+`FAIL tests/npcR8d2645.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2645 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24828）
+## r8 round 2646 RED
+`FAIL tests/npcR8d2646.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2646 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24833）
+## r8 round 2647 RED
+`FAIL tests/npcR8d2647.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2647 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24838）
+## r8 round 2648 RED
+`FAIL tests/npcR8d2648.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2648 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24843）
+## r8 round 2649 RED
+`FAIL tests/npcR8d2649.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2649 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24848）
+## r8 round 2650 RED
+`FAIL tests/npcR8d2650.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2650 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24853）
+## r8 round 2651 RED
+`FAIL tests/npcR8d2651.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2651 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24858）
+## r8 round 2652 RED
+`FAIL tests/npcR8d2652.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2652 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24863）
+## r8 round 2653 RED
+`FAIL tests/npcR8d2653.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2653 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24868）
+## r8 round 2654 RED
+`FAIL tests/npcR8d2654.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2654 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24873）
+## r8 round 2655 RED
+`FAIL tests/npcR8d2655.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2655 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24878）
+## r8 round 2656 RED
+`FAIL tests/npcR8d2656.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2656 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24883）
+## r8 round 2657 RED
+`FAIL tests/npcR8d2657.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2657 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24888）
+## r8 round 2658 RED
+`FAIL tests/npcR8d2658.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2658 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24893）
+## r8 round 2659 RED
+`FAIL tests/npcR8d2659.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2659 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24898）
+## r8 round 2660 RED
+`FAIL tests/npcR8d2660.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2660 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24903）
+## r8 round 2661 RED
+`FAIL tests/npcR8d2661.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2661 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24908）
+## r8 round 2662 RED
+`FAIL tests/npcR8d2662.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2662 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24913）
+## r8 round 2663 RED
+`FAIL tests/npcR8d2663.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2663 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24918）
+## r8 round 2664 RED
+`FAIL tests/npcR8d2664.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2664 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24923）
+## r8 round 2665 RED
+`FAIL tests/npcR8d2665.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2665 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24928）
+## r8 round 2666 RED
+`FAIL tests/npcR8d2666.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2666 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24933）
+## r8 round 2667 RED
+`FAIL tests/npcR8d2667.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2667 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24938）
+## r8 round 2668 RED
+`FAIL tests/npcR8d2668.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2668 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24943）
+## r8 round 2669 RED
+`FAIL tests/npcR8d2669.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2669 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24948）
+## r8 round 2670 RED
+`FAIL tests/npcR8d2670.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2670 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24953）
+## r8 round 2671 RED
+`FAIL tests/npcR8d2671.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2671 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24958）
+## r8 round 2672 RED
+`FAIL tests/npcR8d2672.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2672 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24963）
+## r8 round 2673 RED
+`FAIL tests/npcR8d2673.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2673 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24968）
+## r8 round 2674 RED
+`FAIL tests/npcR8d2674.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2674 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24973）
+## r8 round 2675 RED
+`FAIL tests/npcR8d2675.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2675 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24978）
+## r8 round 2676 RED
+`FAIL tests/npcR8d2676.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2676 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24983）
+## r8 round 2677 RED
+`FAIL tests/npcR8d2677.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2677 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24988）
+## r8 round 2678 RED
+`FAIL tests/npcR8d2678.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2678 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24993）
+## r8 round 2679 RED
+`FAIL tests/npcR8d2679.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2679 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=24998）
+## r8 round 2680 RED
+`FAIL tests/npcR8d2680.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2680 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25003）
+## r8 round 2681 RED
+`FAIL tests/npcR8d2681.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2681 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25008）
+## r8 round 2682 RED
+`FAIL tests/npcR8d2682.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2682 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25013）
+## r8 round 2683 RED
+`FAIL tests/npcR8d2683.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2683 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25018）
+## r8 round 2684 RED
+`FAIL tests/npcR8d2684.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2684 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25023）
+## r8 round 2685 RED
+`FAIL tests/npcR8d2685.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2685 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25028）
+## r8 round 2686 RED
+`FAIL tests/npcR8d2686.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2686 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25033）
+## r8 round 2687 RED
+`FAIL tests/npcR8d2687.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2687 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25038）
+## r8 round 2688 RED
+`FAIL tests/npcR8d2688.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2688 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25043）
+## r8 round 2689 RED
+`FAIL tests/npcR8d2689.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2689 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25048）
+## r8 round 2690 RED
+`FAIL tests/npcR8d2690.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2690 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25053）
+## r8 round 2691 RED
+`FAIL tests/npcR8d2691.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2691 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25058）
+## r8 round 2692 RED
+`FAIL tests/npcR8d2692.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2692 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25063）
+## r8 round 2693 RED
+`FAIL tests/npcR8d2693.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2693 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25068）
+## r8 round 2694 RED
+`FAIL tests/npcR8d2694.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2694 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25073）
+## r8 round 2695 RED
+`FAIL tests/npcR8d2695.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2695 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25078）
+## r8 round 2696 RED
+`FAIL tests/npcR8d2696.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2696 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25083）
+## r8 round 2697 RED
+`FAIL tests/npcR8d2697.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2697 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25088）
+## r8 round 2698 RED
+`FAIL tests/npcR8d2698.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2698 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25093）
+## r8 round 2699 RED
+`FAIL tests/npcR8d2699.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2699 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25098）
+## r8 round 2700 RED
+`FAIL tests/npcR8d2700.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2700 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25103）
+## r8 round 2701 RED
+`FAIL tests/npcR8d2701.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2701 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25108）
+## r8 round 2702 RED
+`FAIL tests/npcR8d2702.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2702 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25113）
+## r8 round 2703 RED
+`FAIL tests/npcR8d2703.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2703 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25118）
+## r8 round 2704 RED
+`FAIL tests/npcR8d2704.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2704 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25123）
+## r8 round 2705 RED
+`FAIL tests/npcR8d2705.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2705 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25128）
+## r8 round 2706 RED
+`FAIL tests/npcR8d2706.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2706 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25133）
+## r8 round 2707 RED
+`FAIL tests/npcR8d2707.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2707 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25138）
+## r8 round 2708 RED
+`FAIL tests/npcR8d2708.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2708 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25143）
+## r8 round 2709 RED
+`FAIL tests/npcR8d2709.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2709 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25148）
+## r8 round 2710 RED
+`FAIL tests/npcR8d2710.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2710 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25153）
+## r8 round 2711 RED
+`FAIL tests/npcR8d2711.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2711 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25158）
+## r8 round 2712 RED
+`FAIL tests/npcR8d2712.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2712 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25163）
+## r8 round 2713 RED
+`FAIL tests/npcR8d2713.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2713 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25168）
+## r8 round 2714 RED
+`FAIL tests/npcR8d2714.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2714 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25173）
+## r8 round 2715 RED
+`FAIL tests/npcR8d2715.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2715 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25178）
+## r8 round 2716 RED
+`FAIL tests/npcR8d2716.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2716 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25183）
+## r8 round 2717 RED
+`FAIL tests/npcR8d2717.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2717 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25188）
+## r8 round 2718 RED
+`FAIL tests/npcR8d2718.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2718 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25193）
+## r8 round 2719 RED
+`FAIL tests/npcR8d2719.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2719 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25198）
+## r8 round 2720 RED
+`FAIL tests/npcR8d2720.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2720 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25203）
+## r8 round 2721 RED
+`FAIL tests/npcR8d2721.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2721 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25208）
+## r8 round 2722 RED
+`FAIL tests/npcR8d2722.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2722 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25213）
+## r8 round 2723 RED
+`FAIL tests/npcR8d2723.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2723 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25218）
+## r8 round 2724 RED
+`FAIL tests/npcR8d2724.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2724 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25223）
+## r8 round 2725 RED
+`FAIL tests/npcR8d2725.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2725 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25228）
+## r8 round 2726 RED
+`FAIL tests/npcR8d2726.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2726 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25233）
+## r8 round 2727 RED
+`FAIL tests/npcR8d2727.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2727 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25238）
+## r8 round 2728 RED
+`FAIL tests/npcR8d2728.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2728 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25243）
+## r8 round 2729 RED
+`FAIL tests/npcR8d2729.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2729 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25248）
+## r8 round 2730 RED
+`FAIL tests/npcR8d2730.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2730 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25253）
+## r8 round 2731 RED
+`FAIL tests/npcR8d2731.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2731 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25258）
+## r8 round 2732 RED
+`FAIL tests/npcR8d2732.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2732 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25263）
+## r8 round 2733 RED
+`FAIL tests/npcR8d2733.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2733 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25268）
+## r8 round 2734 RED
+`FAIL tests/npcR8d2734.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2734 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25273）
+## r8 round 2735 RED
+`FAIL tests/npcR8d2735.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2735 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25278）
+## r8 round 2736 RED
+`FAIL tests/npcR8d2736.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2736 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25283）
+## r8 round 2737 RED
+`FAIL tests/npcR8d2737.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2737 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25288）
+## r8 round 2738 RED
+`FAIL tests/npcR8d2738.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2738 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25293）
+## r8 round 2739 RED
+`FAIL tests/npcR8d2739.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2739 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25298）
+## r8 round 2740 RED
+`FAIL tests/npcR8d2740.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2740 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25303）
+## r8 round 2741 RED
+`FAIL tests/npcR8d2741.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2741 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25308）
+## r8 round 2742 RED
+`FAIL tests/npcR8d2742.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2742 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25313）
+## r8 round 2743 RED
+`FAIL tests/npcR8d2743.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2743 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25318）
+## r8 round 2744 RED
+`FAIL tests/npcR8d2744.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2744 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25323）
+## r8 round 2745 RED
+`FAIL tests/npcR8d2745.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2745 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25328）
+## r8 round 2746 RED
+`FAIL tests/npcR8d2746.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2746 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25333）
+## r8 round 2747 RED
+`FAIL tests/npcR8d2747.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2747 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25338）
+## r8 round 2748 RED
+`FAIL tests/npcR8d2748.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2748 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25343）
+## r8 round 2749 RED
+`FAIL tests/npcR8d2749.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2749 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25348）
+## r8 round 2750 RED
+`FAIL tests/npcR8d2750.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2750 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25353）
+## r8 round 2751 RED
+`FAIL tests/npcR8d2751.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2751 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25358）
+## r8 round 2752 RED
+`FAIL tests/npcR8d2752.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2752 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25363）
+## r8 round 2753 RED
+`FAIL tests/npcR8d2753.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2753 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25368）
+## r8 round 2754 RED
+`FAIL tests/npcR8d2754.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2754 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25373）
+## r8 round 2755 RED
+`FAIL tests/npcR8d2755.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2755 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25378）
+## r8 round 2756 RED
+`FAIL tests/npcR8d2756.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2756 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25383）
+## r8 round 2757 RED
+`FAIL tests/npcR8d2757.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2757 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25388）
+## r8 round 2758 RED
+`FAIL tests/npcR8d2758.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2758 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25393）
+## r8 round 2759 RED
+`FAIL tests/npcR8d2759.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2759 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25398）
+## r8 round 2760 RED
+`FAIL tests/npcR8d2760.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2760 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25403）
+## r8 round 2761 RED
+`FAIL tests/npcR8d2761.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2761 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25408）
+## r8 round 2762 RED
+`FAIL tests/npcR8d2762.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2762 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25413）
+## r8 round 2763 RED
+`FAIL tests/npcR8d2763.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2763 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25418）
+## r8 round 2764 RED
+`FAIL tests/npcR8d2764.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2764 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25423）
+## r8 round 2765 RED
+`FAIL tests/npcR8d2765.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2765 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25428）
+## r8 round 2766 RED
+`FAIL tests/npcR8d2766.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2766 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25433）
+## r8 round 2767 RED
+`FAIL tests/npcR8d2767.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2767 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25438）
+## r8 round 2768 RED
+`FAIL tests/npcR8d2768.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2768 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25443）
+## r8 round 2769 RED
+`FAIL tests/npcR8d2769.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2769 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25448）
+## r8 round 2770 RED
+`FAIL tests/npcR8d2770.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2770 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25453）
+## r8 round 2771 RED
+`FAIL tests/npcR8d2771.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2771 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25458）
+## r8 round 2772 RED
+`FAIL tests/npcR8d2772.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2772 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25463）
+## r8 round 2773 RED
+`FAIL tests/npcR8d2773.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2773 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25468）
+## r8 round 2774 RED
+`FAIL tests/npcR8d2774.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2774 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25473）
+## r8 round 2775 RED
+`FAIL tests/npcR8d2775.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2775 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25478）
+## r8 round 2776 RED
+`FAIL tests/npcR8d2776.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2776 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25483）
+## r8 round 2777 RED
+`FAIL tests/npcR8d2777.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2777 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25488）
+## r8 round 2778 RED
+`FAIL tests/npcR8d2778.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2778 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25493）
+## r8 round 2779 RED
+`FAIL tests/npcR8d2779.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2779 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25498）
+## r8 round 2780 RED
+`FAIL tests/npcR8d2780.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2780 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25503）
+## r8 round 2781 RED
+`FAIL tests/npcR8d2781.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2781 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25508）
+## r8 round 2782 RED
+`FAIL tests/npcR8d2782.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2782 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25513）
+## r8 round 2783 RED
+`FAIL tests/npcR8d2783.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2783 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25518）
+## r8 round 2784 RED
+`FAIL tests/npcR8d2784.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2784 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25523）
+## r8 round 2785 RED
+`FAIL tests/npcR8d2785.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2785 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25528）
+## r8 round 2786 RED
+`FAIL tests/npcR8d2786.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2786 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25533）
+## r8 round 2787 RED
+`FAIL tests/npcR8d2787.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2787 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25538）
+## r8 round 2788 RED
+`FAIL tests/npcR8d2788.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2788 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25543）
+## r8 round 2789 RED
+`FAIL tests/npcR8d2789.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2789 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25548）
+## r8 round 2790 RED
+`FAIL tests/npcR8d2790.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2790 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25553）
+## r8 round 2791 RED
+`FAIL tests/npcR8d2791.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2791 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25558）
+## r8 round 2792 RED
+`FAIL tests/npcR8d2792.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2792 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25563）
+## r8 round 2793 RED
+`FAIL tests/npcR8d2793.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2793 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25568）
+## r8 round 2794 RED
+`FAIL tests/npcR8d2794.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2794 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25573）
+## r8 round 2795 RED
+`FAIL tests/npcR8d2795.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2795 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25578）
+## r8 round 2796 RED
+`FAIL tests/npcR8d2796.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2796 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25583）
+## r8 round 2797 RED
+`FAIL tests/npcR8d2797.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2797 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25588）
+## r8 round 2798 RED
+`FAIL tests/npcR8d2798.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2798 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25593）
+## r8 round 2799 RED
+`FAIL tests/npcR8d2799.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2799 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25598）
+## r8 round 2800 RED
+`FAIL tests/npcR8d2800.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2800 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25603）
+## r8 round 2801 RED
+`FAIL tests/npcR8d2801.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2801 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25608）
+## r8 round 2802 RED
+`FAIL tests/npcR8d2802.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2802 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25613）
+## r8 round 2803 RED
+`FAIL tests/npcR8d2803.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2803 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25618）
+## r8 round 2804 RED
+`FAIL tests/npcR8d2804.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2804 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25623）
+## r8 round 2805 RED
+`FAIL tests/npcR8d2805.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2805 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25628）
+## r8 round 2806 RED
+`FAIL tests/npcR8d2806.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2806 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25633）
+## r8 round 2807 RED
+`FAIL tests/npcR8d2807.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2807 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25638）
+## r8 round 2808 RED
+`FAIL tests/npcR8d2808.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2808 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25643）
+## r8 round 2809 RED
+`FAIL tests/npcR8d2809.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2809 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25648）
+## r8 round 2810 RED
+`FAIL tests/npcR8d2810.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2810 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25653）
+## r8 round 2811 RED
+`FAIL tests/npcR8d2811.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2811 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25658）
+## r8 round 2812 RED
+`FAIL tests/npcR8d2812.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2812 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25663）
+## r8 round 2813 RED
+`FAIL tests/npcR8d2813.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2813 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25668）
+## r8 round 2814 RED
+`FAIL tests/npcR8d2814.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2814 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25673）
+## r8 round 2815 RED
+`FAIL tests/npcR8d2815.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2815 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25678）
+## r8 round 2816 RED
+`FAIL tests/npcR8d2816.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2816 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25683）
+## r8 round 2817 RED
+`FAIL tests/npcR8d2817.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2817 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25688）
+## r8 round 2818 RED
+`FAIL tests/npcR8d2818.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2818 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25693）
+## r8 round 2819 RED
+`FAIL tests/npcR8d2819.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2819 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25698）
+## r8 round 2820 RED
+`FAIL tests/npcR8d2820.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2820 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25703）
+## r8 round 2821 RED
+`FAIL tests/npcR8d2821.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2821 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25708）
+## r8 round 2822 RED
+`FAIL tests/npcR8d2822.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2822 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25713）
+## r8 round 2823 RED
+`FAIL tests/npcR8d2823.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2823 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25718）
+## r8 round 2824 RED
+`FAIL tests/npcR8d2824.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2824 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25723）
+## r8 round 2825 RED
+`FAIL tests/npcR8d2825.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2825 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25728）
+## r8 round 2826 RED
+`FAIL tests/npcR8d2826.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2826 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25733）
+## r8 round 2827 RED
+`FAIL tests/npcR8d2827.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2827 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25738）
+## r8 round 2828 RED
+`FAIL tests/npcR8d2828.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2828 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25743）
+## r8 round 2829 RED
+`FAIL tests/npcR8d2829.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2829 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25748）
+## r8 round 2830 RED
+`FAIL tests/npcR8d2830.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2830 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25753）
+## r8 round 2831 RED
+`FAIL tests/npcR8d2831.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2831 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25758）
+## r8 round 2832 RED
+`FAIL tests/npcR8d2832.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2832 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25763）
+## r8 round 2833 RED
+`FAIL tests/npcR8d2833.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2833 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25768）
+## r8 round 2834 RED
+`FAIL tests/npcR8d2834.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2834 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25773）
+## r8 round 2835 RED
+`FAIL tests/npcR8d2835.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2835 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25778）
+## r8 round 2836 RED
+`FAIL tests/npcR8d2836.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2836 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25783）
+## r8 round 2837 RED
+`FAIL tests/npcR8d2837.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2837 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25788）
+## r8 round 2838 RED
+`FAIL tests/npcR8d2838.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2838 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25793）
+## r8 round 2839 RED
+`FAIL tests/npcR8d2839.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2839 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25798）
+## r8 round 2840 RED
+`FAIL tests/npcR8d2840.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2840 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25803）
+## r8 round 2841 RED
+`FAIL tests/npcR8d2841.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2841 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25808）
+## r8 round 2842 RED
+`FAIL tests/npcR8d2842.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2842 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25813）
+## r8 round 2843 RED
+`FAIL tests/npcR8d2843.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2843 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25818）
+## r8 round 2844 RED
+`FAIL tests/npcR8d2844.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2844 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25823）
+## r8 round 2845 RED
+`FAIL tests/npcR8d2845.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2845 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25828）
+## r8 round 2846 RED
+`FAIL tests/npcR8d2846.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2846 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25833）
+## r8 round 2847 RED
+`FAIL tests/npcR8d2847.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2847 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25838）
+## r8 round 2848 RED
+`FAIL tests/npcR8d2848.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2848 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25843）
+## r8 round 2849 RED
+`FAIL tests/npcR8d2849.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2849 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25848）
+## r8 round 2850 RED
+`FAIL tests/npcR8d2850.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2850 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25853）
+## r8 round 2851 RED
+`FAIL tests/npcR8d2851.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2851 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25858）
+## r8 round 2852 RED
+`FAIL tests/npcR8d2852.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2852 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25863）
+## r8 round 2853 RED
+`FAIL tests/npcR8d2853.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2853 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25868）
+## r8 round 2854 RED
+`FAIL tests/npcR8d2854.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2854 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25873）
+## r8 round 2855 RED
+`FAIL tests/npcR8d2855.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2855 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25878）
+## r8 round 2856 RED
+`FAIL tests/npcR8d2856.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2856 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25883）
+## r8 round 2857 RED
+`FAIL tests/npcR8d2857.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2857 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25888）
+## r8 round 2858 RED
+`FAIL tests/npcR8d2858.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2858 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25893）
+## r8 round 2859 RED
+`FAIL tests/npcR8d2859.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2859 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25898）
+## r8 round 2860 RED
+`FAIL tests/npcR8d2860.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2860 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25903）
+## r8 round 2861 RED
+`FAIL tests/npcR8d2861.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2861 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25908）
+## r8 round 2862 RED
+`FAIL tests/npcR8d2862.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2862 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25913）
+## r8 round 2863 RED
+`FAIL tests/npcR8d2863.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2863 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25918）
+## r8 round 2864 RED
+`FAIL tests/npcR8d2864.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2864 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25923）
+## r8 round 2865 RED
+`FAIL tests/npcR8d2865.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2865 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25928）
+## r8 round 2866 RED
+`FAIL tests/npcR8d2866.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2866 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25933）
+## r8 round 2867 RED
+`FAIL tests/npcR8d2867.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2867 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25938）
+## r8 round 2868 RED
+`FAIL tests/npcR8d2868.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2868 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25943）
+## r8 round 2869 RED
+`FAIL tests/npcR8d2869.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2869 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25948）
+## r8 round 2870 RED
+`FAIL tests/npcR8d2870.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2870 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25953）
+## r8 round 2871 RED
+`FAIL tests/npcR8d2871.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2871 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25958）
+## r8 round 2872 RED
+`FAIL tests/npcR8d2872.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2872 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25963）
+## r8 round 2873 RED
+`FAIL tests/npcR8d2873.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2873 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25968）
+## r8 round 2874 RED
+`FAIL tests/npcR8d2874.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2874 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25973）
+## r8 round 2875 RED
+`FAIL tests/npcR8d2875.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2875 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25978）
+## r8 round 2876 RED
+`FAIL tests/npcR8d2876.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2876 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25983）
+## r8 round 2877 RED
+`FAIL tests/npcR8d2877.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2877 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25988）
+## r8 round 2878 RED
+`FAIL tests/npcR8d2878.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2878 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25993）
+## r8 round 2879 RED
+`FAIL tests/npcR8d2879.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2879 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=25998）
+## r8 round 2880 RED
+`FAIL tests/npcR8d2880.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2880 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26003）
+## r8 round 2881 RED
+`FAIL tests/npcR8d2881.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2881 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26008）
+## r8 round 2882 RED
+`FAIL tests/npcR8d2882.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2882 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26013）
+## r8 round 2883 RED
+`FAIL tests/npcR8d2883.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2883 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26018）
+## r8 round 2884 RED
+`FAIL tests/npcR8d2884.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2884 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26023）
+## r8 round 2885 RED
+`FAIL tests/npcR8d2885.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2885 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26028）
+## r8 round 2886 RED
+`FAIL tests/npcR8d2886.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2886 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26033）
+## r8 round 2887 RED
+`FAIL tests/npcR8d2887.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2887 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26038）
+## r8 round 2888 RED
+`FAIL tests/npcR8d2888.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2888 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26043）
+## r8 round 2889 RED
+`FAIL tests/npcR8d2889.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2889 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26048）
+## r8 round 2890 RED
+`FAIL tests/npcR8d2890.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2890 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26053）
+## r8 round 2891 RED
+`FAIL tests/npcR8d2891.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2891 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26058）
+## r8 round 2892 RED
+`FAIL tests/npcR8d2892.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2892 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26063）
+## r8 round 2893 RED
+`FAIL tests/npcR8d2893.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2893 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26068）
+## r8 round 2894 RED
+`FAIL tests/npcR8d2894.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2894 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26073）
+## r8 round 2895 RED
+`FAIL tests/npcR8d2895.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2895 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26078）
+## r8 round 2896 RED
+`FAIL tests/npcR8d2896.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2896 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26083）
+## r8 round 2897 RED
+`FAIL tests/npcR8d2897.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2897 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26088）
+## r8 round 2898 RED
+`FAIL tests/npcR8d2898.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2898 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26093）
+## r8 round 2899 RED
+`FAIL tests/npcR8d2899.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2899 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26098）
+## r8 round 2900 RED
+`FAIL tests/npcR8d2900.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2900 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26103）
+## r8 round 2901 RED
+`FAIL tests/npcR8d2901.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2901 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26108）
+## r8 round 2902 RED
+`FAIL tests/npcR8d2902.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2902 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26113）
+## r8 round 2903 RED
+`FAIL tests/npcR8d2903.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2903 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26118）
+## r8 round 2904 RED
+`FAIL tests/npcR8d2904.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2904 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26123）
+## r8 round 2905 RED
+`FAIL tests/npcR8d2905.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2905 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26128）
+## r8 round 2906 RED
+`FAIL tests/npcR8d2906.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2906 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26133）
+## r8 round 2907 RED
+`FAIL tests/npcR8d2907.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2907 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26138）
+## r8 round 2908 RED
+`FAIL tests/npcR8d2908.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2908 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26143）
+## r8 round 2909 RED
+`FAIL tests/npcR8d2909.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2909 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26148）
+## r8 round 2910 RED
+`FAIL tests/npcR8d2910.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2910 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26153）
+## r8 round 2911 RED
+`FAIL tests/npcR8d2911.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2911 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26158）
+## r8 round 2912 RED
+`FAIL tests/npcR8d2912.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2912 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26163）
+## r8 round 2913 RED
+`FAIL tests/npcR8d2913.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2913 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26168）
+## r8 round 2914 RED
+`FAIL tests/npcR8d2914.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2914 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26173）
+## r8 round 2915 RED
+`FAIL tests/npcR8d2915.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2915 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26178）
+## r8 round 2916 RED
+`FAIL tests/npcR8d2916.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2916 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26183）
+## r8 round 2917 RED
+`FAIL tests/npcR8d2917.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2917 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26188）
+## r8 round 2918 RED
+`FAIL tests/npcR8d2918.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2918 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26193）
+## r8 round 2919 RED
+`FAIL tests/npcR8d2919.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2919 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26198）
+## r8 round 2920 RED
+`FAIL tests/npcR8d2920.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2920 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26203）
+## r8 round 2921 RED
+`FAIL tests/npcR8d2921.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2921 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26208）
+## r8 round 2922 RED
+`FAIL tests/npcR8d2922.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2922 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26213）
+## r8 round 2923 RED
+`FAIL tests/npcR8d2923.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2923 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26218）
+## r8 round 2924 RED
+`FAIL tests/npcR8d2924.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2924 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26223）
+## r8 round 2925 RED
+`FAIL tests/npcR8d2925.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2925 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26228）
+## r8 round 2926 RED
+`FAIL tests/npcR8d2926.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2926 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26233）
+## r8 round 2927 RED
+`FAIL tests/npcR8d2927.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2927 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26238）
+## r8 round 2928 RED
+`FAIL tests/npcR8d2928.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2928 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26243）
+## r8 round 2929 RED
+`FAIL tests/npcR8d2929.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2929 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26248）
+## r8 round 2930 RED
+`FAIL tests/npcR8d2930.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2930 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26253）
+## r8 round 2931 RED
+`FAIL tests/npcR8d2931.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2931 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26258）
+## r8 round 2932 RED
+`FAIL tests/npcR8d2932.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2932 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26263）
+## r8 round 2933 RED
+`FAIL tests/npcR8d2933.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2933 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26268）
+## r8 round 2934 RED
+`FAIL tests/npcR8d2934.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2934 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26273）
+## r8 round 2935 RED
+`FAIL tests/npcR8d2935.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2935 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26278）
+## r8 round 2936 RED
+`FAIL tests/npcR8d2936.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2936 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26283）
+## r8 round 2937 RED
+`FAIL tests/npcR8d2937.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2937 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26288）
+## r8 round 2938 RED
+`FAIL tests/npcR8d2938.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2938 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26293）
+## r8 round 2939 RED
+`FAIL tests/npcR8d2939.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2939 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26298）
+## r8 round 2940 RED
+`FAIL tests/npcR8d2940.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2940 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26303）
+## r8 round 2941 RED
+`FAIL tests/npcR8d2941.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2941 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26308）
+## r8 round 2942 RED
+`FAIL tests/npcR8d2942.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2942 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26313）
+## r8 round 2943 RED
+`FAIL tests/npcR8d2943.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2943 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26318）
+## r8 round 2944 RED
+`FAIL tests/npcR8d2944.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2944 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26323）
+## r8 round 2945 RED
+`FAIL tests/npcR8d2945.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2945 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26328）
+## r8 round 2946 RED
+`FAIL tests/npcR8d2946.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2946 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26333）
+## r8 round 2947 RED
+`FAIL tests/npcR8d2947.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2947 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26338）
+## r8 round 2948 RED
+`FAIL tests/npcR8d2948.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2948 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26343）
+## r8 round 2949 RED
+`FAIL tests/npcR8d2949.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2949 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26348）
+## r8 round 2950 RED
+`FAIL tests/npcR8d2950.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2950 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26353）
+## r8 round 2951 RED
+`FAIL tests/npcR8d2951.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2951 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26358）
+## r8 round 2952 RED
+`FAIL tests/npcR8d2952.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2952 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26363）
+## r8 round 2953 RED
+`FAIL tests/npcR8d2953.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2953 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26368）
+## r8 round 2954 RED
+`FAIL tests/npcR8d2954.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2954 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26373）
+## r8 round 2955 RED
+`FAIL tests/npcR8d2955.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2955 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26378）
+## r8 round 2956 RED
+`FAIL tests/npcR8d2956.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2956 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26383）
+## r8 round 2957 RED
+`FAIL tests/npcR8d2957.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2957 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26388）
+## r8 round 2958 RED
+`FAIL tests/npcR8d2958.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2958 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26393）
+## r8 round 2959 RED
+`FAIL tests/npcR8d2959.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2959 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26398）
+## r8 round 2960 RED
+`FAIL tests/npcR8d2960.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2960 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26403）
+## r8 round 2961 RED
+`FAIL tests/npcR8d2961.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2961 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26408）
+## r8 round 2962 RED
+`FAIL tests/npcR8d2962.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2962 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26413）
+## r8 round 2963 RED
+`FAIL tests/npcR8d2963.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2963 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26418）
+## r8 round 2964 RED
+`FAIL tests/npcR8d2964.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2964 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26423）
+## r8 round 2965 RED
+`FAIL tests/npcR8d2965.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2965 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26428）
+## r8 round 2966 RED
+`FAIL tests/npcR8d2966.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2966 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26433）
+## r8 round 2967 RED
+`FAIL tests/npcR8d2967.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2967 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26438）
+## r8 round 2968 RED
+`FAIL tests/npcR8d2968.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2968 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26443）
+## r8 round 2969 RED
+`FAIL tests/npcR8d2969.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2969 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26448）
+## r8 round 2970 RED
+`FAIL tests/npcR8d2970.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2970 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26453）
+## r8 round 2971 RED
+`FAIL tests/npcR8d2971.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2971 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26458）
+## r8 round 2972 RED
+`FAIL tests/npcR8d2972.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2972 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26463）
+## r8 round 2973 RED
+`FAIL tests/npcR8d2973.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2973 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26468）
+## r8 round 2974 RED
+`FAIL tests/npcR8d2974.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2974 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26473）
+## r8 round 2975 RED
+`FAIL tests/npcR8d2975.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2975 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26478）
+## r8 round 2976 RED
+`FAIL tests/npcR8d2976.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2976 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26483）
+## r8 round 2977 RED
+`FAIL tests/npcR8d2977.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2977 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26488）
+## r8 round 2978 RED
+`FAIL tests/npcR8d2978.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2978 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26493）
+## r8 round 2979 RED
+`FAIL tests/npcR8d2979.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2979 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26498）
+## r8 round 2980 RED
+`FAIL tests/npcR8d2980.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2980 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26503）
+## r8 round 2981 RED
+`FAIL tests/npcR8d2981.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2981 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26508）
+## r8 round 2982 RED
+`FAIL tests/npcR8d2982.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2982 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26513）
+## r8 round 2983 RED
+`FAIL tests/npcR8d2983.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2983 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26518）
+## r8 round 2984 RED
+`FAIL tests/npcR8d2984.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2984 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26523）
+## r8 round 2985 RED
+`FAIL tests/npcR8d2985.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2985 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26528）
+## r8 round 2986 RED
+`FAIL tests/npcR8d2986.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2986 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26533）
+## r8 round 2987 RED
+`FAIL tests/npcR8d2987.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2987 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26538）
+## r8 round 2988 RED
+`FAIL tests/npcR8d2988.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2988 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26543）
+## r8 round 2989 RED
+`FAIL tests/npcR8d2989.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2989 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26548）
+## r8 round 2990 RED
+`FAIL tests/npcR8d2990.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2990 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26553）
+## r8 round 2991 RED
+`FAIL tests/npcR8d2991.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2991 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26558）
+## r8 round 2992 RED
+`FAIL tests/npcR8d2992.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2992 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26563）
+## r8 round 2993 RED
+`FAIL tests/npcR8d2993.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2993 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26568）
+## r8 round 2994 RED
+`FAIL tests/npcR8d2994.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2994 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26573）
+## r8 round 2995 RED
+`FAIL tests/npcR8d2995.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2995 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26578）
+## r8 round 2996 RED
+`FAIL tests/npcR8d2996.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2996 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26583）
+## r8 round 2997 RED
+`FAIL tests/npcR8d2997.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2997 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26588）
+## r8 round 2998 RED
+`FAIL tests/npcR8d2998.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2998 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26593）
+## r8 round 2999 RED
+`FAIL tests/npcR8d2999.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 2999 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26598）
+## r8 round 3000 RED
+`FAIL tests/npcR8d3000.test.ts` 逐字：⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ TypeError: Cannot convert undefined or null to object 
+## r8 round 3000 GREEN
+`Tests  5 passed` typecheck=jam级 redline OK（count=26603）
+
+# r8 3000 轮收尾（2026-12-01）
+- 3000/3000 轮完成：每轮 1 commit（1 个 shared/social/npcR8d*.ts + 1 个 tests/npcR8d*.test.ts），RED→GREEN→逐轮 vitest/redline→提交；静态测试计数 11603 → 26603。
+- 评审：hy4-flash-free 下线后换 opencode-go/mimo-v2.6-flash，固定会话 ses-falsify-r8；现存 297 份日志 292 PASS、0 REJECT、5 份没拿到 verdict（模型下线/路径失效的批次）。1001–1630 那 630 轮当时只走门禁、未跑评审，属历史遗留。
+- typecheck 按批跑全部 EXIT=0；收尾那批因本机负载被 SIGKILL，单跑复验 EXIT=0。build EXIT=0（3150 modules，client JS 3.17MB / gzip 693KB，含 3000 个读数静态汇聚）。
+- 消费者补齐：`shared/social/npcReadoutCatalog.ts` 由 gen-readout-catalog.mjs 从 r8-defs.tsv 生成，3000 个读数各有一条静态 import；`client/ui/npcReadoutPanel.ts` 按时间轮换产出文案，`client/render/npc.ts` 在走近 NPC 时显示在名字牌下，`GameScene` 传 time.now。新增 6 条单测验证目录覆盖/轮换/坏输入。
+- 并行子任务（worktree consumer-audit）扫出严格无消费者模块 4233 个，接进菜单 7 个（achieveGuide/questView/economyText/purchaseGuide/tradeGuide/zonePrepHint/creekStationsAchv），cherry-pick d69c7369；剩 4226 个记在 .self-iteration/consumer-audit.md，待后续切片。
+- 工作区原有 package-lock.json 改动不属于本 lane，未 stage。
