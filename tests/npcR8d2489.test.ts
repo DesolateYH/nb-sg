@@ -1,0 +1,41 @@
+import { describe, it, expect } from 'vitest'
+import { R8D2489, r8d2489Of, r8d2489Line, r8d2489Level, isR8D2489, r8d2489Ids } from '../shared/social/npcR8d2489'
+
+describe('NPC 守信魄', () => {
+  it('每人都有守信魄记录', () => {
+    for (const key of Object.keys(R8D2489)) {
+      const v = r8d2489Of(key)!
+      expect(v.text.length).toBeGreaterThan(0)
+      expect(v.level).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  it('r8d2489Of 返回副本，未知给 null', () => {
+    const key = Object.keys(R8D2489)[0]
+    const v = r8d2489Of(key)!
+    v.text = '污染'
+    expect(r8d2489Of(key)!.text).not.toBe('污染')
+    for (const bad of ['nope', 'toString', 42, null] as any[]) {
+      expect(r8d2489Of(bad)).toBeNull()
+      expect(r8d2489Line(bad)).toBe('')
+      expect(r8d2489Level(bad)).toBe(0)
+      expect(isR8D2489(bad)).toBe(false)
+    }
+  })
+
+  it('r8d2489Ids 与表键一致', () => {
+    expect(r8d2489Ids()).toEqual(Object.keys(R8D2489))
+  })
+
+  it('r8d2489Level / isR8D2489 一致', () => {
+    for (const key of Object.keys(R8D2489)) expect(r8d2489Level(key)).toBe(r8d2489Of(key)!.level)
+    const hit = Object.keys(R8D2489).find((k) => r8d2489Level(k) >= 4)!
+    expect(isR8D2489(hit)).toBe(true)
+    expect(isR8D2489('nope')).toBe(false)
+  })
+
+  it('r8d2489Line 含文字', () => {
+    const key = Object.keys(R8D2489)[0]
+    expect(r8d2489Line(key)).toContain(r8d2489Of(key)!.text)
+  })
+})
