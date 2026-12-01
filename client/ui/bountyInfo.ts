@@ -1,4 +1,5 @@
-import { BOUNTIES } from '../../shared/bounty'
+import { BOUNTIES, bountyOf } from '../../shared/bounty'
+import { bountyRewardRank } from '../../shared/questView'
 
 /**
  * 悬赏页没接单时开头那句「现在能接几张」。**纯函数，从 BOUNTIES 现算**：
@@ -14,4 +15,19 @@ export function bountySummary(level: number, hasBounty: boolean): string {
   const n = Object.values(BOUNTIES).filter((b) => b.level <= lv).length
   if (n <= 0) return '现在的等级还接不了任何悬赏 —— 先升几级'
   return `按等级现在可接 ${n} 张，要走到木牌前才接得到`
+}
+
+/**
+ * 页首那行「现在最划算的是哪张」。排名来自 shared/questView（单位收益分），
+ * 只按等级筛——是否在木牌前、手上有没有单由每行按钮决定，这里不抢它的活。
+ * 等级不够 / 坏等级 / 排名里查不到定义时返回空串。
+ */
+export function bountyBestLine(level: number): string {
+  const lv = Number.isFinite(level) ? level : 0
+  for (const r of bountyRewardRank()) {
+    const def = bountyOf(r.id)
+    if (!def || def.level > lv || !Number.isFinite(r.score)) continue
+    return `最划算的是《${def.title}》：${r.score.toFixed(1)} 分/份`
+  }
+  return ''
 }

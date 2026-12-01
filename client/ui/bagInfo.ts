@@ -1,6 +1,9 @@
 import { INVENTORY_SLOTS } from '../../shared/constants'
+import { sellAllEstimateText } from '../../shared/economyText'
 import { equipOf } from '../../shared/equip'
-import { ITEMS, type ItemKind } from '../../shared/items'
+import { ITEMS, itemName, type ItemKind } from '../../shared/items'
+import { wuzhuPurchases } from '../../shared/purchaseGuide'
+import { resaleWarnText } from '../../shared/tradeGuide'
 import type { ItemId } from '../../shared/types'
 import type { InventorySlot } from '../../shared/types'
 
@@ -173,4 +176,29 @@ export function bagFillState(summary: BagSummary): BagFillState {
     return { fill: 'nearly', text: `快满了（只剩 ${free} 格）—— 想留的材料先想好` }
   }
   return { fill: 'ok', text: '' }
+}
+
+/**
+ * 背包页「全卖可得多少」的一行报价。文案与逐格卖价都来自 shared/economyText
+ * 的 BUYBACK 表，不会出现页头一个数、卖货按钮另一数的情况。
+ */
+export function bagSellEstimateLine(inv: readonly InventorySlot[] | null | undefined): string {
+  return sellAllEstimateText(inv as readonly { itemId: ItemId; count: number }[])
+}
+
+/**
+ * 商店页「手上的钱够买几件」的一行。取整口径与货郎实际扣款同源
+ * （shared/purchaseGuide 读 STOCK），坏五铢 / 不卖的东西不画这一行。
+ */
+export function shopBuyPowerLine(wuzhu: number, item: ItemId): string {
+  const n = wuzhuPurchases(wuzhu, item)
+  return n > 0 ? `${itemName(item)}：手上的五铢够买 ${n} 件` : ''
+}
+
+/**
+ * 卖全部按钮上的防手滑提示：卖出再买回净亏多少，来自 shared/tradeGuide
+ * 的 resaleLoss。货郎不收/不卖的东西没有差额，返回空串。
+ */
+export function shopResaleLine(item: ItemId): string {
+  return resaleWarnText(item)
 }

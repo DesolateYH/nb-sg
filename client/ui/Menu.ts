@@ -23,13 +23,19 @@ import { sfx } from '../audio/sfx'
 import type { ClassId, InventorySlot } from '../../shared/types'
 import type { Keys } from '../input/Keys'
 import { castHint, describeSpec, nextUnlockOf } from './skillInfo'
-import { bagFillState, inventorySummary, itemKindOf, ownedCount } from './bagInfo'
+import {
+  bagFillState, bagSellEstimateLine, inventorySummary, itemKindOf, ownedCount,
+  shopBuyPowerLine, shopResaleLine,
+} from './bagInfo'
 import { bagFullBadgeOf, craftBadgeOf, menuBadges, type MenuBadges } from './menuBadges'
-import { bountySummary } from './bountyInfo'
+import { bountyBestLine, bountySummary } from './bountyInfo'
+import { achieveHint } from './achieveHint'
 import { statusRows } from './statusInfo'
 import { classNameOf } from './classInfo'
 import { craftSummary, inventoryCountOf } from './craftInfo'
-import { travelNextHint, travelSummary } from './travelInfo'
+import {
+  creekStationLine, travelNextHint, travelSummary, travelZonePrepLine,
+} from './travelInfo'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -633,14 +639,17 @@ export class Menu {
     const head = `<h3>驿站</h3>`
       + `<p class="sub">${esc(travelSummary(v.visited).text)}</p>`
       + `<p class="sub">${esc(travelNextHint(v.visited, v.selfX, v.selfY))}</p>`
+      + `<p class="sub">${esc(creekStationLine(v.visited))}</p>`
     if (!v.atStation) {
       return head
         + `<div class="note">要站在驿站碑前才能发车。碑上挑着一面黄幡，`
         + `中心村东边就有一座，两条地带边界上各有四座。</div>`
         + this.stationRows(v)
     }
+    const prep = travelZonePrepLine(v.atStation)
     return head
       + `<p class="sub">脚下：${esc(v.atStation.name)}</p>`
+      + (prep ? `<p class="sub">${esc(prep)}</p>` : '')
       + this.stationRows(v)
       + `<div class="note">走到碑跟前就算踏勘过，此后可从任一驿站直达。`
       + `车费按目的地所在的地带定档：溪谷 30、古迹 60 五铢。</div>`
@@ -671,7 +680,10 @@ export class Menu {
    * 另一张，然后收到一句「已有一张」，那是白跑一趟的交互。
    */
   private renderBounty(v: MenuView): string {
+    // 八张悬赏逐行读太慢，页首先说哪张单位收益最高（来自 questView 的排名）
+    const best = bountyBestLine(v.level)
     const head = `<h3>悬赏木牌</h3>`
+      + (best ? `<p class="sub">${esc(best)}</p>` : '')
 
     if (v.bounty) {
       const def = bountyOf(v.bounty.id)
@@ -764,8 +776,10 @@ export class Menu {
    * 而那正好是背包与 BUYBACK 的交集。列目录的话玩家还得自己对一遍。
    */
   private renderShop(v: MenuView): string {
+    // 单价是一串数字，玩家还得心算「我这点钱够买几瓶药」；这行从 STOCK 现算
+    const power = shopBuyPowerLine(v.wuzhu, 'jinchuangyao')
     const head = `<h3>${esc(MERCHANT.title)} · ${esc(MERCHANT.name)}</h3>`
-      + `<p class="sub">五铢 ${v.wuzhu}</p>`
+      + `<p class="sub">五铢 ${v.wuzhu}${power ? ` · ${esc(power)}` : ''}</p>`
     if (!v.nearMerchant) {
       return head + `<div class="note">走到中心村的货郎摊前才能交易。`
         + `摊子在出生点正北两间屋中间，红篷子那个。</div>`
@@ -789,11 +803,14 @@ export class Menu {
     const sells = v.inventory.map((s, i) => {
       const price = BUYBACK[s.itemId]
       if (price === undefined) return ''
+      // 卖出再买回的差额挂在按钮上：不占一行的位置，手滑前 hover 能看到
+      const warn = shopResaleLine(s.itemId)
+      const tip = warn ? ` title="${esc(warn)}"` : ''
       return `<div class="row"><span class="k">${esc(itemName(s.itemId))} ×${s.count}</span>`
         + `<span class="v">${price}</span>`
         + `<span class="d">`
-        + `<button type="button" class="mini" data-sell="${i}" data-count="1">卖 1</button>`
-        + `<button type="button" class="mini" data-sell="${i}" data-count="${s.count}">`
+        + `<button type="button" class="mini" data-sell="${i}" data-count="1"${tip}>卖 1</button>`
+        + `<button type="button" class="mini" data-sell="${i}" data-count="${s.count}"${tip}>`
         + `卖全部（${price * s.count}）</button>`
         + `</span></div>`
     }).filter(Boolean).join('')
@@ -847,6 +864,9 @@ export class Menu {
   private renderAchievements(v: MenuView): string {
     const inp = { level: v.level, stats: v.stats, visited: v.visited }
     const c = achieveCount(inp)
+    // 十几行成就逐条铺开，但「下一条追什么」得让玩家自己找。这行来自
+    // shared/achieveGuide，判据与下面那张表同源；坏输入/全达成时不占空行。
+    const hint = achieveHint(inp)
     const rows = ACHIEVEMENTS.map((a) => {
       const p = a.progress(inp)
       const done = p.got >= p.need
@@ -854,7 +874,9 @@ export class Menu {
         + `<span class="v">${Math.min(p.got, p.need)} / ${p.need}</span>`
         + `<span class="d${done ? '' : ' off'}">${esc(a.desc)}</span></div>`
     }).join('')
-    return `<h3 style="margin-top:14px">成就　${c.got} / ${c.all}</h3>${rows}`
+    return `<h3 style="margin-top:14px">成就　${c.got} / ${c.all}</h3>`
+      + (hint.text ? `<p class="sub">${esc(hint.text)}（${hint.got}/${hint.need}）</p>` : '')
+      + rows
   }
 
   /** 三个部位一行一个。空着的也列出来 —— 位置固定才看得出「还缺什么」 */
@@ -914,6 +936,7 @@ export class Menu {
       + `占用 ${sum.used}/${sum.total}：消耗品 ${sum.consumables} · 装备 ${sum.equips}`
       + ` · 材料 ${sum.materials}`
       + `${sum.locked > 0 ? ` · 等级不足 ${sum.locked}` : ''}</p>`
+      + `<p class="sub">${esc(bagSellEstimateLine(v.inventory))}</p>`
       + (fill.text ? `<div class="note">${esc(fill.text)}</div>` : '')
       + `<div class="slots">${cells.join('')}</div>`
       + `<div class="note">点消耗品即使用（也可以按 D 直接喝金创药），点装备即穿上。`

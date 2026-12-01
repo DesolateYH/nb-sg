@@ -1,3 +1,7 @@
+import { creekStationProgress, CREEK_STATIONS_ACHIEVEMENT } from '../../shared/creekStationsAchv'
+import { ringAt } from '../../shared/map'
+import { zonePrepHint } from '../../shared/zonePrepHint'
+import type { Waystation } from '../../shared/waystation'
 import { visitedCount } from './worldMap'
 import { nextWaystationFoot } from './targetSpots'
 
@@ -38,4 +42,23 @@ export function travelSummary(visited: readonly string[] | null | undefined): Tr
     ? `已踏勘 ${got} / ${all} 座驿站 —— 巴郡东郊的驿站都走遍了`
     : `已踏勘 ${got} / ${all} 座驿站`
   return { got, all, text }
+}
+
+/**
+ * 脚下驿站所在带的那句「该带什么」。地形按 ringAt 现算（与地面色块同一把尺），
+ * 文案来自 shared/zonePrepHint；没有目的地或坏坐标时不画。
+ */
+export function travelZonePrepLine(station: Waystation | null | undefined): string {
+  if (!station || !Number.isFinite(station.x) || !Number.isFinite(station.y)) return ''
+  const hint = zonePrepHint(ringAt(station.x, station.y))
+  return hint === '' ? '' : `行前：${hint}`
+}
+
+/**
+ * 驿站页的支线目标「溪谷四驿」。进度从 visited 现算，判据与 shared 那份相同；
+ * 未知 id / 原型链键不算踏勘（Set 里出现也过不了 CREEK_STATION_IDS 的过滤）。
+ */
+export function creekStationLine(visited: readonly string[] | null | undefined): string {
+  const { got, need } = creekStationProgress(visited ?? [])
+  return `${CREEK_STATIONS_ACHIEVEMENT.name} ${got}/${need}`
 }
