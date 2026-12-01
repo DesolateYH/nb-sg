@@ -2,6 +2,7 @@ import type Phaser from 'phaser'
 import { NPCS, NPC_RANGE, nearNpc, type NpcDef } from '../../shared/npc'
 import { merchantStall, noticeBoard, smithForge } from './props'
 import { depthOf, screenY } from './project'
+import { readoutLine } from '../ui/npcReadoutPanel'
 
 /**
  * NPC 层：把 shared/npc.ts 里的那几位画到地图上，并在玩家走近时给一句
@@ -34,6 +35,8 @@ interface NpcView {
   def: NpcDef
   label: Phaser.GameObjects.Text
   hint: Phaser.GameObjects.Text
+  /** 走近时那行「江湖读数」，由 client/ui/npcReadoutPanel 现算 */
+  readout: Phaser.GameObjects.Text
 }
 
 export class NpcLayer {
@@ -74,7 +77,16 @@ export class NpcLayer {
         .setOrigin(0.5, 1)
         .setDepth(depthOf(def.y) + 1)
         .setVisible(false)
-      this.views.push({ def, label, hint })
+      // 读数摆在提示下面一行。走近才显示；轮换文案由纯函数给，画层不判 id
+      const readout = scene.add
+        .text(def.x, sy - 58, '', {
+          fontSize: '11px', color: '#9ec8ff',
+          stroke: '#05070b', strokeThickness: 3,
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(depthOf(def.y) + 1)
+        .setVisible(false)
+      this.views.push({ def, label, hint, readout })
     }
     pad.destroy()
   }
@@ -83,11 +95,13 @@ export class NpcLayer {
    * 玩家动了之后刷新提示。名字牌离得远时压暗 —— 满屏亮黄字会把 NPC 变成路标，
    * 而它只在走近时才有用。
    */
-  update(px: number, py: number): void {
+  update(px: number, py: number, nowMs: number): void {
     for (const v of this.views) {
       const near = nearNpc(v.def, px, py)
       v.hint.setVisible(near)
       v.label.setAlpha(near ? 1 : 0.55)
+      v.readout.setText(near ? readoutLine(v.def.id, nowMs) : '')
+      v.readout.setVisible(near)
     }
   }
 

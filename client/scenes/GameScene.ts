@@ -1490,7 +1490,7 @@ export class GameScene extends Phaser.Scene {
     this.renderMinimap()
     this.renderTargetArrow()
     this.renderZone(delta)
-    this.npcs.update(this.recon.local.x, this.recon.local.y)
+    this.npcs.update(this.recon.local.x, this.recon.local.y, this.time.now)
     this.waystations.update(this.recon.local.x, this.recon.local.y)
     const node = drawGatherNodes(
       this.gatherG, this.gathered,
