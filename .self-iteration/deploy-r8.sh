@@ -26,4 +26,11 @@ $SSH 'cd /root/nb-sg && docker compose -f deploy/docker-compose.yml up -d'
 
 echo "== 5/5 公网验证 =="
 # 站点强制 HTTP→HTTPS 且用自签证书；TLS 开关只作用于这个验证进程，不改代码或配置
+# 容器刚 up -d 时 nginx 旧 upstream 还会短暂 502，先等站点真的返回 200 再验证
+for i in $(seq 1 12); do
+  code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 https://example.com/sg/ || true)
+  [ "$code" = "200" ] && break
+  echo "等待站点就绪（$i/12，HTTP $code）"
+  sleep 5
+done
 NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/verify-deploy.mjs https://example.com/sg/
