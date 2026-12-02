@@ -36,9 +36,7 @@ import { craftSummary, inventoryCountOf } from './craftInfo'
 import {
   creekStationLine, travelNextHint, travelSummary, travelZonePrepLine,
 } from './travelInfo'
-import { worldAlmanacLine } from './worldAlmanac'
-import { socialOrphanLine } from './socialOrphanPanel'
-import { miscOrphanLine } from './miscOrphanPanel'
+import { menuCatalogLine, preloadMenuCatalog } from './menuCatalogBridge'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -171,6 +169,8 @@ export class Menu {
   private isFullscreen = false
 
   constructor(private keys: Keys, private send: (m: ClientMsg) => void) {
+    // 三本志拆成独立 chunk：进场就开始拉，但不进入口 JS 的解析路径
+    for (const kind of ['world', 'social', 'misc'] as const) void preloadMenuCatalog(kind)
     this.root = document.getElementById('menu') as HTMLDivElement
     this.body = document.getElementById('menu-body') as HTMLDivElement
     this.tabBtns = [...this.root.querySelectorAll<HTMLButtonElement>('[data-tab]')]
@@ -505,8 +505,8 @@ export class Menu {
       + `离得太远（${PARTY_SHARE_RANGE} 以上）或者躺着的不算</p>`
       + `<p class="sub">以一只${esc(MOBS.zhuyeqing.name)}（${MOBS.zhuyeqing.exp} 经验）为例：`
       + `${esc(partySharePreview(MOBS.zhuyeqing.exp, 2).text)}</p>`
-      + `<p class="sub">${esc(socialOrphanLine(v.others.length, Date.now()))}</p>`
-      + `<p class="sub">${esc(miscOrphanLine(v.others.length, Date.now()))}</p>`
+      + `<p class="sub">${esc(menuCatalogLine('social', v.others.length, Date.now()))}</p>`
+      + `<p class="sub">${esc(menuCatalogLine('misc', v.others.length, Date.now()))}</p>`
 
     const invite = v.invitedBy
       ? `<div class="row"><span class="k">${esc(nameOf(v.invitedBy))}</span>`
@@ -645,7 +645,7 @@ export class Menu {
       + `<p class="sub">${esc(travelSummary(v.visited).text)}</p>`
       + `<p class="sub">${esc(travelNextHint(v.visited, v.selfX, v.selfY))}</p>`
       + `<p class="sub">${esc(creekStationLine(v.visited))}</p>`
-      + `<p class="sub">${esc(worldAlmanacLine(v.visited.length, Date.now()))}</p>`
+      + `<p class="sub">${esc(menuCatalogLine('world', v.visited.length, Date.now()))}</p>`
     if (!v.atStation) {
       return head
         + `<div class="note">要站在驿站碑前才能发车。碑上挑着一面黄幡，`

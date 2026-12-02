@@ -106,7 +106,7 @@ describe('万象志面板：目录到玩家可见的一行读数', () => {
   })
 
   it('Menu 社交页确实调用了这条桥', () => {
-    expect(menuSrc).toContain("import { miscOrphanLine } from './miscOrphanPanel'")
-    expect(menuSrc).toContain('miscOrphanLine(v.others.length, Date.now())')
+    expect(menuSrc).toContain("import { menuCatalogLine, preloadMenuCatalog } from './menuCatalogBridge'")
+    expect(menuSrc).toContain("menuCatalogLine('misc', v.others.length, Date.now())")
   })
 })

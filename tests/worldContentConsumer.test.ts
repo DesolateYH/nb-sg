@@ -108,7 +108,7 @@ describe('九域志：目录到玩家可见的一行读数', () => {
   })
 
   it('Menu 驿站页确实调用了这条桥', () => {
-    expect(menuSrc).toContain("import { worldAlmanacLine } from './worldAlmanac'")
-    expect(menuSrc).toContain('worldAlmanacLine(v.visited.length, Date.now())')
+    expect(menuSrc).toContain("import { menuCatalogLine, preloadMenuCatalog } from './menuCatalogBridge'")
+    expect(menuSrc).toContain("menuCatalogLine('world', v.visited.length, Date.now())")
   })
 })
