@@ -36,6 +36,7 @@ import { craftSummary, inventoryCountOf } from './craftInfo'
 import {
   creekStationLine, travelNextHint, travelSummary, travelZonePrepLine,
 } from './travelInfo'
+import { worldAlmanacLine } from './worldAlmanac'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -640,6 +641,7 @@ export class Menu {
       + `<p class="sub">${esc(travelSummary(v.visited).text)}</p>`
       + `<p class="sub">${esc(travelNextHint(v.visited, v.selfX, v.selfY))}</p>`
       + `<p class="sub">${esc(creekStationLine(v.visited))}</p>`
+      + `<p class="sub">${esc(worldAlmanacLine(v.visited.length, Date.now()))}</p>`
     if (!v.atStation) {
       return head
         + `<div class="note">要站在驿站碑前才能发车。碑上挑着一面黄幡，`
