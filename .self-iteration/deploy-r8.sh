@@ -25,4 +25,5 @@ echo "== 4/5 启动/更新 =="
 $SSH 'cd /root/nb-sg && docker compose -f deploy/docker-compose.yml up -d'
 
 echo "== 5/5 公网验证 =="
-node scripts/verify-deploy.mjs http://example.com/sg/
+# 站点强制 HTTP→HTTPS 且用自签证书；TLS 开关只作用于这个验证进程，不改代码或配置
+NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/verify-deploy.mjs https://example.com/sg/
