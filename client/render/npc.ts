@@ -2,7 +2,7 @@ import type Phaser from 'phaser'
 import { NPCS, NPC_RANGE, nearNpc, type NpcDef } from '../../shared/npc'
 import { merchantStall, noticeBoard, smithForge } from './props'
 import { depthOf, screenY } from './project'
-import { readoutLine } from '../ui/npcReadoutPanel'
+import { npcReadoutLine, preloadNpcReadout } from '../ui/npcReadoutBridge'
 
 /**
  * NPC 层：把 shared/npc.ts 里的那几位画到地图上，并在玩家走近时给一句
@@ -35,7 +35,7 @@ interface NpcView {
   def: NpcDef
   label: Phaser.GameObjects.Text
   hint: Phaser.GameObjects.Text
-  /** 走近时那行「江湖读数」，由 client/ui/npcReadoutPanel 现算 */
+  /** 走近时那行「江湖读数」，由 client/ui/npcReadoutBridge 现算 */
   readout: Phaser.GameObjects.Text
 }
 
@@ -43,6 +43,8 @@ export class NpcLayer {
   private views: NpcView[] = []
 
   constructor(scene: Phaser.Scene) {
+    // 3000 条读数的目录是异步 chunk，进场就开拉；名字牌只等它到货
+    void preloadNpcReadout()
     const pad = scene.add.graphics()
     for (const def of NPCS) {
       const sy = screenY(def.y)
@@ -100,7 +102,7 @@ export class NpcLayer {
       const near = nearNpc(v.def, px, py)
       v.hint.setVisible(near)
       v.label.setAlpha(near ? 1 : 0.55)
-      v.readout.setText(near ? readoutLine(v.def.id, nowMs) : '')
+      v.readout.setText(near ? npcReadoutLine(v.def.id, nowMs) : '')
       v.readout.setVisible(near)
     }
   }

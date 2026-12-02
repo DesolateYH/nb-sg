@@ -37,6 +37,7 @@ import {
   creekStationLine, travelNextHint, travelSummary, travelZonePrepLine,
 } from './travelInfo'
 import { menuCatalogLine, preloadMenuCatalog } from './menuCatalogBridge'
+import { npcReadoutSummary, preloadNpcReadout } from './npcReadoutBridge'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -169,8 +170,10 @@ export class Menu {
   private isFullscreen = false
 
   constructor(private keys: Keys, private send: (m: ClientMsg) => void) {
-    // 三本志拆成独立 chunk：进场就开始拉，但不进入口 JS 的解析路径
+    // 三本志与 3000 条 NPC 读数都拆成独立 chunk：进场就开始拉，
+    // 但不进入口 JS 的解析路径
     for (const kind of ['world', 'social', 'misc'] as const) void preloadMenuCatalog(kind)
+    void preloadNpcReadout()
     this.root = document.getElementById('menu') as HTMLDivElement
     this.body = document.getElementById('menu-body') as HTMLDivElement
     this.tabBtns = [...this.root.querySelectorAll<HTMLButtonElement>('[data-tab]')]
@@ -842,6 +845,8 @@ export class Menu {
     // 属性一律显示**含装备**的总值，括号里标出装备贡献了多少 ——
     // 只显示基础值的话，玩家换了装备看不出面板哪里变了
     const plus = (n: number): string => (n > 0 ? `（+${n}）` : '')
+    // 三位 NPC 的江湖读数。目录没到货前是空串，整段就不画，页面不会先空后跳
+    const readouts = npcReadoutSummary(Date.now())
     return `<h3>${esc(c.name)} · ${esc(v.nickname)}　Lv.${v.level}</h3>`
       + `<p class="sub">生命 ${v.hp} / ${v.maxHp}　经验 ${v.exp} / ${v.expNext}　五铢 ${v.wuzhu}</p>`
       + row('武力', `${a.wuli}${plus(gear.wuli)}`, wuliD, main !== 'wuli')
@@ -855,6 +860,9 @@ export class Menu {
       + `<h3 style="margin-top:14px">战绩</h3>`
       + statsLines(v.stats).map((r) => row(r.label, r.value, r.desc, r.off)).join('')
       + this.renderAchievements(v)
+      + (readouts
+        ? `<h3 style="margin-top:14px">江湖读数</h3><p class="sub">${esc(readouts)}</p>`
+        : '')
       + `<div class="note">移速 ${c.speed}　普攻射程 ${attackRangeOf(v.cls)}`
       + `　—— 这两项来自职业，不由属性驱动<br />`
       + `属性由系统按职业固定分配，不能加点（照官方《人物属性》页的规则）</div>`
