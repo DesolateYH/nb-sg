@@ -38,6 +38,7 @@ import {
 } from './travelInfo'
 import { worldAlmanacLine } from './worldAlmanac'
 import { socialOrphanLine } from './socialOrphanPanel'
+import { miscOrphanLine } from './miscOrphanPanel'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -505,6 +506,7 @@ export class Menu {
       + `<p class="sub">以一只${esc(MOBS.zhuyeqing.name)}（${MOBS.zhuyeqing.exp} 经验）为例：`
       + `${esc(partySharePreview(MOBS.zhuyeqing.exp, 2).text)}</p>`
       + `<p class="sub">${esc(socialOrphanLine(v.others.length, Date.now()))}</p>`
+      + `<p class="sub">${esc(miscOrphanLine(v.others.length, Date.now()))}</p>`
 
     const invite = v.invitedBy
       ? `<div class="row"><span class="k">${esc(nameOf(v.invitedBy))}</span>`

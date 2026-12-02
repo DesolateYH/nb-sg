@@ -159,7 +159,7 @@ export function ${camel}Line(people: unknown, nowMs: number): string {
 }
 `
 
-const filterExpr = prefixes.map((x) => `p.startsWith('${x}')`).join(' || ')
+const filterExpr = `(${prefixes.map((x) => `p.startsWith('${x}')`).join(' || ')})`
   + (excludes.length ? ` && ${excludes.map((x) => `!p.startsWith('${x}')`).join(' && ')}` : '')
 const test = `import path from 'node:path'
 import { readFileSync } from 'node:fs'
@@ -177,6 +177,7 @@ const audit = readFileSync(new URL('../.self-iteration/consumer-audit.md', impor
 const expectedPaths = audit.split('\\n')
   .map((line) => /^\\| \\\`([^\`]+\\.ts)\\\` \\|/.exec(line)?.[1])
   .filter((p): p is string => !!p && ${filterExpr})
+  .filter((p, i, a) => a.indexOf(p) === i)
   .sort()
 const catalogSrc = readFileSync(new URL('../shared/${batch}Catalog.ts', import.meta.url), 'utf8')
 const menuSrc = readFileSync(new URL('../client/ui/Menu.ts', import.meta.url), 'utf8')
