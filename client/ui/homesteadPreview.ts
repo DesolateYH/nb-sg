@@ -1,0 +1,50 @@
+/**
+ * 世界里的「家园地基预览」纯数据：布局怎么摆、贴在哪个点、字怎么写。
+ *
+ * 画法在 GameScene（Phaser Graphics），数据全在这里，node 可单测。
+ * ⚠ 这是一块**演示用**的静态布局：家园真正要落地需要把布局写进存档与协议
+ * （tier 4，见 DEFERRED.md），本模块只消费既有的 shared/homestead 纯函数。
+ */
+import { place } from '../../shared/homestead/layout'
+import type { HomesteadLayout } from '../../shared/homestead/types'
+import { layoutDrawList } from './homesteadGuide'
+
+/** 预览贴图的格子边长。比家园面板里的 46 小，世界里只当个路标看 */
+export const HOMESTEAD_PREVIEW_CELL_PX = 16
+/** 中心村东侧那块空地（脚本扫过 obstacles，144×144 内无障碍） */
+export const HOMESTEAD_PREVIEW_AT = { x: 5080, y: 4800 }
+export const HOMESTEAD_PREVIEW_LABEL = '家园地基（预览）'
+
+/** 一份能画出来的演示布局：主宅 + 仓库 + 客舍 + 良田 + 石榴树 */
+export function homesteadPreviewLayout(): HomesteadLayout {
+  let l: HomesteadLayout | null = { buildings: [], expansions: 0 }
+  const plan: { id: Parameters<typeof place>[1]; gx: number; gy: number }[] = [
+    { id: 'zhuzhai', gx: 0, gy: 0 },
+    { id: 'cangku', gx: 4, gy: 0 },
+    { id: 'keshe', gx: 0, gy: 4 },
+    { id: 'liangtian', gx: 4, gy: 4 },
+    { id: 'shiliu', gx: 7, gy: 0 },
+  ]
+  for (const p of plan) l = place(l, p.id, p.gx, p.gy, 9)
+  // 摆不下去就退化成空布局：宁可画不出东西，也不要抛错把场景拖死
+  return l ?? { buildings: [], expansions: 0 }
+}
+
+/** 布局的局部外接框（像素）。空布局给 0×0 */
+export function homesteadPreviewSize(layout: HomesteadLayout): { w: number; h: number } {
+  let w = 0
+  let h = 0
+  for (const item of layoutDrawList(layout, HOMESTEAD_PREVIEW_CELL_PX)) {
+    w = Math.max(w, item.rect.x + item.rect.w)
+    h = Math.max(h, item.rect.y + item.rect.h)
+  }
+  return { w, h }
+}
+
+/** 把布局以 (cx, cy) 为中心摆下去：返回 Graphics 的左上角坐标 */
+export function homesteadPreviewAnchor(
+  layout: HomesteadLayout, cx: number, cy: number,
+): { x: number; y: number } {
+  const { w, h } = homesteadPreviewSize(layout)
+  return { x: cx - w / 2, y: cy - h / 2 }
+}

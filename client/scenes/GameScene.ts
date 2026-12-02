@@ -12,6 +12,11 @@ import { BOARD, MERCHANT, SMITH, nearNpc } from '../../shared/npc'
 import { nearWaystation } from '../../shared/waystation'
 import { nearGatherNode } from '../../shared/gather'
 import { GATHER_DEPTH, drawGatherNodes } from '../render/gatherNodes'
+import { drawHomestead } from '../render/homestead'
+import {
+  HOMESTEAD_PREVIEW_AT, HOMESTEAD_PREVIEW_CELL_PX, HOMESTEAD_PREVIEW_LABEL,
+  homesteadPreviewAnchor, homesteadPreviewLayout, homesteadPreviewSize,
+} from '../ui/homesteadPreview'
 import { WorldMapView } from '../render/worldMapView'
 import { equipBonus } from '../../shared/equip'
 import { SLAM_RADIUS, SLAM_WINDUP_S } from '../../shared/mobs'
@@ -536,6 +541,19 @@ export class GameScene extends Phaser.Scene {
     this.npcs = new NpcLayer(this)
     this.waystations = new WaystationLayer(this)
     this.gatherG = this.add.graphics().setDepth(GATHER_DEPTH)
+    // 家园地基预览：一份演示布局，进场画一次（静态，不参与每帧更新）。
+    // 数据来自 shared/homestead 纯函数，画法走 client/render/homestead.ts
+    const hsLayout = homesteadPreviewLayout()
+    const hsSize = homesteadPreviewSize(hsLayout)
+    const hsAt = homesteadPreviewAnchor(hsLayout, HOMESTEAD_PREVIEW_AT.x, HOMESTEAD_PREVIEW_AT.y)
+    drawHomestead(
+      this.add.graphics().setDepth(depthOf(HOMESTEAD_PREVIEW_AT.y) + 0.4),
+      hsLayout, hsAt.x, hsAt.y, HOMESTEAD_PREVIEW_CELL_PX,
+    )
+    this.add.text(HOMESTEAD_PREVIEW_AT.x, hsAt.y + hsSize.h + 8, HOMESTEAD_PREVIEW_LABEL, {
+      fontSize: '12px', color: '#a8e6b6',
+      stroke: '#05070b', strokeThickness: 3,
+    }).setOrigin(0.5, 0).setDepth(depthOf(HOMESTEAD_PREVIEW_AT.y) + 1)
     this.worldMap = new WorldMapView(this, map)
     // 追踪条那颗「查看位置」= 开全屏地图并圈出目标。**不做自动跑图 / 自动接交**：
     // 这一轮只答「在哪」，走过去仍然是玩家自己的事
