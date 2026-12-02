@@ -14441,3 +14441,7 @@ tests/npcIdentity.test.ts（stub `export {}`）：8 failed。
 - 消费者补齐：`shared/social/npcReadoutCatalog.ts` 由 gen-readout-catalog.mjs 从 r8-defs.tsv 生成，3000 个读数各有一条静态 import；`client/ui/npcReadoutPanel.ts` 按时间轮换产出文案，`client/render/npc.ts` 在走近 NPC 时显示在名字牌下，`GameScene` 传 time.now。新增 6 条单测验证目录覆盖/轮换/坏输入。
 - 并行子任务（worktree consumer-audit）扫出严格无消费者模块 4233 个，接进菜单 7 个（achieveGuide/questView/economyText/purchaseGuide/tradeGuide/zonePrepHint/creekStationsAchv），cherry-pick d69c7369；剩 4226 个记在 .self-iteration/consumer-audit.md，待后续切片。
 - 工作区原有 package-lock.json 改动不属于本 lane，未 stage。
+
+# r8 1001-1630 轮补审（2026-12-02）
+- 这 630 轮当时只走逐轮门禁、没跑 falsifier，属历史遗留。用 `.self-iteration/backfill-r8-review.sh` 按 jam 补审，评审会话 ses-falsify-r8、模型 opencode-go/mimo-v2.6-flash。
+- 结果：63/63 jam 全部 PASS、0 REJECT、0 缺 verdict；verdict 逐条记在 `.self-iteration/r8-backfill-verdicts.md`。至此 r8 3000 轮全部有评审记录。
