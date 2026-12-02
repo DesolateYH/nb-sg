@@ -75,3 +75,10 @@
   → `0e0b24c4481ec50148e0fa50b2f0a1f5c9c4e8aa`
 - 批 2：`feat(orphan): 生成万象志目录为 431 个其它孤儿模块接上生产消费者`
   → `c28c8779067e5bb58a667edb2f36df08837a3167`
+
+## 收尾（主仓库补做）
+- 上表跳过的 4 个 server 模块已接上真实消费者：新增 `server/application/startupAudit.ts`，
+  开服时由 `server/index.ts` 调用一次 `startupAudit()`；纯服务端，不进浏览器包、不改协议。
+  测试 `tests/startupAudit.test.ts` 2 条全绿，typecheck/build EXIT=0。
+- `client/render/homestead.ts` 仍保留为有意延后：它顶层值导入 phaser，真正接进场景需要新场景与新协议（tier 4），
+  与本批「只接纯数据桥」的边界冲突。当前严格孤儿从 5 降为 1，且是明确延后项。

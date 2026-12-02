@@ -9,6 +9,7 @@ import {
 } from '../shared/constants'
 import { CLOSE_SERVER_CLOSING } from '../shared/protocol'
 import { runTick } from './loop'
+import { startupAudit } from './application/startupAudit'
 import { attachConnection } from './net'
 import { Store } from './persistence'
 import { Room } from './room'
@@ -372,6 +373,9 @@ if (invokedDirectly) {
     trustedProxies: process.env.TRUSTED_PROXIES,
   }).then((h) => {
     console.log(`巴郡东郊已开服：http://localhost:${h.port}`)
+    // 启动自检：四个原本没消费者的服务端审计模块在这里被真正调用一次
+    const audit = startupAudit()
+    if (!audit.ok) console.warn(`启动自检未通过：${audit.failures.join(' / ')}`)
     /**
      * 没有这两个处理器的话，`docker stop` 的 SIGTERM 走 Node 的默认行为
      * ——进程立刻死掉，10 秒宽限期一秒没用上，最近一个落盘周期内所有人的
