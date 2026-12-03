@@ -14,7 +14,8 @@ export interface HpWarning {
   alpha: number
 }
 
-const THRESHOLD = 0.3
+/** 低血量的界线（血量 / 上限 ≤ 它即算偏低）。tipLowHp 的提示与此同一条 */
+export const LOW_HP_RATIO = 0.3
 /** 脉搏周期（毫秒），约 0.9 秒一轮 —— 故意不取 1000，免得 0ms 与 500ms 正好落在同一相位 */
 const PERIOD_MS = 900
 
@@ -23,9 +24,9 @@ export function lowHpWarning(hp: number, maxHp: number, timeMs: number): HpWarni
     return { active: false, alpha: 0 }
   }
   const ratio = Math.max(0, Math.min(1, hp / maxHp))
-  if (ratio > THRESHOLD) return { active: false, alpha: 0 }
+  if (ratio > LOW_HP_RATIO) return { active: false, alpha: 0 }
   // 血越少 severity 越大（1 = 空血），基础亮度随它提高
-  const severity = Math.max(0, Math.min(1, (THRESHOLD - ratio) / THRESHOLD))
+  const severity = Math.max(0, Math.min(1, (LOW_HP_RATIO - ratio) / LOW_HP_RATIO))
   // 正弦脉动 0..1，半周期亮半周期暗；血越少整体越亮
   const wave = (Math.sin((timeMs / PERIOD_MS) * Math.PI * 2) + 1) / 2
   const alpha = Math.max(0, Math.min(1, severity * (0.5 + 0.5 * wave)))
