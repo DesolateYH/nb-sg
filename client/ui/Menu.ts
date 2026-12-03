@@ -50,6 +50,7 @@ import { bountyClaimBlockReason, bountyTakeBlockReason } from './bountyReason'
 import { craftBlockReason } from './craftReason'
 import { duelBlockReason, inviteBlockReason } from './partyReason'
 import { emptyListCopy } from './emptyCopy'
+import { equipBlockReason, useBlockReason } from './bagReason'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -939,17 +940,18 @@ export class Menu {
         const tip = itemTip(s.itemId)
         cells.push(
           `<button type="button" data-equip="${i}"${locked ? ' disabled' : ''}`
-          + `${tip ? ` title="${tip}"` : ''}>`
+          + `${locked ? ` title="${esc(equipBlockReason(v.level, def.level))}"` : tip ? ` title="${tip}"` : ''}>`
           + `${i + 1}. ${esc(itemName(s.itemId))}`
           + `${locked ? `（${def.level} 级）` : '　[穿]'}</button>`,
         )
         continue
       }
-      const usable = itemKindOf(s.itemId) === 'consumable'
+      const kind = itemKindOf(s.itemId)
+      const usable = kind === 'consumable'
       const tip = itemTip(s.itemId)
       cells.push(
         `<button type="button" data-slot="${i}"${usable ? '' : ' disabled'}`
-        + `${tip ? ` title="${tip}"` : ''}>`
+        + `${usable ? (tip ? ` title="${tip}"` : '') : ` title="${esc(useBlockReason(kind))}"`}>`
         + `${i + 1}. ${esc(itemName(s.itemId))} ×${s.count}</button>`,
       )
     }
