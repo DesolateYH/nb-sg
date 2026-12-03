@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { perUnitNet, soldUnits } from '../shared/stallProfit'
+import { perUnitNet, soldUnits, stallNet } from '../shared/stallProfit'
 
 describe('soldUnits 摆出去的货按成交率折算卖出件数', () => {
   it('向下取整：成交率按百分比乘件数', () => {
@@ -32,5 +32,24 @@ describe('perUnitNet 摊位上一件货成交后卖家实得', () => {
     expect(perUnitNet(0)).toBeNull()
     expect(perUnitNet(2.5)).toBeNull()
     expect(perUnitNet(NaN)).toBeNull()
+  })
+})
+
+describe('stallNet 一摊的预计净收益：成交额 - 交易税 - 摊位费', () => {
+  it('卖出一半：毛收入、税、摊位费与净额都对得上', () => {
+    // 单价 300，摆 10 件卖出 5 件；摊位 3 格、摆 30 分钟，摊位费 20+9+15=44
+    expect(stallNet(300, 10, 50, 3, 30)).toEqual({
+      sold: 5, gross: 1500, tax: 50, fee: 44, net: 1406,
+    })
+  })
+
+  it('一件没卖也要付摊位费，净额为负', () => {
+    expect(stallNet(300, 10, 0, 3, 30)).toEqual({
+      sold: 0, gross: 0, tax: 0, fee: 44, net: -44,
+    })
+  })
+
+  it('单价非法返回 null', () => {
+    expect(stallNet(0, 10, 50, 3, 30)).toBeNull()
   })
 })
