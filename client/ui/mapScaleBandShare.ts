@@ -1,5 +1,6 @@
 import { MAP_H, MAP_W } from '../../shared/constants'
 import { ringAt, type Terrain } from '../../shared/map'
+import { bandMarks } from './worldMap'
 
 /**
  * 四带各占全图面积的比例。纯函数，不碰 Phaser / DOM。
@@ -30,4 +31,16 @@ export function bandAreaFractions(n: number = 48): BandFractions {
     ruins: counts.ruins / total,
     scree: counts.scree / total,
   }
+}
+
+const ORDER: Terrain[] = ['bamboo', 'creek', 'ruins', 'scree']
+
+/** 「竹林 10% · 溪谷 20% · …」：带名取自 worldMap 的带锚点表；任一比例非有限为空串 */
+export function bandShareText(f: BandFractions): string {
+  if (!ORDER.every((t) => Number.isFinite(f[t]))) return ''
+  const labels = bandMarks()
+  return ORDER.map((t) => {
+    const label = labels.find((m) => m.band === t)?.label ?? ''
+    return `${label} ${Math.round(f[t] * 100)}%`
+  }).join(' · ')
 }
