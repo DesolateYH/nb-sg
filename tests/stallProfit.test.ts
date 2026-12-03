@@ -4,6 +4,7 @@ import {
   soldUnits,
   stallBreakEvenUnits,
   stallNet,
+  channelCompare,
   stallProfitText,
   stallVsNpc,
 } from '../shared/stallProfit'
@@ -73,6 +74,18 @@ describe('stallBreakEvenUnits 回本要卖出的最少件数', () => {
 
   it('单价非法返回 null', () => {
     expect(stallBreakEvenUnits(0, 3, 30)).toBeNull()
+  })
+})
+
+describe('channelCompare 同一件货，摆摊与寄售每件到手谁多', () => {
+  it('摆摊按交易税（超过 100 的部分 5%）扣，寄售按 8% 手续费扣，摆摊更省', () => {
+    expect(channelCompare(300)).toEqual({ stall: 290, consign: 276, better: 'stall', diff: 14 })
+    expect(channelCompare(50)).toEqual({ stall: 50, consign: 46, better: 'stall', diff: 4 })
+  })
+
+  it('单价非法返回 null', () => {
+    expect(channelCompare(0)).toBeNull()
+    expect(channelCompare(2.5)).toBeNull()
   })
 })
 
