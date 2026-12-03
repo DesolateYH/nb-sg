@@ -27,3 +27,14 @@ export function gridPathRefs(from: unknown, to: unknown): string[] {
   }
   return out
 }
+
+/** 「A1 → C1，途经 B1」；同一格为「A1 同格」，相邻为「相邻无途经格」；非法编号为空串 */
+export function gridPathText(from: unknown, to: unknown): string {
+  const refs = gridPathRefs(from, to)
+  if (refs.length === 0) return ''
+  if (refs.length === 1) return `${refs[0]} 同格`
+  const head = `${refs[0]} → ${refs[refs.length - 1]}`
+  const mid = refs.slice(1, -1)
+  if (mid.length === 0) return `${head}，相邻无途经格`
+  return `${head}，途经 ${mid.join('、')}`
+}

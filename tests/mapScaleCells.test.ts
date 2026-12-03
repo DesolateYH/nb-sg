@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gridPathRefs } from '../client/ui/mapScaleCells'
+import { gridPathRefs, gridPathText } from '../client/ui/mapScaleCells'
 
 describe('gridPathRefs — 两格之间的直线经过哪些格', () => {
   it('同一格只有它自己', () => {
@@ -21,5 +21,20 @@ describe('gridPathRefs — 两格之间的直线经过哪些格', () => {
   it('非法编号返回空数组', () => {
     expect(gridPathRefs('Z9', 'A1')).toEqual([])
     expect(gridPathRefs('A1', 42)).toEqual([])
+  })
+})
+
+describe('gridPathText — 「A1 → C1，途经 B1」', () => {
+  it('写出起止格与中间途经的格', () => {
+    expect(gridPathText('A1', 'C1')).toBe('A1 → C1，途经 B1')
+  })
+
+  it('相邻两格说明没有途经格，同一格单独说明', () => {
+    expect(gridPathText('A1', 'B1')).toBe('A1 → B1，相邻无途经格')
+    expect(gridPathText('A1', 'A1')).toBe('A1 同格')
+  })
+
+  it('非法编号返回空串', () => {
+    expect(gridPathText('Z9', 'A1')).toBe('')
   })
 })
