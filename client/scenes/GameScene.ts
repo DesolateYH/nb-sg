@@ -31,6 +31,7 @@ import { KEY, Keys } from '../input/Keys'
 import { Mouse } from '../input/Mouse'
 import { STICK_CMD_MS, STICK_REACH, Touch } from '../input/Touch'
 import { wantsTouchUi } from '../ui/touchLayout'
+import { countOfItem } from '../ui/craftCount'
 import { ChatBox } from '../ui/ChatBox'
 import { Menu } from '../ui/Menu'
 import { Connection, serverUrl } from '../net/Connection'
@@ -1580,6 +1581,7 @@ export class GameScene extends Phaser.Scene {
         targetName: this.hudTargetName(),
         ...this.hudTargetVitals(),
         dead: p.dead, respawn: p.respawn,
+        medicine: countOfItem(this.lastSelf.inventory, 'jinchuangyao'),
       })
       // 菜单降到 MENU_HZ。它每次 update 都要整块 innerHTML 重排，而
       // hp / exp / attackCd 每帧都在动，所以浅比较救不了「角色页开着」。

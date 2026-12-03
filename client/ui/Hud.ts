@@ -19,6 +19,7 @@ import { targetReadout } from './hudTargetRead'
 import { TIPS } from './tipCatalog'
 import { tipIndexAt } from './tipRotate'
 import { respawnText } from './hudRespawn'
+import { lowHpHint } from './tipLowHp'
 
 export interface HudView {
   hp: number
@@ -41,6 +42,8 @@ export interface HudView {
   /** 是否倒下，与复活倒计时（秒）。倒下时小贴士那一行改印复活读数 */
   dead: boolean
   respawn: number
+  /** 背包里金创药的件数。血量偏低时那一行据此指向「用药」还是「脱战回血」 */
+  medicine: number
 }
 
 /**
@@ -258,17 +261,19 @@ export class Hud {
     this.attackKey.setText(attackKeyLabel(this.touch, c.attack.name, v.attackCd))
     this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#cfd4e0')
 
-    // 这一行两用：倒下时印复活倒计时（优先，红字），否则是新手小贴士。
+    // 这一行三选一，优先级：倒下（复活倒计时，红字）> 血量偏低（红字，指向下一步）> 新手小贴士。
     // 小贴士触屏不印（没有这些键），轮完一遍（-1）就收起。文字与颜色没变时不重设，省每帧的排版
     const deadText = respawnText(v.dead, v.respawn)
+    const lowText = deadText === '' ? lowHpHint(v.hp, v.maxHp, v.medicine, this.touch) : ''
     const tipIdx = this.touch ? -1 : tipIndexAt(TIPS, performance.now() - this.tipStartAt)
     const tipText = deadText !== '' ? deadText
-      : tipIdx < 0 ? '' : `提示 ${TIPS[tipIdx].text}`
+      : lowText !== '' ? lowText
+        : tipIdx < 0 ? '' : `提示 ${TIPS[tipIdx].text}`
     if (this.tipKey.text !== tipText) this.tipKey.setText(tipText)
-    const dead = deadText !== ''
-    if (dead !== this.tipDead) {
-      this.tipDead = dead
-      this.tipKey.setColor(dead ? '#ff9f8a' : '#c9d3e6')
+    const alarm = deadText !== '' || lowText !== ''
+    if (alarm !== this.tipDead) {
+      this.tipDead = alarm
+      this.tipKey.setColor(alarm ? '#ff9f8a' : '#c9d3e6')
     }
 
     // 锁定目标名。混战时不用抬头看世界里的血条也能知道在打谁
