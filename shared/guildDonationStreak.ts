@@ -7,7 +7,7 @@
  */
 
 /** 连捐 n 天的称号。⚠ demo 自创 */
-const TITLE_TIERS: { min: number; title: string }[] = [
+export const TITLE_TIERS: { min: number; title: string }[] = [
   { min: 30, title: '恒心之人' },
   { min: 7, title: '一周不辍' },
   { min: 3, title: '连捐三日' },
