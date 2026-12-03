@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { gridPathRefs, gridPathText, refBandText } from '../client/ui/mapScaleCells'
+import { gridPathRefs, gridPathText, refBandText, refBearingText } from '../client/ui/mapScaleCells'
+import { bearingLabel } from '../client/ui/navHints'
 
 describe('gridPathRefs — 两格之间的直线经过哪些格', () => {
   it('同一格只有它自己', () => {
@@ -32,6 +33,22 @@ describe('refBandText — 某一格中心落在哪一带', () => {
 
   it('非法编号返回空串', () => {
     expect(refBandText('Z9')).toBe('')
+  })
+})
+
+describe('refBearingText — 从所在位置去某一格，「东 · 约 5400 步」', () => {
+  it('按方位与直线距离写出去那一格的方向', () => {
+    // 从 (0, 5400) 向东到 E5 格中心 (5400, 5400)
+    expect(refBearingText(0, 5400, 'E5')).toBe(`${bearingLabel(5400, 0)} · 约 5400 步`)
+  })
+
+  it('已经在格中心时说已在该格', () => {
+    expect(refBearingText(5400, 5400, 'E5')).toBe('已在 E5')
+  })
+
+  it('非法编号或坏坐标返回空串', () => {
+    expect(refBearingText(0, 0, 'Z9')).toBe('')
+    expect(refBearingText(NaN, 0, 'E5')).toBe('')
   })
 })
 
