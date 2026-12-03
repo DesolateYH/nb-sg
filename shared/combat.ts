@@ -193,7 +193,10 @@ export function inLine(
 ): boolean {
   // 非有限射程 / 半径会让比较恒为假：Infinity 射程命中任意远的目标，
   // Infinity 目标半径让 perp 判定恒成立。负长度也没有几何意义。
-  if (![ax, ay, facing, range, width, bx, by, br].every(Number.isFinite)
+  // 显式逐个判有限：原来每次判定都装进一个八元素数组再 every，白造一条临时数组。
+  if (!Number.isFinite(ax) || !Number.isFinite(ay) || !Number.isFinite(facing)
+    || !Number.isFinite(range) || !Number.isFinite(width)
+    || !Number.isFinite(by) || !Number.isFinite(br)
     || range < 0 || width < 0 || br < 0) return false
   const dx = bx - ax
   const dy = by - ay
