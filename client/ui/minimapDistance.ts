@@ -1,4 +1,5 @@
 import { MAP_W } from '../../shared/constants'
+import { bearingLabel } from './navHints'
 
 /**
  * 小地图上两点之间的像素距离换算成世界步数。纯函数，不碰 Phaser / DOM。
@@ -23,4 +24,14 @@ export function minimapDistanceText(dxPx: number, dyPx: number, rectW: number): 
   const steps = minimapSteps(dxPx, dyPx, rectW)
   if (steps === null) return ''
   return `约 ${Math.round(steps)} 步`
+}
+
+/** 「东 · 约 571 步」：方位（按世界向量）加距离；同一点或坏输入为空串 */
+export function minimapBearingText(dxPx: number, dyPx: number, rectW: number): string {
+  const steps = minimapSteps(dxPx, dyPx, rectW)
+  if (steps === null) return ''
+  const scale = MAP_W / rectW
+  const bearing = bearingLabel(dxPx * scale, dyPx * scale)
+  if (!bearing) return ''
+  return `${bearing} · ${minimapDistanceText(dxPx, dyPx, rectW)}`
 }
