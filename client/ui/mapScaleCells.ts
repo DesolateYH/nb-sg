@@ -1,5 +1,6 @@
 import { GRID_CELL, gridCenter } from './mapScaleGrid'
 import { bandNameText } from './mapScaleBand'
+import { bearingLabel } from './navHints'
 
 /**
  * 两格之间的直线经过哪些格。纯函数，不碰 Phaser / DOM。
@@ -35,6 +36,17 @@ export function refBandText(ref: unknown): string {
   if (!c) return ''
   const name = bandNameText(c.x, c.y)
   return name ? `${ref as string} ${name}` : ''
+}
+
+/** 从 (x,y) 去某一格中心的方位与直线距离，「东 · 约 5400 步」；已在格中心为「已在 E5」；坏输入为空串 */
+export function refBearingText(x: number, y: number, ref: unknown): string {
+  const c = gridCenter(ref)
+  if (!c || !Number.isFinite(x) || !Number.isFinite(y)) return ''
+  const dx = c.x - x
+  const dy = c.y - y
+  const bearing = bearingLabel(dx, dy)
+  if (!bearing) return `已在 ${ref as string}`
+  return `${bearing} · 约 ${Math.round(Math.hypot(dx, dy))} 步`
 }
 
 /** 「A1 → C1，途经 B1」；同一格为「A1 同格」，相邻为「相邻无途经格」；非法编号为空串 */
