@@ -9,13 +9,15 @@ import {
 import type { ClassId } from '../../shared/types'
 import {
   ATTACK, CAST, DEPTH_UI, EXP, EXP_TEXT, HP, HP_TEXT, LEVEL_RIGHT, PANEL,
-  SKILL_BAR_BOTTOM, TITLE, WUZHU, attackKeyLabel, castBarLabel, castRemainText,
+  SKILL_BAR_BOTTOM, TIP_LINE, TITLE, WUZHU, attackKeyLabel, castBarLabel, castRemainText,
   hpPercentText, targetLabel,
 } from './hudLayout'
 import { NO_INSETS, type Insets } from './safeArea'
 import { displayInt, hudReadout } from './hudTween'
 import { groupedCount } from './hudCount'
 import { targetReadout } from './hudTargetRead'
+import { TIPS } from './tipCatalog'
+import { tipIndexAt } from './tipRotate'
 
 export interface HudView {
   hp: number
@@ -91,6 +93,10 @@ export class Hud {
   private targetKey: Phaser.GameObjects.Text
   /** 蓄气条右侧那一招的名字。触屏端桌面技能栏隐藏，靠这行才知道在蓄什么 */
   private castKey: Phaser.GameObjects.Text
+  /** 新手小贴士行。轮完一遍后收起（见 tipRotate.ts） */
+  private tipKey: Phaser.GameObjects.Text
+  /** 进场时刻，贴士按它计时。Scene 复用时由新建的 Hud 重新计 */
+  private readonly tipStartAt: number
   private skillBar: SkillBarGfx
 
   constructor(scene: Phaser.Scene, cls: ClassId, nickname: string) {
@@ -128,6 +134,8 @@ export class Hud {
     this.targetKey.setOrigin(1, 0)
     this.castKey = text(CAST.x + CAST.w + 8, CAST.y - 3, '11px', '#ffb03a')
     this.castKey.setVisible(false)
+    this.tipKey = text(TIP_LINE.x, TIP_LINE.y, '11px', '#c9d3e6')
+    this.tipStartAt = performance.now()
     // 技能栏的格子数由职业决定，一次建好；唤灵只有 3 格
     this.skillBar = makeSkillBar(scene, CLASSES[cls].moves.length)
 
@@ -161,6 +169,7 @@ export class Hud {
       [this.wuzhuText, WUZHU], [this.attackKey, ATTACK],
       [this.targetKey, { x: LEVEL_RIGHT, y: PANEL.y + PANEL.h - 12 }],
       [this.castKey, { x: CAST.x + CAST.w + 8, y: CAST.y - 3 }],
+      [this.tipKey, TIP_LINE],
     ] as const) {
       t.setPosition(base.x + this.off.x, base.y + this.off.y)
     }
@@ -241,6 +250,11 @@ export class Hud {
 
     this.attackKey.setText(attackKeyLabel(this.touch, c.attack.name, v.attackCd))
     this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#cfd4e0')
+
+    // 新手小贴士：触屏没有这些键，不印；轮完一遍（-1）就收起。文字没变时不重设，省每帧的排版
+    const tipIdx = this.touch ? -1 : tipIndexAt(TIPS, performance.now() - this.tipStartAt)
+    const tipText = tipIdx < 0 ? '' : `提示 ${TIPS[tipIdx].text}`
+    if (this.tipKey.text !== tipText) this.tipKey.setText(tipText)
 
     // 锁定目标名。混战时不用抬头看世界里的血条也能知道在打谁
     const target = targetReadout(v.targetName, v.targetHp, v.targetMaxHp)
