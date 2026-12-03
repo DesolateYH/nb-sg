@@ -26,3 +26,13 @@ export function castChargeTable(castTime: number, base: number): ChargeRow[] {
     damage: castBonusDamage(base, s),
   }))
 }
+
+/** 技能页的一行蓄气提示：满蓄与半蓄各多少秒、伤害倍率几何。无蓄气返回「无需蓄气」 */
+export function castAdviceLine(castTime: number): string {
+  const rows = castChargeTable(castTime, 1)
+  if (rows.length < 2) return '无需蓄气'
+  const [, half, full] = rows
+  const mul = (r: ChargeRow): string => String(Number(r.mul.toFixed(2)))
+  const sec = (s: number): string => String(Number(s.toFixed(2)))
+  return `蓄满 ${sec(full.seconds)} 秒伤害 ×${mul(full)}，半蓄 ${sec(half.seconds)} 秒 ×${mul(half)}`
+}
