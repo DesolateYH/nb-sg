@@ -30,6 +30,7 @@ import {
 import { bagFullBadgeOf, craftBadgeOf, menuBadges, type MenuBadges } from './menuBadges'
 import { bountyBestLine, bountySummary } from './bountyInfo'
 import { achieveHint } from './achieveHint'
+import { buildStampRow } from './buildInfo'
 import { statusRows } from './statusInfo'
 import { classNameOf } from './classInfo'
 import { craftSummary, inventoryCountOf } from './craftInfo'
@@ -772,6 +773,9 @@ export class Menu {
       + `<span class="v">${s.shake ? '开' : '关'}</span><span class="d">`
       + `<input type="checkbox" data-set="shake"${s.shake ? ' checked' : ''} />`
       + `</span></div>`
+      // 版本构建时刻。设置页是**进到游戏里**还能核对「我这版到底新不新」的地方
+      // —— 入场页那一行只在加载前看得到。见 client/ui/buildInfo.ts。
+      + buildStampRow()
       + `<div class="note">默认：音量 ${pct(DEFAULT_SETTINGS.volume)}、小地图开、震动开。`
       + `音量拉到 0 就完全静音，不再建立音频链路。<br />`
       + `没有「画面缩放」：镜头缩放会把 HUD 一起放大顶出屏幕，`

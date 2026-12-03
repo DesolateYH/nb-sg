@@ -108,6 +108,11 @@
       #join-error { min-height: 20px; margin: 0; color: #ff6b6b; font-size: 13px; }
       #hint { font-size: 12px; color: #8b90a0; line-height: 2.1; text-align: center;
         margin-top: 10px; }
+      /* 版本构建时刻（构建期注入，见 client/ui/buildInfo.ts）。压到最暗一档：
+         它是给部署的人核对用的，不该和上面的操作说明抢眼睛；但要足够清楚，
+         因为「部署到底上没上去」全靠这一行回答。 */
+      #build-stamp { margin: 2px 0 0 0; font-size: 11px; letter-spacing: 0.05em;
+        text-align: center; color: #4e5364; font-variant-numeric: tabular-nums; }
       /* 第三行是补充说明而不是按键表，压暗一档，扫一眼时不和上面两行抢 */
       #hint .dim { color: #5f6474; }
       /* 键帽。原来键位和说明是同一种字，一行「Q 技能 S 停手 D 金创药」读起来
@@ -269,6 +274,11 @@
         accent-color: #e8c86a; }
       #menu-body .row .d input[type="checkbox"] { width: 15px; height: 15px;
         vertical-align: middle; accent-color: #e8c86a; }
+      /* 版本行的时间戳（2026-12-02 22:33）比 .v 默认的 3.5em 宽，照那个宽度会
+         溢到右边「说明」那一列里去。只给这一格放开宽度，min-width 保住右对齐的
+         落点和其余行一致；别动 .v 本身 —— 那是所有数值列的对齐基准。 */
+      #menu-body .row .v.stamp { width: auto; min-width: 3.5em;
+        color: #ffe6a8; }
 
       /* 常驻任务栏。菜单的键位只写在入场页说明里的话，一进游戏就没人知道
          按 Tab 能开菜单了——这排按钮既是提示也能直接点。
@@ -358,6 +368,10 @@
         见 client/ui/keyHints.ts 与 tests/keyHints.test.ts。
       -->
       <p id="hint"></p>
+      <!-- 版本构建时刻。文本由 main.ts 按构建期注入的 __BUILD_AT__ 填，
+           所以 JS 没跑起来时它是空的 —— 而那时整个游戏也还没开始。
+           见 client/ui/buildInfo.ts。 -->
+      <p id="build-stamp"></p>
     </form>
     <script type="module" src="./main.ts"></script>
   </body>

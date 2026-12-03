@@ -6,6 +6,7 @@ import type { ClassId } from '../shared/types'
 import { GameScene } from './scenes/GameScene'
 import { installInputGuard } from './input/guard'
 import { hintRows } from './ui/keyHints'
+import { buildStampLine } from './ui/buildInfo'
 import { sfx } from './audio/sfx'
 import { loadSettings } from './ui/settings'
 import { wantsTouchUi } from './ui/touchLayout'
@@ -54,6 +55,19 @@ function renderHints(): void {
   })
 }
 
+/**
+ * 版本构建时刻写进入场页最底下那一行。
+ *
+ * 放在这里（而不是写死在 HTML 里）是因为时间是**构建时**注入的，HTML 不参与
+ * define 替换；而这一行的意义正是「你现在看到的这份是哪次构建出来的」——
+ * 加载遮罩、操作说明都在等同一份 JS，它跟得上。
+ */
+function renderBuildStamp(): void {
+  const el = document.getElementById('build-stamp')
+  if (!el) return
+  el.textContent = buildStampLine()
+}
+
 /** 职业卡的强调色取各自的战袍色，和角色身上穿的是同一个色号 */
 function tintClassCards(): void {
   for (const el of document.querySelectorAll<HTMLLabelElement>('#classes label')) {
@@ -64,6 +78,7 @@ function tintClassCards(): void {
   }
 }
 
+renderBuildStamp()
 renderHints()
 tintClassCards()
 
