@@ -64,6 +64,18 @@ export function stallNet(
   return { sold, gross, tax, fee, net: gross - tax - fee }
 }
 
+/**
+ * 把一摊的预计收益写成一句玩家能读的话。null 返回空串，调用方据此不画这一行。
+ * 净额为正说「净赚」、为负说「净亏」（取绝对值），为零说「不赚不亏」。
+ */
+export function stallProfitText(sn: StallNet | null): string {
+  if (!sn) return ''
+  const detail = `成交 ${sn.gross}，交易税 ${sn.tax}，摊位费 ${sn.fee}`
+  if (sn.net > 0) return `预计净赚 ${sn.net} 五铢（${detail}）`
+  if (sn.net < 0) return `预计净亏 ${-sn.net} 五铢（${detail}）`
+  return `预计不赚不亏（${detail}）`
+}
+
 /** 摆摊与整批卖给货郎的对比。better 为两者净额中较大的一方，相等为 tie */
 export interface StallVsNpc {
   stall: number
