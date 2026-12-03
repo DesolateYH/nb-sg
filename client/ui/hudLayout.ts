@@ -46,8 +46,11 @@ export const EXP_TEXT = { x: EXP.x + EXP.w + 8, y: EXP.y - 4 }
 
 /** 五铢 */
 export const WUZHU = { x: PANEL.x + PAD, y: PANEL.y + 58 }
-/** 普攻名与冷却。和五铢同一行，往右让开 */
-export const ATTACK = { x: PANEL.x + PAD + 86, y: PANEL.y + 58 }
+/**
+ * 普攻名与冷却。和五铢同一行，往右让开。
+ * 五铢带千分位后最长 8 位数约 95px，原来的 86px 会压到普攻字上，所以右移到 100。
+ */
+export const ATTACK = { x: PANEL.x + PAD + 100, y: PANEL.y + 58 }
 
 /**
  * 普攻那一行写什么。**纯函数**：触屏端没有右键，照写「[右键]」等于教一套

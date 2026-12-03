@@ -14,6 +14,7 @@ import {
 } from './hudLayout'
 import { NO_INSETS, type Insets } from './safeArea'
 import { displayInt, hudReadout } from './hudTween'
+import { groupedCount } from './hudCount'
 
 export interface HudView {
   hp: number
@@ -232,7 +233,7 @@ export class Hud {
     const pct = hpPercentText(v.hp, v.maxHp)
     this.hpText.setText(`${displayInt(this.shownHp)} / ${v.maxHp}${pct ? `　${pct}` : ''}`)
     this.expText.setText(xp.text)
-    this.wuzhuText.setText(`五铢 ${v.wuzhu}`)
+    this.wuzhuText.setText(`五铢 ${groupedCount(v.wuzhu)}`)
 
     this.attackKey.setText(attackKeyLabel(this.touch, c.attack.name, v.attackCd))
     this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#cfd4e0')
