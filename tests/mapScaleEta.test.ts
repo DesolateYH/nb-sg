@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { etaLongText } from '../client/ui/mapScaleEta'
+import { etaLongText, etaRouteText } from '../client/ui/mapScaleEta'
 
 describe('etaLongText — 长路线的耗时读数（超过一分钟写成分秒）', () => {
   it('不足一分钟时仍写秒', () => {
@@ -16,6 +16,15 @@ describe('etaLongText — 长路线的耗时读数（超过一分钟写成分秒
 
   it('不足一秒的余量向上取整', () => {
     expect(etaLongText(61.2, 1)).toBe('约 1 分 2 秒')
+  })
+
+  it('整条路线一句话：耗时加段数，「约 16 分 40 秒 · 共 4 段」', () => {
+    expect(etaRouteText(1000, 1, 300)).toBe('约 16 分 40 秒 · 共 4 段')
+  })
+
+  it('空路线或坏速度时整句为空串', () => {
+    expect(etaRouteText(0, 1, 300)).toBe('')
+    expect(etaRouteText(1000, 0, 300)).toBe('')
   })
 
   it('坏距离、非正速度返回空串', () => {
