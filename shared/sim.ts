@@ -262,7 +262,11 @@ export function stepPlayer(
   // 每子步重算等于每秒 60 次 A*，白烧 CPU 而且路径会抖。
   if (canAct && p.targetId && targetPos) {
     const reach = ctx.attackRange + PLAYER_R + MOB_R
-    const far = Math.hypot(targetPos.x - p.x, targetPos.y - p.y) > reach
+    // 轴向已超出追击射程则欧氏距离必然更大（hypot 不小于任一轴的绝对值），
+    // 短路掉这次开方；两轴都在射程内时才真正比较欧氏距离。
+    const dxT = targetPos.x - p.x
+    const dyT = targetPos.y - p.y
+    const far = Math.abs(dxT) > reach || Math.abs(dyT) > reach || Math.hypot(dxT, dyT) > reach
     if (far) {
       const stale = !p.moveTarget
         || Math.hypot(p.moveTarget.x - targetPos.x, p.moveTarget.y - targetPos.y) > CELL
