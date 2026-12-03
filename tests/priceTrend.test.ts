@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { MARKET_WINDOW_MS } from '../shared/marketQuote'
-import { trendChangePct, trendDirection, trendReading, trendSentence } from '../shared/priceTrend'
+import {
+  trendChangePct,
+  trendDirection,
+  trendReading,
+  trendSentence,
+  volatilityTier,
+} from '../shared/priceTrend'
 
 const NOW = 10 * MARKET_WINDOW_MS
 
@@ -91,5 +97,22 @@ describe('trendSentence 一句走势读数', () => {
   it('没有读数（null）或涨跌幅算不出时返回空串', () => {
     expect(trendSentence(null)).toBe('')
     expect(trendSentence({ first: 0, last: 40, count: 2 })).toBe('')
+  })
+})
+
+describe('volatilityTier 行情稳定度，按价差百分比分三档', () => {
+  it('0 到 10 为稳定，11 到 30 为波动，超过 30 为剧烈', () => {
+    expect(volatilityTier(0)).toBe('稳定')
+    expect(volatilityTier(10)).toBe('稳定')
+    expect(volatilityTier(11)).toBe('波动')
+    expect(volatilityTier(30)).toBe('波动')
+    expect(volatilityTier(31)).toBe('剧烈')
+  })
+
+  it('负数、小数、非有限返回 null', () => {
+    expect(volatilityTier(-1)).toBeNull()
+    expect(volatilityTier(2.5)).toBeNull()
+    expect(volatilityTier(NaN)).toBeNull()
+    expect(volatilityTier(Infinity)).toBeNull()
   })
 })
