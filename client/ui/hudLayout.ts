@@ -75,6 +75,12 @@ export function attackKeyLabel(touch: boolean, name: string, cd: number): string
 export const CAST: Rect = { x: PANEL.x + PAD, y: PANEL.y + PANEL.h + 6, w: 200, h: 8 }
 
 /**
+ * 新手小贴士那一行。摆在蓄气条下面一截：蓄气条只在蓄气时出现，
+ * 贴士行与它错开一行高，蓄气时两者不叠字。
+ */
+export const TIP_LINE = { x: PANEL.x + PAD, y: PANEL.y + PANEL.h + 22 }
+
+/**
  * 蓄气条上的剩余秒数。**纯函数**：条只给进度，玩家不知道还要站多久 ——
  * 而被打断整条丢失时，这个数正是决定要不要躲的关键信息。
  */
