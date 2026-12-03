@@ -322,10 +322,12 @@ export function clonePlayer(p: PlayerState): PlayerState {
     stats: { ...p.stats },
     // visited 同理要深拷贝：和解重放或探索进度变更都不该改到原件
     visited: [...p.visited],
-    // homestead 是嵌套容器：重放/和解改了布局不能倒灌回原件
+    // homestead 是嵌套容器：重放/和解改了布局不能倒灌回原件。
+    // 老测试夹具可能没有这个字段（类型之外的运行时输入），按空地退化
     homestead: {
-      buildings: p.homestead.buildings.map((b) => ({ ...b })),
-      expansions: p.homestead.expansions,
+      buildings: Array.isArray(p.homestead?.buildings)
+        ? p.homestead.buildings.map((b) => ({ ...b })) : [],
+      expansions: Number.isSafeInteger(p.homestead?.expansions) ? p.homestead.expansions : 0,
     },
     // skillCds 同理要深拷贝：重放会就地递减它
     skillCds: [...p.skillCds],
