@@ -1,0 +1,35 @@
+import { CENTER_X, CENTER_Y, RING_INNER, RING_MID, RING_OUTER } from '../../shared/constants'
+import { ringAt, ringRadiusAt, type Terrain } from '../../shared/map'
+
+/**
+ * 玩家到外一带边界还有多远。纯函数，不碰 Phaser / DOM。
+ *
+ * 为什么要：四带的边界是不规则瓣状，玩家走着走着不知道自己离「下一带」还差多少步。
+ * 按 ringAt 同样的半径口径（ringRadiusAt）算同方位的边界距离，读数与真实跨带一致。
+ *
+ * 口径：只看「往外」的下一带；乱石岗（最外带）之外没有下一带，返回 null。
+ */
+
+const OUTWARD: Partial<Record<Terrain, { next: Terrain; base: number }>> = {
+  bamboo: { next: 'creek', base: RING_INNER },
+  creek: { next: 'ruins', base: RING_MID },
+  ruins: { next: 'scree', base: RING_OUTER },
+}
+
+export interface BandGap {
+  /** 外一带的地带名（与 ringAt 同口径） */
+  next: Terrain
+  /** 到该边界的世界距离，不为负 */
+  dist: number
+}
+
+export function nextBandGap(x: number, y: number): BandGap | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  const step = OUTWARD[ringAt(x, y)]
+  if (!step) return null
+  const dx = x - CENTER_X
+  const dy = y - CENTER_Y
+  const d = Math.hypot(dx, dy)
+  const a = Math.atan2(dy, dx)
+  return { next: step.next, dist: Math.max(0, ringRadiusAt(step.base, a) - d) }
+}
