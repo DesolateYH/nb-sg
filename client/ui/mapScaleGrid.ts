@@ -1,0 +1,29 @@
+import { MAP_H, MAP_W } from '../../shared/constants'
+
+/**
+ * 全图方格编号：把 9600 见方的图切成 8×8 格，格号形如「B4」。纯函数，不碰 Phaser / DOM。
+ *
+ * 为什么要：「在中竹林的东边」这种说法对不上图，玩家没法互相报点。
+ * 给每格一个固定编号，可以说「去 B4 采竹笋」，地图上的格线也按同一套编号标。
+ *
+ * 口径：列用字母 A 起（自西向东），行用数字 1 起（自北向南）；越界坐标夹回边上的格。
+ * ⚠ 一格 1200 步与编号方式是 demo 自创，官方图没有方格编号。
+ */
+
+/** 一格的边长（世界步数）；demo 自创 */
+export const GRID_CELL = 1200
+
+const COLS = Math.round(MAP_W / GRID_CELL)
+const ROWS = Math.round(MAP_H / GRID_CELL)
+
+function clampIdx(v: number, count: number): number {
+  return Math.min(count - 1, Math.max(0, v))
+}
+
+/** 坐标所在方格的编号，如 「B4」；非有限坐标返回空串 */
+export function gridRef(x: number, y: number): string {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return ''
+  const col = clampIdx(Math.floor(x / GRID_CELL), COLS)
+  const row = clampIdx(Math.floor(y / GRID_CELL), ROWS)
+  return `${String.fromCharCode(65 + col)}${row + 1}`
+}
