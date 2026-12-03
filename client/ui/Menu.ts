@@ -31,6 +31,7 @@ import { bagFullBadgeOf, craftBadgeOf, menuBadges, type MenuBadges } from './men
 import { bountyBestLine, bountySummary } from './bountyInfo'
 import { achieveHint } from './achieveHint'
 import { volumeLabel } from './volumeLabel'
+import { noZoomNote } from './settingsCopy'
 import { statusRows } from './statusInfo'
 import { classNameOf } from './classInfo'
 import { craftSummary, inventoryCountOf } from './craftInfo'
@@ -775,8 +776,7 @@ export class Menu {
       + `</span></div>`
       + `<div class="note">默认：音量 ${pct(DEFAULT_SETTINGS.volume)}、小地图开、震动开。`
       + `音量拉到 0 就完全静音，不再建立音频链路。<br />`
-      + `没有「画面缩放」：镜头缩放会把 HUD 一起放大顶出屏幕，`
-      + `要修得给 UI 单独一台摄像机，那是另一轮的工作量。</div>`
+      + `${noZoomNote()}</div>`
   }
 
   /**
