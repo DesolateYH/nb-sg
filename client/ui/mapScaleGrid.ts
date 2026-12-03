@@ -73,6 +73,11 @@ export function gridCaptionText(x: number, y: number): string {
   return `${ref} 格 · ${ninePartText(x, y)}`
 }
 
+/** 「全图 9600 步见方，共 8×8 格」：全图规模一句话（边长取自 MAP_W，格数由格宽推出） */
+export function mapSizeText(): string {
+  return `全图 ${MAP_W} 步见方，共 ${COLS}×${ROWS} 格`
+}
+
 /** 方格图例：一格多少步，列行的编号范围（与 gridRef 的 A-H、1-8 一致） */
 export function gridLegendText(): string {
   return `每格 ${GRID_CELL} 步，列 A–H，行 1–8`
