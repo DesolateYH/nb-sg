@@ -6,6 +6,7 @@
  * ⚠ 成交率与「摊位费开摊即付、不管卖没卖出」是估算假设（demo 自创）。
  * 计划调用方：摆摊面板的「预计收益」一行（尚未接线）。
  */
+import { stallFee } from './stallTrade'
 import { tradeTax } from './playerTradeTax'
 
 /**
@@ -26,4 +27,37 @@ export function soldUnits(units: number, soldPct: number): number {
 export function perUnitNet(ask: number): number | null {
   if (!Number.isSafeInteger(ask) || ask < 1) return null
   return tradeTax(ask).net
+}
+
+export interface StallNet {
+  /** 卖出件数 */
+  sold: number
+  /** 成交总额 */
+  gross: number
+  /** 交易税合计（每件单独计税） */
+  tax: number
+  /** 摊位费，开摊即付 */
+  fee: number
+  /** gross - tax - fee，可为负 */
+  net: number
+}
+
+/**
+ * 一摊的预计净收益。成交额扣交易税（逐件计），再扣摊位费（不论卖没卖出都付）。
+ * 单价非法、或成交额超出安全整数返回 null。
+ */
+export function stallNet(
+  ask: number,
+  units: number,
+  soldPct: number,
+  slots: number,
+  durationMin: number,
+): StallNet | null {
+  if (perUnitNet(ask) === null) return null
+  const sold = soldUnits(units, soldPct)
+  const gross = sold * ask
+  if (!Number.isSafeInteger(gross)) return null
+  const tax = sold * (ask - (perUnitNet(ask) as number))
+  const fee = stallFee(slots, durationMin)
+  return { sold, gross, tax, fee, net: gross - tax - fee }
 }
