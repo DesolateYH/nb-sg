@@ -43,7 +43,10 @@ export function codexCategoryText(p: CodexProgress | null | undefined, c: CodexC
  */
 export function codexEntryText(entry: CodexEntry | null | undefined, lit: boolean): string {
   if (!entry || typeof entry !== 'object' || typeof entry.name !== 'string') return ''
-  const rarity = CODEX_RARITY_LABEL[entry.rarity] ?? ''
+  // 必须查自有属性：`??` 挡不住 'toString' 等原型键取出的函数
+  const rarity = Object.prototype.hasOwnProperty.call(CODEX_RARITY_LABEL, entry.rarity)
+    ? CODEX_RARITY_LABEL[entry.rarity]
+    : ''
   return `${rarity} ${lit ? entry.name : '？？？'}`.trim()
 }
 
