@@ -47,3 +47,10 @@ export function segmentText(travelled: number, total: number, segLen: number = S
   const left = Math.round(segmentLeft(travelled, total, segLen))
   return `第 ${seg}/${count} 段，本段还剩 ${left} 步`
 }
+
+/** 「已走 35%」：已走步数占全程的百分比（取整，封顶 100）；空路线或坏输入为空串 */
+export function routeShareText(travelled: number, total: number): string {
+  if (!Number.isFinite(travelled) || !Number.isFinite(total) || total <= 0) return ''
+  const pct = Math.round((Math.min(total, Math.max(0, travelled)) / total) * 100)
+  return `已走 ${pct}%`
+}
