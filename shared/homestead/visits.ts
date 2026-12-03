@@ -61,9 +61,11 @@ export function visitReward(
   selfVisit = false,
 ): VisitReward {
   if (selfVisit) return { wuzhu: 0, exp: 0, text: '' }
+  // 计数非法时零收益：原先回落成 0 会得到最慷慨的系数（约 5 倍）。
+  if (!validCount(visitsToday) || !validCount(sameHost)) return { wuzhu: 0, exp: 0, text: '' }
   const goodwill = visitGoodwill(layout, visitorLevel)
-  const dayFactor = Math.max(1, 5 - (validCount(visitsToday) ? visitsToday : 0)) / 5
-  const hostFactor = 1 / (1 + (validCount(sameHost) ? sameHost : 0))
+  const dayFactor = Math.max(1, 5 - visitsToday) / 5
+  const hostFactor = 1 / (1 + sameHost)
   const wuzhu = Math.floor(Math.floor(goodwill / 2) * dayFactor * hostFactor)
   const exp = Math.floor(goodwill * dayFactor * hostFactor)
   return {
