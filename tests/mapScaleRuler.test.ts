@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pickRulerStep, RULER_STEPS } from '../client/ui/mapScaleRuler'
+import { pickRulerStep, RULER_STEPS, rulerPx } from '../client/ui/mapScaleRuler'
 import { MAP_W } from '../shared/constants'
 
 describe('pickRulerStep — 小地图比例尺的整步长', () => {
@@ -31,5 +31,18 @@ describe('pickRulerStep — 小地图比例尺的整步长', () => {
     expect(pickRulerStep(168, Infinity)).toBe(0)
     expect(pickRulerStep(-1, 40)).toBe(0)
     expect(pickRulerStep(168, -5)).toBe(0)
+  })
+})
+
+describe('rulerPx — 一整步在小地图上占的像素长', () => {
+  it('按小地图宽度与全图宽度换算', () => {
+    expect(rulerPx(168, 1000)).toBeCloseTo((1000 / MAP_W) * 168)
+  })
+
+  it('步长为 0、负数或坏输入返回 0', () => {
+    expect(rulerPx(168, 0)).toBe(0)
+    expect(rulerPx(168, -100)).toBe(0)
+    expect(rulerPx(NaN, 1000)).toBe(0)
+    expect(rulerPx(168, Infinity)).toBe(0)
   })
 })

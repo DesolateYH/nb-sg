@@ -26,3 +26,11 @@ export function pickRulerStep(rectW: number, maxPx: number): number {
   }
   return best
 }
+
+/** 一整步（step 世界单位）在宽 rectW 像素的小地图上占的像素长；坏输入返回 0 */
+export function rulerPx(rectW: number, step: number): number {
+  if (!Number.isFinite(rectW) || rectW <= 0) return 0
+  if (!Number.isFinite(step) || step <= 0) return 0
+  const px = step * (rectW / MAP_W)
+  return Number.isFinite(px) ? px : 0
+}
