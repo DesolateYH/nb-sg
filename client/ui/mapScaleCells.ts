@@ -1,4 +1,5 @@
 import { GRID_CELL, gridCenter } from './mapScaleGrid'
+import { bandNameText } from './mapScaleBand'
 
 /**
  * 两格之间的直线经过哪些格。纯函数，不碰 Phaser / DOM。
@@ -26,6 +27,14 @@ export function gridPathRefs(from: unknown, to: unknown): string[] {
     out.push(`${String.fromCharCode(65 + c)}${r + 1}`)
   }
   return out
+}
+
+/** 「E5 位于竹林」：某一格中心所在的带；非法编号为空串 */
+export function refBandText(ref: unknown): string {
+  const c = gridCenter(ref)
+  if (!c) return ''
+  const name = bandNameText(c.x, c.y)
+  return name ? `${ref as string} ${name}` : ''
 }
 
 /** 「A1 → C1，途经 B1」；同一格为「A1 同格」，相邻为「相邻无途经格」；非法编号为空串 */
