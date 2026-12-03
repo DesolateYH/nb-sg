@@ -28,6 +28,7 @@ const TRAINED: SavedProfile = {
   bounty: { id: 'zhuyeqing', killed: 3 },
   stats: { kills: 12, elites: 1, deaths: 2, bounties: 3 },
   visited: ['cun', 'xigu2'],
+  homestead: { buildings: [{ id: 'zhuzhai', gx: 4, gy: 4, level: 1 }], expansions: 0 },
 }
 
 function fresh(cls = TRAINED.cls) {

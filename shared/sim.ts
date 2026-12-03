@@ -325,9 +325,9 @@ export function clonePlayer(p: PlayerState): PlayerState {
     // homestead 是嵌套容器：重放/和解改了布局不能倒灌回原件。
     // 老测试夹具可能没有这个字段（类型之外的运行时输入），按空地退化
     homestead: {
-      buildings: Array.isArray(p.homestead?.buildings)
-        ? p.homestead.buildings.map((b) => ({ ...b })) : [],
-      expansions: Number.isSafeInteger(p.homestead?.expansions) ? p.homestead.expansions : 0,
+      buildings: p.homestead?.buildings?.map((b) => ({ ...b })) ?? [],
+      expansions: Number.isSafeInteger(p.homestead?.expansions)
+        ? (p.homestead?.expansions as number) : 0,
     },
     // skillCds 同理要深拷贝：重放会就地递减它
     skillCds: [...p.skillCds],

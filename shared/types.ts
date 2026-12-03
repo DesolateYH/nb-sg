@@ -174,7 +174,7 @@ export interface PlayerState {
    * 客户端推不出来（和 equipped / visited 同一类）。等级本身不存，由
    * 繁荣度与扩建次数现算，见 shared/homestead/expansion.ts。
    */
-  homestead: HomesteadLayout
+  homestead?: HomesteadLayout
   /** 累计战绩。**进存档**，也有一部分（击杀数）进协议给榜用 */
   stats: Stats
   /**

@@ -214,7 +214,7 @@ export interface SelfNet {
   visited: WaystationId[]
   /** 自己的家园布局。**服务端的账**：摆了什么、扩建几次客户端推不出来，所以要发。
    *  客户端只用它画家园页与地基预览，改动一律回服务端落库 */
-  homestead: HomesteadLayout
+  homestead?: HomesteadLayout
   /** 自己的完整战绩。榜上只要击杀数，那一项另走 PlayerNet */
   stats: Stats
   /**

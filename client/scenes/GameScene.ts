@@ -1058,10 +1058,12 @@ export class GameScene extends Phaser.Scene {
       hp: net.hp, maxHp: net.maxHp,
       level: net.level, exp: self.exp, wuzhu: self.wuzhu,
       visited: self.visited,
-      // 快照里的家园布局拷一层：本地状态不该和 SelfNet 共用数组
+      // 快照里的家园布局拷一层：本地状态不该和 SelfNet 共用数组。
+      // 旧服务端没有这个字段，按空地退化
       homestead: {
-        buildings: self.homestead.buildings.map((b) => ({ ...b })),
-        expansions: self.homestead.expansions,
+        buildings: self.homestead?.buildings?.map((b) => ({ ...b })) ?? [],
+        expansions: Number.isSafeInteger(self.homestead?.expansions)
+          ? (self.homestead?.expansions as number) : 0,
       },
       inventory: self.inventory,
       equipped: { ...self.equipped },

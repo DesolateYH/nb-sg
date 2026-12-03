@@ -36,7 +36,7 @@ export interface SavedProfile {
   /** 踏勘过的驿站。老存档里没这一列，退化成「只有中心村」 */
   visited: WaystationId[]
   /** 家园布局。老存档里没这一列，退化成空地 */
-  homestead: HomesteadLayout
+  homestead?: HomesteadLayout
 }
 
 /**

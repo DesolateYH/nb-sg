@@ -425,8 +425,9 @@ export function buildSelf(room: Room, clientId: string): SelfNet {
     visited: [...me.visited],
     // 嵌套容器同样拷一层：快照不该和房间里的真人共享数组
     homestead: {
-      buildings: me.homestead.buildings.map((b) => ({ ...b })),
-      expansions: me.homestead.expansions,
+      buildings: me.homestead?.buildings?.map((b) => ({ ...b })) ?? [],
+      expansions: Number.isSafeInteger(me.homestead?.expansions)
+        ? (me.homestead?.expansions as number) : 0,
     },
     stats: { ...me.stats },
     // 没组队时发空数组而不是 [自己]，见 SelfNet.party 的说明
