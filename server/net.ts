@@ -516,6 +516,14 @@ export function handleShopSell(
     })
     return
   }
+  // 只有走到这里才可能静默失败的数字情形（0、负数或非整数而库存够）：
+  // consumeSlot 会直接 false，这里补一条回音。非数字类型保持原行为，不在此范围。
+  if (typeof count === 'number' && (!Number.isInteger(count) || count < 1)) {
+    room.events.push({
+      type: 'notice', playerId: p.id, text: '卖出数量不对，一次卖 1 件或以上',
+    })
+    return
+  }
   if (!consumeSlot(p, slot, count)) return
   p.wuzhu += price * count
   room.events.push({
