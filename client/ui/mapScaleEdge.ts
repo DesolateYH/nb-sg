@@ -53,6 +53,20 @@ export function nearestEdge(x: number, y: number): NearestEdge | null {
 
 const SIDE_LABEL: Record<EdgeSide, string> = { north: '北', south: '南', west: '西', east: '东' }
 
+const NS_LABEL: Record<'north' | 'south', string> = { north: '北', south: '南' }
+const EW_LABEL: Record<'west' | 'east', string> = { west: '西', east: '东' }
+
+/** 「贴着西北角」：同时贴着两条边（距离不超过 margin）时说出角名；否则空串 */
+export function edgeCornerText(x: number, y: number, margin: number): string {
+  if (!Number.isFinite(margin) || margin < 0) return ''
+  const g = edgeGaps(x, y)
+  if (!g) return ''
+  const ns = g.north <= margin ? 'north' : g.south <= margin ? 'south' : null
+  const ew = g.west <= margin ? 'west' : g.east <= margin ? 'east' : null
+  if (!ns || !ew) return ''
+  return `贴着${EW_LABEL[ew]}${NS_LABEL[ns]}角`
+}
+
 /** 离最近边不超过 within 步时写「离东边 600 步」，否则返回空串（不打扰）。坏输入同样空串 */
 export function edgeHintText(x: number, y: number, within: number): string {
   if (!Number.isFinite(within) || within < 0) return ''

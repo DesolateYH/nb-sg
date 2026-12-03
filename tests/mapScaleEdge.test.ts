@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edgeGaps, edgeHintText, nearestEdge } from '../client/ui/mapScaleEdge'
+import { edgeCornerText, edgeGaps, edgeHintText, nearestEdge } from '../client/ui/mapScaleEdge'
 import { MAP_H, MAP_W } from '../shared/constants'
 
 describe('edgeGaps — 到全图四条边的距离', () => {
@@ -65,5 +65,24 @@ describe('edgeHintText — 靠近图边时的提示行', () => {
     expect(edgeHintText(NaN, 0, 1000)).toBe('')
     expect(edgeHintText(0, 0, -1)).toBe('')
     expect(edgeHintText(0, 0, Infinity)).toBe('')
+  })
+})
+
+describe('edgeCornerText — 「贴着西北角」', () => {
+  it('同时贴着两条边时说出角名', () => {
+    expect(edgeCornerText(0, 0, 50)).toBe('贴着西北角')
+    expect(edgeCornerText(40, 30, 50)).toBe('贴着西北角')
+    expect(edgeCornerText(MAP_W, MAP_H, 50)).toBe('贴着东南角')
+  })
+
+  it('只贴着一条边，或在图中间，都不说角', () => {
+    expect(edgeCornerText(100, MAP_H / 2, 50)).toBe('')
+    expect(edgeCornerText(20, MAP_H / 2, 50)).toBe('')
+    expect(edgeCornerText(MAP_W / 2, MAP_H / 2, 50)).toBe('')
+  })
+
+  it('坏坐标或负的阈值返回空串', () => {
+    expect(edgeCornerText(NaN, 0, 50)).toBe('')
+    expect(edgeCornerText(0, 0, -1)).toBe('')
   })
 })
