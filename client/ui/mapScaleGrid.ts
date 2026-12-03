@@ -1,4 +1,5 @@
 import { MAP_H, MAP_W } from '../../shared/constants'
+import { ninePartText } from './worldMapNine'
 
 /**
  * 全图方格编号：把 9600 见方的图切成 8×8 格，格号形如「B4」。纯函数，不碰 Phaser / DOM。
@@ -44,6 +45,13 @@ export function gridCenter(ref: unknown): { x: number; y: number } | null {
 export function gridSpanText(dist: number): string {
   if (!Number.isFinite(dist) || dist < 0) return ''
   return `约 ${(dist / GRID_CELL).toFixed(1)} 格`
+}
+
+/** 「B4 格 · 位于全图西部」：格号加九宫方位；非有限坐标为空串 */
+export function gridCaptionText(x: number, y: number): string {
+  const ref = gridRef(x, y)
+  if (!ref) return ''
+  return `${ref} 格 · ${ninePartText(x, y)}`
 }
 
 /** 方格图例：一格多少步，列行的编号范围（与 gridRef 的 A-H、1-8 一致） */
