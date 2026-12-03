@@ -9,6 +9,9 @@
 /** 一周的毫秒数。⚠ demo 自创 */
 export const WEEK_MS = 7 * 86400000
 
+/** 一天的毫秒数，dailyNet 用。⚠ demo 自创（UTC 日） */
+export const DAY_MS = 86400000
+
 /**
  * 第几周（从 UTC 纪元起算的整周序号）。
  * 非法时刻（负数、小数、非安全整数）返回 null，不伪造周号。
@@ -182,4 +185,22 @@ export function weekDeltaText(prev: WeeklyTotals | null, cur: WeeklyTotals | nul
   if (diff > 0) return `比上周多净进 ${diff} 五铢`
   if (diff < 0) return `比上周少净进 ${-diff} 五铢`
   return '与上周持平'
+}
+
+/**
+ * 某一周里每个 UTC 日的净额（进账减出账），固定七个桶：桶 0 是本周第一天。
+ * 只计目标周内的合法账目。周号非法返回 null。
+ */
+export function dailyNet(entries: readonly LedgerEntry[], week: number): number[] | null {
+  if (typeof week !== 'number' || !Number.isSafeInteger(week) || week < 0) return null
+  const days: bigint[] = [0n, 0n, 0n, 0n, 0n, 0n, 0n]
+  if (!Array.isArray(entries)) return days.map((v) => Number(v))
+  const start = week * WEEK_MS
+  for (const e of entries) {
+    if (!validEntry(e) || weekOf(e.at) !== week) continue
+    const bucket = Math.floor((e.at - start) / DAY_MS)
+    const dir = LEDGER_REASONS[e.reason].dir
+    days[bucket] += dir > 0 ? BigInt(e.amount) : -BigInt(e.amount)
+  }
+  return days.map((v) => Number(v))
 }

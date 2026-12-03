@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DAY_MS,
+  dailyNet,
   type LedgerEntry,
   type LedgerReason,
   LEDGER_REASONS,
@@ -126,6 +128,26 @@ describe('weeklyLedgerBreakdown 按原因拆分', () => {
   it('空账本给空数组；周号非法返回 null', () => {
     expect(weeklyLedgerBreakdown([], 3)).toEqual([])
     expect(weeklyLedgerBreakdown([], -2)).toBeNull()
+  })
+})
+
+describe('dailyNet 一周内每天的净额，七个桶，按 UTC 日切分', () => {
+  const w = 2
+  const base = w * WEEK_MS
+
+  it('同一天内的账目归入同一桶；桶 0 是本周（纪元起算）的第一个 UTC 日', () => {
+    const net = dailyNet([
+      { at: base + 1, amount: 100, reason: 'shop_sell' }, // 第 0 天，偏移 1 ms 也算第 0 天
+      { at: base + DAY_MS - 1, amount: 30, reason: 'shop_buy' }, // 仍是第 0 天
+      { at: base + 3 * DAY_MS + 5, amount: 10, reason: 'mob_drop' }, // 第 3 天
+      { at: base + 6 * DAY_MS + 9, amount: 5, reason: 'bounty' }, // 第 6 天
+      { at: base + WEEK_MS + 1, amount: 999, reason: 'bounty' }, // 下一周，忽略
+    ], w)
+    expect(net).toEqual([70, 0, 0, 10, 0, 0, 5])
+  })
+
+  it('周号非法返回 null', () => {
+    expect(dailyNet([], -1)).toBeNull()
   })
 })
 
