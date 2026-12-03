@@ -822,3 +822,13 @@ commit + push；价格类文档只追加新记录，不改历史数据。改完�
 - **UI 挡键闸**：`Keys.uiActive` 被 ChatBox/Menu 共写，关一个会误开另一个；`onDown` 被 UI 挡掉时也要记 `held`，否则关 UI 后 auto-repeat 补发游戏键；关 UI 时清 `pressed` 但不动 `held`。真实消费者（GameScene.handleKeys）还需要覆盖层自身 `isOpen` 再挡一道。
 - **fuzz 检查要递归扫深层命令**：`parseClientMsg` 会产出 `inputs[].cmd`，只扫顶层会把嵌套 function/symbol 误判干净（WeakSet 防环）。生成器自身也要排除「夹带合法帧」导致的假阳性。
 - **验证口径**：250 轮每轮 RED→GREEN、`npx vitest run --testTimeout=60000 --maxWorkers=4`、`npm run typecheck`、`redline-check --state-dir .self-iteration/run5`、全新 falsifier 会话 PASS 后才提交；合并后 master 991 文件 / 6715 测试全绿。本机多 lane 并发下 `server.connection/join`、`spawnScriptHelper` 的超时属已知 flake，隔离复跑判定。
+
+## 2026-12-03 s30 自我迭代沉淀（目标 30 轮，实际 16 轮记录 / 12 次提交）
+
+- **先证明可达，再写 RED**：盘点 agent 报的「潜在」项大多不可达（调用方已守门、输入是常量、或需要 3e306 量级的 tick）。本轮 9 个候选因此驳回。盘点结果要先查调用方，再开 TDD。
+- **守门容易覆盖原有行为**：三次 falsifier REJECT 都是同一类——守门位置覆盖了 HEAD 原本的提示（shop sell，守门挪到库存检查之后才对）；守门类型过宽把字符串也改掉了（skillInfo 的 mag `"30"`）。守门只针对「number 类型且非有限／不合法」，其它输入原样保留。
+- **既有测试可能钉住设计**：guildFunds 的「超上限夹到 FUNDS_CAP」有测试与注释双重写明，属于设计而非 bug。改之前先搜 tests/ 里对同一函数的断言。
+- **加法口径的数值用原单位显示**：产出加成是「每 100‰ 多 1 个」的加法，换算成 % 仍然错（homestead 两次 REJECT）。先读生产函数确认口径，再决定单位。
+- **非法计数给零，不回落到最慷慨档**：`validCount ? x : 0` 会让非法访问次数拿到最大系数（visits）。失败封闭更安全。
+- **静态计数只数 `it(`/`test(`**：`it.each(` 新增的用例不改变 `count-tests.sh` 的结果，记录时要注明。
+- **全量基线不能在编辑工作区时跑**：本轮基线跑到一半时我在改文件，3 条失败来自运行中加入的 RED，基线因此不干净。要么用 `git worktree` 跑干净快照，要么先停止编辑。

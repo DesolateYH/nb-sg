@@ -756,3 +756,19 @@ falsifier 会话评审通过；4 次 REJECT 均按 failure_scenario 修复后重
 - **把 NPC 读数接进可见 UI**：本批 1000 个模块全为 `shared/social/` 纯数据层，玩家在游戏内看不到。要在 NPC 头顶/HUD/对话面板显示，需要改 `client/render/*` 的画法与 `GameScene` 接线，属于另一个可独立验收的窄切片；本批按「菜谱不是资产」只交付派生数据，未顺手改渲染层。
 - **跨会话持久化读数**：这些读数按当前身份档案现算，没有独立存档字段。若要记住「玩家上次看到货郎的聪慧度」需要改 `SelfNet` / `server/persistence.ts` 存档 schema（tier 4），本批不做。
 - **每轮 typecheck 降级为每 jam 一次**：为在合理时间内跑完 1000 轮，逐轮门禁只跑目标测试 + 静态红线，`npm run typecheck` 每 10 轮跑一次（100 次全 EXIT=0）。若要求逐轮 typecheck，预计再增加约 5.5 小时机器时间。
+
+## s30 自我迭代（2026-12-03，30 轮目标，实际 16 轮记录 / 12 次提交）
+
+人工需要决定或处理的事项。以下都没有在本轮改动。
+
+- **h3 homestead 装饰与超上限建筑等级计入繁荣/家园等级**（`shared/homestead/expansion.ts:25-26`）：`buildings` 里的装饰与超上限等级都进了 `prosperity`，且不付扩建花费。这涉及存档等级的来源与 invariant 归属（tier 4），需要人工确认。
+- **h4 家园生长周期的取整方式**（`shared/homestead/production.ts:36`）：代码用 `Math.round`，文件头注释写的是 ⌊⌋（floor）。两者都是可能的意图，改动会影响玩法节奏，需要人工决定以哪边为准。
+- **w2 海岸线非有限输入的返回约定**（`shared/world/coastline.ts:67`）：非有限坐标返回中点 `coastPointAt(0.5)`，同族模块返回 `null`。改成 `CoastPoint | null` 是签名变更，需要更新调用方，属于人工决策。
+- **s04 `gateNetwork` 的 `-Infinity` 时间**（`shared/world/gateNetwork.ts:130-131`）：`-Infinity` 被映射为远未来，所有时间门都会打开。注释写 ±Infinity 为远未来，是否有意待定。
+- **g1 帮会资金超上限捐款会被压低**（`shared/guildFunds.ts:52`）：超上限余额捐款后被 `Math.min` 压回上限，等于删钱。但既有测试 `tests/guildFunds.test.ts:50` 明确钉住「MAX_SAFE → FUNDS_CAP」，注释也写明「全程夹到 FUNDS_CAP」。这是设计选择，不是 bug，改动前需要人工确认。
+
+### 本轮驳回的候选（不可达 / 潜在 / 证据不足）
+
+- 不可达：`shared/pet.ts` NaN 血量穿透（无非测试调用方）、`shared/homestead/production.ts:110` 产出累加溢出（elapsed 来自真实 tick）、`shared/world/worldMapOverlay.ts` 之外的 BAND_HINTS 原型键（唯一调用方是固定内部表）、`client/render/tiles.ts` 的 `splitAxis(NaN)`（调用方是常量）。
+- 潜在但不可达：`client/net/ServerClock.ts` 的巨大 tick（需要约 3.6e306）、`client/net/Interpolator.ts` 乱序时间（WebSocket 有序）、`client/net/Reconciler.ts` 的 NaN ackSeq（上游已守门）、`client/input/Mouse.ts` 的 `clampToMap(NaN)`（唯一调用方先守门）、`client/render/ambient.ts` 的 NaN/负帧时间（Phaser 帧时间单调）。
+- 证据不足：`shared/storyQuestHud.ts` 的累加溢出（conf 0.4，端到端未验证）、`shared/world/timeline` 尾段（conf 0.25）、`shared/persistence` 的 `in` 检查（equipOf 已 hasOwn，无可观察差异）。
