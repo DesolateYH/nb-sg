@@ -6,7 +6,7 @@
  * 对应招式名。异常按第一次出现的顺序排列，结果稳定。
  */
 import { MOVES, skillsOf } from './classes'
-import { STATUSES } from './status'
+import { STATUSES, type StatusId } from './status'
 import type { ClassId } from './types'
 
 const hasOwn = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k)
@@ -23,7 +23,7 @@ export function statusDigestOf(cls: ClassId, level: number): string[] {
   if (!hasOwn(MOVES, cls)) return []
   const byStatus = new Map<string, Entry>()
   for (const m of skillsOf(cls, level)) {
-    const applies = (m.spec as { applies?: { id: string; duration: number }[] }).applies ?? []
+    const applies = (m.spec as { applies?: { id: StatusId; duration: number }[] }).applies ?? []
     for (const a of applies) {
       if (!a || !hasOwn(STATUSES, a.id) || !Number.isFinite(a.duration)) continue
       let e = byStatus.get(a.id)
