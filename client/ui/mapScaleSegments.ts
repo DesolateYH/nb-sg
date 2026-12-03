@@ -48,6 +48,14 @@ export function segmentText(travelled: number, total: number, segLen: number = S
   return `第 ${seg}/${count} 段，本段还剩 ${left} 步`
 }
 
+/** 段与段之间的分隔位置，占全程的比例（0-1，不含起点与终点）；空路线或坏输入为空数组 */
+export function segmentTickFractions(total: number, segLen: number = SEGMENT_STEP): number[] {
+  const count = segmentCount(total, segLen)
+  const out: number[] = []
+  for (let k = 1; k < count; k++) out.push((k * segLen) / total)
+  return out
+}
+
 /** 「已走 35%」：已走步数占全程的百分比（取整，封顶 100）；空路线或坏输入为空串 */
 export function routeShareText(travelled: number, total: number): string {
   if (!Number.isFinite(travelled) || !Number.isFinite(total) || total <= 0) return ''
