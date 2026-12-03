@@ -28,7 +28,10 @@ const LABEL: Record<ActivityLevel, string> = {
 }
 
 /** 上次露面日 → 活跃度；任一日序号非法给 null */
-export function memberActivity(lastActiveDay: number, today: number): MemberActivity | null {
+export function memberActivity(
+  lastActiveDay: number | null | undefined,
+  today: number,
+): MemberActivity | null {
   if (!Number.isSafeInteger(lastActiveDay) || !Number.isSafeInteger(today)) return null
   const daysAgo = Math.max(0, today - lastActiveDay)
   let level: ActivityLevel
