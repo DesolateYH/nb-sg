@@ -6,6 +6,7 @@
  * ⚠ 成交率与「摊位费开摊即付、不管卖没卖出」是估算假设（demo 自创）。
  * 计划调用方：摆摊面板的「预计收益」一行（尚未接线）。
  */
+import { BUYBACK } from './npc'
 import { stallFee } from './stallTrade'
 import { tradeTax } from './playerTradeTax'
 
@@ -61,6 +62,38 @@ export function stallNet(
   const tax = sold * (ask - per)
   const fee = stallFee(slots, durationMin)
   return { sold, gross, tax, fee, net: gross - tax - fee }
+}
+
+/** 摆摊与整批卖给货郎的对比。better 为两者净额中较大的一方，相等为 tie */
+export interface StallVsNpc {
+  stall: number
+  npc: number
+  better: 'stall' | 'npc' | 'tie'
+  diff: number
+}
+
+/**
+ * 同样的件数，摆摊净额（stallNet）与整批按货郎收购价卖掉（BUYBACK × 件数）谁多。
+ * 货郎不收（货币、原型链键）、单价非法、摆摊算不出时返回 null。
+ * 货郎那边不扣摊位费与税，所以这是「摆摊值不值得多跑一趟」的读数，不是严格的结算。
+ */
+export function stallVsNpc(
+  itemId: string,
+  ask: number,
+  units: number,
+  soldPct: number,
+  slots: number,
+  durationMin: number,
+): StallVsNpc | null {
+  if (typeof itemId !== 'string' || !Object.prototype.hasOwnProperty.call(BUYBACK, itemId)) return null
+  const price = BUYBACK[itemId as keyof typeof BUYBACK]
+  if (price === undefined || !Number.isSafeInteger(price) || price < 1) return null
+  const sn = stallNet(ask, units, soldPct, slots, durationMin)
+  if (!sn) return null
+  const npc = Number.isSafeInteger(units) && units >= 0 ? price * units : null
+  if (npc === null || !Number.isSafeInteger(npc)) return null
+  const better = sn.net > npc ? 'stall' : sn.net < npc ? 'npc' : 'tie'
+  return { stall: sn.net, npc, better, diff: Math.abs(sn.net - npc) }
 }
 
 /**

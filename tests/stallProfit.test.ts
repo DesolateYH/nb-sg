@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { perUnitNet, soldUnits, stallBreakEvenUnits, stallNet } from '../shared/stallProfit'
+import {
+  perUnitNet,
+  soldUnits,
+  stallBreakEvenUnits,
+  stallNet,
+  stallVsNpc,
+} from '../shared/stallProfit'
 
 describe('soldUnits 摆出去的货按成交率折算卖出件数', () => {
   it('向下取整：成交率按百分比乘件数', () => {
@@ -66,5 +72,26 @@ describe('stallBreakEvenUnits 回本要卖出的最少件数', () => {
 
   it('单价非法返回 null', () => {
     expect(stallBreakEvenUnits(0, 3, 30)).toBeNull()
+  })
+})
+
+describe('stallVsNpc 摆摊与整批卖给货郎（收购价）对比', () => {
+  // 竹笋：货郎收购价 10。摊位 1 格、摆 10 分钟，摊位费 20+3+5=28
+  it('摊位卖价够高时摊位更划算', () => {
+    expect(stallVsNpc('zhusun', 30, 10, 100, 1, 10)).toEqual({
+      stall: 272, npc: 100, better: 'stall', diff: 172,
+    })
+  })
+
+  it('卖价低、摊位费吃掉利润时货郎更划算', () => {
+    expect(stallVsNpc('zhusun', 12, 10, 100, 1, 10)).toEqual({
+      stall: 92, npc: 100, better: 'npc', diff: 8,
+    })
+  })
+
+  it('货郎不收的（货币）、原型链键、单价非法都返回 null', () => {
+    expect(stallVsNpc('wuzhu', 30, 10, 100, 1, 10)).toBeNull()
+    expect(stallVsNpc('constructor', 30, 10, 100, 1, 10)).toBeNull()
+    expect(stallVsNpc('zhusun', 0, 10, 100, 1, 10)).toBeNull()
   })
 })
