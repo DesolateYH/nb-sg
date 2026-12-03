@@ -7,6 +7,7 @@
  *
  * ⚠ 文案「分钟 / 分 / 秒」的分段是 demo 自创。
  */
+import { SEGMENT_STEP, segmentCount } from './mapScaleSegments'
 
 /** 距离 dist 按速度 speed 走完要多久，超一分钟写分秒；坏输入返回空串 */
 export function etaLongText(dist: number, speed: number): string {
@@ -19,4 +20,12 @@ export function etaLongText(dist: number, speed: number): string {
   const m = Math.floor(total / 60)
   const s = total % 60
   return s === 0 ? `约 ${m} 分钟` : `约 ${m} 分 ${s} 秒`
+}
+
+/** 整条路线一句话：「约 16 分 40 秒 · 共 4 段」；空路线或坏输入为空串 */
+export function etaRouteText(total: number, speed: number, segLen: number = SEGMENT_STEP): string {
+  const count = segmentCount(total, segLen)
+  const eta = etaLongText(total, speed)
+  if (count === 0 || !eta) return ''
+  return `${eta} · 共 ${count} 段`
 }
