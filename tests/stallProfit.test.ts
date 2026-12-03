@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { perUnitNet, soldUnits, stallNet } from '../shared/stallProfit'
+import { perUnitNet, soldUnits, stallBreakEvenUnits, stallNet } from '../shared/stallProfit'
 
 describe('soldUnits 摆出去的货按成交率折算卖出件数', () => {
   it('向下取整：成交率按百分比乘件数', () => {
@@ -51,5 +51,20 @@ describe('stallNet 一摊的预计净收益：成交额 - 交易税 - 摊位费'
 
   it('单价非法返回 null', () => {
     expect(stallNet(0, 10, 50, 3, 30)).toBeNull()
+  })
+})
+
+describe('stallBreakEvenUnits 回本要卖出的最少件数', () => {
+  it('每件实得覆盖摊位费需要的件数，向上取整', () => {
+    // 摊位费 44：单价 300 实得 290 → 1 件即可回本
+    expect(stallBreakEvenUnits(300, 3, 30)).toBe(1)
+    // 单价 50 实得 50 → 44/50 向上取整为 1
+    expect(stallBreakEvenUnits(50, 3, 30)).toBe(1)
+    // 单价 20 实得 20 → 44/20 = 2.2，要卖 3 件
+    expect(stallBreakEvenUnits(20, 3, 30)).toBe(3)
+  })
+
+  it('单价非法返回 null', () => {
+    expect(stallBreakEvenUnits(0, 3, 30)).toBeNull()
   })
 })

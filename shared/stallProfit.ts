@@ -53,11 +53,21 @@ export function stallNet(
   slots: number,
   durationMin: number,
 ): StallNet | null {
-  if (perUnitNet(ask) === null) return null
+  const per = perUnitNet(ask)
+  if (per === null) return null
   const sold = soldUnits(units, soldPct)
   const gross = sold * ask
   if (!Number.isSafeInteger(gross)) return null
-  const tax = sold * (ask - (perUnitNet(ask) as number))
+  const tax = sold * (ask - per)
   const fee = stallFee(slots, durationMin)
   return { sold, gross, tax, fee, net: gross - tax - fee }
+}
+
+/**
+ * 回本要卖出的最少件数：摊位费 ÷ 每件实得，向上取整。单价非法返回 null。
+ */
+export function stallBreakEvenUnits(ask: number, slots: number, durationMin: number): number | null {
+  const per = perUnitNet(ask)
+  if (per === null) return null
+  return Math.ceil(stallFee(slots, durationMin) / per)
 }
