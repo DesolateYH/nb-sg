@@ -41,6 +41,25 @@ export function gridCenter(ref: unknown): { x: number; y: number } | null {
   return { x: col * GRID_CELL + GRID_CELL / 2, y: row * GRID_CELL + GRID_CELL / 2 }
 }
 
+/** 相邻的格号（最多八个，行优先，出界的不算）；非法编号为空数组 */
+export function neighborRefs(ref: unknown): string[] {
+  const c = gridCenter(ref)
+  if (!c) return []
+  const col = Math.floor(c.x / GRID_CELL)
+  const row = Math.floor(c.y / GRID_CELL)
+  const out: string[] = []
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue
+      const r = row + dr
+      const k = col + dc
+      if (r < 0 || k < 0 || r >= ROWS || k >= COLS) continue
+      out.push(`${String.fromCharCode(65 + k)}${r + 1}`)
+    }
+  }
+  return out
+}
+
 /** 「约 2.0 格」：一段距离约等于几格，保留一位小数；负数与坏输入为空串 */
 export function gridSpanText(dist: number): string {
   if (!Number.isFinite(dist) || dist < 0) return ''
