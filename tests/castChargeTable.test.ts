@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { castChargeTable } from '../shared/castChargeTable'
+import { castChargeTable, castAdviceLine } from '../shared/castChargeTable'
+
+describe('castAdviceLine 蓄气提示一行', () => {
+  it('有蓄气时写出满蓄秒数与倍率，无蓄气给出无需蓄气', () => {
+    expect(castAdviceLine(0.6)).toBe('蓄满 0.6 秒伤害 ×1.3，半蓄 0.3 秒 ×1.15')
+    expect(castAdviceLine(0)).toBe('无需蓄气')
+    expect(castAdviceLine(NaN)).toBe('无需蓄气')
+  })
+})
 
 describe('castChargeTable 蓄气分档', () => {
   it('蓄气招式给出 0、半程、满蓄三档，伤害随蓄气时长递增', () => {
