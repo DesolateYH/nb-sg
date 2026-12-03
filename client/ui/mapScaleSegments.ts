@@ -37,3 +37,13 @@ export function segmentLeft(travelled: number, total: number, segLen: number = S
   const end = Math.min(total, seg * segLen)
   return Math.max(0, end - t)
 }
+
+/** 「第 2/4 段，本段还剩 250 步」；走到终点说「已到终点」；空路线或坏输入为空串 */
+export function segmentText(travelled: number, total: number, segLen: number = SEGMENT_STEP): string {
+  const count = segmentCount(total, segLen)
+  const seg = segmentOf(travelled, total, segLen)
+  if (seg === 0) return ''
+  if (Math.min(total, Math.max(0, travelled)) >= total) return '已到终点'
+  const left = Math.round(segmentLeft(travelled, total, segLen))
+  return `第 ${seg}/${count} 段，本段还剩 ${left} 步`
+}

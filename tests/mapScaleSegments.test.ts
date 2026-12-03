@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { segmentCount, segmentLeft, segmentOf } from '../client/ui/mapScaleSegments'
+import { segmentCount, segmentLeft, segmentOf, segmentText } from '../client/ui/mapScaleSegments'
 
 describe('segmentCount — 长路线按整段数切开', () => {
   it('不足整段的尾巴也单算一段（向上取整）', () => {
@@ -54,5 +54,20 @@ describe('segmentLeft — 本段还剩多少步', () => {
   it('空路线或坏输入返回 0', () => {
     expect(segmentLeft(NaN, 1000, 300)).toBe(0)
     expect(segmentLeft(0, 0, 300)).toBe(0)
+  })
+})
+
+describe('segmentText — 「第 2/4 段，本段还剩 250 步」', () => {
+  it('写出当前段与总段数，以及本段剩余步数', () => {
+    expect(segmentText(350, 1000, 300)).toBe('第 2/4 段，本段还剩 250 步')
+  })
+
+  it('走到终点时说已到终点', () => {
+    expect(segmentText(900, 900, 300)).toBe('已到终点')
+  })
+
+  it('空路线或坏输入返回空串', () => {
+    expect(segmentText(NaN, 1000, 300)).toBe('')
+    expect(segmentText(0, 0, 300)).toBe('')
   })
 })
