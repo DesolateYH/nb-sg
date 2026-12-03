@@ -15,6 +15,7 @@ import {
 import { NO_INSETS, type Insets } from './safeArea'
 import { displayInt, hudReadout } from './hudTween'
 import { groupedCount } from './hudCount'
+import { targetReadout } from './hudTargetRead'
 
 export interface HudView {
   hp: number
@@ -31,6 +32,9 @@ export interface HudView {
   castSlot: number
   /** 当前锁定的目标名，没锁是 null。面板右下角那行「→ 目标」用它 */
   targetName: string | null
+  /** 目标当前血量与上限，没有目标时传 0。面板那行写剩余百分比用 */
+  targetHp: number
+  targetMaxHp: number
 }
 
 /**
@@ -239,7 +243,7 @@ export class Hud {
     this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#cfd4e0')
 
     // 锁定目标名。混战时不用抬头看世界里的血条也能知道在打谁
-    const target = targetLabel(v.targetName)
+    const target = targetReadout(v.targetName, v.targetHp, v.targetMaxHp)
     this.targetKey.setText(target)
     this.targetKey.setVisible(target !== '')
 

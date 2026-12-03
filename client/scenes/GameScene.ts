@@ -1096,6 +1096,22 @@ export class GameScene extends Phaser.Scene {
    * HUD 面板右下角那行的目标名。和 targetPos 同一处判据（锁的是活怪或切磋对手），
    * 但只读名字不读坐标 —— 名字来自怪物表/昵称，不必进协议。
    */
+  /**
+   * 锁定目标的血量与上限，给 HUD 面板那行写剩余百分比。
+   * 找目标的口径与 hudTargetName 完全一样（怪 / 切磋对手），没找到返回 0 / 0。
+   */
+  private hudTargetVitals(): { targetHp: number; targetMaxHp: number } {
+    const id = this.recon.local.targetId
+    if (!id) return { targetHp: 0, targetMaxHp: 0 }
+    const mob = this.latestMobs.find((e) => e.id === id && !e.dead)
+    if (mob) return { targetHp: mob.hp, targetMaxHp: mob.maxHp }
+    if (id === this.lastSelf?.duelFoe) {
+      const foe = this.latestRemotes.find((e) => e.id === id && !e.dead)
+      if (foe) return { targetHp: foe.hp, targetMaxHp: foe.maxHp }
+    }
+    return { targetHp: 0, targetMaxHp: 0 }
+  }
+
   private hudTargetName(): string | null {
     const id = this.recon.local.targetId
     if (!id) return null
@@ -1562,6 +1578,7 @@ export class GameScene extends Phaser.Scene {
         attackCd: p.attackCd, skillCds: p.skillCds,
         castRemain: p.castRemain, castSlot: p.castSlot,
         targetName: this.hudTargetName(),
+        ...this.hudTargetVitals(),
       })
       // 菜单降到 MENU_HZ。它每次 update 都要整块 innerHTML 重排，而
       // hp / exp / attackCd 每帧都在动，所以浅比较救不了「角色页开着」。
