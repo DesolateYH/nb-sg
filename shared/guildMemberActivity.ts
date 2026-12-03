@@ -32,7 +32,8 @@ export function memberActivity(
   lastActiveDay: number | null | undefined,
   today: number,
 ): MemberActivity | null {
-  if (!Number.isSafeInteger(lastActiveDay) || !Number.isSafeInteger(today)) return null
+  if (lastActiveDay == null || !Number.isSafeInteger(lastActiveDay)) return null
+  if (!Number.isSafeInteger(today)) return null
   const daysAgo = Math.max(0, today - lastActiveDay)
   let level: ActivityLevel
   if (daysAgo === 0) level = 'online'
