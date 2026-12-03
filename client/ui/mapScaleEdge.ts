@@ -50,3 +50,13 @@ export function nearestEdge(x: number, y: number): NearestEdge | null {
   }
   return best
 }
+
+const SIDE_LABEL: Record<EdgeSide, string> = { north: '北', south: '南', west: '西', east: '东' }
+
+/** 离最近边不超过 within 步时写「离东边 600 步」，否则返回空串（不打扰）。坏输入同样空串 */
+export function edgeHintText(x: number, y: number, within: number): string {
+  if (!Number.isFinite(within) || within < 0) return ''
+  const n = nearestEdge(x, y)
+  if (!n || n.dist > within) return ''
+  return `离${SIDE_LABEL[n.side]}边 ${Math.round(n.dist)} 步`
+}
