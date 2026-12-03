@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { minimapToWorld } from '../client/ui/minimapPick'
+import { minimapPickRef, minimapToWorld } from '../client/ui/minimapPick'
 import { MAP_H, MAP_W } from '../shared/constants'
 import type { Rect } from '../client/ui/hudLayout'
 
@@ -27,5 +27,16 @@ describe('minimapToWorld — 小地图上的一点换算成世界坐标', () => 
   it('坏输入或坏小地图框返回 null', () => {
     expect(minimapToWorld(NaN, 0, RECT)).toBeNull()
     expect(minimapToWorld(0, 0, { x: 0, y: 0, w: 0, h: 168 })).toBeNull()
+  })
+})
+
+describe('minimapPickRef — 点选处所在的格号', () => {
+  it('点在小地图正中是 E5，左上角是 A1', () => {
+    expect(minimapPickRef(RECT.x + RECT.w / 2, RECT.y + RECT.h / 2, RECT)).toBe('E5')
+    expect(minimapPickRef(RECT.x, RECT.y, RECT)).toBe('A1')
+  })
+
+  it('坏输入返回空串', () => {
+    expect(minimapPickRef(NaN, 0, RECT)).toBe('')
   })
 })
