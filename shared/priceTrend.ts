@@ -74,3 +74,15 @@ export function trendChangePct(first: number, last: number): number | null {
   const pct = Number(q)
   return diff < 0n ? -pct : pct
 }
+
+/** 持平带：|涨跌幅| 小于这个百分比算持平。⚠ demo 自创 */
+export const FLAT_BAND_PCT = 5
+
+export type TrendDirection = 'up' | 'down' | 'flat'
+
+/** 涨跌幅归为涨、跌、持平。带的边界（正好 FLAT_BAND_PCT）算有动。null / 非整数返回 null */
+export function trendDirection(pct: number | null): TrendDirection | null {
+  if (pct === null || !Number.isSafeInteger(pct)) return null
+  if (Math.abs(pct) < FLAT_BAND_PCT) return 'flat'
+  return pct > 0 ? 'up' : 'down'
+}

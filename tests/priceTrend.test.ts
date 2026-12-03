@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MARKET_WINDOW_MS } from '../shared/marketQuote'
-import { trendChangePct, trendReading } from '../shared/priceTrend'
+import { trendChangePct, trendDirection, trendReading } from '../shared/priceTrend'
 
 const NOW = 10 * MARKET_WINDOW_MS
 
@@ -56,5 +56,21 @@ describe('trendChangePct 涨跌幅，整数百分比，半数向远离零取整'
 
   it('持平为 0，且不产生 -0', () => {
     expect(Object.is(trendChangePct(36, 36), 0)).toBe(true)
+  })
+})
+
+describe('trendDirection 持平带：|涨跌幅| 小于 5% 算持平', () => {
+  it('带内为持平，带的边界（正好 5%）算有动', () => {
+    expect(trendDirection(0)).toBe('flat')
+    expect(trendDirection(4)).toBe('flat')
+    expect(trendDirection(-4)).toBe('flat')
+    expect(trendDirection(5)).toBe('up')
+    expect(trendDirection(-5)).toBe('down')
+  })
+
+  it('涨跌幅无效（null、NaN、小数）返回 null', () => {
+    expect(trendDirection(null)).toBeNull()
+    expect(trendDirection(NaN)).toBeNull()
+    expect(trendDirection(2.5)).toBeNull()
   })
 })
