@@ -16,3 +16,8 @@ export function groupedCount(n: number): string {
   for (let i = head; i < digits.length; i += 3) groups.push(digits.slice(i, i + 3))
   return groups.join(',')
 }
+
+/** 「当前 / 上限」的读数，两边都按千分位写。HUD 的血量与经验都是这个形状 */
+export function groupedPair(cur: number, max: number): string {
+  return `${groupedCount(cur)} / ${groupedCount(max)}`
+}

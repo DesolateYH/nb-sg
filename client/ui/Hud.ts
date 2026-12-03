@@ -14,7 +14,7 @@ import {
 } from './hudLayout'
 import { NO_INSETS, type Insets } from './safeArea'
 import { displayInt, hudReadout } from './hudTween'
-import { groupedCount } from './hudCount'
+import { groupedCount, groupedPair } from './hudCount'
 import { targetReadout } from './hudTargetRead'
 import { TIPS } from './tipCatalog'
 import { tipIndexAt } from './tipRotate'
@@ -250,7 +250,8 @@ export class Hud {
     // shownHp 保持浮点，只在写文字时取整：每帧取整会让小步进展被抹掉而卡住读数。
     this.shownHp = this.shownHp === 0 ? v.hp : hudReadout(this.shownHp, v.hp, dt)
     const pct = hpPercentText(v.hp, v.maxHp)
-    this.hpText.setText(`${displayInt(this.shownHp)} / ${v.maxHp}${pct ? `　${pct}` : ''}`)
+    // 血量居中压在血条上，条宽 200px 装得下千分位；经验那行在条右边只有约 70px，故不改
+    this.hpText.setText(`${groupedPair(displayInt(this.shownHp), v.maxHp)}${pct ? `　${pct}` : ''}`)
     this.expText.setText(xp.text)
     this.wuzhuText.setText(`五铢 ${groupedCount(v.wuzhu)}`)
 

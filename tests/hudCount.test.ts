@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupedCount } from '../client/ui/hudCount'
+import { groupedCount, groupedPair } from '../client/ui/hudCount'
 import { ATTACK, WUZHU } from '../client/ui/hudLayout'
 
 describe('groupedCount', () => {
@@ -29,6 +29,18 @@ describe('groupedCount', () => {
     expect(groupedCount(Infinity)).toBe('—')
     expect(groupedCount(-Infinity)).toBe('—')
     expect(groupedCount(-5)).toBe('—')
+  })
+})
+
+describe('groupedPair 「当前 / 上限」读数', () => {
+  it('两边都按千分位写，中间是 HUD 既有的 " / " 写法', () => {
+    expect(groupedPair(50, 100)).toBe('50 / 100')
+    expect(groupedPair(1234, 5000)).toBe('1,234 / 5,000')
+  })
+
+  it('任一边坏了就整边占位，不让一半数字一半 NaN', () => {
+    expect(groupedPair(NaN, 5000)).toBe('— / 5,000')
+    expect(groupedPair(10, Infinity)).toBe('10 / —')
   })
 })
 
