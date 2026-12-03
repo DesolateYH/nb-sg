@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import { pickRulerStep, RULER_STEPS } from '../client/ui/mapScaleRuler'
+import { MAP_W } from '../shared/constants'
+
+describe('pickRulerStep — 小地图比例尺的整步长', () => {
+  it('在给定像素预算内挑最大的整步长', () => {
+    // 168px 小地图：每步 168/9600 px。预算 40px 能放下 2000 步（约 35px），放不下 5000
+    expect(pickRulerStep(168, 40)).toBe(2000)
+  })
+
+  it('预算更紧时退到更小的整步长', () => {
+    // 预算 10px 时 1000 步约 17.5px 放不下，500 步约 8.75px 可以
+    expect(pickRulerStep(168, 10)).toBe(500)
+  })
+
+  it('返回值一定是候选表里的步长且不超预算', () => {
+    for (const budget of [1, 5, 12, 30, 80, 200]) {
+      const s = pickRulerStep(168, budget)
+      if (s === 0) continue
+      expect(RULER_STEPS).toContain(s)
+      expect((s / MAP_W) * 168).toBeLessThanOrEqual(budget)
+    }
+  })
+
+  it('一步都放不下时返回 0', () => {
+    expect(pickRulerStep(168, 0.001)).toBe(0)
+  })
+
+  it('坏输入返回 0', () => {
+    expect(pickRulerStep(NaN, 40)).toBe(0)
+    expect(pickRulerStep(168, Infinity)).toBe(0)
+    expect(pickRulerStep(-1, 40)).toBe(0)
+    expect(pickRulerStep(168, -5)).toBe(0)
+  })
+})
