@@ -18,6 +18,7 @@ import { groupedCount } from './hudCount'
 import { targetReadout } from './hudTargetRead'
 import { TIPS } from './tipCatalog'
 import { tipIndexAt } from './tipRotate'
+import { respawnText } from './hudRespawn'
 
 export interface HudView {
   hp: number
@@ -37,6 +38,9 @@ export interface HudView {
   /** 目标当前血量与上限，没有目标时传 0。面板那行写剩余百分比用 */
   targetHp: number
   targetMaxHp: number
+  /** 是否倒下，与复活倒计时（秒）。倒下时小贴士那一行改印复活读数 */
+  dead: boolean
+  respawn: number
 }
 
 /**
@@ -97,6 +101,8 @@ export class Hud {
   private tipKey: Phaser.GameObjects.Text
   /** 进场时刻，贴士按它计时。Scene 复用时由新建的 Hud 重新计 */
   private readonly tipStartAt: number
+  /** 上一帧这一行是不是复活读数（用来只在切换时改颜色） */
+  private tipDead = false
   private skillBar: SkillBarGfx
 
   constructor(scene: Phaser.Scene, cls: ClassId, nickname: string) {
@@ -251,10 +257,18 @@ export class Hud {
     this.attackKey.setText(attackKeyLabel(this.touch, c.attack.name, v.attackCd))
     this.attackKey.setColor(v.attackCd > 0 ? '#7b8095' : '#cfd4e0')
 
-    // 新手小贴士：触屏没有这些键，不印；轮完一遍（-1）就收起。文字没变时不重设，省每帧的排版
+    // 这一行两用：倒下时印复活倒计时（优先，红字），否则是新手小贴士。
+    // 小贴士触屏不印（没有这些键），轮完一遍（-1）就收起。文字与颜色没变时不重设，省每帧的排版
+    const deadText = respawnText(v.dead, v.respawn)
     const tipIdx = this.touch ? -1 : tipIndexAt(TIPS, performance.now() - this.tipStartAt)
-    const tipText = tipIdx < 0 ? '' : `提示 ${TIPS[tipIdx].text}`
+    const tipText = deadText !== '' ? deadText
+      : tipIdx < 0 ? '' : `提示 ${TIPS[tipIdx].text}`
     if (this.tipKey.text !== tipText) this.tipKey.setText(tipText)
+    const dead = deadText !== ''
+    if (dead !== this.tipDead) {
+      this.tipDead = dead
+      this.tipKey.setColor(dead ? '#ff9f8a' : '#c9d3e6')
+    }
 
     // 锁定目标名。混战时不用抬头看世界里的血条也能知道在打谁
     const target = targetReadout(v.targetName, v.targetHp, v.targetMaxHp)

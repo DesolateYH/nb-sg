@@ -1579,6 +1579,7 @@ export class GameScene extends Phaser.Scene {
         castRemain: p.castRemain, castSlot: p.castSlot,
         targetName: this.hudTargetName(),
         ...this.hudTargetVitals(),
+        dead: p.dead, respawn: p.respawn,
       })
       // 菜单降到 MENU_HZ。它每次 update 都要整块 innerHTML 重排，而
       // hp / exp / attackCd 每帧都在动，所以浅比较救不了「角色页开着」。
