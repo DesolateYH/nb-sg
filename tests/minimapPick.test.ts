@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { minimapPickRef, minimapToWorld } from '../client/ui/minimapPick'
+import { minimapPickBearingText, minimapPickRef, minimapToWorld } from '../client/ui/minimapPick'
+import { bearingLabel } from '../client/ui/navHints'
 import { MAP_H, MAP_W } from '../shared/constants'
 import type { Rect } from '../client/ui/hudLayout'
 
@@ -27,6 +28,20 @@ describe('minimapToWorld — 小地图上的一点换算成世界坐标', () => 
   it('坏输入或坏小地图框返回 null', () => {
     expect(minimapToWorld(NaN, 0, RECT)).toBeNull()
     expect(minimapToWorld(0, 0, { x: 0, y: 0, w: 0, h: 168 })).toBeNull()
+  })
+})
+
+describe('minimapPickBearingText — 从所在位置去点选处的方位与距离', () => {
+  it('点选处在正东时写出东向与直线步数', () => {
+    // 所在位置 (0, 5400)；点选换回约 (5400, 5400)
+    const px = RECT.x + (5400 / MAP_W) * RECT.w
+    const py = RECT.y + (5400 / MAP_H) * RECT.h
+    expect(minimapPickBearingText(px, py, RECT, 0, 5400)).toBe(`${bearingLabel(5400, 0)} · 约 5400 步`)
+  })
+
+  it('坏点选或坏坐标返回空串', () => {
+    expect(minimapPickBearingText(NaN, 0, RECT, 0, 0)).toBe('')
+    expect(minimapPickBearingText(RECT.x, RECT.y, RECT, NaN, 0)).toBe('')
   })
 })
 
