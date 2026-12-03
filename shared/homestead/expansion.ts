@@ -1,4 +1,5 @@
 import { HOMESTEAD_MAX_LEVEL, buildingDef } from './catalog'
+import { maxBuildingLevel } from './upgrade'
 import type { HomesteadLayout, PlacedBuilding } from './types'
 
 /**
@@ -17,13 +18,16 @@ const validCount = (v: unknown): v is number => typeof v === 'number' && Number.
 const buildingsOf = (layout: HomesteadLayout | null | undefined): readonly PlacedBuilding[] =>
   layout && typeof layout === 'object' && Array.isArray(layout.buildings) ? layout.buildings : []
 
-/** 繁荣度：合法建筑的等级之和。坏条目跳过 */
+/**
+ * 繁荣度：合法建筑的等级之和。坏条目跳过；超过该建筑上限的等级按上限计，
+ * 否则存档里一个 48 级的建筑就能不花扩建费把家园顶到满级。
+ */
 export function prosperity(layout: HomesteadLayout | null | undefined): number {
   let n = 0
   for (const p of buildingsOf(layout)) {
     if (!p || typeof p !== 'object' || !buildingDef(p.id)) continue
     if (!Number.isSafeInteger(p.level) || p.level < 1) continue
-    n += p.level
+    n += Math.min(p.level, maxBuildingLevel(p.id))
   }
   return n
 }
