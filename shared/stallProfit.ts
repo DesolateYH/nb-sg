@@ -6,6 +6,7 @@
  * ⚠ 成交率与「摊位费开摊即付、不管卖没卖出」是估算假设（demo 自创）。
  * 计划调用方：摆摊面板的「预计收益」一行（尚未接线）。
  */
+import { consignmentPayout } from './consignment'
 import { BUYBACK } from './npc'
 import { stallFee } from './stallTrade'
 import { tradeTax } from './playerTradeTax'
@@ -62,6 +63,27 @@ export function stallNet(
   const tax = sold * (ask - per)
   const fee = stallFee(slots, durationMin)
   return { sold, gross, tax, fee, net: gross - tax - fee }
+}
+
+export interface ChannelCompare {
+  /** 摆摊每件到手（单价 - 交易税） */
+  stall: number
+  /** 寄售每件到手（单价 - 寄售手续费） */
+  consign: number
+  better: 'stall' | 'consign' | 'tie'
+  diff: number
+}
+
+/**
+ * 同一件货、同一个单价，摆摊与寄售每件到手谁多。只比每件实得，不计摊位费与寄售押金。
+ * 单价非法返回 null。
+ */
+export function channelCompare(ask: number): ChannelCompare | null {
+  const stall = perUnitNet(ask)
+  if (stall === null) return null
+  const consign = consignmentPayout(ask)
+  const better = stall > consign ? 'stall' : stall < consign ? 'consign' : 'tie'
+  return { stall, consign, better, diff: Math.abs(stall - consign) }
 }
 
 /**
