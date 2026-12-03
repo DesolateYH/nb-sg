@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GRID_CELL, gridCaptionText, gridCenter, gridLegendText, gridRef, gridSpanText } from '../client/ui/mapScaleGrid'
+import { GRID_CELL, gridCaptionText, gridCenter, gridLegendText, gridRef, gridSpanText, neighborRefs } from '../client/ui/mapScaleGrid'
 import { MAP_H, MAP_W } from '../shared/constants'
 
 describe('gridRef — 全图方格编号（列 A-H，行 1-8）', () => {
@@ -58,6 +58,21 @@ describe('gridSpanText — 一段距离约等于几格', () => {
   it('负数与坏输入返回空串', () => {
     expect(gridSpanText(-1)).toBe('')
     expect(gridSpanText(NaN)).toBe('')
+  })
+})
+
+describe('neighborRefs — 相邻的格号', () => {
+  it('角上的格只有三个邻格，按行优先排列', () => {
+    expect(neighborRefs('A1')).toEqual(['B1', 'A2', 'B2'])
+  })
+
+  it('中间的格有八个邻格', () => {
+    expect(neighborRefs('E5')).toHaveLength(8)
+    expect(neighborRefs('E5')).not.toContain('E5')
+  })
+
+  it('非法编号返回空数组', () => {
+    expect(neighborRefs('Z9')).toEqual([])
   })
 })
 
