@@ -49,6 +49,7 @@ import { buyBlockReason } from './disabledReason'
 import { bountyClaimBlockReason, bountyTakeBlockReason } from './bountyReason'
 import { craftBlockReason } from './craftReason'
 import { duelBlockReason, inviteBlockReason } from './partyReason'
+import { emptyListCopy } from './emptyCopy'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -531,7 +532,7 @@ export class Menu {
         + `<div class="row"><span class="k"></span><span class="v"></span>`
         + `<span class="d"><button type="button" class="mini" data-party-leave="1">`
         + `退出队伍</button></span></div>`
-      : `<div class="row"><span class="d">还没组队</span></div>`
+      : `<div class="row"><span class="d">${esc(emptyListCopy('partyNone'))}</span></div>`
 
     const canInvite = v.party.length === 0 || v.party.length < PARTY_MAX
     // 榜与「能拉谁」是同一张名单：按等级、同级按击杀排一遍就是排行榜，
@@ -837,7 +838,7 @@ export class Menu {
       + `<h3 style="margin-top:6px">他卖</h3>${buys}`
       + `<h3 style="margin-top:14px">他收</h3>`
       + `<p class="sub">背包里这些全卖掉，可得 ${liquidationValue(v.inventory)} 五铢</p>`
-      + (sells || `<div class="row"><span class="d">背包里没有他要的东西</span></div>`)
+      + (sells || `<div class="row"><span class="d">${esc(emptyListCopy('sellNone'))}</span></div>`)
       + `<div class="note">价钱是 demo 自定的：一只竹叶青的期望收益约 25 五铢，`
       + `金创药 30 —— 「打一只怪够买一瓶药」是这套定价想表达的唯一关系。</div>`
   }
