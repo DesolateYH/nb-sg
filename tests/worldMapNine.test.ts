@@ -33,6 +33,10 @@ describe('ninePartText — 「位于全图西北部」', () => {
     expect(ninePartText(1000, 1000)).toBe('位于全图西北部')
   })
 
+  it('正中一宫不说成「中部部」', () => {
+    expect(ninePartText(MAP_W / 2, MAP_H / 2)).toBe('位于全图中部')
+  })
+
   it('坏坐标返回空串', () => {
     expect(ninePartText(NaN, 0)).toBe('')
   })

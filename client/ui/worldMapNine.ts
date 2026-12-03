@@ -31,5 +31,6 @@ export function ninePart(x: number, y: number): string {
 /** 「位于全图西北部」；坏坐标返回空串 */
 export function ninePartText(x: number, y: number): string {
   const name = ninePart(x, y)
-  return name ? `位于全图${name}部` : ''
+  if (!name) return ''
+  return name === '中部' ? '位于全图中部' : `位于全图${name}部`
 }
