@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gridPathRefs, gridPathText } from '../client/ui/mapScaleCells'
+import { gridPathRefs, gridPathText, refBandText } from '../client/ui/mapScaleCells'
 
 describe('gridPathRefs — 两格之间的直线经过哪些格', () => {
   it('同一格只有它自己', () => {
@@ -21,6 +21,17 @@ describe('gridPathRefs — 两格之间的直线经过哪些格', () => {
   it('非法编号返回空数组', () => {
     expect(gridPathRefs('Z9', 'A1')).toEqual([])
     expect(gridPathRefs('A1', 42)).toEqual([])
+  })
+})
+
+describe('refBandText — 某一格中心落在哪一带', () => {
+  it('竹林中心的格写「E5 位于竹林」', () => {
+    // 全图中心所在的 E5 格中心就在中心村一带（竹林）
+    expect(refBandText('E5')).toBe('E5 位于竹林')
+  })
+
+  it('非法编号返回空串', () => {
+    expect(refBandText('Z9')).toBe('')
   })
 })
 
