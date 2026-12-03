@@ -101,3 +101,41 @@ export function weeklyLedger(
   const exp = cap(expense)
   return { week, income: inc, expense: exp, net: inc - exp, count }
 }
+
+export interface ReasonTotal {
+  reason: LedgerReason
+  label: string
+  dir: 1 | -1
+  /** 该原因在本周的合计（正数） */
+  amount: number
+}
+
+/**
+ * 某一周按原因拆分的合计，金额从大到小；金额相同时按 LEDGER_REASONS 的书写顺序。
+ * 只列本周出现过的原因。周号非法返回 null；账本不是数组按空账本处理。
+ */
+export function weeklyLedgerBreakdown(
+  entries: readonly LedgerEntry[],
+  week: number,
+): ReasonTotal[] | null {
+  if (typeof week !== 'number' || !Number.isSafeInteger(week) || week < 0) return null
+  const order = Object.keys(LEDGER_REASONS) as LedgerReason[]
+  const sums = new Map<LedgerReason, bigint>()
+  if (Array.isArray(entries)) {
+    for (const e of entries) {
+      if (!validEntry(e) || weekOf(e.at) !== week) continue
+      sums.set(e.reason, (sums.get(e.reason) ?? 0n) + BigInt(e.amount))
+    }
+  }
+  const max = BigInt(Number.MAX_SAFE_INTEGER)
+  const rows: ReasonTotal[] = []
+  for (const reason of order) {
+    const sum = sums.get(reason)
+    if (sum === undefined) continue
+    const def = LEDGER_REASONS[reason]
+    rows.push({ reason, label: def.label, dir: def.dir, amount: Number(sum > max ? max : sum) })
+  }
+  // Array.prototype.sort 稳定（ES2019+），同金额保持表内顺序
+  rows.sort((a, b) => b.amount - a.amount)
+  return rows
+}

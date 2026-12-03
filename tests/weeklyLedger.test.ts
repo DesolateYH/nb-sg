@@ -6,6 +6,7 @@ import {
   validEntry,
   weekOf,
   weeklyLedger,
+  weeklyLedgerBreakdown,
 } from '../shared/weeklyLedger'
 
 describe('weekOf 按周归档五铢流水', () => {
@@ -95,5 +96,30 @@ describe('weeklyLedger 一周进出汇总', () => {
     expect(weeklyLedger(entries, -1)).toBeNull()
     expect(weeklyLedger(entries, 1.5)).toBeNull()
     expect(weeklyLedger(null as never, 2)).toBeNull()
+  })
+})
+
+describe('weeklyLedgerBreakdown 按原因拆分', () => {
+  const at = (w: number, k = 0) => w * WEEK_MS + k
+
+  it('同一原因的金额相加，按金额从大到小，金额相同按原因表的书写顺序', () => {
+    const rows = weeklyLedgerBreakdown([
+      { at: at(3, 1), amount: 50, reason: 'mob_drop' },
+      { at: at(3, 2), amount: 20, reason: 'shop_sell' },
+      { at: at(3, 3), amount: 30, reason: 'mob_drop' },
+      { at: at(3, 4), amount: 60, reason: 'shop_sell' }, // 卖给货郎合计 80，与怪物掉落 80 对平：shop_sell 在原因表里先于 mob_drop
+      { at: at(3, 5), amount: 10, reason: 'stall_fee' },
+      { at: at(4, 0), amount: 999, reason: 'bounty' }, // 别的周
+    ], 3)
+    expect(rows).toEqual([
+      { reason: 'shop_sell', label: '卖给货郎', dir: 1, amount: 80 },
+      { reason: 'mob_drop', label: '怪物掉落', dir: 1, amount: 80 },
+      { reason: 'stall_fee', label: '摊位费', dir: -1, amount: 10 },
+    ])
+  })
+
+  it('空账本给空数组；周号非法返回 null', () => {
+    expect(weeklyLedgerBreakdown([], 3)).toEqual([])
+    expect(weeklyLedgerBreakdown([], -2)).toBeNull()
   })
 })
