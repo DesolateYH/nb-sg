@@ -8,7 +8,7 @@ const one = (id: 'liangtian' | 'zhuzhai', level: number): HomesteadLayout => ({
   expansions: 0,
 })
 
-const byId = (list: { id: string; pending: boolean }[], id: string) => list.find((c) => c.id === id)!
+const byId = <T extends { id: string }>(list: T[], id: string): T => list.find((c) => c.id === id)!
 
 describe('homesteadChores 家园待办清单', () => {
   it('空家园两项都不待办，并给出「还没有」的说明', () => {
