@@ -28,6 +28,8 @@ export function statusRows(list: StatusNet[] | null | undefined): StatusRow[] {
     const def = STATUSES[s.id]
     const remain = Number.isFinite(s.remain) ? `${Math.max(0, s.remain).toFixed(1)}s` : '—'
     const mag = Number.isFinite(s.mag) ? s.mag : 0
+    // 层数为 NaN/±Infinity 时按 0 层显示；其它输入原样保留
+    const stacks = typeof s.stacks === 'number' && !Number.isFinite(s.stacks) ? 0 : s.stacks
     let desc: string
     switch (def.effect) {
       case 'dot': desc = `每 ${def.interval} 秒 −${mag}`; break
@@ -35,9 +37,9 @@ export function statusRows(list: StatusNet[] | null | undefined): StatusRow[] {
       case 'moveMul': desc = `移速 ×${mag}`; break
       case 'actionBlock': desc = '无法行动'; break
       case 'dmgTakenMul': desc = `受伤 ×${mag}`; break
-      case 'healTakenMul': desc = `受治疗 ×${mag}（${s.stacks} 层）`; break
+      case 'healTakenMul': desc = `受治疗 ×${mag}（${stacks} 层）`; break
       case 'attrDown': desc = `${(def.attrs ?? []).join('/')} −${mag}`; break
-      case 'dmgDealtMul': desc = `造成伤害 ×${mag}（${s.stacks} 层）`; break
+      case 'dmgDealtMul': desc = `造成伤害 ×${mag}（${stacks} 层）`; break
       case 'absorb': desc = `剩余可吸收 ${mag}`; break
       case 'accuracyDown': desc = `命中 ${mag} 点`; break
       case 'accuracyUp': desc = `命中 +${mag} 点`; break
