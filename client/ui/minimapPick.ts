@@ -1,6 +1,7 @@
 import { MAP_H, MAP_W } from '../../shared/constants'
 import type { Rect } from './hudLayout'
 import { gridRef } from './mapScaleGrid'
+import { bearingLabel } from './navHints'
 
 /**
  * 小地图上的一次点选换算成世界坐标。纯函数，不碰 Phaser / DOM。
@@ -24,6 +25,19 @@ export function minimapToWorld(px: number, py: number, rect: Rect): WorldPoint |
   const u = Math.min(1, Math.max(0, (px - rect.x) / rect.w))
   const v = Math.min(1, Math.max(0, (py - rect.y) / rect.h))
   return { x: u * MAP_W, y: v * MAP_H }
+}
+
+/** 从所在位置 (fromX, fromY) 去点选处的方位与直线距离，「东 · 约 5400 步」；坏输入为空串 */
+export function minimapPickBearingText(
+  px: number, py: number, rect: Rect, fromX: number, fromY: number,
+): string {
+  const w = minimapToWorld(px, py, rect)
+  if (!w || !Number.isFinite(fromX) || !Number.isFinite(fromY)) return ''
+  const dx = w.x - fromX
+  const dy = w.y - fromY
+  const bearing = bearingLabel(dx, dy)
+  if (!bearing) return ''
+  return `${bearing} · 约 ${Math.round(Math.hypot(dx, dy))} 步`
 }
 
 /** 点选处所在的格号（如 E5）；点不到有效位置为空串 */
