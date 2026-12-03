@@ -433,7 +433,11 @@ export function stepMob(
 
   if (!cfg) return actions
 
-  const dist = target ? Math.hypot(target.x - m.x, target.y - m.y) : Infinity
+  // 轴向已超出感知半径时欧氏距离必然更大（hypot 不小于任一轴的绝对值），
+  // 直接当作感知范围外，省掉这一次开方。dist 只在感知范围内的分支里用得到。
+  const outside = !target
+    || Math.abs(target.x - m.x) > cfg.senseRange || Math.abs(target.y - m.y) > cfg.senseRange
+  const dist = outside ? Infinity : Math.hypot(target.x - m.x, target.y - m.y)
 
   if (target && dist <= cfg.senseRange) {
     if (dist <= cfg.attackRange + MOB_R + PLAYER_R) {
