@@ -11,6 +11,7 @@ import {
 } from '../ui/worldMap'
 import { nextWaystationFoot, spotsFoot, villageFoot } from '../ui/targetSpots'
 import { DEPTH_UI } from '../ui/hudLayout'
+import { worldMapGridLines } from '../ui/worldMapGrid'
 
 /**
  * 全屏世界地图的**画法**。排版与「标什么」在 client/ui/worldMap.ts（纯数据、可单测），
@@ -178,6 +179,8 @@ export class WorldMapView {
     this.used = 0
     this.g.clear()
     this.g.setVisible(true)
+    // 方格线最先画：压在底图上，带名与采集点都压在它上面
+    this.drawGrid(l)
     // 带名的字标先画，采集点/驿站的小方块压在它上面
     this.drawBands(l)
     this.drawMarks(l, visited, sx, sy, facing)
@@ -228,6 +231,15 @@ export class WorldMapView {
       g.lineBetween(c.x - 3, c.y, c.x + 3, c.y)
       g.lineBetween(c.x, c.y - 3, c.x, c.y + 3)
     }
+  }
+
+  /** 内部方格线（A1-H8 的分隔）。淡色细线，只给读格号时定位用，不抢地名与目标的注意力 */
+  private drawGrid(l: MapLayout): void {
+    const g = this.g
+    const lines = worldMapGridLines(l)
+    g.lineStyle(1, 0xd8cfa8, 0.18)
+    for (const x of lines.xs) g.lineBetween(x, l.y, x, l.y + l.size)
+    for (const y of lines.ys) g.lineBetween(l.x, y, l.x + l.size, y)
   }
 
   /** 四带的字标。淡金色压在底图上，读起来是「地名」而不是「目标」 */
