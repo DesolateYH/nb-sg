@@ -48,6 +48,7 @@ import { menuOpenToken } from './menuOpenMotion'
 import { buyBlockReason } from './disabledReason'
 import { bountyClaimBlockReason, bountyTakeBlockReason } from './bountyReason'
 import { craftBlockReason } from './craftReason'
+import { duelBlockReason, inviteBlockReason } from './partyReason'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -551,9 +552,9 @@ export class Menu {
         + (already
           ? '　已在队里'
           : `<button type="button" class="mini" data-invite="${esc(o.id)}"`
-            + `${canInvite ? '' : ' disabled'}>邀请</button>`)
+            + `${canInvite ? '' : ` disabled title="${esc(inviteBlockReason(v.party.length, PARTY_MAX))}"`}>邀请</button>`)
         + `<button type="button" class="mini" data-duel="${esc(o.id)}"`
-        + `${v.duelFoe === null ? '' : ' disabled'}>切磋</button>`
+        + `${v.duelFoe === null ? '' : ` disabled title="${esc(duelBlockReason(nameOf(v.duelFoe)))}"`}>切磋</button>`
         + `</span></div>`
     }).join('')
 
