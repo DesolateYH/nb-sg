@@ -306,7 +306,10 @@ export function stepPlayer(
   if (actions.length === 0) {
     // 用**实际位移**而不是 path 是否非空判断跑动：昏迷、移速归零、
     // 被障碍顶住时 path 都还在，但人没动，摆跑步姿势是骗人。
-    if (Math.hypot(p.vx, p.vy) > 0.001) p.anim = 'run'
+    // 单轴速度已超过阈值则合速度必然更大（hypot 不小于任一轴的绝对值），
+    // 跑动时直接短路掉这次开方；两轴都不超时才比较合速度，NaN 仍然不算跑动。
+    const run = Math.abs(p.vx) > 0.001 || Math.abs(p.vy) > 0.001 || Math.hypot(p.vx, p.vy) > 0.001
+    if (run) p.anim = 'run'
     else if (p.attackCd === 0) p.anim = 'idle'
   }
 
