@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bandGapText, nextBandGap } from '../client/ui/mapScaleBand'
+import { bandGapText, bandNameText, nextBandGap } from '../client/ui/mapScaleBand'
 import { CENTER_X, CENTER_Y, RING_INNER } from '../shared/constants'
 import { ringAt, ringRadiusAt } from '../shared/map'
 
@@ -41,5 +41,16 @@ describe('bandGapText — 「离溪谷还有 120 步」', () => {
   it('最外带与坏坐标返回空串', () => {
     expect(bandGapText(0, 0)).toBe('')
     expect(bandGapText(NaN, CENTER_Y)).toBe('')
+  })
+})
+
+describe('bandNameText — 「位于溪谷」', () => {
+  it('按 ringAt 的判定写出当前所在带的带名', () => {
+    expect(bandNameText(CENTER_X, CENTER_Y)).toBe('位于竹林')
+    expect(bandNameText(CENTER_X + 2000, CENTER_Y)).toBe('位于溪谷')
+  })
+
+  it('坏坐标返回空串', () => {
+    expect(bandNameText(NaN, CENTER_Y)).toBe('')
   })
 })

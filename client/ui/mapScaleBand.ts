@@ -35,6 +35,14 @@ export function nextBandGap(x: number, y: number): BandGap | null {
   return { next: step.next, dist: Math.max(0, ringRadiusAt(step.base, a) - d) }
 }
 
+/** 「位于溪谷」：玩家当前所在带（与 ringAt 同口径）；坏坐标为空串 */
+export function bandNameText(x: number, y: number): string {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return ''
+  const t = ringAt(x, y)
+  const label = bandMarks().find((m) => m.band === t)?.label
+  return label ? `位于${label}` : ''
+}
+
 /** 「离溪谷还有 120 步」；带名取自 worldMap 的带锚点表，不另抄一份。无外一带或坏坐标为空串 */
 export function bandGapText(x: number, y: number): string {
   const g = nextBandGap(x, y)
