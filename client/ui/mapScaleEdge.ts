@@ -67,6 +67,13 @@ export function edgeCornerText(x: number, y: number, margin: number): string {
   return `贴着${EW_LABEL[ew]}${NS_LABEL[ns]}角`
 }
 
+/** 「离北 300 · 南 9300 · 西 120 · 东 9480 步」：四条边各离多远，取整；坏坐标为空串 */
+export function edgeGapsText(x: number, y: number): string {
+  const g = edgeGaps(x, y)
+  if (!g) return ''
+  return `离北 ${Math.round(g.north)} · 南 ${Math.round(g.south)} · 西 ${Math.round(g.west)} · 东 ${Math.round(g.east)} 步`
+}
+
 /** 离最近边不超过 within 步时写「离东边 600 步」，否则返回空串（不打扰）。坏输入同样空串 */
 export function edgeHintText(x: number, y: number, within: number): string {
   if (!Number.isFinite(within) || within < 0) return ''

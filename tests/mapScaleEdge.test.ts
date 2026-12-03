@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edgeCornerText, edgeGaps, edgeHintText, nearestEdge } from '../client/ui/mapScaleEdge'
+import { edgeCornerText, edgeGaps, edgeGapsText, edgeHintText, nearestEdge } from '../client/ui/mapScaleEdge'
 import { MAP_H, MAP_W } from '../shared/constants'
 
 describe('edgeGaps — 到全图四条边的距离', () => {
@@ -65,6 +65,17 @@ describe('edgeHintText — 靠近图边时的提示行', () => {
     expect(edgeHintText(NaN, 0, 1000)).toBe('')
     expect(edgeHintText(0, 0, -1)).toBe('')
     expect(edgeHintText(0, 0, Infinity)).toBe('')
+  })
+})
+
+describe('edgeGapsText — 四条边各离多远', () => {
+  it('按北、南、西、东的顺序写出四个步数', () => {
+    // 点 (1000, 2000)：北 2000、南 7600、西 1000、东 8600
+    expect(edgeGapsText(1000, 2000)).toBe('离北 2000 · 南 7600 · 西 1000 · 东 8600 步')
+  })
+
+  it('坏坐标返回空串', () => {
+    expect(edgeGapsText(NaN, 0)).toBe('')
   })
 })
 
