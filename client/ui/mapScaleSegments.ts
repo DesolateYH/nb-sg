@@ -1,0 +1,19 @@
+/**
+ * 长路线的分段读数：把一条很长的寻路路线按固定步数切成若干段，给「第 2/4 段」这类读数。
+ * 纯函数，不碰 Phaser / DOM。
+ *
+ * 为什么要：全图 9600 见方，一趟路动辄上千步，只写「还要 1800 步」读不出走到哪了。
+ * 按段数报进度，玩家能知道「快走完一半了」。
+ *
+ * ⚠ 每段步数 SEGMENT_STEP 与文案都是 demo 自创。
+ */
+
+/** 每段的世界步数；demo 自创 */
+export const SEGMENT_STEP = 600
+
+/** 路程按 segLen 切开后的段数（向上取整，尾巴也单算一段）；坏输入为 0 */
+export function segmentCount(total: number, segLen: number = SEGMENT_STEP): number {
+  if (!Number.isFinite(total) || total <= 0) return 0
+  if (!Number.isFinite(segLen) || segLen <= 0) return 0
+  return Math.ceil(total / segLen)
+}
