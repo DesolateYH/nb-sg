@@ -96,6 +96,7 @@ export interface PanelRow { label: string; value: string }
 
 /** 面板行。值全部先转成字符串，NaN 在入口就被 homesteadSummary 洗掉 */
 export function guidePanelRows(s: HomesteadSummary): PanelRow[] {
+  // 产出加成是加法（每 100‰ 多 1 个），不是倍率，所以用 ‰ 显示而不是 %
   const bonus = Math.round(s.bonusPermille - 1000)
   return [
     { label: '等级', value: `${s.level} 级` },
@@ -103,7 +104,7 @@ export function guidePanelRows(s: HomesteadSummary): PanelRow[] {
     { label: '建筑', value: `${s.buildings} 座` },
     { label: '风水', value: `${s.fengshui >= 0 ? '+' : ''}${s.fengshui}` },
     { label: '舒适', value: `${s.comfort.label}（${s.comfort.charm}）` },
-    { label: '产出加成', value: `${bonus >= 0 ? '+' : ''}${bonus}%` },
+    { label: '产出加成', value: `${bonus >= 0 ? '+' : ''}${bonus}‰` },
     { label: '家园成就', value: `${s.achieves.got} / ${s.achieves.all}` },
   ]
 }

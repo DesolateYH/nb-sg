@@ -108,11 +108,12 @@ export function homesteadSummary(
 
 /** 面板上的引导文案。每行都带一个玩家能去改变的量，不说空话 */
 export function homesteadGuideLines(s: HomesteadSummary): string[] {
+  // 产出加成是加法（每 100‰ 多 1 个），不是倍率，所以用 ‰ 显示而不是 %
   const bonus = Math.round(s.bonusPermille - 1000)
   const prod = s.production.map((p) => `${p.item} +${p.count}`).join('，') || '暂无产出，先盖一座良田'
   return [
     `家园 ${s.level} 级 · 繁荣 ${s.prosperity} · 建筑 ${s.buildings} 座`,
-    `风水 ${s.fengshui >= 0 ? '+' : ''}${s.fengshui} · ${s.comfort.label}（装饰 ${s.comfort.charm}）· 产出加成 ${bonus >= 0 ? '+' : ''}${bonus}%`,
+    `风水 ${s.fengshui >= 0 ? '+' : ''}${s.fengshui} · ${s.comfort.label}（装饰 ${s.comfort.charm}）· 产出加成 ${bonus >= 0 ? '+' : ''}${bonus}‰`,
     `每轮产出：${prod}；建造与升级花费五铢`,
     `家园成就 ${s.achieves.got} / ${s.achieves.all}`,
   ]
