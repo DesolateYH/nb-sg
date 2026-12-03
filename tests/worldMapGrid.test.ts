@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { worldMapGridLines } from '../client/ui/worldMapGrid'
+import { worldMapGridLabels, worldMapGridLines } from '../client/ui/worldMapGrid'
 import { worldMapLayout } from '../client/ui/worldMap'
 
 describe('worldMapGridLines — 世界地图上的方格线（内部分隔线）', () => {
@@ -21,5 +21,22 @@ describe('worldMapGridLines — 世界地图上的方格线（内部分隔线）
       expect(g.xs[i]).toBeGreaterThan(g.xs[i - 1])
       expect(g.ys[i]).toBeGreaterThan(g.ys[i - 1])
     }
+  })
+})
+
+describe('worldMapGridLabels — 每格编号的标注点（取格中心）', () => {
+  const l = worldMapLayout(1280, 720)
+
+  it('共 64 格，每格一个编号', () => {
+    const labels = worldMapGridLabels(l)
+    expect(labels).toHaveLength(64)
+    expect(new Set(labels.map((x) => x.ref)).size).toBe(64)
+  })
+
+  it('标注点落在格中心：A1 在左上格正中', () => {
+    const a1 = worldMapGridLabels(l).find((x) => x.ref === 'A1')
+    expect(a1).toBeDefined()
+    expect(a1!.x).toBeCloseTo(l.x + l.size / 16)
+    expect(a1!.y).toBeCloseTo(l.y + l.size / 16)
   })
 })
