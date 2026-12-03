@@ -27,3 +27,15 @@ export function gridRef(x: number, y: number): string {
   const row = clampIdx(Math.floor(y / GRID_CELL), ROWS)
   return `${String.fromCharCode(65 + col)}${row + 1}`
 }
+
+const REF = /^([A-H])([1-8])$/
+
+/** 方格编号反查该格中心的世界坐标；格式不对或不是字符串返回 null */
+export function gridCenter(ref: unknown): { x: number; y: number } | null {
+  if (typeof ref !== 'string') return null
+  const m = REF.exec(ref)
+  if (!m) return null
+  const col = m[1].charCodeAt(0) - 65
+  const row = Number(m[2]) - 1
+  return { x: col * GRID_CELL + GRID_CELL / 2, y: row * GRID_CELL + GRID_CELL / 2 }
+}
