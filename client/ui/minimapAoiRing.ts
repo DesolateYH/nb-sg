@@ -20,3 +20,8 @@ export function minimapAoiRingPx(rect: Rect, radius: number = AOI_RADIUS): numbe
   const cap = Math.min(rect.w, rect.h) / 2
   return Math.min(cap, px)
 }
+
+/** 圈旁的说明：「可见范围约 1500 步」 */
+export function aoiRingText(): string {
+  return `可见范围约 ${AOI_RADIUS} 步`
+}
