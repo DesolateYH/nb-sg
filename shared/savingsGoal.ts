@@ -49,6 +49,16 @@ export function nextSavingsTarget(balance: number, perHour: number): SavingsTarg
 }
 
 /**
+ * 攒钱进度的整数百分比（余额 ÷ 目标价，向下取整），封顶 100 以免进度条画出框外。
+ * 余额为非负安全整数、目标价为正安全整数，否则返回 null。
+ */
+export function savingsProgressPct(balance: number, price: number): number | null {
+  if (!Number.isSafeInteger(balance) || balance < 0) return null
+  if (!Number.isSafeInteger(price) || price < 1) return null
+  return Math.min(100, Math.floor((balance * 100) / price))
+}
+
+/**
  * 攒钱目标的一句话。没有目标、物品不认识（原型链键等）返回空串。
  * etaMin 为 0 时说「钱已经够了」，否则说还差多少分钟。
  */

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { nextSavingsTarget, savingsEtaMin, savingsTargetText } from '../shared/savingsGoal'
+import {
+  nextSavingsTarget,
+  savingsEtaMin,
+  savingsProgressPct,
+  savingsTargetText,
+} from '../shared/savingsGoal'
 
 describe('savingsEtaMin 攒到目标价还要多少分钟', () => {
   it('余额已够，立即可买，返回 0', () => {
@@ -36,6 +41,26 @@ describe('nextSavingsTarget 下一件要攒的货：货郎卖的东西里最便�
   it('货郎卖的东西全都买得起时返回 null；每小时进账非法也返回 null', () => {
     expect(nextSavingsTarget(10_000, 120)).toBeNull()
     expect(nextSavingsTarget(0, 0)).toBeNull()
+  })
+})
+
+describe('savingsProgressPct 攒钱进度条的整数百分比，封顶 100', () => {
+  it('按余额占目标价的比例向下取整', () => {
+    expect(savingsProgressPct(0, 60)).toBe(0)
+    expect(savingsProgressPct(30, 60)).toBe(50)
+    expect(savingsProgressPct(20, 60)).toBe(33) // 33.3 向下取整
+  })
+
+  it('余额超过目标价时封顶 100，不会画出框外', () => {
+    expect(savingsProgressPct(60, 60)).toBe(100)
+    expect(savingsProgressPct(90, 60)).toBe(100)
+  })
+
+  it('余额为负、目标价非正整数、非法数字返回 null', () => {
+    expect(savingsProgressPct(-1, 60)).toBeNull()
+    expect(savingsProgressPct(10, 0)).toBeNull()
+    expect(savingsProgressPct(10, 2.5)).toBeNull()
+    expect(savingsProgressPct(NaN, 60)).toBeNull()
   })
 })
 
