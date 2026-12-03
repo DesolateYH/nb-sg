@@ -5,6 +5,7 @@ import {
 import { ringBoundary, type MapDef } from '../../shared/map'
 import { WAYSTATIONS } from '../../shared/waystation'
 import type { Rect } from '../ui/hudLayout'
+import { minimapGridLines } from '../ui/minimapGrid'
 
 /**
  * 小地图。
@@ -137,6 +138,12 @@ export function bakeMinimap(
       { x: p.x, y: p.y + 2.6 }, { x: p.x - 2.6, y: p.y },
     ] as never[], true)
   }
+
+  // 方格线：与世界地图的 A1-H8 同一套分隔。进静态层，地图不动它就不动
+  const grid = minimapGridLines({ x: 0, y: 0, w: size, h: size })
+  g.lineStyle(1, 0xd8cfa8, 0.16)
+  for (const x of grid.xs) g.lineBetween(x, 0, x, size)
+  for (const y of grid.ys) g.lineBetween(0, y, size, y)
 
   // 边框。外层暗、内层亮，两层才压得住底下的地形色
   g.lineStyle(3, FRAME_DARK, 0.9)
