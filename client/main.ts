@@ -6,6 +6,7 @@ import type { ClassId } from '../shared/types'
 import { GameScene } from './scenes/GameScene'
 import { installInputGuard } from './input/guard'
 import { hintRows } from './ui/keyHints'
+import { formatUpdatedAt } from './ui/updatedAt'
 import { sfx } from './audio/sfx'
 import { loadSettings } from './ui/settings'
 import { wantsTouchUi } from './ui/touchLayout'
@@ -64,7 +65,18 @@ function tintClassCards(): void {
   }
 }
 
+/** 页脚「最后更新」：取页面文件的修改时间；解析失败或非法时保持 hidden */
+function renderUpdatedAt(): void {
+  const el = document.getElementById('updated-at')
+  if (!el) return
+  const text = formatUpdatedAt(Date.parse(document.lastModified))
+  if (text === null) return
+  el.textContent = `最后更新 ${text}`
+  el.hidden = false
+}
+
 renderHints()
+renderUpdatedAt()
 tintClassCards()
 
 const form = document.getElementById('join') as HTMLFormElement
