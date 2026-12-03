@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { minimapAoiRingPx } from '../client/ui/minimapAoiRing'
+import { aoiRingText, minimapAoiRingPx } from '../client/ui/minimapAoiRing'
 import { AOI_RADIUS, MAP_W } from '../shared/constants'
 import type { Rect } from '../client/ui/hudLayout'
 
@@ -12,6 +12,10 @@ describe('minimapAoiRingPx — 小地图上的可见范围圈半径', () => {
 
   it('半径超出小地图框时封顶在框的内切圆上', () => {
     expect(minimapAoiRingPx(RECT, MAP_W)).toBe(RECT.w / 2)
+  })
+
+  it('圈旁的说明写出可见半径的步数', () => {
+    expect(aoiRingText()).toBe(`可见范围约 ${AOI_RADIUS} 步`)
   })
 
   it('半径非正或坏输入返回 0', () => {
