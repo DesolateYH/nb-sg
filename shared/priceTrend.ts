@@ -86,3 +86,19 @@ export function trendDirection(pct: number | null): TrendDirection | null {
   if (Math.abs(pct) < FLAT_BAND_PCT) return 'flat'
   return pct > 0 ? 'up' : 'down'
 }
+
+/**
+ * 把一段走势写成一句玩家能读的话（窗口长度写死为 24 小时，与 MARKET_WINDOW_MS 一致）。
+ * 读数为 null、或首价无效导致涨跌幅算不出时返回空串，调用方据此不画这一行。
+ */
+export function trendSentence(reading: TrendReading | null): string {
+  if (!reading) return ''
+  const pct = trendChangePct(reading.first, reading.last)
+  const dir = trendDirection(pct)
+  if (pct === null || dir === null) return ''
+  if (dir === 'flat') return `近 24 小时成交价大致持平，约 ${reading.last} 五铢`
+  const verb = dir === 'up' ? '涨' : '跌'
+  const word = dir === 'up' ? '涨到' : '跌到'
+  const size = Math.abs(pct)
+  return `近 24 小时成交价由 ${reading.first} ${word} ${reading.last}，${verb} ${size}%`
+}
