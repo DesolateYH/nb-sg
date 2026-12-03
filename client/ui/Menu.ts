@@ -31,6 +31,9 @@ import { bagFullBadgeOf, craftBadgeOf, menuBadges, type MenuBadges } from './men
 import { bountyBestLine, bountySummary } from './bountyInfo'
 import { achieveHint } from './achieveHint'
 import { buildStampRow } from './buildInfo'
+import { firstFreeCell, homesteadCatalogRows, homesteadPlacedRows, homesteadStatus } from './homesteadPanel'
+import { expansionCost } from '../../shared/homestead/expansion'
+import type { HomesteadBuildingId, HomesteadLayout } from '../../shared/homestead/types'
 import { statusRows } from './statusInfo'
 import { classNameOf } from './classInfo'
 import { craftSummary, inventoryCountOf } from './craftInfo'
@@ -50,7 +53,7 @@ import { menuOpenToken } from './menuOpenMotion'
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
 
-export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'craft' | 'bounty' | 'travel' | 'party' | 'sys'
+export type MenuTab = 'char' | 'bag' | 'skill' | 'shop' | 'craft' | 'bounty' | 'travel' | 'home' | 'party' | 'sys'
 
 /** 菜单要显示的一切。全部取自已有状态，**没有一个字段是为菜单新加进协议的** */
 export interface MenuView {
@@ -98,9 +101,11 @@ export interface MenuView {
    * 见 server/net.ts 的 tradeReady。按钮从来不是权限。
    */
   nearMerchant: boolean
+  /** 自己的家园布局。家园页只读它；建/拆/升级走协议，由服务端改 */
+  homestead: HomesteadLayout
 }
 
-const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop', 'craft', 'bounty', 'travel', 'party', 'sys']
+const TABS: MenuTab[] = ['char', 'bag', 'skill', 'shop', 'craft', 'bounty', 'travel', 'home', 'party', 'sys']
 
 /** 属性字段名 → 中文。装备加成那一行要用 */
 const ATTR_NAME: Record<string, string> = {
@@ -259,6 +264,37 @@ export class Menu {
       const off = el.closest<HTMLButtonElement>('[data-unequip]')
       if (off && !off.disabled) {
         this.send({ t: 'unequip', part: off.dataset.unequip as never })
+        return
+      }
+      // 家园：四个动作都只发意图，位置由这里的 firstFreeCell 先挑一个候选，
+      // 服务端仍会把「能不能摆」整条重判一遍
+      const hsBuild = el.closest<HTMLButtonElement>('[data-hs-build]')
+      if (hsBuild && !hsBuild.disabled) {
+        const cell = firstFreeCell(this.last?.homestead ?? null, hsBuild.dataset.hsBuild)
+        if (cell) {
+          this.send({
+            t: 'homesteadPlace',
+            id: hsBuild.dataset.hsBuild as HomesteadBuildingId,
+            gx: cell.gx, gy: cell.gy,
+          })
+        }
+        return
+      }
+      const hsUp = el.closest<HTMLButtonElement>('[data-hs-up]')
+      if (hsUp && !hsUp.disabled) {
+        const [gx, gy] = (hsUp.dataset.hsUp ?? '').split(',').map(Number)
+        this.send({ t: 'homesteadUpgrade', gx, gy })
+        return
+      }
+      const hsRm = el.closest<HTMLButtonElement>('[data-hs-rm]')
+      if (hsRm && !hsRm.disabled) {
+        const [gx, gy] = (hsRm.dataset.hsRm ?? '').split(',').map(Number)
+        this.send({ t: 'homesteadRemove', gx, gy })
+        return
+      }
+      const hsExpand = el.closest<HTMLButtonElement>('[data-hs-expand]')
+      if (hsExpand && !hsExpand.disabled) {
+        this.send({ t: 'homesteadExpand' })
         return
       }
       const take = el.closest<HTMLButtonElement>('[data-take]')
@@ -489,9 +525,44 @@ export class Menu {
           : this.tab === 'bounty' ? this.renderBounty(v)
             : this.tab === 'travel' ? this.renderTravel(v)
               : this.tab === 'craft' ? this.renderCraft(v)
-            : this.tab === 'party' ? this.renderParty(v)
+            : this.tab === 'home' ? this.renderHome(v)
+              : this.tab === 'party' ? this.renderParty(v)
               : this.tab === 'sys' ? this.renderSys()
                 : this.renderSkill(v)
+  }
+
+  /**
+   * 家园页。**只读快照、只发意图**：能不能摆、钱够不够、等级够不够都由
+   * 服务端按 shared/homestead/action.ts 再判一次；这里置灰只是为了少点一次。
+   */
+  private renderHome(v: MenuView): string {
+    const s = homesteadStatus(v.homestead)
+    const placed = homesteadPlacedRows(v.homestead)
+    const options = homesteadCatalogRows(v.homestead, v.wuzhu)
+    const head = `<h3>家园 · Lv.${s.level}</h3>`
+      + `<p class="sub">繁荣 ${s.prosperity}　扩建 ${s.expansions} 次　占地 ${s.used}/${s.area} 格</p>`
+      + `<div class="note">「建」会自动找第一个放得下的位置；升级要求家园等级不低于目标级。`
+      + `造价与产出数值为 demo 自创，官方无家园数据。</div>`
+    const built = placed.length === 0
+      ? '<p class="sub">还是一片空地，从下面挑一栋开工。</p>'
+      : placed.map((p) => row(
+        `${p.name} Lv.${p.level}`,
+        p.level >= p.maxLevel ? '满级' : `${p.upgradeCost} 五铢`,
+        `<button type="button" data-hs-up="${p.gx},${p.gy}"${p.canUpgrade ? '' : ' disabled'}>升</button>`
+        + ` <button type="button" data-hs-rm="${p.gx},${p.gy}">拆</button>`,
+      )).join('')
+    const catalog = options.map((o) => row(
+      o.name,
+      `${o.cost} 五铢`,
+      `${o.w}×${o.h}　<button type="button" data-hs-build="${o.id}"`
+      + `${o.affordable && o.room ? '' : ' disabled'}>建</button>`,
+    )).join('')
+    const expCost = expansionCost(s.level)
+    return head
+      + `<h3 style="margin-top:14px">已建</h3>${built}`
+      + `<h3 style="margin-top:14px">可建</h3>${catalog}`
+      + `<p class="sub"><button type="button" data-hs-expand`
+      + `${s.level >= 9 ? ' disabled' : ''}>扩建地块（${expCost} 五铢）</button></p>`
   }
 
   /**

@@ -1058,6 +1058,11 @@ export class GameScene extends Phaser.Scene {
       hp: net.hp, maxHp: net.maxHp,
       level: net.level, exp: self.exp, wuzhu: self.wuzhu,
       visited: self.visited,
+      // 快照里的家园布局拷一层：本地状态不该和 SelfNet 共用数组
+      homestead: {
+        buildings: self.homestead.buildings.map((b) => ({ ...b })),
+        expansions: self.homestead.expansions,
+      },
       inventory: self.inventory,
       equipped: { ...self.equipped },
       bounty: self.bounty ? { ...self.bounty } : null,
@@ -1588,6 +1593,8 @@ export class GameScene extends Phaser.Scene {
         nearBoard: nearNpc(BOARD, p.x, p.y),
         atStation: nearWaystation(p.x, p.y),
         visited: p.visited,
+        // 家园布局是服务端的账，直接用最近一帧 SelfNet；没收到时按空地画
+        homestead: this.lastSelf.homestead ?? { buildings: [], expansions: 0 },
         selfX: p.x, selfY: p.y,
         myId: this.myId,
         party: this.lastSelf.party,
