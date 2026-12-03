@@ -40,9 +40,14 @@ const STAGE_VIEW: Record<LoadStage, LoadView> = {
   worldReady: { percent: 100, label: '一切就绪', done: true },
 }
 
-/** 里程碑 → 这一刻该显示的进度。返回副本，免得调用方改到模块内的表。 */
+/**
+ * 里程碑 → 这一刻该显示的进度。返回副本，免得调用方改到模块内的表。
+ * 表里没有的阶段名（如 'toString'）退化为 idle：直接展开原型链上的值会得到
+ * 没有 percent 的残缺视图。
+ */
 export function loadView(stage: LoadStage): LoadView {
-  return { ...STAGE_VIEW[stage] }
+  const key = Object.prototype.hasOwnProperty.call(STAGE_VIEW, stage) ? stage : 'idle'
+  return { ...STAGE_VIEW[key] }
 }
 
 /** 百分比永远落在 0..100；非有限值退化成 0（等价于「还没开始」）。 */
