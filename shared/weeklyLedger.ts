@@ -139,3 +139,16 @@ export function weeklyLedgerBreakdown(
   rows.sort((a, b) => b.amount - a.amount)
   return rows
 }
+
+/**
+ * 本周与上周净额比较的一行读数。cur 为 null（周号非法 / 无数据）时返回空串。
+ * 上周无数据时只报本周净额，进账或出账用不同措辞。
+ */
+export function weekDeltaText(prev: WeeklyTotals | null, cur: WeeklyTotals | null): string {
+  if (!cur) return ''
+  if (!prev) return cur.net >= 0 ? `本周净进账 ${cur.net} 五铢` : `本周净出账 ${-cur.net} 五铢`
+  const diff = cur.net - prev.net
+  if (diff > 0) return `比上周多净进 ${diff} 五铢`
+  if (diff < 0) return `比上周少净进 ${-diff} 五铢`
+  return '与上周持平'
+}

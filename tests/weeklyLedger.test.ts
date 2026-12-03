@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  type LedgerEntry,
   LEDGER_REASONS,
   WEEK_MS,
   isLedgerReason,
@@ -7,6 +8,7 @@ import {
   weekOf,
   weeklyLedger,
   weeklyLedgerBreakdown,
+  weekDeltaText,
 } from '../shared/weeklyLedger'
 
 describe('weekOf 按周归档五铢流水', () => {
@@ -73,7 +75,7 @@ describe('validEntry 守门：坏账目不进汇总', () => {
 
 describe('weeklyLedger 一周进出汇总', () => {
   const at = (w: number, k = 0) => w * WEEK_MS + k
-  const entries = [
+  const entries: LedgerEntry[] = [
     { at: at(2, 1), amount: 100, reason: 'shop_sell' },
     { at: at(2, 2), amount: 30, reason: 'shop_buy' },
     { at: at(2, 3), amount: 40, reason: 'mob_drop' },
@@ -103,14 +105,15 @@ describe('weeklyLedgerBreakdown 按原因拆分', () => {
   const at = (w: number, k = 0) => w * WEEK_MS + k
 
   it('同一原因的金额相加，按金额从大到小，金额相同按原因表的书写顺序', () => {
-    const rows = weeklyLedgerBreakdown([
+    const sample: LedgerEntry[] = [
       { at: at(3, 1), amount: 50, reason: 'mob_drop' },
       { at: at(3, 2), amount: 20, reason: 'shop_sell' },
       { at: at(3, 3), amount: 30, reason: 'mob_drop' },
       { at: at(3, 4), amount: 60, reason: 'shop_sell' }, // 卖给货郎合计 80，与怪物掉落 80 对平：shop_sell 在原因表里先于 mob_drop
       { at: at(3, 5), amount: 10, reason: 'stall_fee' },
       { at: at(4, 0), amount: 999, reason: 'bounty' }, // 别的周
-    ], 3)
+    ]
+    const rows = weeklyLedgerBreakdown(sample, 3)
     expect(rows).toEqual([
       { reason: 'shop_sell', label: '卖给货郎', dir: 1, amount: 80 },
       { reason: 'mob_drop', label: '怪物掉落', dir: 1, amount: 80 },
@@ -121,5 +124,24 @@ describe('weeklyLedgerBreakdown 按原因拆分', () => {
   it('空账本给空数组；周号非法返回 null', () => {
     expect(weeklyLedgerBreakdown([], 3)).toEqual([])
     expect(weeklyLedgerBreakdown([], -2)).toBeNull()
+  })
+})
+
+describe('weekDeltaText 与上周比较的一行读数', () => {
+  const t = (week: number, net: number) => ({ week, income: 0, expense: 0, net, count: 0 })
+
+  it('上周无账时只报本周净额，进账与出账用不同措辞', () => {
+    expect(weekDeltaText(null, t(5, 40))).toBe('本周净进账 40 五铢')
+    expect(weekDeltaText(null, t(5, -15))).toBe('本周净出账 15 五铢')
+  })
+
+  it('与上周比：多、少、持平三种说法', () => {
+    expect(weekDeltaText(t(4, 100), t(5, 130))).toBe('比上周多净进 30 五铢')
+    expect(weekDeltaText(t(4, 100), t(5, 60))).toBe('比上周少净进 40 五铢')
+    expect(weekDeltaText(t(4, 100), t(5, 100))).toBe('与上周持平')
+  })
+
+  it('本周为 null 时返回空串，调用方据此不画这一行', () => {
+    expect(weekDeltaText(t(4, 100), null)).toBe('')
   })
 })
