@@ -1,3 +1,4 @@
+import { ITEMS } from './items'
 import { STOCK } from './npc'
 
 /**
@@ -45,4 +46,15 @@ export function nextSavingsTarget(balance: number, perHour: number): SavingsTarg
   const etaMin = savingsEtaMin(balance, best.price, perHour)
   if (etaMin === null) return null
   return { itemId: best.itemId, price: best.price, etaMin }
+}
+
+/**
+ * 攒钱目标的一句话。没有目标、物品不认识（原型链键等）返回空串。
+ * etaMin 为 0 时说「钱已经够了」，否则说还差多少分钟。
+ */
+export function savingsTargetText(t: SavingsTarget | null): string {
+  if (!t || typeof t.itemId !== 'string') return ''
+  if (!Object.prototype.hasOwnProperty.call(ITEMS, t.itemId)) return ''
+  const head = `下一件想买：${ITEMS[t.itemId as keyof typeof ITEMS].name}（${t.price} 五铢）`
+  return t.etaMin <= 0 ? `${head}，钱已经够了` : `${head}，还差约 ${t.etaMin} 分钟`
 }
