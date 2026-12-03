@@ -2,6 +2,7 @@ import type Phaser from 'phaser'
 import { CLASSES } from '../../shared/classes'
 import type { ClassId } from '../../shared/types'
 import { DEPTH_UI } from '../ui/hudLayout'
+import { formatCooldown } from '../ui/hudCooldown'
 
 export interface SkillSlotView {
   /** 显示的键号，'1' 起 —— 数字键就是槽位 + 1 */
@@ -61,19 +62,8 @@ export function skillBarSlots(
   })
 }
 
-/**
- * 格子上那一行冷却读数。**纯函数**，所以「临界值该印什么」能直接单测。
- *
- * 小于 0.05 秒时 `toFixed(1)` 会印出 `0.0`，而那时 ratio 仍 > 0、遮罩还在——
- * 玩家读到 0 就等于被告知可以放，按下去却没反应。所以剩余时间只要还在走，
- * 显示就永远不小于 0.1。这是「读数与就绪状态一致」而不是纯粹的数学四舍五入。
- */
-export function formatCooldown(cdLeft: number, ratio: number): string {
-  if (!Number.isFinite(cdLeft) || !Number.isFinite(ratio) || ratio <= 0 || cdLeft <= 0) return ''
-  const cd = Math.max(0, cdLeft)
-  if (cd >= 10) return String(Math.ceil(cd))
-  return Math.max(0.1, cd).toFixed(1)
-}
+// formatCooldown 挪到 ui/hudCooldown.ts（纯函数，普攻那行也要用），这里照旧导出
+export { formatCooldown }
 
 // ---------- Phaser 绘制（不进单测） ----------
 

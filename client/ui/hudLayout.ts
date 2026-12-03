@@ -10,6 +10,7 @@
 import { moveOf } from '../../shared/classes'
 import type { ClassId } from '../../shared/types'
 import { NO_INSETS, type Insets } from './safeArea'
+import { formatCooldown } from './hudCooldown'
 
 export interface Rect {
   x: number
@@ -59,7 +60,9 @@ export const ATTACK = { x: PANEL.x + PAD + 100, y: PANEL.y + 58 }
  */
 export function attackKeyLabel(touch: boolean, name: string, cd: number): string {
   const key = touch ? '[攻]' : '[右键]'
-  const tail = Number.isFinite(cd) && cd > 0 ? `  ${cd.toFixed(1)}s` : ''
+  // 读法与技能格、触屏「攻」一致（10 秒以上取整），同一屏不出现两种写法
+  const read = formatCooldown(cd, 1)
+  const tail = read === '' ? '' : `  ${read}s`
   return `${key} ${name}${tail}`
 }
 
