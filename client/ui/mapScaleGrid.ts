@@ -45,3 +45,8 @@ export function gridSpanText(dist: number): string {
   if (!Number.isFinite(dist) || dist < 0) return ''
   return `约 ${(dist / GRID_CELL).toFixed(1)} 格`
 }
+
+/** 方格图例：一格多少步，列行的编号范围（与 gridRef 的 A-H、1-8 一致） */
+export function gridLegendText(): string {
+  return `每格 ${GRID_CELL} 步，列 A–H，行 1–8`
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GRID_CELL, gridCenter, gridRef, gridSpanText } from '../client/ui/mapScaleGrid'
+import { GRID_CELL, gridCenter, gridLegendText, gridRef, gridSpanText } from '../client/ui/mapScaleGrid'
 import { MAP_H, MAP_W } from '../shared/constants'
 
 describe('gridRef — 全图方格编号（列 A-H，行 1-8）', () => {
@@ -58,5 +58,11 @@ describe('gridSpanText — 一段距离约等于几格', () => {
   it('负数与坏输入返回空串', () => {
     expect(gridSpanText(-1)).toBe('')
     expect(gridSpanText(NaN)).toBe('')
+  })
+})
+
+describe('gridLegendText — 方格图例', () => {
+  it('写出一格的步数与列行的编号范围', () => {
+    expect(gridLegendText()).toBe('每格 1200 步，列 A–H，行 1–8')
   })
 })
