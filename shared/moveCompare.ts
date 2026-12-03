@@ -35,7 +35,12 @@ export function dmgPerSecondOf(m: MoveDef): number | null {
   if (moveRoleOf(m.spec) !== '伤害' || typeof spec.dmgMul !== 'number') return null
   const cycle = cycleSecondsOf(m)
   if (cycle <= 0 || !Number.isFinite(spec.dmgMul)) return null
-  return Math.round((spec.dmgMul / cycle) * 100) / 100
+  // 用「百分之一」的整数做除法再取整：1.65 ÷ 6 = 0.275 这种恰好落在半数上的值，
+  // 直接用浮点会因 0.275×100 = 27.499… 被舍成 0.27。
+  const mulH = Math.round(spec.dmgMul * 100)
+  const cycleH = Math.round(cycle * 100)
+  if (cycleH <= 0) return null
+  return Math.round((mulH * 100) / cycleH) / 100
 }
 
 /** 一个职业技能栏的对比表，按等级升序。未知职业返回空表 */

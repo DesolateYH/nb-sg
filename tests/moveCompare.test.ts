@@ -16,6 +16,9 @@ describe('moveCompare 招式收益对比', () => {
     expect(dmgPerSecondOf(jian)).toBe(0.14)
     const heal = MOVES.xianshushi.moves[1]
     expect(dmgPerSecondOf(heal)).toBeNull()
+    // 1.65 ÷ 6 = 0.275，半数必须进位成 0.28，不能被浮点误差舍成 0.27
+    const chop = MOVES.haojie.moves.find((m) => m.name === '力斩千钧')!
+    expect(dmgPerSecondOf(chop)).toBe(0.28)
   })
 
   it('对比表按等级升序，每行带中文大类与原型名', () => {
