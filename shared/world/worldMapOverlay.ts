@@ -237,10 +237,12 @@ export function scaleBar(vp: OverlayViewport, viewW: number): ScaleBar | null {
     || !Number.isFinite(viewW) || viewW <= 0) return null
   const worldPerPx = vp.span / viewW
   if (!Number.isFinite(worldPerPx) || worldPerPx <= 0) return null
-  let world: number = SCALE_TICKS[0]
+  // 没有任何整档能落在上限内（视口像素远多于世界单位）时不画，免得超宽
+  let world: number | null = null
   for (const tick of SCALE_TICKS) {
     if (tick / worldPerPx <= SCALE_MAX_PX) world = tick
   }
+  if (world === null) return null
   const px = world / worldPerPx
   return { world, px, text: `${world} 世界单位` }
 }
