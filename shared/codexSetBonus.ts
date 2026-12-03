@@ -109,7 +109,7 @@ export interface SetCollection {
 }
 
 /** 收集口径：背包里有（数量为正）或身上穿着，都算拥有。坏槽位跳过 */
-function ownedIds(v: CodexInput | null | undefined): Set<string> {
+export function ownedIds(v: CodexInput | null | undefined): Set<string> {
   const owned = new Set<string>()
   if (!v || typeof v !== 'object') return owned
   if (Array.isArray(v.inventory)) {
