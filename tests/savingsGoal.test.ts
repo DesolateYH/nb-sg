@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextSavingsTarget, savingsEtaMin } from '../shared/savingsGoal'
+import { nextSavingsTarget, savingsEtaMin, savingsTargetText } from '../shared/savingsGoal'
 
 describe('savingsEtaMin 攒到目标价还要多少分钟', () => {
   it('余额已够，立即可买，返回 0', () => {
@@ -36,5 +36,19 @@ describe('nextSavingsTarget 下一件要攒的货：货郎卖的东西里最便�
   it('货郎卖的东西全都买得起时返回 null；每小时进账非法也返回 null', () => {
     expect(nextSavingsTarget(10_000, 120)).toBeNull()
     expect(nextSavingsTarget(0, 0)).toBeNull()
+  })
+})
+
+describe('savingsTargetText 攒钱目标的一句话', () => {
+  it('还差多少分钟用物品名写出来', () => {
+    expect(savingsTargetText({ itemId: 'jinchuangyao', price: 30, etaMin: 15 }))
+      .toBe('下一件想买：金创药（30 五铢），还差约 15 分钟')
+  })
+
+  it('已经买得起写「已够」；没有目标或物品不认识返回空串', () => {
+    expect(savingsTargetText({ itemId: 'jinchuangyao', price: 30, etaMin: 0 }))
+      .toBe('下一件想买：金创药（30 五铢），钱已经够了')
+    expect(savingsTargetText(null)).toBe('')
+    expect(savingsTargetText({ itemId: 'constructor', price: 30, etaMin: 1 })).toBe('')
   })
 })
