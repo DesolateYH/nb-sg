@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  askVsMarketText,
   perUnitNet,
   soldUnits,
   stallBreakEvenUnits,
@@ -86,6 +87,21 @@ describe('channelCompare 同一件货，摆摊与寄售每件到手谁多', () =
   it('单价非法返回 null', () => {
     expect(channelCompare(0)).toBeNull()
     expect(channelCompare(2.5)).toBeNull()
+  })
+})
+
+describe('askVsMarketText 摊位要价与行情均价相比', () => {
+  it('高出或低于行情 15% 及以上各给一句提醒，边界 15% 也算', () => {
+    expect(askVsMarketText(120, 100)).toBe('要价比行情均价 100 高 20%，可能卖不动')
+    expect(askVsMarketText(115, 100)).toBe('要价比行情均价 100 高 15%，可能卖不动')
+    expect(askVsMarketText(80, 100)).toBe('要价比行情均价 100 低 20%，可能白让利')
+    expect(askVsMarketText(85, 100)).toBe('要价比行情均价 100 低 15%，可能白让利')
+  })
+
+  it('差距不到 15% 说接近；要价或行情非法返回空串', () => {
+    expect(askVsMarketText(110, 100)).toBe('要价与行情均价 100 接近')
+    expect(askVsMarketText(0, 100)).toBe('')
+    expect(askVsMarketText(120, 0)).toBe('')
   })
 })
 

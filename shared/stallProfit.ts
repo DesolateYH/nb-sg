@@ -7,6 +7,7 @@
  * 计划调用方：摆摊面板的「预计收益」一行（尚未接线）。
  */
 import { consignmentPayout } from './consignment'
+import { trendChangePct } from './priceTrend'
 import { BUYBACK } from './npc'
 import { stallFee } from './stallTrade'
 import { tradeTax } from './playerTradeTax'
@@ -96,6 +97,21 @@ export function stallProfitText(sn: StallNet | null): string {
   if (sn.net > 0) return `预计净赚 ${sn.net} 五铢（${detail}）`
   if (sn.net < 0) return `预计净亏 ${-sn.net} 五铢（${detail}）`
   return `预计不赚不亏（${detail}）`
+}
+
+/** 要价与行情相差多少百分比以上才提醒。⚠ demo 自创 */
+export const ASK_GAP_PCT = 15
+
+/**
+ * 摊位要价与行情均价相比：高出或低于 ASK_GAP_PCT 及以上给一句提醒，差距之内说接近。
+ * 要价或行情均价非正整数返回空串。
+ */
+export function askVsMarketText(ask: number, marketAvg: number): string {
+  const pct = trendChangePct(marketAvg, ask)
+  if (pct === null) return ''
+  if (pct >= ASK_GAP_PCT) return `要价比行情均价 ${marketAvg} 高 ${pct}%，可能卖不动`
+  if (pct <= -ASK_GAP_PCT) return `要价比行情均价 ${marketAvg} 低 ${-pct}%，可能白让利`
+  return `要价与行情均价 ${marketAvg} 接近`
 }
 
 /** 摆摊与整批卖给货郎的对比。better 为两者净额中较大的一方，相等为 tie */
