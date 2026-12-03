@@ -57,3 +57,20 @@ export function trendReading(
   if (count < 2) return null
   return { first, last, count }
 }
+
+/**
+ * 从原价到现价的涨跌幅，整数百分比。半数向远离零的方向取整（11.1 → 11，0.5 → 1，-0.5 → -1）。
+ * 用 BigInt 做整数四舍五入，避免浮点把 0.5 误算成 0.4999…。
+ * 原价或现价不是正安全整数时返回 null（原价为 0 无法算比例）。
+ */
+export function trendChangePct(first: number, last: number): number | null {
+  if (!Number.isSafeInteger(first) || first < 1) return null
+  if (!Number.isSafeInteger(last) || last < 1) return null
+  const diff = BigInt(last) - BigInt(first)
+  const den = BigInt(first)
+  const absDiff = diff < 0n ? -diff : diff
+  // 四舍五入：floor((2·|diff|·100 + den) / (2·den))，即 |diff|·100/den 的半数进位
+  const q = (2n * absDiff * 100n + den) / (2n * den)
+  const pct = Number(q)
+  return diff < 0n ? -pct : pct
+}

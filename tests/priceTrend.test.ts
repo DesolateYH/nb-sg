@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MARKET_WINDOW_MS } from '../shared/marketQuote'
-import { trendReading } from '../shared/priceTrend'
+import { trendChangePct, trendReading } from '../shared/priceTrend'
 
 const NOW = 10 * MARKET_WINDOW_MS
 
@@ -32,5 +32,29 @@ describe('trendReading 窗口内的首尾成交价', () => {
     ], NOW)).toBeNull()
     expect(trendReading(null as never, NOW)).toBeNull()
     expect(trendReading([], NaN)).toBeNull()
+  })
+})
+
+describe('trendChangePct 涨跌幅，整数百分比，半数向远离零取整', () => {
+  it('常规涨跌', () => {
+    expect(trendChangePct(36, 40)).toBe(11) // 11.1
+    expect(trendChangePct(40, 36)).toBe(-10)
+    expect(trendChangePct(100, 105)).toBe(5)
+  })
+
+  it('恰好半格的小数向远离零取整：0.5 进到 1，-0.5 退到 -1', () => {
+    expect(trendChangePct(1000, 1005)).toBe(1)
+    expect(trendChangePct(1000, 995)).toBe(-1)
+  })
+
+  it('原价非正整数或价格非法返回 null（不除零）', () => {
+    expect(trendChangePct(0, 40)).toBeNull()
+    expect(trendChangePct(36, 0)).toBeNull()
+    expect(trendChangePct(36.5, 40)).toBeNull()
+    expect(trendChangePct(NaN, 40)).toBeNull()
+  })
+
+  it('持平为 0，且不产生 -0', () => {
+    expect(Object.is(trendChangePct(36, 36), 0)).toBe(true)
   })
 })
