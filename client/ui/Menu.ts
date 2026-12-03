@@ -30,6 +30,7 @@ import {
 import { bagFullBadgeOf, craftBadgeOf, menuBadges, type MenuBadges } from './menuBadges'
 import { bountyBestLine, bountySummary } from './bountyInfo'
 import { achieveHint } from './achieveHint'
+import { volumeLabel } from './volumeLabel'
 import { statusRows } from './statusInfo'
 import { classNameOf } from './classInfo'
 import { craftSummary, inventoryCountOf } from './craftInfo'
@@ -335,7 +336,7 @@ export class Menu {
       // 轻量 DOM 替身（单测里）未必实现 querySelector；找不到就不更新文字，
       // 设置本身与 onSettings 回调已经生效，不该因为一个标签缺失而抛错。
       const label = this.body.querySelector?.('[data-volume-label]')
-      if (label) label.textContent = `${Math.round(volume * 100)}%`
+      if (label) label.textContent = volumeLabel(volume)
     }, { signal: this.listeners.signal })
     this.body.addEventListener('change', (e) => {
       const el = e.target as HTMLInputElement
@@ -761,7 +762,7 @@ export class Menu {
     return `<h3>设置</h3><p class="sub">存在本机，换浏览器要重设</p>`
       + full
       + `<div class="row"><span class="k">音量</span>`
-      + `<span class="v" data-volume-label>${pct(s.volume)}</span><span class="d">`
+      + `<span class="v" data-volume-label>${volumeLabel(s.volume)}</span><span class="d">`
       + `<input type="range" data-set="volume" min="0" max="100" value="${Math.round(s.volume * 100)}" />`
       + `</span></div>`
       + `<div class="row"><span class="k">小地图</span>`
