@@ -4,6 +4,7 @@ import {
   soldUnits,
   stallBreakEvenUnits,
   stallNet,
+  stallProfitText,
   stallVsNpc,
 } from '../shared/stallProfit'
 
@@ -72,6 +73,21 @@ describe('stallBreakEvenUnits 回本要卖出的最少件数', () => {
 
   it('单价非法返回 null', () => {
     expect(stallBreakEvenUnits(0, 3, 30)).toBeNull()
+  })
+})
+
+describe('stallProfitText 一摊预计收益的一句话', () => {
+  it('赚钱、亏钱各说一种，并列出成交、税、摊位费', () => {
+    expect(stallProfitText(stallNet(300, 10, 50, 3, 30)))
+      .toBe('预计净赚 1406 五铢（成交 1500，交易税 50，摊位费 44）')
+    expect(stallProfitText(stallNet(300, 10, 0, 3, 30)))
+      .toBe('预计净亏 44 五铢（成交 0，交易税 0，摊位费 44）')
+  })
+
+  it('净额为零说不赚不亏；没有数据返回空串', () => {
+    expect(stallProfitText({ sold: 1, gross: 44, tax: 0, fee: 44, net: 0 }))
+      .toBe('预计不赚不亏（成交 44，交易税 0，摊位费 44）')
+    expect(stallProfitText(null)).toBe('')
   })
 })
 
