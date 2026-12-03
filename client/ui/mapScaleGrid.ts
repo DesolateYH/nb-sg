@@ -39,3 +39,9 @@ export function gridCenter(ref: unknown): { x: number; y: number } | null {
   const row = Number(m[2]) - 1
   return { x: col * GRID_CELL + GRID_CELL / 2, y: row * GRID_CELL + GRID_CELL / 2 }
 }
+
+/** 「约 2.0 格」：一段距离约等于几格，保留一位小数；负数与坏输入为空串 */
+export function gridSpanText(dist: number): string {
+  if (!Number.isFinite(dist) || dist < 0) return ''
+  return `约 ${(dist / GRID_CELL).toFixed(1)} 格`
+}
