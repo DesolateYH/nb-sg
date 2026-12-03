@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { synergyOf, synergyHint } from '../shared/skillSynergy'
+import { synergyOf, synergyHint, synergyUnlockedOf } from '../shared/skillSynergy'
 
 describe('skillSynergy 招式协同', () => {
   it('游侠：旋风箭挂的追魂风箭可被追风逐电消耗、被风驰箭走吸血', () => {
@@ -23,5 +23,17 @@ describe('skillSynergy 招式协同', () => {
     const s = synergyOf('youxia').find((x) => x.from === '旋风箭' && x.to === '追风逐电')
     expect(s).toBeDefined()
     expect(synergyHint(s!)).toBe('先用「旋风箭」挂上「追魂风箭」，再用「追风逐电」可消耗其层数追加伤害')
+  })
+})
+
+describe('skillSynergy 按等级过滤', () => {
+  it('只返回前后两招都已学会的协同，未学会的不提前剧透', () => {
+    expect(synergyUnlockedOf('youxia', 44)).toEqual([])
+    const at45 = synergyUnlockedOf('youxia', 45)
+    expect(at45.some((s) => s.to === '风驰箭走')).toBe(true)
+    expect(at45.some((s) => s.to === '追风逐电')).toBe(false)
+    const at60 = synergyUnlockedOf('youxia', 60)
+    expect(at60.some((s) => s.to === '追风逐电')).toBe(true)
+    expect(at60.some((s) => s.to === '星火长羽')).toBe(false)
   })
 })

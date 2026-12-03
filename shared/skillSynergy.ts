@@ -8,7 +8,7 @@
  *
  * 纯派生、不进协议：只读 MOVES，两端同算同值。调用方是技能页的提示行。
  */
-import { MOVES, type MoveDef } from './classes'
+import { MOVES, skillsOf, type MoveDef } from './classes'
 import { STATUSES, type StatusId } from './status'
 import type { ClassId } from './types'
 
@@ -64,6 +64,15 @@ export function synergyOf(cls: ClassId): SkillSynergy[] {
     }
   }
   return out
+}
+
+/**
+ * 等级 level 下已学会的协同：前后两招都在 skillsOf 里才返回，
+ * 避免技能页提前告诉玩家一个还用不上的组合。
+ */
+export function synergyUnlockedOf(cls: ClassId, level: number): SkillSynergy[] {
+  const learned = new Set(skillsOf(cls, level).map((m) => m.name))
+  return synergyOf(cls).filter((s) => learned.has(s.from) && learned.has(s.to))
 }
 
 /** 一条协同的玩家可读提示，一句话 */
