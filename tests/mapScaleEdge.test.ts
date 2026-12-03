@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edgeGaps, nearestEdge } from '../client/ui/mapScaleEdge'
+import { edgeGaps, edgeHintText, nearestEdge } from '../client/ui/mapScaleEdge'
 import { MAP_H, MAP_W } from '../shared/constants'
 
 describe('edgeGaps — 到全图四条边的距离', () => {
@@ -45,5 +45,25 @@ describe('nearestEdge — 离玩家最近的那条边', () => {
 
   it('非有限坐标返回 null', () => {
     expect(nearestEdge(NaN, 0)).toBeNull()
+  })
+})
+
+describe('edgeHintText — 靠近图边时的提示行', () => {
+  it('离最近边在阈值内时写出方向与步数', () => {
+    expect(edgeHintText(9000, 5000, 1000)).toBe('离东边 600 步')
+  })
+
+  it('阈值边界上的距离算在内', () => {
+    expect(edgeHintText(9000, 5000, 600)).toBe('离东边 600 步')
+  })
+
+  it('离所有边都超过阈值时返回空串，不打扰', () => {
+    expect(edgeHintText(MAP_W / 2, MAP_H / 2, 1000)).toBe('')
+  })
+
+  it('坏坐标与坏阈值返回空串', () => {
+    expect(edgeHintText(NaN, 0, 1000)).toBe('')
+    expect(edgeHintText(0, 0, -1)).toBe('')
+    expect(edgeHintText(0, 0, Infinity)).toBe('')
   })
 })
