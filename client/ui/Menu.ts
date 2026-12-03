@@ -46,6 +46,7 @@ import { badgeUrgency } from './badgePulse'
 import { feedbackState } from './buttonFeedback'
 import { menuOpenToken } from './menuOpenMotion'
 import { buyBlockReason } from './disabledReason'
+import { bountyClaimBlockReason, bountyTakeBlockReason } from './bountyReason'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -712,7 +713,7 @@ export class Menu {
         + row('赏', `${def.wuzhu} 五铢`, `另加 ${def.exp} 经验`)
         + `<div class="row"><span class="k"></span><span class="v"></span>`
         + `<span class="d"><button type="button" class="mini" data-claim="1"`
-        + `${done && v.nearBoard ? '' : ' disabled'}>交差</button></span></div>`
+        + `${done && v.nearBoard ? '' : ` disabled title="${esc(bountyClaimBlockReason(done, v.nearBoard))}"`}>交差</button></span></div>`
         + (v.nearBoard ? '' : `<div class="note">要回中心村的悬赏木牌前才能交差。</div>`)
     }
 
@@ -724,7 +725,8 @@ export class Menu {
         + `<span class="v"></span>`
         + `<span class="d">${esc(bountyRewardText(b))}　`
         + `${esc(bountyTargetName(b))} ×${b.need}　${b.level} 级`
-        + `<button type="button" class="mini" data-take="${b.id}"${ok ? '' : ' disabled'}>`
+        + `<button type="button" class="mini" data-take="${b.id}"`
+        + `${ok ? '' : ` disabled title="${esc(bountyTakeBlockReason(v.level, b.level, v.nearBoard))}"`}>`
         + `接下</button></span></div>`
     }).join('')
 
