@@ -5,6 +5,7 @@ import {
   isLedgerReason,
   validEntry,
   weekOf,
+  weeklyLedger,
 } from '../shared/weeklyLedger'
 
 describe('weekOf 按周归档五铢流水', () => {
@@ -66,5 +67,33 @@ describe('validEntry 守门：坏账目不进汇总', () => {
     expect(validEntry(null)).toBe(false)
     expect(validEntry(undefined)).toBe(false)
     expect(validEntry('x')).toBe(false)
+  })
+})
+
+describe('weeklyLedger 一周进出汇总', () => {
+  const at = (w: number, k = 0) => w * WEEK_MS + k
+  const entries = [
+    { at: at(2, 1), amount: 100, reason: 'shop_sell' },
+    { at: at(2, 2), amount: 30, reason: 'shop_buy' },
+    { at: at(2, 3), amount: 40, reason: 'mob_drop' },
+    { at: at(1, 0), amount: 999, reason: 'bounty' }, // 上一周，不计入第 2 周
+    { at: at(2, 4), amount: 0, reason: 'bounty' }, // 非法金额，跳过
+    { at: at(2, 5), amount: 7, reason: 'nope' as never }, // 未知原因，跳过
+  ]
+
+  it('只汇总目标周的合法账目：进账、出账、净额、笔数', () => {
+    expect(weeklyLedger(entries, 2)).toEqual({ week: 2, income: 140, expense: 30, net: 110, count: 3 })
+  })
+
+  it('全是出账时净额为负；空账本给全零', () => {
+    expect(weeklyLedger([{ at: at(5), amount: 12, reason: 'stall_fee' }], 5))
+      .toEqual({ week: 5, income: 0, expense: 12, net: -12, count: 1 })
+    expect(weeklyLedger([], 2)).toEqual({ week: 2, income: 0, expense: 0, net: 0, count: 0 })
+  })
+
+  it('周号非法或账本不是数组时返回 null', () => {
+    expect(weeklyLedger(entries, -1)).toBeNull()
+    expect(weeklyLedger(entries, 1.5)).toBeNull()
+    expect(weeklyLedger(null as never, 2)).toBeNull()
   })
 })

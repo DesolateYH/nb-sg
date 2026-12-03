@@ -59,3 +59,45 @@ export function validEntry(e: unknown): e is LedgerEntry {
     && x.amount > 0
     && isLedgerReason(x.reason)
 }
+
+export interface WeeklyTotals {
+  week: number
+  /** 进账合计 */
+  income: number
+  /** 出账合计（正数） */
+  expense: number
+  /** income - expense，可为负 */
+  net: number
+  /** 计入的合法账目笔数 */
+  count: number
+}
+
+/**
+ * 汇总某一周的进出。只计目标周内的合法账目（validEntry 不过的跳过）。
+ * 求和用 BigInt，逐笔相加不会在中途溢出安全整数；结果超出安全范围时夹到上限。
+ * 周号非法或账本不是数组返回 null。
+ */
+export function weeklyLedger(
+  entries: readonly LedgerEntry[],
+  week: number,
+): WeeklyTotals | null {
+  if (typeof week !== 'number' || !Number.isSafeInteger(week) || week < 0) return null
+  if (!Array.isArray(entries)) return null
+  let income = 0n
+  let expense = 0n
+  let count = 0
+  for (const e of entries) {
+    if (!validEntry(e) || weekOf(e.at) !== week) continue
+    const dir = LEDGER_REASONS[e.reason].dir
+    if (dir > 0) income += BigInt(e.amount)
+    else expense += BigInt(e.amount)
+    count += 1
+  }
+  const cap = (v: bigint): number => {
+    const max = BigInt(Number.MAX_SAFE_INTEGER)
+    return Number(v > max ? max : v)
+  }
+  const inc = cap(income)
+  const exp = cap(expense)
+  return { week, income: inc, expense: exp, net: inc - exp, count }
+}
