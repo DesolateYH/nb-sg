@@ -45,6 +45,7 @@ import { tabMotionToken, tabTransition } from './tabMotion'
 import { badgeUrgency } from './badgePulse'
 import { feedbackState } from './buttonFeedback'
 import { menuOpenToken } from './menuOpenMotion'
+import { buyBlockReason } from './disabledReason'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -803,9 +804,9 @@ export class Menu {
         + `<span class="v">${price}</span>`
         + `<span class="d">`
         + `<button type="button" class="mini" data-buy="${id}" data-count="1"`
-        + `${afford ? '' : ' disabled'}>买 1</button>`
+        + `${afford ? '' : ` disabled title="${esc(buyBlockReason(v.wuzhu, price, 1))}"`}>买 1</button>`
         + `<button type="button" class="mini" data-buy="${id}" data-count="5"`
-        + `${v.wuzhu >= price * 5 ? '' : ' disabled'}>买 5</button>`
+        + `${v.wuzhu >= price * 5 ? '' : ` disabled title="${esc(buyBlockReason(v.wuzhu, price, 5))}"`}>买 5</button>`
         + `</span></div>`
     }).join('')
 
