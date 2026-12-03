@@ -17,3 +17,14 @@ export function segmentCount(total: number, segLen: number = SEGMENT_STEP): numb
   if (!Number.isFinite(segLen) || segLen <= 0) return 0
   return Math.ceil(total / segLen)
 }
+
+/**
+ * 已走 travelled 步时，身处第几段（从 1 起）。走到终点仍停在最后一段，不越界。
+ * 空路线或坏输入返回 0。
+ */
+export function segmentOf(travelled: number, total: number, segLen: number = SEGMENT_STEP): number {
+  const count = segmentCount(total, segLen)
+  if (count === 0 || !Number.isFinite(travelled)) return 0
+  const t = Math.min(total, Math.max(0, travelled))
+  return Math.min(count, Math.floor(t / segLen) + 1)
+}
