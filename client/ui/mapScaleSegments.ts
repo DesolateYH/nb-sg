@@ -28,3 +28,12 @@ export function segmentOf(travelled: number, total: number, segLen: number = SEG
   const t = Math.min(total, Math.max(0, travelled))
   return Math.min(count, Math.floor(t / segLen) + 1)
 }
+
+/** 当前段还剩多少步走到段末（末段段末截在全程终点）；空路线或坏输入为 0 */
+export function segmentLeft(travelled: number, total: number, segLen: number = SEGMENT_STEP): number {
+  const seg = segmentOf(travelled, total, segLen)
+  if (seg === 0) return 0
+  const t = Math.min(total, Math.max(0, travelled))
+  const end = Math.min(total, seg * segLen)
+  return Math.max(0, end - t)
+}
