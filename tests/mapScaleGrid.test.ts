@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gridRef } from '../client/ui/mapScaleGrid'
+import { GRID_CELL, gridCenter, gridRef } from '../client/ui/mapScaleGrid'
 import { MAP_H, MAP_W } from '../shared/constants'
 
 describe('gridRef — 全图方格编号（列 A-H，行 1-8）', () => {
@@ -20,5 +20,31 @@ describe('gridRef — 全图方格编号（列 A-H，行 1-8）', () => {
   it('非有限坐标返回空串', () => {
     expect(gridRef(NaN, 0)).toBe('')
     expect(gridRef(0, Infinity)).toBe('')
+  })
+})
+
+describe('gridCenter — 方格编号反查中心点', () => {
+  it('A1 的中心在第一格正中，H8 的中心在末格正中', () => {
+    expect(gridCenter('A1')).toEqual({ x: GRID_CELL / 2, y: GRID_CELL / 2 })
+    expect(gridCenter('H8')).toEqual({ x: 7 * GRID_CELL + GRID_CELL / 2, y: 7 * GRID_CELL + GRID_CELL / 2 })
+  })
+
+  it('任一格的中心反查回的仍是同一个编号', () => {
+    for (const col of 'ABCDEFGH') {
+      for (let row = 1; row <= 8; row++) {
+        const ref = `${col}${row}`
+        const c = gridCenter(ref)
+        expect(c).not.toBeNull()
+        expect(gridRef(c!.x, c!.y)).toBe(ref)
+      }
+    }
+  })
+
+  it('格式不对或不是字符串返回 null', () => {
+    expect(gridCenter('Z9')).toBeNull()
+    expect(gridCenter('a1')).toBeNull()
+    expect(gridCenter('A0')).toBeNull()
+    expect(gridCenter('A10')).toBeNull()
+    expect(gridCenter(42)).toBeNull()
   })
 })
