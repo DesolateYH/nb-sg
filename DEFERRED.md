@@ -772,3 +772,11 @@ falsifier 会话评审通过；4 次 REJECT 均按 failure_scenario 修复后重
 - 不可达：`shared/pet.ts` NaN 血量穿透（无非测试调用方）、`shared/homestead/production.ts:110` 产出累加溢出（elapsed 来自真实 tick）、`shared/world/worldMapOverlay.ts` 之外的 BAND_HINTS 原型键（唯一调用方是固定内部表）、`client/render/tiles.ts` 的 `splitAxis(NaN)`（调用方是常量）。
 - 潜在但不可达：`client/net/ServerClock.ts` 的巨大 tick（需要约 3.6e306）、`client/net/Interpolator.ts` 乱序时间（WebSocket 有序）、`client/net/Reconciler.ts` 的 NaN ackSeq（上游已守门）、`client/input/Mouse.ts` 的 `clampToMap(NaN)`（唯一调用方先守门）、`client/render/ambient.ts` 的 NaN/负帧时间（Phaser 帧时间单调）。
 - 证据不足：`shared/storyQuestHud.ts` 的累加溢出（conf 0.4，端到端未验证）、`shared/world/timeline` 尾段（conf 0.25）、`shared/persistence` 的 `in` 检查（equipOf 已 hasOwn，无可观察差异）。
+
+### s30 决定记录（2026-12-03，按推荐自行决定，无需人工）
+
+- **h3 繁荣度超上限**：已修复（`d66662f6`）。每栋建筑等级封顶到 `maxBuildingLevel`，装饰仍按 1 级计入。
+- **h4 生长周期取整**：已修复（`a681452f`）。以代码与测试为准（round），改的是文件头注释，玩法节奏不变。
+- **g1 帮会资金超上限**：保持现状。既有测试 `guildFunds.test.ts:50` 与注释钉住「夹到 FUNDS_CAP」，属设计。
+- **w2 海岸线非有限输入**：保持现状。`nearestCoastPoint` 注释写明「坏坐标回退到曲线中点」，属设计，不改签名。
+- **s04 gateNetwork 的 -Infinity**：保持现状。`gateUsable` 注释写明「NaN / ±Infinity 的 now 一律视为遥远未来」，属设计。
