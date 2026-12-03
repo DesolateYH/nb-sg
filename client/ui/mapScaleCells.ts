@@ -56,6 +56,6 @@ export function gridPathText(from: unknown, to: unknown): string {
   if (refs.length === 1) return `${refs[0]} 同格`
   const head = `${refs[0]} → ${refs[refs.length - 1]}`
   const mid = refs.slice(1, -1)
-  if (mid.length === 0) return `${head}，相邻无途经格`
+  if (mid.length === 0) return `${head}，两格相邻，中间没有别的格`
   return `${head}，途经 ${mid.join('、')}`
 }

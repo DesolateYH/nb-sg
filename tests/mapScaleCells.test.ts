@@ -58,7 +58,7 @@ describe('gridPathText — 「A1 → C1，途经 B1」', () => {
   })
 
   it('相邻两格说明没有途经格，同一格单独说明', () => {
-    expect(gridPathText('A1', 'B1')).toBe('A1 → B1，相邻无途经格')
+    expect(gridPathText('A1', 'B1')).toBe('A1 → B1，两格相邻，中间没有别的格')
     expect(gridPathText('A1', 'A1')).toBe('A1 同格')
   })
 
