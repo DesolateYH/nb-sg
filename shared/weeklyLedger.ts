@@ -17,3 +17,45 @@ export function weekOf(at: number): number | null {
   if (typeof at !== 'number' || !Number.isSafeInteger(at) || at < 0) return null
   return Math.floor(at / WEEK_MS)
 }
+
+/**
+ * 流水原因。名字全部取自既有系统：货郎买卖（shared/npc.ts）、摆摊（stallTrade）、
+ * 寄售（consignment）、交易税（playerTradeTax）、悬赏（bounty）、怪物掉落（mobs）。
+ * `dir`：+1 是进账，-1 是出账。方向由原因决定，账目本身只记正金额。
+ */
+export const LEDGER_REASONS = {
+  shop_sell: { label: '卖给货郎', dir: 1 },
+  shop_buy: { label: '向货郎买', dir: -1 },
+  stall_sale: { label: '摆摊成交', dir: 1 },
+  stall_fee: { label: '摊位费', dir: -1 },
+  consign_payout: { label: '寄售到账', dir: 1 },
+  trade_tax: { label: '交易税', dir: -1 },
+  bounty: { label: '悬赏奖励', dir: 1 },
+  mob_drop: { label: '怪物掉落', dir: 1 },
+} as const
+
+export type LedgerReason = keyof typeof LEDGER_REASONS
+
+/** 原因是否认得。原型链键（constructor 等）不算，用自有键判断 */
+export function isLedgerReason(v: unknown): v is LedgerReason {
+  return typeof v === 'string' && Object.prototype.hasOwnProperty.call(LEDGER_REASONS, v)
+}
+
+export interface LedgerEntry {
+  /** 发生时刻，毫秒时间戳 */
+  at: number
+  /** 金额，正安全整数；方向看 reason */
+  amount: number
+  reason: LedgerReason
+}
+
+/** 一条账目是否可用于汇总：时刻可归周、金额为正安全整数、原因认得 */
+export function validEntry(e: unknown): e is LedgerEntry {
+  if (!e || typeof e !== 'object') return false
+  const x = e as Record<string, unknown>
+  return weekOf(x.at as number) !== null
+    && typeof x.amount === 'number'
+    && Number.isSafeInteger(x.amount)
+    && x.amount > 0
+    && isLedgerReason(x.reason)
+}
