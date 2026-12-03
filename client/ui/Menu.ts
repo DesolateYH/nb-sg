@@ -47,6 +47,7 @@ import { feedbackState } from './buttonFeedback'
 import { menuOpenToken } from './menuOpenMotion'
 import { buyBlockReason } from './disabledReason'
 import { bountyClaimBlockReason, bountyTakeBlockReason } from './bountyReason'
+import { craftBlockReason } from './craftReason'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -610,6 +611,7 @@ export class Menu {
       }).join('　')
       const moneyOk = v.wuzhu >= r.wuzhu
       const ok = lvOk && moneyOk && r.costs.every((c) => have(c.itemId) >= c.count)
+      const lack = r.costs.filter((c) => have(c.itemId) < c.count).map((c) => itemName(c.itemId))
       const bonus = Object.entries(def.bonus)
         .map(([k, n]) => `${ATTR_NAME[k] ?? k} +${n as number}`).join('　')
       return `<div class="card">`
@@ -623,7 +625,10 @@ export class Menu {
         + `<span class="v">${r.wuzhu}</span>`
         + `<span class="d${moneyOk ? '' : ' lack'}">你有 ${v.wuzhu}`
         + `<button type="button" class="mini" data-craft="${r.out}"`
-        + `${ok && v.nearSmith ? '' : ' disabled'}>打造</button></span></div>`
+        + `${ok && v.nearSmith ? '' : ` disabled title="${esc(craftBlockReason({
+          nearSmith: v.nearSmith, level: v.level, needLevel: r.level,
+          wuzhu: v.wuzhu, needWuzhu: r.wuzhu, lack,
+        }))}"`}>打造</button></span></div>`
         + `</div>`
     }).join('')
 
