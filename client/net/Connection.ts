@@ -1,5 +1,6 @@
 import { RECONNECT_DELAYS_MS } from '../../shared/constants'
 import { sanitizeInventory } from '../../shared/domain/player/inventorySanitize'
+import { sanitizeHomestead } from '../../shared/domain/player/homesteadSanitize'
 import { sanitizeStats } from '../../shared/stats'
 import { sanitizeSelfFrame } from '../../shared/domain/player/selfSanitize'
 import {
@@ -385,6 +386,9 @@ export class Connection {
           // 场景之前就清掉，和存档恢复共用同一个净化口径。整帧不丢：
           // 其余字段仍然有用，只把背包这一列收敛成合法槽位。
           inventory: sanitizeInventory(self.inventory),
+          // 家园布局同样是外部输入：重叠 / 超地块 / 原型键 id 在入口就丢掉，
+          // 与存档恢复共用 sanitizeHomestead 同一条口径
+          homestead: sanitizeHomestead(self.homestead),
           // exp / expNext / wuzhu / attackCd / castRemain / skillCds 同样会被
           // Reconciler 逐字段抄进本地基准；坏值在这里收敛，整帧仍照常上送。
           ...sanitizeSelfFrame(self),

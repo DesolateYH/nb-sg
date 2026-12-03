@@ -74,6 +74,8 @@ export function newPlayer(
     bounty: null,
     // 玩家一出生就站在中心村，那一座不用再「走到」
     visited: [HOME_STATION],
+    // 家园从空地开始
+    homestead: { buildings: [], expansions: 0 },
     stats: emptyStats(),
     combat: 0,
     regenAcc: 0,

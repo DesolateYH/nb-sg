@@ -17,6 +17,7 @@ import { bountyOf, isBountyId, type BountyState } from '../../bounty'
 import { sanitizeStats, emptyStats, type Stats } from '../../stats'
 import { sanitizeInventory } from './inventorySanitize'
 import { sanitizeVisited } from './visitedSanitize'
+import { sanitizeHomestead } from './homesteadSanitize'
 import { restoreProfile, type SavedProfile } from './profile'
 import type { ClassId, ItemId, PlayerState } from '../../types'
 
@@ -102,6 +103,8 @@ export function migrateProfile(raw: unknown): MigrationResult {
   if (o.bounty && typeof o.bounty === 'object' && !bounty) applied.push('悬赏非法，丢弃')
   const stats: Stats = sanitizeStats(o.stats ?? emptyStats())
   const visited = sanitizeVisited(o.visited)
+  // 家园布局同样是外部输入：老存档没这一列 → 空地；坏条目由净化规则丢掉
+  const homestead = sanitizeHomestead(o.homestead)
   if (!Array.isArray(o.visited)) applied.push('踏勘记录缺失或非法，保底中心村')
 
   // 昵称是玩家可控的外部文本：过长会让角色页/菜单排版炸开，按既有上限截断
@@ -118,7 +121,7 @@ export function migrateProfile(raw: unknown): MigrationResult {
   return {
     profile: {
       nickname, cls, level, exp, hp, wuzhu,
-      inventory, equipped, bounty, stats, visited,
+      inventory, equipped, bounty, stats, visited, homestead,
     },
     applied,
   }

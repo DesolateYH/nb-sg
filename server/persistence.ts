@@ -9,6 +9,7 @@ import type { InventorySlot, ItemId } from '../shared/types'
 import type { SavedProfile } from '../shared/domain/player/profile'
 import { sanitizeInventory } from '../shared/domain/player/inventorySanitize'
 import { sanitizeVisited } from '../shared/domain/player/visitedSanitize'
+import { sanitizeHomestead } from '../shared/domain/player/homesteadSanitize'
 import type { ProfileRepository } from './domain/profileRepository'
 
 // 「存档里有什么」是玩家规则，定义搬到了 shared/domain/player/profile.ts。
@@ -28,6 +29,8 @@ interface Row {
   bounty: string
   stats: string
   visited: string
+  /** 老存档里没这一列，读出来是 undefined —— 走净化退化成空地 */
+  homestead?: string
 }
 
 /** 库里读出来的 JSON 也当外部输入校验：损坏就退化成空背包，不让坏数据进游戏。
@@ -40,6 +43,18 @@ function parseInventory(raw: string): InventorySlot[] {
     return []
   }
   return sanitizeInventory(v)
+}
+
+/** 家园布局同样当外部输入校验：损坏/越界/重叠的条目由净化规则丢掉 */
+function parseHomestead(raw: string | undefined): ReturnType<typeof sanitizeHomestead> {
+  if (raw === undefined) return sanitizeHomestead(undefined)
+  let v: unknown
+  try {
+    v = JSON.parse(raw)
+  } catch {
+    return sanitizeHomestead(undefined)
+  }
+  return sanitizeHomestead(v)
 }
 
 /**
@@ -172,15 +187,18 @@ export class Store implements ProfileRepository {
       if (!cols.some((c) => c.name === 'visited')) {
         this.db.exec(`ALTER TABLE players ADD COLUMN visited TEXT NOT NULL DEFAULT '[]'`)
       }
+      if (!cols.some((c) => c.name === 'homestead')) {
+        this.db.exec(`ALTER TABLE players ADD COLUMN homestead TEXT NOT NULL DEFAULT '{}'`)
+      }
 
       // 全部走 prepared statement，不拼接 SQL
       this.selectStmt = this.db.prepare(
-        'SELECT nickname, class, level, exp, hp, wuzhu, inventory, equipped, bounty, stats, visited'
+        'SELECT nickname, class, level, exp, hp, wuzhu, inventory, equipped, bounty, stats, visited, homestead'
         + ' FROM players WHERE id = ?',
       )
       this.upsertStmt = this.db.prepare(`
-        INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, equipped, bounty, stats, visited, updated_at)
-        VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @equipped, @bounty, @stats, @visited, @updatedAt)
+        INSERT INTO players (id, nickname, class, level, exp, hp, has_skill, wuzhu, inventory, equipped, bounty, stats, visited, homestead, updated_at)
+        VALUES (@id, @nickname, @cls, @level, @exp, @hp, @hasSkill, @wuzhu, @inventory, @equipped, @bounty, @stats, @visited, @homestead, @updatedAt)
         ON CONFLICT(id) DO UPDATE SET
           nickname = excluded.nickname,
           class = excluded.class,
@@ -194,6 +212,7 @@ export class Store implements ProfileRepository {
           bounty = excluded.bounty,
           stats = excluded.stats,
           visited = excluded.visited,
+          homestead = excluded.homestead,
           updated_at = excluded.updated_at
       `)
     } catch (err) {
@@ -218,6 +237,7 @@ export class Store implements ProfileRepository {
       bounty: parseBounty(row.bounty),
       stats: parseStats(row.stats),
       visited: parseVisited(row.visited),
+      homestead: parseHomestead(row.homestead),
     }
   }
 
@@ -239,6 +259,9 @@ export class Store implements ProfileRepository {
       bounty: JSON.stringify(p.bounty),
       stats: JSON.stringify(p.stats),
       visited: JSON.stringify(p.visited),
+      // 写库前再净化一次：老调用方/测试里没有这个字段时落空地，
+      // 而不是触发 NOT NULL；坏布局也不会原样进库
+      homestead: JSON.stringify(sanitizeHomestead(p.homestead)),
       updatedAt: Date.now(),
     })
   }

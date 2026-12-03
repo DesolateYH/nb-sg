@@ -6,6 +6,8 @@ import { bountyOf, isBountyId, type BountyState } from '../../bounty'
 import { sanitizeStats, type Stats } from '../../stats'
 import type { WaystationId } from '../../waystation'
 import { sanitizeVisited } from './visitedSanitize'
+import { sanitizeHomestead } from './homesteadSanitize'
+import type { HomesteadLayout } from '../../homestead/types'
 import type { ClassId, InventorySlot, PlayerState } from '../../types'
 
 /**
@@ -33,6 +35,8 @@ export interface SavedProfile {
   stats: Stats
   /** 踏勘过的驿站。老存档里没这一列，退化成「只有中心村」 */
   visited: WaystationId[]
+  /** 家园布局。老存档里没这一列，退化成空地 */
+  homestead: HomesteadLayout
 }
 
 /**
@@ -57,6 +61,8 @@ export function profileOf(p: PlayerState): SavedProfile {
     bounty: p.bounty ? { ...p.bounty } : null,
     stats: { ...p.stats },
     visited: [...p.visited],
+    // 容器复制一层，理由同上：净化结果与活着的角色不能共用数组
+    homestead: sanitizeHomestead(p.homestead),
   }
 }
 
@@ -129,6 +135,10 @@ export function restoreProfile(p: PlayerState, saved: SavedProfile): void {
   // 踏勘记录按外部输入净化：认不出的 id 丢掉、去重、保底含中心村。
   // 规则在 sanitizeVisited 里，与 Store.parseVisited 共用同一口径。
   p.visited = sanitizeVisited(saved.visited)
+  // 家园布局按外部输入净化，与 Store.parseHomestead 共用同一条口径。
+  // 离线待保存那份是 profileOf 的原样拷贝、绕过仓储，只有这里守得住：
+  // 重叠建筑 / 超地块坐标 / 原型键 id 一律进不了角色状态
+  p.homestead = sanitizeHomestead(saved.homestead)
 
   // 四条属性不进存档也不进协议：存了 level 与 equipped 就够，由它们现算。
   // 这一行必须排在 equipped 之后、夹血之前

@@ -26,11 +26,103 @@ import type { ErrorCode, ServerMsg } from '../shared/protocol'
 import type { DropState, PlayerState } from '../shared/types'
 import { addItem, consumeItem, consumeSlot, countOf, wuzhuAddSafe } from './inventory'
 import { bumpStat } from '../shared/stats'
+import { planExpand, planPlace, planRemove, planUpgrade } from '../shared/homestead/action'
+import { buildingDef } from '../shared/homestead/catalog'
+import type { HomesteadBuildingId } from '../shared/homestead/types'
 import { newPlayer, type Room } from './room'
 import type { ConnectionLimits } from './infrastructure/attemptLimiter'
 import type { ConnectionWatch } from './infrastructure/connectionWatch'
 
 const INPUT_QUEUE_MAX = 180
+
+/**
+ * 家园四件事：摆 / 升 / 拆 / 扩建。
+ *
+ * 规则与计费全在 `shared/homestead/action.ts`（两端同值的纯函数），这里只做
+ * 三件服务端才做的事：读角色、按结果扣五铢、写回并 markDirty（要落库）。
+ * 失败一律只发 notice，状态一个字节都不动。
+ */
+export function handleHomesteadPlace(
+  room: Room, playerId: string, id: HomesteadBuildingId, gx: number, gy: number,
+): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return
+  const r = planPlace(p.homestead, p.wuzhu, id, gx, gy)
+  if (!r.ok) {
+    room.events.push({ type: 'notice', playerId: p.id, text: `摆不了：${r.reason}` })
+    return
+  }
+  if (!wuzhuAddSafe(p.wuzhu, -r.cost)) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '五铢账目异常，这次操作取消' })
+    return
+  }
+  p.homestead = r.layout
+  p.wuzhu -= r.cost
+  room.markDirty(p.id)
+  room.events.push({
+    type: 'notice', playerId: p.id,
+    text: `${buildingDef(id)?.name ?? '建筑'}已放下（-${r.cost} 五铢）`,
+  })
+}
+
+export function handleHomesteadUpgrade(
+  room: Room, playerId: string, gx: number, gy: number,
+): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return
+  const r = planUpgrade(p.homestead, p.wuzhu, gx, gy)
+  if (!r.ok) {
+    room.events.push({ type: 'notice', playerId: p.id, text: `升不了：${r.reason}` })
+    return
+  }
+  if (!wuzhuAddSafe(p.wuzhu, -r.cost)) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '五铢账目异常，这次操作取消' })
+    return
+  }
+  p.homestead = r.layout
+  p.wuzhu -= r.cost
+  room.markDirty(p.id)
+  const built = r.layout.buildings.find((b) => b.gx === gx && b.gy === gy)
+  room.events.push({
+    type: 'notice', playerId: p.id,
+    text: `${buildingDef(built?.id)?.name ?? '建筑'}升到 ${built?.level ?? '?'} 级（-${r.cost} 五铢）`,
+  })
+}
+
+export function handleHomesteadRemove(
+  room: Room, playerId: string, gx: number, gy: number,
+): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return
+  const r = planRemove(p.homestead, gx, gy)
+  if (!r.ok) {
+    room.events.push({ type: 'notice', playerId: p.id, text: `拆不了：${r.reason}` })
+    return
+  }
+  p.homestead = r.layout
+  room.markDirty(p.id)
+  room.events.push({ type: 'notice', playerId: p.id, text: '已拆掉一栋' })
+}
+
+export function handleHomesteadExpand(room: Room, playerId: string): void {
+  const p = room.players.get(playerId)
+  if (!p || p.dead) return
+  const r = planExpand(p.homestead, p.wuzhu)
+  if (!r.ok) {
+    room.events.push({ type: 'notice', playerId: p.id, text: `扩不了：${r.reason}` })
+    return
+  }
+  if (!wuzhuAddSafe(p.wuzhu, -r.cost)) {
+    room.events.push({ type: 'notice', playerId: p.id, text: '五铢账目异常，这次操作取消' })
+    return
+  }
+  p.homestead = r.layout
+  p.wuzhu -= r.cost
+  room.markDirty(p.id)
+  room.events.push({
+    type: 'notice', playerId: p.id, text: `地块已扩建（-${r.cost} 五铢）`,
+  })
+}
 
 /**
  * 把地上那件东西塞进这个人的包里。**捡取规则只有这一处出处** ——
@@ -1283,6 +1375,18 @@ export function attachConnection(room: Room, ws: WebSocket, args: AttachArgs = {
         break
       case 'craft':
         handleCraft(room, playerId, msg.out)
+        break
+      case 'homesteadPlace':
+        handleHomesteadPlace(room, playerId, msg.id, msg.gx, msg.gy)
+        break
+      case 'homesteadUpgrade':
+        handleHomesteadUpgrade(room, playerId, msg.gx, msg.gy)
+        break
+      case 'homesteadRemove':
+        handleHomesteadRemove(room, playerId, msg.gx, msg.gy)
+        break
+      case 'homesteadExpand':
+        handleHomesteadExpand(room, playerId)
         break
       case 'partyInvite':
         handlePartyInvite(room, playerId, msg.id)

@@ -8,6 +8,8 @@ import { isBountyId, type BountyId, type BountyState } from './bounty'
 import { isWaystationId, type WaystationId } from './waystation'
 import { isGatherId } from './gather'
 import { isRecipeId } from './craft'
+import { isBuildingId } from './homestead/catalog'
+import type { HomesteadBuildingId, HomesteadLayout } from './homestead/types'
 import type { Stats } from './stats'
 import type { StatusId } from './status'
 import type {
@@ -133,6 +135,14 @@ export type ClientMsg =
   | { t: 'gather'; id: string }
   /** 在铁匠面前打造一件。out 是配方 id（= 造出来那件东西的 itemId） */
   | { t: 'craft'; out: ItemId }
+  /** 在自家地基上摆一栋。id 收窄到建筑目录，坐标是安全整数；能不能摆由服务端判 */
+  | { t: 'homesteadPlace'; id: HomesteadBuildingId; gx: number; gy: number }
+  /** 拆掉盖在 (gx, gy) 上的那栋 */
+  | { t: 'homesteadRemove'; gx: number; gy: number }
+  /** 升一格子上那栋 */
+  | { t: 'homesteadUpgrade'; gx: number; gy: number }
+  /** 买一次扩建（五铢从角色身上扣） */
+  | { t: 'homesteadExpand' }
   /** 邀请某人组队 */
   | { t: 'partyInvite'; id: string }
   /** 接受收到的那封邀请 */
@@ -202,6 +212,9 @@ export interface SelfNet {
    * 只发 id：名字、坐标、车费全在 WAYSTATIONS 那张静态表里，两端都有
    */
   visited: WaystationId[]
+  /** 自己的家园布局。**服务端的账**：摆了什么、扩建几次客户端推不出来，所以要发。
+   *  客户端只用它画家园页与地基预览，改动一律回服务端落库 */
+  homestead: HomesteadLayout
   /** 自己的完整战绩。榜上只要击杀数，那一项另走 PlayerNet */
   stats: Stats
   /**
@@ -512,6 +525,10 @@ function parseInput(v: unknown): Input | null {
  * 把一条原始 WS 文本解析成受信任的 ClientMsg。
  * 任何不符合形状的输入一律返回 null —— 调用方据此丢弃或断连。
  */
+/** 家园格坐标：先要求 number（isSafeInteger 不会把 unknown 收窄），再要求安全整数 */
+const safeCell = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isSafeInteger(v) ? v : null
+
 export function parseClientMsg(raw: string): ClientMsg | null {
   let v: unknown
   try {
@@ -614,6 +631,23 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (!isRecipeId(o.out)) return null
       return { t: 'craft', out: o.out }
     }
+    case 'homesteadPlace': {
+      if (!isBuildingId(o.id)) return null
+      // 坐标必须是安全整数：小数 / NaN / 字符串会让格子索引静默失配
+      const gx = safeCell(o.gx)
+      const gy = safeCell(o.gy)
+      if (gx === null || gy === null) return null
+      return { t: 'homesteadPlace', id: o.id, gx, gy }
+    }
+    case 'homesteadRemove':
+    case 'homesteadUpgrade': {
+      const gx = safeCell(o.gx)
+      const gy = safeCell(o.gy)
+      if (gx === null || gy === null) return null
+      return { t: o.t, gx, gy }
+    }
+    case 'homesteadExpand':
+      return { t: 'homesteadExpand' }
     case 'partyInvite': {
       if (typeof o.id !== 'string' || o.id.length === 0 || o.id.length > 64) return null
       return { t: 'partyInvite', id: o.id }

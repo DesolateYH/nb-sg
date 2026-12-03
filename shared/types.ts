@@ -3,6 +3,7 @@ import type { Equipped } from './equip'
 import type { BountyState } from './bounty'
 import type { WaystationId } from './waystation'
 import type { Stats } from './stats'
+import type { HomesteadLayout } from './homestead/types'
 
 /**
  * 官方共 6 个基础职业：剑侍、豪杰、阴阳士、仙术士、游侠、唤灵
@@ -168,6 +169,12 @@ export interface PlayerState {
    * 传送页开局就点满，探索这件事直接消失。见 shared/waystation.ts
    */
   visited: WaystationId[]
+  /**
+   * 自己的家园布局。**进存档也进协议** —— 摆了什么、扩建几次是服务端的账，
+   * 客户端推不出来（和 equipped / visited 同一类）。等级本身不存，由
+   * 繁荣度与扩建次数现算，见 shared/homestead/expansion.ts。
+   */
+  homestead: HomesteadLayout
   /** 累计战绩。**进存档**，也有一部分（击杀数）进协议给榜用 */
   stats: Stats
   /**

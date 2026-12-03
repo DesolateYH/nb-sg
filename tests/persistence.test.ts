@@ -18,6 +18,7 @@ afterEach(() => {
 
 const PROFILE: SavedProfile = {
   visited: ['cun', 'xigu2'],
+  homestead: { buildings: [{ id: 'zhuzhai', gx: 4, gy: 4, level: 2 }], expansions: 1 },
   nickname: '赵子龙',
   cls: 'jianshi',
   level: 3,

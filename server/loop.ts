@@ -423,6 +423,11 @@ export function buildSelf(room: Room, clientId: string): SelfNet {
     equipped: { ...me.equipped },
     bounty: me.bounty ? { ...me.bounty } : null,
     visited: [...me.visited],
+    // 嵌套容器同样拷一层：快照不该和房间里的真人共享数组
+    homestead: {
+      buildings: me.homestead.buildings.map((b) => ({ ...b })),
+      expansions: me.homestead.expansions,
+    },
     stats: { ...me.stats },
     // 没组队时发空数组而不是 [自己]，见 SelfNet.party 的说明
     party: room.inParty(clientId) ? room.partyOf(clientId) : [],

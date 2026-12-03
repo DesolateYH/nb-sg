@@ -19,6 +19,7 @@ const BASE: SavedProfile = {
   bounty: null,
   stats: { kills: 0, elites: 0, deaths: 0, bounties: 0 },
   visited: ['cun'],
+  homestead: { buildings: [], expansions: 0 },
 }
 
 /** 一份从外部混进来的坏背包：原型键、坏数量、货币、null、超上限、不可堆叠多件 */

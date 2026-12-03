@@ -15,6 +15,7 @@ const PROFILE: SavedProfile = {
   bounty: { id: 'zhuyeqing', killed: 3 },
   stats: { kills: 12, elites: 1, deaths: 2, bounties: 3 },
   visited: ['cun', 'xigu2'],
+  homestead: { buildings: [], expansions: 0 },
 }
 
 /** 内存仓储，随时可以掐断写入 —— 「写盘失败」这件事只有这样才验得出 */
