@@ -110,6 +110,7 @@
         margin-top: 10px; }
       /* 第三行是补充说明而不是按键表，压暗一档，扫一眼时不和上面两行抢 */
       #hint .dim { color: #5f6474; }
+      #updated-at { margin: 6px 0 0 0; font-size: 11px; color: #5f6474; text-align: center; }
       /* 键帽。原来键位和说明是同一种字，一行「Q 技能 S 停手 D 金创药」读起来
          是一串没有断句的字；给键位套个键帽，眼睛才分得开哪个是键哪个是功能 */
       #hint kbd { display: inline-block; min-width: 1.6em; margin: 0 5px 0 12px;
@@ -358,6 +359,8 @@
         见 client/ui/keyHints.ts 与 tests/keyHints.test.ts。
       -->
       <p id="hint"></p>
+      <!-- 页脚「最后更新」：由 main.ts 用 document.lastModified 填入；无效时保持 hidden -->
+      <p id="updated-at" hidden></p>
     </form>
     <script type="module" src="./main.ts"></script>
   </body>
