@@ -19,6 +19,14 @@ export function minimapSteps(dxPx: number, dyPx: number, rectW: number): number 
   return Number.isFinite(steps) ? steps : null
 }
 
+/** 世界位移 (dxW, dyW) 在宽 rectW 的小地图上的像素位移（minimapSteps 的逆）；坏输入为 null */
+export function worldToMinimapPx(dxW: number, dyW: number, rectW: number): { dx: number; dy: number } | null {
+  if (!Number.isFinite(dxW) || !Number.isFinite(dyW)) return null
+  if (!Number.isFinite(rectW) || rectW <= 0) return null
+  const s = rectW / MAP_W
+  return { dx: dxW * s, dy: dyW * s }
+}
+
 /** 「约 571 步」；坏输入为空串 */
 export function minimapDistanceText(dxPx: number, dyPx: number, rectW: number): string {
   const steps = minimapSteps(dxPx, dyPx, rectW)
