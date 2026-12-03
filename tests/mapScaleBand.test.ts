@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextBandGap } from '../client/ui/mapScaleBand'
+import { bandGapText, nextBandGap } from '../client/ui/mapScaleBand'
 import { CENTER_X, CENTER_Y, RING_INNER } from '../shared/constants'
 import { ringAt, ringRadiusAt } from '../shared/map'
 
@@ -28,5 +28,18 @@ describe('nextBandGap — 到外一带边界还有多远', () => {
 
   it('非有限坐标返回 null', () => {
     expect(nextBandGap(NaN, CENTER_Y)).toBeNull()
+  })
+})
+
+describe('bandGapText — 「离溪谷还有 120 步」', () => {
+  it('写出外一带的带名与取整后的距离', () => {
+    const x = CENTER_X + 1000
+    const expected = Math.round(ringRadiusAt(RING_INNER, 0) - 1000)
+    expect(bandGapText(x, CENTER_Y)).toBe(`离溪谷还有 ${expected} 步`)
+  })
+
+  it('最外带与坏坐标返回空串', () => {
+    expect(bandGapText(0, 0)).toBe('')
+    expect(bandGapText(NaN, CENTER_Y)).toBe('')
   })
 })
