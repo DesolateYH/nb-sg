@@ -7,7 +7,7 @@
  * 计划调用方：图鉴详情的进化链一行（尚未接线）。
  */
 import { PET_SPECIES, isPetId } from './pet'
-import type { PetId } from './pet'
+import type { PetId, PetSpecies } from './pet'
 
 export interface PetChainStep {
   readonly form: PetId
@@ -26,8 +26,8 @@ export function petChainOf(id: unknown): PetChainStep[] {
   let cur: PetId | null = id
   while (cur !== null && out.length < MAX_STEPS && !seen.has(cur)) {
     seen.add(cur)
-    const s = PET_SPECIES[cur]
-    const last = !s.evolveTo || s.evolveAt <= 0
+    const s: PetSpecies = PET_SPECIES[cur]
+    const last: boolean = !s.evolveTo || s.evolveAt <= 0
     out.push({ form: cur, name: s.name, evolveAt: last ? 0 : s.evolveAt })
     cur = last ? null : s.evolveTo
   }
