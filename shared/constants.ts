@@ -143,7 +143,7 @@ export const PICKUP_RANGE = 60
 export const DROP_SCATTER_R = 20
 export const INVENTORY_SLOTS = 8
 /**
- * 技能栏格子上限。当前最长的职业有 7 招（剑侍 / 豪杰 / 阴阳士），留一格余量。
+ * 技能栏格子上限。当前最长的职业是游侠，招式数已达到这个上限。
  * **协议层用它做 cast.slot 的边界检查** —— slot 是不受信任的输入。
  */
 // 游侠补入御箭阵、炙火长箭、风驰箭走、箭无虚发、星火长羽、万箭穿心后达到 14 招。
