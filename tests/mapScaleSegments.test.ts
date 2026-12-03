@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { routeShareText, segmentCount, segmentLeft, segmentOf, segmentText } from '../client/ui/mapScaleSegments'
+import { routeShareText, segmentCount, segmentLeft, segmentOf, segmentText, segmentTickFractions } from '../client/ui/mapScaleSegments'
 
 describe('segmentCount — 长路线按整段数切开', () => {
   it('不足整段的尾巴也单算一段（向上取整）', () => {
@@ -69,6 +69,22 @@ describe('segmentText — 「第 2/4 段，本段还剩 250 步」', () => {
   it('空路线或坏输入返回空串', () => {
     expect(segmentText(NaN, 1000, 300)).toBe('')
     expect(segmentText(0, 0, 300)).toBe('')
+  })
+})
+
+describe('segmentTickFractions — 段与段之间的分隔位置（占全程的比例）', () => {
+  it('1000 步按 300 步一段，分隔在 30%、60%、90%', () => {
+    const f = segmentTickFractions(1000, 300)
+    expect(f).toHaveLength(3)
+    expect(f[0]).toBeCloseTo(0.3)
+    expect(f[1]).toBeCloseTo(0.6)
+    expect(f[2]).toBeCloseTo(0.9)
+  })
+
+  it('只有一段或空路线时没有分隔', () => {
+    expect(segmentTickFractions(900, 1000)).toEqual([])
+    expect(segmentTickFractions(0, 300)).toEqual([])
+    expect(segmentTickFractions(NaN, 300)).toEqual([])
   })
 })
 
