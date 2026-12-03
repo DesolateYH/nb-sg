@@ -41,6 +41,9 @@ function copyItems<T extends { id: string; x: number; y: number }>(items: T[]): 
  */
 export class Interpolator<T extends { id: string; x: number; y: number }> {
   private frames: Frame<T>[] = []
+  // 帧一旦入队就不再改写，按帧记住它的 id 索引：同一旧帧被连续多次取样时
+  // 只建一次（原来每个渲染帧都为旧帧重建一张 Map）。clear 换掉帧对象即失效。
+  private indexByFrame = new WeakMap<Frame<T>, Map<string, T>>()
   // 正常快照时间是单调递增的，反向扫括号才成立。push 只校验有限性，
   // 调用方仍可能塞进乱序时刻；那种情况退回原来的从前往后扫，逐位不变。
   private timesMonotonic = true
@@ -78,6 +81,16 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
     this.frames = []
     this.timesMonotonic = true
     this.lastPushedMs = -Infinity
+  }
+
+  private indexOf(frame: Frame<T>): Map<string, T> {
+    let idx = this.indexByFrame.get(frame)
+    if (!idx) {
+      idx = new Map<string, T>()
+      for (const e of frame.items) idx.set(e.id, e)
+      this.indexByFrame.set(frame, idx)
+    }
+    return idx
   }
 
   sample(renderTimeMs: number): T[] {
@@ -129,8 +142,7 @@ export class Interpolator<T extends { id: string; x: number; y: number }> {
 
     // 直接填 Map 而不是先 items.map() 出 [id,e] 中间数组再喂进去：
     // sample 每渲染帧都跑，那一瞬的数组纯属垃圾（实体数 = 数组长度）。
-    const olderById = new Map<string, T>()
-    for (const e of older.items) olderById.set(e.id, e)
+    const olderById = this.indexOf(older)
     return newer.items.map((cur) => {
       const prev = olderById.get(cur.id)
       // 新出现的实体没有历史，直接用当前帧——但**仍然要拷一层**：
