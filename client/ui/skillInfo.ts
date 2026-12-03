@@ -23,39 +23,42 @@ function describeApplies(list: StatusApply[] | undefined): string[] {
       const trigger = def.trigger
         ? `，叠满 ${def.maxStacks ?? 1} 层触发${STATUSES[def.trigger.id]?.name ?? def.trigger.id} ${def.trigger.duration} 秒`
         : ''
+    // mag 为 NaN/±Infinity 时按缺省处理：`??` 只挡 null/undefined，不挡 NaN，
+    // 否则技能页会印出「可吸收 NaN 点」。其它输入（含字符串）原样保留。
+    const mag = typeof a.mag === 'number' && !Number.isFinite(a.mag) ? undefined : a.mag
     switch (def.effect) {
       case 'dot':
-        return `${def.name} 每 ${def.interval} 秒 −${a.mag ?? 0}，持续 ${a.duration} 秒${cap}${trigger}`
+        return `${def.name} 每 ${def.interval} 秒 −${mag ?? 0}，持续 ${a.duration} 秒${cap}${trigger}`
       case 'regen':
-        return `${def.name} 每 ${def.interval} 秒 +${a.mag ?? 0}，持续 ${a.duration} 秒${cap}${trigger}`
+        return `${def.name} 每 ${def.interval} 秒 +${mag ?? 0}，持续 ${a.duration} 秒${cap}${trigger}`
       case 'moveMul':
-        return `${def.name} 移速 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}${trigger}`
+        return `${def.name} 移速 ×${mag ?? 1}，持续 ${a.duration} 秒${cap}${trigger}`
       case 'actionBlock':
         return `${def.name} ${a.duration} 秒${cap}${trigger}`
       case 'dmgTakenMul':
-        return `${def.name} 受伤 ×${a.mag ?? 1}，持续 ${a.duration} 秒${cap}${trigger}`
+        return `${def.name} 受伤 ×${mag ?? 1}，持续 ${a.duration} 秒${cap}${trigger}`
       case 'healTakenMul':
-        return `${def.name} 受治疗 ×${a.mag ?? 1}，最多 ${def.maxStacks ?? 1} 层，持续 ${a.duration} 秒`
+        return `${def.name} 受治疗 ×${mag ?? 1}，最多 ${def.maxStacks ?? 1} 层，持续 ${a.duration} 秒`
       case 'attrDown':
-        return `${def.name} ${(def.attrs ?? []).join('/')} −${a.mag ?? 0}，持续 ${a.duration} 秒`
+        return `${def.name} ${(def.attrs ?? []).join('/')} −${mag ?? 0}，持续 ${a.duration} 秒`
       case 'dmgDealtMul':
-        return `${def.name} 造成伤害 ×${a.mag ?? 1}，最多 ${def.maxStacks ?? 1} 层，持续 ${a.duration} 秒`
+        return `${def.name} 造成伤害 ×${mag ?? 1}，最多 ${def.maxStacks ?? 1} 层，持续 ${a.duration} 秒`
       case 'absorb':
-        return `${def.name} 可吸收 ${a.mag ?? 0} 点伤害，持续 ${a.duration} 秒`
+        return `${def.name} 可吸收 ${mag ?? 0} 点伤害，持续 ${a.duration} 秒`
       case 'accuracyDown':
-        return `${def.name} 命中 ${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
+        return `${def.name} 命中 ${mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
       case 'accuracyUp':
-        return `${def.name} 命中 +${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
+        return `${def.name} 命中 +${mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
       case 'evasionUp':
-        return `${def.name} 回避 +${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
+        return `${def.name} 回避 +${mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
       case 'reflect':
-        return `${def.name} 反弹所受伤害的 ${Math.round((a.mag ?? 0) * 100)}%，持续 ${a.duration} 秒${cap}${trigger}`
+        return `${def.name} 反弹所受伤害的 ${Math.round((mag ?? 0) * 100)}%，持续 ${a.duration} 秒${cap}${trigger}`
       case 'defenseDown':
-        return `${def.name} 防御 −${a.mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
+        return `${def.name} 防御 −${mag ?? 0} 点，持续 ${a.duration} 秒${cap}${trigger}`
       case 'controlImmune':
         return `${def.name} 免疫控制与减速，持续 ${a.duration} 秒${cap}${trigger}`
       case 'statusResist':
-        return `${def.name} 异常持续时间 −${Math.round((a.mag ?? 0) * 100)}%，持续 ${a.duration} 秒${cap}${trigger}`
+        return `${def.name} 异常持续时间 −${Math.round((mag ?? 0) * 100)}%，持续 ${a.duration} 秒${cap}${trigger}`
       case 'taunt':
         return `${def.name} 强制敌人锁定自己，持续 ${a.duration} 秒${cap}${trigger}`
     }
