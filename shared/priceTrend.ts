@@ -102,3 +102,20 @@ export function trendSentence(reading: TrendReading | null): string {
   const size = Math.abs(pct)
   return `近 24 小时成交价由 ${reading.first} ${word} ${reading.last}，${verb} ${size}%`
 }
+
+/** 行情稳定度的分档上限（价差百分比）。⚠ demo 自创：10 以内稳定，30 以内波动，其余剧烈 */
+export const STABLE_MAX_SPREAD_PCT = 10
+export const VOLATILE_MAX_SPREAD_PCT = 30
+
+export type VolatilityTier = '稳定' | '波动' | '剧烈'
+
+/**
+ * 按 marketQuote 的价差百分比（spreadPct）给行情分档。非负有限整数才有意义，
+ * 负数、小数、非有限返回 null。
+ */
+export function volatilityTier(spreadPct: number): VolatilityTier | null {
+  if (!Number.isSafeInteger(spreadPct) || spreadPct < 0) return null
+  if (spreadPct <= STABLE_MAX_SPREAD_PCT) return '稳定'
+  if (spreadPct <= VOLATILE_MAX_SPREAD_PCT) return '波动'
+  return '剧烈'
+}
