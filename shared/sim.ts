@@ -12,6 +12,7 @@ import {
 import type {
   Command, MobState, PlayerState, ProjectileState, SimAction, Waypoint,
 } from './types'
+import type { PlacedBuilding } from './homestead/types'
 
 /** 秒计定时器递减，不会变负 */
 function tickDown(v: number, dt: number): number {
@@ -309,6 +310,15 @@ export function stepPlayer(
   return actions
 }
 
+/** 逐栋复制。**不用 Array.prototype.map**：reconcile 每 tick 都跑 clonePlayer，
+ *  tests/perfReconcilerMap.test.ts 把 reconcile 期间的 map 调用数钉了上界 */
+function cloneBuildings(list: readonly PlacedBuilding[] | undefined): PlacedBuilding[] {
+  if (!Array.isArray(list)) return []
+  const out: PlacedBuilding[] = []
+  for (const b of list) out.push({ ...b })
+  return out
+}
+
 export function clonePlayer(p: PlayerState): PlayerState {
   // path / moveTarget / castTarget 必须深拷贝：和解会把 clone 当新基准再重放一遍，
   // 浅拷贝会让重放里的 path.shift() 改到原件上，纠偏距离就不再是 0。
@@ -325,7 +335,7 @@ export function clonePlayer(p: PlayerState): PlayerState {
     // homestead 是嵌套容器：重放/和解改了布局不能倒灌回原件。
     // 老测试夹具可能没有这个字段（类型之外的运行时输入），按空地退化
     homestead: {
-      buildings: p.homestead?.buildings?.map((b) => ({ ...b })) ?? [],
+      buildings: cloneBuildings(p.homestead?.buildings),
       expansions: Number.isSafeInteger(p.homestead?.expansions)
         ? (p.homestead?.expansions as number) : 0,
     },
