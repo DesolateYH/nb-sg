@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { pickRulerStep, RULER_STEPS, rulerPx } from '../client/ui/mapScaleRuler'
+import { pickRulerStep, RULER_STEPS, rulerBar, rulerPx } from '../client/ui/mapScaleRuler'
 import { MAP_W } from '../shared/constants'
+
+const RECT_W = 168
 
 describe('pickRulerStep — 小地图比例尺的整步长', () => {
   it('在给定像素预算内挑最大的整步长', () => {
@@ -31,6 +33,17 @@ describe('pickRulerStep — 小地图比例尺的整步长', () => {
     expect(pickRulerStep(168, Infinity)).toBe(0)
     expect(pickRulerStep(-1, 40)).toBe(0)
     expect(pickRulerStep(168, -5)).toBe(0)
+  })
+})
+
+describe('rulerBar — 按预算选出的整步比例尺', () => {
+  it('挑出的整步、像素长与标签对得上', () => {
+    const b = rulerBar(RECT_W, 40)
+    expect(b).toEqual({ step: 2000, px: rulerPx(RECT_W, 2000), label: '2000 步' })
+  })
+
+  it('一步都放不下时整步为 0、标签为空', () => {
+    expect(rulerBar(RECT_W, 0.001)).toEqual({ step: 0, px: 0, label: '' })
   })
 })
 
