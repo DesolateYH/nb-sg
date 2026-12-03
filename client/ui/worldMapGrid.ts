@@ -25,3 +25,27 @@ export function worldMapGridLines(l: MapLayout): GridLines {
   for (let k = 1; k * GRID_CELL < MAP_H; k++) ys.push(toMap(0, k * GRID_CELL, l).y)
   return { xs, ys }
 }
+
+export interface GridLabel {
+  /** 方格编号，如 B4 */
+  ref: string
+  /** 该格中心的屏幕坐标 */
+  x: number
+  y: number
+}
+
+/** 每格一个编号标注点，取格中心投影；共 8×8 = 64 格 */
+export function worldMapGridLabels(l: MapLayout): GridLabel[] {
+  const out: GridLabel[] = []
+  const cols = Math.round(MAP_W / GRID_CELL)
+  const rows = Math.round(MAP_H / GRID_CELL)
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < rows; r++) {
+      const wx = c * GRID_CELL + GRID_CELL / 2
+      const wy = r * GRID_CELL + GRID_CELL / 2
+      const p = toMap(wx, wy, l)
+      out.push({ ref: `${String.fromCharCode(65 + c)}${r + 1}`, x: p.x, y: p.y })
+    }
+  }
+  return out
+}
