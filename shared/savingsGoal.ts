@@ -1,3 +1,5 @@
+import { STOCK } from './npc'
+
 /**
  * 攒钱目标：按每小时进账估算攒到一件货还要多久（纯数据）。
  *
@@ -17,4 +19,30 @@ export function savingsEtaMin(balance: number, price: number, perHour: number): 
   if (typeof perHour !== 'number' || !Number.isFinite(perHour) || perHour <= 0) return null
   if (balance >= price) return 0
   return Math.ceil(((price - balance) * 60) / perHour)
+}
+
+export interface SavingsTarget {
+  itemId: string
+  /** 货郎售价 */
+  price: number
+  etaMin: number
+}
+
+/**
+ * 下一件要攒的货：货郎卖的东西里，余额还买不起的那件中最便宜的一件（先攒便宜的，见效快）。
+ * 价格相同按货郎售价表的书写顺序。全都买得起、或每小时进账非法返回 null。
+ */
+export function nextSavingsTarget(balance: number, perHour: number): SavingsTarget | null {
+  if (!Number.isSafeInteger(balance) || balance < 0) return null
+  let best: { itemId: string; price: number } | null = null
+  for (const id of Object.keys(STOCK)) {
+    const price = STOCK[id as keyof typeof STOCK]
+    if (typeof price !== 'number' || !Number.isSafeInteger(price) || price < 1) continue
+    if (price <= balance) continue
+    if (best === null || price < best.price) best = { itemId: id, price }
+  }
+  if (best === null) return null
+  const etaMin = savingsEtaMin(balance, best.price, perHour)
+  if (etaMin === null) return null
+  return { itemId: best.itemId, price: best.price, etaMin }
 }
