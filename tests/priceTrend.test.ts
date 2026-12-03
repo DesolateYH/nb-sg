@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MARKET_WINDOW_MS } from '../shared/marketQuote'
-import { trendChangePct, trendDirection, trendReading } from '../shared/priceTrend'
+import { trendChangePct, trendDirection, trendReading, trendSentence } from '../shared/priceTrend'
 
 const NOW = 10 * MARKET_WINDOW_MS
 
@@ -72,5 +72,24 @@ describe('trendDirection 持平带：|涨跌幅| 小于 5% 算持平', () => {
     expect(trendDirection(null)).toBeNull()
     expect(trendDirection(NaN)).toBeNull()
     expect(trendDirection(2.5)).toBeNull()
+  })
+})
+
+describe('trendSentence 一句走势读数', () => {
+  it('涨、跌各说一种，写清首价与现价', () => {
+    expect(trendSentence({ first: 36, last: 40, count: 2 }))
+      .toBe('近 24 小时成交价由 36 涨到 40，涨 11%')
+    expect(trendSentence({ first: 40, last: 36, count: 2 }))
+      .toBe('近 24 小时成交价由 40 跌到 36，跌 10%')
+  })
+
+  it('持平带内说持平，并给出现价', () => {
+    expect(trendSentence({ first: 100, last: 102, count: 3 }))
+      .toBe('近 24 小时成交价大致持平，约 102 五铢')
+  })
+
+  it('没有读数（null）或涨跌幅算不出时返回空串', () => {
+    expect(trendSentence(null)).toBe('')
+    expect(trendSentence({ first: 0, last: 40, count: 2 })).toBe('')
   })
 })
