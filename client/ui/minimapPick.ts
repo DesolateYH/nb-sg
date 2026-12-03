@@ -1,6 +1,6 @@
 import { MAP_H, MAP_W } from '../../shared/constants'
 import type { Rect } from './hudLayout'
-import { gridRef } from './mapScaleGrid'
+import { gridCaptionText, gridRef } from './mapScaleGrid'
 import { bearingLabel } from './navHints'
 
 /**
@@ -38,6 +38,13 @@ export function minimapPickBearingText(
   const bearing = bearingLabel(dx, dy)
   if (!bearing) return ''
   return `${bearing} · 约 ${Math.round(Math.hypot(dx, dy))} 步`
+}
+
+/** 点选处的格号加九宫方位，「B4 格 · 位于全图西部」；点不到有效位置为空串 */
+export function minimapPickCaption(px: number, py: number, rect: Rect): string {
+  const w = minimapToWorld(px, py, rect)
+  if (!w) return ''
+  return gridCaptionText(w.x, w.y)
 }
 
 /** 点选处所在的格号（如 E5）；点不到有效位置为空串 */

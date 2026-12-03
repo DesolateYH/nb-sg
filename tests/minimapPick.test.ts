@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { minimapPickBearingText, minimapPickRef, minimapToWorld } from '../client/ui/minimapPick'
+import { minimapPickBearingText, minimapPickCaption, minimapPickRef, minimapToWorld } from '../client/ui/minimapPick'
 import { bearingLabel } from '../client/ui/navHints'
 import { MAP_H, MAP_W } from '../shared/constants'
 import type { Rect } from '../client/ui/hudLayout'
@@ -42,6 +42,19 @@ describe('minimapPickBearingText — 从所在位置去点选处的方位与距�
   it('坏点选或坏坐标返回空串', () => {
     expect(minimapPickBearingText(NaN, 0, RECT, 0, 0)).toBe('')
     expect(minimapPickBearingText(RECT.x, RECT.y, RECT, NaN, 0)).toBe('')
+  })
+})
+
+describe('minimapPickCaption — 点选处的「B4 格 · 位于全图西部」', () => {
+  it('按点选换回的世界坐标写出格号与方位', () => {
+    // 世界坐标 (1900, 3700) 对应的小地图像素
+    const px = RECT.x + (1900 / MAP_W) * RECT.w
+    const py = RECT.y + (3700 / MAP_H) * RECT.h
+    expect(minimapPickCaption(px, py, RECT)).toBe('B4 格 · 位于全图西部')
+  })
+
+  it('坏点选返回空串', () => {
+    expect(minimapPickCaption(NaN, 0, RECT)).toBe('')
   })
 })
 
