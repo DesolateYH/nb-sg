@@ -19,17 +19,22 @@ export const CODEX_CATEGORY_LABEL: Record<CodexCategory, string> = {
   mob: '怪物', equip: '装备', gather: '采集', landmark: '地标',
 }
 
+/** NaN/±Infinity 的计数按 0 显示；其它值原样保留。 */
+function finiteCount(v: unknown): unknown {
+  return typeof v === 'number' && !Number.isFinite(v) ? 0 : v
+}
+
 /** 顶部那一行：图鉴 3/29 · 10% */
 export function codexHeaderText(p: CodexProgress | null | undefined): string {
   if (!p || typeof p !== 'object') return '图鉴 0/0 · 0%'
-  return `图鉴 ${p.lit}/${p.total} · ${p.percent}%`
+  return `图鉴 ${finiteCount(p.lit)}/${finiteCount(p.total)} · ${finiteCount(p.percent)}%`
 }
 
 /** 分类小计那一行：怪物 2/5 */
 export function codexCategoryText(p: CodexProgress | null | undefined, c: CodexCategory): string {
   const label = CODEX_CATEGORY_LABEL[c] ?? ''
   const n = p && p.byCategory && p.byCategory[c] ? p.byCategory[c] : { lit: 0, total: 0 }
-  return `${label} ${n.lit}/${n.total}`
+  return `${label} ${finiteCount(n.lit)}/${finiteCount(n.total)}`
 }
 
 /**
