@@ -140,6 +140,37 @@ export function weeklyLedgerBreakdown(
   return rows
 }
 
+export interface IncomeShare {
+  reason: LedgerReason
+  label: string
+  /** 整数百分比；同一周内所有进账来源的占比合计恰为 100 */
+  percent: number
+}
+
+/**
+ * 进账来源占比（最大余数法）：先按金额向下取整百分比，再把剩下的几个百分点
+ * 分给小数部分最大的来源，同余数按原因表顺序。出账原因不计。没有进账返回空数组。
+ */
+export function incomeShare(rows: readonly ReasonTotal[]): IncomeShare[] {
+  if (!Array.isArray(rows)) return []
+  const inc = rows.filter((r) => r && r.dir === 1 && Number.isSafeInteger(r.amount) && r.amount > 0)
+  const total = inc.reduce((s, r) => s + BigInt(r.amount), 0n)
+  if (total === 0n) return []
+  const parts = inc.map((r) => {
+    const scaled = BigInt(r.amount) * 100n
+    return { r, q: scaled / total, rem: scaled % total }
+  })
+  let left = 100n - parts.reduce((s, p) => s + p.q, 0n)
+  const order = parts.map((_, i) => i).sort((a, b) =>
+    parts[b].rem > parts[a].rem ? 1 : parts[b].rem < parts[a].rem ? -1 : a - b)
+  for (const i of order) {
+    if (left <= 0n) break
+    parts[i].q += 1n
+    left -= 1n
+  }
+  return parts.map((p) => ({ reason: p.r.reason, label: p.r.label, percent: Number(p.q) }))
+}
+
 /**
  * 本周与上周净额比较的一行读数。cur 为 null（周号非法 / 无数据）时返回空串。
  * 上周无数据时只报本周净额，进账或出账用不同措辞。

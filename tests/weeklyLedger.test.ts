@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   type LedgerEntry,
+  type LedgerReason,
   LEDGER_REASONS,
   WEEK_MS,
   isLedgerReason,
@@ -8,6 +9,7 @@ import {
   weekOf,
   weeklyLedger,
   weeklyLedgerBreakdown,
+  incomeShare,
   weekDeltaText,
 } from '../shared/weeklyLedger'
 
@@ -124,6 +126,32 @@ describe('weeklyLedgerBreakdown 按原因拆分', () => {
   it('空账本给空数组；周号非法返回 null', () => {
     expect(weeklyLedgerBreakdown([], 3)).toEqual([])
     expect(weeklyLedgerBreakdown([], -2)).toBeNull()
+  })
+})
+
+describe('incomeShare 进账来源占比，整数百分比合计恰为 100', () => {
+  const row = (reason: LedgerReason, amount: number) => ({
+    reason,
+    label: LEDGER_REASONS[reason].label,
+    dir: LEDGER_REASONS[reason].dir,
+    amount,
+  })
+
+  it('三等分时最大余数法补齐：34 + 33 + 33，余数先给表内靠前的', () => {
+    const shares = incomeShare([
+      row('shop_sell', 1),
+      row('mob_drop', 1),
+      row('bounty', 1),
+    ])
+    expect(shares.map((s) => s.percent)).toEqual([34, 33, 33])
+    expect(shares.reduce((s, x) => s + x.percent, 0)).toBe(100)
+  })
+
+  it('出账原因不参与占比；没有进账时返回空数组', () => {
+    expect(incomeShare([row('shop_buy', 50), row('mob_drop', 50)]).map((s) => s.reason))
+      .toEqual(['mob_drop'])
+    expect(incomeShare([row('stall_fee', 9)])).toEqual([])
+    expect(incomeShare([])).toEqual([])
   })
 })
 
