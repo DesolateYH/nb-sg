@@ -31,3 +31,22 @@ export function edgeGaps(x: number, y: number): EdgeGaps | null {
     east: MAP_W - cx,
   }
 }
+
+export type EdgeSide = 'north' | 'south' | 'west' | 'east'
+
+export interface NearestEdge {
+  side: EdgeSide
+  dist: number
+}
+
+/** 离玩家最近的那条边；并列时按 北、南、西、东 的顺序取先出现者。非有限坐标返回 null */
+export function nearestEdge(x: number, y: number): NearestEdge | null {
+  const g = edgeGaps(x, y)
+  if (!g) return null
+  const order: EdgeSide[] = ['north', 'south', 'west', 'east']
+  let best: NearestEdge = { side: 'north', dist: g.north }
+  for (const side of order) {
+    if (g[side] < best.dist) best = { side, dist: g[side] }
+  }
+  return best
+}

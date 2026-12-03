@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edgeGaps } from '../client/ui/mapScaleEdge'
+import { edgeGaps, nearestEdge } from '../client/ui/mapScaleEdge'
 import { MAP_H, MAP_W } from '../shared/constants'
 
 describe('edgeGaps — 到全图四条边的距离', () => {
@@ -29,5 +29,21 @@ describe('edgeGaps — 到全图四条边的距离', () => {
   it('非有限坐标返回 null', () => {
     expect(edgeGaps(NaN, 10)).toBeNull()
     expect(edgeGaps(10, Infinity)).toBeNull()
+  })
+})
+
+describe('nearestEdge — 离玩家最近的那条边', () => {
+  it('靠近哪条边就报哪条边与距离', () => {
+    expect(nearestEdge(9000, 5000)).toEqual({ side: 'east', dist: MAP_W - 9000 })
+    expect(nearestEdge(4000, 100)).toEqual({ side: 'north', dist: 100 })
+  })
+
+  it('并列时按 北、南、西、东 的顺序取先出现者', () => {
+    // 图中心四边等距，取北
+    expect(nearestEdge(MAP_W / 2, MAP_H / 2)).toEqual({ side: 'north', dist: MAP_H / 2 })
+  })
+
+  it('非有限坐标返回 null', () => {
+    expect(nearestEdge(NaN, 0)).toBeNull()
   })
 })
