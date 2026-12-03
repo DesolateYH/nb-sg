@@ -12,12 +12,22 @@ import type { ClassId } from './types'
 
 const hasOwn = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k)
 
-/** 已学伤害招式按一轮时长升序，每招一行「招式：一轮 X 秒」。未知职业返回空数组 */
-export function rotationOrderLines(cls: ClassId, level: number): string[] {
+export interface RotationRow {
+  name: string
+  cycle: number
+}
+
+/** 已学伤害招式按一轮时长升序的原始行。未知职业返回空数组 */
+export function rotationRowsOf(cls: ClassId, level: number): RotationRow[] {
   if (!hasOwn(MOVES, cls)) return []
   return skillsOf(cls, level)
     .filter((m) => moveRoleOf(m.spec) === '伤害')
     .map((m) => ({ name: m.name, level: m.level, cycle: cycleSecondsOf(m) }))
     .sort((a, b) => a.cycle - b.cycle || a.level - b.level)
-    .map((r) => `${r.name}：一轮 ${Number(r.cycle.toFixed(2))} 秒`)
+    .map((r) => ({ name: r.name, cycle: r.cycle }))
+}
+
+/** 已学伤害招式按一轮时长升序，每招一行「招式：一轮 X 秒」。未知职业返回空数组 */
+export function rotationOrderLines(cls: ClassId, level: number): string[] {
+  return rotationRowsOf(cls, level).map((r) => `${r.name}：一轮 ${Number(r.cycle.toFixed(2))} 秒`)
 }
