@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { mobYield } from '../shared/priceGuide'
+import { MOBS } from '../shared/mobs'
+import type { MobType } from '../shared/types'
 import {
+  hourlyIncomeFromMobs,
   nextSavingsTarget,
   savingsEtaMin,
   savingsProgressPct,
@@ -41,6 +45,20 @@ describe('nextSavingsTarget 下一件要攒的货：货郎卖的东西里最便�
   it('货郎卖的东西全都买得起时返回 null；每小时进账非法也返回 null', () => {
     expect(nextSavingsTarget(10_000, 120)).toBeNull()
     expect(nextSavingsTarget(0, 0)).toBeNull()
+  })
+})
+
+describe('hourlyIncomeFromMobs 按打怪估算每小时进账', () => {
+  const mob = Object.keys(MOBS).find((k) => mobYield(k as MobType) > 0) as MobType
+
+  it('每小时进账 = 每只怪期望五铢 × 每小时击杀数', () => {
+    expect(hourlyIncomeFromMobs(mob, 10)).toBe(mobYield(mob) * 10)
+  })
+
+  it('击杀数非正、怪物不认识、原型链键返回 null', () => {
+    expect(hourlyIncomeFromMobs(mob, 0)).toBeNull()
+    expect(hourlyIncomeFromMobs(mob, -3)).toBeNull()
+    expect(hourlyIncomeFromMobs('constructor' as MobType, 10)).toBeNull()
   })
 })
 

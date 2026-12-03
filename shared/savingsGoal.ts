@@ -1,5 +1,7 @@
 import { ITEMS } from './items'
 import { STOCK } from './npc'
+import { mobYield } from './priceGuide'
+import type { MobType } from './types'
 
 /**
  * 攒钱目标：按每小时进账估算攒到一件货还要多久（纯数据）。
@@ -46,6 +48,17 @@ export function nextSavingsTarget(balance: number, perHour: number): SavingsTarg
   const etaMin = savingsEtaMin(balance, best.price, perHour)
   if (etaMin === null) return null
   return { itemId: best.itemId, price: best.price, etaMin }
+}
+
+/**
+ * 按打怪估算每小时进账：每只怪的期望五铢（priceGuide.mobYield）× 每小时击杀数。
+ * 击杀数须为正安全整数；怪物不认识或期望为 0 时返回 null（无法估算，不伪造数字）。
+ */
+export function hourlyIncomeFromMobs(type: MobType, killsPerHour: number): number | null {
+  if (!Number.isSafeInteger(killsPerHour) || killsPerHour < 1) return null
+  const per = mobYield(type)
+  if (per <= 0) return null
+  return per * killsPerHour
 }
 
 /**
