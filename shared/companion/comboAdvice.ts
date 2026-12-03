@@ -15,5 +15,9 @@ export function comboAdvice(count: unknown, damage: unknown): { bonus: number; t
 }
 
 export function comboAdviceText(count: unknown): string {
-  return `${Math.max(0, Math.floor(count as number) || 0)} 连 · ${comboBonus(count as number).toFixed(2)} 倍`
+  // 非有限的 number 连数与 comboBonus 同口径按 0 显示，不印出 Infinity；其它输入原样
+  const shown = typeof count === 'number' && !Number.isFinite(count)
+    ? 0
+    : Math.max(0, Math.floor(count as number) || 0)
+  return `${shown} 连 · ${comboBonus(count as number).toFixed(2)} 倍`
 }
