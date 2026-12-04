@@ -50,14 +50,14 @@ export function codexEntryText(entry: CodexEntry | null | undefined, lit: boolea
   return `${rarity} ${lit ? entry.name : '？？？'}`.trim()
 }
 
-/** 奖励那一行：奖励 1/5 · 下一档 10 条还差 3 */
+/** 奖励那一行：奖励 1/5 · 下一个奖励要 10 条，还差 3 */
 export function codexRewardLine(p: CodexProgress | null | undefined): string {
   const s = rewardSummary(p)
   // 坏进度下 rewardSummary 给不出下一档；这时指向第一档，免得显示「已全达成」
   const need = s.nextNeed ?? (s.reached === 0 ? CODEX_REWARDS[0]?.need ?? null : null)
   const remaining = s.nextNeed === null && need !== null ? need : s.remaining
   if (need === null) return `奖励 ${s.reached}/${s.total} · 已全达成`
-  return `奖励 ${s.reached}/${s.total} · 下一档 ${need} 条还差 ${remaining}`
+  return `奖励 ${s.reached}/${s.total} · 下一个奖励要 ${need} 条，还差 ${remaining}`
 }
 
 /** 面板上的六行：标题 + 四类 + 奖励。坏进度也给出同样行数，UI 不必分支 */

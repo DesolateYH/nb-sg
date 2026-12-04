@@ -44,6 +44,8 @@ describe('图鉴面板文案', () => {
     const line = codexRewardLine(codexProgress(input()))
     expect(line).toContain('奖励 0/5')
     expect(line).toContain('还差 4')
+    expect(line).toContain('下一个奖励要 ')
+    expect(line).not.toContain('下一档')
     expect(codexRewardLine(null)).toContain('0/5')
   })
 
