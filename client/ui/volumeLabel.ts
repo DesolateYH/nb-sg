@@ -7,5 +7,6 @@
 export function volumeLabel(volume: unknown): string {
   if (typeof volume !== 'number' || !Number.isFinite(volume)) return '—'
   if (volume <= 0) return '静音'
-  return `${Math.round(volume * 100)}%`
+  // 有限超大音量（如 1e308）乘 100 会溢出成 Infinity，先钳到 1
+  return `${Math.round(Math.min(volume, 1) * 100)}%`
 }
