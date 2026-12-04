@@ -15,6 +15,34 @@ import { ITEMS } from '../items'
 import { regionAt, regionOf } from './regions'
 
 /**
+ * 分区里不随玩家进度变化的部分：驿站 id 列表、采集材料那一句、精英数。
+ * 驿站 / 采集点 / 刷怪点都是静态表，逐个 regionAt 判带的结果只取决于分区 id，
+ * 所以按分区缓存一次；每次调用只重新数「已踏勘」。
+ */
+interface StaticGoals {
+  stationIds: string[]
+  itemLine: string | null
+  elites: number
+}
+const STATIC_GOALS = new Map<string, StaticGoals>()
+
+function staticGoalsOf(regionId: string): StaticGoals {
+  const hit = STATIC_GOALS.get(regionId)
+  if (hit) return hit
+  const stationIds = WAYSTATIONS
+    .filter((w) => regionAt(w.x, w.y)?.id === regionId)
+    .map((w) => w.id)
+  const items = [...new Set(GATHER_NODES.filter((n) => regionAt(n.x, n.y)?.id === regionId).map((n) => n.item))]
+  const itemLine = items.length > 0
+    ? `采集 ${items.length} 种材料：${items.map((i) => ITEMS[i].name).join('、')}`
+    : null
+  const elites = MOB_SPAWNS.filter((s) => s.elite && regionAt(s.x, s.y)?.id === regionId).length
+  const out: StaticGoals = { stationIds, itemLine, elites }
+  STATIC_GOALS.set(regionId, out)
+  return out
+}
+
+/**
  * 某带的目标列表。visited 是已踏勘的驿站 id 列表，非数组或非字符串项一律忽略。
  * 未知分区返回 null；已知分区至少有一条（采集点每带都有）。
  */
@@ -25,21 +53,15 @@ export function regionGoals(regionId: unknown, visited: unknown): string[] | nul
   const seen = new Set<string>(
     Array.isArray(visited) ? visited.filter((v): v is string => typeof v === 'string') : [],
   )
+  const s = staticGoalsOf(r.id)
 
   const goals: string[] = []
-  const stations = WAYSTATIONS.filter((w) => regionAt(w.x, w.y)?.id === r.id)
-  if (stations.length > 0) {
-    const done = stations.filter((w) => seen.has(w.id)).length
-    goals.push(`踏勘驿站 ${done}/${stations.length}`)
+  if (s.stationIds.length > 0) {
+    const done = s.stationIds.filter((id) => seen.has(id)).length
+    goals.push(`踏勘驿站 ${done}/${s.stationIds.length}`)
   }
-
-  const items = [...new Set(GATHER_NODES.filter((n) => regionAt(n.x, n.y)?.id === r.id).map((n) => n.item))]
-  if (items.length > 0) {
-    goals.push(`采集 ${items.length} 种材料：${items.map((i) => ITEMS[i].name).join('、')}`)
-  }
-
-  const elites = MOB_SPAWNS.filter((s) => s.elite && regionAt(s.x, s.y)?.id === r.id).length
-  if (elites > 0) goals.push(`留意守关精英 ${elites} 只`)
+  if (s.itemLine !== null) goals.push(s.itemLine)
+  if (s.elites > 0) goals.push(`留意守关精英 ${s.elites} 只`)
 
   return goals
 }
