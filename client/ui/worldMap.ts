@@ -368,7 +368,11 @@ export function bandHint(terrain: Terrain): string {
  * 玩家决定往哪走时读不出来。半径按 ringRadiusAt 现算 —— 边界是不规则瓣状，
  * 手写的坐标一旦改地图参数就可能落到邻带，而测试用 ringAt 钉死这件事。
  */
-export function bandMarks(): BandMark[] {
+// 锚点只由常量现算，与玩家位置无关。小地图带名行每帧要读两次，首次算好后冻结复用。
+let BAND_MARKS: readonly BandMark[] | null = null
+
+export function bandMarks(): readonly BandMark[] {
+  if (BAND_MARKS) return BAND_MARKS
   const defs: { band: Terrain; label: string; angle: number; radius: (a: number) => number }[] = [
     { band: 'bamboo', label: '竹林', angle: -Math.PI / 2,
       radius: (a) => ringRadiusAt(RING_INNER, a) * 0.5 },
@@ -379,14 +383,15 @@ export function bandMarks(): BandMark[] {
     { band: 'scree', label: '乱石岗', angle: Math.PI,
       radius: (a) => ringRadiusAt(RING_OUTER, a) + 300 },
   ]
-  return defs.map((d) => {
+  BAND_MARKS = Object.freeze(defs.map((d) => {
     const r = d.radius(d.angle)
-    return {
+    return Object.freeze({
       x: Math.round(CENTER_X + Math.cos(d.angle) * r),
       y: Math.round(CENTER_Y + Math.sin(d.angle) * r),
       band: d.band,
       label: d.label,
       hint: bandHint(d.band),
-    }
-  })
+    })
+  }))
+  return BAND_MARKS
 }
