@@ -8,7 +8,7 @@
 export function inviteBlockReason(partySize: number, partyMax: number): string {
   if (!Number.isFinite(partySize) || !Number.isFinite(partyMax)
     || partySize < 0 || partyMax < 1) {
-    return '组队读数不对，先别邀'
+    return '组队数据不对，先别邀'
   }
   if (partySize === 0 || partySize < partyMax) return ''
   return `队伍满了（最多 ${partyMax} 人）`

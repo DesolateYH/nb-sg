@@ -30,7 +30,7 @@ describe('craftBlockReason', () => {
   })
 
   it('读数不对时给统一原因，不产出 NaN 文案', () => {
-    expect(craftBlockReason({ ...ok, level: NaN })).toBe('打造读数不对，先别做')
-    expect(craftBlockReason({ ...ok, needWuzhu: Infinity })).toBe('打造读数不对，先别做')
+    expect(craftBlockReason({ ...ok, level: NaN })).toBe('打造数据不对，先别做')
+    expect(craftBlockReason({ ...ok, needWuzhu: Infinity })).toBe('打造数据不对，先别做')
   })
 })

@@ -13,8 +13,8 @@ describe('equipBlockReason（穿戴）', () => {
   })
 
   it('读数不对时给统一原因', () => {
-    expect(equipBlockReason(NaN, 10)).toBe('装备读数不对，先别穿')
-    expect(equipBlockReason(10, -1)).toBe('装备读数不对，先别穿')
+    expect(equipBlockReason(NaN, 10)).toBe('装备数据不对，先别穿')
+    expect(equipBlockReason(10, -1)).toBe('装备数据不对，先别穿')
   })
 })
 

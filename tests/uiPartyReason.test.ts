@@ -13,7 +13,7 @@ describe('inviteBlockReason（邀请）', () => {
   })
 
   it('读数不对时给统一原因', () => {
-    const bad = '组队读数不对，先别邀'
+    const bad = '组队数据不对，先别邀'
     expect(inviteBlockReason(NaN, 4)).toBe(bad)
     expect(inviteBlockReason(-1, 4)).toBe(bad)
     expect(inviteBlockReason(2, 0)).toBe(bad)

@@ -16,7 +16,7 @@ describe('unequipBlockReason（卸下装备）', () => {
   })
 
   it('读数不对时给统一原因，不把 NaN 当成「有空格」放行', () => {
-    const bad = '背包读数不对，先别卸'
+    const bad = '背包数据不对，先别卸'
     expect(unequipBlockReason(NaN, 8)).toBe(bad)
     expect(unequipBlockReason(3, Infinity)).toBe(bad)
     expect(unequipBlockReason(-1, 8)).toBe(bad)

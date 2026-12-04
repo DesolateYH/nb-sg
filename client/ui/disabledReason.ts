@@ -8,7 +8,7 @@
 
 /** 货郎「买 N 个」：五铢够付 N 个时返回空串，否则点名要多少、你有多少。 */
 export function buyBlockReason(wuzhu: number, price: number, count: number): string {
-  const bad = '价钱读数不对，先别买'
+  const bad = '价钱数据不对，先别买'
   if (![wuzhu, price, count].every(Number.isFinite) || price < 0 || count < 1) return bad
   const total = price * count
   if (!Number.isFinite(total)) return bad

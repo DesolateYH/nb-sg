@@ -923,7 +923,7 @@ export class Menu {
       + statsLines(v.stats).map((r) => row(r.label, r.value, r.desc, r.off)).join('')
       + this.renderAchievements(v)
       + (readouts
-        ? `<h3 style="margin-top:14px">江湖读数</h3><p class="sub">${esc(readouts)}</p>`
+        ? `<h3 style="margin-top:14px">江湖数据</h3><p class="sub">${esc(readouts)}</p>`
         : '')
       + `<div class="note">移速 ${c.speed}　普攻射程 ${attackRangeOf(v.cls)}`
       + `　—— 这两项来自职业，不由属性决定<br />`

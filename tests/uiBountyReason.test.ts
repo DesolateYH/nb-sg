@@ -18,7 +18,7 @@ describe('bountyTakeBlockReason（接下）', () => {
   })
 
   it('读数不对时给统一原因，不产出 NaN 文案', () => {
-    const bad = '悬赏读数不对，先别接'
+    const bad = '悬赏数据不对，先别接'
     expect(bountyTakeBlockReason(NaN, 5, true)).toBe(bad)
     expect(bountyTakeBlockReason(10, Infinity, true)).toBe(bad)
   })

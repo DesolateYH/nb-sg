@@ -6,7 +6,7 @@
 /** 穿戴装备：等级不够点名需要的等级。 */
 export function equipBlockReason(level: number, needLevel: number): string {
   if (!Number.isFinite(level) || !Number.isFinite(needLevel) || needLevel < 0) {
-    return '装备读数不对，先别穿'
+    return '装备数据不对，先别穿'
   }
   if (level >= needLevel) return ''
   return `需要 ${needLevel} 级才能穿（你 ${level} 级）`
@@ -18,7 +18,7 @@ export function equipBlockReason(level: number, needLevel: number): string {
  */
 export function unequipBlockReason(used: number, total: number): string {
   if (!Number.isFinite(used) || !Number.isFinite(total) || used < 0 || total <= 0) {
-    return '背包读数不对，先别卸'
+    return '背包数据不对，先别卸'
   }
   if (used >= total) return '背包已满，脱不下来：先腾出一格'
   return ''

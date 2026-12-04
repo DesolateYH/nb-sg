@@ -14,7 +14,7 @@ describe('buyBlockReason（货郎「买 N 个」）', () => {
   })
 
   it('读数不对时给一句统一原因，不产出 NaN 或 Infinity 文案', () => {
-    const bad = '价钱读数不对，先别买'
+    const bad = '价钱数据不对，先别买'
     expect(buyBlockReason(NaN, 90, 1)).toBe(bad)
     expect(buyBlockReason(90, Infinity, 1)).toBe(bad)
     expect(buyBlockReason(90, -1, 1)).toBe(bad)

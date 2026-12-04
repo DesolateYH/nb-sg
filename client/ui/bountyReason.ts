@@ -7,7 +7,7 @@
 
 /** 接下一张悬赏：等级不够优先于「不在木牌前」。 */
 export function bountyTakeBlockReason(level: number, needLevel: number, nearBoard: boolean): string {
-  if (!Number.isFinite(level) || !Number.isFinite(needLevel)) return '悬赏读数不对，先别接'
+  if (!Number.isFinite(level) || !Number.isFinite(needLevel)) return '悬赏数据不对，先别接'
   if (level < needLevel) return `需要 ${needLevel} 级（你 ${level} 级）`
   if (!nearBoard) return '要走到中心村的悬赏木牌前才能接'
   return ''

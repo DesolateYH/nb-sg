@@ -21,7 +21,7 @@ export interface CraftGate {
 
 export function craftBlockReason(g: CraftGate): string {
   const nums = [g.level, g.needLevel, g.wuzhu, g.needWuzhu]
-  if (!nums.every(Number.isFinite)) return '打造读数不对，先别做'
+  if (!nums.every(Number.isFinite)) return '打造数据不对，先别做'
   if (!g.nearSmith) return '要站在铁匠炉前才能打造'
   if (g.level < g.needLevel) return `需要 ${g.needLevel} 级（你 ${g.level} 级）`
   if (g.wuzhu < g.needWuzhu) return `工钱不够（要 ${g.needWuzhu}，你有 ${g.wuzhu}）`
