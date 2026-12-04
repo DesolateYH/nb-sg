@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { blocked, cellOf, ringAt, ringBoundary, type MapDef } from '../shared/map'
+import { BAJUN_EAST, bakeGrid, blocked, cellOf, ringAt, ringBoundary, type MapDef } from '../shared/map'
+import { walkable } from '../shared/pathfind'
 import { CELL, CENTER_X, CENTER_Y, RING_INNER } from '../shared/constants'
 
 const EMPTY = {
@@ -44,6 +45,18 @@ describe('map 变异硬化：非有限坐标、闭合多边形步数与碰撞边
   it('圆形障碍：贴到半径和处不挡，进到里面才挡', () => {
     expect(blocked(WITH_CIRCLE, 60, 50, 0)).toBe(false)
     expect(blocked(WITH_CIRCLE, 59, 50, 0)).toBe(true)
+  })
+
+  it('矩形障碍在网格烘焙中：本格被挡，四个贴边的相邻格仍可走', () => {
+    const rect = {
+      ...BAJUN_EAST, obstacles: [{ shape: 'rect', x: 6400, y: 6400, w: 32, h: 32 }],
+    } as unknown as MapDef
+    const g = bakeGrid(rect, 0)
+    expect(walkable(g, 200, 200)).toBe(false)
+    expect(walkable(g, 199, 200)).toBe(true)
+    expect(walkable(g, 201, 200)).toBe(true)
+    expect(walkable(g, 200, 199)).toBe(true)
+    expect(walkable(g, 200, 201)).toBe(true)
   })
 
   it('矩形障碍：贴边不挡，内部与半径之内挡', () => {
