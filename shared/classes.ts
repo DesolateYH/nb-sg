@@ -541,6 +541,7 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
       // 官方 60 级追风逐电「按追魂风箭层数追加伤害（触发后该状态消失）」。
       // 每层加 5（与旋风箭每跳 mag 同档，demo 自创）。形状用 targeted，
       // 因为官方写的是「按层数追加伤害」的单体追击招。
+      // CD 例外：本招带条件加成（消耗追魂层数追加），不按单体档 6 对齐，保留 10。
       { name: '追风逐电', level: 60, cd: 10, castTime: 0,
         spec: { kind: 'targeted', range: 264, dmgMul: 1.5, dmgType: 'phys',
           consumeStacks: { id: 'zhuihunfengjian', dmgPerStack: 5 } },
