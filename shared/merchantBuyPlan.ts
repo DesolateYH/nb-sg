@@ -40,11 +40,8 @@ export function buyPlan(
   let remaining = wuzhu
   const lines: BuyLine[] = []
   for (const w of wants) {
-    if (!w || typeof w.itemId !== 'string') continue
-    if (!Object.prototype.hasOwnProperty.call(STOCK, w.itemId)) continue
-    if (!Number.isSafeInteger(w.count) || w.count <= 0) continue
-    const price = STOCK[w.itemId as keyof typeof STOCK]
-    if (price === undefined || !Number.isSafeInteger(price) || price <= 0) continue
+    const price = pricedWant(w)
+    if (price === null) continue
     const bought = Math.min(w.count, Math.floor(remaining / price))
     const cost = bought * price
     remaining -= cost
@@ -52,4 +49,35 @@ export function buyPlan(
   }
   const spent = wuzhu - remaining
   return { lines, spent, leftover: remaining }
+}
+
+/** 清单项的货郎单价：货郎卖、件数为正安全整数才算数，否则 null。buyPlan 与 wishlistGap 共用 */
+function pricedWant(w: { itemId: string; count: number }): number | null {
+  if (!w || typeof w.itemId !== 'string') return null
+  if (!Object.prototype.hasOwnProperty.call(STOCK, w.itemId)) return null
+  if (!Number.isSafeInteger(w.count) || w.count <= 0) return null
+  const price = STOCK[w.itemId as keyof typeof STOCK]
+  if (price === undefined || !Number.isSafeInteger(price) || price <= 0) return null
+  return price
+}
+
+/**
+ * 买齐整张清单还差多少五铢：清单全额（按愿望件数计价）减去手上五铢，够了为 0。
+ * 无效项与 buyPlan 同口径跳过；清单总价超出安全整数时夹到上限。
+ * 五铢非法或清单不是数组返回 null。
+ */
+export function wishlistGap(
+  wuzhu: number,
+  wants: readonly { itemId: string; count: number }[],
+): number | null {
+  if (!Number.isSafeInteger(wuzhu) || wuzhu < 0) return null
+  if (!Array.isArray(wants)) return null
+  let total = 0n
+  for (const w of wants) {
+    const price = pricedWant(w)
+    if (price === null) continue
+    total += BigInt(price) * BigInt(w.count)
+  }
+  const max = BigInt(Number.MAX_SAFE_INTEGER)
+  return Math.max(0, Number(total > max ? max : total) - wuzhu)
 }
