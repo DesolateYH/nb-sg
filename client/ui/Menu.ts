@@ -40,6 +40,7 @@ import {
 } from './travelInfo'
 import { menuCatalogLine, preloadMenuCatalog } from './menuCatalogBridge'
 import { regionRouteLine, regionTodayLine, stationFootLines } from './travelFoot'
+import { storyChapterRewardLines } from './storyChapterInfo'
 import { npcReadoutSummary, preloadNpcReadout } from './npcReadoutBridge'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
@@ -88,6 +89,8 @@ export interface MenuView {
   nearSmith: boolean
   /** 踏勘过的驿站 id。没踏勘过的那几行置灰 */
   visited: string[]
+  /** 已领过奖励的主线任务 id（只在内存）。悬赏页顶部逐章列出奖励进度 */
+  storyClaimed: readonly string[]
   /** 自己当前位置。驿站页用它指一句「下一座该去哪」 */
   selfX: number
   selfY: number
@@ -718,6 +721,7 @@ export class Menu {
     const best = bountyBestLine(v.level)
     const head = `<h3>悬赏木牌</h3>`
       + (best ? `<p class="sub">${esc(best)}</p>` : '')
+      + storyChapterRewardLines(v.storyClaimed).map((l) => `<p class="sub">${esc(l)}</p>`).join('')
 
     if (v.bounty) {
       const def = bountyOf(v.bounty.id)
