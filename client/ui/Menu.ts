@@ -516,7 +516,7 @@ export class Menu {
       id === v.myId ? v.nickname : (v.others.find((o) => o.id === id)?.nickname ?? '（已离开）')
     )
     const head = `<h3>组队</h3>`
-      + `<p class="sub">同队一起打怪，经验按 ${PARTY_TOTAL_MUL} 倍总量分账；`
+      + `<p class="sub">同队一起打怪，经验按 ${PARTY_TOTAL_MUL} 倍总量分配；`
       + `离得太远（${PARTY_SHARE_RANGE} 以上）或者躺着的不算</p>`
       + `<p class="sub">以一只${esc(MOBS.zhuyeqing.name)}（${MOBS.zhuyeqing.exp} 经验）为例：`
       + `${esc(partySharePreview(MOBS.zhuyeqing.exp, 2).text)}</p>`
@@ -591,7 +591,7 @@ export class Menu {
         : `<div class="row"><span class="d">在下面的名单里向人邀战。`
           + `打不死人，结束后双方回到开打时的血</span></div>`)
       + `<h3 style="margin-top:14px">房间里的人（按等级、同级按击杀排）</h3>${list}`
-      + `<div class="note">队伍不进存档：成员是连接级的 id，断线重连后要重新组。</div>`
+      + `<div class="note">队伍不进存档：成员只在这一次连接里有效，断线重连后要重新组。</div>`
   }
 
   /**
