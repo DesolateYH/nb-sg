@@ -12,6 +12,7 @@ import {
 import { nextWaystationFoot, spotsFoot, villageFoot } from '../ui/targetSpots'
 import { DEPTH_UI } from '../ui/hudLayout'
 import { worldMapGridLines } from '../ui/worldMapGrid'
+import { worldRulerLayout } from '../ui/worldMapRuler'
 
 /**
  * 全屏世界地图的**画法**。排版与「标什么」在 client/ui/worldMap.ts（纯数据、可单测），
@@ -184,6 +185,7 @@ export class WorldMapView {
     // 带名的字标先画，采集点/驿站的小方块压在它上面
     this.drawBands(l)
     this.drawMarks(l, visited, sx, sy, facing)
+    this.drawRuler(l)
     this.drawLegend(l)
     // 这一帧没用上的全藏起来。**放在这些 draw 之后**：它们共用同一个计数
     for (let i = this.used; i < this.texts.length; i++) this.texts[i].setVisible(false)
@@ -342,6 +344,25 @@ export class WorldMapView {
         .setPosition(p.x, p.y + 9)
         .setVisible(true)
     }
+  }
+
+  /**
+   * 左下角比例尺：一条带黑边的细线加一个字。标签用 next() 借来的字，
+   * 与其它每帧文字共用同一个计数，关着的那几个由 update 末尾统一藏掉。
+   */
+  private drawRuler(l: MapLayout): void {
+    const r = worldRulerLayout(l)
+    if (!r) return
+    const g = this.g
+    g.lineStyle(3, 0x05070b, 0.75)
+    g.lineBetween(r.x, r.y, r.x + r.px, r.y)
+    g.lineStyle(1.5, 0xcbd3e6, 0.9)
+    g.lineBetween(r.x, r.y, r.x + r.px, r.y)
+    const t = this.next()
+    t.setText(r.label)
+      .setColor('#cbd3e6')
+      .setPosition(r.x + r.px / 2, r.y - 16)
+      .setVisible(true)
   }
 
   private drawLegend(l: MapLayout): void {
