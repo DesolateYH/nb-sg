@@ -39,7 +39,7 @@ import {
   creekStationLine, travelNextHint, travelSummary, travelZonePrepLine,
 } from './travelInfo'
 import { menuCatalogLine, preloadMenuCatalog } from './menuCatalogBridge'
-import { regionRouteLine, stationFootLines } from './travelFoot'
+import { regionRouteLine, regionTodayLine, stationFootLines } from './travelFoot'
 import { npcReadoutSummary, preloadNpcReadout } from './npcReadoutBridge'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
@@ -663,10 +663,12 @@ export class Menu {
   private renderTravel(v: MenuView): string {
     // 页首一眼看出走了几座：下面那张九行清单要逐行数「还没到过」才知道进度
     const routeLine = regionRouteLine(v.selfX, v.selfY)
+    const todayLine = regionTodayLine(v.selfX, v.selfY, v.visited, Date.now())
     const head = `<h3>驿站</h3>`
       + `<p class="sub">${esc(travelSummary(v.visited).text)}</p>`
       + `<p class="sub">${esc(travelNextHint(v.visited, v.selfX, v.selfY))}</p>`
       + (routeLine ? `<p class="sub">${esc(routeLine)}</p>` : '')
+      + (todayLine ? `<p class="sub">${esc(todayLine)}</p>` : '')
       + `<p class="sub">${esc(creekStationLine(v.visited))}</p>`
       + `<p class="sub">${esc(menuCatalogLine('world', v.visited.length, Date.now()))}</p>`
     if (!v.atStation) {

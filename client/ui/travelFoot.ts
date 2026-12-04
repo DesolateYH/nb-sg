@@ -2,6 +2,7 @@ import { waystationOf } from '../../shared/waystation'
 import { poiComposition } from '../../shared/world/poiComposition'
 import { poiLandmarkHint } from '../../shared/world/poiLandmarkHint'
 import { regionStationRoute } from '../../shared/world/regionStationRoute'
+import { regionDailyGoal } from '../../shared/world/regionDailyGoal'
 import { regionAt } from '../../shared/world/regions'
 
 /**
@@ -35,4 +36,22 @@ export function regionRouteLine(x: number, y: number): string {
   if (!route || route.order.length < 2) return ''
   const names = route.order.map((id) => waystationOf(id)?.name ?? id)
   return `本带驿站串联：${names.join(' → ')}，共约 ${route.total} px`
+}
+
+/** 毫秒时间戳折成本地日历日的序号（换日按本地午夜）。非有限值退化为 0 */
+export function localDayOf(ms: number): number {
+  if (!Number.isFinite(ms)) return 0
+  const d = new Date(ms)
+  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000)
+}
+
+/**
+ * 自己所在分区的「今日目标」一行：带名 + 按本地日期轮到的那条目标。
+ * 分区不存在或坐标无效时返回空串。
+ */
+export function regionTodayLine(x: number, y: number, visited: unknown, now: number): string {
+  const r = regionAt(x, y)
+  if (!r) return ''
+  const goal = regionDailyGoal(r.id, visited, localDayOf(now))
+  return goal ? `今日目标（${r.name}）：${goal}` : ''
 }
