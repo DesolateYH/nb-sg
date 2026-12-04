@@ -106,7 +106,9 @@ import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { minimapLegendText } from '../ui/minimapLegend'
 import { selfCellText } from '../ui/minimapSelfCell'
-import { miniAoiRing, miniEdgeHint, miniNorthMark, miniViewFrame } from '../ui/minimapOverlay'
+import {
+  miniAoiRing, miniEdgeHint, miniNorthMark, miniViewFrame, miniZoneTagsFor,
+} from '../ui/minimapOverlay'
 import { drawMinimapRing, drawMinimapView } from '../render/minimapOverlay'
 import { edgeArrow } from '../render/edgeArrow'
 import { TouchControls } from '../render/touchControls'
@@ -344,6 +346,8 @@ export class GameScene extends Phaser.Scene {
   private miniNorth!: Phaser.GameObjects.Text
   /** 格号读数下一行的「离边」提示，贴近边时才有字。和小地图一起显隐 */
   private miniEdge!: Phaser.GameObjects.Text
+  /** 小地图上四个带字（竹溪古石）。x/y 相对方框原点，create 时算一次 */
+  private miniZoneTexts: { t: Phaser.GameObjects.Text; x: number; y: number }[] = []
   /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
   private notices: Phaser.GameObjects.Text[] = []
   private lastSelf: SelfNet | null = null
@@ -570,6 +574,14 @@ export class GameScene extends Phaser.Scene {
       fontSize: '10px', color: '#ffb8a0',
       stroke: '#05070b', strokeThickness: 2,
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH_UI + 2)
+    this.miniZoneTexts = miniZoneTagsFor(MINIMAP_SIZE).map((tag) => ({
+      t: this.add.text(0, 0, tag.text, {
+        fontSize: '10px', color: '#f4eedb',
+        stroke: '#05070b', strokeThickness: 2,
+      }).setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(DEPTH_UI + 2),
+      x: tag.x,
+      y: tag.y,
+    }))
     // 锁定目标出画的边缘箭头。和小地图同一深度带，但盖在它上面一档
     this.targetArrowG = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 5)
     this.targetArrowText = this.add.text(0, 0, '', {
@@ -1825,6 +1837,7 @@ export class GameScene extends Phaser.Scene {
       this.miniCell.setVisible(false)
       this.miniNorth.setVisible(false)
       this.miniEdge.setVisible(false)
+      for (const z of this.miniZoneTexts) z.t.setVisible(false)
       return
     }
     this.miniBase.setVisible(true).setPosition(rect.x, rect.y)
@@ -1835,6 +1848,10 @@ export class GameScene extends Phaser.Scene {
     const north = miniNorthMark(rect)
     this.miniNorth.setVisible(north !== null)
     if (north) this.miniNorth.setPosition(north.x, north.y)
+    // 四带字标：相对方框原点的位置在 create 时已算好，这里只平移到当前方框
+    for (const z of this.miniZoneTexts) {
+      z.t.setVisible(true).setPosition(rect.x + z.x, rect.y + z.y)
+    }
 
     const p = this.recon.local
     // 格号读数压在图例下一行；坏坐标时文字为空，整行等于隐藏
