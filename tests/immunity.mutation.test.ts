@@ -4,7 +4,7 @@ import type { StatusInstance, StatusApply } from '../shared/status'
 
 // 变异硬化：钉住活跃免疫（mianyi）的守卫——null 项、非字符串 id、Infinity 剩余时间；
 // 清单每一项都要被免疫；无免疫与有免疫两种情况下坏 apply 的过滤。
-const immuneList = (remain: number): StatusInstance[] => [{ id: 'mianyi', remain, mag: 0 }]
+const immuneList = (remain: number): StatusInstance[] => [{ id: 'mianyi', remain, mag: 0, acc: 0, stacks: 1 }]
 
 describe('immunity 变异硬化', () => {
   it('列表里的 null 项被跳过而不是抛错', () => {
