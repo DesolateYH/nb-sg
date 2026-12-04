@@ -32,6 +32,7 @@ import { Mouse } from '../input/Mouse'
 import { STICK_CMD_MS, STICK_REACH, Touch } from '../input/Touch'
 import { wantsTouchUi } from '../ui/touchLayout'
 import { countOfItem } from '../ui/craftCount'
+import { anyDropInRange } from '../ui/pickupReach'
 import { ChatBox } from '../ui/ChatBox'
 import { Menu } from '../ui/Menu'
 import { Connection, serverUrl } from '../net/Connection'
@@ -1246,9 +1247,7 @@ export class GameScene extends Phaser.Scene {
       unlockLevels: cls.moves.map((m) => m.level),
       attackCd: p.attackCd,
       attackMax: attackCdFor(p.cls, p.level, equipBonus(p.equipped)),
-      canPick: this.latestDrops.some(
-        (d) => Math.hypot(d.x - p.x, d.y - p.y) <= PICKUP_RANGE,
-      ),
+      canPick: anyDropInRange(this.latestDrops, p.x, p.y, PICKUP_RANGE),
       aiming: this.aimingSlot,
     }, this.touch.stickPose)
   }
