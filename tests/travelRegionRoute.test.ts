@@ -22,7 +22,7 @@ describe('regionRouteLine：驿站页顶部「本带驿站串联」一行', () =
     const p = pointIn(r!.id)!
     const names = route.order.map((id) => waystationOf(id)!.name)
     expect(regionRouteLine(p.x, p.y)).toBe(
-      `本带驿站串联：${names.join(' → ')}，共约 ${route.total} px`,
+      `本带驿站串联：${names.join(' → ')}，共约 ${route.total} 步`,
     )
   })
 

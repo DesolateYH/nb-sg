@@ -35,7 +35,7 @@ export function regionRouteLine(x: number, y: number): string {
   const route = regionStationRoute(r.id)
   if (!route || route.order.length < 2) return ''
   const names = route.order.map((id) => waystationOf(id)?.name ?? id)
-  return `本带驿站串联：${names.join(' → ')}，共约 ${route.total} px`
+  return `本带驿站串联：${names.join(' → ')}，共约 ${route.total} 步`
 }
 
 /** 毫秒时间戳折成本地日历日的序号（换日按本地午夜）。非有限值退化为 0 */
