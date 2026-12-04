@@ -41,4 +41,10 @@ describe('CD 与档位对齐（审计清单里的 9 招）', () => {
     expect(cdOf('huanling', '罡风唤雪铃')).toBe(7)
     expect(cdAuditOf('huanling').map((r) => r.name)).not.toContain('罡风唤雪铃')
   })
+
+  // 万箭穿心：rain_field（阵法，档位 12），缚足是控制状态而非条件加成，注释也没给 CD 14 的理由，对齐档位。
+  it('万箭穿心：无例外理由，CD 对齐阵法档位 12', () => {
+    expect(cdOf('youxia', '万箭穿心')).toBe(12)
+    expect(cdAuditOf('youxia').map((r) => r.name)).not.toContain('万箭穿心')
+  })
 })

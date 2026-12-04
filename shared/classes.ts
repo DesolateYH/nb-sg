@@ -563,7 +563,7 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         official: { level: 80, range: 330 } },
       // 官方 90 级万箭穿心「前方区域持续落箭 + 缚足」。
       // 半径/间隔/时长官方未公布，demo 自创；缚足取 −50%。
-      { name: '万箭穿心', level: 90, cd: 14, castTime: 0,
+      { name: '万箭穿心', level: 90, cd: 12, castTime: 0,
         spec: { kind: 'rain_field', range: 264, radius: 110, dmgMul: 0.9, dmgType: 'phys',
           interval: 0.8, duration: 6, applies: [{ id: 'fuzu', duration: 2, mag: 0.5 }] },
         official: { level: 90, range: 330 } },
