@@ -828,7 +828,7 @@ export class Menu {
         + `<input type="checkbox" data-hud="${r.key}"${r.on ? ' checked' : ''} />`
         + `</span></div>`).join('')
       + `<div class="note">默认：音量 ${pct(DEFAULT_SETTINGS.volume)}、小地图开、震动开。`
-      + `伤害统计开、队伍血条开、帧率显示关。`
+      + `伤害统计开、帧率显示关。`
       + `音量拉到 0 就完全静音，也不再播放声音。<br />`
       + `${noZoomNote()}</div>`
   }

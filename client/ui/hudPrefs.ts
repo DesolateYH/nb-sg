@@ -12,7 +12,10 @@
 export interface HudPrefs {
   /** 显示伤害统计面板（见 damageStats.ts） */
   showDamage: boolean
-  /** 显示队伍血条（见 partyHud.ts） */
+  /**
+   * 显示队伍血条（见 partyHud.ts）。showParty 暂无消费方，已从设置页移除；
+   * 解析键保留，避免破坏已保存的设置。
+   */
   showParty: boolean
   /** 显示帧率计数器 */
   showFps: boolean

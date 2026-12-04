@@ -15,11 +15,10 @@ export interface ToggleRow {
 
 const ROWS: { key: keyof HudPrefs; label: string }[] = [
   { key: 'showDamage', label: '伤害统计' },
-  { key: 'showParty', label: '队伍血条' },
   { key: 'showFps', label: '帧率显示' },
 ]
 
-/** 从偏好对象生成三行；坏对象按全关处理，不让设置页读到 undefined 抛错 */
+/** 从偏好对象生成两行；坏对象按全关处理，不让设置页读到 undefined 抛错 */
 export function hudPrefsToggleRows(p: HudPrefs): ToggleRow[] {
   const src = p && typeof p === 'object' ? p : null
   return ROWS.map((r) => ({
