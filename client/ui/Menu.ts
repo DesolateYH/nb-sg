@@ -45,6 +45,8 @@ import { npcReadoutSummary, preloadNpcReadout } from './npcReadoutBridge'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
+import { loadHudPrefs, saveHudPrefs, setHudPref, type HudPrefs } from './hudPrefs'
+import { hudPrefsToggleRows } from './hudPrefsRows'
 import { tabMotionToken, tabTransition } from './tabMotion'
 import { badgeUrgency } from './badgePulse'
 import { feedbackState } from './buttonFeedback'
@@ -179,6 +181,9 @@ export class Menu {
    */
   private settings: Settings = loadSettings()
   private onSettings: ((s: Settings) => void) | null = null
+  /** HUD 显示开关（伤害 / 队伍 / 帧率）。同样是纯客户端偏好，Menu 持有 */
+  private hudPrefs: HudPrefs = loadHudPrefs()
+  private onHudPrefs: ((p: HudPrefs) => void) | null = null
   /** 点「全屏」那颗按钮时调。由 GameScene 装，它才拿得到 Phaser 的 scale */
   private onFullscreen: (() => void) | null = null
   /** 任务栏上「用」/「图」两颗的回调。由 GameScene 装 */
@@ -358,6 +363,7 @@ export class Menu {
       const el = e.target as HTMLInputElement
       if (el.dataset.set === 'minimap') this.patch({ minimap: el.checked })
       if (el.dataset.set === 'shake') this.patch({ shake: el.checked })
+      if (el.dataset.hud !== undefined) this.patchHud(el.dataset.hud as keyof HudPrefs, el.checked)
     }, { signal: this.listeners.signal })
 
     // 右键落在菜单上不该弹浏览器菜单
@@ -368,6 +374,12 @@ export class Menu {
   onSettingsChange(fn: (s: Settings) => void): void {
     this.onSettings = fn
     fn(this.settings)
+  }
+
+  /** 装 HUD 开关的接收方，并立刻回调一次当前值（同 onSettingsChange） */
+  onHudPrefsChange(fn: (p: HudPrefs) => void): void {
+    this.onHudPrefs = fn
+    fn(this.hudPrefs)
   }
 
   /** 装全屏开关。不支持全屏的环境下这颗按钮根本不会画出来 */
@@ -392,6 +404,13 @@ export class Menu {
     saveSettings(this.settings)
     this.onSettings?.(this.settings)
     if (rerender) this.render()
+  }
+
+  private patchHud(key: keyof HudPrefs, on: boolean): void {
+    this.hudPrefs = setHudPref(this.hudPrefs, key, on)
+    saveHudPrefs(this.hudPrefs)
+    this.onHudPrefs?.(this.hudPrefs)
+    this.render()
   }
 
   get isOpen(): boolean {
@@ -804,7 +823,12 @@ export class Menu {
       + `<span class="v">${s.shake ? '开' : '关'}</span><span class="d">`
       + `<input type="checkbox" data-set="shake"${s.shake ? ' checked' : ''} />`
       + `</span></div>`
+      + hudPrefsToggleRows(this.hudPrefs).map((r) => `<div class="row"><span class="k">${r.label}</span>`
+        + `<span class="v">${r.on ? '开' : '关'}</span><span class="d">`
+        + `<input type="checkbox" data-hud="${r.key}"${r.on ? ' checked' : ''} />`
+        + `</span></div>`).join('')
       + `<div class="note">默认：音量 ${pct(DEFAULT_SETTINGS.volume)}、小地图开、震动开。`
+      + `伤害统计开、队伍血条开、帧率显示关。`
       + `音量拉到 0 就完全静音，不再建立音频链路。<br />`
       + `${noZoomNote()}</div>`
   }

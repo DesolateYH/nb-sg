@@ -1,10 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  DEFAULT_HUD_PREFS, HUD_PREFS_KEY, hudPrefVisible, loadHudPrefs, saveHudPrefs,
+  DEFAULT_HUD_PREFS, HUD_PREFS_KEY, hudPrefVisible, loadHudPrefs, saveHudPrefs, setHudPref,
 } from '../client/ui/hudPrefs'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+describe('setHudPref — 改一项，其它项原样保留', () => {
+  it('只改指定键，返回新对象，不动原对象', () => {
+    const p = { ...DEFAULT_HUD_PREFS }
+    const q = setHudPref(p, 'showFps', true)
+    expect(q).toEqual({ ...DEFAULT_HUD_PREFS, showFps: true })
+    expect(p.showFps).toBe(false)
+  })
+
+  it('未知键（含原型链键）给一份原样副本，不新增字段', () => {
+    const q = setHudPref(DEFAULT_HUD_PREFS, 'toString' as never, true)
+    expect(q).toEqual(DEFAULT_HUD_PREFS)
+    expect(q).not.toBe(DEFAULT_HUD_PREFS)
+  })
 })
 
 describe('hudPrefVisible — 单个开关是否显示', () => {

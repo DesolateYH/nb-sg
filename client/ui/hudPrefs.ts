@@ -53,6 +53,13 @@ export function serializeHudPrefs(p: HudPrefs): string {
 
 export const HUD_PREFS_KEY = 'sg_hud_prefs'
 
+/** 改一项，返回新对象；未知键原样给副本，不让设置页写进表外的字段 */
+export function setHudPref(p: HudPrefs, key: keyof HudPrefs, on: boolean): HudPrefs {
+  const out: HudPrefs = { ...p }
+  if (Object.prototype.hasOwnProperty.call(DEFAULT_HUD_PREFS, key)) out[key] = on
+  return out
+}
+
 /**
  * 某一项开关要不要显示。不是本表里的键（含 toString 之类原型链键）一律 false；
  * 坏对象 / 非布尔值回落到默认值，和 parseHudPrefs 同一条规矩。
