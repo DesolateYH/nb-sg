@@ -39,6 +39,7 @@ import {
   creekStationLine, travelNextHint, travelSummary, travelZonePrepLine,
 } from './travelInfo'
 import { menuCatalogLine, preloadMenuCatalog } from './menuCatalogBridge'
+import { stationFootLines } from './travelFoot'
 import { npcReadoutSummary, preloadNpcReadout } from './npcReadoutBridge'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
@@ -676,6 +677,7 @@ export class Menu {
     return head
       + `<p class="sub">脚下：${esc(v.atStation.name)}</p>`
       + (prep ? `<p class="sub">${esc(prep)}</p>` : '')
+      + stationFootLines(v.atStation.id).map((l) => `<p class="sub">${esc(l)}</p>`).join('')
       + this.stationRows(v)
       + `<div class="note">走到碑跟前就算踏勘过，此后可从任一驿站直达。`
       + `车费按目的地所在的地带定档：溪谷 30、古迹 60 五铢。</div>`
