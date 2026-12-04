@@ -47,4 +47,10 @@ describe('CD 与档位对齐（审计清单里的 9 招）', () => {
     expect(cdOf('youxia', '万箭穿心')).toBe(12)
     expect(cdAuditOf('youxia').map((r) => r.name)).not.toContain('万箭穿心')
   })
+
+  // 例外：按追魂风箭层数追加伤害（消耗层数）是条件加成，保留 CD 10。
+  it('追风逐电：带条件加成（消耗层数追加）为例外，CD 保留 10', () => {
+    expect(cdOf('youxia', '追风逐电')).toBe(10)
+    expect(cdAuditOf('youxia').map((r) => r.name)).toContain('追风逐电')
+  })
 })
