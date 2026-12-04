@@ -49,7 +49,7 @@ function itemOf(id: unknown): PetTrainingItem | null {
 export function petTrainGain(itemId: unknown, petLevel: unknown, usedToday: unknown): PetTrainResult {
   const item = itemOf(itemId)
   if (!item) return { ok: false, reason: 'unknown', exp: 0 }
-  if (typeof usedToday !== 'number' || !Number.isFinite(usedToday) || usedToday >= PET_TRAIN_DAILY_CAP) {
+  if (typeof usedToday !== 'number' || !Number.isFinite(usedToday) || usedToday < 0 || usedToday >= PET_TRAIN_DAILY_CAP) {
     return { ok: false, reason: 'cap', exp: 0 }
   }
   const lv = typeof petLevel === 'number' && Number.isFinite(petLevel)
