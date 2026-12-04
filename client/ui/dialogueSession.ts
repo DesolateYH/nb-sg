@@ -17,6 +17,7 @@ import { chainNodes } from '../../shared/relation/relationChain'
 import { feudNeighbors } from '../../shared/relation/feudGraph'
 import { bundleIds, bundleLine } from '../../shared/relation/giftBundle'
 import { mapLine } from '../../shared/relation/acquaintanceMap'
+import { favorLine } from '../../shared/relation/favorExchange'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -118,6 +119,7 @@ export interface DialogueState {
   feud?: string
   gift?: string
   acquaintance?: string
+  favor?: string
   accent?: string
   pace?: string
   distance?: number
@@ -364,6 +366,7 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     feud: feudNeighbors(id).join('、'),
     gift: (() => { const ids = bundleIds(id); return ids.length ? bundleLine(id, ids[0]) : '' })(),
     acquaintance: mapLine(id, { [id]: c.talks }),
+    favor: favorLine(0),
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }
