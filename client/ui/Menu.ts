@@ -51,6 +51,7 @@ import { craftBlockReason } from './craftReason'
 import { duelBlockReason, inviteBlockReason } from './partyReason'
 import { emptyListCopy } from './emptyCopy'
 import { travelBlockReason } from './travelReason'
+import { equipCompareLine } from './equipCompare'
 import { equipBlockReason, useBlockReason } from './bagReason'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
@@ -941,9 +942,14 @@ export class Menu {
       if (def) {
         const locked = v.level < def.level
         const tip = itemTip(s.itemId)
+        // 穿上会替下身上同部位的那件：差值挂在 title 上，不占格子的位置
+        const wornId = v.equipped[def.part]
+        const cmp = esc(equipCompareLine(def, wornId === null ? null : equipOf(wornId),
+          (k: string) => ATTR_NAME[k] ?? k))
+        const hint = [cmp, tip].filter(Boolean).join(' · ')
         cells.push(
           `<button type="button" data-equip="${i}"${locked ? ' disabled' : ''}`
-          + `${locked ? ` title="${esc(equipBlockReason(v.level, def.level))}"` : tip ? ` title="${tip}"` : ''}>`
+          + `${locked ? ` title="${esc(equipBlockReason(v.level, def.level))}"` : hint ? ` title="${hint}"` : ''}>`
           + `${i + 1}. ${esc(itemName(s.itemId))}`
           + `${locked ? `（${def.level} 级）` : '　[穿]'}</button>`,
         )
