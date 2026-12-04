@@ -2,6 +2,7 @@ import { MAP_H, MAP_W } from '../../shared/constants'
 import type { Rect } from './hudLayout'
 import { minimapAoiRingPx } from './minimapAoiRing'
 import { minimapViewRect, type ViewBox } from './minimapViewBox'
+import { minimapCompass } from './minimapCompass'
 
 /**
  * 小地图叠加层的组装：把 minimapAoiRing 等纯函数的结果拼成 GameScene 直接能画的数据。
@@ -47,4 +48,11 @@ export function miniViewFrame(
   const b = minimapViewRect(rect, cam.x, cam.y, cam.w, cam.h)
   if (b.w <= 0 || b.h <= 0) return null
   return b
+}
+
+/** 小地图上缘正中「北」字的位置（取 minimapCompass 的 n）；坏方框返回 null */
+export function miniNorthMark(rect: Rect): { x: number; y: number } | null {
+  if (!rect || !Number.isFinite(rect.x) || !Number.isFinite(rect.y)) return null
+  if (!Number.isFinite(rect.w) || rect.w <= 0) return null
+  return minimapCompass(rect, 0).n
 }
