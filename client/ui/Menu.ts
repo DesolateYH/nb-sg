@@ -12,7 +12,7 @@ import {
   BOUNTIES, bountyDone, bountyOf, bountyRewardText, bountyTargetName, bountyUnit, type BountyState,
 } from '../../shared/bounty'
 import {
-  WAYSTATIONS, distFromVillage, type Waystation,
+  distFromVillage, type Waystation,
 } from '../../shared/waystation'
 import { MOBS } from '../../shared/mobs'
 import { PARTY_MAX, PARTY_SHARE_RANGE, PARTY_TOTAL_MUL, partySharePreview } from '../../shared/party'
@@ -39,7 +39,9 @@ import {
   creekStationLine, travelNextHint, travelSummary, travelZonePrepLine,
 } from './travelInfo'
 import { menuCatalogLine, preloadMenuCatalog } from './menuCatalogBridge'
-import { regionRouteLine, regionTodayLine, stationFootLines } from './travelFoot'
+import {
+  regionRouteLine, regionTodayLine, stationFootLines, stationsByVillageDistance,
+} from './travelFoot'
 import { storyChapterRewardLines, storyTodayHeadLine } from './storyChapterInfo'
 import { npcReadoutSummary, preloadNpcReadout } from './npcReadoutBridge'
 import {
@@ -710,8 +712,7 @@ export class Menu {
   }
 
   private stationRows(v: MenuView): string {
-    return [...WAYSTATIONS]
-      .sort((a, b) => distFromVillage(a) - distFromVillage(b))
+    return stationsByVillageDistance()
       .map((w) => {
         const here = v.atStation?.id === w.id
         const known = v.visited.includes(w.id)

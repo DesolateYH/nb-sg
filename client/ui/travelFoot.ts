@@ -1,4 +1,4 @@
-import { waystationOf } from '../../shared/waystation'
+import { WAYSTATIONS, distFromVillage, waystationOf, type Waystation } from '../../shared/waystation'
 import { poiComposition } from '../../shared/world/poiComposition'
 import { poiLandmarkHint } from '../../shared/world/poiLandmarkHint'
 import { regionStationRoute } from '../../shared/world/regionStationRoute'
@@ -11,6 +11,21 @@ import { regionAt } from '../../shared/world/regions'
  * 分开放的理由：Menu 是 DOM 类，node 环境测不了；这里的组装（哪几行、顺序、
  * 坏 id 怎么退化）才是最容易写错的部分，单独成函数就能直接断言。
  */
+
+let BY_VILLAGE_DISTANCE: readonly Waystation[] | null = null
+
+/**
+ * 驿站按离中心村的距离升序（驿站页的清单顺序）。驿站表与距离都是静态的，排一次缓存；
+ * 驿站页每次重绘都要用，不必每次重排。返回冻结数组，调用方只读。
+ */
+export function stationsByVillageDistance(): readonly Waystation[] {
+  if (!BY_VILLAGE_DISTANCE) {
+    BY_VILLAGE_DISTANCE = Object.freeze(
+      [...WAYSTATIONS].sort((a, b) => distFromVillage(a) - distFromVillage(b)),
+    )
+  }
+  return BY_VILLAGE_DISTANCE
+}
 
 /**
  * 脚下驿站的两行周边：先说最近地标在哪个方位，再说周边怪与采集。
