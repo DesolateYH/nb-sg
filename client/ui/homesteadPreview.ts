@@ -7,6 +7,8 @@
  */
 import { place } from '../../shared/homestead/layout'
 import type { HomesteadLayout } from '../../shared/homestead/types'
+import { prosperity } from '../../shared/homestead/expansion'
+import { prosperityBar } from '../../shared/homestead/prosperityBar'
 import { welcomeLine } from '../../shared/homestead/welcome'
 import { layoutDrawList } from './homesteadGuide'
 
@@ -42,9 +44,12 @@ export function homesteadPreviewSize(layout: HomesteadLayout): { w: number; h: n
   return { w, h }
 }
 
-/** 标签下面的说明行（每行一句，只从布局现算）。第一行是访客迎客语 */
+/** 标签下面的说明行（每行一句，只从布局现算）。第一行迎客语，第二行繁荣小条 */
 export function homesteadPreviewCaption(layout: HomesteadLayout | null | undefined): string[] {
-  return [`迎客：${welcomeLine(layout)}`]
+  return [
+    `迎客：${welcomeLine(layout)}`,
+    `繁荣：${prosperityBar(prosperity(layout))}`,
+  ]
 }
 
 /** 把布局以 (cx, cy) 为中心摆下去：返回 Graphics 的左上角坐标 */
