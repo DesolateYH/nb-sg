@@ -8,6 +8,7 @@
 import { place } from '../../shared/homestead/layout'
 import type { HomesteadLayout } from '../../shared/homestead/types'
 import { prosperity } from '../../shared/homestead/expansion'
+import { homesteadFestivalTip } from '../../shared/homestead/festivalTip'
 import { producerLine } from '../../shared/homestead/producerLine'
 import { prosperityBar } from '../../shared/homestead/prosperityBar'
 import { seasonGuideLine } from '../../shared/homestead/seasonGuide'
@@ -62,6 +63,17 @@ export function homesteadPreviewSeasonIndex(tick: number): number {
 /** 节令一行。季节随 tick 变，GameScene 只在换季时重写这一行 */
 export function homesteadPreviewSeasonLine(layout: HomesteadLayout | null | undefined, tick: number): string {
   return seasonGuideLine(layout, homesteadPreviewSeasonIndex(tick))
+}
+
+/** 节令提示的 key：当前限时活动的 id，空档为空串。GameScene 只在 key 变化时重写 */
+export function homesteadPreviewFestivalKey(tick: number): string {
+  return homesteadFestivalTip(tick)?.id ?? ''
+}
+
+/** 节令提示一行：「活动名 · 家园建议」，空档为空串（这一行留白） */
+export function homesteadPreviewFestivalLine(tick: number): string {
+  const t = homesteadFestivalTip(tick)
+  return t ? `${t.name} · ${t.tip}` : ''
 }
 
 /** 第一栋产出建筑的基础产出（中性加成，与 summary 的基础产量同口径）；没有则 null */
