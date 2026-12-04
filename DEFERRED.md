@@ -780,3 +780,7 @@ falsifier 会话评审通过；4 次 REJECT 均按 failure_scenario 修复后重
 - **g1 帮会资金超上限**：保持现状。既有测试 `guildFunds.test.ts:50` 与注释钉住「夹到 FUNDS_CAP」，属设计。
 - **w2 海岸线非有限输入**：保持现状。`nearestCoastPoint` 注释写明「坏坐标回退到曲线中点」，属设计，不改签名。
 - **s04 gateNetwork 的 -Infinity**：保持现状。`gateUsable` 注释写明「NaN / ±Infinity 的 now 一律视为遥远未来」，属设计。
+
+## 2026-12-04 设置页与入口的产品决定（UI 决策批）
+
+- **帧率开关默认保持关闭**（代码不改）：`client/ui/hudPrefs.ts` 的 `showFps` 默认 `false`，设置页「帧率显示」那一行保留，玩家需要时自行打开。理由：帧率是诊断读数，不是玩法信息，默认关闭让 HUD 保持干净。（理由由执行方整理，待产品确认。）
