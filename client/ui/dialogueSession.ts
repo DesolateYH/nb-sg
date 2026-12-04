@@ -54,6 +54,10 @@ import { familyLine } from '../../shared/npc/npcFamily'
 import { mountLine } from '../../shared/npc/npcMount'
 import { facialHairLine } from '../../shared/npc/npcFacialHair'
 import { titleLine } from '../../shared/npc/npcTitle'
+import { mottoLine } from '../../shared/npc/npcMotto'
+import { enemyLine } from '../../shared/npc/npcEnemyList'
+import { discipleLine } from '../../shared/npc/npcDisciple'
+import { eyeLine } from '../../shared/npc/npcEyeColor'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -191,6 +195,10 @@ export interface DialogueState {
   mount?: string
   facialHair?: string
   title?: string
+  motto?: string
+  enemy?: string
+  disciple?: string
+  eye?: string
   accent?: string
   pace?: string
   distance?: number
@@ -473,6 +481,10 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     mount: mountLine(id) || '',
     facialHair: facialHairLine(id) || '',
     title: titleLine(id) || '',
+    motto: mottoLine(id) || '',
+    enemy: enemyLine(id) || '',
+    disciple: discipleLine(id) || '',
+    eye: eyeLine(id) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }

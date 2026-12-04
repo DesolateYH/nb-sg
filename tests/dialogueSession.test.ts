@@ -282,6 +282,14 @@ describe('点一个动作', () => {
     expect(s.title!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 信条/对头/门下/眼色会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.motto!.length).toBeGreaterThan(0)
+    expect(s.enemy!.length).toBeGreaterThan(0)
+    expect(s.disciple!.length).toBeGreaterThan(0)
+    expect(s.eye!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)
