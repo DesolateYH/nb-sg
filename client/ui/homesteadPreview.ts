@@ -7,6 +7,7 @@
  */
 import { place } from '../../shared/homestead/layout'
 import type { HomesteadLayout } from '../../shared/homestead/types'
+import { welcomeLine } from '../../shared/homestead/welcome'
 import { layoutDrawList } from './homesteadGuide'
 
 /** 预览贴图的格子边长。比家园面板里的 46 小，世界里只当个路标看 */
@@ -39,6 +40,11 @@ export function homesteadPreviewSize(layout: HomesteadLayout): { w: number; h: n
     h = Math.max(h, item.rect.y + item.rect.h)
   }
   return { w, h }
+}
+
+/** 标签下面的说明行（每行一句，只从布局现算）。第一行是访客迎客语 */
+export function homesteadPreviewCaption(layout: HomesteadLayout | null | undefined): string[] {
+  return [`迎客：${welcomeLine(layout)}`]
 }
 
 /** 把布局以 (cx, cy) 为中心摆下去：返回 Graphics 的左上角坐标 */
