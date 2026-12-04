@@ -706,7 +706,7 @@ export class Menu {
       + stationFootLines(v.atStation.id).map((l) => `<p class="sub">${esc(l)}</p>`).join('')
       + this.stationRows(v)
       + `<div class="note">走到碑跟前就算踏勘过，此后可从任一驿站直达。`
-      + `车费按目的地所在的地带定档：溪谷 30、古迹 60 五铢。</div>`
+      + `车费看目的地在哪一带：溪谷 30、古迹 60 五铢。</div>`
   }
 
   private stationRows(v: MenuView): string {
