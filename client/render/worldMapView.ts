@@ -10,6 +10,8 @@ import {
   worldMapLayout, zoneLegendItems, type MapLayout, type NpcMarkKind,
 } from '../ui/worldMap'
 import { nextWaystationFoot, spotsFoot, villageFoot } from '../ui/targetSpots'
+import { storyWaypointFoot } from '../ui/storyFocus'
+import type { StoryWaypoint } from '../../shared/storyQuestWaypoint'
 import { DEPTH_UI } from '../ui/hudLayout'
 import { worldMapGridLines } from '../ui/worldMapGrid'
 
@@ -59,6 +61,8 @@ export interface WorldMapUpdate {
    * 只在没有悬赏时画：悬赏是玩家主动接的，两者同时在图上时悬赏的圈优先。
    */
   story: TargetSpots | null
+  /** 主线当前一步是找 NPC / 去驿站时的那个点，同样只在没有悬赏时画（见 client/ui/storyFocus.ts） */
+  storyPoint: StoryWaypoint | null
   /** 标题上的「此刻 …」一行，由 GameScene 从 tick + 坐标现算 */
   status: string
 }
@@ -201,6 +205,14 @@ export class WorldMapView {
       // 名字挤不进去（见 client/ui/worldMap.ts 的 mapMarks）
       this.foot[0].setText(villageFoot()).setColor('#cbd3e6')
         .setPosition(l.footX, l.footY).setVisible(true)
+      // 主线要找人 / 去驿站：圈在图上，第二行说方位。比「下一座未踏勘驿站」更要紧，
+      // 所以排在它前面，那一行本轮不显示
+      if (v.storyPoint !== null) {
+        this.drawTarget([spotCircle(v.storyPoint, l)])
+        this.foot[1].setText(storyWaypointFoot(v.storyPoint)).setColor('#ffe6a8')
+          .setPosition(l.footX, l.foot2Y).setVisible(true)
+        return
+      }
       // 没在追悬赏时第二行让给「下一座未踏勘驿站」——追「走遍巴郡」时玩家
       // 开这张图就是为了找它。全踏勘过了返回空串，那一行照旧不显示
       const next = nextWaystationFoot(sx, sy, visited)
