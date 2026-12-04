@@ -321,6 +321,14 @@ describe('点一个动作', () => {
     expect(s.secretPast!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 八卦摘要/传闻概览/兆头/常去处会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.gossipDigest!.length).toBeGreaterThan(0)
+    expect(s.rumorSummary!.length).toBeGreaterThan(0)
+    expect(s.omen!.length).toBeGreaterThan(0)
+    expect(s.habitualPlace!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)

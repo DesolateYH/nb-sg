@@ -189,10 +189,14 @@ export class DialogueBox {
     const reunion = s.reunion ? `<p class="dialogue-reunion">重逢：${esc(s.reunion)}</p>` : ''
     const age = s.age ? `<p class="dialogue-age">年岁：${esc(s.age)}</p>` : ''
     const secretPast = s.secretPast ? `<p class="dialogue-secret-past">旧事：${esc(s.secretPast)}</p>` : ''
+    const gossipDigest = s.gossipDigest ? `<p class="dialogue-gossip-digest">风评：${esc(s.gossipDigest)}</p>` : ''
+    const rumorSummary = s.rumorSummary ? `<p class="dialogue-rumor-summary">传闻：${esc(s.rumorSummary)}</p>` : ''
+    const omen = s.omen ? `<p class="dialogue-omen">兆头：${esc(s.omen)}</p>` : ''
+    const habitualPlace = s.habitualPlace ? `<p class="dialogue-hplace">常去：${esc(s.habitualPlace)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
-    const details = profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + collection + hairStyle + mentor + family + mount + facialHair + title + motto + enemy + disciple + eye + trait + scent + silhouette + tattoo + birthmark + recommend + moodReason + dream + remark + reunion + age + secretPast
+    const details = profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + collection + hairStyle + mentor + family + mount + facialHair + title + motto + enemy + disciple + eye + trait + scent + silhouette + tattoo + birthmark + recommend + moodReason + dream + remark + reunion + age + secretPast + gossipDigest + rumorSummary + omen + habitualPlace
     const detailBlock = details
       ? `<details class="dialogue-details" open><summary>角色档案</summary><div class="dialogue-details-body">${details}</div></details>`
       : ''

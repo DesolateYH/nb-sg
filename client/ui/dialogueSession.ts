@@ -70,6 +70,10 @@ import { remarkLine } from '../../shared/npc/npcReputationLine'
 import { reunionLine } from '../../shared/npc/npcReunion'
 import { ageSummary } from '../../shared/npc/npcAge'
 import { secretLine } from '../../shared/npc/npcSecretPast'
+import { digestLine } from '../../shared/rumor/npcGossipDigest'
+import { summaryLine } from '../../shared/rumor/npcRumorSummary'
+import { omenLine } from '../../shared/rumor/npcOmen'
+import { placeLine } from '../../shared/worldnpc/npcHabitualPlace'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -223,6 +227,10 @@ export interface DialogueState {
   reunion?: string
   age?: string
   secretPast?: string
+  gossipDigest?: string
+  rumorSummary?: string
+  omen?: string
+  habitualPlace?: string
   accent?: string
   pace?: string
   distance?: number
@@ -521,6 +529,10 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     reunion: reunionLine(id) || '',
     age: ageSummary(id) || '',
     secretPast: secretLine(id, c.talks) || '',
+    gossipDigest: digestLine(id) || '',
+    rumorSummary: summaryLine(id) || '',
+    omen: omenLine(id) || '',
+    habitualPlace: placeLine(id) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }
