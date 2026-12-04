@@ -138,6 +138,9 @@ export class DialogueBox {
     const gift = s.gift ? `<p class="dialogue-gift">送礼：${esc(s.gift)}</p>` : ''
     const acquaintance = s.acquaintance ? `<p class="dialogue-acq">${esc(s.acquaintance)}</p>` : ''
     const favor = s.favor ? `<p class="dialogue-favor">${esc(s.favor)}</p>` : ''
+    const badge = s.badge ? `<p class="dialogue-badge">${esc(s.badge)}</p>` : ''
+    const catchphrase = s.catchphrase ? `<p class="dialogue-catchphrase">口头禅：${esc(s.catchphrase)}</p>` : ''
+    const appearance = s.appearance ? `<p class="dialogue-appearance">${esc(s.appearance)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
@@ -146,7 +149,7 @@ export class DialogueBox {
         `<span class="dialogue-name">${name}</span>` +
         `<span class="dialogue-mood">${mood}</span>` +
       `</div>` +
-      profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + meta + layer +
+      profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + meta + layer +
       `<p class="dialogue-line">${line}</p>` +
       whisper + memory + aside + gesture + finish + chain + hint
 

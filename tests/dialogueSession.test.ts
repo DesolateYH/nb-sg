@@ -207,6 +207,13 @@ describe('点一个动作', () => {
     expect(s.favor).toContain('人情')
   })
 
+  it('NPC 徽记/口头禅/外貌会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.badge!.length).toBeGreaterThan(0)
+    expect(s.catchphrase!.length).toBeGreaterThan(0)
+    expect(s.appearance!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)
