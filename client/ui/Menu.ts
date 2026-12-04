@@ -133,7 +133,7 @@ function itemTip(id: string): string {
  */
 function renderStatuses(list: StatusNet[]): string {
   const rows = statusRows(list)
-  if (rows.length === 0) return `<div class="row"><span class="d">无</span></div>`
+  if (rows.length === 0) return `<div class="row"><span class="d">${esc(emptyListCopy('statusNone'))}</span></div>`
   return rows.map((r) => row(r.name, r.remain, r.desc, r.off)).join('')
 }
 
