@@ -35,8 +35,12 @@ export function matchBandOf(gap: number): MatchBand | null {
  * 任一积分非有限时返回空串，调用方直接不显示。
  */
 export function matchBandLine(a: number, b: number): string {
-  const gap = matchGap(a, b)
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return ''
+  // 定档与显示都用同一个取整分差，避免 50.4 显示「分差 50」却落在「略有差距」
+  const gap = Math.round(matchGap(a, b))
+  // 两个有限积分相减溢出成 Infinity：仍是实力悬殊，只是数字无法显示
+  if (gap === Infinity) return `${MATCH_BANDS[MATCH_BANDS.length - 1].label}（分差极大）`
   const band = matchBandOf(gap)
   if (!band) return ''
-  return `${band.label}（分差 ${Math.round(gap)}）`
+  return `${band.label}（分差 ${gap}）`
 }
