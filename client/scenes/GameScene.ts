@@ -98,6 +98,7 @@ import { worldStatusLine } from '../ui/worldMap'
 import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { minimapLegendText } from '../ui/minimapLegend'
+import { selfCellText } from '../ui/minimapSelfCell'
 import { edgeArrow } from '../render/edgeArrow'
 import { TouchControls } from '../render/touchControls'
 import { NpcLayer } from '../render/npc'
@@ -328,6 +329,8 @@ export class GameScene extends Phaser.Scene {
   private targetArrowText!: Phaser.GameObjects.Text
   /** 小地图方框下方的颜色图例，和小地图一起显隐 */
   private miniLegend!: Phaser.GameObjects.Text
+  /** 图例下方一行「你在哪一格」读数，和小地图一起显隐 */
+  private miniCell!: Phaser.GameObjects.Text
   /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
   private notices: Phaser.GameObjects.Text[] = []
   private lastSelf: SelfNet | null = null
@@ -529,6 +532,10 @@ export class GameScene extends Phaser.Scene {
     this.miniBlips = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 1)
     this.miniLegend = this.add.text(0, 0, minimapLegendText(), {
       fontSize: '10px', color: '#cbd3e6',
+      stroke: '#05070b', strokeThickness: 2,
+    }).setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH_UI + 2)
+    this.miniCell = this.add.text(0, 0, '', {
+      fontSize: '10px', color: '#ffe9a8',
       stroke: '#05070b', strokeThickness: 2,
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH_UI + 2)
     // 锁定目标出画的边缘箭头。和小地图同一深度带，但盖在它上面一档
@@ -1744,6 +1751,7 @@ export class GameScene extends Phaser.Scene {
       this.miniBase.setVisible(false)
       this.miniBlips.setVisible(false).clear()
       this.miniLegend.setVisible(false)
+      this.miniCell.setVisible(false)
       return
     }
     this.miniBase.setVisible(true).setPosition(rect.x, rect.y)
@@ -1751,6 +1759,10 @@ export class GameScene extends Phaser.Scene {
     this.miniLegend.setVisible(true).setPosition(rect.x + rect.w, rect.y + rect.h + 4)
 
     const p = this.recon.local
+    // 格号读数压在图例下一行；坏坐标时文字为空，整行等于隐藏
+    this.miniCell.setVisible(true)
+      .setPosition(rect.x + rect.w, rect.y + rect.h + 18)
+      .setText(selfCellText(p.x, p.y))
     const blips: MiniBlip[] = [
       { kind: 'self', x: p.x, y: p.y, facing: p.facing },
     ]
