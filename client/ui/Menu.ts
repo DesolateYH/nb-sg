@@ -792,7 +792,7 @@ export class Menu {
       + `<input type="checkbox" data-set="shake"${s.shake ? ' checked' : ''} />`
       + `</span></div>`
       + `<div class="note">默认：音量 ${pct(DEFAULT_SETTINGS.volume)}、小地图开、震动开。`
-      + `音量拉到 0 就完全静音，不再建立音频链路。<br />`
+      + `音量拉到 0 就完全静音，也不再播放声音。<br />`
       + `${noZoomNote()}</div>`
   }
 
