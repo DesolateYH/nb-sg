@@ -222,6 +222,14 @@ describe('点一个动作', () => {
     expect(s.regret!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 时令问候/姿态/软肋/气场会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.seasonGreeting!.length).toBeGreaterThan(0)
+    expect(s.posture!.length).toBeGreaterThan(0)
+    expect(s.fear!.length).toBeGreaterThan(0)
+    expect(s.aura!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)

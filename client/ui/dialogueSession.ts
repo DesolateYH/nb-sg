@@ -25,6 +25,11 @@ import { dialectLine } from '../../shared/npc/npcDialect'
 import { printLine } from '../../shared/npc/npcVoicePrint'
 import { legacyLine } from '../../shared/npc/npcLegacy'
 import { regretLine } from '../../shared/npc/npcRegret'
+import { seasonGreetingLine } from '../../shared/npc/npcSeasonGreeting'
+import { postureLine } from '../../shared/npc/npcPosture'
+import { fearLine } from '../../shared/npc/npcFear'
+import { auraLine } from '../../shared/npc/npcAura'
+import { seasonAt } from '../../shared/world/season'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -134,6 +139,10 @@ export interface DialogueState {
   voice?: string
   legacy?: string
   regret?: string
+  seasonGreeting?: string
+  posture?: string
+  fear?: string
+  aura?: string
   accent?: string
   pace?: string
   distance?: number
@@ -388,6 +397,10 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     voice: printLine(id) || '',
     legacy: legacyLine(id) || '',
     regret: regretLine(id) || '',
+    seasonGreeting: seasonGreetingLine(id, seasonAt(c.tick).id) || '',
+    posture: postureLine(id, c.tick) || '',
+    fear: fearLine(id) || '',
+    aura: auraLine(id, 0) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }

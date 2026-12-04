@@ -145,6 +145,10 @@ export class DialogueBox {
     const voice = s.voice ? `<p class="dialogue-voice">声纹：${esc(s.voice)}</p>` : ''
     const legacy = s.legacy ? `<p class="dialogue-legacy">传承：${esc(s.legacy)}</p>` : ''
     const regret = s.regret ? `<p class="dialogue-regret">${esc(s.regret)}</p>` : ''
+    const seasonGreeting = s.seasonGreeting ? `<p class="dialogue-season">${esc(s.seasonGreeting)}</p>` : ''
+    const posture = s.posture ? `<p class="dialogue-posture">${esc(s.posture)}</p>` : ''
+    const fear = s.fear ? `<p class="dialogue-fear">${esc(s.fear)}</p>` : ''
+    const aura = s.aura ? `<p class="dialogue-aura">${esc(s.aura)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
@@ -153,7 +157,7 @@ export class DialogueBox {
         `<span class="dialogue-name">${name}</span>` +
         `<span class="dialogue-mood">${mood}</span>` +
       `</div>` +
-      profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + meta + layer +
+      profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + meta + layer +
       `<p class="dialogue-line">${line}</p>` +
       whisper + memory + aside + gesture + finish + chain + hint
 
