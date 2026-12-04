@@ -27,7 +27,7 @@ export function bountyBestLine(level: number): string {
   for (const r of bountyRewardRank()) {
     const def = bountyOf(r.id)
     if (!def || def.level > lv || !Number.isFinite(r.score)) continue
-    return `最划算的是《${def.title}》：${r.score.toFixed(1)} 分/份`
+    return `最划算的是《${def.title}》：${r.score.toFixed(1)} 单位收益分`
   }
   return ''
 }

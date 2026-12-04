@@ -17,6 +17,12 @@ describe('bountyBestLine：悬赏页页首的纯数据桥', () => {
     expect(line).toContain(best!.score.toFixed(1))
   })
 
+  it('分数单位用源里已有的「单位收益分」，不再写「分/份」', () => {
+    const line = bountyBestLine(30)
+    expect(line).toContain('单位收益分')
+    expect(line).not.toContain('分/份')
+  })
+
   it('等级不够或坏等级时不画', () => {
     expect(bountyBestLine(0)).toBe('')
     expect(bountyBestLine(NaN)).toBe('')
