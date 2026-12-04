@@ -102,8 +102,9 @@ import { storyFocusPoint, storyFocusSpots } from '../ui/storyFocus'
 import type { TargetSpots } from '../../shared/domain/targetSpots'
 import type { StoryWaypoint } from '../../shared/storyQuestWaypoint'
 import { worldStatusLine } from '../ui/worldMap'
-import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
+import { DEPTH_UI, MINIMAP_SIZE, PANEL, minimapRect } from '../ui/hudLayout'
 import { DEFAULT_HUD_PREFS, hudPrefVisible, type HudPrefs } from '../ui/hudPrefs'
+import { fpsLabel } from '../ui/fpsLabel'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { minimapLegendText } from '../ui/minimapLegend'
 import { selfCellText } from '../ui/minimapSelfCell'
@@ -438,6 +439,8 @@ export class GameScene extends Phaser.Scene {
   private shakeOn = true
   /** HUD 显示开关（伤害 / 队伍 / 帧率），来自设置页；默认值与 hudPrefs 一致 */
   private hudPrefs: HudPrefs = { ...DEFAULT_HUD_PREFS }
+  /** 左上角帧率小字。create 里建，默认隐藏，由「帧率显示」开关打开 */
+  private fpsText!: Phaser.GameObjects.Text
   /**
    * 摄像机自己的逻辑中心（投影空间）。**不读 cam.scrollX**——Phaser 的震屏
    * 会把抖动写进 scroll，拿它当跟随状态会把震屏反馈进阻尼里越晃越远。
@@ -527,6 +530,10 @@ export class GameScene extends Phaser.Scene {
     this.menu.onHudPrefsChange((p) => {
       this.hudPrefs = p
     })
+    // 紧贴 HUD 面板右侧、与面板顶边对齐：面板占满了左上角，小字不能压在它上面
+    this.fpsText = this.add.text(PANEL.x + PANEL.w + 8, PANEL.y, '', {
+      fontSize: '11px', color: '#cfd8dc', stroke: '#1a1a1a', strokeThickness: 2,
+    }).setScrollFactor(0).setDepth(DEPTH_UI + 6).setVisible(false)
     // 全屏走 Phaser 的 scale 管理器。**只能在用户手势里发起**，
     // 所以它挂在设置页那颗按钮的 click 上，而不是做成一个开局自动生效的设置
     // 任务栏上「用」与「图」两颗。触屏端 canvas 上那一簇位置全被占满了，
@@ -1518,6 +1525,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    // 帧率小字：读 Phaser 的实际帧率。放在离线判断之前，断线时仍然看得到读数。
+    // `?.`：create 还没跑过（首帧前直接调 update 的单测场景）时文字对象不存在
+    const showFps = hudPrefVisible(this.hudPrefs, 'showFps')
+    this.fpsText?.setVisible(showFps)
+    if (showFps) this.fpsText?.setText(fpsLabel(this.game.loop.actualFps))
     // **不在线就整帧不动。** 画面停在断线前的最后一帧（遮罩半透明，那一帧
     // 仍然看得见），同时战斗、交易与物品操作全部落空：这里不跑，按键就不会
     // 变成命令，也不会往 outbox 里攒 —— 攒下来的那些在恢复之后会一次性补发，
