@@ -60,6 +60,7 @@ vi.mock('../client/ui/Menu', () => ({
     isOpen = false
     hasData = true
     onSettingsChange() {}
+    onHudPrefsChange() {}
     onBarAction() {}
     onFullscreenToggle() {}
     setFullscreen() {}

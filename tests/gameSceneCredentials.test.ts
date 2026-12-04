@@ -30,6 +30,7 @@ vi.mock('../client/net/Connection', () => ({
 vi.mock('../client/ui/Hud', () => ({ Hud: class {} }))
 vi.mock('../client/ui/Menu', () => ({ Menu: class {
   onSettingsChange() {}
+  onHudPrefsChange() {}
   onBarAction() {}
   onFullscreenToggle() {}
   destroy = lifecycle.menuDestroy

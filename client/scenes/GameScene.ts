@@ -97,6 +97,7 @@ import { Guide, bagPageOpen } from '../ui/guide'
 import { trackOf } from '../ui/targetSpots'
 import { worldStatusLine } from '../ui/worldMap'
 import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
+import { DEFAULT_HUD_PREFS, hudPrefVisible, type HudPrefs } from '../ui/hudPrefs'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { minimapLegendText } from '../ui/minimapLegend'
 import { selfCellText } from '../ui/minimapSelfCell'
@@ -406,6 +407,8 @@ export class GameScene extends Phaser.Scene {
   /** 小地图与屏幕震动的开关，来自设置页 */
   private showMinimap = true
   private shakeOn = true
+  /** HUD 显示开关（伤害 / 队伍 / 帧率），来自设置页；默认值与 hudPrefs 一致 */
+  private hudPrefs: HudPrefs = { ...DEFAULT_HUD_PREFS }
   /**
    * 摄像机自己的逻辑中心（投影空间）。**不读 cam.scrollX**——Phaser 的震屏
    * 会把抖动写进 scroll，拿它当跟随状态会把震屏反馈进阻尼里越晃越远。
@@ -491,6 +494,9 @@ export class GameScene extends Phaser.Scene {
       sfx.setVolume(s.volume)
       this.showMinimap = s.minimap
       this.shakeOn = s.shake
+    })
+    this.menu.onHudPrefsChange((p) => {
+      this.hudPrefs = p
     })
     // 全屏走 Phaser 的 scale 管理器。**只能在用户手势里发起**，
     // 所以它挂在设置页那颗按钮的 click 上，而不是做成一个开局自动生效的设置
@@ -886,7 +892,10 @@ export class GameScene extends Phaser.Scene {
       this.flashTarget(ev.targetKind, ev.targetId)
       // 打在自己身上的一律不裁 —— 自己永远在屏幕正中
       if (onMe || this.visible(ev.x, ev.y)) {
-        popDamage(this, ev.x, ev.y, ev.amount, onMe ? '#ff6b6b' : '#ffe27a', heavy)
+        // 伤害飘字受设置页「伤害统计」开关控制：关掉只是不画数字，火花与音效照旧
+        if (hudPrefVisible(this.hudPrefs, 'showDamage')) {
+          popDamage(this, ev.x, ev.y, ev.amount, onMe ? '#ff6b6b' : '#ffe27a', heavy)
+        }
         playHitSpark(this, ev.x, ev.y, onMe ? 0xff6b6b : 0xfff0b0, heavy)
         // 挨打和打人是两个音。同一个音的话，混战里分不出「我在挨打」
         sfx.play(onMe ? 'hurt' : 'hit')
