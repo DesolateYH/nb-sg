@@ -184,10 +184,13 @@ export class DialogueBox {
     const birthmark = s.birthmark ? `<p class="dialogue-birthmark">胎记：${esc(s.birthmark)}</p>` : ''
     const recommend = s.recommend ? `<p class="dialogue-recommend">举荐：${esc(s.recommend)}</p>` : ''
     const moodReason = s.moodReason ? `<p class="dialogue-mood-reason">心情：${esc(s.moodReason)}</p>` : ''
+    const dream = s.dream ? `<p class="dialogue-dream">梦想：${esc(s.dream)}</p>` : ''
+    const remark = s.remark ? `<p class="dialogue-remark">口碑：${esc(s.remark)}</p>` : ''
+    const reunion = s.reunion ? `<p class="dialogue-reunion">重逢：${esc(s.reunion)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
-    const details = profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + collection + hairStyle + mentor + family + mount + facialHair + title + motto + enemy + disciple + eye + trait + scent + silhouette + tattoo + birthmark + recommend + moodReason
+    const details = profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + collection + hairStyle + mentor + family + mount + facialHair + title + motto + enemy + disciple + eye + trait + scent + silhouette + tattoo + birthmark + recommend + moodReason + dream + remark + reunion
     const detailBlock = details
       ? `<details class="dialogue-details" open><summary>角色档案</summary><div class="dialogue-details-body">${details}</div></details>`
       : ''
