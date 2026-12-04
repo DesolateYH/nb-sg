@@ -32,6 +32,7 @@ import { Mouse } from '../input/Mouse'
 import { STICK_CMD_MS, STICK_REACH, Touch } from '../input/Touch'
 import { wantsTouchUi } from '../ui/touchLayout'
 import { ChatBox } from '../ui/ChatBox'
+import { DialogueBox } from '../ui/DialogueBox'
 import { Menu } from '../ui/Menu'
 import { Connection, serverUrl } from '../net/Connection'
 import { ConnMask } from '../ui/connMask'
@@ -331,6 +332,7 @@ export class GameScene extends Phaser.Scene {
   private notices: Phaser.GameObjects.Text[] = []
   private lastSelf: SelfNet | null = null
   private chat!: ChatBox
+  private dialogue!: DialogueBox
   private bubbles = new Map<string, {
     text: Phaser.GameObjects.Text
     /** 气泡下方的尖角，一块小 Graphics */
@@ -389,6 +391,9 @@ export class GameScene extends Phaser.Scene {
   private storyClaimed: string[] = []
   /** 走到过的 NPC（只内存）。对话类主线的进度来源，见 storyTalkedNearby */
   private storyTalked: string[] = []
+  /** NPC 对话次数与上次离开时刻（只内存），供对话框的招呼/回访分档 */
+  private npcTalks = new Map<string, number>()
+  private npcLastSeenTick = new Map<string, number>()
   /**
    * 静态地面：烤好的块（下标 → 贴图）、待烤的块表、以及那批用来烤的
    * 源 Graphics（藏着不渲染）。见 bakeStatic 与 streamGroundTiles
@@ -604,6 +609,10 @@ export class GameScene extends Phaser.Scene {
       search: window.location.search,
     })
     this.chat = new ChatBox((text) => this.conn.send({ t: 'chat', text }), this.keys)
+    this.dialogue = new DialogueBox(this.keys, {
+      onOpenMenu: (tab) => this.menu.open(tab),
+    })
+    this.menu.onOpen(() => this.dialogue.close())
 
     // 遮罩要在 Connection 之前建：第一条状态回调在 conn.open() 里就会发出来
     this.connMask = new ConnMask({
@@ -724,6 +733,7 @@ export class GameScene extends Phaser.Scene {
       this.conn.close()
       this.menu.destroy()
       this.chat.destroy()
+      this.dialogue.destroy()
       // DOM 覆盖层不跟着场景销毁，得自己摘 —— 不摘的话重进游戏会摆出第二条
       this.quest.destroy()
       this.connMask.destroy()
@@ -1174,7 +1184,7 @@ export class GameScene extends Phaser.Scene {
     if (!on) return
 
     for (const tap of this.touch.consumeTaps()) {
-      if (this.chat.isOpen || this.menu.isOpen || this.worldMap.isOpen) break
+      if (this.chat.isOpen || this.menu.isOpen || this.worldMap.isOpen || this.dialogue.isOpen) break
       if (this.aimingSlot >= 0) {
         this.pendingCmd = { type: 'cast', slot: this.aimingSlot, x: tap.wx, y: tap.wy }
         this.aimingSlot = -1
@@ -1190,7 +1200,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    if (!this.chat.isOpen && !this.menu.isOpen && !this.worldMap.isOpen) {
+    if (!this.chat.isOpen && !this.menu.isOpen && !this.worldMap.isOpen && !this.dialogue.isOpen) {
       if (this.touch.consumePress('med')) this.useMedicine()
       if (this.touch.consumePress('pick')) this.tryPickup()
       if (this.touch.consumePress('atk')) this.attackNearest()
@@ -1204,7 +1214,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     const v = this.touch.moveVec
-    if (v && !this.chat.isOpen && !this.menu.isOpen && !this.worldMap.isOpen) {
+    if (v && !this.chat.isOpen && !this.menu.isOpen && !this.worldMap.isOpen && !this.dialogue.isOpen) {
       if (time - this.lastStickAt >= STICK_CMD_MS) {
         this.lastStickAt = time
         const p = this.recon.local
@@ -1284,24 +1294,26 @@ export class GameScene extends Phaser.Scene {
     // 全屏地图与菜单**互斥**：两块全屏覆盖叠在一起谁都读不清。
     // 开地图时先把菜单收起来，反之亦然
     if (this.keys.consumePress(KEY.map)) {
+      this.dialogue.close()
       this.menu.close()
       this.worldMap.toggle()
     }
     if (this.keys.consumePress(KEY.menu)) {
+      this.dialogue.close()
       this.worldMap.close()
       this.menu.toggle('char')
     }
-    // 菜单开着时 Esc 收起它；地图开着时 Esc 收起地图。这两条必须在下面
-    // 那道闸之前 —— 它们是「关掉盖着的那一层」的键，不是战场键
+    // 菜单/地图/对话开着时 Esc 收起它。这些是「关掉盖着的那一层」的键，不是战场键
     if (this.menu.isOpen && this.keys.consumePress(KEY.cancel)) this.menu.close()
     if (this.worldMap.isOpen && this.keys.consumePress(KEY.cancel)) this.worldMap.close()
-    if (!this.chat.isOpen && !this.menu.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
+    if (this.dialogue.isOpen && this.keys.consumePress(KEY.cancel)) this.dialogue.close()
+    if (!this.chat.isOpen && !this.menu.isOpen && !this.dialogue.isOpen && !this.worldMap.isOpen && this.keys.consumePress(KEY.chat)) this.chat.open()
     // 地图盖着的时候，游戏键就地清掉
     if (this.worldMap.isOpen) {
       this.keys.clearPresses()
       return
     }
-    if (this.keys.consumePress(KEY.bag)) this.menu.toggle('bag')
+    if (this.keys.consumePress(KEY.bag)) { this.dialogue.close(); this.menu.toggle('bag') }
     // E 键按**站在谁面前**分流：木牌前开悬赏页、驿站碑前开驿站页，
     // 其余情况开商店页。三处共用一个键，因为语义是同一个：
     // 「和面前这个东西打交道」。分流的顺序就是三者的排他性 ——
@@ -1310,7 +1322,7 @@ export class GameScene extends Phaser.Scene {
     // uiActive 是 Menu/ChatBox 共写的一个布尔位：聊天开着时从任务栏开菜单，
     // 再按 Enter 收聊天，会把它清成 false 而菜单还开着。单靠它判会漏战场键，
     // 这里按覆盖层自己的状态再挡一道；F2/E 两条开页面键已在上面消费，不受影响。
-    if (this.menu.isOpen || this.chat.isOpen) {
+    if (this.menu.isOpen || this.chat.isOpen || this.dialogue.isOpen) {
       this.keys.clearPresses()
       return
     }
@@ -1330,7 +1342,7 @@ export class GameScene extends Phaser.Scene {
   private handleMouse(): void {
     for (const press of this.mouse.consume()) {
       // 聊天、菜单、全屏地图这三层盖着的时候，战场点击一律不落
-      if (this.chat.isOpen || this.menu.isOpen || this.worldMap.isOpen) continue
+      if (this.chat.isOpen || this.menu.isOpen || this.worldMap.isOpen || this.dialogue.isOpen) continue
 
       if (this.aimingSlot >= 0) {
         // 指示器状态：左键确认落点，右键取消
@@ -1575,6 +1587,15 @@ export class GameScene extends Phaser.Scene {
       // 节流放在**调用点**而不是 Menu 内部：这样菜单关着时连 MenuView 都不构造
       // （光那个 others 数组就是每帧一次 map）。
       // HUD 保持 60Hz —— CD 圈要转，10Hz 的转圈看得出来是一格一格的。
+      if (this.dialogue.isOpen && this.dialogue.npcId) {
+        const id = this.dialogue.npcId
+        const talks = Math.max(0, (this.npcTalks.get(id) ?? 1) - 1)
+        const last = this.npcLastSeenTick.get(id)
+        this.dialogue.updateCtx({
+          level: p.level, talks, tick: this.lastTick,
+          absenceTicks: last == null ? 0 : Math.max(0, this.lastTick - last),
+        })
+      }
       if (this.menu.isOpen
         && (time - this.lastMenuAt >= MENU_INTERVAL_MS || !this.menu.hasData)) {
         this.lastMenuAt = time
@@ -1827,23 +1848,38 @@ export class GameScene extends Phaser.Scene {
    * 分流的顺序就是四者的排他性：采集点排在最前，因为站在一丛笋跟前按 E
    * 就该是「收」，而不是弹一个开在别处的商店页。它也是唯一一个**不开菜单**的分支。
    */
+  private dialogueCtx(npcId: string): { level: number; talks: number; tick: number; absenceTicks: number } {
+    const talks = this.npcTalks.get(npcId) ?? 0
+    const last = this.npcLastSeenTick.get(npcId)
+    const absenceTicks = last == null ? 0 : Math.max(0, this.lastTick - last)
+    this.npcTalks.set(npcId, talks + 1)
+    this.npcLastSeenTick.set(npcId, this.lastTick)
+    return { level: this.recon.local.level, talks, tick: this.lastTick, absenceTicks }
+  }
+
   private interactHere(): void {
     const p = this.recon.local
     const node = nearGatherNode(p.x, p.y)
     if (node) {
       this.conn.send({ t: 'gather', id: node.id })
-      // 就地出声。服务端那边可能拒（还没长回来 / 背包满），那时会有一条 notice
-      // —— 和手动拾取同一个取舍：按下去要有反馈，成不成另说
       sfx.play('gather')
       return
     }
     this.worldMap.close()
-    this.menu.toggle(
-      nearNpc(BOARD, p.x, p.y) ? 'bounty'
-        : nearNpc(SMITH, p.x, p.y) ? 'craft'
-          : nearWaystation(p.x, p.y) ? 'travel'
-            : 'shop',
-    )
+    const npc = NpcLayer.nearestTo(p.x, p.y)
+    if (npc) {
+      this.chat.close()
+      this.menu.close()
+      this.dialogue.open(npc.id, this.dialogueCtx(npc.id))
+      return
+    }
+    if (nearWaystation(p.x, p.y)) {
+      this.dialogue.close()
+      this.menu.toggle('travel')
+      return
+    }
+    this.dialogue.close()
+    this.menu.toggle('shop')
   }
 
   /**

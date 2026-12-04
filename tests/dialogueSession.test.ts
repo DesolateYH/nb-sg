@@ -1,0 +1,210 @@
+import { describe, it, expect } from 'vitest'
+import {
+  dialogueDayTickOf, farewellTierOf, openTalk, act, leaveTalk,
+} from '../client/ui/dialogueSession'
+import { timeBandOf, GREETINGS, DAY_TICKS } from '../shared/dialogue/dialogueGreeting'
+import { TOPICS } from '../shared/dialogue/dialogueTopic'
+import { DAY_LENGTH_S, TICK_RATE } from '../shared/constants'
+
+/**
+ * NPC 对话会话（纯数据状态机）的回归。
+ *
+ * 这一层只吃 (npcId, ctx)，产出玩家看得见的文案与可点动作；
+ * DOM 与打字机在 DialogueBox 里，不在这个文件里断言。
+ */
+
+const period = TICK_RATE * DAY_LENGTH_S
+/** 一天里的位置 0..1 → 服务器 tick */
+const tickOf = (dayPos: number): number => Math.floor(dayPos * period)
+
+const ctx = (over: Partial<Parameters<typeof openTalk>[1]> = {}) => ({
+  level: 10, talks: 0, tick: tickOf(0.2), ...over,
+})
+
+describe('对话跟天色对表', () => {
+  it('白昼 / 黄昏 / 夜里的开场时段与天色一致', () => {
+    expect(timeBandOf(dialogueDayTickOf(tickOf(0.2)))).toBe('day')
+    expect(timeBandOf(dialogueDayTickOf(tickOf(0.75)))).toBe('day') // 拂晓按白天算
+    expect(timeBandOf(dialogueDayTickOf(tickOf(0.5)))).toBe('dusk')
+    expect(timeBandOf(dialogueDayTickOf(tickOf(0.7)))).toBe('night')
+    // 黄昏前后各一刻
+    expect(timeBandOf(dialogueDayTickOf(tickOf(0.37)))).toBe('day')
+    expect(timeBandOf(dialogueDayTickOf(tickOf(0.39)))).toBe('dusk')
+    // 坏 tick 退到白天，不抛错
+    for (const bad of [NaN, Infinity, -1]) {
+      expect(timeBandOf(dialogueDayTickOf(bad))).toBe('day')
+    }
+  })
+
+  it('一天之内的 tick 映射落在 [0, DAY_TICKS) 内', () => {
+    for (const pos of [0, 0.1, 0.4, 0.63, 0.9, 0.999]) {
+      const t = dialogueDayTickOf(tickOf(pos))
+      expect(Number.isInteger(t)).toBe(true)
+      expect(t).toBeGreaterThanOrEqual(0)
+      expect(t).toBeLessThan(DAY_TICKS)
+    }
+  })
+})
+
+describe('开一场对话', () => {
+  it('未知 NPC 给 null，原型链键也不认', () => {
+    for (const bad of ['nope', 'toString', 42, null, undefined]) {
+      expect(openTalk(bad as never, ctx())).toBeNull()
+    }
+  })
+
+  it('白天第一次搭话用时段招呼语，熟络之后改口', () => {
+    const first = openTalk('huolang', ctx({ talks: 0 }))!
+    expect(first.line).toBe(GREETINGS.huolang.day)
+    const familiar = openTalk('huolang', ctx({ talks: 3 }))!
+    expect(familiar.line).toContain('又来啦')
+  })
+
+  it('隔了一阵回来，第一句换成回访台词', () => {
+    const back = openTalk('huolang', ctx({ talks: 0, absenceTicks: 300 }))!
+    expect(back.line).toContain('好些天没见')
+    // 刚走就回来不抢开场白，仍是正常招呼
+    const soon = openTalk('huolang', ctx({ talks: 0, absenceTicks: 30 }))!
+    expect(soon.line).toBe(GREETINGS.huolang.day)
+  })
+
+  it('每次开对话只把交谈次数加一，不在 act 里悄悄累加', () => {
+    expect(openTalk('huolang', ctx({ talks: 6 }))!.talks).toBe(7)
+    const s = openTalk('huolang', ctx({ talks: 6 }))!
+    expect(act(s, 'topic:goods', ctx({ talks: 6 }))!.talks).toBe(7)
+  })
+
+  it('情绪随交谈次数走三档', () => {
+    expect(openTalk('huolang', ctx({ talks: 0, tick: tickOf(0.2) }))!.mood).toBe('没好气')
+    expect(openTalk('huolang', ctx({ talks: 4, tick: tickOf(0.2) }))!.mood).toBe('平淡')
+    expect(openTalk('huolang', ctx({ talks: 12, tick: tickOf(0.2) }))!.mood).toBe('和气')
+  })
+
+  it('忌讳提示只在有忌讳的 NPC 上出现', () => {
+    expect(openTalk('huolang', ctx())!.hint).toContain('赊账的事别提')
+    expect(openTalk('huolang', ctx())!.hint.startsWith('忌讳')).toBe(true)
+  })
+
+  it('动作表里三个 NPC 都有告辞，且交易项指向自己的菜单', () => {
+    const expectEffect = {
+      huolang: 'openShop', tiejiang: 'openCraft', xuanshangpai: 'openBounty',
+    } as const
+    for (const id of ['huolang', 'tiejiang', 'xuanshangpai'] as const) {
+      const s = openTalk(id, ctx())!
+      expect(s.actions.some((a) => a.effect === 'close' && a.text.includes('告辞'))).toBe(true)
+      expect(s.actions.find((a) => a.kind === 'trade')!.effect).toBe(expectEffect[id])
+    }
+  })
+
+  it('等级不够的话题仍看得见，但锁着并写明解锁等级', () => {
+    const low = openTalk('huolang', ctx({ level: 1 }))!
+    const old = low.actions.find((a) => a.id === 'topic:old')!
+    expect(old.locked).toBe(true)
+    expect(old.reason).toContain('10')
+    const high = openTalk('huolang', ctx({ level: 10 }))!
+    expect(high.actions.find((a) => a.id === 'topic:old')!.locked).toBe(false)
+  })
+})
+
+describe('点一个动作', () => {
+  const base = () => openTalk('huolang', ctx({ level: 10 }))!
+
+  it('问话题给答复，并记下问过与问过几次', () => {
+    const next = act(base(), 'topic:goods', ctx({ level: 10 }))!
+    expect(next.line).toBe(TOPICS.huolang[0].reply)
+    expect(next.asked).toEqual(['goods'])
+    expect(next.times.goods).toBe(1)
+  })
+
+  it('同一话题再问一遍：答复不变，另给一行旁白提示', () => {
+    const once = act(base(), 'topic:goods', ctx())!
+    const twice = act(once, 'topic:goods', ctx())!
+    expect(twice.line).toBe(once.line)
+    expect(twice.aside).toContain('换个说法')
+    const thrice = act(twice, 'topic:goods', ctx())!
+    expect(thrice.aside).toContain('说过好几遍')
+  })
+
+  it('话题里出现关键词时 NPC 抢着插话，回答后面还会反问', () => {
+    // 「你挑了几年货了？」含「货」→ 插话；含「货」→ 追问
+    const next = act(base(), 'topic:old', ctx())!
+    expect(next.line).toContain('说到货')
+    expect(next.line).toContain(TOPICS.huolang[2].reply)
+    expect(next.line).toContain('你打算买点什么')
+  })
+
+  it('铁匠问矿脉会先接一句「铁」', () => {
+    const s = openTalk('tiejiang', ctx())!
+    const next = act(s, 'topic:ore', ctx())!
+    expect(next.line.startsWith('铁？')).toBe(true)
+    expect(next.line).toContain('矿脉')
+  })
+
+  it('闲聊一轮之内不重复，聊完给腻烦提示', () => {
+    let s = base()
+    const chat = s.actions.find((a) => a.kind === 'chat')!
+    const lines: string[] = []
+    for (let i = 0; i < 3; i++) {
+      s = act(s, chat.id, ctx())!
+      lines.push(s.line)
+    }
+    expect(new Set(lines).size).toBe(3)
+    expect(s.aside).toBe('')
+    const tired = act(s, chat.id, ctx())!
+    expect(tired.aside).toContain('说过好几遍')
+  })
+
+  it('锁着的话题点了不动，未知动作原样返回', () => {
+    const low = openTalk('huolang', ctx({ level: 1 }))!
+    expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)
+    const s = base()
+    expect(act(s, 'nope', ctx())).toBe(s)
+    expect(act(s, 'topic:toString', ctx())).toBe(s)
+    expect(act(s, null as never, ctx())).toBe(s)
+  })
+
+  it('坏 state 不抛错', () => {
+    expect(act(null as never, 'topic:goods', ctx())).toBeNull()
+  })
+})
+
+describe('收尾', () => {
+  it('告辞按交谈次数分冷热，带上动作与收尾话', () => {
+    const cold = leaveTalk(openTalk('huolang', ctx({ talks: 0 }))!)!
+    expect(cold.phase).toBe('leaving')
+    expect(cold.line).toContain('慢走，看中了再来')
+    expect(cold.gesture).toContain('摆了摆手')
+    const trusted = leaveTalk(openTalk('huolang', ctx({ talks: 10 }))!)!
+    expect(trusted.line).toContain('路上小心')
+    expect(trusted.gesture).toContain('拱手')
+    expect(trusted.finish).toContain('好货先给你留着')
+  })
+
+  it('告别档位函数与两处门槛一致', () => {
+    expect(farewellTierOf(0)).toBe('cold')
+    expect(farewellTierOf(4)).toBe('cold')
+    expect(farewellTierOf(5)).toBe('warm')
+    expect(farewellTierOf(9)).toBe('warm')
+    expect(farewellTierOf(10)).toBe('trusted')
+    expect(farewellTierOf(NaN)).toBe('cold')
+    expect(farewellTierOf(-3)).toBe('cold')
+  })
+})
+
+describe('纯函数', () => {
+  it('act / leaveTalk 不改入参', () => {
+    const s = openTalk('huolang', ctx())!
+    const snapshot = JSON.stringify(s)
+    act(s, 'topic:goods', ctx())
+    act(s, 'topic:goods', ctx())
+    leaveTalk(s)
+    expect(JSON.stringify(s)).toBe(snapshot)
+  })
+
+  it('动作列表每次都返回副本，外部改不动下一份', () => {
+    const a = openTalk('huolang', ctx())!
+    a.actions[0].text = '污染'
+    const b = openTalk('huolang', ctx())!
+    expect(b.actions[0].text).not.toBe('污染')
+  })
+})

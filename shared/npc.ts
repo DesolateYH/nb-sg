@@ -54,7 +54,7 @@ export const MERCHANT: NpcDef = {
   y: CENTER_Y - 125,
   facing: Math.PI / 2,
   kind: 'merchant',
-  hint: '按 E 交易',
+  hint: '按 E 交谈',
 }
 
 /**
@@ -74,7 +74,7 @@ export const BOARD: NpcDef = {
   y: CENTER_Y - 20,
   facing: 0,
   kind: 'board',
-  hint: '按 E 看悬赏',
+  hint: '按 E 交谈',
 }
 
 /**
@@ -98,7 +98,7 @@ export const SMITH: NpcDef = {
   y: CENTER_Y + 160,
   facing: -Math.PI / 2,
   kind: 'smith',
-  hint: '按 E 打造',
+  hint: '按 E 交谈',
 }
 
 export const NPCS: NpcDef[] = [MERCHANT, BOARD, SMITH]

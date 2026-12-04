@@ -172,6 +172,8 @@ export class Menu {
   private onFullscreen: (() => void) | null = null
   /** 任务栏上「用」/「图」两颗的回调。由 GameScene 装 */
   private onAct: ((a: BarAction) => void) | null = null
+  /** 菜单打开时调，让场景关掉其他覆盖层（如对话框） */
+  private onOpenCb: (() => void) | null = null
   /** 现在是不是全屏。只影响按钮上那两个字 */
   private isFullscreen = false
 
@@ -396,6 +398,10 @@ export class Menu {
     this.onAct = cb
   }
 
+  onOpen(fn: () => void): void {
+    this.onOpenCb = fn
+  }
+
   onFullscreenToggle(fn: () => void): void {
     this.onFullscreen = fn
   }
@@ -436,6 +442,7 @@ export class Menu {
     const token = tabMotionToken(this.body.getAttribute?.('data-tab-motion'), motion.direction)
     this.tab = next
     this.root.hidden = false
+    this.onOpenCb?.()
     // 菜单期间屏蔽游戏按键，否则在菜单里按 D 会喝掉一瓶金创药
     this.keys.uiActive = true
     this.markActive()

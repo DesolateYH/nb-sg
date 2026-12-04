@@ -1,0 +1,140 @@
+import type { Keys } from '../input/Keys'
+import type { DialogueAction, DialogueCtx, DialogueState } from './dialogueSession'
+import { act, leaveTalk, openTalk } from './dialogueSession'
+
+export interface DialogueBoxHooks {
+  /** 交易/打造/悬赏动作要打开对应菜单页 */
+  onOpenMenu: (tab: 'shop' | 'craft' | 'bounty') => void
+}
+
+function esc(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string
+  ))
+}
+
+/**
+ * NPC 对话框。DOM 覆盖层（和菜单/聊天同一层级），不吃 Phaser 输入。
+ * 文案与分支由 dialogueSession 现算，这里只管显示与点击。
+ */
+export class DialogueBox {
+  private el: HTMLElement
+  private body: HTMLElement
+  private actions: HTMLElement
+  private closeBtn: HTMLButtonElement
+  private state: DialogueState | null = null
+  private ctx: DialogueCtx = { level: 1, talks: 0, tick: 0 }
+  private listeners = new AbortController()
+
+  constructor(private keys: Keys, private hooks: DialogueBoxHooks) {
+    this.el = document.getElementById('dialogue') as HTMLElement
+    this.body = document.getElementById('dialogue-body') as HTMLElement
+    this.actions = document.getElementById('dialogue-actions') as HTMLElement
+    this.closeBtn = document.getElementById('dialogue-close') as HTMLButtonElement
+
+    this.closeBtn.addEventListener('click', () => this.onLeave(), { signal: this.listeners.signal })
+    this.actions.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]')
+      if (!btn) return
+      this.onAction(btn.dataset.act ?? '')
+    }, { signal: this.listeners.signal })
+    this.el.addEventListener('keydown', (e) => {
+      e.stopPropagation()
+      if (e.isComposing || e.keyCode === 229) return
+      if (e.key === 'Escape') this.close()
+    }, { signal: this.listeners.signal })
+  }
+
+  get isOpen(): boolean { return !this.el.hidden }
+
+  get npcId(): string | null { return this.state?.npcId ?? null }
+
+  /** 更新外部上下文（等级/tick 会变）；已打开时只刷新动作可用性 */
+  updateCtx(ctx: DialogueCtx): void {
+    this.ctx = ctx
+    if (this.state && this.state.phase === 'talk') this.render()
+  }
+
+  open(npcId: string, ctx: DialogueCtx): void {
+    this.ctx = ctx
+    const s = openTalk(npcId, ctx)
+    if (!s) return
+    this.state = s
+    this.el.hidden = false
+    this.el.dataset.phase = 'talk'
+    this.keys.uiActive = true
+    this.render()
+    this.closeBtn.focus()
+  }
+
+  close(): void {
+    if (this.el.hidden) { this.state = null; return }
+    this.state = null
+    this.el.hidden = true
+    this.el.dataset.phase = ''
+    this.keys.uiActive = false
+  }
+
+  destroy(): void {
+    if (this.listeners.signal.aborted) return
+    this.listeners.abort()
+    this.close()
+  }
+
+  private onLeave(): void {
+    if (!this.state) { this.close(); return }
+    if (this.state.phase === 'leaving') { this.close(); return }
+    const next = leaveTalk(this.state)
+    if (!next) { this.close(); return }
+    this.state = next
+    this.el.dataset.phase = 'leaving'
+    this.render()
+  }
+
+  private onAction(id: string): void {
+    const s = this.state
+    if (!s) return
+    const action = s.actions.find((a) => a.id === id)
+    if (!action || action.locked) return
+
+    if (action.effect === 'close') { this.close(); return }
+    if (action.effect === 'openShop') { this.close(); this.hooks.onOpenMenu('shop'); return }
+    if (action.effect === 'openCraft') { this.close(); this.hooks.onOpenMenu('craft'); return }
+    if (action.effect === 'openBounty') { this.close(); this.hooks.onOpenMenu('bounty'); return }
+
+    const next = act(s, id, this.ctx)
+    if (next && next !== s) {
+      this.state = next
+      this.render()
+    }
+  }
+
+  private render(): void {
+    const s = this.state
+    if (!s) return
+    const mood = esc(s.mood)
+    const name = esc(s.name)
+    const line = esc(s.line)
+    const aside = s.aside ? `<p class="dialogue-aside">${esc(s.aside)}</p>` : ''
+    const hint = s.hint ? `<p class="dialogue-hint">${esc(s.hint)}</p>` : ''
+    const gesture = s.gesture ? `<p class="dialogue-gesture">${esc(s.gesture)}</p>` : ''
+    const finish = s.finish ? `<p class="dialogue-finish">${esc(s.finish)}</p>` : ''
+
+    this.body.innerHTML =
+      `<div class="dialogue-head">` +
+        `<span class="dialogue-name">${name}</span>` +
+        `<span class="dialogue-mood">${mood}</span>` +
+      `</div>` +
+      `<p class="dialogue-line">${line}</p>` +
+      aside + gesture + finish + hint
+
+    this.actions.innerHTML = s.actions.map((a) => this.renderAction(a)).join('')
+  }
+
+  private renderAction(a: DialogueAction): string {
+    const cls = ['dialogue-act', a.kind, a.locked ? 'locked' : ''].filter(Boolean).join(' ')
+    const dis = a.locked ? ' disabled' : ''
+    const reason = a.locked && a.reason ? ` <span class="reason">${esc(a.reason)}</span>` : ''
+    return `<button type="button" class="${cls}" data-act="${esc(a.id)}"${dis}>${esc(a.text)}${reason}</button>`
+  }
+}
