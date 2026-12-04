@@ -926,7 +926,7 @@ export class Menu {
         ? `<h3 style="margin-top:14px">江湖读数</h3><p class="sub">${esc(readouts)}</p>`
         : '')
       + `<div class="note">移速 ${c.speed}　普攻射程 ${attackRangeOf(v.cls)}`
-      + `　—— 这两项来自职业，不由属性驱动<br />`
+      + `　—— 这两项来自职业，不由属性决定<br />`
       + `属性由系统按职业固定分配，不能加点（照官方《人物属性》页的规则）</div>`
   }
 
