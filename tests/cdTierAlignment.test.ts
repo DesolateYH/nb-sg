@@ -59,4 +59,11 @@ describe('CD 与档位对齐（审计清单里的 9 招）', () => {
     expect(cdOf('youxia', '星火长羽')).toBe(10)
     expect(cdAuditOf('youxia').map((r) => r.name)).toContain('星火长羽')
   })
+
+  // 例外：吸血比例随追魂层数提升，是条件加成。既有 cdAudit / cdAuditLines 测试
+  // 把它钉为「与档位不符」的已知项，改成 6 会破坏那些断言，所以保留 8。
+  it('风驰箭走：带条件加成（按层数吸血）为例外，CD 保留 8，既有审计测试仍钉住它', () => {
+    expect(cdOf('youxia', '风驰箭走')).toBe(8)
+    expect(cdAuditOf('youxia').map((r) => r.name)).toContain('风驰箭走')
+  })
 })

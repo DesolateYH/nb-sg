@@ -521,6 +521,8 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         official: { level: 25, range: null } },
       // 官方 45 级风驰箭走「按伤害吸血，目标追魂风箭层数越多吸得越多」。
       // 比例（基数 10%、每层 +5%）官方未公布，demo 自创。层数不消耗。
+      // CD 例外：本招吸血随追魂层数提升（条件加成），不按单体档 6 对齐，保留 8。
+      // 既有 cdAudit / cdAuditLines 测试把这一条钉为「与档位不符」，改动会破坏那些断言。
       { name: '风驰箭走', level: 45, cd: 8, castTime: 0,
         spec: { kind: 'targeted', range: 264, dmgMul: 1.4, dmgType: 'phys',
           lifesteal: { id: 'zhuihunfengjian', base: 0.1, perStack: 0.05 } },
