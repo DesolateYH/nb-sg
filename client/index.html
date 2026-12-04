@@ -107,7 +107,10 @@
       #join button:disabled { background: #2f3947; color: #6b7080; cursor: progress; }
       #join-error { min-height: 20px; margin: 0; color: #ff6b6b; font-size: 13px; }
       #hint { font-size: 12px; color: #8b90a0; line-height: 2.1; text-align: center;
-        margin-top: 10px; }
+        margin-top: 10px;
+        /* 左右各留 16px：1280 宽时第二行原来从 x=5 贴到画布边。keep-all 让
+           「全屏地图」不在字中间断成「全屏地 / 图」 */
+        max-width: calc(100vw - 32px); word-break: keep-all; }
       /* 第三行是补充说明而不是按键表，压暗一档，扫一眼时不和上面两行抢 */
       #hint .dim { color: #5f6474; }
       #updated-at { margin: 6px 0 0 0; font-size: 11px; color: #5f6474; text-align: center; }
