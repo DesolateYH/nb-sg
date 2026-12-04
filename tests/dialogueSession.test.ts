@@ -297,6 +297,11 @@ describe('点一个动作', () => {
     expect(s.silhouette!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 纹身/胎记会在对话里露出来', () => {
+    expect(openTalk('tiejiang', ctx())!.tattoo!.length).toBeGreaterThan(0)
+    expect(openTalk('tiejiang', ctx())!.birthmark!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)
