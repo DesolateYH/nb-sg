@@ -172,12 +172,17 @@ export class DialogueBox {
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
+    const details = profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + collection + hairStyle + mentor
+    const detailBlock = details
+      ? `<details class="dialogue-details" open><summary>角色档案</summary><div class="dialogue-details-body">${details}</div></details>`
+      : ''
+
     this.body.innerHTML =
       `<div class="dialogue-head">` +
         `<span class="dialogue-name">${name}</span>` +
         `<span class="dialogue-mood">${mood}</span>` +
       `</div>` +
-      profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + collection + hairStyle + mentor + meta + layer +
+      detailBlock + meta + layer +
       `<p class="dialogue-line">${line}</p>` +
       whisper + memory + aside + gesture + finish + chain + hint
 
