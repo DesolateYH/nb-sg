@@ -155,6 +155,13 @@ export class DialogueBox {
     const clothing = s.clothing ? `<p class="dialogue-clothing">${esc(s.clothing)}</p>` : ''
     const attitude = s.attitude ? `<p class="dialogue-attitude">${esc(s.attitude)}</p>` : ''
     const secret = s.secret ? `<p class="dialogue-secret">暗号：${esc(s.secret)}</p>` : ''
+    const friends = s.friends ? `<p class="dialogue-friends">${esc(s.friends)}</p>` : ''
+    const gates = s.gates ? `<p class="dialogue-gates">信任解锁：${esc(s.gates)}</p>` : ''
+    const bond = s.bond ? `<p class="dialogue-bond">${esc(s.bond)}</p>` : ''
+    const scar = s.scar ? `<p class="dialogue-scar">伤疤：${esc(s.scar)}</p>` : ''
+    const home = s.home ? `<p class="dialogue-home">居所：${esc(s.home)}</p>` : ''
+    const hobby = s.hobby ? `<p class="dialogue-hobby">${esc(s.hobby)}</p>` : ''
+    const pet = s.pet ? `<p class="dialogue-pet">伙伴：${esc(s.pet)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
@@ -163,7 +170,7 @@ export class DialogueBox {
         `<span class="dialogue-name">${name}</span>` +
         `<span class="dialogue-mood">${mood}</span>` +
       `</div>` +
-      profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + meta + layer +
+      profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + meta + layer +
       `<p class="dialogue-line">${line}</p>` +
       whisper + memory + aside + gesture + finish + chain + hint
 

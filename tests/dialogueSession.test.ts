@@ -244,6 +244,21 @@ describe('点一个动作', () => {
     expect(s.secret!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 朋友圈/信任门槛/羁绊会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx({ talks: 50 }))!
+    expect(s.friends!.length).toBeGreaterThan(0)
+    expect(s.gates!.length).toBeGreaterThan(0)
+    expect(s.bond!.length).toBeGreaterThan(0)
+  })
+
+  it('NPC 伤疤/居所/爱好/伙伴会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.home!.length).toBeGreaterThan(0)
+    expect(s.hobby!.length).toBeGreaterThan(0)
+    expect(s.pet!.length).toBeGreaterThan(0)
+    expect(openTalk('tiejiang', ctx())!.scar!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)
