@@ -53,6 +53,7 @@ import { emptyListCopy } from './emptyCopy'
 import { travelBlockReason } from './travelReason'
 import { equipCompareLine } from './equipCompare'
 import { sectionTitle } from './sectionTitle'
+import { sellRowOrder } from './sellOrder'
 import { equipBlockReason, unequipBlockReason, useBlockReason } from './bagReason'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
@@ -825,8 +826,10 @@ export class Menu {
         + `</span></div>`
     }).join('')
 
-    const sellable = v.inventory.filter((s) => BUYBACK[s.itemId] !== undefined).length
-    const sells = v.inventory.map((s, i) => {
+    // 按收购价从高到低；data-sell 仍用背包下标，卖出的是原来那一格
+    const sellRows = sellRowOrder(v.inventory)
+    const sells = sellRows.map((i) => {
+      const s = v.inventory[i]!
       const price = BUYBACK[s.itemId]
       if (price === undefined) return ''
       // 卖出再买回的差额挂在按钮上：不占一行的位置，手滑前 hover 能看到
@@ -843,7 +846,7 @@ export class Menu {
 
     return head
       + `<h3 style="margin-top:6px">${esc(sectionTitle('他卖', Object.keys(STOCK).length))}</h3>${buys}`
-      + `<h3 style="margin-top:14px">${esc(sectionTitle('他收', sellable))}</h3>`
+      + `<h3 style="margin-top:14px">${esc(sectionTitle('他收', sellRows.length))}</h3>`
       + `<p class="sub">背包里这些全卖掉，可得 ${liquidationValue(v.inventory)} 五铢</p>`
       + (sells || `<div class="row"><span class="d">${esc(emptyListCopy('sellNone'))}</span></div>`)
       + `<div class="note">价钱是 demo 自定的：一只竹叶青的期望收益约 25 五铢，`
