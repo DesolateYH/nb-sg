@@ -95,6 +95,8 @@ import {
 } from '../../shared/storyQuestHud'
 import { Guide, bagPageOpen } from '../ui/guide'
 import { trackOf } from '../ui/targetSpots'
+import { storyFocusSpots } from '../ui/storyFocus'
+import type { TargetSpots } from '../../shared/domain/targetSpots'
 import { worldStatusLine } from '../ui/worldMap'
 import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
@@ -394,6 +396,8 @@ export class GameScene extends Phaser.Scene {
   private storyClaimed: string[] = []
   /** 走到过的 NPC（只内存）。对话类主线的进度来源，见 storyTalkedNearby */
   private storyTalked: string[] = []
+  /** 主线当前一步要在全屏地图上圈的刷新点 / 采集点。每次 syncQuest 现算，见 ui/storyFocus.ts */
+  private storyFocus: TargetSpots | null = null
   /**
    * 静态地面：烤好的块（下标 → 贴图）、待烤的块表、以及那批用来烤的
    * 源 Graphics（藏着不渲染）。见 bakeStatic 与 streamGroundTiles
@@ -1571,6 +1575,7 @@ export class GameScene extends Phaser.Scene {
       selfY: this.recon.local.y,
       facing: this.recon.local.facing,
       bounty: this.lastSelf?.bounty ?? null,
+      story: this.storyFocus,
       status: worldStatusLine(
         this.lastTick, ringAt(this.recon.local.x, this.recon.local.y),
       ),
@@ -1670,6 +1675,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.storyClaimed = storyAutoClaim(this.storyClaimed, { ...storyAchieve, ...storyChannels })
     const storyGuide = storyHudGuide(this.storyClaimed, storyAchieve, storyChannels)
+    this.storyFocus = storyFocusSpots(this.storyClaimed, storyAchieve, storyChannels)
     this.quest.update({
       guide: storyGuide || this.guide.hint(this.touchSeen),
       // 追踪条的内容从 `SelfNet.bounty` 现算，不存第二份任务进度 ——

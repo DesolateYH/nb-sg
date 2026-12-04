@@ -4,7 +4,7 @@ import type { MapDef } from '../../shared/map'
 import { MAP_H, MAP_W } from '../../shared/constants'
 import { GATHER_NODES } from '../../shared/gather'
 import type { BountyState } from '../../shared/bounty'
-import { bountySpots } from '../../shared/domain/targetSpots'
+import { bountySpots, type TargetSpots } from '../../shared/domain/targetSpots'
 import {
   NODE_COLOR, NPC_COLOR, bandMarks, facingRay, legendItems, mapMarks, markerLegend, spotCircle, toMap, visitedCount,
   worldMapLayout, zoneLegendItems, type MapLayout, type NpcMarkKind,
@@ -54,6 +54,11 @@ export interface WorldMapUpdate {
    * 所以在 update 的提前返回之后才现算。
    */
   bounty: BountyState | null
+  /**
+   * 主线当前一步要圈的刷新点 / 采集点，由 GameScene 每帧从主线状态现算（见 client/ui/storyFocus.ts）。
+   * 只在没有悬赏时画：悬赏是玩家主动接的，两者同时在图上时悬赏的圈优先。
+   */
+  story: TargetSpots | null
   /** 标题上的「此刻 …」一行，由 GameScene 从 tick + 坐标现算 */
   status: string
 }
@@ -190,7 +195,7 @@ export class WorldMapView {
 
     // 目标高亮**画在最后**：它压在采集点与驿站之上。圈里那几个小方点照样看得见
     // （圈是描边的），而反过来把圈压在下面，四十四个点里被圈住的那几个就找不出来
-    const target = bountySpots(v.bounty)
+    const target = bountySpots(v.bounty) ?? v.story
     if (target === null) {
       // 没在追踪时第一行让给中心村那三个三角 —— 图上只有三个小三角，
       // 名字挤不进去（见 client/ui/worldMap.ts 的 mapMarks）
