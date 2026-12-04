@@ -15,7 +15,8 @@ import { GATHER_DEPTH, drawGatherNodes } from '../render/gatherNodes'
 import { drawHomestead } from '../render/homestead'
 import {
   HOMESTEAD_PREVIEW_AT, HOMESTEAD_PREVIEW_CELL_PX, HOMESTEAD_PREVIEW_LABEL,
-  homesteadPreviewAnchor, homesteadPreviewCaption, homesteadPreviewLayout, homesteadPreviewSize,
+  homesteadPreviewAnchor, homesteadPreviewCaption, homesteadPreviewCenter, homesteadPreviewLayout,
+  homesteadPreviewSize,
   homesteadPreviewSeasonIndex, homesteadPreviewSeasonLine,
   homesteadPreviewFestivalKey, homesteadPreviewFestivalLine,
 } from '../ui/homesteadPreview'
@@ -616,7 +617,8 @@ export class GameScene extends Phaser.Scene {
     // 数据来自 shared/homestead 纯函数，画法走 client/render/homestead.ts
     const hsLayout = homesteadPreviewLayout()
     const hsSize = homesteadPreviewSize(hsLayout)
-    const hsAt = homesteadPreviewAnchor(hsLayout, HOMESTEAD_PREVIEW_AT.x, HOMESTEAD_PREVIEW_AT.y)
+    const hsCenter = homesteadPreviewCenter()
+    const hsAt = homesteadPreviewAnchor(hsLayout, hsCenter.x, hsCenter.y)
     drawHomestead(
       this.add.graphics().setDepth(depthOf(HOMESTEAD_PREVIEW_AT.y) + 0.4),
       hsLayout, hsAt.x, hsAt.y, HOMESTEAD_PREVIEW_CELL_PX,

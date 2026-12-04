@@ -16,6 +16,7 @@ import { upgradeBudget } from '../../shared/homestead/upgradeBudget'
 import { welcomeLine } from '../../shared/homestead/welcome'
 import { seasonProgress } from '../../shared/world/season'
 import { layoutDrawList } from './homesteadGuide'
+import { screenY } from '../render/project'
 
 /** 预览贴图的格子边长。比家园面板里的 46 小，世界里只当个路标看 */
 export const HOMESTEAD_PREVIEW_CELL_PX = 16
@@ -36,6 +37,14 @@ export function homesteadPreviewLayout(): HomesteadLayout {
   for (const p of plan) l = place(l, p.id, p.gx, p.gy, 9)
   // 摆不下去就退化成空布局：宁可画不出东西，也不要抛错把场景拖死
   return l ?? { buildings: [], expansions: 0 }
+}
+
+/**
+ * 预览中心在**场景坐标**里的位置。HOMESTEAD_PREVIEW_AT 是世界坐标，场景里的 y 要
+ * 先过 screenY（和驿站、玩家一致）；直接用裸 y 会把整块地基摆到视口之外。
+ */
+export function homesteadPreviewCenter(): { x: number; y: number } {
+  return { x: HOMESTEAD_PREVIEW_AT.x, y: screenY(HOMESTEAD_PREVIEW_AT.y) }
 }
 
 /** 布局的局部外接框（像素）。空布局给 0×0 */
