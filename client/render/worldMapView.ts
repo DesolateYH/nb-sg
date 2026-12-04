@@ -13,6 +13,7 @@ import { nextWaystationFoot, spotsFoot, villageFoot } from '../ui/targetSpots'
 import { DEPTH_UI } from '../ui/hudLayout'
 import { worldMapGridLines } from '../ui/worldMapGrid'
 import { worldRulerLayout } from '../ui/worldMapRuler'
+import { worldBandShareLine } from '../ui/worldMapShare'
 
 /**
  * 全屏世界地图的**画法**。排版与「标什么」在 client/ui/worldMap.ts（纯数据、可单测），
@@ -80,6 +81,8 @@ export class WorldMapView {
   private title: Phaser.GameObjects.Text
   /** 地图下方那两行说明。常驻一行 + 追踪时一行，见 MapLayout.footY */
   private foot: Phaser.GameObjects.Text[] = []
+  /** 地图右下角内侧：四带各占多大。内容在构造时算一次（采样不便宜），之后只挪位置 */
+  private share: Phaser.GameObjects.Text
   /** 上一次烤底图用的边长。窗口变了要重烤 —— 拉伸一张小图会糊 */
   private bakedSize = 0
   /**
@@ -119,6 +122,14 @@ export class WorldMapView {
         .setDepth(DEPTH + 3)
         .setVisible(false))
     }
+    this.share = scene.add
+      .text(0, 0, worldBandShareLine(), {
+        fontSize: '11px', color: '#cbd3e6', stroke: '#05070b', strokeThickness: 3,
+      })
+      .setOrigin(1, 1)
+      .setScrollFactor(0)
+      .setDepth(DEPTH + 3)
+      .setVisible(false)
   }
 
   get isOpen(): boolean {
@@ -152,6 +163,7 @@ export class WorldMapView {
     this.title.setVisible(false)
     for (const t of this.texts) t.setVisible(false)
     for (const t of this.foot) t.setVisible(false)
+    this.share.setVisible(false)
   }
 
   /** 每帧一次。关着的时候立刻返回，一条指令都不发 */
@@ -186,6 +198,7 @@ export class WorldMapView {
     this.drawBands(l)
     this.drawMarks(l, visited, sx, sy, facing)
     this.drawRuler(l)
+    this.share.setPosition(l.x + l.size - 10, l.y + l.size - 6).setVisible(true)
     this.drawLegend(l)
     // 这一帧没用上的全藏起来。**放在这些 draw 之后**：它们共用同一个计数
     for (let i = this.used; i < this.texts.length; i++) this.texts[i].setVisible(false)
