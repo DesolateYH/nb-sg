@@ -8,6 +8,7 @@
 import { place } from '../../shared/homestead/layout'
 import type { HomesteadLayout } from '../../shared/homestead/types'
 import { prosperity } from '../../shared/homestead/expansion'
+import { producerLine } from '../../shared/homestead/producerLine'
 import { prosperityBar } from '../../shared/homestead/prosperityBar'
 import { upgradeBudget } from '../../shared/homestead/upgradeBudget'
 import { welcomeLine } from '../../shared/homestead/welcome'
@@ -51,13 +52,26 @@ function upgradeCaptionLine(layout: HomesteadLayout | null | undefined): string 
   return b.count === 0 ? '升级：暂无可升建筑' : `升级：还需 ${b.total} 五铢（${b.count} 栋可升）`
 }
 
-/** 标签下面的说明行（每行一句，只从布局现算）。依次：迎客语、繁荣小条、升级预算 */
+/** 第一栋产出建筑的基础产出（中性加成，与 summary 的基础产量同口径）；没有则 null */
+function producerCaptionLine(layout: HomesteadLayout | null | undefined): string | null {
+  const list = layout && Array.isArray(layout.buildings) ? layout.buildings : []
+  for (const p of list) {
+    const line = producerLine(p, 1000, 1000)
+    if (line) return line
+  }
+  return null
+}
+
+/** 标签下面的说明行（每行一句，只从布局现算）。依次：迎客语、繁荣小条、升级预算、产出 */
 export function homesteadPreviewCaption(layout: HomesteadLayout | null | undefined): string[] {
-  return [
+  const lines = [
     `迎客：${welcomeLine(layout)}`,
     `繁荣：${prosperityBar(prosperity(layout))}`,
     upgradeCaptionLine(layout),
   ]
+  const producer = producerCaptionLine(layout)
+  if (producer) lines.push(producer)
+  return lines
 }
 
 /** 把布局以 (cx, cy) 为中心摆下去：返回 Graphics 的左上角坐标 */
