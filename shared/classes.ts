@@ -455,6 +455,7 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
       // 官方 140 级灵蝶翩幻梦「有盾时按盾加伤；幻梦（减速，叠 3 层眩晕 2 秒）」。
       // 幻梦 + 按盾加伤两个官方效果都在这里。比例官方未公布，demo 取每点盾 +0.5 伤害。
       // 射程 280 × 0.8 = 224。
+      // CD 例外：本招带条件加成（有盾按盾加伤），线形群攻档 10 之上保留 12。
       { name: '灵蝶翩幻梦', level: 140, cd: 12, castTime: 0,
         spec: { kind: 'line_aoe', range: 224, width: 76, dmgMul: 2.0, dmgType: 'magic',
           applies: [{ id: 'huanmeng', duration: 9, mag: 0.8 }],
