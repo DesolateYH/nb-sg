@@ -780,3 +780,13 @@ falsifier 会话评审通过；4 次 REJECT 均按 failure_scenario 修复后重
 - **g1 帮会资金超上限**：保持现状。既有测试 `guildFunds.test.ts:50` 与注释钉住「夹到 FUNDS_CAP」，属设计。
 - **w2 海岸线非有限输入**：保持现状。`nearestCoastPoint` 注释写明「坏坐标回退到曲线中点」，属设计，不改签名。
 - **s04 gateNetwork 的 -Infinity**：保持现状。`gateUsable` 注释写明「NaN / ±Infinity 的 now 一律视为遥远未来」，属设计。
+## 2026-12-04 第二批决策与未完成项
+
+以下以本分支起点 87e68490 的代码为准，逐条记录决策、当前代码状态与待办。
+
+- **截图验证结论**：待截图。本分支上没有截图验证提交，需用 `scripts/shot.mjs` 人工看过屏幕位置后再记结论。
+- **队伍血条开关**：决策为「已移除」，但本分支上仍存在。`client/ui/hudPrefs.ts:23` 默认 `showParty: true`，`client/ui/hudPrefsRows.ts:18` 仍有「队伍血条」开关行，`client/ui/Menu.ts:831` 文案仍写「队伍血条开」。未找到移除提交。待确认：若移除已在别的分支完成，合并后核对；否则需补移除提交。
+- **帧率开关默认关闭**：已生效。`client/ui/hudPrefs.ts:24` 为 `showFps: false`；打开后 HUD 面板旁画 FPS 小字（提交 75a7531e）。
+- **gatherYield 未接线**：`shared/companion/gatherYield.ts` 的 `gatherYield` / `gatherYieldText` 只被 `shared/miscOrphanCatalog.ts`（m0130）引用，没有生产消费者。口径为每次产量均值 2 件 × 回收价 ÷ 刷新秒数 45，即每秒约 2 × 回收价 / 45，文件头标注「口径 demo 自创」。玩家可见的「每次约 N 件」用的是另一个函数 `shared/lifeTools.ts` 的 `gatherYieldOf`，与它无关。待办：接线前决定接到哪个面板，并统一两者口径或注明区别。
+- **万象志 / 江湖志 / 九域志入口**：文档记为「已隐藏」，但本分支上三个面板（`client/ui/miscOrphanPanel.ts`、`client/ui/socialOrphanPanel.ts`、`client/ui/worldAlmanac.ts`）没有任何调用方，等同于未接入；Menu 中的「江湖读数」是另一项功能。未找到隐藏提交。待合并：子任务 2 合并后再核对入口状态。
+- **「N 分/份」改为「单位收益分」**：决定已定，代码尚未改。`client/ui/bountyInfo.ts:30` 仍为 `分/份`；注释处已用「单位收益分」（`shared/bountyGuide.ts:18`）。待办：改 UI 文案，并检查 tests 中对「分/份」的断言。
