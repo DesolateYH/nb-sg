@@ -68,6 +68,8 @@ import { reasonLine } from '../../shared/npc/npcMoodReason'
 import { dreamLine } from '../../shared/npc/npcDream'
 import { remarkLine } from '../../shared/npc/npcReputationLine'
 import { reunionLine } from '../../shared/npc/npcReunion'
+import { ageSummary } from '../../shared/npc/npcAge'
+import { secretLine } from '../../shared/npc/npcSecretPast'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -219,6 +221,8 @@ export interface DialogueState {
   dream?: string
   remark?: string
   reunion?: string
+  age?: string
+  secretPast?: string
   accent?: string
   pace?: string
   distance?: number
@@ -515,6 +519,8 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     dream: dreamLine(id) || '',
     remark: remarkLine(id) || '',
     reunion: reunionLine(id) || '',
+    age: ageSummary(id) || '',
+    secretPast: secretLine(id, c.talks) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }
