@@ -40,7 +40,12 @@ export function rosterChanges(prev: GuildMember[] | null, next: GuildMember[] | 
   for (const m of afterById.values()) {
     const old = beforeById.get(m.id)
     if (old && old.rank !== m.rank) {
-      out.push(`${label(m)}职位由${rankText(old.rank)}变为${rankText(m.rank)}`)
+      // 两端都不认识的职位名没有可读的「由 A 变为 B」，只说明已变动
+      out.push(
+        rankName(old.rank) || rankName(m.rank)
+          ? `${label(m)}职位由${rankText(old.rank)}变为${rankText(m.rank)}`
+          : `${label(m)}的职位已变动`,
+      )
     }
   }
   return out
