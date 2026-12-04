@@ -26,10 +26,11 @@ export function petLevelCapOf(ownerLevel: unknown): number {
 
 /**
  * 经验保留的千分比。宠物不高于主人时为 1000；每超出一级少 100，最低 200。
- * 主人等级非有限按 1 级。
+ * 主人等级非有限按 1 级；宠物等级非有限按最不利的下限处理（失败封闭，不给满额）。
  */
 export function petExpPermille(petLevel: unknown, ownerLevel: unknown): number {
-  const pl = typeof petLevel === 'number' && Number.isFinite(petLevel) ? Math.floor(petLevel) : 1
+  if (typeof petLevel === 'number' && !Number.isFinite(petLevel)) return MIN_PERMILLE
+  const pl = typeof petLevel === 'number' ? Math.floor(petLevel) : 1
   const over = pl - ownerLevelOf(ownerLevel)
   if (over <= 0) return 1000
   return Math.max(MIN_PERMILLE, 1000 - over * PENALTY_PER_LEVEL)
