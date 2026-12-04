@@ -50,3 +50,32 @@ export function parseHudPrefs(raw: string | null): HudPrefs {
 export function serializeHudPrefs(p: HudPrefs): string {
   return JSON.stringify(p)
 }
+
+export const HUD_PREFS_KEY = 'sg_hud_prefs'
+
+/**
+ * 某一项开关要不要显示。不是本表里的键（含 toString 之类原型链键）一律 false；
+ * 坏对象 / 非布尔值回落到默认值，和 parseHudPrefs 同一条规矩。
+ */
+export function hudPrefVisible(p: HudPrefs, key: keyof HudPrefs): boolean {
+  if (!Object.prototype.hasOwnProperty.call(DEFAULT_HUD_PREFS, key)) return false
+  const v = p && typeof p === 'object' ? (p as unknown as Record<string, unknown>)[key] : undefined
+  return typeof v === 'boolean' ? v : DEFAULT_HUD_PREFS[key]
+}
+
+/** 从 localStorage 读。隐私模式下 localStorage 会抛，所以整段包起来 */
+export function loadHudPrefs(): HudPrefs {
+  try {
+    return parseHudPrefs(localStorage.getItem(HUD_PREFS_KEY))
+  } catch {
+    return { ...DEFAULT_HUD_PREFS }
+  }
+}
+
+export function saveHudPrefs(p: HudPrefs): void {
+  try {
+    localStorage.setItem(HUD_PREFS_KEY, serializeHudPrefs(p))
+  } catch {
+    // 存不上就算了，和 settings.ts 同一个理由：设置存不下是小事
+  }
+}
