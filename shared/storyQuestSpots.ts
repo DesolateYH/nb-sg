@@ -27,8 +27,8 @@ function hasOwn(table: object, key: string): boolean {
 /**
  * 杀怪 / 采集目标去哪儿。kill 与 province 的 hunt 同义，collect 与 gather 同义，
  * 两套任务表共用这一处，免得两边的守门各写一份。其它种类、目标不在表里、
- * 表里没有任何刷新点 / 采集点（如动物皮只从怪身上掉，没有采集点）时返回 null，
- * 调用方退回原文字提示，不在地图上圈一个空圈。
+ * 既没有刷新点也没有采集点（且没有怪掉这件东西）时返回 null，调用方退回原文字提示，
+ * 不在地图上圈一个空圈。
  * 返回的 spots 每次都是新对象，调用方改了不会写回静态表。
  */
 export function objectiveSpotsOf(kind: unknown, target: unknown): TargetSpots | null {
@@ -42,10 +42,26 @@ export function objectiveSpotsOf(kind: unknown, target: unknown): TargetSpots | 
   if (kind === 'collect' || kind === 'gather') {
     if (!hasOwn(ITEMS, target)) return null
     const spots = gatherSpots(target as ItemId)
-    return spots.length === 0 ? null
-      : { kind: 'node', targetName: ITEMS[target as ItemId].name, spots }
+    if (spots.length > 0) return { kind: 'node', targetName: ITEMS[target as ItemId].name, spots }
+    return dropSpots(target as ItemId)
   }
   return null
+}
+
+/**
+ * 没有采集点的物品（如动物皮）退而求其次：指向掉这件东西的怪的刷新点。
+ * targetName 写怪名（按 MOBS 表序、顿号相连），地图圈的是怪在哪，不是物品在哪。
+ */
+function dropSpots(item: ItemId): TargetSpots | null {
+  const droppers = (Object.keys(MOBS) as MobType[])
+    .filter((t) => MOBS[t].drops.some((d) => d.itemId === item))
+  const spots = droppers.flatMap((t) => mobSpawnSpots(t))
+  if (spots.length === 0) return null
+  return {
+    kind: 'spawn',
+    targetName: droppers.map((t) => MOBS[t].name).join('、'),
+    spots,
+  }
 }
 
 /** 当前主线任务的目标去哪儿。未知任务、talk / explore 任务返回 null */
