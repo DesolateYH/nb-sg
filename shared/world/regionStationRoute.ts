@@ -31,13 +31,24 @@ function nearestIndex(list: readonly Waystation[], x: number, y: number): number
   return best
 }
 
+/** 路线只取决于分区 id（驿站坐标是静态表），按分区算一次；对外每次给一份新拷贝 */
+const ROUTE_CACHE = new Map<string, RegionStationRoute>()
+
 /** 未知 / 非字符串分区返回 null；已知但无驿站的带返回空路线 */
 export function regionStationRoute(regionId: unknown): RegionStationRoute | null {
   if (typeof regionId !== 'string') return null
   const r = regionOf(regionId)
   if (!r) return null
+  let route = ROUTE_CACHE.get(r.id)
+  if (!route) {
+    route = computeRoute(r.id)
+    ROUTE_CACHE.set(r.id, route)
+  }
+  return { regionId: route.regionId, order: [...route.order], legs: [...route.legs], total: route.total }
+}
 
-  const left = WAYSTATIONS.filter((w) => regionAt(w.x, w.y)?.id === r.id)
+function computeRoute(regionId: string): RegionStationRoute {
+  const left = WAYSTATIONS.filter((w) => regionAt(w.x, w.y)?.id === regionId)
   const picked: Waystation[] = []
   if (left.length > 0) {
     const cx = left.reduce((a, w) => a + w.x, 0) / left.length
@@ -56,7 +67,7 @@ export function regionStationRoute(regionId: unknown): RegionStationRoute | null
     legs.push(Math.round(Math.hypot(b.x - a.x, b.y - a.y)))
   }
   return {
-    regionId: r.id,
+    regionId,
     order: picked.map((w) => w.id),
     legs,
     total: legs.reduce((s, x) => s + x, 0),
