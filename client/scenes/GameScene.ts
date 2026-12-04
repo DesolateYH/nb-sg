@@ -101,7 +101,7 @@ import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { minimapLegendText } from '../ui/minimapLegend'
 import { selfCellText } from '../ui/minimapSelfCell'
 import {
-  miniAoiRing, miniEdgeHint, miniNorthMark, miniViewFrame, miniZoneTagsFor,
+  miniAoiRing, miniBandLine, miniEdgeHint, miniNorthMark, miniViewFrame, miniZoneTagsFor,
 } from '../ui/minimapOverlay'
 import { drawMinimapRing, drawMinimapView } from '../render/minimapOverlay'
 import { edgeArrow } from '../render/edgeArrow'
@@ -340,6 +340,8 @@ export class GameScene extends Phaser.Scene {
   private miniNorth!: Phaser.GameObjects.Text
   /** 格号读数下一行的「离边」提示，贴近边时才有字。和小地图一起显隐 */
   private miniEdge!: Phaser.GameObjects.Text
+  /** 「离边」再下一行：所在带与离外一带的步数。和小地图一起显隐 */
+  private miniBand!: Phaser.GameObjects.Text
   /** 小地图上四个带字（竹溪古石）。x/y 相对方框原点，create 时算一次 */
   private miniZoneTexts: { t: Phaser.GameObjects.Text; x: number; y: number }[] = []
   /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
@@ -557,7 +559,11 @@ export class GameScene extends Phaser.Scene {
       fontSize: '10px', color: '#ffb8a0',
       stroke: '#05070b', strokeThickness: 2,
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH_UI + 2)
-    this.miniZoneTexts = miniZoneTagsFor(MINIMAP_SIZE).map((tag) => ({
+    this.miniBand = this.add.text(0, 0, '', {
+      fontSize: '10px', color: '#cfe3b8',
+      stroke: '#05070b', strokeThickness: 2,
+    }).setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH_UI + 2)
+    this.miniZoneTexts =miniZoneTagsFor(MINIMAP_SIZE).map((tag) => ({
       t: this.add.text(0, 0, tag.text, {
         fontSize: '10px', color: '#f4eedb',
         stroke: '#05070b', strokeThickness: 2,
@@ -1779,6 +1785,7 @@ export class GameScene extends Phaser.Scene {
       this.miniCell.setVisible(false)
       this.miniNorth.setVisible(false)
       this.miniEdge.setVisible(false)
+      this.miniBand.setVisible(false)
       for (const z of this.miniZoneTexts) z.t.setVisible(false)
       return
     }
@@ -1804,6 +1811,10 @@ export class GameScene extends Phaser.Scene {
     this.miniEdge.setVisible(true)
       .setPosition(rect.x + rect.w, rect.y + rect.h + 32)
       .setText(miniEdgeHint(p.x, p.y))
+    // 最底下一行：所在带与离外一带的步数；坏坐标时为空串
+    this.miniBand.setVisible(true)
+      .setPosition(rect.x + rect.w, rect.y + rect.h + 46)
+      .setText(miniBandLine(p.x, p.y))
     const blips: MiniBlip[] = [
       { kind: 'self', x: p.x, y: p.y, facing: p.facing },
     ]
