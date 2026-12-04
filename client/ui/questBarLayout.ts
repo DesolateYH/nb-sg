@@ -1,4 +1,4 @@
-import { CAST, SKILL_BAR_BOTTOM, type Rect } from './hudLayout'
+import { CAST, SKILL_BAR_BOTTOM, TIP_LINE, TIP_LINE_H, type Rect } from './hudLayout'
 import { SLOT_H } from '../render/skillBar'
 import { NO_INSETS, type Insets } from './safeArea'
 
@@ -93,9 +93,12 @@ export interface QuestRectArgs {
   rows: number
 }
 
-/** 桌面端的上沿：蓄气条底边。追踪条接在它下面，和血条、经验条同一列读下来 */
+/**
+ * 桌面端的上沿：蓄气条底边与新手小贴士那一行底边中靠下的那个。追踪条接在它下面，
+ * 和血条、经验条同一列读下来。贴士行在蓄气条下面一截，只取蓄气条会压住贴士的下半截。
+ */
 export function defaultBlockedTop(insets: Insets = NO_INSETS): number {
-  return insets.top + CAST.y + CAST.h
+  return insets.top + Math.max(CAST.y + CAST.h, TIP_LINE.y + TIP_LINE_H)
 }
 
 /** 底部控件的上沿。触屏按量出来的那一块算，桌面按技能栏算 */

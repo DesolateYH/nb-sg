@@ -79,6 +79,8 @@ export const CAST: Rect = { x: PANEL.x + PAD, y: PANEL.y + PANEL.h + 6, w: 200, 
  * 贴士行与它错开一行高，蓄气时两者不叠字。
  */
 export const TIP_LINE = { x: PANEL.x + PAD, y: PANEL.y + PANEL.h + 22 }
+/** 贴士一行的高度：11px 字的行高再留一点余量。下面的追踪条要整块让在它之下 */
+export const TIP_LINE_H = 16
 
 /**
  * 蓄气条上的剩余秒数。**纯函数**：条只给进度，玩家不知道还要站多久 ——
