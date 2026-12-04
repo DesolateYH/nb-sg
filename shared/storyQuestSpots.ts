@@ -25,28 +25,31 @@ function hasOwn(table: object, key: string): boolean {
 }
 
 /**
- * 当前任务目标去哪儿。未知任务、talk / explore 任务、目标不在表里时返回 null。
+ * 杀怪 / 采集目标去哪儿。kill 与 province 的 hunt 同义，collect 与 gather 同义，
+ * 两套任务表共用这一处，免得两边的守门各写一份。其它种类、目标不在表里、
+ * 表里没有任何刷新点 / 采集点（如动物皮只从怪身上掉，没有采集点）时返回 null，
+ * 调用方退回原文字提示，不在地图上圈一个空圈。
  * 返回的 spots 每次都是新对象，调用方改了不会写回静态表。
  */
-export function storyObjectiveSpots(questId: unknown): TargetSpots | null {
-  const def = storyQuestOf(questId)
-  if (!def) return null
-  const { type, target } = def.objective
-  if (type === 'kill') {
+export function objectiveSpotsOf(kind: unknown, target: unknown): TargetSpots | null {
+  if (typeof target !== 'string') return null
+  if (kind === 'kill' || kind === 'hunt') {
     if (!hasOwn(MOBS, target)) return null
-    return {
-      kind: 'spawn',
-      targetName: MOBS[target as MobType].name,
-      spots: mobSpawnSpots(target as MobType),
-    }
+    const spots = mobSpawnSpots(target as MobType)
+    return spots.length === 0 ? null
+      : { kind: 'spawn', targetName: MOBS[target as MobType].name, spots }
   }
-  if (type === 'collect') {
+  if (kind === 'collect' || kind === 'gather') {
     if (!hasOwn(ITEMS, target)) return null
-    return {
-      kind: 'node',
-      targetName: ITEMS[target as ItemId].name,
-      spots: gatherSpots(target as ItemId),
-    }
+    const spots = gatherSpots(target as ItemId)
+    return spots.length === 0 ? null
+      : { kind: 'node', targetName: ITEMS[target as ItemId].name, spots }
   }
   return null
+}
+
+/** 当前主线任务的目标去哪儿。未知任务、talk / explore 任务返回 null */
+export function storyObjectiveSpots(questId: unknown): TargetSpots | null {
+  const def = storyQuestOf(questId)
+  return def ? objectiveSpotsOf(def.objective.type, def.objective.target) : null
 }
