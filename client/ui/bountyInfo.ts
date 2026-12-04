@@ -1,5 +1,12 @@
 import { BOUNTIES, bountyOf } from '../../shared/bounty'
 import { bountyRewardRank } from '../../shared/questView'
+import { fitLabel } from './hudLabelFit'
+
+/**
+ * 悬赏页「赏」列（`.row .v`，CSS 3.5em、允许折行）的宽度上限，单位数。
+ * 汉字 2 个单位约等于 1em，3.5em 约 7 个单位。⚠ 近似换算，不查字体度量。
+ */
+export const BOUNTY_CELL_UNITS = 7
 
 /**
  * 悬赏页没接单时开头那句「现在能接几张」。**纯函数，从 BOUNTIES 现算**：
@@ -15,6 +22,14 @@ export function bountySummary(level: number, hasBounty: boolean): string {
   const n = Object.values(BOUNTIES).filter((b) => b.level <= lv).length
   if (n <= 0) return '现在的等级还接不了任何悬赏 —— 先升几级'
   return `按等级现在可接 ${n} 张，要走到木牌前才接得到`
+}
+
+/**
+ * 「赏」列的文字，如「160 五铢」。超过列宽就截断补「…」，避免折成两行把整行撑高。
+ * 够宽的原样返回。
+ */
+export function bountyWuzhuCell(wuzhu: number): string {
+  return fitLabel(`${wuzhu} 五铢`, BOUNTY_CELL_UNITS)
 }
 
 /**

@@ -28,7 +28,7 @@ import {
   shopBuyPowerLine, shopResaleLine,
 } from './bagInfo'
 import { bagFullBadgeOf, craftBadgeOf, menuBadges, type MenuBadges } from './menuBadges'
-import { bountyBestLine, bountySummary } from './bountyInfo'
+import { bountyBestLine, bountySummary, bountyWuzhuCell } from './bountyInfo'
 import { achieveHint } from './achieveHint'
 import { volumeLabel } from './volumeLabel'
 import { noZoomNote } from './settingsCopy'
@@ -758,7 +758,7 @@ export class Menu {
             : `还差 ${def.need - v.bounty.killed} ${bountyUnit(def)}`,
           !done,
         )
-        + row('赏', `${def.wuzhu} 五铢`, `另加 ${def.exp} 经验`)
+        + row('赏', bountyWuzhuCell(def.wuzhu), `另加 ${def.exp} 经验`)
         + `<div class="row"><span class="k"></span><span class="v"></span>`
         + `<span class="d"><button type="button" class="mini" data-claim="1"`
         + `${done && v.nearBoard ? '' : ` disabled title="${esc(bountyClaimBlockReason(done, v.nearBoard))}"`}>交差</button></span></div>`
