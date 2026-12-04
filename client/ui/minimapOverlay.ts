@@ -3,6 +3,10 @@ import type { Rect } from './hudLayout'
 import { minimapAoiRingPx } from './minimapAoiRing'
 import { minimapViewRect, type ViewBox } from './minimapViewBox'
 import { minimapCompass } from './minimapCompass'
+import { edgeHintText } from './mapScaleEdge'
+
+/** 离任一边不超过这么多步才提示；与玩家看小地图时的注意范围同量级，demo 自创 */
+const EDGE_HINT_WITHIN = 600
 
 /**
  * 小地图叠加层的组装：把 minimapAoiRing 等纯函数的结果拼成 GameScene 直接能画的数据。
@@ -55,4 +59,9 @@ export function miniNorthMark(rect: Rect): { x: number; y: number } | null {
   if (!rect || !Number.isFinite(rect.x) || !Number.isFinite(rect.y)) return null
   if (!Number.isFinite(rect.w) || rect.w <= 0) return null
   return minimapCompass(rect, 0).n
+}
+
+/** 离最近的边不超过 EDGE_HINT_WITHIN 步时的提示文字，否则空串（不打扰） */
+export function miniEdgeHint(x: number, y: number): string {
+  return edgeHintText(x, y, EDGE_HINT_WITHIN)
 }
