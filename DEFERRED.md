@@ -784,3 +784,4 @@ falsifier 会话评审通过；4 次 REJECT 均按 failure_scenario 修复后重
 ## 2026-12-04 设置页与入口的产品决定（UI 决策批）
 
 - **帧率开关默认保持关闭**（代码不改）：`client/ui/hudPrefs.ts` 的 `showFps` 默认 `false`，设置页「帧率显示」那一行保留，玩家需要时自行打开。理由：帧率是诊断读数，不是玩法信息，默认关闭让 HUD 保持干净。（理由由执行方整理，待产品确认。）
+- **采集收益 `gatherYield` 未接线，等平衡确认**：`shared/companion/gatherYield.ts` 按「(GATHER_MIN+GATHER_MAX)/2 × 回收价 ÷ GATHER_RESPAWN_S」现算每秒五铢。四种采集物回收价 10–55（`shared/npc.ts` 的 BUYBACK，zhusun 10 至 chitiekuang 55），结果为 **每秒 0.44–2.44 五铢**（`GATHER_MIN=1`、`GATHER_MAX=3`、`GATHER_RESPAWN_S=45`）。与打怪比较：竹叶青必掉 10–20 五铢（`shared/mobs.ts`），与采集一个 45 秒刷新周期的平均产出同量级（竹笋约 20 五铢）；但打怪的每秒收益取决于击杀速度，源里没有这个数，无法同口径比较。**未接线**，等平衡确认后再接入。
