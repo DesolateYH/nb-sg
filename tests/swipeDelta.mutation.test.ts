@@ -14,6 +14,19 @@ describe('swipeDelta 变异硬化', () => {
     expect(swipeDelta(from, { x: 100, y: 0 }, -1)).toBeNull()
   })
 
+  it('耗时恰为 0 仍是合法读数（瞬间完成的滑动）', () => {
+    expect(swipeDelta(from, { x: 100, y: 0 }, 0)).toEqual({ dx: 100, dy: 0 })
+  })
+
+  it('起点或终点缺失时返回 null，不抛错', () => {
+    expect(swipeDelta(null as unknown as { x: number; y: number }, { x: 100, y: 0 }, 100)).toBeNull()
+    expect(swipeDelta(from, undefined as unknown as { x: number; y: number }, 100)).toBeNull()
+  })
+
+  it('位移溢出成 Infinity 时返回 null，不产出非有限的位移', () => {
+    expect(swipeDelta({ x: -1e308, y: 0 }, { x: 1e308, y: 0 }, 100)).toBeNull()
+  })
+
   it('位移恰为 20px 仍算滑动，略短于 20px 不算', () => {
     expect(swipeDelta(from, { x: 20, y: 0 }, 100)).toEqual({ dx: 20, dy: 0 })
     expect(swipeDelta(from, { x: 19.5, y: 0 }, 100)).toBeNull()
