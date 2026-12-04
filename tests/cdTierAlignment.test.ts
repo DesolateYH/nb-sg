@@ -35,4 +35,10 @@ describe('CD 与档位对齐（审计清单里的 9 招）', () => {
     expect(cdOf('huanling', '灵蝶翩幻梦')).toBe(12)
     expect(cdAuditOf('huanling').map((r) => r.name)).toContain('灵蝶翩幻梦')
   })
+
+  // 罡风唤雪铃：只挂摄魂（DoT，档位 7），没有条件加成，注释也没给 CD 12 的理由，对齐档位。
+  it('罡风唤雪铃：无例外理由，CD 对齐 DoT 档位 7', () => {
+    expect(cdOf('huanling', '罡风唤雪铃')).toBe(7)
+    expect(cdAuditOf('huanling').map((r) => r.name)).not.toContain('罡风唤雪铃')
+  })
 })
