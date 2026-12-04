@@ -3,6 +3,7 @@ import {
   PLAYER_R, WAYPOINT_EPS,
 } from './constants'
 import { moveOf } from './classes'
+import { distExceeds } from './distGate'
 import { clampToWalkable, pathTo, type MapDef } from './map'
 import { inRange, lockRangeOf } from './combat'
 import { MOBS, SLAM_EVERY, SLAM_WINDUP_S } from './mobs'
@@ -269,7 +270,7 @@ export function stepPlayer(
     const far = Math.abs(dxT) > reach || Math.abs(dyT) > reach || Math.hypot(dxT, dyT) > reach
     if (far) {
       const stale = !p.moveTarget
-        || Math.hypot(p.moveTarget.x - targetPos.x, p.moveTarget.y - targetPos.y) > CELL
+        || distExceeds(p.moveTarget.x - targetPos.x, p.moveTarget.y - targetPos.y, CELL)
       if (stale) {
         p.moveTarget = { x: targetPos.x, y: targetPos.y }
         p.path = pathTo(ctx.map, p.x, p.y, targetPos.x, targetPos.y)
