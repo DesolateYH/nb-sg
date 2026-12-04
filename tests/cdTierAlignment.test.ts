@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest'
+import { MOVES } from '../shared/classes'
+import { cdAuditOf } from '../shared/cdAudit'
+import type { ClassId } from '../shared/types'
+
+const cdOf = (cls: ClassId, name: string): number => {
+  const m = MOVES[cls].moves.find((x) => x.name === name)
+  if (!m) throw new Error(`招式不存在：${name}`)
+  return m.cd
+}
+
+describe('CD 与档位对齐（审计清单里的 9 招）', () => {
+  // 天降甘霖：ally_area 己方治疗，档位 8。注释与测试都没有给 CD 20 的理由，
+  // 数值疑似抄自同职业的太极清灵术（清除异常，档位 20），按档位对齐。
+  it('天降甘霖：无例外理由，CD 对齐己方治疗档位 8', () => {
+    expect(cdOf('xianshushi', '天降甘霖')).toBe(8)
+    expect(cdAuditOf('xianshushi')).toEqual([])
+  })
+})
