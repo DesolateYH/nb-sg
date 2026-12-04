@@ -4,6 +4,7 @@ import { minimapAoiRingPx } from './minimapAoiRing'
 import { minimapViewRect, type ViewBox } from './minimapViewBox'
 import { minimapCompass } from './minimapCompass'
 import { edgeHintText } from './mapScaleEdge'
+import { minimapZoneLabels, type MiniZoneTag } from './minimapZoneLabels'
 
 /** 离任一边不超过这么多步才提示；与玩家看小地图时的注意范围同量级，demo 自创 */
 const EDGE_HINT_WITHIN = 600
@@ -59,6 +60,14 @@ export function miniNorthMark(rect: Rect): { x: number; y: number } | null {
   if (!rect || !Number.isFinite(rect.x) || !Number.isFinite(rect.y)) return null
   if (!Number.isFinite(rect.w) || rect.w <= 0) return null
   return minimapCompass(rect, 0).n
+}
+
+/**
+ * 四带字标的位置，**相对方框原点**（0..size）。边长固定的小地图只需算一次，
+ * GameScene 在 create 时缓存，之后整体挪容器即可。坏边长返回空数组。
+ */
+export function miniZoneTagsFor(size: number): MiniZoneTag[] {
+  return minimapZoneLabels({ x: 0, y: 0, w: size, h: size })
 }
 
 /** 离最近的边不超过 EDGE_HINT_WITHIN 步时的提示文字，否则空串（不打扰） */
