@@ -337,6 +337,14 @@ describe('点一个动作', () => {
     expect(s.rumorLedger!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 藏话/跑腿/旅伴/所在驿站会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.secretHold!.length).toBeGreaterThan(0)
+    expect(s.errand!.length).toBeGreaterThan(0)
+    expect(s.companion!.length).toBeGreaterThan(0)
+    expect(s.atStation!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)

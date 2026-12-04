@@ -78,6 +78,10 @@ import { planLine } from '../../shared/worldnpc/npcTravelPlan'
 import { hintLine } from '../../shared/worldnpc/npcPresenceHint'
 import { hideoutLine } from '../../shared/worldnpc/npcHideout'
 import { ledgerLine } from '../../shared/rumor/npcRumorLedger'
+import { holdLine } from '../../shared/rumor/npcSecretHold'
+import { errandLine } from '../../shared/worldnpc/npcErrand'
+import { companionLine } from '../../shared/worldnpc/npcTravelCompanion'
+import { stationLine } from '../../shared/worldnpc/npcAtWaystation'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -239,6 +243,10 @@ export interface DialogueState {
   presenceHint?: string
   hideout?: string
   rumorLedger?: string
+  secretHold?: string
+  errand?: string
+  companion?: string
+  atStation?: string
   accent?: string
   pace?: string
   distance?: number
@@ -545,6 +553,10 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     presenceHint: hintLine(id) || '',
     hideout: hideoutLine(id) || '',
     rumorLedger: ledgerLine(id) || '',
+    secretHold: holdLine(id) || '',
+    errand: errandLine(id) || '',
+    companion: companionLine(id) || '',
+    atStation: stationLine(id) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }
