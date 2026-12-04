@@ -18,7 +18,7 @@ const ROWS = Math.round(MAP_H / GRID_CELL)
 /** 行（自北向南）× 列（自西向东）的九个名字 */
 const NAMES: readonly (readonly string[])[] = [
   ['西北角', '北边', '东北角'],
-  ['西边', '格心', '东边'],
+  ['西边', '正中', '东边'],
   ['西南角', '南边', '东南角'],
 ]
 
@@ -33,7 +33,7 @@ function thirdOf(v: number, cells: number): number {
   return clamp(Math.floor(((v - cell * GRID_CELL) * 3) / GRID_CELL), 0, 2)
 }
 
-/** 坐标在所在格内的九宫方位，如「格内东北角」「格内格心」；非有限坐标返回空串 */
+/** 坐标在所在格内的九宫方位，如「格内东北角」「格内正中」；非有限坐标返回空串 */
 export function cellInnerText(x: number, y: number): string {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return ''
   const col = thirdOf(x, COLS)

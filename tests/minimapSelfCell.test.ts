@@ -9,7 +9,7 @@ describe('selfCellText — 小地图常驻的「你在哪一格」读数', () =>
   })
 
   it('格心处读作格心', () => {
-    expect(selfCellText(GRID_CELL * 0.5, GRID_CELL * 0.5)).toBe('A1 格 · 格内格心')
+    expect(selfCellText(GRID_CELL * 0.5, GRID_CELL * 0.5)).toBe('A1 格 · 格内正中')
   })
 
   it('非有限坐标返回空串，供调用方直接隐藏读数', () => {
