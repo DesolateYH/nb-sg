@@ -52,7 +52,7 @@ import { duelBlockReason, inviteBlockReason } from './partyReason'
 import { emptyListCopy } from './emptyCopy'
 import { travelBlockReason } from './travelReason'
 import { equipCompareLine } from './equipCompare'
-import { equipBlockReason, useBlockReason } from './bagReason'
+import { equipBlockReason, unequipBlockReason, useBlockReason } from './bagReason'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
 export type BarAction = 'use' | 'map'
@@ -910,6 +910,8 @@ export class Menu {
 
   /** 三个部位一行一个。空着的也列出来 —— 位置固定才看得出「还缺什么」 */
   private renderGear(v: MenuView): string {
+    // 三个部位共用一把背包闸：脱下的装备要占一格，满包时哪一件都脱不下来
+    const unequipReason = unequipBlockReason(v.inventory.length, INVENTORY_SLOTS)
     return EQUIP_PARTS.map((part) => {
       const id = v.equipped[part]
       if (id === null) {
@@ -923,7 +925,8 @@ export class Menu {
       return `<div class="row"><span class="k">${PART_NAME[part]}</span>`
         + `<span class="v">${esc(itemName(id))}</span>`
         + `<span class="d">${bonus}`
-        + `<button type="button" class="mini" data-unequip="${part}">卸下</button>`
+        + `<button type="button" class="mini" data-unequip="${part}"`
+        + `${unequipReason ? ` disabled title="${esc(unequipReason)}"` : ''}>卸下</button>`
         + `</span></div>`
     }).join('')
   }
