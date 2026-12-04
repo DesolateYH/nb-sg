@@ -1,0 +1,35 @@
+import { MAP_H, MAP_W } from '../../shared/constants'
+import type { Rect } from './hudLayout'
+import { minimapAoiRingPx } from './minimapAoiRing'
+
+/**
+ * 小地图叠加层的组装：把 minimapAoiRing 等纯函数的结果拼成 GameScene 直接能画的数据。
+ * 纯函数，不碰 Phaser。单独成模块：GameScene 的单测会整体 mock render/minimap，
+ * 挂在那边的新导出会让 mock 缺项。
+ */
+
+export interface MiniRing {
+  /** 圆心（小地图局部→屏幕坐标，与 miniBlipPoint 同一套投影） */
+  cx: number
+  cy: number
+  /** 半径（像素）；0 表示不画 */
+  r: number
+}
+
+const NO_RING: MiniRing = { cx: 0, cy: 0, r: 0 }
+
+/** 「可见范围」圈：圆心是自己在小地图上的点，半径按 AOI 换算。坏输入不画（r=0） */
+export function miniAoiRing(rect: Rect, self: { x: number; y: number }): MiniRing {
+  if (!rect || !Number.isFinite(rect.x) || !Number.isFinite(rect.y)) return NO_RING
+  if (!Number.isFinite(self.x) || !Number.isFinite(self.y)) return NO_RING
+  const r = minimapAoiRingPx(rect)
+  if (r <= 0) return NO_RING
+  // 与 render/minimap 的 worldToMini 同一口径：两轴都按 rect.w 缩放（小地图正方形）
+  const wx = Math.min(MAP_W, Math.max(0, self.x))
+  const wy = Math.min(MAP_H, Math.max(0, self.y))
+  return {
+    cx: rect.x + (wx / MAP_W) * rect.w,
+    cy: rect.y + (wy / MAP_H) * rect.w,
+    r,
+  }
+}
