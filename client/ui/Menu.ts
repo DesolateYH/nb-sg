@@ -50,6 +50,7 @@ import { bountyClaimBlockReason, bountyTakeBlockReason } from './bountyReason'
 import { craftBlockReason } from './craftReason'
 import { duelBlockReason, inviteBlockReason } from './partyReason'
 import { emptyListCopy } from './emptyCopy'
+import { travelBlockReason } from './travelReason'
 import { equipBlockReason, useBlockReason } from './bagReason'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
@@ -690,7 +691,9 @@ export class Menu {
           + `<span class="v">${Math.round(distFromVillage(w))}</span>`
           + `<span class="d${known ? '' : ' off'}">${why}`
           + `<button type="button" class="mini" data-travel="${w.id}"`
-          + `${ok ? '' : ' disabled'}>发车</button></span></div>`
+          + `${ok ? '' : ` disabled title="${esc(travelBlockReason({
+            atStation: !!v.atStation, here, known, afford, fee: w.fee,
+          }))}"`}>发车</button></span></div>`
       }).join('')
   }
 
