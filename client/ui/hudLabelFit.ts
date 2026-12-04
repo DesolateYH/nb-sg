@@ -30,6 +30,22 @@ const ELLIPSIS = '…'
  */
 export const TARGET_NAME_UNITS = 16
 
+/**
+ * 左上角标题行「职业 · 昵称」的宽度上限（单位数），约 210px（14px 字号）。
+ * 右侧还要留给等级字。⚠ 数值是 demo 自创。
+ */
+export const TITLE_UNITS = 30
+
+/**
+ * 标题行「职业 · 昵称」。只截昵称：职业名是固定的短词，截掉它就读不出职业。
+ * 没超宽时与原来的写法逐字一致；昵称为空仍印「职业 · 」。接线点：Hud 的 title。
+ */
+export function hudTitleText(className: string, nickname: string): string {
+  const prefix = `${typeof className === 'string' ? className : ''} · `
+  const budget = Math.max(1, TITLE_UNITS - labelUnits(prefix))
+  return prefix + fitLabel(typeof nickname === 'string' ? nickname : '', budget)
+}
+
 function unitOf(ch: string): number {
   const cp = ch.codePointAt(0) ?? 0
   for (const [lo, hi] of WIDE_RANGES) {

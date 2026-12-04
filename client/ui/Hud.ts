@@ -20,7 +20,7 @@ import { TIPS } from './tipCatalog'
 import { tipIndexAt } from './tipRotate'
 import { respawnText } from './hudRespawn'
 import { lowHpHint } from './tipLowHp'
-import { TARGET_NAME_UNITS, fitLabel } from './hudLabelFit'
+import { TARGET_NAME_UNITS, fitLabel, hudTitleText } from './hudLabelFit'
 
 export interface HudView {
   hp: number
@@ -200,7 +200,8 @@ export class Hud {
   update(v: HudView): void {
     const c = CLASSES[this.cls]
     const xp = levelProgress(v.level, v.exp)
-    this.title.setText(`${c.name} · ${this.nickname}`)
+    // 标题只截昵称、保留职业名，满配昵称不撞到右侧等级字（接线点：hudLabelFit）
+    this.title.setText(hudTitleText(c.name, this.nickname))
     this.level.setText(`Lv.${v.level}`)
 
     // 血条走和角色头顶完全同一套画法（描边 / 三档渐变 / 掉血残影）
