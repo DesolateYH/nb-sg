@@ -29,4 +29,10 @@ describe('CD 与档位对齐（审计清单里的 9 招）', () => {
     expect(cdOf('huanling', '铃引秘箓')).toBe(12)
     expect(cdAuditOf('huanling').map((r) => r.name)).toContain('铃引秘箓')
   })
+
+  // 例外：按盾加伤是条件加成，线形群攻的档位 10 之上保留 CD 12。
+  it('灵蝶翩幻梦：带条件加成（按盾加伤）为例外，CD 保留 12', () => {
+    expect(cdOf('huanling', '灵蝶翩幻梦')).toBe(12)
+    expect(cdAuditOf('huanling').map((r) => r.name)).toContain('灵蝶翩幻梦')
+  })
 })
