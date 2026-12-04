@@ -176,6 +176,12 @@ describe('点一个动作', () => {
     expect(s.bio!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 会说出一则江湖八卦', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(typeof s.gossip).toBe('string')
+    expect(s.gossip!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)
