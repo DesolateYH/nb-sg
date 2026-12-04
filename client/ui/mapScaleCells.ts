@@ -49,11 +49,11 @@ export function refBearingText(x: number, y: number, ref: unknown): string {
   return `${bearing} · 约 ${Math.round(Math.hypot(dx, dy))} 步`
 }
 
-/** 「A1 → C1，途经 B1」；同一格为「A1 同格」，相邻为「相邻无途经格」；非法编号为空串 */
+/** 「A1 → C1，途经 B1」；同一格为「两点都在 A1 格里」，相邻为「相邻无途经格」；非法编号为空串 */
 export function gridPathText(from: unknown, to: unknown): string {
   const refs = gridPathRefs(from, to)
   if (refs.length === 0) return ''
-  if (refs.length === 1) return `${refs[0]} 同格`
+  if (refs.length === 1) return `两点都在 ${refs[0]} 格里`
   const head = `${refs[0]} → ${refs[refs.length - 1]}`
   const mid = refs.slice(1, -1)
   if (mid.length === 0) return `${head}，两格相邻，中间没有别的格`

@@ -59,7 +59,7 @@ describe('gridPathText — 「A1 → C1，途经 B1」', () => {
 
   it('相邻两格说明没有途经格，同一格单独说明', () => {
     expect(gridPathText('A1', 'B1')).toBe('A1 → B1，两格相邻，中间没有别的格')
-    expect(gridPathText('A1', 'A1')).toBe('A1 同格')
+    expect(gridPathText('A1', 'A1')).toBe('两点都在 A1 格里')
   })
 
   it('非法编号返回空串', () => {
