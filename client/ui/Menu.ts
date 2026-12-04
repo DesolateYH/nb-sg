@@ -40,7 +40,7 @@ import {
 } from './travelInfo'
 import { menuCatalogLine, preloadMenuCatalog } from './menuCatalogBridge'
 import { regionRouteLine, regionTodayLine, stationFootLines } from './travelFoot'
-import { storyChapterRewardLines } from './storyChapterInfo'
+import { storyChapterRewardLines, storyTodayHeadLine } from './storyChapterInfo'
 import { npcReadoutSummary, preloadNpcReadout } from './npcReadoutBridge'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
@@ -718,9 +718,11 @@ export class Menu {
   private renderBounty(v: MenuView): string {
     // 八张悬赏逐行读太慢，页首先说哪张单位收益最高（来自 questView 的排名）
     const best = bountyBestLine(v.level)
+    const storyToday = storyTodayHeadLine(v.storyClaimed, Date.now())
     const head = `<h3>悬赏木牌</h3>`
       + (best ? `<p class="sub">${esc(best)}</p>` : '')
       + storyChapterRewardLines(v.storyClaimed).map((l) => `<p class="sub">${esc(l)}</p>`).join('')
+      + (storyToday ? `<p class="sub">${esc(storyToday)}</p>` : '')
 
     if (v.bounty) {
       const def = bountyOf(v.bounty.id)
