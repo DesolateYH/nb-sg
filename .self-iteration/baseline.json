@@ -1,5 +1,6 @@
 {
   "base_head": "0b94e7382e621a748225715c33b5b1a16128d24f",
+  "test_count": 27739,
   "test_count_static": 11603,
   "note": "run8 lane r8 baseline (NPC 江湖读数 1000 轮)"
 }
