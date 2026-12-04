@@ -53,4 +53,10 @@ describe('CD 与档位对齐（审计清单里的 9 招）', () => {
     expect(cdOf('youxia', '追风逐电')).toBe(10)
     expect(cdAuditOf('youxia').map((r) => r.name)).toContain('追风逐电')
   })
+
+  // 例外：低血追加与「带异常必定暴击」都是条件加成，保留 CD 10。
+  it('星火长羽：带条件加成（低血追加、带异常必暴）为例外，CD 保留 10', () => {
+    expect(cdOf('youxia', '星火长羽')).toBe(10)
+    expect(cdAuditOf('youxia').map((r) => r.name)).toContain('星火长羽')
+  })
 })
