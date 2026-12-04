@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import {
   homesteadPreviewCaption, homesteadPreviewLayout,
 } from '../client/ui/homesteadPreview'
+import { prosperity } from '../shared/homestead/expansion'
+import { prosperityBar } from '../shared/homestead/prosperityBar'
 import { WELCOME_TIERS } from '../shared/homestead/welcome'
 
 describe('家园地基预览的说明行', () => {
@@ -22,9 +24,18 @@ describe('家园地基预览的说明行', () => {
     expect(WELCOME_TIERS.map((t) => t.text)).toContain(said)
   })
 
-  it('空布局也不抛错，仍给出最低档迎客语', () => {
+  it('空布局也不抛错，第一行仍是最低档迎客语', () => {
     const lines = homesteadPreviewCaption(null)
-    expect(lines).toEqual([`迎客：${WELCOME_TIERS[0].text}`])
+    expect(lines[0]).toBe(`迎客：${WELCOME_TIERS[0].text}`)
+  })
+
+  it('第二行是繁荣小条：按真实繁荣度填格，演示布局至少有一格实心', () => {
+    const demo = homesteadPreviewLayout()
+    const lines = homesteadPreviewCaption(demo)
+    expect(lines[1]).toBe(`繁荣：${prosperityBar(prosperity(demo))}`)
+    expect(lines[1]).toMatch(/^繁荣：[■□]{5}$/)
+    expect(lines[1]).toContain('■')
+    expect(homesteadPreviewCaption(null)[1]).toBe('繁荣：□□□□□')
   })
 
   it('GameScene 真的把说明行画在家园标签下面', () => {
