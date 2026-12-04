@@ -554,6 +554,7 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         official: { level: 70, range: 330 } },
       // 官方 80 级星火长羽「对低生命目标额外伤害」。
       // 阈值 30% 与加成 40 点官方未公布，demo 自创。
+      // CD 例外：本招带条件加成（低血追加、带异常必定暴击），不按单体档 6 对齐，保留 10。
       { name: '星火长羽', level: 80, cd: 10, castTime: 0,
         spec: { kind: 'targeted', range: 264, dmgMul: 1.8, dmgType: 'phys',
           lowHpBonus: { threshold: 0.3, bonus: 40 },
