@@ -447,6 +447,7 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         official: { level: 80, range: 240 } },
       // 官方 100 级铃引秘箓「目标有吸收护盾则直接击破并追加伤害」。
       // 追加伤害的数额官方未公布，demo 取固定 30。
+      // CD 例外：本招带条件加成（破盾追加），不按单体档 6 对齐，保留 12。
       { name: '铃引秘箓', level: 100, cd: 12, castTime: 0,
         spec: { kind: 'targeted', range: 192, dmgMul: 2.0, dmgType: 'magic',
           breakShield: { bonus: 30 } },

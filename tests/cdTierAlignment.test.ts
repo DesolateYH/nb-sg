@@ -23,4 +23,10 @@ describe('CD 与档位对齐（审计清单里的 9 招）', () => {
     expect(cdOf('huanling', '灵飞尊威')).toBe(10)
     expect(cdAuditOf('huanling').map((r) => r.name)).toContain('灵飞尊威')
   })
+
+  // 例外：破盾追加（目标有护盾时直接击破并追加伤害）是条件加成，保留 CD 12。
+  it('铃引秘箓：带条件加成（破盾追加）为例外，CD 保留 12', () => {
+    expect(cdOf('huanling', '铃引秘箓')).toBe(12)
+    expect(cdAuditOf('huanling').map((r) => r.name)).toContain('铃引秘箓')
+  })
 })
