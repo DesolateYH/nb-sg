@@ -56,6 +56,7 @@ import { travelBlockReason } from './travelReason'
 import { equipCompareLine } from './equipCompare'
 import { sectionTitle } from './sectionTitle'
 import { sellRowOrder } from './sellOrder'
+import { shopSavingsLine } from './shopSavingsLine'
 import { equipBlockReason, unequipBlockReason, useBlockReason } from './bagReason'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
@@ -805,8 +806,11 @@ export class Menu {
   private renderShop(v: MenuView): string {
     // 单价是一串数字，玩家还得心算「我这点钱够买几瓶药」；这行从 STOCK 现算
     const power = shopBuyPowerLine(v.wuzhu, 'jinchuangyao')
+    // 攒钱目标：下一件买不起的货还差多久，进账是估算（文案里写明）
+    const savings = shopSavingsLine(v.wuzhu)
     const head = `<h3>${esc(MERCHANT.title)} · ${esc(MERCHANT.name)}</h3>`
       + `<p class="sub">五铢 ${v.wuzhu}${power ? ` · ${esc(power)}` : ''}</p>`
+      + (savings ? `<p class="sub">${esc(savings)}</p>` : '')
     if (!v.nearMerchant) {
       return head + `<div class="note">走到中心村的货郎摊前才能交易。`
         + `摊子在出生点正北两间屋中间，红篷子那个。</div>`
