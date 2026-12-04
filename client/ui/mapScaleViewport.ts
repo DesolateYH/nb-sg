@@ -16,9 +16,9 @@ export function viewportShare(viewW: number = VIEW_W, mapW: number = MAP_W): num
   return Math.min(1, viewW / mapW)
 }
 
-/** 「视口约占全图宽的 13.3%」；坏输入返回空串，不画出 NaN% */
+/** 「画面约占全图宽的 13.3%」；坏输入返回空串，不画出 NaN% */
 export function viewportShareText(viewW: number = VIEW_W, mapW: number = MAP_W): string {
   if (!Number.isFinite(viewW) || !Number.isFinite(mapW)) return ''
   if (viewW <= 0 || mapW <= 0) return ''
-  return `视口约占全图宽的 ${(viewportShare(viewW, mapW) * 100).toFixed(1)}%`
+  return `画面约占全图宽的 ${(viewportShare(viewW, mapW) * 100).toFixed(1)}%`
 }
