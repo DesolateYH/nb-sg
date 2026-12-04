@@ -259,6 +259,14 @@ describe('点一个动作', () => {
     expect(openTalk('tiejiang', ctx())!.scar!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 嗓音/习惯/画像/招牌动作会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.voiceTone!.length).toBeGreaterThan(0)
+    expect(s.habit!.length).toBeGreaterThan(0)
+    expect(s.portrait!.length).toBeGreaterThan(0)
+    expect(s.pose!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)

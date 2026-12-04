@@ -162,6 +162,10 @@ export class DialogueBox {
     const home = s.home ? `<p class="dialogue-home">居所：${esc(s.home)}</p>` : ''
     const hobby = s.hobby ? `<p class="dialogue-hobby">${esc(s.hobby)}</p>` : ''
     const pet = s.pet ? `<p class="dialogue-pet">伙伴：${esc(s.pet)}</p>` : ''
+    const voiceTone = s.voiceTone ? `<p class="dialogue-voice-tone">嗓音：${esc(s.voiceTone)}</p>` : ''
+    const habit = s.habit ? `<p class="dialogue-habit">${esc(s.habit)}</p>` : ''
+    const portrait = s.portrait ? `<p class="dialogue-portrait">画像：${esc(s.portrait)}</p>` : ''
+    const pose = s.pose ? `<p class="dialogue-pose">招牌：${esc(s.pose)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
@@ -170,7 +174,7 @@ export class DialogueBox {
         `<span class="dialogue-name">${name}</span>` +
         `<span class="dialogue-mood">${mood}</span>` +
       `</div>` +
-      profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + meta + layer +
+      profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + meta + layer +
       `<p class="dialogue-line">${line}</p>` +
       whisper + memory + aside + gesture + finish + chain + hint
 

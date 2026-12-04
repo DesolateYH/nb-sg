@@ -43,6 +43,10 @@ import { scarLine } from '../../shared/npc/npcScar'
 import { homeLine } from '../../shared/npc/npcHome'
 import { hobbyLine } from '../../shared/npc/npcHobby'
 import { petLine } from '../../shared/npc/npcPet'
+import { voiceLine } from '../../shared/npc/npcVoice'
+import { habitLine } from '../../shared/npc/npcHabit'
+import { portraitLine } from '../../shared/npc/npcPortrait'
+import { poseLine } from '../../shared/npc/npcSignaturePose'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -169,6 +173,10 @@ export interface DialogueState {
   home?: string
   hobby?: string
   pet?: string
+  voiceTone?: string
+  habit?: string
+  portrait?: string
+  pose?: string
   accent?: string
   pace?: string
   distance?: number
@@ -440,6 +448,10 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     home: homeLine(id) || '',
     hobby: hobbyLine(id) || '',
     pet: petLine(id) || '',
+    voiceTone: voiceLine(id) || '',
+    habit: habitLine(id) || '',
+    portrait: portraitLine(id) || '',
+    pose: poseLine(id) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }
