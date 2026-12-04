@@ -17,14 +17,15 @@ describe('viewportShare — 视口宽占全图宽的比例', () => {
   })
 })
 
-describe('viewportShareText — 「视口约占全图宽的 Y%」', () => {
-  it('默认读数：1280 / 9600 约 13.3%', () => {
-    expect(viewportShareText()).toBe('视口约占全图宽的 13.3%')
+describe('viewportShareText — 「画面约占全图宽的 Y%」', () => {
+  it('默认读数：1280 / 9600 约 13.3%，且不再用「视口」这个词', () => {
+    expect(viewportShareText()).toBe('画面约占全图宽的 13.3%')
+    expect(viewportShareText()).not.toContain('视口')
   })
 
-  it('整图视口为 100.0%，超出也夹到 100.0%', () => {
-    expect(viewportShareText(MAP_W, MAP_W)).toBe('视口约占全图宽的 100.0%')
-    expect(viewportShareText(MAP_W * 3, MAP_W)).toBe('视口约占全图宽的 100.0%')
+  it('整图画面为 100.0%，超出也夹到 100.0%', () => {
+    expect(viewportShareText(MAP_W, MAP_W)).toBe('画面约占全图宽的 100.0%')
+    expect(viewportShareText(MAP_W * 3, MAP_W)).toBe('画面约占全图宽的 100.0%')
   })
 
   it('坏输入返回空串，不画出 NaN%', () => {
