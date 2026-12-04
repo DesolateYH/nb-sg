@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { provinceObjectiveSpots } from '../shared/world/provinceQuestSpots'
 import { PROVINCE_QUESTS } from '../shared/world/provinceQuests'
-import { MOBS } from '../shared/mobs'
+import { MOBS, MOB_SPAWNS } from '../shared/mobs'
 import { ITEMS } from '../shared/items'
 import { gatherSpots, mobSpawnSpots } from '../shared/domain/targetSpots'
 
@@ -36,8 +36,15 @@ describe('provinceQuestSpots.provinceObjectiveSpots', () => {
     expect(got.spots).toEqual(gatherSpots(q.objective.target as keyof typeof ITEMS))
   })
 
-  it('an item with no gather node (animal hide only drops from mobs) gives null, not an empty circle', () => {
-    expect(provinceObjectiveSpots('pq-huoshan-2')).toBeNull()
+  it('an item with no gather node points at the spawns of the mobs that drop it', () => {
+    const got = provinceObjectiveSpots('pq-huoshan-2')!
+    expect(got.kind).toBe('spawn')
+    const droppers = Object.values(MOBS).filter((m) => m.drops.some((d) => d.itemId === 'dongwupi'))
+    expect(droppers.length).toBeGreaterThan(0)
+    expect(got.targetName).toBe(droppers.map((m) => m.name).join('、'))
+    const n = MOB_SPAWNS.filter((s) => droppers.some((m) => m.type === s.type)).length
+    expect(n).toBeGreaterThan(0)
+    expect(got.spots).toHaveLength(n)
   })
 
   it('every hunt or gather province objective either has spots or gives null', () => {
