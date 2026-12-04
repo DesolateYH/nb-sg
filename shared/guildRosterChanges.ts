@@ -29,14 +29,15 @@ export function rosterChanges(prev: GuildMember[] | null, next: GuildMember[] | 
   const afterById = new Map<string, GuildMember>()
   for (const m of after) afterById.set(m.id, m)
 
+  // 两侧都按 id 去重（Map 只留一条），同一人重复出现不会重复报告
   const out: string[] = []
-  for (const m of after) {
+  for (const m of afterById.values()) {
     if (!beforeById.has(m.id)) out.push(`${label(m)}加入了帮会`)
   }
-  for (const m of before) {
+  for (const m of beforeById.values()) {
     if (!afterById.has(m.id)) out.push(`${label(m)}离开了帮会`)
   }
-  for (const m of after) {
+  for (const m of afterById.values()) {
     const old = beforeById.get(m.id)
     if (old && old.rank !== m.rank) {
       out.push(`${label(m)}职位由${rankText(old.rank)}变为${rankText(m.rank)}`)
