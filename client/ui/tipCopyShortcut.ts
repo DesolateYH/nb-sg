@@ -11,6 +11,7 @@
 
 /** 把可用的键位去空白、去重、过滤掉非字符串后用 ` / ` 连起来。 */
 export function joinKeyHints(keys: readonly string[]): string {
+  if (!Array.isArray(keys)) return ''
   const seen = new Set<string>()
   for (const k of keys) {
     if (typeof k !== 'string') continue
