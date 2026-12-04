@@ -5,6 +5,7 @@ import {
 } from '../client/ui/homesteadPreview'
 import { prosperity } from '../shared/homestead/expansion'
 import { prosperityBar } from '../shared/homestead/prosperityBar'
+import { upgradeBudget } from '../shared/homestead/upgradeBudget'
 import { WELCOME_TIERS } from '../shared/homestead/welcome'
 
 describe('家园地基预览的说明行', () => {
@@ -36,6 +37,14 @@ describe('家园地基预览的说明行', () => {
     expect(lines[1]).toMatch(/^繁荣：[■□]{5}$/)
     expect(lines[1]).toContain('■')
     expect(homesteadPreviewCaption(null)[1]).toBe('繁荣：□□□□□')
+  })
+
+  it('第三行是升级预算：演示布局给出总价与栋数，空布局写暂无可升建筑', () => {
+    const demo = homesteadPreviewLayout()
+    const budget = upgradeBudget(demo)
+    expect(budget.count).toBeGreaterThan(0)
+    expect(homesteadPreviewCaption(demo)[2]).toBe(`升级：还需 ${budget.total} 五铢（${budget.count} 栋可升）`)
+    expect(homesteadPreviewCaption(null)[2]).toBe('升级：暂无可升建筑')
   })
 
   it('GameScene 真的把说明行画在家园标签下面', () => {

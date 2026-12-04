@@ -9,6 +9,7 @@ import { place } from '../../shared/homestead/layout'
 import type { HomesteadLayout } from '../../shared/homestead/types'
 import { prosperity } from '../../shared/homestead/expansion'
 import { prosperityBar } from '../../shared/homestead/prosperityBar'
+import { upgradeBudget } from '../../shared/homestead/upgradeBudget'
 import { welcomeLine } from '../../shared/homestead/welcome'
 import { layoutDrawList } from './homesteadGuide'
 
@@ -44,11 +45,18 @@ export function homesteadPreviewSize(layout: HomesteadLayout): { w: number; h: n
   return { w, h }
 }
 
-/** 标签下面的说明行（每行一句，只从布局现算）。第一行迎客语，第二行繁荣小条 */
+/** 升级预算一行：还要多少五铢、几栋可升；没有可升的建筑时直说 */
+function upgradeCaptionLine(layout: HomesteadLayout | null | undefined): string {
+  const b = upgradeBudget(layout)
+  return b.count === 0 ? '升级：暂无可升建筑' : `升级：还需 ${b.total} 五铢（${b.count} 栋可升）`
+}
+
+/** 标签下面的说明行（每行一句，只从布局现算）。依次：迎客语、繁荣小条、升级预算 */
 export function homesteadPreviewCaption(layout: HomesteadLayout | null | undefined): string[] {
   return [
     `迎客：${welcomeLine(layout)}`,
     `繁荣：${prosperityBar(prosperity(layout))}`,
+    upgradeCaptionLine(layout),
   ]
 }
 
