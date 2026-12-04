@@ -42,6 +42,7 @@ import {
 } from './travelInfo'
 import { menuCatalogLine, preloadMenuCatalog } from './menuCatalogBridge'
 import { npcReadoutSummary, preloadNpcReadout } from './npcReadoutBridge'
+import { NPC_PROFILES, profileSummary } from '../../shared/npc/npcIdentity'
 import {
   DEFAULT_SETTINGS, fullscreenSupported, loadSettings, saveSettings, type Settings,
 } from './settings'
@@ -945,6 +946,8 @@ export class Menu {
       + (readouts
         ? `<h3 style="margin-top:14px">江湖读数</h3><p class="sub">${esc(readouts)}</p>`
         : '')
+      + `<h3 style="margin-top:14px">认识的人</h3>`
+      + `<div class="sub">${NPC_PROFILES.map((p) => `${esc(p.name)}：${esc(profileSummary(p.id))}`).join('<br>')}</div>`
       + `<div class="note">移速 ${c.speed}　普攻射程 ${attackRangeOf(v.cls)}`
       + `　—— 这两项来自职业，不由属性驱动<br />`
       + `属性由系统按职业固定分配，不能加点（照官方《人物属性》页的规则）</div>`
