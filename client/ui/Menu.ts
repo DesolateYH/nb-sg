@@ -890,7 +890,7 @@ export class Menu {
       + `<h3 style="margin-top:14px">${esc(sectionTitle('他收', sellRows.length))}</h3>`
       + `<p class="sub">背包里这些全卖掉，可得 ${liquidationValue(v.inventory)} 五铢</p>`
       + (sells || `<div class="row"><span class="d">${esc(emptyListCopy('sellNone'))}</span></div>`)
-      + `<div class="note">价钱是 demo 自定的：一只竹叶青的期望收益约 25 五铢，`
+      + `<div class="note">价钱是本作自己定的：一只竹叶青平均能得约 25 五铢，`
       + `金创药 30 —— 「打一只怪够买一瓶药」是这套定价想表达的唯一关系。</div>`
   }
 
