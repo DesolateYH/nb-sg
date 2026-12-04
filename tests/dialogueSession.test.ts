@@ -214,6 +214,14 @@ describe('点一个动作', () => {
     expect(s.appearance!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 方言/声纹/传承/憾事会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.dialect!.length).toBeGreaterThan(0)
+    expect(s.voice!.length).toBeGreaterThan(0)
+    expect(s.legacy!.length).toBeGreaterThan(0)
+    expect(s.regret!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)

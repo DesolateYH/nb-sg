@@ -21,6 +21,10 @@ import { favorLine } from '../../shared/relation/favorExchange'
 import { badgeLine } from '../../shared/npc/npcTitleBadge'
 import { catchphraseLine } from '../../shared/npc/npcCatchphrase'
 import { appearanceLine } from '../../shared/npc/npcAppearance'
+import { dialectLine } from '../../shared/npc/npcDialect'
+import { printLine } from '../../shared/npc/npcVoicePrint'
+import { legacyLine } from '../../shared/npc/npcLegacy'
+import { regretLine } from '../../shared/npc/npcRegret'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -126,6 +130,10 @@ export interface DialogueState {
   badge?: string
   catchphrase?: string
   appearance?: string
+  dialect?: string
+  voice?: string
+  legacy?: string
+  regret?: string
   accent?: string
   pace?: string
   distance?: number
@@ -376,6 +384,10 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     badge: badgeLine(id) || '',
     catchphrase: catchphraseLine(id) || '',
     appearance: appearanceLine(id) || '',
+    dialect: dialectLine(id) || '',
+    voice: printLine(id) || '',
+    legacy: legacyLine(id) || '',
+    regret: regretLine(id) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }
