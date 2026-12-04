@@ -1,6 +1,7 @@
 import { MAP_H, MAP_W } from '../../shared/constants'
 import type { Rect } from './hudLayout'
 import { minimapAoiRingPx } from './minimapAoiRing'
+import { minimapViewRect, type ViewBox } from './minimapViewBox'
 
 /**
  * 小地图叠加层的组装：把 minimapAoiRing 等纯函数的结果拼成 GameScene 直接能画的数据。
@@ -32,4 +33,18 @@ export function miniAoiRing(rect: Rect, self: { x: number; y: number }): MiniRin
     cy: rect.y + (wy / MAP_H) * rect.w,
     r,
   }
+}
+
+/**
+ * 「当前画面」框：镜头所见的世界矩形投进小地图。框退化为零面积（镜头在图外、
+ * 坏输入、没有镜头）时返回 null，调用方据此不画。
+ */
+export function miniViewFrame(
+  rect: Rect,
+  cam: { x: number; y: number; w: number; h: number } | undefined,
+): ViewBox | null {
+  if (!cam) return null
+  const b = minimapViewRect(rect, cam.x, cam.y, cam.w, cam.h)
+  if (b.w <= 0 || b.h <= 0) return null
+  return b
 }

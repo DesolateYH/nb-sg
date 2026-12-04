@@ -106,8 +106,8 @@ import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { minimapLegendText } from '../ui/minimapLegend'
 import { selfCellText } from '../ui/minimapSelfCell'
-import { miniAoiRing } from '../ui/minimapOverlay'
-import { drawMinimapRing } from '../render/minimapOverlay'
+import { miniAoiRing, miniViewFrame } from '../ui/minimapOverlay'
+import { drawMinimapRing, drawMinimapView } from '../render/minimapOverlay'
 import { edgeArrow } from '../render/edgeArrow'
 import { TouchControls } from '../render/touchControls'
 import { NpcLayer } from '../render/npc'
@@ -1838,6 +1838,11 @@ export class GameScene extends Phaser.Scene {
     drawMinimapBlips(this.miniBlips, rect, blips)
     // 可见范围圈在点之后画（drawMinimapBlips 会 clear）；只描边，不盖住自己的点
     drawMinimapRing(this.miniBlips, miniAoiRing(rect, p))
+    // 「当前画面」框：镜头所见的世界矩形（上一帧 worldView）投进小地图
+    const wv = this.cameras.main.worldView
+    drawMinimapView(this.miniBlips, miniViewFrame(rect, wv && {
+      x: wv.x, y: wv.y, w: wv.width, h: wv.height,
+    }))
   }
 
   /**
