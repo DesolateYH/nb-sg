@@ -134,6 +134,7 @@ export class DialogueBox {
     const bio = s.bio ? `<p class="dialogue-bio">身世：${esc(s.bio)}</p>` : ''
     const gossip = s.gossip ? `<p class="dialogue-gossip">八卦：${esc(s.gossip)}</p>` : ''
     const relation = s.relation ? `<p class="dialogue-relation">人脉：${esc(s.relation)}</p>` : ''
+    const feud = s.feud ? `<p class="dialogue-feud">仇怨：${esc(s.feud)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
@@ -142,7 +143,7 @@ export class DialogueBox {
         `<span class="dialogue-name">${name}</span>` +
         `<span class="dialogue-mood">${mood}</span>` +
       `</div>` +
-      profile + preference + affinity + trust + bio + gossip + relation + meta + layer +
+      profile + preference + affinity + trust + bio + gossip + relation + feud + meta + layer +
       `<p class="dialogue-line">${line}</p>` +
       whisper + memory + aside + gesture + finish + chain + hint
 
