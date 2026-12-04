@@ -16,5 +16,7 @@ export function cooldownCopy(remain: number): string {
   if (!Number.isFinite(remain) || remain <= 0) return ''
   const tenths = Math.ceil(remain * 10 - EPS)
   if (tenths < 100) return `${(Math.max(1, tenths) / 10).toFixed(1)}s`
+  // 超过安全整数的有限秒数给「上限+」文案，避免 Number 字符串化成 1e+21
+  if (remain > Number.MAX_SAFE_INTEGER) return `${Number.MAX_SAFE_INTEGER}s+`
   return `${Math.ceil(remain - EPS)}s`
 }
