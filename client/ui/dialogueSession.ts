@@ -82,6 +82,7 @@ import { holdLine } from '../../shared/rumor/npcSecretHold'
 import { errandLine } from '../../shared/worldnpc/npcErrand'
 import { companionLine } from '../../shared/worldnpc/npcTravelCompanion'
 import { stationLine } from '../../shared/worldnpc/npcAtWaystation'
+import { npcReadoutLine } from './npcReadoutBridge'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -247,6 +248,7 @@ export interface DialogueState {
   errand?: string
   companion?: string
   atStation?: string
+  readout?: string
   accent?: string
   pace?: string
   distance?: number
@@ -557,6 +559,7 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     errand: errandLine(id) || '',
     companion: companionLine(id) || '',
     atStation: stationLine(id) || '',
+    readout: npcReadoutLine(id, Date.now()) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }

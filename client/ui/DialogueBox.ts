@@ -201,10 +201,11 @@ export class DialogueBox {
     const errand = s.errand ? `<p class="dialogue-errand">跑腿：${esc(s.errand)}</p>` : ''
     const companion = s.companion ? `<p class="dialogue-companion">旅伴：${esc(s.companion)}</p>` : ''
     const atStation = s.atStation ? `<p class="dialogue-atstation">所在：${esc(s.atStation)}</p>` : ''
+    const readout = s.readout ? `<p class="dialogue-readout">江湖：${esc(s.readout)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
-    const details = profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + collection + hairStyle + mentor + family + mount + facialHair + title + motto + enemy + disciple + eye + trait + scent + silhouette + tattoo + birthmark + recommend + moodReason + dream + remark + reunion + age + secretPast + gossipDigest + rumorSummary + omen + habitualPlace + travelPlan + presenceHintEl + hideout + rumorLedger + secretHold + errand + companion + atStation
+    const details = profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + collection + hairStyle + mentor + family + mount + facialHair + title + motto + enemy + disciple + eye + trait + scent + silhouette + tattoo + birthmark + recommend + moodReason + dream + remark + reunion + age + secretPast + gossipDigest + rumorSummary + omen + habitualPlace + travelPlan + presenceHintEl + hideout + rumorLedger + secretHold + errand + companion + atStation + readout
     const detailBlock = details
       ? `<details class="dialogue-details" open><summary>角色档案</summary><div class="dialogue-details-body">${details}</div></details>`
       : ''

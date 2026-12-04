@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   dialogueDayTickOf, farewellTierOf, openTalk, act, leaveTalk,
 } from '../client/ui/dialogueSession'
+import { preloadNpcReadout } from '../client/ui/npcReadoutBridge'
 import { timeBandOf, GREETINGS, DAY_TICKS } from '../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../shared/dialogue/dialogueTopic'
 import { DAY_LENGTH_S, TICK_RATE } from '../shared/constants'
@@ -380,6 +381,12 @@ describe('收尾', () => {
     expect(farewellTierOf(NaN)).toBe('cold')
     expect(farewellTierOf(-3)).toBe('cold')
   })
+
+  it('NPC 江湖读数会在对话里露出来', async () => {
+    await preloadNpcReadout()
+    const s = openTalk('huolang', ctx())!
+    expect(s.readout!.length).toBeGreaterThan(0)
+  }, 30000)
 })
 
 describe('纯函数', () => {
