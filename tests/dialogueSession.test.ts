@@ -290,6 +290,13 @@ describe('点一个动作', () => {
     expect(s.eye!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 特质/气味/轮廓会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.trait!.length).toBeGreaterThan(0)
+    expect(s.scent!.length).toBeGreaterThan(0)
+    expect(s.silhouette!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)

@@ -58,6 +58,9 @@ import { mottoLine } from '../../shared/npc/npcMotto'
 import { enemyLine } from '../../shared/npc/npcEnemyList'
 import { discipleLine } from '../../shared/npc/npcDisciple'
 import { eyeLine } from '../../shared/npc/npcEyeColor'
+import { traitLine } from '../../shared/npc/npcTrait'
+import { scentLine } from '../../shared/npc/npcScent'
+import { silhouetteLine } from '../../shared/npc/npcSilhouette'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -199,6 +202,9 @@ export interface DialogueState {
   enemy?: string
   disciple?: string
   eye?: string
+  trait?: string
+  scent?: string
+  silhouette?: string
   accent?: string
   pace?: string
   distance?: number
@@ -485,6 +491,9 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     enemy: enemyLine(id) || '',
     disciple: discipleLine(id) || '',
     eye: eyeLine(id) || '',
+    trait: traitLine(id) || '',
+    scent: scentLine(id) || '',
+    silhouette: silhouetteLine(id) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }
