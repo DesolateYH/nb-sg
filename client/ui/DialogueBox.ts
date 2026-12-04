@@ -124,12 +124,12 @@ export class DialogueBox {
     const tone = s.tone ? `<span class="dialogue-tone">${esc(s.tone)}</span>` : ''
     const whisper = s.whisper ? `<p class="dialogue-whisper">（低声）${esc(s.whisper)}</p>` : ''
     const memory = s.memory ? `<p class="dialogue-memory">旧事：${esc(s.memory)}</p>` : ''
+    const accent = s.accent ? `<span class="dialogue-accent">${esc(s.accent)}</span>` : ''
     const meta = (emote || gaze || tone || accent)
       ? `<div class="dialogue-meta">${emote}${gaze}${tone}${accent}</div>` : ''
     const profile = s.profile ? `<p class="dialogue-profile">${esc(s.profile)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
-    const accent = s.accent ? `<span class="dialogue-accent">${esc(s.accent)}</span>` : ''
 
     this.body.innerHTML =
       `<div class="dialogue-head">` +
