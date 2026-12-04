@@ -39,6 +39,7 @@ import {
   creekStationLine, travelNextHint, travelSummary, travelZonePrepLine,
 } from './travelInfo'
 import { menuCatalogLine, preloadMenuCatalog } from './menuCatalogBridge'
+import { catalogEntryVisible } from './menuVisibility'
 import { regionRouteLine, regionTodayLine, stationFootLines } from './travelFoot'
 import { storyChapterRewardLines, storyTodayHeadLine } from './storyChapterInfo'
 import { npcReadoutSummary, preloadNpcReadout } from './npcReadoutBridge'
@@ -194,7 +195,7 @@ export class Menu {
   constructor(private keys: Keys, private send: (m: ClientMsg) => void) {
     // 三本志与 3000 条 NPC 读数都拆成独立 chunk：进场就开始拉，
     // 但不进入口 JS 的解析路径
-    for (const kind of ['world', 'social', 'misc'] as const) void preloadMenuCatalog(kind)
+    for (const kind of ['world', 'social', 'misc'] as const) if (catalogEntryVisible(kind)) void preloadMenuCatalog(kind)
     void preloadNpcReadout()
     this.root = document.getElementById('menu') as HTMLDivElement
     this.body = document.getElementById('menu-body') as HTMLDivElement
@@ -544,8 +545,8 @@ export class Menu {
       + `离得太远（${PARTY_SHARE_RANGE} 以上）或者躺着的不算</p>`
       + `<p class="sub">以一只${esc(MOBS.zhuyeqing.name)}（${MOBS.zhuyeqing.exp} 经验）为例：`
       + `${esc(partySharePreview(MOBS.zhuyeqing.exp, 2).text)}</p>`
-      + `<p class="sub">${esc(menuCatalogLine('social', v.others.length, Date.now()))}</p>`
-      + `<p class="sub">${esc(menuCatalogLine('misc', v.others.length, Date.now()))}</p>`
+      + (catalogEntryVisible('social') ? `<p class="sub">${esc(menuCatalogLine('social', v.others.length, Date.now()))}</p>` : '')
+      + (catalogEntryVisible('misc') ? `<p class="sub">${esc(menuCatalogLine('misc', v.others.length, Date.now()))}</p>` : '')
 
     const invite = v.invitedBy
       ? `<div class="row"><span class="k">${esc(nameOf(v.invitedBy))}</span>`
@@ -692,7 +693,7 @@ export class Menu {
       + (routeLine ? `<p class="sub">${esc(routeLine)}</p>` : '')
       + (todayLine ? `<p class="sub">${esc(todayLine)}</p>` : '')
       + `<p class="sub">${esc(creekStationLine(v.visited))}</p>`
-      + `<p class="sub">${esc(menuCatalogLine('world', v.visited.length, Date.now()))}</p>`
+      + (catalogEntryVisible('world') ? `<p class="sub">${esc(menuCatalogLine('world', v.visited.length, Date.now()))}</p>` : '')
     if (!v.atStation) {
       return head
         + `<div class="note">要站在驿站碑前才能发车。碑上挑着一面黄幡，`
