@@ -68,7 +68,7 @@ describe('交通层变异硬化（travel）', () => {
     expect(caravanRouteAt(e, Number.NaN)).toEqual({ x: w0.x, y: w0.y })
     expect(caravanRouteAt(e, 0.5)!.x).toBeCloseTo((w0.x + w1.x) / 2)
     expect(caravanRouteAt(null, 0.5)).toBeNull()
-    expect(caravanRouteAt({ a: 'nope', b: w1.id, dist: 0 }, 0.5)).toBeNull()
+    expect(caravanRouteAt({ a: 'nope' as TravelEdge['a'], b: w1.id, dist: 0 }, 0.5)).toBeNull()
   })
 
   it('坐骑身体色取职业主色；鞍鞯压暗、鬃毛提亮且逐通道夹到 255', () => {
@@ -126,7 +126,7 @@ describe('交通层变异硬化（travel）', () => {
     expect(caravanEscortReward(edgeOf(w0, w1, 1e9))).toBe(9999)
     expect(caravanEscortReward(edgeOf(w0, w1, 0))).toBe(0)
     expect(caravanEscortReward(edgeOf(w0, w1, Number.NaN))).toBe(0)
-    expect(caravanEscortReward({ a: 'nope', b: w1.id, dist: 50 })).toBe(0)
+    expect(caravanEscortReward({ a: 'nope' as TravelEdge['a'], b: w1.id, dist: 50 })).toBe(0)
     expect(caravanEscortReward(null)).toBe(0)
   })
 
@@ -155,7 +155,7 @@ describe('交通层变异硬化（travel）', () => {
   it('跨带：返回 a、b 两端各自的地带（按边的顺序）', () => {
     expect(caravanBandSpan(edgeOf(w0, w1))).toEqual([ringAt(w0.x, w0.y), ringAt(w1.x, w1.y)])
     expect(caravanBandSpan(null)).toBeNull()
-    expect(caravanBandSpan({ a: 'nope', b: w1.id, dist: 0 })).toBeNull()
+    expect(caravanBandSpan({ a: 'nope' as TravelEdge['a'], b: w1.id, dist: 0 })).toBeNull()
   })
 
   it('下一座未踏勘驿站：全踏勘后为 null；站在目标上方位为空串、距离 0', () => {
