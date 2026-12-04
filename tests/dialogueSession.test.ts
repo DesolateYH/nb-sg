@@ -267,6 +267,13 @@ describe('点一个动作', () => {
     expect(s.pose!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 收藏/发型/师承会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.collection!.length).toBeGreaterThan(0)
+    expect(s.hairStyle!.length).toBeGreaterThan(0)
+    expect(s.mentor!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)
