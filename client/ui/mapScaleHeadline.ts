@@ -19,7 +19,11 @@ export function mapHeadlineText(
   speed: number = CLASSES.jianshi.speed,
 ): string {
   if (!Number.isFinite(mapW) || !Number.isFinite(mapH) || mapW <= 0 || mapH <= 0) return ''
-  const size = `全图 ${Math.round(mapW)} × ${Math.round(mapH)} 步`
+  const w = Math.round(mapW)
+  const h = Math.round(mapH)
+  // 取整后为零（如 0.4）同样是零尺寸，整句不输出
+  if (w <= 0 || h <= 0) return ''
+  const size = `全图 ${w} × ${h} 步`
   const eta = etaText(mapW, speed)
   return eta ? `${size}，横穿全图${eta}` : size
 }
