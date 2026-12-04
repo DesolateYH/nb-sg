@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
-  homesteadPreviewCaption, homesteadPreviewLayout,
+  homesteadPreviewCaption, homesteadPreviewLayout, homesteadPreviewSeasonIndex,
+  homesteadPreviewSeasonLine,
 } from '../client/ui/homesteadPreview'
 import { prosperity } from '../shared/homestead/expansion'
 import { prosperityBar } from '../shared/homestead/prosperityBar'
 import { producerLine } from '../shared/homestead/producerLine'
+import { seasonGuideLine } from '../shared/homestead/seasonGuide'
+import { TICKS_PER_SEASON } from '../shared/world/season'
 import { upgradeBudget } from '../shared/homestead/upgradeBudget'
 import { WELCOME_TIERS } from '../shared/homestead/welcome'
 
@@ -58,9 +61,25 @@ describe('家园地基预览的说明行', () => {
     expect(homesteadPreviewCaption(null)).toHaveLength(3)
   })
 
+  it('季节下标由世界 tick 现算，一季 = TICKS_PER_SEASON，四季回绕', () => {
+    expect(homesteadPreviewSeasonIndex(0)).toBe(0)
+    expect(homesteadPreviewSeasonIndex(TICKS_PER_SEASON)).toBe(1)
+    expect(homesteadPreviewSeasonIndex(4 * TICKS_PER_SEASON)).toBe(0)
+    expect(homesteadPreviewSeasonIndex(Number.NaN)).toBe(0)
+  })
+
+  it('节令行就是 seasonGuideLine 对当前季的拼装', () => {
+    const demo = homesteadPreviewLayout()
+    const idx = homesteadPreviewSeasonIndex(TICKS_PER_SEASON)
+    expect(homesteadPreviewSeasonLine(demo, TICKS_PER_SEASON)).toBe(seasonGuideLine(demo, idx))
+    expect(homesteadPreviewSeasonLine(demo, 0)).toMatch(/^春季 · /)
+  })
+
   it('GameScene 真的把说明行画在家园标签下面', () => {
     const src = readFileSync(new URL('../client/scenes/GameScene.ts', import.meta.url), 'utf8')
     expect(src).toContain('homesteadPreviewCaption(')
     expect(src).toContain('homesteadPreviewCaption,')
+    // 节令行随 tick 换季重写：GameScene 的每帧环境更新里要比对季节下标
+    expect(src).toContain('homesteadPreviewSeasonIndex(this.lastTick)')
   })
 })

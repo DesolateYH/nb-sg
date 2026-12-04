@@ -10,8 +10,10 @@ import type { HomesteadLayout } from '../../shared/homestead/types'
 import { prosperity } from '../../shared/homestead/expansion'
 import { producerLine } from '../../shared/homestead/producerLine'
 import { prosperityBar } from '../../shared/homestead/prosperityBar'
+import { seasonGuideLine } from '../../shared/homestead/seasonGuide'
 import { upgradeBudget } from '../../shared/homestead/upgradeBudget'
 import { welcomeLine } from '../../shared/homestead/welcome'
+import { seasonProgress } from '../../shared/world/season'
 import { layoutDrawList } from './homesteadGuide'
 
 /** 预览贴图的格子边长。比家园面板里的 46 小，世界里只当个路标看 */
@@ -50,6 +52,16 @@ export function homesteadPreviewSize(layout: HomesteadLayout): { w: number; h: n
 function upgradeCaptionLine(layout: HomesteadLayout | null | undefined): string {
   const b = upgradeBudget(layout)
   return b.count === 0 ? '升级：暂无可升建筑' : `升级：还需 ${b.total} 五铢（${b.count} 栋可升）`
+}
+
+/** 当前季的下标（0 = 春），由世界 tick 现算，与天色同一套论证 */
+export function homesteadPreviewSeasonIndex(tick: number): number {
+  return seasonProgress(tick).index
+}
+
+/** 节令一行。季节随 tick 变，GameScene 只在换季时重写这一行 */
+export function homesteadPreviewSeasonLine(layout: HomesteadLayout | null | undefined, tick: number): string {
+  return seasonGuideLine(layout, homesteadPreviewSeasonIndex(tick))
 }
 
 /** 第一栋产出建筑的基础产出（中性加成，与 summary 的基础产量同口径）；没有则 null */
