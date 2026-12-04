@@ -16,4 +16,11 @@ describe('CD 与档位对齐（审计清单里的 9 招）', () => {
     expect(cdOf('xianshushi', '天降甘霖')).toBe(8)
     expect(cdAuditOf('xianshushi')).toEqual([])
   })
+
+  // 例外：带条件加成的招式保留原 CD，不按单体档 6 对齐。审计仍会列出它，
+  // 这里钉住「保留的是哪个值」，改动时必须同步说明理由。
+  it('灵飞尊威：带条件加成（高血追加）为例外，CD 保留 10', () => {
+    expect(cdOf('huanling', '灵飞尊威')).toBe(10)
+    expect(cdAuditOf('huanling').map((r) => r.name)).toContain('灵飞尊威')
+  })
 })

@@ -440,6 +440,7 @@ export const MOVES: Record<ClassId, { attack: MoveDef; moves: MoveDef[] }> = {
         official: { level: 70, range: null } },
       // 官方 80 级灵飞尊威「对高生命目标伤害提升」。
       // 阈值 70% 与加成 40 点官方未公布，demo 自创。
+      // CD 例外：本招带条件加成（高血目标追加），不按单体档 6 对齐，保留 10。
       { name: '灵飞尊威', level: 80, cd: 10, castTime: 0,
         spec: { kind: 'targeted', range: 192, dmgMul: 1.8, dmgType: 'magic',
           highHpBonus: { threshold: 0.7, bonus: 40 } },
