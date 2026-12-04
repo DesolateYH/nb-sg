@@ -160,6 +160,11 @@ describe('点一个动作', () => {
     expect(s.preference).toContain('zhusun')
   })
 
+  it('关系阶段会在对话里露出来', () => {
+    expect(openTalk('huolang', ctx({ talks: 0 }))!.affinity).toContain('陌生')
+    expect(openTalk('huolang', ctx({ talks: 10 }))!.affinity).toContain('熟识')
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)

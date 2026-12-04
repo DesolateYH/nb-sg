@@ -9,6 +9,7 @@
 import { NPCS } from '../../shared/npc'
 import { profileSummary } from '../../shared/npc/npcIdentity'
 import { preferenceLine } from '../../shared/relation/giftPreference'
+import { stageLine } from '../../shared/relation/affinityStage'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -102,6 +103,7 @@ export interface DialogueState {
   bubble?: string
   profile?: string
   preference?: string
+  affinity?: string
   accent?: string
   pace?: string
   distance?: number
@@ -340,6 +342,7 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     replyMs: f.replyMs, volume: f.volume, whisper: f.whisper, memory: f.memory, bubble: f.bubble,
     profile: profileSummary(id) || '',
     preference: preferenceLine(id) || '',
+    affinity: stageLine(c.talks),
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }
