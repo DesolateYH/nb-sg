@@ -30,6 +30,12 @@ import { postureLine } from '../../shared/npc/npcPosture'
 import { fearLine } from '../../shared/npc/npcFear'
 import { auraLine } from '../../shared/npc/npcAura'
 import { seasonAt } from '../../shared/world/season'
+import { nameLine } from '../../shared/npc/npcNameStyle'
+import { heightLine } from '../../shared/npc/npcHeight'
+import { patronLine } from '../../shared/npc/npcPatron'
+import { clothingLine } from '../../shared/npc/npcClothing'
+import { attitudeLine } from '../../shared/jianghu/reputationAttitude'
+import { codeLine } from '../../shared/jianghu/secretCode'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -143,6 +149,12 @@ export interface DialogueState {
   posture?: string
   fear?: string
   aura?: string
+  nameStyle?: string
+  height?: string
+  patron?: string
+  clothing?: string
+  attitude?: string
+  secret?: string
   accent?: string
   pace?: string
   distance?: number
@@ -401,6 +413,12 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     posture: postureLine(id, c.tick) || '',
     fear: fearLine(id) || '',
     aura: auraLine(id, 0) || '',
+    nameStyle: nameLine(id) || '',
+    height: heightLine(id) || '',
+    patron: patronLine(id) || '',
+    clothing: clothingLine(id, seasonAt(c.tick).id) || '',
+    attitude: attitudeLine(id, 0, c.talks) || '',
+    secret: codeLine(id, 0) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }

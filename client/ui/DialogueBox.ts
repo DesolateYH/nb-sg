@@ -149,6 +149,12 @@ export class DialogueBox {
     const posture = s.posture ? `<p class="dialogue-posture">${esc(s.posture)}</p>` : ''
     const fear = s.fear ? `<p class="dialogue-fear">${esc(s.fear)}</p>` : ''
     const aura = s.aura ? `<p class="dialogue-aura">${esc(s.aura)}</p>` : ''
+    const nameStyle = s.nameStyle ? `<p class="dialogue-name-style">${esc(s.nameStyle)}</p>` : ''
+    const height = s.height ? `<p class="dialogue-height">${esc(s.height)}</p>` : ''
+    const patron = s.patron ? `<p class="dialogue-patron">${esc(s.patron)}</p>` : ''
+    const clothing = s.clothing ? `<p class="dialogue-clothing">${esc(s.clothing)}</p>` : ''
+    const attitude = s.attitude ? `<p class="dialogue-attitude">${esc(s.attitude)}</p>` : ''
+    const secret = s.secret ? `<p class="dialogue-secret">暗号：${esc(s.secret)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
@@ -157,7 +163,7 @@ export class DialogueBox {
         `<span class="dialogue-name">${name}</span>` +
         `<span class="dialogue-mood">${mood}</span>` +
       `</div>` +
-      profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + meta + layer +
+      profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + meta + layer +
       `<p class="dialogue-line">${line}</p>` +
       whisper + memory + aside + gesture + finish + chain + hint
 

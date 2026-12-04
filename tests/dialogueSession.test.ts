@@ -230,6 +230,20 @@ describe('点一个动作', () => {
     expect(s.aura!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 字号/身高/靠山/衣着会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.nameStyle!.length).toBeGreaterThan(0)
+    expect(s.height!.length).toBeGreaterThan(0)
+    expect(s.patron!.length).toBeGreaterThan(0)
+    expect(s.clothing!.length).toBeGreaterThan(0)
+  })
+
+  it('NPC 态度与暗号会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.attitude!.length).toBeGreaterThan(0)
+    expect(s.secret!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)
