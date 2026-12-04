@@ -119,14 +119,26 @@ export class DialogueBox {
     const hint = s.hint ? `<p class="dialogue-hint">${esc(s.hint)}</p>` : ''
     const gesture = s.gesture ? `<p class="dialogue-gesture">${esc(s.gesture)}</p>` : ''
     const finish = s.finish ? `<p class="dialogue-finish">${esc(s.finish)}</p>` : ''
+    const emote = s.emote ? `<span class="dialogue-emote">${esc(s.emote)}</span>` : ''
+    const gaze = s.gaze ? `<span class="dialogue-gaze">${esc(s.gaze)}</span>` : ''
+    const tone = s.tone ? `<span class="dialogue-tone">${esc(s.tone)}</span>` : ''
+    const whisper = s.whisper ? `<p class="dialogue-whisper">（低声）${esc(s.whisper)}</p>` : ''
+    const memory = s.memory ? `<p class="dialogue-memory">旧事：${esc(s.memory)}</p>` : ''
+    const meta = (emote || gaze || tone || accent)
+      ? `<div class="dialogue-meta">${emote}${gaze}${tone}${accent}</div>` : ''
+    const profile = s.profile ? `<p class="dialogue-profile">${esc(s.profile)}</p>` : ''
+    const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
+    const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
+    const accent = s.accent ? `<span class="dialogue-accent">${esc(s.accent)}</span>` : ''
 
     this.body.innerHTML =
       `<div class="dialogue-head">` +
         `<span class="dialogue-name">${name}</span>` +
         `<span class="dialogue-mood">${mood}</span>` +
       `</div>` +
+      profile + meta + layer +
       `<p class="dialogue-line">${line}</p>` +
-      aside + gesture + finish + hint
+      whisper + memory + aside + gesture + finish + chain + hint
 
     this.actions.innerHTML = s.actions.map((a) => this.renderAction(a)).join('')
   }

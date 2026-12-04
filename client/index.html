@@ -150,10 +150,20 @@
         background: transparent; color: #6b7080; font-size: 16px; cursor: pointer; }
       #dialogue-close:hover { color: #e8c86a; }
       #dialogue-body { padding: 14px 16px 8px 16px; min-height: 72px; }
-      .dialogue-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+      .dialogue-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 2px; }
       .dialogue-name { font-size: 15px; color: #ffd479; font-weight: 700; }
       .dialogue-mood { font-size: 12px; color: #8b90a0; }
+      .dialogue-profile { margin: 0 0 4px 0; font-size: 12px; color: #7d8798; }
+      .dialogue-layer { margin: 0 0 4px 0; font-size: 12px; color: #8fa0b8; }
+      .dialogue-chain { margin: 6px 0 0 0; font-size: 12px; color: #8a9a7a; }
+      .dialogue-meta { display: flex; gap: 10px; font-size: 12px; color: #7d8798; margin-bottom: 6px; }
+      .dialogue-emote { color: #9db0c8; }
+      .dialogue-gaze { color: #7d8798; }
+      .dialogue-tone { color: #8ea06a; }
+      .dialogue-accent { color: #b0a070; }
       .dialogue-line { margin: 0; font-size: 15px; color: #e7edf8; line-height: 1.8; }
+      .dialogue-whisper { margin: 6px 0 0 0; font-size: 12px; color: #98a8c0; font-style: italic; }
+      .dialogue-memory { margin: 6px 0 0 0; font-size: 12px; color: #8a9a7a; }
       .dialogue-aside { margin: 6px 0 0 0; font-size: 12px; color: #8b90a0; }
       .dialogue-hint { margin: 6px 0 0 0; font-size: 12px; color: #b07a6a; }
       .dialogue-gesture { margin: 6px 0 0 0; font-size: 13px; color: #a8b4c8; font-style: italic; }
@@ -164,6 +174,8 @@
       .dialogue-act:hover:not(:disabled) { border-color: #e8c86a; color: #e8c86a; }
       .dialogue-act.trade { border-color: #4a6a9a; color: #9ec8ff; }
       .dialogue-act.trade:hover:not(:disabled) { border-color: #7ab4ff; color: #cfe4ff; }
+      .dialogue-act.choice { border-color: #5a6a4a; color: #b8d48a; }
+      .dialogue-act.choice:hover:not(:disabled) { border-color: #8fc060; color: #d4f0a8; }
       .dialogue-act.leave { color: #8b90a0; }
       .dialogue-act.locked, .dialogue-act:disabled { opacity: .45; cursor: default; }
       .dialogue-act .reason { font-size: 11px; color: #8b90a0; margin-left: 4px; }

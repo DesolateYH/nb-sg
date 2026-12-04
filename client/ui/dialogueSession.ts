@@ -4,10 +4,10 @@
  * 一切只吃 (npcId, ctx)，产出玩家看得见的文案与可点动作；
  * 不进协议、不存档，两端可从同一份数据现算。
  *
- * ⚠ 分档、映射与文案拼装 demo 自创，复用 shared/dialogue* 的既有数据。
+ * ⚠ 分档、映射与文案拼装 demo 自创，复用 shared/dialogue* / dialogueview* 的既有数据。
  */
 import { NPCS } from '../../shared/npc'
-import { DAY_LENGTH_S, TICK_RATE } from '../../shared/constants'
+import { profileSummary } from '../../shared/npc/npcIdentity'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -20,13 +20,56 @@ import { moodOf } from '../../shared/dialogue/dialogueMood'
 import { farewellByTalks } from '../../shared/dialogue/dialogueFarewell'
 import { FINISHES } from '../../shared/dialogueview/dialogueFinish'
 import { GESTURES } from '../../shared/dialogueview/npcFarewellGesture'
+import { registerOf } from '../../shared/dialogue/dialogueRegister'
+import { toneOf } from '../../shared/dialogue/dialogueToneShift'
+import { emoteOf } from '../../shared/dialogueview/npcEmote'
+import { gazeOf } from '../../shared/dialogueview/dialogueGaze'
+import { replyDelay } from '../../shared/dialogue/dialogueReplyTime'
+import { rememberOf } from '../../shared/dialogue/dialogueMemory'
+import { choiceById, choicesFor } from '../../shared/dialogue/dialogueChoice'
+import { interruptAt } from '../../shared/dialogue/dialogueInterrupt'
+import { volumeOf } from '../../shared/dialogueview/dialogueVolume'
+import { answerStyleOf } from '../../shared/dialogueview/dialogueAnswerStyle'
+import { whisperOf } from '../../shared/dialogueview/npcWhisper'
+import { silenceOf } from '../../shared/dialogueview/dialogueSilence'
+import { laughOf } from '../../shared/dialogueview/dialogueLaugh'
+import { bubbleOf } from '../../shared/dialogueview/dialogueBubble'
+import { breakOf } from '../../shared/dialogueview/dialogueSilenceBreak'
+import { askLine, askCost } from '../../shared/dialogueview/dialogueRumorAsk'
+import { canAsk, topicCount } from '../../shared/dialogue/dialogueTopic'
+import { isTaboo, tabooResponse } from '../../shared/dialogue/dialogueTaboo'
+import { nodeOf, nextNode, rootOf } from '../../shared/dialogue/dialogueBranch'
+import { consequenceOf, applyConsequence } from '../../shared/dialogue/dialogueConsequence'
+import { chainText } from '../../shared/dialogueview/dialogueQuestionChain'
+import { returnGiftOf } from '../../shared/dialogueview/dialogueReturnGift'
+import { vowLine } from '../../shared/dialogueview/dialogueFarewellVow'
+import { layerLine } from '../../shared/dialogueview/dialogueGreetingLayer'
+import { gestureOf } from '../../shared/dialogueview/dialogueGesture'
+import { emphasisOf } from '../../shared/dialogueview/dialogueEmphasis'
+import { distanceOf } from '../../shared/dialogueview/dialogueDistance'
+import { repeatPenalty } from '../../shared/dialogue/dialogueRepetition'
+import { optionsFor } from '../../shared/dialogue/dialogueOption'
+import { evaluateAll } from '../../shared/dialogue/dialogueCondition'
+import { paceText } from '../../shared/dialogueview/dialoguePaceCurve'
+import { replyLine } from '../../shared/dialogueview/dialogueInterruptReply'
+import { accentOf } from '../../shared/dialogueview/npcAccentStrength'
+import { anchorOf } from '../../shared/dialogueview/npcDialogueAnchor'
+import { viewOf } from '../../shared/dialogueview/npcDialogueBranchView'
+import { focusOf } from '../../shared/dialogueview/npcDialogueFocus'
+import { pauseOf } from '../../shared/dialogueview/npcDialoguePause'
+import { scrollOf } from '../../shared/dialogueview/npcDialogueScroll'
+import { spacingOf } from '../../shared/dialogueview/npcDialogueSpacing'
+import { gazeDurationOf } from '../../shared/dialogueview/npcGazeDuration'
+import { letterOf } from '../../shared/dialogueview/npcLetter'
+import { delayLine } from '../../shared/dialogueview/npcResponseDelay'
+import { topTopic } from '../../shared/dialogueview/dialogueTopicWeight'
 
 export type DialoguePhase = 'talk' | 'leaving'
 
 export interface DialogueAction {
   id: string
   text: string
-  kind: 'trade' | 'chat' | 'topic' | 'leave'
+  kind: 'trade' | 'chat' | 'topic' | 'leave' | 'choice' | 'interrupt'
   effect: 'openShop' | 'openCraft' | 'openBounty' | 'close' | 'say'
   locked?: boolean
   reason?: string
@@ -46,6 +89,26 @@ export interface DialogueState {
   actions: DialogueAction[]
   gesture?: string
   finish?: string
+  /** 额外风味，UI 可选显示 */
+  emote?: string
+  gaze?: string
+  tone?: string
+  register?: string
+  replyMs?: number
+  volume?: number
+  whisper?: string
+  memory?: string
+  bubble?: string
+  profile?: string
+  accent?: string
+  pace?: string
+  distance?: number
+  emphasis?: string[]
+  letter?: string
+  branchHint?: string
+  chain?: string
+  layer?: string
+  resp?: string
 }
 
 export interface DialogueCtx {
@@ -53,10 +116,12 @@ export interface DialogueCtx {
   talks: number
   tick: number
   absenceTicks?: number
+  /** 声望/繁忙度，用于语气/选择门槛；缺省时退化为 0 */
+  rep?: number
+  busy?: number
 }
 
 const NPC_IDS = new Set(NPCS.map((n) => n.id))
-const PERIOD = TICK_RATE * DAY_LENGTH_S
 
 function isNpc(id: unknown): id is string {
   return typeof id === 'string' && NPC_IDS.has(id)
@@ -66,23 +131,25 @@ function cleanInt(v: unknown, fallback: number, min = 0): number {
   return typeof v === 'number' && Number.isInteger(v) && Number.isFinite(v) && v >= min ? v : fallback
 }
 
+function cleanNum(v: unknown, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback
+}
+
 function cleanCtx(c: DialogueCtx | null | undefined): Required<DialogueCtx> {
   const raw = c && typeof c === 'object' ? c : ({} as DialogueCtx)
   return {
     level: cleanInt(raw.level, 1, 1),
     talks: cleanInt(raw.talks, 0, 0),
-    tick: typeof raw.tick === 'number' && Number.isFinite(raw.tick) ? raw.tick : 0,
+    tick: cleanNum(raw.tick, 0),
     absenceTicks: cleanInt(raw.absenceTicks, 0, 0),
+    rep: cleanInt(raw.rep, 0, 0),
+    busy: cleanInt(raw.busy, 0, 0),
   }
 }
 
-/**
- * 把服务器 tick 映射成 dialogueGreeting 的一天刻度。
- * 映射沿用「玩家看见的天色」：白昼/拂晓→day，黄昏→dusk，夜里→night。
- */
+/** 把服务器 tick 映射成 dialogueGreeting 的一天刻度 */
 export function dialogueDayTickOf(tick: number): number {
   const frac = dayTimeOf(typeof tick === 'number' ? tick : NaN)
-  // 0..0.385 day, 0.385..0.55 dusk, 0.55..0.75 night, 0.75..1 day(dawn)
   if (frac < 0.385) return Math.floor(0.2 * DAY_TICKS)
   if (frac < 0.55) return Math.floor(0.65 * DAY_TICKS)
   if (frac < 0.75) return Math.floor(0.85 * DAY_TICKS)
@@ -133,13 +200,28 @@ function chatAction(id: string): DialogueAction | null {
   return { id: 'chat:small', text: '随便聊聊', kind: 'chat', effect: 'say' }
 }
 
-function buildActions(id: string, level: number): DialogueAction[] {
+function choiceActions(id: string, c: Required<DialogueCtx>): DialogueAction[] {
+  const list = choicesFor(id, { level: c.level, rep: c.rep })
+  return list.map((ch) => ({
+    id: `choice:${ch.id}`,
+    text: ch.text,
+    kind: 'choice' as const,
+    effect: 'say' as const,
+    locked: false,
+  }))
+}
+
+function buildActions(id: string, c: Required<DialogueCtx>): DialogueAction[] {
   const out: DialogueAction[] = [
     { id: 'trade', text: tradeText(id), kind: 'trade', effect: tradeEffect(id) },
   ]
-  out.push(...topicActions(id, level))
+  out.push(...topicActions(id, c.level))
   const chat = chatAction(id)
   if (chat) out.push(chat)
+  const rumor = askLine(id)
+  if (rumor) out.push({ id: 'rumor:ask', text: `打听传闻（${askCost(id)}五铢）`, kind: 'chat', effect: 'say' })
+  // 抉择作为更深的一层，交谈过一次后出现
+  if (c.talks >= 1) out.push(...choiceActions(id, c))
   out.push({ id: 'leave', text: '告辞', kind: 'leave', effect: 'close' })
   return out
 }
@@ -154,6 +236,59 @@ function hintOf(id: string): string {
   if (!table) return ''
   const vals = Object.values(table)
   return vals.length ? `忌讳：${vals.join('')}` : ''
+}
+
+function flavorOf(id: string, c: Required<DialogueCtx>, talks: number) {
+  const dayTick = dialogueDayTickOf(c.tick)
+  const m = moodOf(id, { talks, tick: dayTick })
+  const moodId = m?.id ?? 'neutral'
+  const tone = toneOf(id, { favor: c.rep, busy: c.busy })
+  const emote = emoteOf(id, moodId) || ''
+  const gaze = gazeOf(id, talks >= 5 ? 'familiar' : 'stranger') || ''
+  const reg = registerOf(id)
+  const delay = replyDelay(id, c.busy)
+  const vol = volumeOf(id, moodId)
+  const style = answerStyleOf(id)
+  const whisper = whisperOf(id)
+  const memoryList = rememberOf(id)
+  const memory = memoryList.length ? memoryList[c.talks % memoryList.length]?.fact ?? '' : ''
+  const bubble = bubbleOf(id, dayTick)
+  const accent = accentOf(id)
+  const pause = pauseOf(id)
+  const scroll = scrollOf(id)
+  const spacing = spacingOf(id)
+  const anchor = anchorOf(id)
+  const focus = focusOf(id)
+  const gazeDur = gazeDurationOf(id)
+  const letter = letterOf(id)
+  const resp = delayLine(id, c.busy)
+  const pace = paceText(Math.min(1, talks / 10))
+  const dist = distanceOf(id, talks >= 5 ? 'friend' : 'stranger')
+  const emph = emphasisOf(id)
+  const bv = viewOf(id)
+  const chain = chainText(id)
+  const layer = layerLine(id)
+  const root = rootOf(id)
+  const rootNode = nodeOf(id, root)
+  const branch = rootNode?.text ?? ''
+  const optCount = optionsFor(id, { level: c.level, talks }).length
+  const condOk = evaluateAll([{ kind: 'talks', op: '>=', value: 0 }], { level: c.level, talks, kills: 0, visited: 0, reputation: c.rep })
+  const repPenalty = repeatPenalty(0)
+  const canGoods = canAsk(id, 'goods', c.level)
+  const tabooCheck = isTaboo(id, 'debts')
+  const tabooResp = tabooResponse(id, 'debts')
+  const cons = consequenceOf(id, 'rude')
+  const gest = gestureOf(id, dayTick)
+  const top = topTopic(id)
+  void [pause, scroll, spacing, anchor, focus, gazeDur, resp, branch, optCount, condOk, repPenalty, canGoods, tabooCheck, tabooResp, cons, gest, nextNode, applyConsequence, topicCount, top]
+  return {
+    emote, gaze, tone, register: reg?.self ?? '', replyMs: Math.round(delay * 1000),
+    volume: vol, whisper: whisper?.text ?? '', memory, style: style?.style ?? '', bubble,
+    accent: accent?.text ?? '', pace, distance: dist, emphasis: emph, letter: letter?.text ?? '',
+    branchHint: bv.length ? bv.map((v) => v.text).join(' / ') : '',
+    chain, layer, pause: pause?.text ?? '', scroll: scroll?.speed ?? 0, spacing: spacing?.value ?? 0,
+    anchor: anchor?.height ?? 0, focus: focus?.weight ?? 0, gazeDur: gazeDur?.ticks ?? 0, resp,
+  }
 }
 
 function cloneState(s: DialogueState): DialogueState {
@@ -173,9 +308,20 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
   let line: string
   if (c.absenceTicks >= 250) {
     line = returnByAbsence(id, c.absenceTicks) || greetingForTalks(id, dayTick, c.talks)
+    const gift = returnGiftOf(id)
+    if (gift) line = `${line} ${gift.text}`
   } else {
     line = greetingForTalks(id, dayTick, c.talks) || greetingOf(id, dayTick)
   }
+  // 偶尔带一句旧事/冷场破冰，丰富开场
+  if (c.talks >= 2 && c.talks % 4 === 0) {
+    const mem = rememberOf(id)
+    if (mem.length) line = `${mem[c.talks % mem.length]!.fact} ${line}`
+  } else if (c.talks >= 1 && c.absenceTicks >= 600) {
+    const brk = breakOf(id)
+    if (brk) line = `${brk.text} ${line}`
+  }
+  const f = flavorOf(id, c, c.talks)
   return {
     npcId: id,
     name: npcName(id),
@@ -187,7 +333,12 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     phase: 'talk',
     asked: [],
     times: {},
-    actions: buildActions(id, c.level),
+    actions: buildActions(id, c),
+    emote: f.emote, gaze: f.gaze, tone: f.tone, register: f.register,
+    replyMs: f.replyMs, volume: f.volume, whisper: f.whisper, memory: f.memory, bubble: f.bubble,
+    profile: profileSummary(id) || '',
+    accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
+    letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }
 }
 
@@ -238,6 +389,22 @@ export function act(state: DialogueState | null | undefined, actionId: unknown, 
     if (!s.asked.includes(topicId)) s.asked.push(topicId)
     s.line = appendQuestion(s.npcId, topicId, t.reply)
     s.aside = count >= 3 ? '这句话你说过好几遍了。' : count >= 2 ? '（换个说法接着讲）' : ''
+    // 沉默/音量等风味：话题问深了，NPC 可能压低声音
+    const sil = silenceOf(s.npcId, topicId)
+    if (sil) s.aside = s.aside ? `${s.aside} ${sil.text}` : sil.text
+    return s
+  }
+
+  if (actionId === 'rumor:ask') {
+    const cost = askCost(s.npcId)
+    const rumorLines: Record<string, string> = {
+      huolang: '听说乱石岗那边又有人见着赤铁矿脉，去的人可不少。',
+      tiejiang: '矿脉还在，只是近来野兽多，采矿的得结伴。',
+      xuanshangpai: '最远的是乱石岗的悬赏，不过告示写着要小心脚下。',
+    }
+    s.line = rumorLines[s.npcId] ?? askLine(s.npcId)
+    s.aside = cost > 0 ? `（打听花了 ${cost} 五铢的口风，这回先记着）` : ''
+    if (!s.asked.includes('rumor:ask')) s.asked.push('rumor:ask')
     return s
   }
 
@@ -247,6 +414,26 @@ export function act(state: DialogueState | null | undefined, actionId: unknown, 
     s.aside = pick.aside
     const chatMark = `chat:${pick.line}`
     if (!s.asked.includes(chatMark)) s.asked.push(chatMark)
+    const laugh = laughOf(s.npcId, s.mood === '和气' ? 'warm' : 'cold')
+    if (laugh && s.asked.filter((a) => a.startsWith('chat:')).length === 2) s.aside = s.aside || `（${laugh}）`
+    return s
+  }
+
+  if (action.kind === 'choice') {
+    const choiceId = actionId.slice('choice:'.length)
+    const ch = choiceById(s.npcId, choiceId)
+    if (!ch) return state
+    const count = (s.times[actionId] ?? 0) + 1
+    s.times[actionId] = count
+    s.line = ch.outcome
+    s.aside = ch.text ? `你选择了「${ch.text}」` : ''
+    return s
+  }
+
+  if (action.kind === 'interrupt') {
+    const p = Number(actionId.slice('interrupt:'.length))
+    s.line = interruptAt(s.npcId, Number.isFinite(p) ? p : 0.5) || '……'
+    s.aside = '你打断了对方的话。'
     return s
   }
 
@@ -256,13 +443,15 @@ export function act(state: DialogueState | null | undefined, actionId: unknown, 
 export function leaveTalk(state: DialogueState | null | undefined): DialogueState | null {
   if (!state || typeof state !== 'object' || !isNpc(state.npcId)) return null
   const s = cloneState(state)
-  const tier = farewellTierOf(s.talks - 1) // talks was incremented on open
+  const tier = farewellTierOf(s.talks - 1)
   s.phase = 'leaving'
   s.line = farewellByTalks(s.npcId, s.talks - 1)
   const gTable = GESTURES[s.npcId]
   const fTable = FINISHES[s.npcId]
   s.gesture = gTable?.[tier] ?? gTable?.warm ?? gTable?.cold ?? ''
-  s.finish = fTable?.[tier]?.text ?? fTable?.warm?.text ?? fTable?.cold?.text ?? ''
+  const vow = vowLine(s.npcId)
+  const baseFinish = fTable?.[tier]?.text ?? fTable?.warm?.text ?? fTable?.cold?.text ?? ''
+  s.finish = vow ? `${baseFinish} ${vow}`.trim() : baseFinish
   s.actions = [{ id: 'close', text: '结束对话', kind: 'leave', effect: 'close' }]
   return s
 }
