@@ -251,7 +251,7 @@ function flavorOf(id: string, c: Required<DialogueCtx>, talks: number) {
   const style = answerStyleOf(id)
   const whisper = whisperOf(id)
   const memoryList = rememberOf(id)
-  const memory = memoryList.length ? memoryList[c.talks % memoryList.length]?.fact ?? '' : ''
+  const memory = memoryList.length ? memoryList[c.talks % memoryList.length]?.text ?? '' : ''
   const bubble = bubbleOf(id, dayTick)
   const accent = accentOf(id)
   const pause = pauseOf(id)
@@ -261,7 +261,7 @@ function flavorOf(id: string, c: Required<DialogueCtx>, talks: number) {
   const focus = focusOf(id)
   const gazeDur = gazeDurationOf(id)
   const letter = letterOf(id)
-  const resp = delayLine(id, c.busy)
+  const resp = delayLine(id)
   const pace = paceText(Math.min(1, talks / 10))
   const dist = distanceOf(id, talks >= 5 ? 'friend' : 'stranger')
   const emph = emphasisOf(id)
@@ -283,7 +283,7 @@ function flavorOf(id: string, c: Required<DialogueCtx>, talks: number) {
   void [pause, scroll, spacing, anchor, focus, gazeDur, resp, branch, optCount, condOk, repPenalty, canGoods, tabooCheck, tabooResp, cons, gest, nextNode, applyConsequence, topicCount, top]
   return {
     emote, gaze, tone, register: reg?.self ?? '', replyMs: Math.round(delay * 1000),
-    volume: vol, whisper: whisper?.text ?? '', memory, style: style?.style ?? '', bubble,
+    volume: vol, whisper: whisper?.text ?? '', memory, style: style?.text ?? '', bubble: bubble ? bubble.text : '',
     accent: accent?.text ?? '', pace, distance: dist, emphasis: emph, letter: letter?.text ?? '',
     branchHint: bv.length ? bv.map((v) => v.text).join(' / ') : '',
     chain, layer, pause: pause?.text ?? '', scroll: scroll?.speed ?? 0, spacing: spacing?.value ?? 0,
@@ -316,7 +316,7 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
   // 偶尔带一句旧事/冷场破冰，丰富开场
   if (c.talks >= 2 && c.talks % 4 === 0) {
     const mem = rememberOf(id)
-    if (mem.length) line = `${mem[c.talks % mem.length]!.fact} ${line}`
+    if (mem.length) line = `${mem[c.talks % mem.length]!.text} ${line}`
   } else if (c.talks >= 1 && c.absenceTicks >= 600) {
     const brk = breakOf(id)
     if (brk) line = `${brk.text} ${line}`
