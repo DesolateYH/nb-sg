@@ -976,6 +976,9 @@ export class Menu {
       + `${sum.locked > 0 ? ` · 等级不足 ${sum.locked}` : ''}</p>`
       + `<p class="sub">${esc(bagSellEstimateLine(v.inventory))}</p>`
       + (fill.text ? `<div class="note">${esc(fill.text)}</div>` : '')
+      + (v.inventory.length === 0
+        ? `<div class="note">${esc(emptyListCopy('bagNone'))}</div>`
+        : '')
       + `<div class="slots">${cells.join('')}</div>`
       + `<div class="note">点消耗品即使用（也可以按 D 直接喝金创药），点装备即穿上。`
       + `材料与秘籍只能放着或卖给货郎。</div>`
