@@ -74,6 +74,10 @@ import { digestLine } from '../../shared/rumor/npcGossipDigest'
 import { summaryLine } from '../../shared/rumor/npcRumorSummary'
 import { omenLine } from '../../shared/rumor/npcOmen'
 import { placeLine } from '../../shared/worldnpc/npcHabitualPlace'
+import { planLine } from '../../shared/worldnpc/npcTravelPlan'
+import { hintLine } from '../../shared/worldnpc/npcPresenceHint'
+import { hideoutLine } from '../../shared/worldnpc/npcHideout'
+import { ledgerLine } from '../../shared/rumor/npcRumorLedger'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -231,6 +235,10 @@ export interface DialogueState {
   rumorSummary?: string
   omen?: string
   habitualPlace?: string
+  travelPlan?: string
+  presenceHint?: string
+  hideout?: string
+  rumorLedger?: string
   accent?: string
   pace?: string
   distance?: number
@@ -533,6 +541,10 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     rumorSummary: summaryLine(id) || '',
     omen: omenLine(id) || '',
     habitualPlace: placeLine(id) || '',
+    travelPlan: planLine(id) || '',
+    presenceHint: hintLine(id) || '',
+    hideout: hideoutLine(id) || '',
+    rumorLedger: ledgerLine(id) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }
