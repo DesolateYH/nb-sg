@@ -18,6 +18,7 @@ import { groupedCount, groupedPair } from './hudCount'
 import { targetReadout } from './hudTargetRead'
 import { TIPS } from './tipCatalog'
 import { tipIndexAt } from './tipRotate'
+import { relevantTips } from './tipRelevance'
 import { respawnText } from './hudRespawn'
 import { lowHpHint } from './tipLowHp'
 import { TARGET_NAME_UNITS, fitLabel, hudTitleText } from './hudLabelFit'
@@ -267,10 +268,12 @@ export class Hud {
     // 小贴士触屏不印（没有这些键），轮完一遍（-1）就收起。文字与颜色没变时不重设，省每帧的排版
     const deadText = respawnText(v.dead, v.respawn)
     const lowText = deadText === '' ? lowHpHint(v.hp, v.maxHp, v.medicine, this.touch) : ''
-    const tipIdx = this.touch ? -1 : tipIndexAt(TIPS, performance.now() - this.tipStartAt)
+    // 没有金创药时「用金创药」那条不轮到（接线点：tipRelevance），下标对应过滤后的表
+    const shownTips = relevantTips(TIPS, v.medicine)
+    const tipIdx = this.touch ? -1 : tipIndexAt(shownTips, performance.now() - this.tipStartAt)
     const tipText = deadText !== '' ? deadText
       : lowText !== '' ? lowText
-        : tipIdx < 0 ? '' : `提示 ${TIPS[tipIdx].text}`
+        : tipIdx < 0 ? '' : `提示 ${shownTips[tipIdx].text}`
     if (this.tipKey.text !== tipText) this.tipKey.setText(tipText)
     const alarm = deadText !== '' || lowText !== ''
     if (alarm !== this.tipDead) {
