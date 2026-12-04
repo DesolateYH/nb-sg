@@ -52,6 +52,7 @@ import { duelBlockReason, inviteBlockReason } from './partyReason'
 import { emptyListCopy } from './emptyCopy'
 import { travelBlockReason } from './travelReason'
 import { equipCompareLine } from './equipCompare'
+import { sectionTitle } from './sectionTitle'
 import { equipBlockReason, unequipBlockReason, useBlockReason } from './bagReason'
 
 /** 任务栏上那两颗**动作**按钮（不是菜单页）。见 client/index.html 的 data-act */
@@ -824,6 +825,7 @@ export class Menu {
         + `</span></div>`
     }).join('')
 
+    const sellable = v.inventory.filter((s) => BUYBACK[s.itemId] !== undefined).length
     const sells = v.inventory.map((s, i) => {
       const price = BUYBACK[s.itemId]
       if (price === undefined) return ''
@@ -840,8 +842,8 @@ export class Menu {
     }).filter(Boolean).join('')
 
     return head
-      + `<h3 style="margin-top:6px">他卖</h3>${buys}`
-      + `<h3 style="margin-top:14px">他收</h3>`
+      + `<h3 style="margin-top:6px">${esc(sectionTitle('他卖', Object.keys(STOCK).length))}</h3>${buys}`
+      + `<h3 style="margin-top:14px">${esc(sectionTitle('他收', sellable))}</h3>`
       + `<p class="sub">背包里这些全卖掉，可得 ${liquidationValue(v.inventory)} 五铢</p>`
       + (sells || `<div class="row"><span class="d">${esc(emptyListCopy('sellNone'))}</span></div>`)
       + `<div class="note">价钱是 demo 自定的：一只竹叶青的期望收益约 25 五铢，`
@@ -868,9 +870,10 @@ export class Menu {
       + row('智力', `${a.zhili}${plus(gear.zhili)}`, zhiliD, main !== 'zhili')
       + row('体质', `${a.tizhi}${plus(gear.tizhi)}`, `生命上限 ${maxHpOf(a)}`)
       + row('敏捷', `${a.minjie}${plus(gear.minjie)}`, `攻速间隔 ${attackCdOf(a)}s`)
-      + `<h3 style="margin-top:14px">当前状态</h3>`
+      + `<h3 style="margin-top:14px">${esc(sectionTitle('当前状态', statusRows(v.statuses).length))}</h3>`
       + renderStatuses(v.statuses)
-      + `<h3 style="margin-top:14px">装备</h3>`
+      + `<h3 style="margin-top:14px">${esc(sectionTitle('装备',
+        EQUIP_PARTS.filter((p) => v.equipped[p] !== null).length, EQUIP_PARTS.length))}</h3>`
       + this.renderGear(v)
       + `<h3 style="margin-top:14px">战绩</h3>`
       + statsLines(v.stats).map((r) => row(r.label, r.value, r.desc, r.off)).join('')
