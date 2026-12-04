@@ -13,6 +13,7 @@ import { stageLine } from '../../shared/relation/affinityStage'
 import { trustLine } from '../../shared/relation/trustLevel'
 import { chapterAt } from '../../shared/relation/biographyExtra'
 import { gossipFrom } from '../../shared/relation/gossipNetwork'
+import { chainNodes } from '../../shared/relation/relationChain'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -110,6 +111,7 @@ export interface DialogueState {
   trust?: string
   bio?: string
   gossip?: string
+  relation?: string
   accent?: string
   pace?: string
   distance?: number
@@ -352,6 +354,7 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     trust: trustLine({ gifts: 0, secrets: 0, feud: 0 }),
     bio: chapterAt(id, c.talks % 3) || '',
     gossip: (() => { const g = gossipFrom(id); return g.length ? g[c.talks % g.length]!.text : '' })(),
+    relation: chainNodes(id).join('→'),
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }
