@@ -20,6 +20,14 @@ describe('measureRouteArgs 变异硬化：flag 取值守卫、repeat 下界与�
     if (!r.ok) expect(r.text).toBe('参数错误：--repeat 必须是正整数')
   })
 
+  it('检查点必须是正整数：1 合法，1.5 与 0 都被审计点名', () => {
+    const ok = planFromArgv(['--only', 'jianshi:12:solo'])
+    if (!ok.ok) throw new Error('前提失败')
+    expect(auditPlan({ ...ok.plan, checkpoints: [1] })).toEqual([])
+    expect(auditPlan({ ...ok.plan, checkpoints: [1.5] }).length).toBeGreaterThan(0)
+    expect(auditPlan({ ...ok.plan, checkpoints: [0] }).length).toBeGreaterThan(0)
+  })
+
   it('spec 等级 1 是合法等级，审计不点名「等级非法」', () => {
     const ok = planFromArgv(['--only', 'jianshi:12:solo'])
     if (!ok.ok) throw new Error('前提失败')
