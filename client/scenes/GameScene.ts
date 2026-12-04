@@ -17,6 +17,7 @@ import {
   HOMESTEAD_PREVIEW_AT, HOMESTEAD_PREVIEW_CELL_PX, HOMESTEAD_PREVIEW_LABEL,
   homesteadPreviewAnchor, homesteadPreviewCaption, homesteadPreviewLayout, homesteadPreviewSize,
   homesteadPreviewSeasonIndex, homesteadPreviewSeasonLine,
+  homesteadPreviewFestivalKey, homesteadPreviewFestivalLine,
 } from '../ui/homesteadPreview'
 import type { HomesteadLayout } from '../../shared/homestead/types'
 import { WorldMapView } from '../render/worldMapView'
@@ -378,6 +379,9 @@ export class GameScene extends Phaser.Scene {
   private hsLayout: HomesteadLayout | null = null
   private hsSeasonText: Phaser.GameObjects.Text | null = null
   private hsSeasonIdx = -1
+  /** 家园预览的节令提示行：限时活动开始 / 结束时重写（key 为活动 id，空档为空串） */
+  private hsFestivalText: Phaser.GameObjects.Text | null = null
+  private hsFestivalKey: string | null = null
   /** 中心村的 NPC（摊子贴图 + 名字牌 + 走近时的提示），见 render/npc.ts */
   private npcs!: NpcLayer
   /** 九座驿站的桩 + 幡 + 名字牌，见 render/waystation.ts */
@@ -590,6 +594,13 @@ export class GameScene extends Phaser.Scene {
     this.hsSeasonText = this.add.text(
       HOMESTEAD_PREVIEW_AT.x, hsAt.y + hsSize.h + 26 + hsCaption.length * 14, '', {
         fontSize: '11px', color: '#c8d8c0',
+        stroke: '#05070b', strokeThickness: 3,
+      },
+    ).setOrigin(0.5, 0).setDepth(depthOf(HOMESTEAD_PREVIEW_AT.y) + 1)
+    this.hsFestivalKey = null
+    this.hsFestivalText = this.add.text(
+      HOMESTEAD_PREVIEW_AT.x, hsAt.y + hsSize.h + 26 + (hsCaption.length + 1) * 14, '', {
+        fontSize: '11px', color: '#e8d89a',
         stroke: '#05070b', strokeThickness: 3,
       },
     ).setOrigin(0.5, 0).setDepth(depthOf(HOMESTEAD_PREVIEW_AT.y) + 1)
@@ -1752,6 +1763,12 @@ export class GameScene extends Phaser.Scene {
     if (season !== this.hsSeasonIdx && this.hsSeasonText && this.hsLayout) {
       this.hsSeasonIdx = season
       this.hsSeasonText.setText(homesteadPreviewSeasonLine(this.hsLayout, this.lastTick))
+    }
+    // 节令提示：限时活动开始 / 结束时重写，空档清掉上一条
+    const fest = homesteadPreviewFestivalKey(this.lastTick)
+    if (fest !== this.hsFestivalKey && this.hsFestivalText) {
+      this.hsFestivalKey = fest
+      this.hsFestivalText.setText(homesteadPreviewFestivalLine(this.lastTick))
     }
   }
 

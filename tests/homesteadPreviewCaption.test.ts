@@ -2,13 +2,16 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
   homesteadPreviewCaption, homesteadPreviewLayout, homesteadPreviewSeasonIndex,
-  homesteadPreviewSeasonLine,
+  homesteadPreviewSeasonLine, homesteadPreviewFestivalKey, homesteadPreviewFestivalLine,
 } from '../client/ui/homesteadPreview'
 import { prosperity } from '../shared/homestead/expansion'
 import { prosperityBar } from '../shared/homestead/prosperityBar'
 import { producerLine } from '../shared/homestead/producerLine'
 import { seasonGuideLine } from '../shared/homestead/seasonGuide'
 import { TICKS_PER_SEASON } from '../shared/world/season'
+import { TICK_RATE } from '../shared/constants'
+import { FESTIVAL } from '../shared/festival'
+import { homesteadFestivalTip } from '../shared/homestead/festivalTip'
 import { upgradeBudget } from '../shared/homestead/upgradeBudget'
 import { WELCOME_TIERS } from '../shared/homestead/welcome'
 
@@ -75,11 +78,24 @@ describe('家园地基预览的说明行', () => {
     expect(homesteadPreviewSeasonLine(demo, 0)).toMatch(/^春季 · /)
   })
 
+  it('节令提示：限时活动期间给「活动名 · 建议」，空档给空串，key 只随活动 id 变', () => {
+    const SLOT_TICKS = FESTIVAL.slotS * TICK_RATE
+    const tip = homesteadFestivalTip(0)
+    expect(tip).not.toBeNull()
+    expect(homesteadPreviewFestivalKey(0)).toBe('doubleExp')
+    expect(homesteadPreviewFestivalLine(0)).toBe(`${tip!.name} · ${tip!.tip}`)
+    // 第二个槽是空档
+    expect(homesteadPreviewFestivalKey(SLOT_TICKS)).toBe('')
+    expect(homesteadPreviewFestivalLine(SLOT_TICKS)).toBe('')
+  })
+
   it('GameScene 真的把说明行画在家园标签下面', () => {
     const src = readFileSync(new URL('../client/scenes/GameScene.ts', import.meta.url), 'utf8')
     expect(src).toContain('homesteadPreviewCaption(')
     expect(src).toContain('homesteadPreviewCaption,')
     // 节令行随 tick 换季重写：GameScene 的每帧环境更新里要比对季节下标
     expect(src).toContain('homesteadPreviewSeasonIndex(this.lastTick)')
+    // 节令提示同理：活动开始 / 结束时重写，空档也要清掉上一条
+    expect(src).toContain('homesteadPreviewFestivalKey(this.lastTick)')
   })
 })
