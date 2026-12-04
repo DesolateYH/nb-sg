@@ -100,7 +100,7 @@ import { DEPTH_UI, MINIMAP_SIZE, minimapRect } from '../ui/hudLayout'
 import { bakeMinimap, drawMinimapBlips, type MiniBlip } from '../render/minimap'
 import { minimapLegendText } from '../ui/minimapLegend'
 import { selfCellText } from '../ui/minimapSelfCell'
-import { miniAoiRing, miniViewFrame } from '../ui/minimapOverlay'
+import { miniAoiRing, miniNorthMark, miniViewFrame } from '../ui/minimapOverlay'
 import { drawMinimapRing, drawMinimapView } from '../render/minimapOverlay'
 import { edgeArrow } from '../render/edgeArrow'
 import { TouchControls } from '../render/touchControls'
@@ -334,6 +334,8 @@ export class GameScene extends Phaser.Scene {
   private miniLegend!: Phaser.GameObjects.Text
   /** 图例下方一行「你在哪一格」读数，和小地图一起显隐 */
   private miniCell!: Phaser.GameObjects.Text
+  /** 小地图上缘正中的「北」字，和小地图一起显隐 */
+  private miniNorth!: Phaser.GameObjects.Text
   /** 屏幕中上方的系统提示，从上到下按加入顺序排，各自到期消失 */
   private notices: Phaser.GameObjects.Text[] = []
   private lastSelf: SelfNet | null = null
@@ -541,6 +543,10 @@ export class GameScene extends Phaser.Scene {
       fontSize: '10px', color: '#ffe9a8',
       stroke: '#05070b', strokeThickness: 2,
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH_UI + 2)
+    this.miniNorth = this.add.text(0, 0, '北', {
+      fontSize: '10px', color: '#f4eedb',
+      stroke: '#05070b', strokeThickness: 2,
+    }).setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(DEPTH_UI + 2)
     // 锁定目标出画的边缘箭头。和小地图同一深度带，但盖在它上面一档
     this.targetArrowG = this.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 5)
     this.targetArrowText = this.add.text(0, 0, '', {
@@ -1753,11 +1759,17 @@ export class GameScene extends Phaser.Scene {
       this.miniBlips.setVisible(false).clear()
       this.miniLegend.setVisible(false)
       this.miniCell.setVisible(false)
+      this.miniNorth.setVisible(false)
       return
     }
     this.miniBase.setVisible(true).setPosition(rect.x, rect.y)
     this.miniBlips.setVisible(true)
     this.miniLegend.setVisible(true).setPosition(rect.x + rect.w, rect.y + rect.h + 4)
+
+    // 北字压在方框上缘正中；坏方框返回 null 时隐藏
+    const north = miniNorthMark(rect)
+    this.miniNorth.setVisible(north !== null)
+    if (north) this.miniNorth.setPosition(north.x, north.y)
 
     const p = this.recon.local
     // 格号读数压在图例下一行；坏坐标时文字为空，整行等于隐藏
