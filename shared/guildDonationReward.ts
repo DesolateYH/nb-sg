@@ -27,8 +27,12 @@ export const DONATION_TIERS: DonationTier[] = [
 const TIER_BY_ID: Record<string, DonationTier> = {}
 for (const t of DONATION_TIERS) TIER_BY_ID[t.id] = t
 
-/** 累计捐献净化：只认安全正整数，其余（负数、小数、NaN、无穷）一律当 0 */
+/**
+ * 累计捐献净化：有限正数超过安全整数时钳到 MAX_SAFE_INTEGER（远超门槛应领全部档位）；
+ * 小数、负数、NaN、无穷仍当 0。
+ */
 function cleanTotal(v: number): number {
+  if (Number.isFinite(v) && v > Number.MAX_SAFE_INTEGER) return Number.MAX_SAFE_INTEGER
   return Number.isSafeInteger(v) && v > 0 ? v : 0
 }
 
