@@ -5,6 +5,7 @@ import {
 } from '../client/ui/homesteadPreview'
 import { prosperity } from '../shared/homestead/expansion'
 import { prosperityBar } from '../shared/homestead/prosperityBar'
+import { producerLine } from '../shared/homestead/producerLine'
 import { upgradeBudget } from '../shared/homestead/upgradeBudget'
 import { WELCOME_TIERS } from '../shared/homestead/welcome'
 
@@ -45,6 +46,16 @@ describe('家园地基预览的说明行', () => {
     expect(budget.count).toBeGreaterThan(0)
     expect(homesteadPreviewCaption(demo)[2]).toBe(`升级：还需 ${budget.total} 五铢（${budget.count} 栋可升）`)
     expect(homesteadPreviewCaption(null)[2]).toBe('升级：暂无可升建筑')
+  })
+
+  it('第四行是第一栋产出建筑的基础产出（中性加成），空布局不给这一行', () => {
+    const demo = homesteadPreviewLayout()
+    const liangtian = demo.buildings.find((b) => b.id === 'liangtian')
+    expect(liangtian).toBeDefined()
+    const want = producerLine(liangtian, 1000, 1000)
+    expect(want).toMatch(/^良田每 \d+ 秒出 \d+ 份/)
+    expect(homesteadPreviewCaption(demo)[3]).toBe(want)
+    expect(homesteadPreviewCaption(null)).toHaveLength(3)
   })
 
   it('GameScene 真的把说明行画在家园标签下面', () => {
