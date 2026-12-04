@@ -16,7 +16,9 @@ import { drawHomestead } from '../render/homestead'
 import {
   HOMESTEAD_PREVIEW_AT, HOMESTEAD_PREVIEW_CELL_PX, HOMESTEAD_PREVIEW_LABEL,
   homesteadPreviewAnchor, homesteadPreviewCaption, homesteadPreviewLayout, homesteadPreviewSize,
+  homesteadPreviewSeasonIndex, homesteadPreviewSeasonLine,
 } from '../ui/homesteadPreview'
+import type { HomesteadLayout } from '../../shared/homestead/types'
 import { WorldMapView } from '../render/worldMapView'
 import { equipBonus } from '../../shared/equip'
 import { SLAM_RADIUS, SLAM_WINDUP_S } from '../../shared/mobs'
@@ -369,6 +371,10 @@ export class GameScene extends Phaser.Scene {
   private dayWatch = new DayWatch()
   /** 最近一次快照的 tick。天色从它现算，不进协议 */
   private lastTick = 0
+  /** 家园预览的节令行：换季时才重写（create 里建，update 里比对季节下标） */
+  private hsLayout: HomesteadLayout | null = null
+  private hsSeasonText: Phaser.GameObjects.Text | null = null
+  private hsSeasonIdx = -1
   /** 中心村的 NPC（摊子贴图 + 名字牌 + 走近时的提示），见 render/npc.ts */
   private npcs!: NpcLayer
   /** 九座驿站的桩 + 幡 + 名字牌，见 render/waystation.ts */
@@ -564,12 +570,22 @@ export class GameScene extends Phaser.Scene {
       stroke: '#05070b', strokeThickness: 3,
     }).setOrigin(0.5, 0).setDepth(depthOf(HOMESTEAD_PREVIEW_AT.y) + 1)
     // 标签下面的说明行：每行一个 Text，纵向排开（画法只管摆位，文案在 homesteadPreview）
-    homesteadPreviewCaption(hsLayout).forEach((line, i) => {
+    const hsCaption = homesteadPreviewCaption(hsLayout)
+    hsCaption.forEach((line, i) => {
       this.add.text(HOMESTEAD_PREVIEW_AT.x, hsAt.y + hsSize.h + 26 + i * 14, line, {
         fontSize: '11px', color: '#c8d8c0',
         stroke: '#05070b', strokeThickness: 3,
       }).setOrigin(0.5, 0).setDepth(depthOf(HOMESTEAD_PREVIEW_AT.y) + 1)
     })
+    // 节令行接在说明行之后。文字为空，首帧 update 里按当前 tick 写入
+    this.hsLayout = hsLayout
+    this.hsSeasonIdx = -1
+    this.hsSeasonText = this.add.text(
+      HOMESTEAD_PREVIEW_AT.x, hsAt.y + hsSize.h + 26 + hsCaption.length * 14, '', {
+        fontSize: '11px', color: '#c8d8c0',
+        stroke: '#05070b', strokeThickness: 3,
+      },
+    ).setOrigin(0.5, 0).setDepth(depthOf(HOMESTEAD_PREVIEW_AT.y) + 1)
     this.worldMap = new WorldMapView(this, map)
     // 追踪条那颗「查看位置」= 开全屏地图并圈出目标。**不做自动跑图 / 自动接交**：
     // 这一轮只答「在哪」，走过去仍然是玩家自己的事
@@ -1718,6 +1734,12 @@ export class GameScene extends Phaser.Scene {
       // 开局那一次不报：玩家刚进来，第一条提示该是别的
       if (this.lastWeather !== '') this.notice(`天色变了 —— ${weatherName(w.id)}`)
       this.lastWeather = w.id
+    }
+    // 节令行：季节从 tick 现算，只在换季时重写一次（与天气同一套论证，不进协议）
+    const season = homesteadPreviewSeasonIndex(this.lastTick)
+    if (season !== this.hsSeasonIdx && this.hsSeasonText && this.hsLayout) {
+      this.hsSeasonIdx = season
+      this.hsSeasonText.setText(homesteadPreviewSeasonLine(this.hsLayout, this.lastTick))
     }
   }
 
