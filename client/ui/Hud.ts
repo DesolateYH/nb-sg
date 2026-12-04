@@ -20,6 +20,7 @@ import { TIPS } from './tipCatalog'
 import { tipIndexAt } from './tipRotate'
 import { respawnText } from './hudRespawn'
 import { lowHpHint } from './tipLowHp'
+import { TARGET_NAME_UNITS, fitLabel } from './hudLabelFit'
 
 export interface HudView {
   hp: number
@@ -277,7 +278,9 @@ export class Hud {
     }
 
     // 锁定目标名。混战时不用抬头看世界里的血条也能知道在打谁
-    const target = targetReadout(v.targetName, v.targetHp, v.targetMaxHp)
+    // 名字先按显示宽度截断（接线点：hudLabelFit），长昵称不撑出右对齐的面板
+    const targetName = v.targetName === null ? null : fitLabel(v.targetName, TARGET_NAME_UNITS)
+    const target = targetReadout(targetName, v.targetHp, v.targetMaxHp)
     this.targetKey.setText(target)
     this.targetKey.setVisible(target !== '')
 
