@@ -63,6 +63,8 @@ import { scentLine } from '../../shared/npc/npcScent'
 import { silhouetteLine } from '../../shared/npc/npcSilhouette'
 import { tattooLine } from '../../shared/npc/npcTattoo'
 import { birthmarkLine } from '../../shared/npc/npcBirthmark'
+import { recommendLine } from '../../shared/npc/npcRecommend'
+import { reasonLine } from '../../shared/npc/npcMoodReason'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -209,6 +211,8 @@ export interface DialogueState {
   silhouette?: string
   tattoo?: string
   birthmark?: string
+  recommend?: string
+  moodReason?: string
   accent?: string
   pace?: string
   distance?: number
@@ -500,6 +504,8 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     silhouette: silhouetteLine(id) || '',
     tattoo: tattooLine(id) || '',
     birthmark: birthmarkLine(id) || '',
+    recommend: recommendLine(id, c.rep) || '',
+    moodReason: reasonLine(id, moodOf(id, { talks: c.talks, tick: dialogueDayTickOf(c.tick) })?.id ?? 'neutral') || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }

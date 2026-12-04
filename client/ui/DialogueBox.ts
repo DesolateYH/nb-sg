@@ -182,10 +182,12 @@ export class DialogueBox {
     const silhouette = s.silhouette ? `<p class="dialogue-silhouette">轮廓：${esc(s.silhouette)}</p>` : ''
     const tattoo = s.tattoo ? `<p class="dialogue-tattoo">纹身：${esc(s.tattoo)}</p>` : ''
     const birthmark = s.birthmark ? `<p class="dialogue-birthmark">胎记：${esc(s.birthmark)}</p>` : ''
+    const recommend = s.recommend ? `<p class="dialogue-recommend">举荐：${esc(s.recommend)}</p>` : ''
+    const moodReason = s.moodReason ? `<p class="dialogue-mood-reason">心情：${esc(s.moodReason)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
-    const details = profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + collection + hairStyle + mentor + family + mount + facialHair + title + motto + enemy + disciple + eye + trait + scent + silhouette + tattoo + birthmark
+    const details = profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + collection + hairStyle + mentor + family + mount + facialHair + title + motto + enemy + disciple + eye + trait + scent + silhouette + tattoo + birthmark + recommend + moodReason
     const detailBlock = details
       ? `<details class="dialogue-details" open><summary>角色档案</summary><div class="dialogue-details-body">${details}</div></details>`
       : ''
