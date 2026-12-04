@@ -11,6 +11,7 @@ import { profileSummary } from '../../shared/npc/npcIdentity'
 import { preferenceLine } from '../../shared/relation/giftPreference'
 import { stageLine } from '../../shared/relation/affinityStage'
 import { trustLine } from '../../shared/relation/trustLevel'
+import { chapterAt } from '../../shared/relation/biographyExtra'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -106,6 +107,7 @@ export interface DialogueState {
   preference?: string
   affinity?: string
   trust?: string
+  bio?: string
   accent?: string
   pace?: string
   distance?: number
@@ -346,6 +348,7 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     preference: preferenceLine(id) || '',
     affinity: stageLine(c.talks),
     trust: trustLine({ gifts: 0, secrets: 0, feud: 0 }),
+    bio: chapterAt(id, c.talks % 3) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }

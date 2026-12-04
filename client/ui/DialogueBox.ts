@@ -131,6 +131,7 @@ export class DialogueBox {
     const preference = s.preference ? `<p class="dialogue-preference">${esc(s.preference)}</p>` : ''
     const affinity = s.affinity ? `<p class="dialogue-affinity">关系：${esc(s.affinity)}</p>` : ''
     const trust = s.trust ? `<p class="dialogue-trust">${esc(s.trust)}</p>` : ''
+    const bio = s.bio ? `<p class="dialogue-bio">身世：${esc(s.bio)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
@@ -139,7 +140,7 @@ export class DialogueBox {
         `<span class="dialogue-name">${name}</span>` +
         `<span class="dialogue-mood">${mood}</span>` +
       `</div>` +
-      profile + preference + affinity + trust + meta + layer +
+      profile + preference + affinity + trust + bio + meta + layer +
       `<p class="dialogue-line">${line}</p>` +
       whisper + memory + aside + gesture + finish + chain + hint
 

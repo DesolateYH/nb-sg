@@ -170,6 +170,12 @@ describe('点一个动作', () => {
     expect(s.trust).toContain('信任')
   })
 
+  it('NPC 小传会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx({ talks: 0 }))!
+    expect(typeof s.bio).toBe('string')
+    expect(s.bio!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)
