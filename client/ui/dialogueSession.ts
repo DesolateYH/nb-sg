@@ -50,6 +50,10 @@ import { poseLine } from '../../shared/npc/npcSignaturePose'
 import { collectionLine } from '../../shared/npc/npcCollection'
 import { hairstyleLine } from '../../shared/npc/npcHairStyle'
 import { mentorLine } from '../../shared/npc/npcMentorChain'
+import { familyLine } from '../../shared/npc/npcFamily'
+import { mountLine } from '../../shared/npc/npcMount'
+import { facialHairLine } from '../../shared/npc/npcFacialHair'
+import { titleLine } from '../../shared/npc/npcTitle'
 import { dayTimeOf } from '../render/sky'
 import { DAY_TICKS, greetingForTalks, greetingOf } from '../../shared/dialogue/dialogueGreeting'
 import { TOPICS } from '../../shared/dialogue/dialogueTopic'
@@ -183,6 +187,10 @@ export interface DialogueState {
   collection?: string
   hairStyle?: string
   mentor?: string
+  family?: string
+  mount?: string
+  facialHair?: string
+  title?: string
   accent?: string
   pace?: string
   distance?: number
@@ -461,6 +469,10 @@ export function openTalk(id: unknown, ctx: DialogueCtx): DialogueState | null {
     collection: collectionLine(id) || '',
     hairStyle: hairstyleLine(id) || '',
     mentor: mentorLine(id) || '',
+    family: familyLine(id) || '',
+    mount: mountLine(id) || '',
+    facialHair: facialHairLine(id) || '',
+    title: titleLine(id) || '',
     accent: f.accent, pace: f.pace, distance: f.distance, emphasis: f.emphasis,
     letter: f.letter, branchHint: f.branchHint, chain: f.chain, layer: f.layer, resp: f.resp,
   }

@@ -169,10 +169,14 @@ export class DialogueBox {
     const collection = s.collection ? `<p class="dialogue-collection">收藏：${esc(s.collection)}</p>` : ''
     const hairStyle = s.hairStyle ? `<p class="dialogue-hair">发型：${esc(s.hairStyle)}</p>` : ''
     const mentor = s.mentor ? `<p class="dialogue-mentor">师承：${esc(s.mentor)}</p>` : ''
+    const family = s.family ? `<p class="dialogue-family">家眷：${esc(s.family)}</p>` : ''
+    const mount = s.mount ? `<p class="dialogue-mount">坐骑：${esc(s.mount)}</p>` : ''
+    const facialHair = s.facialHair ? `<p class="dialogue-facial">面相：${esc(s.facialHair)}</p>` : ''
+    const title = s.title ? `<p class="dialogue-title-line">称号：${esc(s.title)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
-    const details = profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + collection + hairStyle + mentor
+    const details = profile + preference + affinity + trust + bio + gossip + relation + feud + gift + acquaintance + favor + badge + catchphrase + appearance + dialect + voice + legacy + regret + seasonGreeting + posture + fear + aura + nameStyle + height + patron + clothing + attitude + secret + friends + gates + bond + scar + home + hobby + pet + voiceTone + habit + portrait + pose + collection + hairStyle + mentor + family + mount + facialHair + title
     const detailBlock = details
       ? `<details class="dialogue-details" open><summary>角色档案</summary><div class="dialogue-details-body">${details}</div></details>`
       : ''

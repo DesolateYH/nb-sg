@@ -274,6 +274,14 @@ describe('点一个动作', () => {
     expect(s.mentor!.length).toBeGreaterThan(0)
   })
 
+  it('NPC 家眷/坐骑/面相/称号会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.family!.length).toBeGreaterThan(0)
+    expect(s.mount!.length).toBeGreaterThan(0)
+    expect(s.facialHair!.length).toBeGreaterThan(0)
+    expect(s.title!.length).toBeGreaterThan(0)
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)
