@@ -16,12 +16,18 @@ export interface StockHint {
   text: string
 }
 
-const validCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
 const validCap = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0
+
+/** 计数：有限非负数超过安全整数时钳到 MAX_SAFE_INTEGER（远超上限，按满额）；其余非法值当 0 */
+function countOf(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) return 0
+  if (v > Number.MAX_SAFE_INTEGER) return Number.MAX_SAFE_INTEGER
+  return Number.isSafeInteger(v) ? v : 0
+}
 
 export function stockHint(count: number, cap: number = HOMESTEAD_STOCK_CAP): StockHint {
   const c = validCap(cap) ? cap : HOMESTEAD_STOCK_CAP
-  const n = validCount(count) ? count : 0
+  const n = countOf(count)
   if (n >= c) return { level: 'full', text: `产出囤满 ${c}/${c}，先去背包取用再收菜` }
   if (n * 5 >= c * 4) return { level: 'near', text: `产出快囤满 ${n}/${c}，记得先去背包取用` }
   return { level: 'ok', text: `产出 ${n}/${c}` }
