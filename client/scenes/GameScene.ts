@@ -15,7 +15,7 @@ import { GATHER_DEPTH, drawGatherNodes } from '../render/gatherNodes'
 import { drawHomestead } from '../render/homestead'
 import {
   HOMESTEAD_PREVIEW_AT, HOMESTEAD_PREVIEW_CELL_PX, HOMESTEAD_PREVIEW_LABEL,
-  homesteadPreviewAnchor, homesteadPreviewLayout, homesteadPreviewSize,
+  homesteadPreviewAnchor, homesteadPreviewCaption, homesteadPreviewLayout, homesteadPreviewSize,
 } from '../ui/homesteadPreview'
 import { WorldMapView } from '../render/worldMapView'
 import { equipBonus } from '../../shared/equip'
@@ -570,6 +570,13 @@ export class GameScene extends Phaser.Scene {
       fontSize: '12px', color: '#a8e6b6',
       stroke: '#05070b', strokeThickness: 3,
     }).setOrigin(0.5, 0).setDepth(depthOf(HOMESTEAD_PREVIEW_AT.y) + 1)
+    // 标签下面的说明行：每行一个 Text，纵向排开（画法只管摆位，文案在 homesteadPreview）
+    homesteadPreviewCaption(hsLayout).forEach((line, i) => {
+      this.add.text(HOMESTEAD_PREVIEW_AT.x, hsAt.y + hsSize.h + 26 + i * 14, line, {
+        fontSize: '11px', color: '#c8d8c0',
+        stroke: '#05070b', strokeThickness: 3,
+      }).setOrigin(0.5, 0).setDepth(depthOf(HOMESTEAD_PREVIEW_AT.y) + 1)
+    })
     this.worldMap = new WorldMapView(this, map)
     // 追踪条那颗「查看位置」= 开全屏地图并圈出目标。**不做自动跑图 / 自动接交**：
     // 这一轮只答「在哪」，走过去仍然是玩家自己的事
