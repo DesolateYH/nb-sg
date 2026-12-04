@@ -154,6 +154,12 @@ describe('点一个动作', () => {
     expect(tired.aside).toContain('说过好几遍')
   })
 
+  it('NPC 偏爱物品会在对话里露出来', () => {
+    const s = openTalk('huolang', ctx())!
+    expect(s.preference).toContain('偏爱')
+    expect(s.preference).toContain('zhusun')
+  })
+
   it('锁着的话题点了不动，未知动作原样返回', () => {
     const low = openTalk('huolang', ctx({ level: 1 }))!
     expect(act(low, 'topic:old', ctx({ level: 1 }))).toBe(low)

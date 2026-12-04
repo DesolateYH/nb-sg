@@ -128,6 +128,7 @@ export class DialogueBox {
     const meta = (emote || gaze || tone || accent)
       ? `<div class="dialogue-meta">${emote}${gaze}${tone}${accent}</div>` : ''
     const profile = s.profile ? `<p class="dialogue-profile">${esc(s.profile)}</p>` : ''
+    const preference = s.preference ? `<p class="dialogue-preference">${esc(s.preference)}</p>` : ''
     const layer = s.layer ? `<p class="dialogue-layer">${esc(s.layer)}</p>` : ''
     const chain = s.chain ? `<p class="dialogue-chain">可追问：${esc(s.chain)}</p>` : ''
 
@@ -136,7 +137,7 @@ export class DialogueBox {
         `<span class="dialogue-name">${name}</span>` +
         `<span class="dialogue-mood">${mood}</span>` +
       `</div>` +
-      profile + meta + layer +
+      profile + preference + meta + layer +
       `<p class="dialogue-line">${line}</p>` +
       whisper + memory + aside + gesture + finish + chain + hint
 
