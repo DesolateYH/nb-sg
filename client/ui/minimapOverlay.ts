@@ -4,6 +4,7 @@ import { minimapAoiRingPx } from './minimapAoiRing'
 import { minimapViewRect, type ViewBox } from './minimapViewBox'
 import { minimapCompass } from './minimapCompass'
 import { edgeHintText } from './mapScaleEdge'
+import { bandGapText, bandNameText } from './mapScaleBand'
 import { minimapZoneLabels, type MiniZoneTag } from './minimapZoneLabels'
 
 /** 离任一边不超过这么多步才提示；与玩家看小地图时的注意范围同量级，demo 自创 */
@@ -68,6 +69,17 @@ export function miniNorthMark(rect: Rect): { x: number; y: number } | null {
  */
 export function miniZoneTagsFor(size: number): MiniZoneTag[] {
   return minimapZoneLabels({ x: 0, y: 0, w: size, h: size })
+}
+
+/**
+ * 小地图底下一行：「位于竹林 · 离溪谷还有 120 步」。最外一带没有下一带时只剩前半句。
+ * 坏坐标为空串（bandNameText 为空，即整行隐藏）。
+ */
+export function miniBandLine(x: number, y: number): string {
+  const here = bandNameText(x, y)
+  if (!here) return ''
+  const gap = bandGapText(x, y)
+  return gap ? `${here} · ${gap}` : here
 }
 
 /** 离最近的边不超过 EDGE_HINT_WITHIN 步时的提示文字，否则空串（不打扰） */
